@@ -176,4 +176,5 @@ jobs:
       - run: npm run build
       - run: npm run check:tokens
       - run: npm run check:icons
+      - run: npm run check:api
       - run: npm run test

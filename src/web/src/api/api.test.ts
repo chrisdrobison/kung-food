@@ -1,0 +1,56 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiProblem, api, beginSignIn, ping } from './index'
+
+const fetchStub = vi.fn<typeof fetch>()
+
+beforeEach(() => {
+  fetchStub.mockReset()
+  api.setConfig({ fetch: fetchStub, baseUrl: 'http://localhost' })
+})
+
+function respond(status: number, body: unknown, contentType = 'application/json') {
+  fetchStub.mockResolvedValue(
+    new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': contentType },
+    }),
+  )
+}
+
+describe('api client', () => {
+  it('sends the request header on a write', async () => {
+    respond(200, {})
+    await beginSignIn()
+    const request = fetchStub.mock.calls[0]![0] as Request
+    expect(request.method).toBe('POST')
+    expect(request.headers.get('X-KF-Request')).toBe('1')
+  })
+
+  it('returns the typed body of a successful call', async () => {
+    respond(200, { message: 'pong' })
+    const { data } = await ping()
+    expect(data.message).toBe('pong')
+  })
+
+  it('throws a typed problem when the API refuses', async () => {
+    respond(
+      401,
+      { type: 'urn:kungfood:problem:sign-in-failed', title: 'Sign-in failed', status: 401, detail: 'Try again.' },
+      'application/problem+json',
+    )
+    const error = await beginSignIn().catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiProblem)
+    const problem = error as ApiProblem
+    expect(problem.status).toBe(401)
+    expect(problem.type).toBe('urn:kungfood:problem:sign-in-failed')
+    expect(problem.detail).toBe('Try again.')
+  })
+
+  it('throws a problem for a refusal that is not problem details', async () => {
+    respond(502, 'Bad gateway', 'text/plain')
+    const problem = (await ping().catch((e: unknown) => e)) as ApiProblem
+    expect(problem).toBeInstanceOf(ApiProblem)
+    expect(problem.status).toBe(502)
+    expect(problem.type).toBeUndefined()
+  })
+})

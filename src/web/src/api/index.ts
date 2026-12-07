@@ -1,0 +1,30 @@
+import { client } from './generated/client.gen'
+import type { ProblemDetails } from './generated/types.gen'
+
+export * from './generated/sdk.gen'
+export type * from './generated/types.gen'
+
+export const api = client
+
+export class ApiProblem extends Error {
+  readonly status: number
+  readonly type: string | undefined
+  readonly title: string | undefined
+  readonly detail: string | undefined
+
+  constructor(status: number, body: ProblemDetails | undefined) {
+    super(body?.detail ?? body?.title ?? `Request failed with status ${status}`)
+    this.name = 'ApiProblem'
+    this.status = status
+    this.type = body?.type ?? undefined
+    this.title = body?.title ?? undefined
+    this.detail = body?.detail ?? undefined
+  }
+}
+
+api.setConfig({ headers: { 'X-KF-Request': '1' } })
+
+api.interceptors.error.use((error, response) => {
+  if (!response) return error
+  return new ApiProblem(response.status, typeof error === 'object' ? (error as ProblemDetails) : undefined)
+})
