@@ -8,4 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/KungFood.Kitchen/KungFood.Kitchen.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../src/fixtures/kitchen/*.json" Link="fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

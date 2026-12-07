@@ -18,9 +18,13 @@ Scaled amounts must read the way a cook would write them: fractions, not decimal
 
 ## How display rounding works
 
-Take the exact scaled amount and convert it to the base unit (tsp for US volume). Pick the unit ladder step that fits the size: under 1 tbsp use tsp; up to 3 tbsp use tbsp; from 4 tbsp (¼ cup) use cups; liquids from 4 cups may use quarts. Then look for a single real measure within tolerance of the exact value. The candidate sets are the measures people own: ⅛, ¼, ½, ¾, 1 tsp; ½, 1, 1½, 2 tbsp; ⅛, ¼, ⅓, ½, ⅔, ¾, 1 cup, then quarter and third steps above a cup. Default tolerance is 5%; leavening and spices use 3% and never round up by more than 10%.
+Take the exact scaled amount and convert it to the base unit (tsp for US volume). Pick the unit ladder step that fits the size: under 1 tbsp use tsp; from 1 tbsp up to 3 tbsp use tbsp; from 4 tbsp (¼ cup) use cups. Then look for a single real measure within tolerance of the exact value, across all steps, so 2.9 tsp becomes 1 tbsp. The candidate sets are the measures people own: ⅛, ¼, ½, ¾, 1, 1½, 2, 2½ tsp; 1, 1½, 2, 3 tbsp; ¼, ⅓, ½, ⅔, ¾, 1 cup, then every quarter and third step above a cup. An eighth of a cup is shown as 2 tbsp, and 1½ tsp stays in teaspoons. Tolerance is the largest relative error, |measure - amount| / amount, and a measure exactly on the edge is accepted. The default is 5% (1/20); leavening and spices use 3% (3/100). Pints, quarts and gallons are not used yet: they need a liquid flag on the food, so large amounts stay in cups.
 
-If no single measure fits, try a compound of at most two terms, largest first (cups then tbsp, tbsp then tsp), accepted if within tolerance and shorter than any single fallback. Below ⅛ tsp the output is "a pinch". If nothing fits, round to the finest allowed step for the system. Decimals are never printed for kitchen volumes. Ties go to the candidate with fewer terms, then the smaller error, then the more commonly owned measure.
+If no single measure fits, try a compound of at most two terms, largest first: a quarter-or-third cup lead with ½, 1, 1½, 2 or 3 tbsp, or 1, 2 or 3 tbsp with ⅛ to 2 tsp. Take the closest one within tolerance. Below ⅛ tsp the output is "a pinch"; 0.12 tsp still snaps to ⅛ tsp, and 0.119 tsp is a pinch. If nothing fits, round to the finest step: the nearest ⅛ tsp under 1 tbsp (halves round up), otherwise the closest single or compound measure whatever its error. Decimals are never printed for kitchen volumes. Ties go to the candidate with fewer terms, then the smaller error, then the more commonly owned measure (whole, half, quarter, third, eighth).
+
+Ranges show each end on its own ("1 to 2 cups", the unit named once when both ends share it). Approximate quantities are prefixed "about". To-taste shows "to taste". Zero shows "0 tsp". The result is structured first (at most two terms, each an exact amount and a unit, plus whether it is exact) and the text is rendered from it. Golden rows are in `src/fixtures/kitchen/`.
+
+Settled in issue 53: the tolerances above stay 5% and 3%, and the "never round up by more than 10%" cap is dropped because it can never bind under 3%. A quarter teaspoon scaled by 0.4 (0.1 tsp) shows "a pinch", not ⅛ tsp: ⅛ tsp would be 25% off, and a pinch is how a cook reads that amount. Both are recorded as fixture rows; the tolerance and sublinear curve still need user testing.
 
 Metric rounds to 1 mL steps up to 30 mL, then 5 mL to 100 mL, 10 mL to 250 mL, 25 mL above, litres past 1000 mL. Grams: 1 g to 10 g, 5 g to 100 g, 10 g to 500 g, 25 g above, kg past 1000 g.
 
@@ -95,7 +99,7 @@ TUnit throughout; this is the most heavily tested module and has no infrastructu
 ## Open questions
 
 - Real behaviour of Paprika, Mela, Crouton, Tandoor, Mealie and NYT Cooking scaling is unverified; test them against the golden cases.
-- Default tolerances (5%, 3%) and the sublinear curve are unvalidated; tune with user testing.
+- Whether the 5% and 3% display tolerances feel right in use, and the sublinear curve, are unvalidated; tune with user testing.
 - FDC bulk-download schema for `food_portion` is unverified.
 - FAO/INFOODS density database licence is unverified.
 - Whether King Arthur weight figures may be used even as cross-checks; entries may deviate from NIST.
