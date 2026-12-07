@@ -10,6 +10,7 @@ A test fails when `src/KungFood.Web` names a type that is not listed here, and w
 | `urn:kungfood:problem:display-name-missing` | 400 | The display name is empty once trimmed. |
 | `urn:kungfood:problem:display-name-too-long` | 400 | The display name is over 100 characters. |
 | `urn:kungfood:problem:email-taken` | 409 | An account already uses the email, whatever its case. |
+| `urn:kungfood:problem:no-such-household` | 404 | No household has that id, or the signed-in account is not a member of it. The two cases are the same response. |
 | `urn:kungfood:problem:passkey-rejected` | 400 | The passkey could not be verified. A registration that is refused leaves no account or passkey behind. |
 | `urn:kungfood:problem:sign-in-failed` | 401 | The passkey did not sign anyone in. |
 | `urn:kungfood:problem:missing-request-header` | 400 | A write under `/api` did not send `X-KF-Request: 1`. |

@@ -2,7 +2,7 @@
 
 Living document. Update it in the same change that alters the structure it describes. Rationale is in [../plans/01-architecture.md](../plans/01-architecture.md).
 
-Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist (see Auth in the architecture plan). Everything else in the diagram is still planned.
+Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist, and each new account owns a household that every command and query is scoped to (see Auth and Household scoping in the architecture plan). Everything else in the diagram is still planned.
 
 ```mermaid
 flowchart LR
@@ -57,7 +57,7 @@ flowchart LR
 4. Handlers reach the outside world only through ports, injected normally.
 5. A slice has one `[WolverineHandler]` class, `<Slice>Handlers`, with one `Handle` per message. One slice does not call another slice's handler.
 6. One library per data source type: `src/DataSources/KungFood.DataSources.<Type>`.
-7. Every query and command is scoped to a household.
+7. Every query and command is scoped to a household: a message carries a `Caller` (account and household) that only `ResolveCaller` can make for a member, and a port method takes `householdId`. A message or port that works outside a household says why with `[OutsideHousehold]`. `HouseholdScopeRules` fails on one that does not ([ADR 0007](../decisions/0007-household-scoping.md)).
 
 ## Module pages
 

@@ -1,8 +1,7 @@
 using FluentResults;
 using KungFood.Application.Accounts;
 using KungFood.Domain.Accounts;
-using KungFood.Repositories;
-using Microsoft.Extensions.DependencyInjection;
+using KungFood.Specs.Households;
 
 namespace KungFood.Specs.Accounts;
 
@@ -110,10 +109,5 @@ public class ManagingPasskeys
         await Assert.That(owner.HasError<NoSuchAccount>()).IsTrue();
     }
 
-    private static Task<SpecSystem> StartAsync() =>
-        SpecSystem.StartAsync(services =>
-        {
-            services.AddSingleton<InMemoryAccountRepository>();
-            services.AddSingleton<IAccountRepository>(sp => sp.GetRequiredService<InMemoryAccountRepository>());
-        });
+    private static Task<SpecSystem> StartAsync() => AccountsAndHouseholds.StartAsync();
 }

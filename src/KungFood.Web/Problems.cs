@@ -20,6 +20,9 @@ internal static class Problems
     internal static readonly Problem EmailTaken = new(
         "urn:kungfood:problem:email-taken", "That email already has an account", StatusCodes.Status409Conflict);
 
+    internal static readonly Problem NoSuchHousehold = new(
+        "urn:kungfood:problem:no-such-household", "No such household", StatusCodes.Status404NotFound);
+
     internal static readonly Problem PasskeyRejected = new(
         "urn:kungfood:problem:passkey-rejected", "The passkey was not accepted", StatusCodes.Status400BadRequest);
 

@@ -15,6 +15,7 @@ public static class InteractorServices
 
             // The adapter is internal to its data source, so generated code cannot construct it.
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAccountRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IHouseholdRepository>();
 
             configure?.Invoke(options);
         });

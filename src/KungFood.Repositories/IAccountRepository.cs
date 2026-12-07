@@ -1,15 +1,17 @@
 using KungFood.Domain.Accounts;
+using KungFood.Domain.Households;
 
 namespace KungFood.Repositories;
 
 /// <summary>Where accounts and their passkeys are kept.</summary>
+[OutsideHousehold("Accounts belong to people, not to households.")]
 public interface IAccountRepository
 {
     /// <summary>Whether an account already uses this email, whatever its case.</summary>
     Task<bool> EmailInUseAsync(string email, CancellationToken cancellationToken = default);
 
-    /// <summary>Keeps a new account and its first passkey together. False, with nothing kept, when the email is already in use.</summary>
-    Task<bool> RegisterAsync(Account account, Passkey passkey, CancellationToken cancellationToken = default);
+    /// <summary>Keeps a new account, its first passkey and the household it owns together. False, with nothing kept, when the email is already in use.</summary>
+    Task<bool> RegisterAsync(Account account, Passkey passkey, Household household, CancellationToken cancellationToken = default);
 
     /// <summary>The account with this id, or null when there is none.</summary>
     Task<Account?> FindAsync(Guid id, CancellationToken cancellationToken = default);

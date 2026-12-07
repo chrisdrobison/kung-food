@@ -1,6 +1,7 @@
 using FluentResults;
 using KungFood.Application.Accounts;
 using KungFood.Domain.Accounts;
+using KungFood.Domain.Households;
 using KungFood.Repositories;
 using Wolverine.Attributes;
 
@@ -33,7 +34,10 @@ public static class AccountHandlers
         if (Refusal(email, displayName) is { } refusal)
             return Result.Fail(refusal);
 
-        return await accounts.RegisterAsync(new Account(command.Id, email, displayName), command.Passkey, cancellationToken)
+        var account = new Account(command.Id, email, displayName);
+        var household = Household.StartedBy(account, Guid.CreateVersion7());
+
+        return await accounts.RegisterAsync(account, command.Passkey, household, cancellationToken)
             ? Result.Ok()
             : Result.Fail(new EmailTaken());
     }

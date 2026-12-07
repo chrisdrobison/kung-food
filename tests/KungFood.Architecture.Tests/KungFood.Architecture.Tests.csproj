@@ -5,4 +5,10 @@
   <ItemGroup>
     <PackageReference Include="TUnit" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/KungFood.Domain/KungFood.Domain.csproj" />
+    <ProjectReference Include="../../src/KungFood.Application/KungFood.Application.csproj" />
+    <ProjectReference Include="../../src/KungFood.Repositories/KungFood.Repositories.csproj" />
+    <ProjectReference Include="../../src/KungFood.Interactors/KungFood.Interactors.csproj" />
+  </ItemGroup>
 </Project>

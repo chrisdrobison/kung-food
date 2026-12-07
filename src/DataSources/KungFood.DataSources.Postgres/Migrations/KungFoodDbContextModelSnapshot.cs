@@ -16,7 +16,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207131124_Accounts";
+    public override string LastMigrationId => "20261207134009_Households";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -109,6 +109,42 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AccountPasskeys");
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Household", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.HasKey("Id");
+
+                b.ToTable("Households");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Member", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("HouseholdId", "AccountId");
+
+                b.HasIndex("AccountId");
+
+                b.ToTable("HouseholdMembers");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.Passkey", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", null)
@@ -118,9 +154,31 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Member", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", "Account")
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany("Members")
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Account");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.Account", b =>
             {
                 b.Navigation("Passkeys");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Household", b =>
+            {
+                b.Navigation("Members");
             });
 #pragma warning restore 612, 618
     }

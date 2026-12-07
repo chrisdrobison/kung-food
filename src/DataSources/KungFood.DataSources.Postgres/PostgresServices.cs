@@ -1,4 +1,5 @@
 using KungFood.DataSources.Postgres.Accounts;
+using KungFood.DataSources.Postgres.Households;
 using KungFood.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,5 +20,6 @@ public static class PostgresServices
             options.UseNpgsql(services.GetRequiredService<NpgsqlDataSource>()));
 
         builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+        builder.Services.AddScoped<IHouseholdRepository, HouseholdRepository>();
     }
 }

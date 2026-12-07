@@ -1,4 +1,5 @@
 using KungFood.DataSources.Postgres.Accounts;
+using KungFood.DataSources.Postgres.Households;
 using Microsoft.EntityFrameworkCore;
 
 namespace KungFood.DataSources.Postgres;
@@ -8,6 +9,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<Account> Accounts => Set<Account>();
 
     public DbSet<Passkey> Passkeys => Set<Passkey>();
+
+    public DbSet<Household> Households => Set<Household>();
+
+    public DbSet<Member> HouseholdMembers => Set<Member>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -33,6 +38,23 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             passkey.HasKey(p => p.CredentialId);
             passkey.HasIndex(p => p.AccountId);
             passkey.Property(p => p.Name).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<Household>(household =>
+        {
+            household.ToTable("Households");
+            household.HasKey(h => h.Id);
+            household.Property(h => h.Name).HasMaxLength(200);
+            household.HasMany(h => h.Members).WithOne().HasForeignKey(m => m.HouseholdId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Member>(member =>
+        {
+            member.ToTable("HouseholdMembers");
+            member.HasKey(m => new { m.HouseholdId, m.AccountId });
+            member.HasIndex(m => m.AccountId);
+            member.Property(m => m.Role).HasConversion<string>().HasMaxLength(20);
+            member.HasOne(m => m.Account).WithMany().HasForeignKey(m => m.AccountId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
