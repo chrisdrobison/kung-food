@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Accounts;
@@ -102,7 +101,7 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
     {
         var credential = await ReadBody();
         var result = await Ceremony(() => signIn.PasskeySignInAsync(credential));
-        if (result is not { Succeeded: true } || !Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+        if (result is not { Succeeded: true } || User.FindAccountId() is not { } id)
             return Refuse(Problems.SignInFailed, "That passkey did not sign you in.");
 
         var read = await bus.InvokeAsync<Result<Account>>(new GetAccount(id), cancellationToken);
@@ -114,6 +113,7 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
     /// <response code="400">The request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     [HttpPost("sign-out", Name = "SignOut")]
+    [Authorize(Policy = SignedInPolicy.Name)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
@@ -127,14 +127,12 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
     /// <response code="200">The signed-in account.</response>
     /// <response code="401">Nobody is signed in, or the account no longer exists.</response>
     [HttpGet("me", Name = "GetSignedInAccount")]
+    [Authorize(Policy = SignedInPolicy.Name)]
     [ProducesResponseType<AccountSummary>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     public async Task<ActionResult<AccountSummary>> Me(CancellationToken cancellationToken)
     {
-        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
-            return Unauthorized();
-
-        var read = await bus.InvokeAsync<Result<Account>>(new GetAccount(id), cancellationToken);
+        var read = await bus.InvokeAsync<Result<Account>>(new GetAccount(User.AccountId()), cancellationToken);
         return read.IsSuccess ? Ok(Summarise(read.Value)) : Refused(read);
     }
 

@@ -61,6 +61,9 @@ internal static class AuthHosting
                     || context.Resource is HttpContext http
                         && (!http.Request.Path.StartsWithSegments(ApiPrefix) || http.GetEndpoint() is not { Metadata.Count: > 0 }))
                 .Build())
+            .AddPolicy(SignedInPolicy.Name, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => context.User.FindAccountId() is not null))
             .AddPolicy(HouseholdMemberPolicy.Name, policy => policy
                 .RequireAuthenticatedUser()
                 .AddRequirements(new HouseholdMemberRequirement()));

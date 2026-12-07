@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using FluentResults;
 using KungFood.Application.Households;
 using KungFood.Domain.Households;
@@ -13,7 +12,7 @@ internal sealed class HouseholdMemberHandler(IMessageBus bus) : AuthorizationHan
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context, HouseholdMemberRequirement requirement, HttpContext http)
     {
-        if (!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId)
+        if (context.User.FindAccountId() is not { } accountId
             || http.Request.RouteValues["householdId"] is not { } route
             || !Guid.TryParse(route.ToString(), out var householdId))
         {

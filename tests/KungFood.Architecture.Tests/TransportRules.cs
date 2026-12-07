@@ -71,6 +71,16 @@ public partial class TransportRules
     }
 
     [Test]
+    public async Task Every_action_names_a_policy_or_allows_anonymous()
+    {
+        var offenders = Actions().Where(a => !DeclaresAccess(a.Attributes, a.File))
+            .Select(a => $"{Relative(a.File)}: {a.Signature}");
+
+        await Assert.That(offenders).IsEmpty().Because(
+            "an action needs [Authorize(Policy = ...)] or [AllowAnonymous], on the action or its controller.");
+    }
+
+    [Test]
     public async Task No_controller_resolves_the_caller_itself()
     {
         var offenders = ControllerSources().Where(f => ResolvesCaller(File.ReadAllText(f))).Select(Relative);
@@ -87,6 +97,10 @@ public partial class TransportRules
         await Assert.That(CarriesPolicy("[HttpGet(\"{householdId:guid}\")]", "sealed class X : ControllerBase")).IsFalse();
         await Assert.That(CarriesPolicy("[HttpGet]\n[Authorize(Policy = HouseholdMemberPolicy.Name)]", "sealed class X : ControllerBase")).IsTrue();
         await Assert.That(CarriesPolicy("[HttpGet]", "[Authorize(Policy = HouseholdMemberPolicy.Name)]\nsealed class X : ControllerBase")).IsTrue();
+        await Assert.That(DeclaresAccess("[HttpGet]", "sealed class X : ControllerBase")).IsFalse();
+        await Assert.That(DeclaresAccess("[HttpGet]\n[Authorize]", "sealed class X : ControllerBase")).IsFalse();
+        await Assert.That(DeclaresAccess("[HttpGet]\n[AllowAnonymous]", "sealed class X : ControllerBase")).IsTrue();
+        await Assert.That(DeclaresAccess("[HttpGet]", "[Authorize(Policy = SignedInPolicy.Name)]\nsealed class X : ControllerBase")).IsTrue();
         await Assert.That(ResolvesCaller("await bus.InvokeAsync<Result<Caller>>(new ResolveCaller(a, h), ct);")).IsTrue();
         await Assert.That(ResolvesCaller("new GetHousehold(caller)")).IsFalse();
     }
@@ -114,12 +128,17 @@ public partial class TransportRules
 
     private static bool ResolvesCaller(string text) => Regex.IsMatch(text, @"\bResolveCaller\b");
 
+    private static bool CarriesPolicy(string actionAttributes, string fileOrClassText) =>
+        (actionAttributes + ClassAttributes(fileOrClassText)).Contains("HouseholdMemberPolicy.Name");
+
+    private static bool DeclaresAccess(string actionAttributes, string fileOrClassText) =>
+        Regex.IsMatch(actionAttributes + ClassAttributes(fileOrClassText), @"\[Authorize\(Policy = |\[AllowAnonymous\]");
+
     // Text before the class keyword is the controller's attributes.
-    private static bool CarriesPolicy(string actionAttributes, string fileOrClassText)
+    private static string ClassAttributes(string fileOrClassText)
     {
         var text = File.Exists(fileOrClassText) ? File.ReadAllText(fileOrClassText) : fileOrClassText;
-        var classAttributes = text[..Math.Max(0, text.IndexOf("sealed class", StringComparison.Ordinal))];
-        return actionAttributes.Contains("HouseholdMemberPolicy.Name") || classAttributes.Contains("HouseholdMemberPolicy.Name");
+        return text[..Math.Max(0, text.IndexOf("sealed class", StringComparison.Ordinal))];
     }
 
     private static IReadOnlyList<string> WebSources() =>

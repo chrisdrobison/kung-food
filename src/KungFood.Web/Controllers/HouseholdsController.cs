@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using FluentResults;
 using KungFood.Application.Households;
 using KungFood.Contracts;
@@ -19,13 +18,12 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
     /// <response code="200">The households, with their members. A new account has one, which it owns.</response>
     /// <response code="401">Nobody is signed in.</response>
     [HttpGet(Name = "ListHouseholds")]
+    [Authorize(Policy = SignedInPolicy.Name)]
     [ProducesResponseType<IReadOnlyList<HouseholdSummary>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     public async Task<ActionResult<IReadOnlyList<HouseholdSummary>>> List(CancellationToken cancellationToken)
     {
-        if (SignedInAccount() is not { } accountId)
-            return Unauthorized();
-
+        var accountId = User.AccountId();
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<Household>>>(new ListHouseholds(accountId), cancellationToken);
         return listed.IsSuccess
             ? Ok((IReadOnlyList<HouseholdSummary>)[.. listed.Value.Select(h => h.ToSummary(accountId))])
@@ -48,9 +46,6 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
         var read = await bus.InvokeAsync<Result<Household>>(new GetHousehold(caller), cancellationToken);
         return read.IsSuccess ? Ok(read.Value.ToSummary(caller.AccountId)) : Refused(read);
     }
-
-    private Guid? SignedInAccount() =>
-        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
