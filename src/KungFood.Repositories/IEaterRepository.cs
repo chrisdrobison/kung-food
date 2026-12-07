@@ -9,14 +9,25 @@ namespace KungFood.Repositories;
 public interface IEaterRepository
 {
     /// <summary>The entries kept for the household, in a stable order.</summary>
-    Task<IReadOnlyList<Eater>> ListAsync(Guid householdId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Eater>> ListAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>The entry with this id in the household, or null when there is none there.</summary>
-    Task<Eater?> FindAsync(Guid householdId, Guid eaterId, CancellationToken cancellationToken = default);
+    Task<Eater?> FindAsync(
+        Guid householdId,
+        Guid eaterId,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Adds the eater to the household, or replaces the entry with the same id.</summary>
     Task SaveAsync(Guid householdId, Eater eater, CancellationToken cancellationToken = default);
 
     /// <summary>Removes the entry; false when the household has none with that id.</summary>
-    Task<bool> RemoveAsync(Guid householdId, Guid eaterId, CancellationToken cancellationToken = default);
+    Task<bool> RemoveAsync(
+        Guid householdId,
+        Guid eaterId,
+        CancellationToken cancellationToken = default
+    );
 }

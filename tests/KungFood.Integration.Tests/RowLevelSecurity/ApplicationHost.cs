@@ -10,7 +10,9 @@ public static class ApplicationHost
 {
     public static async Task<ServiceProvider> Build(RunningSystem system)
     {
-        var connection = new NpgsqlConnectionStringBuilder(await system.App.GetConnectionStringAsync(Databases.AppResource))
+        var connection = new NpgsqlConnectionStringBuilder(
+            await system.App.GetConnectionStringAsync(Databases.AppResource)
+        )
         {
             MaxPoolSize = 1,
             MinPoolSize = 0,

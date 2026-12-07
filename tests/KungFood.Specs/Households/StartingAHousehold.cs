@@ -21,7 +21,9 @@ public class StartingAHousehold
         await Assert.That(listed.IsSuccess).IsTrue();
         var household = listed.Value.Single();
         await Assert.That(household.Name).IsEqualTo("Sam Cook's household");
-        await Assert.That(household.Members).IsEquivalentTo([new Member(sam, "Sam Cook", HouseholdRole.Owner)]);
+        await Assert
+            .That(household.Members)
+            .IsEquivalentTo([new Member(sam, "Sam Cook", HouseholdRole.Owner)]);
     }
 
     [Test]
@@ -33,10 +35,16 @@ public class StartingAHousehold
 
         await system.Send<Result>(Register(sam, "sam@example.com", "Sam"));
         await system.Send<Result>(Register(alex, "alex@example.com", "Alex"));
-        var samHouseholds = await system.Send<Result<IReadOnlyList<Household>>>(new ListHouseholds(sam));
-        var alexHouseholds = await system.Send<Result<IReadOnlyList<Household>>>(new ListHouseholds(alex));
+        var samHouseholds = await system.Send<Result<IReadOnlyList<Household>>>(
+            new ListHouseholds(sam)
+        );
+        var alexHouseholds = await system.Send<Result<IReadOnlyList<Household>>>(
+            new ListHouseholds(alex)
+        );
 
-        await Assert.That(samHouseholds.Value.Single().Id).IsNotEqualTo(alexHouseholds.Value.Single().Id);
+        await Assert
+            .That(samHouseholds.Value.Single().Id)
+            .IsNotEqualTo(alexHouseholds.Value.Single().Id);
     }
 
     [Test]
@@ -45,7 +53,9 @@ public class StartingAHousehold
         await using var system = await AccountsAndHouseholds.StartAsync();
         await system.Send<Result>(Register(Guid.NewGuid(), "sam@example.com", "Sam"));
 
-        var refused = await system.Send<Result>(Register(Guid.NewGuid(), "sam@example.com", "Other"));
+        var refused = await system.Send<Result>(
+            Register(Guid.NewGuid(), "sam@example.com", "Other")
+        );
 
         await Assert.That(refused.HasError<EmailTaken>()).IsTrue();
         await Assert.That(system.Fake<InMemoryHouseholdRepository>().All.Count).IsEqualTo(1);

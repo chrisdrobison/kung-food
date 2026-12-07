@@ -5,4 +5,9 @@ namespace KungFood.Contracts;
 /// <param name="CreatedBy">The account id of the owner who made it.</param>
 /// <param name="CreatedAt">When it was made.</param>
 /// <param name="ExpiresAt">When it stops working.</param>
-public sealed record InvitationSummary(Guid Id, Guid CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
+public sealed record InvitationSummary(
+    Guid Id,
+    Guid CreatedBy,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset ExpiresAt
+);

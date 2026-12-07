@@ -11,9 +11,18 @@ internal static class PropertyRun
     private const string DefaultSeed = "0N0XIzNsQ0O2";
     private const int DefaultCases = 1500;
 
-    private static readonly int Cases = int.TryParse(Environment.GetEnvironmentVariable("KUNGFOOD_PROPERTY_CASES"), out var n) && n > 0 ? n : DefaultCases;
+    private static readonly int Cases =
+        int.TryParse(Environment.GetEnvironmentVariable("KUNGFOOD_PROPERTY_CASES"), out var n)
+        && n > 0
+            ? n
+            : DefaultCases;
 
-    private static readonly string Seed = Environment.GetEnvironmentVariable("KUNGFOOD_PROPERTY_SEED") is { Length: > 0 } s ? s : DefaultSeed;
+    private static readonly string Seed = Environment.GetEnvironmentVariable(
+        "KUNGFOOD_PROPERTY_SEED"
+    )
+        is { Length: > 0 } s
+        ? s
+        : DefaultSeed;
 
     /// <summary>Samples the generator and fails with the shrunk case, its seed and the message when the check returns one.</summary>
     public static void Holds<T>(this Gen<T> generator, Func<T, string?> violation) =>
@@ -27,5 +36,6 @@ internal static class PropertyRun
             },
             iter: Cases,
             seed: Seed,
-            print: value => $"{value}");
+            print: value => $"{value}"
+        );
 }

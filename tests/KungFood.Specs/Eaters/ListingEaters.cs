@@ -29,14 +29,18 @@ public class ListingEaters
         await using var system = await AccountsAndHouseholds.StartAsync();
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
 
-        var added = await system.Send<Result<Eater>>(new AddEater(sam.Caller, "Robin", [DietaryFlag.NutFree]));
+        var added = await system.Send<Result<Eater>>(
+            new AddEater(sam.Caller, "Robin", [DietaryFlag.NutFree])
+        );
         var listed = await system.Send<Result<IReadOnlyList<Eater>>>(new ListEaters(sam.Caller));
 
         await Assert.That(added.IsSuccess).IsTrue();
         await Assert.That(added.Value.AccountId).IsNull();
         await Assert.That(listed.Value.Select(e => e.Name)).IsEquivalentTo(["Sam", "Robin"]);
         await Assert.That(listed.Value.Single(e => e.Name == "Robin").Id).IsEqualTo(added.Value.Id);
-        await Assert.That(listed.Value.Single(e => e.Name == "Robin").DietaryFlags).IsEquivalentTo([DietaryFlag.NutFree]);
+        await Assert
+            .That(listed.Value.Single(e => e.Name == "Robin").DietaryFlags)
+            .IsEquivalentTo([DietaryFlag.NutFree]);
     }
 
     [Test]
@@ -46,7 +50,9 @@ public class ListingEaters
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
         var alex = await SignedUpAccount.RegisterAsync(system, "alex@example.com", "Alex");
 
-        system.Fake<InMemoryHouseholdRepository>().Join(sam.Caller.HouseholdId, new Member(alex.AccountId, "Alex", HouseholdRole.Member));
+        system
+            .Fake<InMemoryHouseholdRepository>()
+            .Join(sam.Caller.HouseholdId, new Member(alex.AccountId, "Alex", HouseholdRole.Member));
         var listed = await system.Send<Result<IReadOnlyList<Eater>>>(new ListEaters(sam.Caller));
 
         var joined = listed.Value.Single(e => e.Id == alex.AccountId);
@@ -64,7 +70,9 @@ public class ListingEaters
 
         var listed = await system.Send<Result<IReadOnlyList<Eater>>>(new ListEaters(sam.Caller));
 
-        await Assert.That(string.Join(",", listed.Value.Select(e => e.Name))).IsEqualTo("Sam,Ash,Wren");
+        await Assert
+            .That(string.Join(",", listed.Value.Select(e => e.Name)))
+            .IsEqualTo("Sam,Ash,Wren");
     }
 
     [Test]
@@ -72,7 +80,11 @@ public class ListingEaters
     {
         await using var system = await AccountsAndHouseholds.StartAsync();
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var robin = (await system.Send<Result<Eater>>(new AddEater(sam.Caller, "Robin", [DietaryFlag.Vegetarian]))).Value;
+        var robin = (
+            await system.Send<Result<Eater>>(
+                new AddEater(sam.Caller, "Robin", [DietaryFlag.Vegetarian])
+            )
+        ).Value;
 
         var read = await system.Send<Result<Eater>>(new GetEater(sam.Caller, robin.Id));
         var member = await system.Send<Result<Eater>>(new GetEater(sam.Caller, sam.AccountId));

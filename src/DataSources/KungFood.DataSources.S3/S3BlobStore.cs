@@ -9,7 +9,11 @@ namespace KungFood.DataSources.S3;
 /// <summary>Household blobs in one bucket. The store composes every key from the household and the id it issues.</summary>
 internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlobStore
 {
-    public async Task<BlobId> StoreAsync(Guid householdId, Blob blob, CancellationToken cancellationToken = default)
+    public async Task<BlobId> StoreAsync(
+        Guid householdId,
+        Blob blob,
+        CancellationToken cancellationToken = default
+    )
     {
         var id = new BlobId(Guid.CreateVersion7());
 
@@ -23,16 +27,25 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
                 // Cloudflare R2 refuses an upload signed in chunks.
                 UseChunkEncoding = false,
             },
-            cancellationToken);
+            cancellationToken
+        );
 
         return id;
     }
 
-    public async Task<Blob?> ReadAsync(Guid householdId, BlobId id, CancellationToken cancellationToken = default)
+    public async Task<Blob?> ReadAsync(
+        Guid householdId,
+        BlobId id,
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            using var response = await s3.GetObjectAsync(options.Bucket, KeyFor(householdId, id), cancellationToken);
+            using var response = await s3.GetObjectAsync(
+                options.Bucket,
+                KeyFor(householdId, id),
+                cancellationToken
+            );
             using var buffer = new MemoryStream();
             await response.ResponseStream.CopyToAsync(buffer, cancellationToken);
 
@@ -44,7 +57,11 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
         }
     }
 
-    public async Task<bool> RemoveAsync(Guid householdId, BlobId id, CancellationToken cancellationToken = default)
+    public async Task<bool> RemoveAsync(
+        Guid householdId,
+        BlobId id,
+        CancellationToken cancellationToken = default
+    )
     {
         var key = KeyFor(householdId, id);
 

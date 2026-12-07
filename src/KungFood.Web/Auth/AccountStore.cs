@@ -7,33 +7,54 @@ using Wolverine;
 namespace KungFood.Web.Auth;
 
 // Identity's view of where accounts live. Every call goes over the bus; nothing here touches storage.
-internal sealed class AccountStore(IMessageBus bus) : IUserStore<SessionAccount>, IUserPasskeyStore<SessionAccount>
+internal sealed class AccountStore(IMessageBus bus)
+    : IUserStore<SessionAccount>,
+        IUserPasskeyStore<SessionAccount>
 {
     public Task<string> GetUserIdAsync(SessionAccount user, CancellationToken cancellationToken) =>
         Task.FromResult(user.Id.ToString());
 
-    public Task<string?> GetUserNameAsync(SessionAccount user, CancellationToken cancellationToken) =>
-        Task.FromResult<string?>(user.Email);
+    public Task<string?> GetUserNameAsync(
+        SessionAccount user,
+        CancellationToken cancellationToken
+    ) => Task.FromResult<string?>(user.Email);
 
-    public Task<string?> GetNormalizedUserNameAsync(SessionAccount user, CancellationToken cancellationToken) =>
-        Task.FromResult<string?>(user.Email);
+    public Task<string?> GetNormalizedUserNameAsync(
+        SessionAccount user,
+        CancellationToken cancellationToken
+    ) => Task.FromResult<string?>(user.Email);
 
-    public Task SetUserNameAsync(SessionAccount user, string? userName, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+    public Task SetUserNameAsync(
+        SessionAccount user,
+        string? userName,
+        CancellationToken cancellationToken
+    ) => throw new NotSupportedException();
 
-    public Task SetNormalizedUserNameAsync(SessionAccount user, string? normalizedName, CancellationToken cancellationToken) =>
-        Task.CompletedTask;
+    public Task SetNormalizedUserNameAsync(
+        SessionAccount user,
+        string? normalizedName,
+        CancellationToken cancellationToken
+    ) => Task.CompletedTask;
 
-    public Task<IdentityResult> CreateAsync(SessionAccount user, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+    public Task<IdentityResult> CreateAsync(
+        SessionAccount user,
+        CancellationToken cancellationToken
+    ) => throw new NotSupportedException();
 
-    public Task<IdentityResult> UpdateAsync(SessionAccount user, CancellationToken cancellationToken) =>
-        Task.FromResult(IdentityResult.Success);
+    public Task<IdentityResult> UpdateAsync(
+        SessionAccount user,
+        CancellationToken cancellationToken
+    ) => Task.FromResult(IdentityResult.Success);
 
-    public Task<IdentityResult> DeleteAsync(SessionAccount user, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+    public Task<IdentityResult> DeleteAsync(
+        SessionAccount user,
+        CancellationToken cancellationToken
+    ) => throw new NotSupportedException();
 
-    public async Task<SessionAccount?> FindByIdAsync(string userId, CancellationToken cancellationToken)
+    public async Task<SessionAccount?> FindByIdAsync(
+        string userId,
+        CancellationToken cancellationToken
+    )
     {
         if (!Guid.TryParse(userId, out var id))
             return null;
@@ -42,42 +63,77 @@ internal sealed class AccountStore(IMessageBus bus) : IUserStore<SessionAccount>
         return found.IsSuccess ? found.Value.ToSession() : null;
     }
 
-    public Task<SessionAccount?> FindByNameAsync(string normalizedUserName, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+    public Task<SessionAccount?> FindByNameAsync(
+        string normalizedUserName,
+        CancellationToken cancellationToken
+    ) => throw new NotSupportedException();
 
-    public async Task AddOrUpdatePasskeyAsync(SessionAccount user, UserPasskeyInfo passkey, CancellationToken cancellationToken)
+    public async Task AddOrUpdatePasskeyAsync(
+        SessionAccount user,
+        UserPasskeyInfo passkey,
+        CancellationToken cancellationToken
+    )
     {
-        var recorded = await bus.InvokeAsync<Result>(new RecordPasskeyUse(user.Id, passkey.ToDomain()), cancellationToken);
+        var recorded = await bus.InvokeAsync<Result>(
+            new RecordPasskeyUse(user.Id, passkey.ToDomain()),
+            cancellationToken
+        );
         if (recorded.HasError<NoSuchPasskey>())
-            throw new NotSupportedException("A passkey can only be added by registering an account.");
+            throw new NotSupportedException(
+                "A passkey can only be added by registering an account."
+            );
     }
 
-    public async Task<IList<UserPasskeyInfo>> GetPasskeysAsync(SessionAccount user, CancellationToken cancellationToken)
+    public async Task<IList<UserPasskeyInfo>> GetPasskeysAsync(
+        SessionAccount user,
+        CancellationToken cancellationToken
+    )
     {
-        var listed = await bus.InvokeAsync<Result<IReadOnlyList<Passkey>>>(new ListPasskeys(user.Id), cancellationToken);
+        var listed = await bus.InvokeAsync<Result<IReadOnlyList<Passkey>>>(
+            new ListPasskeys(user.Id),
+            cancellationToken
+        );
         return [.. listed.Value.Select(p => p.ToIdentity())];
     }
 
-    public async Task<SessionAccount?> FindByPasskeyIdAsync(byte[] credentialId, CancellationToken cancellationToken)
+    public async Task<SessionAccount?> FindByPasskeyIdAsync(
+        byte[] credentialId,
+        CancellationToken cancellationToken
+    )
     {
-        var found = await bus.InvokeAsync<Result<Account>>(new FindAccountByPasskey(credentialId), cancellationToken);
+        var found = await bus.InvokeAsync<Result<Account>>(
+            new FindAccountByPasskey(credentialId),
+            cancellationToken
+        );
         return found.IsSuccess ? found.Value.ToSession() : null;
     }
 
-    public async Task<UserPasskeyInfo?> FindPasskeyAsync(SessionAccount user, byte[] credentialId, CancellationToken cancellationToken)
+    public async Task<UserPasskeyInfo?> FindPasskeyAsync(
+        SessionAccount user,
+        byte[] credentialId,
+        CancellationToken cancellationToken
+    )
     {
-        var found = await bus.InvokeAsync<Result<Passkey>>(new GetPasskey(user.Id, credentialId), cancellationToken);
+        var found = await bus.InvokeAsync<Result<Passkey>>(
+            new GetPasskey(user.Id, credentialId),
+            cancellationToken
+        );
         return found.IsSuccess ? found.Value.ToIdentity() : null;
     }
 
-    public async Task RemovePasskeyAsync(SessionAccount user, byte[] credentialId, CancellationToken cancellationToken)
+    public async Task RemovePasskeyAsync(
+        SessionAccount user,
+        byte[] credentialId,
+        CancellationToken cancellationToken
+    )
     {
-        var removed = await bus.InvokeAsync<Result>(new RemovePasskey(user.Id, credentialId), cancellationToken);
+        var removed = await bus.InvokeAsync<Result>(
+            new RemovePasskey(user.Id, credentialId),
+            cancellationToken
+        );
         if (removed.IsFailed && !removed.HasError<NoSuchPasskey>())
             throw new InvalidOperationException("The passkey could not be removed.");
     }
 
-    public void Dispose()
-    {
-    }
+    public void Dispose() { }
 }

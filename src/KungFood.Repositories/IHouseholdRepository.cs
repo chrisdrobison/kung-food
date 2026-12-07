@@ -12,8 +12,15 @@ public interface IHouseholdRepository
     Task<Household?> FindAsync(Guid householdId, CancellationToken cancellationToken = default);
 
     /// <summary>Whether the account is a member of the household.</summary>
-    Task<bool> IsMemberAsync(Guid householdId, Guid accountId, CancellationToken cancellationToken = default);
+    Task<bool> IsMemberAsync(
+        Guid householdId,
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Every household the account is a member of, in a stable order.</summary>
-    Task<IReadOnlyList<Household>> ForAccountAsync(Guid accountId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Household>> ForAccountAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    );
 }

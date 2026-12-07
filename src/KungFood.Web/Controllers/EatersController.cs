@@ -25,9 +25,15 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     [ProducesResponseType<IReadOnlyList<EaterSummary>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<IReadOnlyList<EaterSummary>>> List(Guid householdId, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<EaterSummary>>> List(
+        Guid householdId,
+        CancellationToken cancellationToken
+    )
     {
-        var listed = await bus.InvokeAsync<Result<IReadOnlyList<Eater>>>(new ListEaters(HttpContext.Caller()), cancellationToken);
+        var listed = await bus.InvokeAsync<Result<IReadOnlyList<Eater>>>(
+            new ListEaters(HttpContext.Caller()),
+            cancellationToken
+        );
         return listed.IsSuccess
             ? Ok((IReadOnlyList<EaterSummary>)[.. listed.Value.Select(e => e.ToSummary())])
             : Refused(listed);
@@ -43,9 +49,16 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     [ProducesResponseType<EaterSummary>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<EaterSummary>> Get(Guid householdId, Guid eaterId, CancellationToken cancellationToken)
+    public async Task<ActionResult<EaterSummary>> Get(
+        Guid householdId,
+        Guid eaterId,
+        CancellationToken cancellationToken
+    )
     {
-        var read = await bus.InvokeAsync<Result<Eater>>(new GetEater(HttpContext.Caller(), eaterId), cancellationToken);
+        var read = await bus.InvokeAsync<Result<Eater>>(
+            new GetEater(HttpContext.Caller(), eaterId),
+            cancellationToken
+        );
         return read.IsSuccess ? Ok(read.Value.ToSummary()) : Refused(read);
     }
 
@@ -61,12 +74,22 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<EaterSummary>> Add(Guid householdId, NewEater request, CancellationToken cancellationToken)
+    public async Task<ActionResult<EaterSummary>> Add(
+        Guid householdId,
+        NewEater request,
+        CancellationToken cancellationToken
+    )
     {
         var added = await bus.InvokeAsync<Result<Eater>>(
-            new AddEater(HttpContext.Caller(), request.Name ?? "", request.DietaryFlags.ToDomain()), cancellationToken);
+            new AddEater(HttpContext.Caller(), request.Name ?? "", request.DietaryFlags.ToDomain()),
+            cancellationToken
+        );
         return added.IsSuccess
-            ? CreatedAtRoute("GetEater", new { householdId, eaterId = added.Value.Id }, added.Value.ToSummary())
+            ? CreatedAtRoute(
+                "GetEater",
+                new { householdId, eaterId = added.Value.Id },
+                added.Value.ToSummary()
+            )
             : Refused(added);
     }
 
@@ -86,10 +109,21 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult<EaterSummary>> Update(
-        Guid householdId, Guid eaterId, EaterChanges request, CancellationToken cancellationToken)
+        Guid householdId,
+        Guid eaterId,
+        EaterChanges request,
+        CancellationToken cancellationToken
+    )
     {
         var updated = await bus.InvokeAsync<Result<Eater>>(
-            new UpdateEater(HttpContext.Caller(), eaterId, request.Name ?? "", request.DietaryFlags.ToDomain()), cancellationToken);
+            new UpdateEater(
+                HttpContext.Caller(),
+                eaterId,
+                request.Name ?? "",
+                request.DietaryFlags.ToDomain()
+            ),
+            cancellationToken
+        );
         return updated.IsSuccess ? Ok(updated.Value.ToSummary()) : Refused(updated);
     }
 
@@ -107,9 +141,16 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
-    public async Task<ActionResult> Remove(Guid householdId, Guid eaterId, CancellationToken cancellationToken)
+    public async Task<ActionResult> Remove(
+        Guid householdId,
+        Guid eaterId,
+        CancellationToken cancellationToken
+    )
     {
-        var removed = await bus.InvokeAsync<Result>(new RemoveEater(HttpContext.Caller(), eaterId), cancellationToken);
+        var removed = await bus.InvokeAsync<Result>(
+            new RemoveEater(HttpContext.Caller(), eaterId),
+            cancellationToken
+        );
         return removed.IsSuccess ? NoContent() : Refused(removed);
     }
 
@@ -118,19 +159,28 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
         {
             EaterNameMissing => StatusCode(
                 Problems.EaterNameMissing.Status,
-                Problems.EaterNameMissing.Refusing("An eater needs a name.")),
+                Problems.EaterNameMissing.Refusing("An eater needs a name.")
+            ),
             EaterNameTooLong refusal => StatusCode(
                 Problems.EaterNameTooLong.Status,
-                Problems.EaterNameTooLong.Refusing($"An eater's name is at most {refusal.Limit} characters.")),
+                Problems.EaterNameTooLong.Refusing(
+                    $"An eater's name is at most {refusal.Limit} characters."
+                )
+            ),
             NoSuchEater => StatusCode(
                 Problems.NoSuchEater.Status,
-                Problems.NoSuchEater.Refusing("There is no eater with that id in this household.")),
+                Problems.NoSuchEater.Refusing("There is no eater with that id in this household.")
+            ),
             EaterIsAMember => StatusCode(
                 Problems.EaterIsAMember.Status,
-                Problems.EaterIsAMember.Refusing("The eater is a member of the household, so their name is their display name and they cannot be removed here.")),
+                Problems.EaterIsAMember.Refusing(
+                    "The eater is a member of the household, so their name is their display name and they cannot be removed here."
+                )
+            ),
             NoSuchHousehold => StatusCode(
                 Problems.NoSuchHousehold.Status,
-                Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)),
+                Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)
+            ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };
 }

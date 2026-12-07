@@ -23,10 +23,18 @@ public class HouseholdsOverTheApi
         var household = households.Single();
         await Assert.That(household.Name).IsEqualTo("Sam Cook's household");
         await Assert.That(household.Role).IsEqualTo("Owner");
-        await Assert.That(household.Members).IsEquivalentTo([new MemberBody(sam.Id, "Sam Cook", "Owner")]);
-        await Assert.That(await Count(
-            "SELECT count(*) FROM \"HouseholdMembers\" WHERE \"HouseholdId\" = @id AND \"AccountId\" = @account AND \"Role\" = 'Owner'",
-            ("id", household.Id), ("account", sam.Id))).IsEqualTo(1);
+        await Assert
+            .That(household.Members)
+            .IsEquivalentTo([new MemberBody(sam.Id, "Sam Cook", "Owner")]);
+        await Assert
+            .That(
+                await Count(
+                    "SELECT count(*) FROM \"HouseholdMembers\" WHERE \"HouseholdId\" = @id AND \"AccountId\" = @account AND \"Role\" = 'Owner'",
+                    ("id", household.Id),
+                    ("account", sam.Id)
+                )
+            )
+            .IsEqualTo(1);
     }
 
     [Test]
@@ -43,7 +51,14 @@ public class HouseholdsOverTheApi
         var second = await Households(secondVisit);
 
         await Assert.That(second.Select(h => h.Id)).IsEquivalentTo([first.Id]);
-        await Assert.That(await Count("SELECT count(*) FROM \"HouseholdMembers\" WHERE \"AccountId\" = @account", ("account", sam.Id))).IsEqualTo(1);
+        await Assert
+            .That(
+                await Count(
+                    "SELECT count(*) FROM \"HouseholdMembers\" WHERE \"AccountId\" = @account",
+                    ("account", sam.Id)
+                )
+            )
+            .IsEqualTo(1);
     }
 
     [Test]
@@ -69,7 +84,9 @@ public class HouseholdsOverTheApi
         await Assert.That(alexReadsSams.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await AssertNoSuchHousehold(samReadsAlexs);
         await AssertNoSuchHousehold(samReadsMissing);
-        await Assert.That((await samReadsAlexs.Content.ReadAsStringAsync()).Contains("Alex")).IsFalse();
+        await Assert
+            .That((await samReadsAlexs.Content.ReadAsStringAsync()).Contains("Alex"))
+            .IsFalse();
     }
 
     [Test]
@@ -87,9 +104,13 @@ public class HouseholdsOverTheApi
         var notMemberProblem = await notMember.Content.ReadFromJsonAsync<JsonElement>();
         var missingProblem = await missing.Content.ReadFromJsonAsync<JsonElement>();
         await Assert.That(missing.StatusCode).IsEqualTo(notMember.StatusCode);
-        await Assert.That(missing.Content.Headers.ContentType?.ToString()).IsEqualTo(notMember.Content.Headers.ContentType?.ToString());
+        await Assert
+            .That(missing.Content.Headers.ContentType?.ToString())
+            .IsEqualTo(notMember.Content.Headers.ContentType?.ToString());
         foreach (var member in new[] { "type", "title", "status", "detail" })
-            await Assert.That(missingProblem.GetProperty(member).ToString()).IsEqualTo(notMemberProblem.GetProperty(member).ToString());
+            await Assert
+                .That(missingProblem.GetProperty(member).ToString())
+                .IsEqualTo(notMemberProblem.GetProperty(member).ToString());
     }
 
     [Test]
@@ -131,23 +152,43 @@ public class HouseholdsOverTheApi
         var secondPasskey = new SoftwareAuthenticator();
         var firstOptions = await BeginRegistration(first, email, "First");
         var secondOptions = await BeginRegistration(second, email, "Second");
-        await first.Post("/api/auth/register/finish", firstPasskey.Register(firstOptions, first.Origin));
+        await first.Post(
+            "/api/auth/register/finish",
+            firstPasskey.Register(firstOptions, first.Origin)
+        );
 
-        var secondFinish = await second.Post("/api/auth/register/finish", secondPasskey.Register(secondOptions, second.Origin));
+        var secondFinish = await second.Post(
+            "/api/auth/register/finish",
+            secondPasskey.Register(secondOptions, second.Origin)
+        );
 
         await Assert.That(secondFinish.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
-        await Assert.That(await Count(
-            "SELECT count(*) FROM \"Households\" h WHERE NOT EXISTS (SELECT 1 FROM \"HouseholdMembers\" m WHERE m.\"HouseholdId\" = h.\"Id\")")).IsEqualTo(0);
-        await Assert.That(await Count(
-            "SELECT count(*) FROM \"Accounts\" a WHERE NOT EXISTS (SELECT 1 FROM \"HouseholdMembers\" m WHERE m.\"AccountId\" = a.\"Id\")")).IsEqualTo(0);
+        await Assert
+            .That(
+                await Count(
+                    "SELECT count(*) FROM \"Households\" h WHERE NOT EXISTS (SELECT 1 FROM \"HouseholdMembers\" m WHERE m.\"HouseholdId\" = h.\"Id\")"
+                )
+            )
+            .IsEqualTo(0);
+        await Assert
+            .That(
+                await Count(
+                    "SELECT count(*) FROM \"Accounts\" a WHERE NOT EXISTS (SELECT 1 FROM \"HouseholdMembers\" m WHERE m.\"AccountId\" = a.\"Id\")"
+                )
+            )
+            .IsEqualTo(0);
     }
 
     private static async Task AssertNoSuchHousehold(HttpResponseMessage response)
     {
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
 
-        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/problem+json");
-        await Assert.That(problem.GetProperty("type").GetString()).IsEqualTo("urn:kungfood:problem:no-such-household");
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:no-such-household");
         await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(404);
     }
 
@@ -160,7 +201,9 @@ public class HouseholdsOverTheApi
 
     private async Task<long> Count(string sql, params (string Name, object Value)[] parameters)
     {
-        await using var connection = new NpgsqlConnection(await System.App.GetConnectionStringAsync("kungfood"));
+        await using var connection = new NpgsqlConnection(
+            await System.App.GetConnectionStringAsync("kungfood")
+        );
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters)
@@ -170,17 +213,32 @@ public class HouseholdsOverTheApi
 
     private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
 
-    private static async Task<string> BeginRegistration(Browser browser, string email, string displayName)
+    private static async Task<string> BeginRegistration(
+        Browser browser,
+        string email,
+        string displayName
+    )
     {
         var begin = await browser.Post("/api/auth/register/begin", new { email, displayName });
         await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
         return await begin.Content.ReadAsStringAsync();
     }
 
-    private static async Task<AccountBody> Register(Browser browser, SoftwareAuthenticator passkey, string displayName)
+    private static async Task<AccountBody> Register(
+        Browser browser,
+        SoftwareAuthenticator passkey,
+        string displayName
+    )
     {
-        var options = await BeginRegistration(browser, $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com", displayName);
-        var finish = await browser.Post("/api/auth/register/finish", passkey.Register(options, browser.Origin));
+        var options = await BeginRegistration(
+            browser,
+            $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com",
+            displayName
+        );
+        var finish = await browser.Post(
+            "/api/auth/register/finish",
+            passkey.Register(options, browser.Origin)
+        );
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
         return (await finish.Content.ReadFromJsonAsync<AccountBody>())!;
     }
@@ -188,7 +246,10 @@ public class HouseholdsOverTheApi
     private static async Task SignIn(Browser browser, SoftwareAuthenticator passkey)
     {
         var begin = await browser.Post("/api/auth/sign-in/begin");
-        var finish = await browser.Post("/api/auth/sign-in/finish", passkey.SignIn(await begin.Content.ReadAsStringAsync(), browser.Origin));
+        var finish = await browser.Post(
+            "/api/auth/sign-in/finish",
+            passkey.SignIn(await begin.Content.ReadAsStringAsync(), browser.Origin)
+        );
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 }

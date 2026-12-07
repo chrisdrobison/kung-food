@@ -5,12 +5,19 @@ namespace KungFood.Architecture.Tests;
 // The HTTP transport is controllers whose actions declare every response they can give.
 public partial class TransportRules
 {
-    private static readonly string WebDirectory = Path.Combine(SourceTree.Root, "src", "KungFood.Web");
+    private static readonly string WebDirectory = Path.Combine(
+        SourceTree.Root,
+        "src",
+        "KungFood.Web"
+    );
 
     [GeneratedRegex(@"\bMap(Get|Post|Put|Patch|Delete|Methods)\b")]
     private static partial Regex MinimalApiVerb();
 
-    [GeneratedRegex(@"^\s*using\s+(Microsoft\.EntityFrameworkCore|Npgsql)\b", RegexOptions.Multiline)]
+    [GeneratedRegex(
+        @"^\s*using\s+(Microsoft\.EntityFrameworkCore|Npgsql)\b",
+        RegexOptions.Multiline
+    )]
     private static partial Regex DatabaseUsing();
 
     [GeneratedRegex(@"\[Http(Get|Post|Put|Patch|Delete)\b")]
@@ -22,96 +29,196 @@ public partial class TransportRules
     [Test]
     public async Task The_web_project_has_source_files_to_check()
     {
-        await Assert.That(WebSources()).IsNotEmpty().Because("no source found under src/KungFood.Web; the rules below would pass vacuously.");
-        await Assert.That(ControllerSources()).IsNotEmpty().Because("src/KungFood.Web/Controllers holds no controller.");
-        await Assert.That(Actions().Count).IsGreaterThan(0).Because("no action method found; the response rule would pass vacuously.");
+        await Assert
+            .That(WebSources())
+            .IsNotEmpty()
+            .Because(
+                "no source found under src/KungFood.Web; the rules below would pass vacuously."
+            );
+        await Assert
+            .That(ControllerSources())
+            .IsNotEmpty()
+            .Because("src/KungFood.Web/Controllers holds no controller.");
+        await Assert
+            .That(Actions().Count)
+            .IsGreaterThan(0)
+            .Because("no action method found; the response rule would pass vacuously.");
     }
 
     [Test]
     public async Task The_web_project_declares_no_minimal_api_endpoints()
     {
-        var offenders = WebSources().Where(f => MinimalApiVerb().IsMatch(File.ReadAllText(f))).Select(Relative);
+        var offenders = WebSources()
+            .Where(f => MinimalApiVerb().IsMatch(File.ReadAllText(f)))
+            .Select(Relative);
 
-        await Assert.That(offenders).IsEmpty().Because(
-            "HTTP endpoints are controllers in src/KungFood.Web/Controllers. Remove the MapGet/MapPost/MapPut/MapPatch/MapDelete/MapMethods call.");
+        await Assert
+            .That(offenders)
+            .IsEmpty()
+            .Because(
+                "HTTP endpoints are controllers in src/KungFood.Web/Controllers. Remove the MapGet/MapPost/MapPut/MapPatch/MapDelete/MapMethods call."
+            );
     }
 
     [Test]
     public async Task Every_controller_is_a_sealed_ControllerBase_marked_ApiController()
     {
-        var offenders = ControllerSources().Where(f =>
-        {
-            var text = File.ReadAllText(f);
-            return !Regex.IsMatch(text, @"\bsealed\s+class\s+\w+\s*(\([^)]*\))?\s*:\s*ControllerBase\b")
-                || !text.Contains("[ApiController]")
-                || ClassDeclaration().Count(text) != 1;
-        }).Select(Relative);
+        var offenders = ControllerSources()
+            .Where(f =>
+            {
+                var text = File.ReadAllText(f);
+                return !Regex.IsMatch(
+                        text,
+                        @"\bsealed\s+class\s+\w+\s*(\([^)]*\))?\s*:\s*ControllerBase\b"
+                    )
+                    || !text.Contains("[ApiController]")
+                    || ClassDeclaration().Count(text) != 1;
+            })
+            .Select(Relative);
 
-        await Assert.That(offenders).IsEmpty().Because(
-            "each file in Controllers declares one `sealed class XController(...) : ControllerBase` carrying [ApiController].");
+        await Assert
+            .That(offenders)
+            .IsEmpty()
+            .Because(
+                "each file in Controllers declares one `sealed class XController(...) : ControllerBase` carrying [ApiController]."
+            );
     }
 
     [Test]
     public async Task Every_action_declares_the_responses_it_gives()
     {
-        var offenders = Actions().Where(a => !a.Attributes.Contains("[ProducesResponseType")).Select(a => $"{Relative(a.File)}: {a.Signature}");
+        var offenders = Actions()
+            .Where(a => !a.Attributes.Contains("[ProducesResponseType"))
+            .Select(a => $"{Relative(a.File)}: {a.Signature}");
 
-        await Assert.That(offenders).IsEmpty().Because(
-            "an action needs at least one [ProducesResponseType<T>(StatusCodes.StatusXXX)] so the OpenAPI document says what it returns.");
+        await Assert
+            .That(offenders)
+            .IsEmpty()
+            .Because(
+                "an action needs at least one [ProducesResponseType<T>(StatusCodes.StatusXXX)] so the OpenAPI document says what it returns."
+            );
     }
 
     [Test]
     public async Task Every_action_in_a_household_route_carries_the_HouseholdMember_policy()
     {
-        var offenders = Actions().Where(a => TakesHouseholdId(a.Signature) && !CarriesPolicy(a.Attributes, a.File))
+        var offenders = Actions()
+            .Where(a => TakesHouseholdId(a.Signature) && !CarriesPolicy(a.Attributes, a.File))
             .Select(a => $"{Relative(a.File)}: {a.Signature}");
 
-        await Assert.That(offenders).IsEmpty().Because(
-            "an action with a householdId parameter needs [Authorize(Policy = HouseholdMemberPolicy.Name)], on the action or its controller.");
+        await Assert
+            .That(offenders)
+            .IsEmpty()
+            .Because(
+                "an action with a householdId parameter needs [Authorize(Policy = HouseholdMemberPolicy.Name)], on the action or its controller."
+            );
     }
 
     [Test]
     public async Task Every_action_names_a_policy_or_allows_anonymous()
     {
-        var offenders = Actions().Where(a => !DeclaresAccess(a.Attributes, a.File))
+        var offenders = Actions()
+            .Where(a => !DeclaresAccess(a.Attributes, a.File))
             .Select(a => $"{Relative(a.File)}: {a.Signature}");
 
-        await Assert.That(offenders).IsEmpty().Because(
-            "an action needs [Authorize(Policy = ...)] or [AllowAnonymous], on the action or its controller.");
+        await Assert
+            .That(offenders)
+            .IsEmpty()
+            .Because(
+                "an action needs [Authorize(Policy = ...)] or [AllowAnonymous], on the action or its controller."
+            );
     }
 
     [Test]
     public async Task No_controller_resolves_the_caller_itself()
     {
-        var offenders = ControllerSources().Where(f => ResolvesCaller(File.ReadAllText(f))).Select(Relative);
+        var offenders = ControllerSources()
+            .Where(f => ResolvesCaller(File.ReadAllText(f)))
+            .Select(Relative);
 
-        await Assert.That(offenders).IsEmpty().Because(
-            "only the HouseholdMember policy handler sends ResolveCaller; a controller reads HttpContext.Caller().");
+        await Assert
+            .That(offenders)
+            .IsEmpty()
+            .Because(
+                "only the HouseholdMember policy handler sends ResolveCaller; a controller reads HttpContext.Caller()."
+            );
     }
 
     [Test]
     public async Task The_policy_rules_flag_a_sample_offender()
     {
-        await Assert.That(TakesHouseholdId("public async Task<ActionResult> Get(Guid householdId, CancellationToken token)")).IsTrue();
-        await Assert.That(TakesHouseholdId("public async Task<ActionResult> List(CancellationToken token)")).IsFalse();
-        await Assert.That(CarriesPolicy("[HttpGet(\"{householdId:guid}\")]", "sealed class X : ControllerBase")).IsFalse();
-        await Assert.That(CarriesPolicy("[HttpGet]\n[Authorize(Policy = HouseholdMemberPolicy.Name)]", "sealed class X : ControllerBase")).IsTrue();
-        await Assert.That(CarriesPolicy("[HttpGet]", "[Authorize(Policy = HouseholdMemberPolicy.Name)]\nsealed class X : ControllerBase")).IsTrue();
+        await Assert
+            .That(
+                TakesHouseholdId(
+                    "public async Task<ActionResult> Get(Guid householdId, CancellationToken token)"
+                )
+            )
+            .IsTrue();
+        await Assert
+            .That(TakesHouseholdId("public async Task<ActionResult> List(CancellationToken token)"))
+            .IsFalse();
+        await Assert
+            .That(
+                CarriesPolicy(
+                    "[HttpGet(\"{householdId:guid}\")]",
+                    "sealed class X : ControllerBase"
+                )
+            )
+            .IsFalse();
+        await Assert
+            .That(
+                CarriesPolicy(
+                    "[HttpGet]\n[Authorize(Policy = HouseholdMemberPolicy.Name)]",
+                    "sealed class X : ControllerBase"
+                )
+            )
+            .IsTrue();
+        await Assert
+            .That(
+                CarriesPolicy(
+                    "[HttpGet]",
+                    "[Authorize(Policy = HouseholdMemberPolicy.Name)]\nsealed class X : ControllerBase"
+                )
+            )
+            .IsTrue();
         await Assert.That(DeclaresAccess("[HttpGet]", "sealed class X : ControllerBase")).IsFalse();
-        await Assert.That(DeclaresAccess("[HttpGet]\n[Authorize]", "sealed class X : ControllerBase")).IsFalse();
-        await Assert.That(DeclaresAccess("[HttpGet]\n[AllowAnonymous]", "sealed class X : ControllerBase")).IsTrue();
-        await Assert.That(DeclaresAccess("[HttpGet]", "[Authorize(Policy = SignedInPolicy.Name)]\nsealed class X : ControllerBase")).IsTrue();
-        await Assert.That(ResolvesCaller("await bus.InvokeAsync<Result<Caller>>(new ResolveCaller(a, h), ct);")).IsTrue();
+        await Assert
+            .That(DeclaresAccess("[HttpGet]\n[Authorize]", "sealed class X : ControllerBase"))
+            .IsFalse();
+        await Assert
+            .That(DeclaresAccess("[HttpGet]\n[AllowAnonymous]", "sealed class X : ControllerBase"))
+            .IsTrue();
+        await Assert
+            .That(
+                DeclaresAccess(
+                    "[HttpGet]",
+                    "[Authorize(Policy = SignedInPolicy.Name)]\nsealed class X : ControllerBase"
+                )
+            )
+            .IsTrue();
+        await Assert
+            .That(
+                ResolvesCaller(
+                    "await bus.InvokeAsync<Result<Caller>>(new ResolveCaller(a, h), ct);"
+                )
+            )
+            .IsTrue();
         await Assert.That(ResolvesCaller("new GetHousehold(caller)")).IsFalse();
     }
 
     [Test]
     public async Task The_web_project_never_names_the_database()
     {
-        var offenders = WebSources().Where(f => DatabaseUsing().IsMatch(File.ReadAllText(f))).Select(Relative);
+        var offenders = WebSources()
+            .Where(f => DatabaseUsing().IsMatch(File.ReadAllText(f)))
+            .Select(Relative);
 
-        await Assert.That(offenders).IsEmpty().Because(
-            "KungFood.Web sends messages through the bus; Entity Framework Core and Npgsql belong to infrastructure.");
+        await Assert
+            .That(offenders)
+            .IsEmpty()
+            .Because(
+                "KungFood.Web sends messages through the bus; Entity Framework Core and Npgsql belong to infrastructure."
+            );
     }
 
     [Test]
@@ -120,35 +227,53 @@ public partial class TransportRules
         await Assert.That(MinimalApiVerb().IsMatch("app.MapGet(\"/x\", () => 1);")).IsTrue();
         await Assert.That(MinimalApiVerb().IsMatch("app.MapControllers();")).IsFalse();
         await Assert.That(DatabaseUsing().IsMatch("using Npgsql;")).IsTrue();
-        await Assert.That(DatabaseUsing().IsMatch("using Microsoft.EntityFrameworkCore.Design;")).IsTrue();
+        await Assert
+            .That(DatabaseUsing().IsMatch("using Microsoft.EntityFrameworkCore.Design;"))
+            .IsTrue();
         await Assert.That(ActionAttribute().IsMatch("[HttpGet(Name = \"X\")]")).IsTrue();
     }
 
-    private static bool TakesHouseholdId(string signature) => Regex.IsMatch(signature, @"\bhouseholdId\b");
+    private static bool TakesHouseholdId(string signature) =>
+        Regex.IsMatch(signature, @"\bhouseholdId\b");
 
     private static bool ResolvesCaller(string text) => Regex.IsMatch(text, @"\bResolveCaller\b");
 
     private static bool CarriesPolicy(string actionAttributes, string fileOrClassText) =>
-        (actionAttributes + ClassAttributes(fileOrClassText)).Contains("HouseholdMemberPolicy.Name");
+        (actionAttributes + ClassAttributes(fileOrClassText)).Contains(
+            "HouseholdMemberPolicy.Name"
+        );
 
     private static bool DeclaresAccess(string actionAttributes, string fileOrClassText) =>
-        Regex.IsMatch(actionAttributes + ClassAttributes(fileOrClassText), @"\[Authorize\(Policy = |\[AllowAnonymous\]");
+        Regex.IsMatch(
+            actionAttributes + ClassAttributes(fileOrClassText),
+            @"\[Authorize\(Policy = |\[AllowAnonymous\]"
+        );
 
     // Text before the class keyword is the controller's attributes.
     private static string ClassAttributes(string fileOrClassText)
     {
-        var text = File.Exists(fileOrClassText) ? File.ReadAllText(fileOrClassText) : fileOrClassText;
+        var text = File.Exists(fileOrClassText)
+            ? File.ReadAllText(fileOrClassText)
+            : fileOrClassText;
         return text[..Math.Max(0, text.IndexOf("sealed class", StringComparison.Ordinal))];
     }
 
     private static IReadOnlyList<string> WebSources() =>
-        [.. Directory.EnumerateFiles(WebDirectory, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
-                && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
-            .Order()];
+        [
+            .. Directory
+                .EnumerateFiles(WebDirectory, "*.cs", SearchOption.AllDirectories)
+                .Where(f =>
+                    !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                    && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
+                )
+                .Order(),
+        ];
 
     private static IReadOnlyList<string> ControllerSources() =>
-        [.. WebSources().Where(f => Path.GetDirectoryName(f) == Path.Combine(WebDirectory, "Controllers"))];
+        [
+            .. WebSources()
+                .Where(f => Path.GetDirectoryName(f) == Path.Combine(WebDirectory, "Controllers")),
+        ];
 
     // An action's attribute stack: the contiguous attribute and doc lines around its [Http...] attribute.
     private static List<(string File, string Signature, string Attributes)> Actions()

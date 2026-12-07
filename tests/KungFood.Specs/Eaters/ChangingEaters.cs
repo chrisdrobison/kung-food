@@ -15,7 +15,12 @@ public class ChangingEaters
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
 
         var added = await system.Send<Result<Eater>>(
-            new AddEater(sam.Caller, "  Robin ", [DietaryFlag.Vegan, DietaryFlag.NutFree, DietaryFlag.Vegan]));
+            new AddEater(
+                sam.Caller,
+                "  Robin ",
+                [DietaryFlag.Vegan, DietaryFlag.NutFree, DietaryFlag.Vegan]
+            )
+        );
 
         await Assert.That(added.Value.Name).IsEqualTo("Robin");
         await Assert.That(string.Join(",", added.Value.DietaryFlags)).IsEqualTo("Vegan,NutFree");
@@ -28,8 +33,12 @@ public class ChangingEaters
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
 
         var blank = await system.Send<Result<Eater>>(new AddEater(sam.Caller, "  ", []));
-        var tooLong = await system.Send<Result<Eater>>(new AddEater(sam.Caller, new string('r', EaterRules.NameMaxLength + 1), []));
-        var longest = await system.Send<Result<Eater>>(new AddEater(sam.Caller, new string('r', EaterRules.NameMaxLength), []));
+        var tooLong = await system.Send<Result<Eater>>(
+            new AddEater(sam.Caller, new string('r', EaterRules.NameMaxLength + 1), [])
+        );
+        var longest = await system.Send<Result<Eater>>(
+            new AddEater(sam.Caller, new string('r', EaterRules.NameMaxLength), [])
+        );
         var listed = await system.Send<Result<IReadOnlyList<Eater>>>(new ListEaters(sam.Caller));
 
         await Assert.That(blank.HasError<EaterNameMissing>()).IsTrue();
@@ -43,9 +52,15 @@ public class ChangingEaters
     {
         await using var system = await AccountsAndHouseholds.StartAsync();
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var robin = (await system.Send<Result<Eater>>(new AddEater(sam.Caller, "Robin", [DietaryFlag.NutFree]))).Value;
+        var robin = (
+            await system.Send<Result<Eater>>(
+                new AddEater(sam.Caller, "Robin", [DietaryFlag.NutFree])
+            )
+        ).Value;
 
-        var updated = await system.Send<Result<Eater>>(new UpdateEater(sam.Caller, robin.Id, "Robyn", [DietaryFlag.DairyFree]));
+        var updated = await system.Send<Result<Eater>>(
+            new UpdateEater(sam.Caller, robin.Id, "Robyn", [DietaryFlag.DairyFree])
+        );
         var read = await system.Send<Result<Eater>>(new GetEater(sam.Caller, robin.Id));
 
         await Assert.That(updated.IsSuccess).IsTrue();
@@ -58,9 +73,15 @@ public class ChangingEaters
     {
         await using var system = await AccountsAndHouseholds.StartAsync();
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var robin = (await system.Send<Result<Eater>>(new AddEater(sam.Caller, "Robin", [DietaryFlag.NutFree]))).Value;
+        var robin = (
+            await system.Send<Result<Eater>>(
+                new AddEater(sam.Caller, "Robin", [DietaryFlag.NutFree])
+            )
+        ).Value;
 
-        var refused = await system.Send<Result<Eater>>(new UpdateEater(sam.Caller, robin.Id, " ", []));
+        var refused = await system.Send<Result<Eater>>(
+            new UpdateEater(sam.Caller, robin.Id, " ", [])
+        );
         var read = await system.Send<Result<Eater>>(new GetEater(sam.Caller, robin.Id));
 
         await Assert.That(refused.HasError<EaterNameMissing>()).IsTrue();
@@ -74,12 +95,16 @@ public class ChangingEaters
         await using var system = await AccountsAndHouseholds.StartAsync();
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
 
-        var updated = await system.Send<Result<Eater>>(new UpdateEater(sam.Caller, sam.AccountId, "Sam", [DietaryFlag.GlutenFree]));
+        var updated = await system.Send<Result<Eater>>(
+            new UpdateEater(sam.Caller, sam.AccountId, "Sam", [DietaryFlag.GlutenFree])
+        );
         var listed = await system.Send<Result<IReadOnlyList<Eater>>>(new ListEaters(sam.Caller));
 
         await Assert.That(updated.IsSuccess).IsTrue();
         await Assert.That(listed.Value.Count).IsEqualTo(1);
-        await Assert.That(listed.Value.Single().DietaryFlags).IsEquivalentTo([DietaryFlag.GlutenFree]);
+        await Assert
+            .That(listed.Value.Single().DietaryFlags)
+            .IsEquivalentTo([DietaryFlag.GlutenFree]);
     }
 
     [Test]
@@ -88,9 +113,13 @@ public class ChangingEaters
         await using var system = await AccountsAndHouseholds.StartAsync();
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
         var alex = await SignedUpAccount.RegisterAsync(system, "alex@example.com", "Alex");
-        system.Fake<InMemoryHouseholdRepository>().Join(sam.Caller.HouseholdId, new Member(alex.AccountId, "Alex", HouseholdRole.Member));
+        system
+            .Fake<InMemoryHouseholdRepository>()
+            .Join(sam.Caller.HouseholdId, new Member(alex.AccountId, "Alex", HouseholdRole.Member));
 
-        var renamed = await system.Send<Result<Eater>>(new UpdateEater(sam.Caller, alex.AccountId, "Alexandra", []));
+        var renamed = await system.Send<Result<Eater>>(
+            new UpdateEater(sam.Caller, alex.AccountId, "Alexandra", [])
+        );
         var removedOther = await system.Send<Result>(new RemoveEater(sam.Caller, alex.AccountId));
         var removedSelf = await system.Send<Result>(new RemoveEater(sam.Caller, sam.AccountId));
         var listed = await system.Send<Result<IReadOnlyList<Eater>>>(new ListEaters(sam.Caller));

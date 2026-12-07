@@ -34,8 +34,15 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             account.HasKey(a => a.Id);
             account.Property(a => a.Email).HasColumnType("citext").HasMaxLength(254);
             account.Property(a => a.DisplayName).HasMaxLength(100);
-            account.HasIndex(a => a.Email).HasDatabaseName(AccountEntityNames.EmailIndex).IsUnique();
-            account.HasMany(a => a.Passkeys).WithOne().HasForeignKey(p => p.AccountId).OnDelete(DeleteBehavior.Cascade);
+            account
+                .HasIndex(a => a.Email)
+                .HasDatabaseName(AccountEntityNames.EmailIndex)
+                .IsUnique();
+            account
+                .HasMany(a => a.Passkeys)
+                .WithOne()
+                .HasForeignKey(p => p.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Passkey>(passkey =>
@@ -51,7 +58,11 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             household.ToTable("Households");
             household.HasKey(h => h.Id);
             household.Property(h => h.Name).HasMaxLength(200);
-            household.HasMany(h => h.Members).WithOne().HasForeignKey(m => m.HouseholdId).OnDelete(DeleteBehavior.Cascade);
+            household
+                .HasMany(h => h.Members)
+                .WithOne()
+                .HasForeignKey(m => m.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Member>(member =>
@@ -60,7 +71,11 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             member.HasKey(m => new { m.HouseholdId, m.AccountId });
             member.HasIndex(m => m.AccountId);
             member.Property(m => m.Role).HasConversion<string>().HasMaxLength(20);
-            member.HasOne(m => m.Account).WithMany().HasForeignKey(m => m.AccountId).OnDelete(DeleteBehavior.Cascade);
+            member
+                .HasOne(m => m.Account)
+                .WithMany()
+                .HasForeignKey(m => m.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Eater>(eater =>
@@ -68,7 +83,11 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             eater.ToTable("Eaters");
             eater.HasKey(e => new { e.HouseholdId, e.Id });
             eater.Property(e => e.Name).HasMaxLength(100);
-            eater.HasOne<Household>().WithMany().HasForeignKey(e => e.HouseholdId).OnDelete(DeleteBehavior.Cascade);
+            eater
+                .HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(e => e.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Invitation>(invitation =>
@@ -76,7 +95,11 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             invitation.ToTable("Invitations");
             invitation.HasKey(i => new { i.HouseholdId, i.Id });
             invitation.HasIndex(i => i.TokenHash).IsUnique();
-            invitation.HasOne<Household>().WithMany().HasForeignKey(i => i.HouseholdId).OnDelete(DeleteBehavior.Cascade);
+            invitation
+                .HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(i => i.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

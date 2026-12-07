@@ -16,12 +16,14 @@ internal static class RunningBlobStore
         Environment.SetEnvironmentVariable("AWS_SECRET_ACCESS_KEY", "test");
 
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["AWS:ServiceURL"] = system.App.GetEndpoint("s3", "edge").ToString(),
-            ["AWS:AuthenticationRegion"] = "us-east-1",
-            ["BlobStore:Bucket"] = bucket,
-        });
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["AWS:ServiceURL"] = system.App.GetEndpoint("s3", "edge").ToString(),
+                ["AWS:AuthenticationRegion"] = "us-east-1",
+                ["BlobStore:Bucket"] = bucket,
+            }
+        );
         builder.AddKungFoodS3();
 
         return builder.Build();

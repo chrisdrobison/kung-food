@@ -14,5 +14,6 @@ internal static class RationalRounding
     public static Rational Nearest(Rational value, Rational step) =>
         new Rational(Floor(value / step + new Rational(1, 2))) * step;
 
-    public static bool IsMultipleOf(Rational value, Rational step) => (value / step).Denominator.IsOne;
+    public static bool IsMultipleOf(Rational value, Rational step) =>
+        (value / step).Denominator.IsOne;
 }

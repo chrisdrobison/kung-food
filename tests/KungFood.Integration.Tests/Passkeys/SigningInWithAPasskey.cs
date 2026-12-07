@@ -34,7 +34,12 @@ public class SigningInWithAPasskey
 
         var unique = Guid.NewGuid().ToString("N");
 
-        var registered = await Register(browser, new SoftwareAuthenticator(), $"  Sam.{unique}@Example.COM ", "  Sam  ");
+        var registered = await Register(
+            browser,
+            new SoftwareAuthenticator(),
+            $"  Sam.{unique}@Example.COM ",
+            "  Sam  "
+        );
 
         await Assert.That(registered.Email).IsEqualTo($"sam.{unique}@example.com");
         await Assert.That(registered.DisplayName).IsEqualTo("Sam");
@@ -92,7 +97,13 @@ public class SigningInWithAPasskey
 
         await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(options.GetProperty("rpId").GetString()).IsEqualTo("localhost");
-        await Assert.That(options.TryGetProperty("allowCredentials", out var allowed) ? allowed.GetArrayLength() : 0).IsEqualTo(0);
+        await Assert
+            .That(
+                options.TryGetProperty("allowCredentials", out var allowed)
+                    ? allowed.GetArrayLength()
+                    : 0
+            )
+            .IsEqualTo(0);
     }
 
     [Test]
@@ -123,7 +134,10 @@ public class SigningInWithAPasskey
         await Register(first, new SoftwareAuthenticator(), email, "Sam");
 
         using var second = NewBrowser();
-        var begin = await second.Post("/api/auth/register/begin", new { email = email.ToUpperInvariant(), displayName = "Other Sam" });
+        var begin = await second.Post(
+            "/api/auth/register/begin",
+            new { email = email.ToUpperInvariant(), displayName = "Other Sam" }
+        );
 
         await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
         await AssertProblem(begin, "email-taken");
@@ -140,8 +154,14 @@ public class SigningInWithAPasskey
         var firstOptions = await BeginRegistration(first, email, "First");
         var secondOptions = await BeginRegistration(second, email, "Second");
 
-        var firstFinish = await first.Post("/api/auth/register/finish", firstPasskey.Register(firstOptions, first.Origin));
-        var secondFinish = await second.Post("/api/auth/register/finish", secondPasskey.Register(secondOptions, second.Origin));
+        var firstFinish = await first.Post(
+            "/api/auth/register/finish",
+            firstPasskey.Register(firstOptions, first.Origin)
+        );
+        var secondFinish = await second.Post(
+            "/api/auth/register/finish",
+            secondPasskey.Register(secondOptions, second.Origin)
+        );
 
         await Assert.That(firstFinish.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(secondFinish.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
@@ -151,7 +171,11 @@ public class SigningInWithAPasskey
     [Arguments("", "Sam", "email-invalid")]
     [Arguments("not-an-email", "Sam", "email-invalid")]
     [Arguments("sam@example.com", "  ", "display-name-missing")]
-    public async Task Registering_with_unusable_details_is_refused_before_any_passkey_is_offered(string email, string displayName, string error)
+    public async Task Registering_with_unusable_details_is_refused_before_any_passkey_is_offered(
+        string email,
+        string displayName,
+        string error
+    )
     {
         using var browser = NewBrowser();
 
@@ -168,10 +192,16 @@ public class SigningInWithAPasskey
         using var browser = NewBrowser();
         var options = await BeginRegistration(browser, email, "Sam");
 
-        var finish = await browser.Post("/api/auth/register/finish", new SoftwareAuthenticator().Register(options, "https://evil.example"));
+        var finish = await browser.Post(
+            "/api/auth/register/finish",
+            new SoftwareAuthenticator().Register(options, "https://evil.example")
+        );
         var me = await browser.Get("/api/auth/me");
         using var retry = NewBrowser();
-        var again = await retry.Post("/api/auth/register/begin", new { email, displayName = "Sam" });
+        var again = await retry.Post(
+            "/api/auth/register/begin",
+            new { email, displayName = "Sam" }
+        );
 
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await AssertProblem(finish, "passkey-rejected");
@@ -186,10 +216,15 @@ public class SigningInWithAPasskey
         using var other = NewBrowser();
         var options = await BeginRegistration(other, NewEmail(), "Sam");
 
-        var finish = await browser.Post("/api/auth/register/finish", new SoftwareAuthenticator().Register(options, browser.Origin));
+        var finish = await browser.Post(
+            "/api/auth/register/finish",
+            new SoftwareAuthenticator().Register(options, browser.Origin)
+        );
 
         await Assert.That((int)finish.StatusCode).IsBetween(400, 499);
-        await Assert.That((await browser.Get("/api/auth/me")).StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert
+            .That((await browser.Get("/api/auth/me")).StatusCode)
+            .IsEqualTo(HttpStatusCode.Unauthorized);
     }
 
     [Test]
@@ -200,7 +235,10 @@ public class SigningInWithAPasskey
         using var other = NewBrowser();
         var options = await BeginSignIn(other);
 
-        var finish = await browser.Post("/api/auth/sign-in/finish", passkey.SignIn(options, browser.Origin));
+        var finish = await browser.Post(
+            "/api/auth/sign-in/finish",
+            passkey.SignIn(options, browser.Origin)
+        );
 
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await AssertProblem(finish, "sign-in-failed");
@@ -213,16 +251,23 @@ public class SigningInWithAPasskey
         using var browser = NewBrowser();
         var options = await BeginSignIn(browser);
 
-        var finish = await browser.Post("/api/auth/sign-in/finish", passkey.SignIn(options, browser.Origin, assertion =>
-        {
-            var response = assertion["response"]!;
-            var signature = SoftwareAuthenticator.FromBase64Url(response["signature"]!.GetValue<string>());
-            signature[^1] ^= 0xFF;
-            response["signature"] = SoftwareAuthenticator.Base64Url(signature);
-        }));
+        var finish = await browser.Post(
+            "/api/auth/sign-in/finish",
+            passkey.SignIn(options, browser.Origin, assertion =>
+            {
+                var response = assertion["response"]!;
+                var signature = SoftwareAuthenticator.FromBase64Url(
+                    response["signature"]!.GetValue<string>()
+                );
+                signature[^1] ^= 0xFF;
+                response["signature"] = SoftwareAuthenticator.Base64Url(signature);
+            })
+        );
 
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That((await browser.Get("/api/auth/me")).StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert
+            .That((await browser.Get("/api/auth/me")).StatusCode)
+            .IsEqualTo(HttpStatusCode.Unauthorized);
     }
 
     [Test]
@@ -232,7 +277,10 @@ public class SigningInWithAPasskey
         using var browser = NewBrowser();
         var options = await BeginSignIn(browser);
 
-        var finish = await browser.Post("/api/auth/sign-in/finish", passkey.SignIn(options, "https://evil.example"));
+        var finish = await browser.Post(
+            "/api/auth/sign-in/finish",
+            passkey.SignIn(options, "https://evil.example")
+        );
 
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
     }
@@ -243,7 +291,10 @@ public class SigningInWithAPasskey
         using var browser = NewBrowser();
         var options = await BeginSignIn(browser);
 
-        var finish = await browser.Post("/api/auth/sign-in/finish", new SoftwareAuthenticator().SignIn(options, browser.Origin));
+        var finish = await browser.Post(
+            "/api/auth/sign-in/finish",
+            new SoftwareAuthenticator().SignIn(options, browser.Origin)
+        );
 
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
     }
@@ -262,7 +313,9 @@ public class SigningInWithAPasskey
 
         await Assert.That(first.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(replay.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That((await browser.Get("/api/auth/me")).StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert
+            .That((await browser.Get("/api/auth/me")).StatusCode)
+            .IsEqualTo(HttpStatusCode.Unauthorized);
     }
 
     [Test]
@@ -311,24 +364,57 @@ public class SigningInWithAPasskey
         var secondPasskey = new SoftwareAuthenticator();
         var firstOptions = await BeginRegistration(first, email, "First");
         var secondOptions = await BeginRegistration(second, email, "Second");
-        await first.Post("/api/auth/register/finish", firstPasskey.Register(firstOptions, first.Origin));
+        await first.Post(
+            "/api/auth/register/finish",
+            firstPasskey.Register(firstOptions, first.Origin)
+        );
 
-        var secondFinish = await second.Post("/api/auth/register/finish", secondPasskey.Register(secondOptions, second.Origin));
+        var secondFinish = await second.Post(
+            "/api/auth/register/finish",
+            secondPasskey.Register(secondOptions, second.Origin)
+        );
 
         await Assert.That(secondFinish.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
-        await Assert.That(await Count("SELECT count(*) FROM \"Accounts\" WHERE \"Email\" = @email", ("email", email))).IsEqualTo(1);
-        await Assert.That(await Count("SELECT count(*) FROM \"AccountPasskeys\" WHERE \"CredentialId\" = @id", ("id", CredentialBytes(secondPasskey)))).IsEqualTo(0);
-        await Assert.That(await Count("SELECT count(*) FROM \"AccountPasskeys\" WHERE \"CredentialId\" = @id", ("id", CredentialBytes(firstPasskey)))).IsEqualTo(1);
+        await Assert
+            .That(
+                await Count(
+                    "SELECT count(*) FROM \"Accounts\" WHERE \"Email\" = @email",
+                    ("email", email)
+                )
+            )
+            .IsEqualTo(1);
+        await Assert
+            .That(
+                await Count(
+                    "SELECT count(*) FROM \"AccountPasskeys\" WHERE \"CredentialId\" = @id",
+                    ("id", CredentialBytes(secondPasskey))
+                )
+            )
+            .IsEqualTo(0);
+        await Assert
+            .That(
+                await Count(
+                    "SELECT count(*) FROM \"AccountPasskeys\" WHERE \"CredentialId\" = @id",
+                    ("id", CredentialBytes(firstPasskey))
+                )
+            )
+            .IsEqualTo(1);
     }
 
-    private static byte[] CredentialBytes(SoftwareAuthenticator passkey) => SoftwareAuthenticator.FromBase64Url(passkey.CredentialId);
+    private static byte[] CredentialBytes(SoftwareAuthenticator passkey) =>
+        SoftwareAuthenticator.FromBase64Url(passkey.CredentialId);
 
     private async Task<long> StoredSignCount(SoftwareAuthenticator passkey) =>
-        await Count("SELECT \"SignCount\" FROM \"AccountPasskeys\" WHERE \"CredentialId\" = @id", ("id", CredentialBytes(passkey)));
+        await Count(
+            "SELECT \"SignCount\" FROM \"AccountPasskeys\" WHERE \"CredentialId\" = @id",
+            ("id", CredentialBytes(passkey))
+        );
 
     private async Task<long> Count(string sql, params (string Name, object Value)[] parameters)
     {
-        await using var connection = new NpgsqlConnection(await System.App.GetConnectionStringAsync("kungfood"));
+        await using var connection = new NpgsqlConnection(
+            await System.App.GetConnectionStringAsync("kungfood")
+        );
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters)
@@ -348,7 +434,11 @@ public class SigningInWithAPasskey
         return passkey;
     }
 
-    private static async Task<string> BeginRegistration(Browser browser, string email, string displayName)
+    private static async Task<string> BeginRegistration(
+        Browser browser,
+        string email,
+        string displayName
+    )
     {
         var begin = await browser.Post("/api/auth/register/begin", new { email, displayName });
         await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -366,15 +456,29 @@ public class SigningInWithAPasskey
     {
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
 
-        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/problem+json");
-        await Assert.That(problem.GetProperty("type").GetString()).IsEqualTo($"urn:kungfood:problem:{slug}");
-        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo((int)response.StatusCode);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo($"urn:kungfood:problem:{slug}");
+        await Assert
+            .That(problem.GetProperty("status").GetInt32())
+            .IsEqualTo((int)response.StatusCode);
     }
 
-    private static async Task<AccountBody> Register(Browser browser, SoftwareAuthenticator passkey, string email, string displayName)
+    private static async Task<AccountBody> Register(
+        Browser browser,
+        SoftwareAuthenticator passkey,
+        string email,
+        string displayName
+    )
     {
         var options = await BeginRegistration(browser, email, displayName);
-        var finish = await browser.Post("/api/auth/register/finish", passkey.Register(options, browser.Origin));
+        var finish = await browser.Post(
+            "/api/auth/register/finish",
+            passkey.Register(options, browser.Origin)
+        );
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
         return (await finish.Content.ReadFromJsonAsync<AccountBody>())!;
     }
@@ -382,7 +486,10 @@ public class SigningInWithAPasskey
     private static async Task<AccountBody> SignIn(Browser browser, SoftwareAuthenticator passkey)
     {
         var options = await BeginSignIn(browser);
-        var finish = await browser.Post("/api/auth/sign-in/finish", passkey.SignIn(options, browser.Origin));
+        var finish = await browser.Post(
+            "/api/auth/sign-in/finish",
+            passkey.SignIn(options, browser.Origin)
+        );
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
         return (await finish.Content.ReadFromJsonAsync<AccountBody>())!;
     }

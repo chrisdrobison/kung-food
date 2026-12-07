@@ -12,7 +12,9 @@ public class RegisteringAnAccount
     {
         await using var system = await StartAsync();
 
-        var started = await system.Send<Result<Account>>(new StartRegistration("Sam@Example.com ", " Sam Cook "));
+        var started = await system.Send<Result<Account>>(
+            new StartRegistration("Sam@Example.com ", " Sam Cook ")
+        );
 
         await Assert.That(started.IsSuccess).IsTrue();
         await Assert.That(started.Value.Email).IsEqualTo("sam@example.com");
@@ -42,7 +44,9 @@ public class RegisteringAnAccount
     {
         await using var system = await StartAsync();
 
-        var started = await system.Send<Result<Account>>(new StartRegistration("sam@example.com", "   "));
+        var started = await system.Send<Result<Account>>(
+            new StartRegistration("sam@example.com", "   ")
+        );
 
         await Assert.That(started.HasError<DisplayNameMissing>()).IsTrue();
     }
@@ -52,7 +56,9 @@ public class RegisteringAnAccount
     {
         await using var system = await StartAsync();
 
-        var started = await system.Send<Result<Account>>(new StartRegistration("sam@example.com", new string('a', 101)));
+        var started = await system.Send<Result<Account>>(
+            new StartRegistration("sam@example.com", new string('a', 101))
+        );
 
         await Assert.That(started.HasError<DisplayNameTooLong>()).IsTrue();
     }
@@ -63,7 +69,9 @@ public class RegisteringAnAccount
         await using var system = await StartAsync();
         await system.Send<Result>(Register(Guid.NewGuid(), "sam@example.com", "Sam"));
 
-        var started = await system.Send<Result<Account>>(new StartRegistration("SAM@example.com", "Another Sam"));
+        var started = await system.Send<Result<Account>>(
+            new StartRegistration("SAM@example.com", "Another Sam")
+        );
 
         await Assert.That(started.HasError<EmailTaken>()).IsTrue();
     }
@@ -77,8 +85,12 @@ public class RegisteringAnAccount
         var created = await system.Send<Result>(Register(id, " Sam@Example.com", " Sam "));
 
         await Assert.That(created.IsSuccess).IsTrue();
-        await Assert.That(system.Fake<InMemoryAccountRepository>().All).IsEquivalentTo([new Account(id, "sam@example.com", "Sam")]);
-        await Assert.That(system.Fake<InMemoryAccountRepository>().AllPasskeys.Select(p => p.AccountId)).IsEquivalentTo([id]);
+        await Assert
+            .That(system.Fake<InMemoryAccountRepository>().All)
+            .IsEquivalentTo([new Account(id, "sam@example.com", "Sam")]);
+        await Assert
+            .That(system.Fake<InMemoryAccountRepository>().AllPasskeys.Select(p => p.AccountId))
+            .IsEquivalentTo([id]);
     }
 
     [Test]
@@ -88,11 +100,17 @@ public class RegisteringAnAccount
         var first = Guid.NewGuid();
         await system.Send<Result>(Register(first, "sam@example.com", "Sam"));
 
-        var created = await system.Send<Result>(Register(Guid.NewGuid(), "Sam@example.com", "Other"));
+        var created = await system.Send<Result>(
+            Register(Guid.NewGuid(), "Sam@example.com", "Other")
+        );
 
         await Assert.That(created.HasError<EmailTaken>()).IsTrue();
-        await Assert.That(system.Fake<InMemoryAccountRepository>().All.Select(a => a.Id)).IsEquivalentTo([first]);
-        await Assert.That(system.Fake<InMemoryAccountRepository>().AllPasskeys.Select(p => p.AccountId)).IsEquivalentTo([first]);
+        await Assert
+            .That(system.Fake<InMemoryAccountRepository>().All.Select(a => a.Id))
+            .IsEquivalentTo([first]);
+        await Assert
+            .That(system.Fake<InMemoryAccountRepository>().AllPasskeys.Select(p => p.AccountId))
+            .IsEquivalentTo([first]);
     }
 
     [Test]

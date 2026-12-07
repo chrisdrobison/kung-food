@@ -19,7 +19,5 @@ internal sealed class RefusalsAsProblemDetails : IAlwaysRunResultFilter
         result.ContentTypes.Add(Problems.ContentType);
     }
 
-    public void OnResultExecuted(ResultExecutedContext context)
-    {
-    }
+    public void OnResultExecuted(ResultExecutedContext context) { }
 }

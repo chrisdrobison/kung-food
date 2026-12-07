@@ -10,30 +10,57 @@ internal static class HouseholdSession
     private const string InvitationTokenHash = "kungfood.invitation_token_hash";
 
     public static Task<T> InHouseholdAsync<T>(
-        this KungFoodDbContext db, Guid householdId, Func<Task<T>> work, CancellationToken cancellationToken) =>
-        RunAsync(db, Household, householdId.ToString(), work, cancellationToken);
+        this KungFoodDbContext db,
+        Guid householdId,
+        Func<Task<T>> work,
+        CancellationToken cancellationToken
+    ) => RunAsync(db, Household, householdId.ToString(), work, cancellationToken);
 
     public static Task<T> ForAccountAsync<T>(
-        this KungFoodDbContext db, Guid accountId, Func<Task<T>> work, CancellationToken cancellationToken) =>
-        RunAsync(db, Account, accountId.ToString(), work, cancellationToken);
+        this KungFoodDbContext db,
+        Guid accountId,
+        Func<Task<T>> work,
+        CancellationToken cancellationToken
+    ) => RunAsync(db, Account, accountId.ToString(), work, cancellationToken);
 
     public static Task<T> ForInvitationAsync<T>(
-        this KungFoodDbContext db, byte[] tokenHash, Func<Task<T>> work, CancellationToken cancellationToken) =>
-        RunAsync(db, InvitationTokenHash, Convert.ToHexStringLower(tokenHash), work, cancellationToken);
+        this KungFoodDbContext db,
+        byte[] tokenHash,
+        Func<Task<T>> work,
+        CancellationToken cancellationToken
+    ) =>
+        RunAsync(
+            db,
+            InvitationTokenHash,
+            Convert.ToHexStringLower(tokenHash),
+            work,
+            cancellationToken
+        );
 
     private static async Task<T> RunAsync<T>(
-        KungFoodDbContext db, string setting, string value, Func<Task<T>> work, CancellationToken cancellationToken)
+        KungFoodDbContext db,
+        string setting,
+        string value,
+        Func<Task<T>> work,
+        CancellationToken cancellationToken
+    )
     {
         var owned = db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
         await using var _ = owned;
 
-        await db.Database.ExecuteSqlAsync($"SELECT set_config({setting}, {value}, true)", cancellationToken);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT set_config({setting}, {value}, true)",
+            cancellationToken
+        );
         var result = await work();
 
         if (owned is null)
-            await db.Database.ExecuteSqlAsync($"SELECT set_config({setting}, '', true)", cancellationToken);
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT set_config({setting}, '', true)",
+                cancellationToken
+            );
         else
             await owned.CommitAsync(cancellationToken);
 

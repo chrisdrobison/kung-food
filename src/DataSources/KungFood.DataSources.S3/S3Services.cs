@@ -19,13 +19,17 @@ public static class S3Services
 
         // Path-style addressing works against real S3 and every emulator; the AWS section cannot set it.
         builder.Services.AddAWSService<IAmazonS3>(
-            (client, _) => ((AmazonS3Config)client).ForcePathStyle = true);
+            (client, _) => ((AmazonS3Config)client).ForcePathStyle = true
+        );
 
         builder.Services.AddSingleton(
             builder.Configuration.GetSection(BlobStoreOptions.Section).Get<BlobStoreOptions>()
-            ?? new BlobStoreOptions());
+                ?? new BlobStoreOptions()
+        );
         builder.Services.AddSingleton<S3BlobStore>();
-        builder.Services.AddSingleton<IBlobStore>(services => services.GetRequiredService<S3BlobStore>());
+        builder.Services.AddSingleton<IBlobStore>(services =>
+            services.GetRequiredService<S3BlobStore>()
+        );
 
         builder.Services.AddHealthChecks().AddCheck<BlobStoreHealthCheck>("blob-store");
     }

@@ -9,27 +9,41 @@ namespace KungFood.Architecture.Tests;
 // fails on an entry that is blank or stale, so the list cannot rot.
 public static class HouseholdScopeAllowList
 {
-    private const string AccountBelongsToAPerson = "An account belongs to a person, not to a household.";
+    private const string AccountBelongsToAPerson =
+        "An account belongs to a person, not to a household.";
 
-    public static IReadOnlyDictionary<Type, string> Messages { get; } = new Dictionary<Type, string>
-    {
-        [typeof(ListPasskeys)] = AccountBelongsToAPerson,
-        [typeof(StartRegistration)] = AccountBelongsToAPerson,
-        [typeof(RecordPasskeyUse)] = AccountBelongsToAPerson,
-        [typeof(FindAccountByPasskey)] = AccountBelongsToAPerson,
-        [typeof(GetPasskey)] = AccountBelongsToAPerson,
-        [typeof(RemovePasskey)] = AccountBelongsToAPerson,
-        [typeof(GetAccount)] = AccountBelongsToAPerson,
-        [typeof(RegisterAccount)] = "The account exists before any household; registering it starts its first.",
-        [typeof(ResolveCaller)] = "Runs before there is a caller to scope to; it is how a transport gets one.",
-        [typeof(ListHouseholds)] = "Answers which households an account has, so it cannot start inside one.",
-        [typeof(AcceptInvitation)] = "Made by someone who is not a member yet; the token names the household, and accepting is what makes them one.",
-    };
+    public static IReadOnlyDictionary<Type, string> Messages { get; } =
+        new Dictionary<Type, string>
+        {
+            [typeof(ListPasskeys)] = AccountBelongsToAPerson,
+            [typeof(StartRegistration)] = AccountBelongsToAPerson,
+            [typeof(RecordPasskeyUse)] = AccountBelongsToAPerson,
+            [typeof(FindAccountByPasskey)] = AccountBelongsToAPerson,
+            [typeof(GetPasskey)] = AccountBelongsToAPerson,
+            [typeof(RemovePasskey)] = AccountBelongsToAPerson,
+            [typeof(GetAccount)] = AccountBelongsToAPerson,
+            [typeof(RegisterAccount)] =
+                "The account exists before any household; registering it starts its first.",
+            [typeof(ResolveCaller)] =
+                "Runs before there is a caller to scope to; it is how a transport gets one.",
+            [typeof(ListHouseholds)] =
+                "Answers which households an account has, so it cannot start inside one.",
+            [typeof(AcceptInvitation)] =
+                "Made by someone who is not a member yet; the token names the household, and accepting is what makes them one.",
+        };
 
     public static IReadOnlyList<PortExemption> Ports { get; } =
     [
         new(typeof(IAccountRepository), null, "Accounts belong to people, not to households."),
-        new(typeof(IHouseholdRepository), nameof(IHouseholdRepository.ForAccountAsync), "Finds the households of one account, so it cannot be given one."),
-        new(typeof(IInvitationRepository), nameof(IInvitationRepository.AcceptAsync), "Finds the invitation by its token hash, which names the household, before the account is a member of it."),
+        new(
+            typeof(IHouseholdRepository),
+            nameof(IHouseholdRepository.ForAccountAsync),
+            "Finds the households of one account, so it cannot be given one."
+        ),
+        new(
+            typeof(IInvitationRepository),
+            nameof(IInvitationRepository.AcceptAsync),
+            "Finds the invitation by its token hash, which names the household, before the account is a member of it."
+        ),
     ];
 }

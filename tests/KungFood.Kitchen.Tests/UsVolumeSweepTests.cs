@@ -8,7 +8,13 @@ namespace KungFood.Kitchen.Tests;
 /// </summary>
 public class UsVolumeSweepTests
 {
-    private static readonly Rational[] Tolerances = [DisplayTolerance.Default, DisplayTolerance.Strict, Rational.Zero, new(1, 10)];
+    private static readonly Rational[] Tolerances =
+    [
+        DisplayTolerance.Default,
+        DisplayTolerance.Strict,
+        Rational.Zero,
+        new(1, 10),
+    ];
 
     private static readonly Lazy<List<Rational>> Points = new(BuildPoints);
 
@@ -16,10 +22,17 @@ public class UsVolumeSweepTests
     {
         var measures = new List<Rational>(OwnedTeaspoons);
         measures.AddRange(OwnedTablespoons.Select(t => t * 3));
-        var cups = Enumerable.Range(1, 12).Select(k => new Rational(k, 4)).Concat(Enumerable.Range(1, 9).Select(k => new Rational(k, 3))).Distinct().ToList();
+        var cups = Enumerable
+            .Range(1, 12)
+            .Select(k => new Rational(k, 4))
+            .Concat(Enumerable.Range(1, 9).Select(k => new Rational(k, 3)))
+            .Distinct()
+            .ToList();
         measures.AddRange(cups.Select(c => c * 48));
         measures.AddRange(cups.SelectMany(c => CompoundTablespoons.Select(t => c * 48 + t * 3)));
-        measures.AddRange(CompoundLeadTablespoons.SelectMany(l => CompoundTeaspoons.Select(t => l * 3 + t)));
+        measures.AddRange(
+            CompoundLeadTablespoons.SelectMany(l => CompoundTeaspoons.Select(t => l * 3 + t))
+        );
 
         var nudge = new Rational(1, 10000);
         var points = new HashSet<Rational>();
@@ -27,7 +40,10 @@ public class UsVolumeSweepTests
         {
             foreach (var tolerance in Tolerances.Where(t => t.Sign > 0))
             {
-                foreach (var edge in (Rational[])[m / (Rational.One + tolerance), m / (Rational.One - tolerance)])
+                foreach (
+                    var edge in (Rational[])
+                        [m / (Rational.One + tolerance), m / (Rational.One - tolerance)]
+                )
                 {
                     points.UnionWith([edge, edge - nudge, edge + nudge]);
                 }
@@ -48,10 +64,17 @@ public class UsVolumeSweepTests
             {
                 var quantity = Quantity.Exact(x, Unit.Teaspoon);
                 var shown = QuantityDisplay.Display(quantity, UnitSystem.Us, tolerance).Low!;
-                var message = DisplayBoundsPropertyTests.UsVolume(x, Value(shown, quantity, UnitSystem.Us), shown, tolerance);
+                var message = DisplayBoundsPropertyTests.UsVolume(
+                    x,
+                    Value(shown, quantity, UnitSystem.Us),
+                    shown,
+                    tolerance
+                );
                 if (message is not null)
                 {
-                    throw new PropertyViolationException($"{message}: {x} tsp at tolerance {tolerance} shows {Terms(shown)}");
+                    throw new PropertyViolationException(
+                        $"{message}: {x} tsp at tolerance {tolerance} shows {Terms(shown)}"
+                    );
                 }
             }
         }
@@ -67,10 +90,16 @@ public class UsVolumeSweepTests
             foreach (var x in Points.Value)
             {
                 var quantity = Quantity.Exact(x, Unit.Teaspoon);
-                var value = Value(QuantityDisplay.Display(quantity, UnitSystem.Us, tolerance).Low!, quantity, UnitSystem.Us);
+                var value = Value(
+                    QuantityDisplay.Display(quantity, UnitSystem.Us, tolerance).Low!,
+                    quantity,
+                    UnitSystem.Us
+                );
                 if (value < previousValue)
                 {
-                    throw new PropertyViolationException($"{previousX} tsp shows {previousValue} tsp but the larger {x} tsp shows {value} tsp at tolerance {tolerance}");
+                    throw new PropertyViolationException(
+                        $"{previousX} tsp shows {previousValue} tsp but the larger {x} tsp shows {value} tsp at tolerance {tolerance}"
+                    );
                 }
                 (previousValue, previousX) = (value, x);
             }

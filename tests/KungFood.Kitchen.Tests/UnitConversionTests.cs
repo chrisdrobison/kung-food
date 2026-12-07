@@ -21,25 +21,33 @@ public class UnitConversionTests
     [Test]
     public async Task A_volume_cannot_be_converted_to_a_mass_without_a_density()
     {
-        await Assert.That(() => Quantity.Exact(1, Unit.Cup).ConvertTo(Unit.Gram)).Throws<InvalidOperationException>();
+        await Assert
+            .That(() => Quantity.Exact(1, Unit.Cup).ConvertTo(Unit.Gram))
+            .Throws<InvalidOperationException>();
     }
 
     [Test]
     public async Task A_mass_cannot_be_converted_to_a_volume()
     {
-        await Assert.That(() => Quantity.Exact(1, Unit.Pound).ConvertTo(Unit.Cup)).Throws<InvalidOperationException>();
+        await Assert
+            .That(() => Quantity.Exact(1, Unit.Pound).ConvertTo(Unit.Cup))
+            .Throws<InvalidOperationException>();
     }
 
     [Test]
     public async Task A_quantity_without_a_unit_cannot_be_converted()
     {
-        await Assert.That(() => Quantity.Exact(3).ConvertTo(Unit.Cup)).Throws<InvalidOperationException>();
+        await Assert
+            .That(() => Quantity.Exact(3).ConvertTo(Unit.Cup))
+            .Throws<InvalidOperationException>();
     }
 
     [Test]
     public async Task A_to_taste_quantity_cannot_be_converted()
     {
-        await Assert.That(() => Quantity.ToTaste().ConvertTo(Unit.Cup)).Throws<InvalidOperationException>();
+        await Assert
+            .That(() => Quantity.ToTaste().ConvertTo(Unit.Cup))
+            .Throws<InvalidOperationException>();
     }
 
     [Test]
@@ -55,7 +63,9 @@ public class UnitConversionTests
     {
         var converted = Quantity.Exact(1, Unit.Pound).ConvertTo(Unit.Gram);
 
-        await Assert.That(converted).IsEqualTo(Quantity.Exact(new Rational(45359237, 100000), Unit.Gram));
+        await Assert
+            .That(converted)
+            .IsEqualTo(Quantity.Exact(new Rational(45359237, 100000), Unit.Gram));
     }
 
     [Test]
@@ -71,7 +81,9 @@ public class UnitConversionTests
     {
         var converted = Quantity.Exact(1, Unit.Cup).ConvertTo(Unit.Milliliter);
 
-        await Assert.That(converted).IsEqualTo(Quantity.Exact(new Rational(2365882365, 10000000), Unit.Milliliter));
+        await Assert
+            .That(converted)
+            .IsEqualTo(Quantity.Exact(new Rational(2365882365, 10000000), Unit.Milliliter));
     }
 
     [Test]
@@ -79,7 +91,9 @@ public class UnitConversionTests
     {
         var converted = Quantity.Exact(1, Unit.Teaspoon).ConvertTo(Unit.Milliliter);
 
-        await Assert.That(converted).IsEqualTo(Quantity.Exact(new Rational(492892159375, 100000000000), Unit.Milliliter));
+        await Assert
+            .That(converted)
+            .IsEqualTo(Quantity.Exact(new Rational(492892159375, 100000000000), Unit.Milliliter));
     }
 
     [Test]
@@ -89,16 +103,26 @@ public class UnitConversionTests
 
         var converted = Quantity.Exact(1, Unit.Gallon).ConvertTo(Unit.Milliliter);
 
-        await Assert.That(converted).IsEqualTo(Quantity.Exact(231 * inch * inch * inch, Unit.Milliliter));
+        await Assert
+            .That(converted)
+            .IsEqualTo(Quantity.Exact(231 * inch * inch * inch, Unit.Milliliter));
     }
 
     [Test]
     public async Task The_us_volume_ladder_nests_exactly()
     {
-        await Assert.That(Quantity.Exact(1, Unit.FluidOunce).ConvertTo(Unit.Tablespoon)).IsEqualTo(Quantity.Exact(2, Unit.Tablespoon));
-        await Assert.That(Quantity.Exact(1, Unit.Pint).ConvertTo(Unit.Cup)).IsEqualTo(Quantity.Exact(2, Unit.Cup));
-        await Assert.That(Quantity.Exact(1, Unit.Quart).ConvertTo(Unit.Pint)).IsEqualTo(Quantity.Exact(2, Unit.Pint));
-        await Assert.That(Quantity.Exact(1, Unit.Gallon).ConvertTo(Unit.Quart)).IsEqualTo(Quantity.Exact(4, Unit.Quart));
+        await Assert
+            .That(Quantity.Exact(1, Unit.FluidOunce).ConvertTo(Unit.Tablespoon))
+            .IsEqualTo(Quantity.Exact(2, Unit.Tablespoon));
+        await Assert
+            .That(Quantity.Exact(1, Unit.Pint).ConvertTo(Unit.Cup))
+            .IsEqualTo(Quantity.Exact(2, Unit.Cup));
+        await Assert
+            .That(Quantity.Exact(1, Unit.Quart).ConvertTo(Unit.Pint))
+            .IsEqualTo(Quantity.Exact(2, Unit.Pint));
+        await Assert
+            .That(Quantity.Exact(1, Unit.Gallon).ConvertTo(Unit.Quart))
+            .IsEqualTo(Quantity.Exact(4, Unit.Quart));
     }
 
     [Test]
@@ -183,7 +207,9 @@ public class UnitConversionTests
     [Test]
     public async Task Every_unit_has_a_unique_code_and_a_positive_factor()
     {
-        await Assert.That(Unit.All.Select(u => u.Code).Distinct().Count()).IsEqualTo(Unit.All.Count);
+        await Assert
+            .That(Unit.All.Select(u => u.Code).Distinct().Count())
+            .IsEqualTo(Unit.All.Count);
         await Assert.That(Unit.All.All(u => u.ToBase.Sign > 0)).IsTrue();
         await Assert.That(Unit.All.All(u => Unit.Find(u.Code) == u)).IsTrue();
     }
@@ -191,6 +217,8 @@ public class UnitConversionTests
     [Test]
     public async Task Every_unit_is_volume_or_mass()
     {
-        await Assert.That(Unit.All.All(u => u.Dimension is Dimension.Volume or Dimension.Mass)).IsTrue();
+        await Assert
+            .That(Unit.All.All(u => u.Dimension is Dimension.Volume or Dimension.Mass))
+            .IsTrue();
     }
 }

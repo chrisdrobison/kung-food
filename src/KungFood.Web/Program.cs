@@ -1,9 +1,9 @@
 using KungFood.DataSources.Postgres;
 using KungFood.DataSources.S3;
 using KungFood.Interactors;
+using KungFood.ServiceDefaults;
 using KungFood.Web;
 using KungFood.Web.Auth;
-using KungFood.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 

@@ -9,7 +9,8 @@ namespace KungFood.Web.Tests;
 // The API host with a stand-in for the web app's build output as its web root.
 internal sealed class BuiltSite(string environment = "Development") : WebApplicationFactory<Program>
 {
-    public const string IndexHtml = "<!doctype html><html><body><div id=\"app\"></div></body></html>";
+    public const string IndexHtml =
+        "<!doctype html><html><body><div id=\"app\"></div></body></html>";
     public const string ServerDomain = "kitchen.test";
     public const string Origin = "https://kitchen.test";
 

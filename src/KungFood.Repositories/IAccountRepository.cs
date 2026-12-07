@@ -10,23 +10,46 @@ public interface IAccountRepository
     Task<bool> EmailInUseAsync(string email, CancellationToken cancellationToken = default);
 
     /// <summary>Keeps a new account, its first passkey and the household it owns together. False, with nothing kept, when the email is already in use.</summary>
-    Task<bool> RegisterAsync(Account account, Passkey passkey, Household household, CancellationToken cancellationToken = default);
+    Task<bool> RegisterAsync(
+        Account account,
+        Passkey passkey,
+        Household household,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>The account with this id, or null when there is none.</summary>
     Task<Account?> FindAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>The account that owns the passkey with this credential id, or null when none does.</summary>
-    Task<Account?> FindByPasskeyAsync(byte[] credentialId, CancellationToken cancellationToken = default);
+    Task<Account?> FindByPasskeyAsync(
+        byte[] credentialId,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Every passkey of the account, oldest first.</summary>
-    Task<IReadOnlyList<Passkey>> PasskeysAsync(Guid accountId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Passkey>> PasskeysAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>One passkey of the account, or null when it has none with this credential id.</summary>
-    Task<Passkey?> FindPasskeyAsync(Guid accountId, byte[] credentialId, CancellationToken cancellationToken = default);
+    Task<Passkey?> FindPasskeyAsync(
+        Guid accountId,
+        byte[] credentialId,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Keeps the sign count, flags and name of a passkey the account already has. False when it has no such passkey.</summary>
-    Task<bool> RecordPasskeyUseAsync(Guid accountId, Passkey passkey, CancellationToken cancellationToken = default);
+    Task<bool> RecordPasskeyUseAsync(
+        Guid accountId,
+        Passkey passkey,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Removes the passkey. False when the account has no such passkey.</summary>
-    Task<bool> RemovePasskeyAsync(Guid accountId, byte[] credentialId, CancellationToken cancellationToken = default);
+    Task<bool> RemovePasskeyAsync(
+        Guid accountId,
+        byte[] credentialId,
+        CancellationToken cancellationToken = default
+    );
 }

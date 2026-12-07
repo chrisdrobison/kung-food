@@ -6,8 +6,10 @@ public class RowLevelSecurityGuard
 {
     private static readonly Dictionary<string, string> NotHouseholdScoped = new()
     {
-        ["Accounts"] = "An account exists before and across households; sign-in and registration read it with no household.",
-        ["AccountPasskeys"] = "A passkey belongs to an account, and a sign-in finds it by credential id before any household is known.",
+        ["Accounts"] =
+            "An account exists before and across households; sign-in and registration read it with no household.",
+        ["AccountPasskeys"] =
+            "A passkey belongs to an account, and a sign-in finds it by credential id before any household is known.",
         ["__EFMigrationsHistory"] = "EF Core's own bookkeeping, written by the migrator only.",
     };
 
@@ -20,11 +22,18 @@ public class RowLevelSecurityGuard
         var tables = await Tables();
 
         var unprotected = tables
-            .Where(t => !NotHouseholdScoped.ContainsKey(t.Name) && !(t.Forced && t.Enabled && t.Policies > 0))
+            .Where(t =>
+                !NotHouseholdScoped.ContainsKey(t.Name)
+                && !(t.Forced && t.Enabled && t.Policies > 0)
+            )
             .Select(t => t.Name);
 
-        await Assert.That(unprotected).IsEmpty()
-            .Because("A table of household data needs ENABLE and FORCE ROW LEVEL SECURITY and a policy on the session household. A table that is not household data goes in NotHouseholdScoped with its reason, and in ADR 0013.");
+        await Assert
+            .That(unprotected)
+            .IsEmpty()
+            .Because(
+                "A table of household data needs ENABLE and FORCE ROW LEVEL SECURITY and a policy on the session household. A table that is not household data goes in NotHouseholdScoped with its reason, and in ADR 0013."
+            );
     }
 
     [Test]
@@ -37,7 +46,9 @@ public class RowLevelSecurityGuard
             FROM information_schema.columns c
             WHERE c.column_name = 'HouseholdId'
               AND c.table_schema NOT IN ('pg_catalog', 'information_schema', 'wolverine', 'wolverine_check')
-            """, admin);
+            """,
+            admin
+        );
         await using var reader = await command.ExecuteReaderAsync();
         var withColumn = new List<(string Schema, string Name)>();
         while (await reader.ReadAsync())
@@ -47,10 +58,18 @@ public class RowLevelSecurityGuard
         var tables = await Tables();
 
         await Assert.That(withColumn).IsNotEmpty();
-        await Assert.That(withColumn.Where(c => c.Schema != "public")).IsEmpty()
-            .Because("Only the public schema is guarded; a household table elsewhere needs the same policy and a guard over its schema.");
-        await Assert.That(withColumn.Select(c => c.Name).Intersect(NotHouseholdScoped.Keys)).IsEmpty();
-        await Assert.That(withColumn.Where(c => !tables.Single(t => t.Name == c.Name).Forced)).IsEmpty();
+        await Assert
+            .That(withColumn.Where(c => c.Schema != "public"))
+            .IsEmpty()
+            .Because(
+                "Only the public schema is guarded; a household table elsewhere needs the same policy and a guard over its schema."
+            );
+        await Assert
+            .That(withColumn.Select(c => c.Name).Intersect(NotHouseholdScoped.Keys))
+            .IsEmpty();
+        await Assert
+            .That(withColumn.Where(c => !tables.Single(t => t.Name == c.Name).Forced))
+            .IsEmpty();
     }
 
     [Test]
@@ -58,7 +77,10 @@ public class RowLevelSecurityGuard
     {
         var names = (await Tables()).Select(t => t.Name).ToList();
 
-        await Assert.That(NotHouseholdScoped.Keys.Except(names)).IsEmpty().Because("The list is stale.");
+        await Assert
+            .That(NotHouseholdScoped.Keys.Except(names))
+            .IsEmpty()
+            .Because("The list is stale.");
         await Assert.That(NotHouseholdScoped.Values.Where(string.IsNullOrWhiteSpace)).IsEmpty();
     }
 
@@ -72,11 +94,20 @@ public class RowLevelSecurityGuard
             FROM pg_class c
             JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
-            """, admin);
+            """,
+            admin
+        );
         await using var reader = await command.ExecuteReaderAsync();
         var tables = new List<TableSecurity>();
         while (await reader.ReadAsync())
-            tables.Add(new TableSecurity(reader.GetString(0), reader.GetBoolean(1), reader.GetBoolean(2), reader.GetInt64(3)));
+            tables.Add(
+                new TableSecurity(
+                    reader.GetString(0),
+                    reader.GetBoolean(1),
+                    reader.GetBoolean(2),
+                    reader.GetInt64(3)
+                )
+            );
         return tables;
     }
 

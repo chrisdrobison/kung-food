@@ -12,7 +12,9 @@ public static class PostgresRoles
     public static async Task EnableAppRoleLoginAsync(this IHost host, string password)
     {
         var dataSource = host.Services.GetRequiredService<NpgsqlDataSource>();
-        await using var build = dataSource.CreateCommand("SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', $1::text, $2::text)");
+        await using var build = dataSource.CreateCommand(
+            "SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', $1::text, $2::text)"
+        );
         build.Parameters.AddWithValue(AppRole);
         build.Parameters.AddWithValue(password);
         var statement = (string)(await build.ExecuteScalarAsync())!;

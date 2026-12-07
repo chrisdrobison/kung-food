@@ -21,29 +21,40 @@ internal static class ApiHosting
 
         builder.Services.AddOpenApi(options =>
         {
-            options.AddDocumentTransformer((document, _, _) =>
-            {
-                document.Info.Title = "Kung Food";
-                // The request's own address would make the document differ between machines.
-                document.Servers = null;
-                return Task.CompletedTask;
-            });
+            options.AddDocumentTransformer(
+                (document, _, _) =>
+                {
+                    document.Info.Title = "Kung Food";
+                    // The request's own address would make the document differ between machines.
+                    document.Servers = null;
+                    return Task.CompletedTask;
+                }
+            );
 
             // Identity builds the WebAuthn options itself, so only their shape is known: a JSON object.
-            options.AddSchemaTransformer((schema, context, _) =>
-            {
-                if (context.JsonTypeInfo.Type == typeof(JsonElement))
+            options.AddSchemaTransformer(
+                (schema, context, _) =>
                 {
-                    schema.Type = JsonSchemaType.Object;
-                    schema.Description = "A JSON object whose members the WebAuthn specification defines.";
+                    if (context.JsonTypeInfo.Type == typeof(JsonElement))
+                    {
+                        schema.Type = JsonSchemaType.Object;
+                        schema.Description =
+                            "A JSON object whose members the WebAuthn specification defines.";
+                    }
+
+                    // An enum that names its own string converter is written as its names; the generator leaves the type off.
+                    if (
+                        context.JsonTypeInfo.Type.IsEnum
+                        && context.JsonTypeInfo.Type.IsDefined(
+                            typeof(JsonConverterAttribute),
+                            inherit: false
+                        )
+                    )
+                        schema.Type = JsonSchemaType.String;
+
+                    return Task.CompletedTask;
                 }
-
-                // An enum that names its own string converter is written as its names; the generator leaves the type off.
-                if (context.JsonTypeInfo.Type.IsEnum && context.JsonTypeInfo.Type.IsDefined(typeof(JsonConverterAttribute), inherit: false))
-                    schema.Type = JsonSchemaType.String;
-
-                return Task.CompletedTask;
-            });
+            );
         });
 
         return builder;
@@ -63,13 +74,15 @@ internal static class ApiHosting
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi().AllowAnonymous();
-            app.MapScalarApiReference(options => options
-                .WithTitle("Kung Food")
-                // Each of these sends to, or advertises, Scalar's own service.
-                .HideDeveloperTools()
-                .DisableAgent()
-                .DisableMcp()
-                .DisableTelemetry())
+            app.MapScalarApiReference(options =>
+                    options
+                        .WithTitle("Kung Food")
+                        // Each of these sends to, or advertises, Scalar's own service.
+                        .HideDeveloperTools()
+                        .DisableAgent()
+                        .DisableMcp()
+                        .DisableTelemetry()
+                )
                 .AllowAnonymous();
         }
 

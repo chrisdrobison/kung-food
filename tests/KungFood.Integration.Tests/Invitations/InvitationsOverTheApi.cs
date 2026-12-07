@@ -26,21 +26,35 @@ public class InvitationsOverTheApi
         var before = DateTimeOffset.UtcNow;
         var invitation = await Invite(samsBrowser, household);
 
-        var accepted = await alexsBrowser.Post("/api/invitations/accept", new { token = invitation.Token });
+        var accepted = await alexsBrowser.Post(
+            "/api/invitations/accept",
+            new { token = invitation.Token }
+        );
 
         await Assert.That(accepted.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = (await accepted.Content.ReadFromJsonAsync<HouseholdBody>())!;
         await Assert.That(body.Id).IsEqualTo(household);
         await Assert.That(body.Role).IsEqualTo("Member");
-        await Assert.That(body.Members).IsEquivalentTo([new MemberBody(sam.Id, "Sam", "Owner"), new MemberBody(alex.Id, "Alex", "Member")]);
-        var alexsHouseholds = (await (await alexsBrowser.Get("/api/households")).Content.ReadFromJsonAsync<List<HouseholdBody>>())!;
+        await Assert
+            .That(body.Members)
+            .IsEquivalentTo([
+                new MemberBody(sam.Id, "Sam", "Owner"),
+                new MemberBody(alex.Id, "Alex", "Member"),
+            ]);
+        var alexsHouseholds = (
+            await (await alexsBrowser.Get("/api/households")).Content.ReadFromJsonAsync<
+                List<HouseholdBody>
+            >()
+        )!;
         await Assert.That(alexsHouseholds.Select(h => h.Id)).Contains(household);
         var eaters = await alexsBrowser.Get($"/api/households/{household}/eaters");
         await Assert.That(eaters.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(await eaters.Content.ReadAsStringAsync()).Contains("Sam");
         await Assert.That(invitation.Token.Length).IsEqualTo(43);
         await Assert.That(invitation.ExpiresAt).IsGreaterThan(before.AddDays(7).AddMinutes(-1));
-        await Assert.That(invitation.ExpiresAt).IsLessThan(DateTimeOffset.UtcNow.AddDays(7).AddMinutes(1));
+        await Assert
+            .That(invitation.ExpiresAt)
+            .IsLessThan(DateTimeOffset.UtcNow.AddDays(7).AddMinutes(1));
     }
 
     [Test]
@@ -54,9 +68,24 @@ public class InvitationsOverTheApi
         await alexsBrowser.Post("/api/invitations/accept", new { token = invitation.Token });
 
         var hash = SHA256.HashData(Encoding.ASCII.GetBytes(invitation.Token));
-        await Assert.That(await Count("SELECT count(*) FROM \"Invitations\" WHERE \"Id\" = @id AND \"TokenHash\" = @hash AND \"UsedBy\" = @alex AND \"UsedAt\" IS NOT NULL",
-            ("id", invitation.Id), ("hash", hash), ("alex", alex.Id))).IsEqualTo(1);
-        await Assert.That(await Count("SELECT count(*) FROM \"Invitations\" WHERE length(\"TokenHash\") = 32 AND \"Id\" = @id", ("id", invitation.Id))).IsEqualTo(1);
+        await Assert
+            .That(
+                await Count(
+                    "SELECT count(*) FROM \"Invitations\" WHERE \"Id\" = @id AND \"TokenHash\" = @hash AND \"UsedBy\" = @alex AND \"UsedAt\" IS NOT NULL",
+                    ("id", invitation.Id),
+                    ("hash", hash),
+                    ("alex", alex.Id)
+                )
+            )
+            .IsEqualTo(1);
+        await Assert
+            .That(
+                await Count(
+                    "SELECT count(*) FROM \"Invitations\" WHERE length(\"TokenHash\") = 32 AND \"Id\" = @id",
+                    ("id", invitation.Id)
+                )
+            )
+            .IsEqualTo(1);
     }
 
     [Test]
@@ -74,13 +103,30 @@ public class InvitationsOverTheApi
             {
                 foreach (var (browser, index) in browsers.Select((b, i) => (b, i)))
                     await Register(browser, $"Guest {round}-{index}");
-                var before = await Count("SELECT count(*) FROM \"HouseholdMembers\" WHERE \"HouseholdId\" = @household", ("household", household));
+                var before = await Count(
+                    "SELECT count(*) FROM \"HouseholdMembers\" WHERE \"HouseholdId\" = @household",
+                    ("household", household)
+                );
 
-                var responses = await Task.WhenAll(browsers.Select(b => b.Post("/api/invitations/accept", new { token = invitation.Token })));
+                var responses = await Task.WhenAll(
+                    browsers.Select(b =>
+                        b.Post("/api/invitations/accept", new { token = invitation.Token })
+                    )
+                );
 
-                await Assert.That(responses.Count(r => r.StatusCode == HttpStatusCode.OK)).IsEqualTo(1);
-                await Assert.That(responses.Count(r => r.StatusCode == HttpStatusCode.NotFound)).IsEqualTo(7);
-                await Assert.That(await Count("SELECT count(*) FROM \"HouseholdMembers\" WHERE \"HouseholdId\" = @household", ("household", household)))
+                await Assert
+                    .That(responses.Count(r => r.StatusCode == HttpStatusCode.OK))
+                    .IsEqualTo(1);
+                await Assert
+                    .That(responses.Count(r => r.StatusCode == HttpStatusCode.NotFound))
+                    .IsEqualTo(7);
+                await Assert
+                    .That(
+                        await Count(
+                            "SELECT count(*) FROM \"HouseholdMembers\" WHERE \"HouseholdId\" = @household",
+                            ("household", household)
+                        )
+                    )
                     .IsEqualTo(before + 1);
             }
             finally
@@ -104,27 +150,59 @@ public class InvitationsOverTheApi
         var expired = await Invite(samsBrowser, household);
         var used = await Invite(samsBrowser, household);
         var revoked = await Invite(samsBrowser, household);
-        await Execute("UPDATE \"Invitations\" SET \"ExpiresAt\" = now() - interval '1 minute' WHERE \"Id\" = @id", ("id", expired.Id));
+        await Execute(
+            "UPDATE \"Invitations\" SET \"ExpiresAt\" = now() - interval '1 minute' WHERE \"Id\" = @id",
+            ("id", expired.Id)
+        );
         await alexsBrowser.Post("/api/invitations/accept", new { token = used.Token });
         await samsBrowser.Delete($"/api/households/{household}/invitations/{revoked.Id}");
 
         var responses = new List<HttpResponseMessage>();
-        foreach (var token in new[] { expired.Token, used.Token, revoked.Token, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_'), "nonsense" })
+        foreach (
+            var token in new[]
+            {
+                expired.Token,
+                used.Token,
+                revoked.Token,
+                Convert
+                    .ToBase64String(RandomNumberGenerator.GetBytes(32))
+                    .TrimEnd('=')
+                    .Replace('+', '-')
+                    .Replace('/', '_'),
+                "nonsense",
+            }
+        )
             responses.Add(await robinsBrowser.Post("/api/invitations/accept", new { token }));
-        responses.Add(await robinsBrowser.Post("/api/invitations/accept", new { token = (string?)null }));
+        responses.Add(
+            await robinsBrowser.Post("/api/invitations/accept", new { token = (string?)null })
+        );
 
         var problems = new List<JsonElement>();
         foreach (var response in responses)
         {
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-            await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/problem+json");
+            await Assert
+                .That(response.Content.Headers.ContentType?.MediaType)
+                .IsEqualTo("application/problem+json");
             problems.Add(await response.Content.ReadFromJsonAsync<JsonElement>());
         }
 
-        await Assert.That(problems[0].GetProperty("type").GetString()).IsEqualTo("urn:kungfood:problem:invitation-not-usable");
+        await Assert
+            .That(problems[0].GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:invitation-not-usable");
         foreach (var member in new[] { "type", "title", "status", "detail" })
-            await Assert.That(problems.Select(p => p.GetProperty(member).ToString()).Distinct().Count()).IsEqualTo(1);
-        await Assert.That((await (await robinsBrowser.Get("/api/households")).Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Count).IsEqualTo(1);
+            await Assert
+                .That(problems.Select(p => p.GetProperty(member).ToString()).Distinct().Count())
+                .IsEqualTo(1);
+        await Assert
+            .That(
+                (
+                    await (await robinsBrowser.Get("/api/households")).Content.ReadFromJsonAsync<
+                        List<HouseholdBody>
+                    >()
+                )!.Count
+            )
+            .IsEqualTo(1);
     }
 
     [Test]
@@ -136,15 +214,22 @@ public class InvitationsOverTheApi
         await Register(alexsBrowser, "Alex");
         var household = await HouseholdOf(samsBrowser);
         var invitation = await Invite(samsBrowser, household);
-        await alexsBrowser.Post("/api/invitations/accept", new { token = (await Invite(samsBrowser, household)).Token });
+        await alexsBrowser.Post(
+            "/api/invitations/accept",
+            new { token = (await Invite(samsBrowser, household)).Token }
+        );
 
         var create = await alexsBrowser.Post($"/api/households/{household}/invitations");
         var list = await alexsBrowser.Get($"/api/households/{household}/invitations");
-        var revoke = await alexsBrowser.Delete($"/api/households/{household}/invitations/{invitation.Id}");
+        var revoke = await alexsBrowser.Delete(
+            $"/api/households/{household}/invitations/{invitation.Id}"
+        );
 
         foreach (var response in new[] { create, list, revoke })
             await AssertProblem(response, HttpStatusCode.Forbidden, "owner-only");
-        await Assert.That((await Open(samsBrowser, household)).Select(i => i.Id)).Contains(invitation.Id);
+        await Assert
+            .That((await Open(samsBrowser, household)).Select(i => i.Id))
+            .Contains(invitation.Id);
     }
 
     [Test]
@@ -157,14 +242,24 @@ public class InvitationsOverTheApi
         var second = await Invite(samsBrowser, household);
 
         var listed = await samsBrowser.Get($"/api/households/{household}/invitations");
-        var revoked = await samsBrowser.Delete($"/api/households/{household}/invitations/{first.Id}");
-        var revokedAgain = await samsBrowser.Delete($"/api/households/{household}/invitations/{first.Id}");
+        var revoked = await samsBrowser.Delete(
+            $"/api/households/{household}/invitations/{first.Id}"
+        );
+        var revokedAgain = await samsBrowser.Delete(
+            $"/api/households/{household}/invitations/{first.Id}"
+        );
         var after = await Open(samsBrowser, household);
 
         var text = await listed.Content.ReadAsStringAsync();
         await Assert.That(listed.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(text).DoesNotContain(first.Token).And.DoesNotContain(second.Token);
-        await Assert.That(JsonSerializer.Deserialize<List<OpenInvitationBody>>(text, JsonSerializerOptions.Web)!.Select(i => i.Id)).IsEquivalentTo([first.Id, second.Id]);
+        await Assert
+            .That(
+                JsonSerializer
+                    .Deserialize<List<OpenInvitationBody>>(text, JsonSerializerOptions.Web)!
+                    .Select(i => i.Id)
+            )
+            .IsEquivalentTo([first.Id, second.Id]);
         await Assert.That(revoked.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await AssertProblem(revokedAgain, HttpStatusCode.NotFound, "no-such-invitation");
         await Assert.That(after.Select(i => i.Id)).IsEquivalentTo([second.Id]);
@@ -185,9 +280,16 @@ public class InvitationsOverTheApi
 
         var list = await alexsBrowser.Get($"/api/households/{samsHousehold}/invitations");
         var create = await alexsBrowser.Post($"/api/households/{samsHousehold}/invitations");
-        var revokeInSams = await alexsBrowser.Delete($"/api/households/{samsHousehold}/invitations/{invitation.Id}");
-        var revokeThroughOwn = await alexsBrowser.Delete($"/api/households/{alexsHousehold}/invitations/{invitation.Id}");
-        var accept = await signedOut.Post("/api/invitations/accept", new { token = invitation.Token });
+        var revokeInSams = await alexsBrowser.Delete(
+            $"/api/households/{samsHousehold}/invitations/{invitation.Id}"
+        );
+        var revokeThroughOwn = await alexsBrowser.Delete(
+            $"/api/households/{alexsHousehold}/invitations/{invitation.Id}"
+        );
+        var accept = await signedOut.Post(
+            "/api/invitations/accept",
+            new { token = invitation.Token }
+        );
         var signedOutList = await signedOut.Get($"/api/households/{samsHousehold}/invitations");
 
         foreach (var response in new[] { list, create, revokeInSams })
@@ -195,7 +297,9 @@ public class InvitationsOverTheApi
         await AssertProblem(revokeThroughOwn, HttpStatusCode.NotFound, "no-such-invitation");
         await Assert.That(accept.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(signedOutList.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That((await Open(samsBrowser, samsHousehold)).Select(i => i.Id)).IsEquivalentTo([invitation.Id]);
+        await Assert
+            .That((await Open(samsBrowser, samsHousehold)).Select(i => i.Id))
+            .IsEquivalentTo([invitation.Id]);
     }
 
     [Test]
@@ -206,11 +310,18 @@ public class InvitationsOverTheApi
         var household = await HouseholdOf(samsBrowser);
         var invitation = await Invite(samsBrowser, household);
 
-        var accepted = await samsBrowser.Post("/api/invitations/accept", new { token = invitation.Token });
+        var accepted = await samsBrowser.Post(
+            "/api/invitations/accept",
+            new { token = invitation.Token }
+        );
 
         await Assert.That(accepted.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        await Assert.That((await accepted.Content.ReadFromJsonAsync<HouseholdBody>())!.Role).IsEqualTo("Owner");
-        await Assert.That((await Open(samsBrowser, household)).Select(i => i.Id)).IsEquivalentTo([invitation.Id]);
+        await Assert
+            .That((await accepted.Content.ReadFromJsonAsync<HouseholdBody>())!.Role)
+            .IsEqualTo("Owner");
+        await Assert
+            .That((await Open(samsBrowser, household)).Select(i => i.Id))
+            .IsEquivalentTo([invitation.Id]);
     }
 
     [Test]
@@ -219,18 +330,30 @@ public class InvitationsOverTheApi
         using var browser = NewBrowser();
         await Register(browser, "Sam");
 
-        var accept = await browser.Post("/api/invitations/accept", new { token = "x" }, withRequestHeader: false);
+        var accept = await browser.Post(
+            "/api/invitations/accept",
+            new { token = "x" },
+            withRequestHeader: false
+        );
 
         await AssertProblem(accept, HttpStatusCode.BadRequest, "missing-request-header");
     }
 
-    private static async Task AssertProblem(HttpResponseMessage response, HttpStatusCode status, string slug)
+    private static async Task AssertProblem(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string slug
+    )
     {
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
 
         await Assert.That(response.StatusCode).IsEqualTo(status);
-        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/problem+json");
-        await Assert.That(problem.GetProperty("type").GetString()).IsEqualTo($"urn:kungfood:problem:{slug}");
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo($"urn:kungfood:problem:{slug}");
     }
 
     private static async Task<Guid> HouseholdOf(Browser browser)
@@ -253,13 +376,17 @@ public class InvitationsOverTheApi
         return (await response.Content.ReadFromJsonAsync<List<OpenInvitationBody>>())!;
     }
 
-    private async Task<long> Count(string sql, params (string Name, object Value)[] parameters) => Convert.ToInt64(await Scalar(sql, parameters));
+    private async Task<long> Count(string sql, params (string Name, object Value)[] parameters) =>
+        Convert.ToInt64(await Scalar(sql, parameters));
 
-    private async Task Execute(string sql, params (string Name, object Value)[] parameters) => await Scalar(sql, parameters);
+    private async Task Execute(string sql, params (string Name, object Value)[] parameters) =>
+        await Scalar(sql, parameters);
 
     private async Task<object?> Scalar(string sql, params (string Name, object Value)[] parameters)
     {
-        await using var connection = new NpgsqlConnection(await System.App.GetConnectionStringAsync("kungfood"));
+        await using var connection = new NpgsqlConnection(
+            await System.App.GetConnectionStringAsync("kungfood")
+        );
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters)
@@ -274,9 +401,17 @@ public class InvitationsOverTheApi
         var passkey = new SoftwareAuthenticator();
         var begin = await browser.Post(
             "/api/auth/register/begin",
-            new { email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com", displayName });
+            new
+            {
+                email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com",
+                displayName,
+            }
+        );
         await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var finish = await browser.Post("/api/auth/register/finish", passkey.Register(await begin.Content.ReadAsStringAsync(), browser.Origin));
+        var finish = await browser.Post(
+            "/api/auth/register/finish",
+            passkey.Register(await begin.Content.ReadAsStringAsync(), browser.Origin)
+        );
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
         return (await finish.Content.ReadFromJsonAsync<AccountBody>())!;
     }

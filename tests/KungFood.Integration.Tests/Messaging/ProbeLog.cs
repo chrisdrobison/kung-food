@@ -6,11 +6,16 @@ public sealed class ProbeLog
 
     public IReadOnlyList<Guid> Handled
     {
-        get { lock (_handled) return [.. _handled]; }
+        get
+        {
+            lock (_handled)
+                return [.. _handled];
+        }
     }
 
     public void Record(Guid id)
     {
-        lock (_handled) _handled.Add(id);
+        lock (_handled)
+            _handled.Add(id);
     }
 }

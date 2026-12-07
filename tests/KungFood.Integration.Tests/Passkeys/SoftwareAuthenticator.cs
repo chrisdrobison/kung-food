@@ -22,7 +22,8 @@ internal sealed class SoftwareAuthenticator
 
     public string CredentialId => Base64Url(_credentialId);
 
-    public string Register(string creationOptionsJson, string origin) => Register(creationOptionsJson, origin, _ => { });
+    public string Register(string creationOptionsJson, string origin) =>
+        Register(creationOptionsJson, origin, _ => { });
 
     public string Register(string creationOptionsJson, string origin, Action<JsonObject> tamper)
     {
@@ -30,8 +31,17 @@ internal sealed class SoftwareAuthenticator
         var rpId = options["rp"]!["id"]!.GetValue<string>();
         _userHandle = FromBase64Url(options["user"]!["id"]!.GetValue<string>());
 
-        var clientData = ClientData("webauthn.create", options["challenge"]!.GetValue<string>(), origin);
-        var authData = AuthenticatorData(rpId, UserPresent | UserVerified | AttestedCredentialData, 0, CredentialData());
+        var clientData = ClientData(
+            "webauthn.create",
+            options["challenge"]!.GetValue<string>(),
+            origin
+        );
+        var authData = AuthenticatorData(
+            rpId,
+            UserPresent | UserVerified | AttestedCredentialData,
+            0,
+            CredentialData()
+        );
 
         var credential = new JsonObject
         {
@@ -50,19 +60,25 @@ internal sealed class SoftwareAuthenticator
         return credential.ToJsonString();
     }
 
-    public string SignIn(string requestOptionsJson, string origin) => SignIn(requestOptionsJson, origin, _ => { });
+    public string SignIn(string requestOptionsJson, string origin) =>
+        SignIn(requestOptionsJson, origin, _ => { });
 
     public string SignIn(string requestOptionsJson, string origin, Action<JsonObject> tamper)
     {
         var options = JsonNode.Parse(requestOptionsJson)!;
         var rpId = options["rpId"]!.GetValue<string>();
 
-        var clientData = ClientData("webauthn.get", options["challenge"]!.GetValue<string>(), origin);
+        var clientData = ClientData(
+            "webauthn.get",
+            options["challenge"]!.GetValue<string>(),
+            origin
+        );
         var authData = AuthenticatorData(rpId, UserPresent | UserVerified, ++_signCount, []);
         var signature = _key.SignData(
             [.. authData, .. SHA256.HashData(clientData)],
             HashAlgorithmName.SHA256,
-            DSASignatureFormat.Rfc3279DerSequence);
+            DSASignatureFormat.Rfc3279DerSequence
+        );
 
         var assertion = new JsonObject
         {
@@ -82,28 +98,53 @@ internal sealed class SoftwareAuthenticator
         return assertion.ToJsonString();
     }
 
-    public static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    public static string Base64Url(byte[] bytes) =>
+        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public static byte[] FromBase64Url(string text)
     {
         var padded = text.Replace('-', '+').Replace('_', '/');
-        return Convert.FromBase64String(padded.PadRight(padded.Length + (4 - padded.Length % 4) % 4, '='));
+        return Convert.FromBase64String(
+            padded.PadRight(padded.Length + (4 - padded.Length % 4) % 4, '=')
+        );
     }
 
     private static byte[] ClientData(string type, string challenge, string origin) =>
-        JsonSerializer.SerializeToUtf8Bytes(new { type, challenge, origin, crossOrigin = false });
+        JsonSerializer.SerializeToUtf8Bytes(
+            new
+            {
+                type,
+                challenge,
+                origin,
+                crossOrigin = false,
+            }
+        );
 
-    private static byte[] AuthenticatorData(string rpId, int flags, uint signCount, byte[] credentialData)
+    private static byte[] AuthenticatorData(
+        string rpId,
+        int flags,
+        uint signCount,
+        byte[] credentialData
+    )
     {
         var counter = new byte[4];
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(counter, signCount);
-        return [.. SHA256.HashData(Encoding.UTF8.GetBytes(rpId)), (byte)flags, .. counter, .. credentialData];
+        return
+        [
+            .. SHA256.HashData(Encoding.UTF8.GetBytes(rpId)),
+            (byte)flags,
+            .. counter,
+            .. credentialData,
+        ];
     }
 
     private byte[] CredentialData()
     {
         var length = new byte[2];
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(length, (ushort)_credentialId.Length);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(
+            length,
+            (ushort)_credentialId.Length
+        );
         return [.. new byte[16], .. length, .. _credentialId, .. CoseKey()];
     }
 

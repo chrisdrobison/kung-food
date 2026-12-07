@@ -8,7 +8,8 @@ public sealed record FixtureRow(
     CountNames? Names,
     Rational Tolerance,
     string ExpectedStructure,
-    string ExpectedText)
+    string ExpectedText
+)
 {
     public override string ToString() => Id;
 }

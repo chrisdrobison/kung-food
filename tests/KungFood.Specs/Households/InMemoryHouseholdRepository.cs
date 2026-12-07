@@ -14,17 +14,35 @@ public sealed class InMemoryHouseholdRepository : IHouseholdRepository
     public void Join(Guid householdId, Member member)
     {
         var index = _households.FindIndex(h => h.Id == householdId);
-        _households[index] = _households[index] with { Members = [.. _households[index].Members, member] };
+        _households[index] = _households[index] with
+        {
+            Members = [.. _households[index].Members, member],
+        };
     }
 
-    public Task<Household?> FindAsync(Guid householdId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_households.FirstOrDefault(h => h.Id == householdId));
+    public Task<Household?> FindAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult(_households.FirstOrDefault(h => h.Id == householdId));
 
-    public Task<bool> IsMemberAsync(Guid householdId, Guid accountId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_households.Any(h => h.Id == householdId && h.Members.Any(m => m.AccountId == accountId)));
+    public Task<bool> IsMemberAsync(
+        Guid householdId,
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            _households.Any(h =>
+                h.Id == householdId && h.Members.Any(m => m.AccountId == accountId)
+            )
+        );
 
-    public Task<IReadOnlyList<Household>> ForAccountAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<Household>>([.. _households
-            .Where(h => h.Members.Any(m => m.AccountId == accountId))
-            .OrderBy(h => h.Id)]);
+    public Task<IReadOnlyList<Household>> ForAccountAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult<IReadOnlyList<Household>>([
+            .. _households
+                .Where(h => h.Members.Any(m => m.AccountId == accountId))
+                .OrderBy(h => h.Id),
+        ]);
 }

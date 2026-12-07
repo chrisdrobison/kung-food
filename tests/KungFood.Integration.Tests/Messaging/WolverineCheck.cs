@@ -21,7 +21,9 @@ public class WolverineCheck
         await using var messaging = await MessagingHost.Start(connectionString);
         var id = Guid.NewGuid();
 
-        var session = await messaging.Host.TrackActivity().Timeout(Timeout)
+        var session = await messaging
+            .Host.TrackActivity()
+            .Timeout(Timeout)
             .ExecuteAndWaitAsync(bus => bus.InvokeAsync(new PlaceProbe(id, false)));
 
         await Assert.That(await RowExists(connectionString, id)).IsTrue();
@@ -37,19 +39,24 @@ public class WolverineCheck
         var failed = Guid.NewGuid();
         var sentinel = Guid.NewGuid();
 
-        await messaging.Host.TrackActivity().Timeout(Timeout).DoNotAssertOnExceptionsDetected()
-            .ExecuteAndWaitAsync(async Task (bus) =>
-            {
-                try
+        await messaging
+            .Host.TrackActivity()
+            .Timeout(Timeout)
+            .DoNotAssertOnExceptionsDetected()
+            .ExecuteAndWaitAsync(
+                async Task (bus) =>
                 {
-                    await bus.InvokeAsync(new PlaceProbe(failed, true));
+                    try
+                    {
+                        await bus.InvokeAsync(new PlaceProbe(failed, true));
+                    }
+                    catch (InvalidOperationException) { }
                 }
-                catch (InvalidOperationException)
-                {
-                }
-            });
+            );
         var storedEnvelopes = await StoredEnvelopeCount(connectionString);
-        await messaging.Host.TrackActivity().Timeout(Timeout)
+        await messaging
+            .Host.TrackActivity()
+            .Timeout(Timeout)
             .ExecuteAndWaitAsync(bus => bus.InvokeAsync(new PlaceProbe(sentinel, false)));
 
         await Assert.That(await RowExists(connectionString, failed)).IsFalse();
@@ -64,7 +71,8 @@ public class WolverineCheck
         var id = Guid.NewGuid();
         await using (var first = await MessagingHost.Start(connectionString))
         {
-            await first.Host.Services.GetRequiredService<IMessageBus>()
+            await first
+                .Host.Services.GetRequiredService<IMessageBus>()
                 .ScheduleAsync(new ProbePlaced(id), TimeSpan.FromSeconds(8));
             await Assert.That(await StoredEnvelopeCount(connectionString)).IsEqualTo(1);
             await Assert.That(first.Log.Handled).IsEmpty();
@@ -85,8 +93,14 @@ public class WolverineCheck
         Func<Task> start = async () => await MessagingHost.Start(connectionString);
 
         await Assert.That(start).Throws<AggregateException>();
-        await Assert.That(await Scalar(connectionString,
-            $"SELECT count(*) FROM information_schema.tables WHERE table_schema = '{ProbeDbContext.Schema}'")).IsEqualTo(0);
+        await Assert
+            .That(
+                await Scalar(
+                    connectionString,
+                    $"SELECT count(*) FROM information_schema.tables WHERE table_schema = '{ProbeDbContext.Schema}'"
+                )
+            )
+            .IsEqualTo(0);
     }
 
     private async Task<string> Prepare()
@@ -97,14 +111,19 @@ public class WolverineCheck
     }
 
     private static async Task<bool> RowExists(string connectionString, Guid id) =>
-        await Scalar(connectionString, $"SELECT count(*) FROM {ProbeDbContext.Schema}.probes WHERE \"Id\" = '{id}'") == 1;
+        await Scalar(
+            connectionString,
+            $"SELECT count(*) FROM {ProbeDbContext.Schema}.probes WHERE \"Id\" = '{id}'"
+        ) == 1;
 
     private static Task<long> StoredEnvelopeCount(string connectionString) =>
-        Scalar(connectionString,
+        Scalar(
+            connectionString,
             $"""
             SELECT (SELECT count(*) FROM {ProbeDbContext.Schema}.wolverine_incoming_envelopes)
                  + (SELECT count(*) FROM {ProbeDbContext.Schema}.wolverine_outgoing_envelopes)
-            """);
+            """
+        );
 
     private static async Task<long> Scalar(string connectionString, string sql)
     {

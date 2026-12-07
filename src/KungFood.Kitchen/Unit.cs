@@ -11,14 +11,39 @@ public sealed record Unit(string Code, Dimension Dimension, UnitSystem System, R
     public static readonly Unit Quart = new("qt", Dimension.Volume, UnitSystem.Us, GallonMl / 4);
     public static readonly Unit Pint = new("pt", Dimension.Volume, UnitSystem.Us, GallonMl / 8);
     public static readonly Unit Cup = new("cup", Dimension.Volume, UnitSystem.Us, GallonMl / 16);
-    public static readonly Unit FluidOunce = new("floz", Dimension.Volume, UnitSystem.Us, GallonMl / 128);
-    public static readonly Unit Tablespoon = new("tbsp", Dimension.Volume, UnitSystem.Us, GallonMl / 256);
-    public static readonly Unit Teaspoon = new("tsp", Dimension.Volume, UnitSystem.Us, GallonMl / 768);
-    public static readonly Unit UsLegalCup = new("cup-us-legal", Dimension.Volume, UnitSystem.Us, 240);
+    public static readonly Unit FluidOunce = new(
+        "floz",
+        Dimension.Volume,
+        UnitSystem.Us,
+        GallonMl / 128
+    );
+    public static readonly Unit Tablespoon = new(
+        "tbsp",
+        Dimension.Volume,
+        UnitSystem.Us,
+        GallonMl / 256
+    );
+    public static readonly Unit Teaspoon = new(
+        "tsp",
+        Dimension.Volume,
+        UnitSystem.Us,
+        GallonMl / 768
+    );
+    public static readonly Unit UsLegalCup = new(
+        "cup-us-legal",
+        Dimension.Volume,
+        UnitSystem.Us,
+        240
+    );
 
     public static readonly Unit Milliliter = new("ml", Dimension.Volume, UnitSystem.Metric, 1);
     public static readonly Unit Liter = new("l", Dimension.Volume, UnitSystem.Metric, 1000);
-    public static readonly Unit MetricCup = new("cup-metric", Dimension.Volume, UnitSystem.Metric, 250);
+    public static readonly Unit MetricCup = new(
+        "cup-metric",
+        Dimension.Volume,
+        UnitSystem.Metric,
+        250
+    );
 
     public static readonly Unit Gram = new("g", Dimension.Mass, UnitSystem.Metric, 1);
     public static readonly Unit Kilogram = new("kg", Dimension.Mass, UnitSystem.Metric, 1000);
@@ -27,12 +52,27 @@ public sealed record Unit(string Code, Dimension Dimension, UnitSystem System, R
 
     public static IReadOnlyList<Unit> All { get; } =
     [
-        Teaspoon, Tablespoon, FluidOunce, Cup, Pint, Quart, Gallon, UsLegalCup,
-        Milliliter, Liter, MetricCup,
-        Gram, Kilogram, Ounce, Pound,
+        Teaspoon,
+        Tablespoon,
+        FluidOunce,
+        Cup,
+        Pint,
+        Quart,
+        Gallon,
+        UsLegalCup,
+        Milliliter,
+        Liter,
+        MetricCup,
+        Gram,
+        Kilogram,
+        Ounce,
+        Pound,
     ];
 
-    private static readonly Dictionary<string, Unit> ByCode = All.ToDictionary(u => u.Code, StringComparer.Ordinal);
+    private static readonly Dictionary<string, Unit> ByCode = All.ToDictionary(
+        u => u.Code,
+        StringComparer.Ordinal
+    );
 
     public static Unit? Find(string code) => ByCode.GetValueOrDefault(code);
 }

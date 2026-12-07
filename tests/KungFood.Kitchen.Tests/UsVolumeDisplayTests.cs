@@ -5,7 +5,8 @@ public class UsVolumeDisplayTests
     public static IEnumerable<FixtureRow> Rows() => KitchenFixtures.Rows.Where(IsUsVolumeInUsView);
 
     private static bool IsUsVolumeInUsView(FixtureRow row) =>
-        row.View == UnitSystem.Us && row.Input.Unit is { Dimension: Dimension.Volume, System: UnitSystem.Us };
+        row.View == UnitSystem.Us
+        && row.Input.Unit is { Dimension: Dimension.Volume, System: UnitSystem.Us };
 
     [Test]
     [MethodDataSource(nameof(Rows))]
@@ -13,8 +14,14 @@ public class UsVolumeDisplayTests
     {
         var displayed = UsVolumeDisplay.Display(row.Input.Scale(row.Scale), row.Tolerance);
 
-        await Assert.That(KitchenFixtures.Describe(displayed)).IsEqualTo(row.ExpectedStructure).Because($"row '{row.Id}' structure");
-        await Assert.That(displayed.Text).IsEqualTo(row.ExpectedText).Because($"row '{row.Id}' text");
+        await Assert
+            .That(KitchenFixtures.Describe(displayed))
+            .IsEqualTo(row.ExpectedStructure)
+            .Because($"row '{row.Id}' structure");
+        await Assert
+            .That(displayed.Text)
+            .IsEqualTo(row.ExpectedText)
+            .Because($"row '{row.Id}' text");
     }
 
     [Test]
@@ -51,8 +58,14 @@ public class UsVolumeDisplayTests
     [Test]
     public async Task A_quantity_that_is_not_a_us_volume_is_refused()
     {
-        await Assert.That(() => UsVolumeDisplay.Display(Quantity.Exact(2, Unit.Pound))).Throws<ArgumentException>();
-        await Assert.That(() => UsVolumeDisplay.Display(Quantity.Exact(250, Unit.Milliliter))).Throws<ArgumentException>();
-        await Assert.That(() => UsVolumeDisplay.Display(Quantity.Exact(3))).Throws<ArgumentException>();
+        await Assert
+            .That(() => UsVolumeDisplay.Display(Quantity.Exact(2, Unit.Pound)))
+            .Throws<ArgumentException>();
+        await Assert
+            .That(() => UsVolumeDisplay.Display(Quantity.Exact(250, Unit.Milliliter)))
+            .Throws<ArgumentException>();
+        await Assert
+            .That(() => UsVolumeDisplay.Display(Quantity.Exact(3)))
+            .Throws<ArgumentException>();
     }
 }
