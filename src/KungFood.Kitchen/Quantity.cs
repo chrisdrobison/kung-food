@@ -44,6 +44,26 @@ public sealed record Quantity
         return Kind == QuantityKind.ToTaste ? this : new(Kind, Lo * factor, Hi * factor, Unit);
     }
 
+    public Quantity ConvertTo(Unit target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (Kind == QuantityKind.ToTaste)
+        {
+            throw new InvalidOperationException("A to-taste quantity has no amount to convert.");
+        }
+        if (Unit is null)
+        {
+            throw new InvalidOperationException($"A quantity without a unit cannot be converted to {target.Code}.");
+        }
+        if (Unit.Dimension != target.Dimension)
+        {
+            throw new InvalidOperationException(
+                $"Cannot convert {Unit.Dimension} ({Unit.Code}) to {target.Dimension} ({target.Code}) without a density.");
+        }
+        var factor = Unit.ToBase / target.ToBase;
+        return new(Kind, Lo * factor, Hi * factor, target);
+    }
+
     public static Quantity operator *(Quantity quantity, Rational factor) => quantity.Scale(factor);
 
     private static Rational NonNegative(Rational amount)

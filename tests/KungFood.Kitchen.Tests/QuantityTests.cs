@@ -2,9 +2,9 @@ namespace KungFood.Kitchen.Tests;
 
 public class QuantityTests
 {
-    private static readonly Unit Cup = new("cup", Dimension.Volume);
-    private static readonly Unit Tablespoon = new("tbsp", Dimension.Volume);
-    private static readonly Unit Pound = new("lb", Dimension.Mass);
+    private static readonly Unit Cup = Unit.Cup;
+    private static readonly Unit Tablespoon = Unit.Tablespoon;
+    private static readonly Unit Pound = Unit.Pound;
 
     [Test]
     public async Task One_third_of_a_cup_multiplied_by_three_is_exactly_one_cup()
