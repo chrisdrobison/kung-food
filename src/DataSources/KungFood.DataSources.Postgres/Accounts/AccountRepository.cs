@@ -12,20 +12,55 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         CancellationToken cancellationToken = default
     ) => db.Accounts.AnyAsync(a => a.Email == email, cancellationToken);
 
-    public async Task<bool> RegisterAsync(
+    public Task<bool> RegisterAsync(
         Domain.Accounts.Account account,
         Domain.Accounts.Passkey passkey,
         Domain.Households.Household household,
         CancellationToken cancellationToken = default
     )
     {
-        var row = new Account
+        var row = NewAccount(account);
+        row.Passkeys.Add(passkey.ToRow(account.Id));
+        return SaveNewAccountAsync(
+            row,
+            household,
+            [AccountEntityNames.EmailIndex],
+            cancellationToken
+        );
+    }
+
+    public Task<bool> RegisterAsync(
+        Domain.Accounts.Account account,
+        Domain.Accounts.ExternalLogin login,
+        Domain.Households.Household household,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var row = NewAccount(account);
+        row.ExternalLogins.Add(login.ToRow(account.Id));
+        return SaveNewAccountAsync(
+            row,
+            household,
+            [AccountEntityNames.EmailIndex, AccountEntityNames.ExternalLoginKey],
+            cancellationToken
+        );
+    }
+
+    private static Account NewAccount(Domain.Accounts.Account account) =>
+        new()
         {
             Id = account.Id,
             Email = account.Email,
             DisplayName = account.DisplayName,
         };
-        row.Passkeys.Add(passkey.ToRow(account.Id));
+
+    private async Task<bool> SaveNewAccountAsync(
+        Account row,
+        Domain.Households.Household household,
+        string[] refusedConstraints,
+        CancellationToken cancellationToken
+    )
+    {
         db.Accounts.Add(row);
         db.Households.Add(household.ToRow());
 
@@ -43,8 +78,9 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                     is PostgresException
                     {
                         SqlState: PostgresErrorCodes.UniqueViolation,
-                        ConstraintName: AccountEntityNames.EmailIndex,
+                        ConstraintName: { } constraint,
                     }
+                && refusedConstraints.Contains(constraint)
             )
         {
             return false;
@@ -129,4 +165,57 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         await db
             .Passkeys.Where(p => p.AccountId == accountId && p.CredentialId == credentialId)
             .ExecuteDeleteAsync(cancellationToken) > 0;
+
+    public async Task<Domain.Accounts.Account?> FindByExternalLoginAsync(
+        string provider,
+        string subject,
+        CancellationToken cancellationToken = default
+    ) =>
+        (
+            await db
+                .Accounts.AsNoTracking()
+                .FirstOrDefaultAsync(
+                    a => a.ExternalLogins.Any(l => l.Provider == provider && l.Subject == subject),
+                    cancellationToken
+                )
+        )?.ToDomain();
+
+    public async Task<IReadOnlyList<Domain.Accounts.ExternalLogin>> ExternalLoginsAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    ) =>
+        [
+            .. (
+                await db
+                    .ExternalLogins.AsNoTracking()
+                    .Where(l => l.AccountId == accountId)
+                    .OrderBy(l => l.LinkedAt)
+                    .ToListAsync(cancellationToken)
+            ).Select(l => l.ToDomain()),
+        ];
+
+    public async Task<bool> AddExternalLoginAsync(
+        Guid accountId,
+        Domain.Accounts.ExternalLogin login,
+        CancellationToken cancellationToken = default
+    )
+    {
+        db.ExternalLogins.Add(login.ToRow(accountId));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException e)
+            when (e.InnerException
+                    is PostgresException
+                    {
+                        SqlState: PostgresErrorCodes.UniqueViolation,
+                        ConstraintName: AccountEntityNames.ExternalLoginKey,
+                    }
+            )
+        {
+            return false;
+        }
+    }
 }

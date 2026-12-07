@@ -13,4 +13,17 @@ internal sealed record Problem(string Type, string Title, int Status)
             Status = Status,
             Detail = detail,
         };
+
+    // For a refusal made outside a controller, such as in middleware or an authentication handler.
+    internal Task WriteAsync(HttpContext context, string detail)
+    {
+        var problem = Refusing(detail);
+        problem.Instance = context.Request.Path;
+        context.Response.StatusCode = Status;
+        return context.Response.WriteAsJsonAsync(
+            problem,
+            options: null,
+            contentType: Problems.ContentType
+        );
+    }
 }

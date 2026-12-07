@@ -20,6 +20,11 @@ A test fails when `src/KungFood.Web` names a type that is not listed here, and w
 | `urn:kungfood:problem:invitation-not-usable` | 404 | The token of an invitation to accept is unknown, expired, already used or revoked, or is not shaped like a token. All of these give this one response. |
 | `urn:kungfood:problem:passkey-rejected` | 400 | The passkey could not be verified. A registration that is refused leaves no account or passkey behind. |
 | `urn:kungfood:problem:sign-in-failed` | 401 | The passkey did not sign anyone in. |
+| `urn:kungfood:problem:external-sign-in-not-configured` | 404 | A Google endpoint was called on a server with no Google client configured. `GET /api/auth/providers` says whether Google is available. |
+| `urn:kungfood:problem:external-sign-in-failed` | 400 | A Google sign-in or link did not complete: the browser came back with a tampered or expired state, Google reported an error or the person declined, the answer failed validation, the short-lived cookie was missing, or Google gave no subject or no usable email. Nothing is created and nobody is signed in. |
+| `urn:kungfood:problem:external-email-unverified` | 400 | Google would not vouch for the email of a new visitor. No account is created and no existing account is matched. |
+| `urn:kungfood:problem:external-email-in-use` | 409 | A new visitor's verified Google email is already an account's email. Nothing is merged: the person signs in the way they did before and links Google from their account. |
+| `urn:kungfood:problem:external-login-taken` | 409 | The Google identity is already linked to another account. |
 | `urn:kungfood:problem:missing-request-header` | 400 | A write under `/api` did not send `X-KF-Request: 1`. |
 
 Other refusals, such as a body that does not parse, a path that does not exist or a method that is not allowed, carry the framework's own problem details and no `urn:kungfood:problem:` type. A request with no session answers 401 with a problem details body.

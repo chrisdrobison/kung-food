@@ -14,8 +14,11 @@ namespace KungFood.Web.Controllers;
 /// <summary>Registers an account with a passkey, signs it in and out, and says who is signed in.</summary>
 [ApiController]
 [Route("/api/auth")]
-public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount> signIn)
-    : ControllerBase
+public sealed class AuthController(
+    IMessageBus bus,
+    SignInManager<SessionAccount> signIn,
+    ExternalProviders providers
+) : ControllerBase
 {
     private const string Json = "application/json";
 
@@ -163,6 +166,43 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
             cancellationToken
         );
         return read.IsSuccess ? Ok(Summarise(read.Value)) : Refused(read);
+    }
+
+    /// <summary>Says which outside sign-in providers this server is set up for, so a sign-in page knows which buttons to show.</summary>
+    /// <response code="200">The providers.</response>
+    [HttpGet("providers", Name = "GetExternalProviders")]
+    [AllowAnonymous]
+    [ProducesResponseType<ExternalProviders>(StatusCodes.Status200OK)]
+    public ActionResult<ExternalProviders> Providers() => Ok(providers);
+
+    /// <summary>Lists the ways the signed-in account can sign in.</summary>
+    /// <response code="200">The passkey count and the linked outside logins.</response>
+    /// <response code="401">Nobody is signed in, or the account no longer exists.</response>
+    [HttpGet("sign-in-methods", Name = "GetSignInMethods")]
+    [Authorize(Policy = SignedInPolicy.Name)]
+    [ProducesResponseType<SignInMethods>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    public async Task<ActionResult<SignInMethods>> Methods(CancellationToken cancellationToken)
+    {
+        var id = User.AccountId();
+        var account = await bus.InvokeAsync<Result<Account>>(new GetAccount(id), cancellationToken);
+        if (account.IsFailed)
+            return Refused(account);
+
+        var passkeys = await bus.InvokeAsync<Result<IReadOnlyList<Passkey>>>(
+            new ListPasskeys(id),
+            cancellationToken
+        );
+        var logins = await bus.InvokeAsync<Result<IReadOnlyList<ExternalLogin>>>(
+            new ListExternalLogins(id),
+            cancellationToken
+        );
+        return Ok(
+            new SignInMethods(
+                passkeys.Value.Count,
+                [.. logins.Value.Select(l => new ExternalLoginSummary(l.Provider, l.LinkedAt))]
+            )
+        );
     }
 
     private static AccountSummary Summarise(Account account) =>

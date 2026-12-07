@@ -30,6 +30,7 @@ Date: 2026-12-07. Status: accepted.
 |---|---|
 | `Accounts` | An account exists before and across households. Sign-in and registration read it with no household. |
 | `AccountPasskeys` | A sign-in finds a passkey by credential id before any household is known. |
+| `AccountExternalLogins` | A person's Google (or other provider) identity belongs to an account, and a sign-in finds it by provider and subject before any household is known ([ADR 0015](0015-google-sign-in.md)). |
 | `__EFMigrationsHistory` | EF Core's bookkeeping. The application role has no access to it. |
 | Schema `wolverine` | Wolverine's inbox, outbox and node tables. They hold message envelopes, not household rows, and are granted to the application role by the migrator. |
 

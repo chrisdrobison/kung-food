@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, PingData, PingResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, BeginGoogleLinkData, BeginGoogleLinkErrors, BeginGoogleSignInData, BeginGoogleSignInErrors, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, FinishGoogleLinkData, FinishGoogleLinkErrors, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetExternalProvidersData, GetExternalProvidersResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, PingData, PingResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -70,6 +70,16 @@ export const signOut = <ThrowOnError extends boolean = true>(options?: Options<S
 export const getSignedInAccount = <ThrowOnError extends boolean = true>(options?: Options<GetSignedInAccountData, ThrowOnError>): RequestResult<GetSignedInAccountResponses, GetSignedInAccountErrors, ThrowOnError> => (options?.client ?? client).get<GetSignedInAccountResponses, GetSignedInAccountErrors, ThrowOnError>({ url: '/api/auth/me', ...options });
 
 /**
+ * Says which outside sign-in providers this server is set up for, so a sign-in page knows which buttons to show.
+ */
+export const getExternalProviders = <ThrowOnError extends boolean = true>(options?: Options<GetExternalProvidersData, ThrowOnError>): RequestResult<GetExternalProvidersResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetExternalProvidersResponses, unknown, ThrowOnError>({ url: '/api/auth/providers', ...options });
+
+/**
+ * Lists the ways the signed-in account can sign in.
+ */
+export const getSignInMethods = <ThrowOnError extends boolean = true>(options?: Options<GetSignInMethodsData, ThrowOnError>): RequestResult<GetSignInMethodsResponses, GetSignInMethodsErrors, ThrowOnError> => (options?.client ?? client).get<GetSignInMethodsResponses, GetSignInMethodsErrors, ThrowOnError>({ url: '/api/auth/sign-in-methods', ...options });
+
+/**
  * Lists everyone who eats in the household.
  */
 export const listEaters = <ThrowOnError extends boolean = true>(options: Options<ListEatersData, ThrowOnError>): RequestResult<ListEatersResponses, ListEatersErrors, ThrowOnError> => (options.client ?? client).get<ListEatersResponses, ListEatersErrors, ThrowOnError>({ url: '/api/households/{householdId}/eaters', ...options });
@@ -107,6 +117,26 @@ export const updateEater = <ThrowOnError extends boolean = true>(options: Option
         ...options.headers
     }
 });
+
+/**
+ * Sends the browser to Google to sign in. A first sign-in creates an account.
+ */
+export const beginGoogleSignIn = <ThrowOnError extends boolean = true>(options?: Options<BeginGoogleSignInData, ThrowOnError>): RequestResult<unknown, BeginGoogleSignInErrors, ThrowOnError> => (options?.client ?? client).get<unknown, BeginGoogleSignInErrors, ThrowOnError>({ url: '/api/auth/google/sign-in', ...options });
+
+/**
+ * Finishes a Google sign-in once the callback has checked Google's answer, and signs the account in.
+ */
+export const finishGoogleSignIn = <ThrowOnError extends boolean = true>(options?: Options<FinishGoogleSignInData, ThrowOnError>): RequestResult<unknown, FinishGoogleSignInErrors, ThrowOnError> => (options?.client ?? client).get<unknown, FinishGoogleSignInErrors, ThrowOnError>({ url: '/api/auth/google/sign-in/complete', ...options });
+
+/**
+ * Sends the browser to Google to link a Google identity to the signed-in account.
+ */
+export const beginGoogleLink = <ThrowOnError extends boolean = true>(options?: Options<BeginGoogleLinkData, ThrowOnError>): RequestResult<unknown, BeginGoogleLinkErrors, ThrowOnError> => (options?.client ?? client).get<unknown, BeginGoogleLinkErrors, ThrowOnError>({ url: '/api/auth/google/link', ...options });
+
+/**
+ * Finishes linking once the callback has checked Google's answer. Afterwards either way in reaches this account.
+ */
+export const finishGoogleLink = <ThrowOnError extends boolean = true>(options?: Options<FinishGoogleLinkData, ThrowOnError>): RequestResult<unknown, FinishGoogleLinkErrors, ThrowOnError> => (options?.client ?? client).get<unknown, FinishGoogleLinkErrors, ThrowOnError>({ url: '/api/auth/google/link/complete', ...options });
 
 /**
  * Lists the invitations that have not been used, revoked or expired.

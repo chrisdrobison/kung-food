@@ -104,6 +104,96 @@ public static class AccountHandlers
             ? Result.Ok()
             : Result.Fail(new NoSuchPasskey());
 
+    public static async Task<Result<Account>> Handle(
+        SignInWithExternalLogin command,
+        IAccountRepository accounts,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    )
+    {
+        if (command.Provider.Length == 0 || command.Subject.Length == 0)
+            return Result.Fail<Account>(new ExternalLoginIncomplete());
+
+        if (
+            await accounts.FindByExternalLoginAsync(
+                command.Provider,
+                command.Subject,
+                cancellationToken
+            ) is
+            { } existing
+        )
+            return Result.Ok(existing);
+
+        if (!command.EmailVerified)
+            return Result.Fail<Account>(new ExternalEmailUnverified());
+
+        var email = AccountRules.CleanEmail(command.Email);
+        if (!AccountRules.IsEmail(email))
+            return Result.Fail<Account>(new EmailInvalid());
+
+        if (await accounts.EmailInUseAsync(email, cancellationToken))
+            return Result.Fail<Account>(new ExternalEmailInUse());
+
+        var account = new Account(
+            Guid.CreateVersion7(),
+            email,
+            AccountRules.DisplayNameFor(command.DisplayName, email)
+        );
+        var household = Household.StartedBy(account, Guid.CreateVersion7());
+        var login = new ExternalLogin(command.Provider, command.Subject, time.GetUtcNow());
+
+        if (await accounts.RegisterAsync(account, login, household, cancellationToken))
+            return Result.Ok(account);
+
+        // The same person signed in twice at once: the other request won, so this one finds its account.
+        return
+            await accounts.FindByExternalLoginAsync(
+                command.Provider,
+                command.Subject,
+                cancellationToken
+            )
+                is { } winner
+            ? Result.Ok(winner)
+            : Result.Fail<Account>(new ExternalEmailInUse());
+    }
+
+    public static async Task<Result> Handle(
+        LinkExternalLogin command,
+        IAccountRepository accounts,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    )
+    {
+        if (command.Provider.Length == 0 || command.Subject.Length == 0)
+            return Result.Fail(new ExternalLoginIncomplete());
+
+        if (await accounts.FindAsync(command.AccountId, cancellationToken) is null)
+            return Result.Fail(new NoSuchAccount());
+
+        if (
+            await accounts.FindByExternalLoginAsync(
+                command.Provider,
+                command.Subject,
+                cancellationToken
+            ) is
+            { } owner
+        )
+            return owner.Id == command.AccountId
+                ? Result.Ok()
+                : Result.Fail(new ExternalLoginTaken());
+
+        var login = new ExternalLogin(command.Provider, command.Subject, time.GetUtcNow());
+        return await accounts.AddExternalLoginAsync(command.AccountId, login, cancellationToken)
+            ? Result.Ok()
+            : Result.Fail(new ExternalLoginTaken());
+    }
+
+    public static async Task<Result<IReadOnlyList<ExternalLogin>>> Handle(
+        ListExternalLogins query,
+        IAccountRepository accounts,
+        CancellationToken cancellationToken
+    ) => Result.Ok(await accounts.ExternalLoginsAsync(query.AccountId, cancellationToken));
+
     private static Error? Refusal(string email, string displayName)
     {
         if (!AccountRules.IsEmail(email))

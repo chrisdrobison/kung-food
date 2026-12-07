@@ -1,6 +1,6 @@
 # KungFood.Integration.Tests
 
-Tests that start the AppHost through `Aspire.Hosting.Testing` and use the real Postgres, the real S3 emulator, the Migrator and the API. They check the adapters and the flows that cross processes, such as signing in with a passkey over HTTP.
+Tests that start the AppHost through `Aspire.Hosting.Testing` and use the real Postgres, the real S3 emulator, the Migrator and the API. They check the adapters and the flows that cross processes, such as signing in with a passkey or with Google over HTTP. Google is a stand-in: `StandInGoogle` in `Google/` is an in-process OpenID Connect provider (discovery, signing keys, authorize and token endpoints, PKCE and the client secret checked) that `RunningSystem` starts and points the API at through the AppHost's `Google:Authority`; the tests never call Google.
 
 ## References
 

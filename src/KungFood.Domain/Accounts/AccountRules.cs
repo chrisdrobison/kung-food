@@ -10,6 +10,15 @@ public static class AccountRules
 
     public static string CleanDisplayName(string? displayName) => (displayName ?? "").Trim();
 
+    /// <summary>The name an outside provider gave, or the part of the email before the @ when it gave none.</summary>
+    public static string DisplayNameFor(string? providerName, string email)
+    {
+        var name = CleanDisplayName(providerName);
+        if (name.Length == 0)
+            name = email[..email.IndexOf('@')];
+        return name.Length > DisplayNameMaxLength ? name[..DisplayNameMaxLength] : name;
+    }
+
     public static bool IsEmail(string email) =>
         email.Length is > 0 and <= 254
         && MailAddress.TryCreate(email, out var parsed)

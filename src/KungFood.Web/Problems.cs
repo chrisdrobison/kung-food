@@ -95,6 +95,36 @@ internal static class Problems
         StatusCodes.Status401Unauthorized
     );
 
+    internal static readonly Problem ExternalSignInNotConfigured = new(
+        "urn:kungfood:problem:external-sign-in-not-configured",
+        "That sign-in method is not set up on this server",
+        StatusCodes.Status404NotFound
+    );
+
+    internal static readonly Problem ExternalSignInFailed = new(
+        "urn:kungfood:problem:external-sign-in-failed",
+        "The outside sign-in did not complete",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem ExternalEmailUnverified = new(
+        "urn:kungfood:problem:external-email-unverified",
+        "The provider has not verified that email",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem ExternalEmailInUse = new(
+        "urn:kungfood:problem:external-email-in-use",
+        "An account already uses that email",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem ExternalLoginTaken = new(
+        "urn:kungfood:problem:external-login-taken",
+        "That login belongs to another account",
+        StatusCodes.Status409Conflict
+    );
+
     internal static readonly Problem MissingRequestHeader = new(
         "urn:kungfood:problem:missing-request-header",
         "The request header is missing",

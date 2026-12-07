@@ -8,7 +8,7 @@ No project reference (`DependencyRules`). It adds projects by path, for example 
 
 ## Rules
 
-1. Any new dependency of the system is declared here.
+1. Any new dependency of the system is declared here. Google sign-in's `google-client-id` and `google-client-secret` parameters are declared only when `Parameters:google-client-id` is set, so a system without them starts; see [Setting up Google sign-in](../KungFood.Web/README.md#setting-up-google-sign-in).
 2. The API starts only after the Migrator has finished and the bucket exists.
 3. Tests that need infrastructure start this same host through `Aspire.Hosting.Testing` (`RunningSystem` in `KungFood.Integration.Tests`, `SystemUnderTest` in `KungFood.Acceptance`).
 

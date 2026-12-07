@@ -21,6 +21,18 @@ internal static class AccountMapping
             row.Name
         );
 
+    public static Domain.Accounts.ExternalLogin ToDomain(this ExternalLogin row) =>
+        new(row.Provider, row.Subject, row.LinkedAt);
+
+    public static ExternalLogin ToRow(this Domain.Accounts.ExternalLogin login, Guid accountId) =>
+        new()
+        {
+            Provider = login.Provider,
+            Subject = login.Subject,
+            AccountId = accountId,
+            LinkedAt = login.LinkedAt,
+        };
+
     public static Passkey ToRow(this Domain.Accounts.Passkey passkey, Guid accountId) =>
         new()
         {

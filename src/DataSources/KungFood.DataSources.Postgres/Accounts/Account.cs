@@ -9,4 +9,6 @@ public sealed class Account
     public string DisplayName { get; set; } = "";
 
     public List<Passkey> Passkeys { get; set; } = [];
+
+    public List<ExternalLogin> ExternalLogins { get; set; } = [];
 }

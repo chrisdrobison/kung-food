@@ -10,6 +10,8 @@ public class RowLevelSecurityGuard
             "An account exists before and across households; sign-in and registration read it with no household.",
         ["AccountPasskeys"] =
             "A passkey belongs to an account, and a sign-in finds it by credential id before any household is known.",
+        ["AccountExternalLogins"] =
+            "An external login belongs to an account, and a sign-in finds it by provider and subject before any household is known.",
         ["__EFMigrationsHistory"] = "EF Core's own bookkeeping, written by the migrator only.",
     };
 

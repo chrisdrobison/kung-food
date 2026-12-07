@@ -11,13 +11,32 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 1. HTTP endpoints are controllers: sealed, `ControllerBase`, `[ApiController]`, no minimal APIs. Every action declares its responses and names a policy or `[AllowAnonymous]` (`TransportRules`, hard rules [15](../../CLAUDE.md#hard-rules) and 16).
 2. An action in a household route carries the `HouseholdMember` policy, and no controller resolves the `Caller` itself. The one action by someone who is not yet a member, accepting an invitation, carries `SignedIn` (`TransportRules`, [ADR 0007](../../doc/decisions/0007-household-scoping.md)).
 3. Only `Program.cs` names a data source, and nothing here names EF Core or Npgsql (`IdentityBoundaryRules`, `TransportRules`).
-4. ASP.NET Core Identity stays in `Auth/` ([ADR 0006](../../doc/decisions/0006-identity-stays-in-the-transport.md)).
+4. ASP.NET Core Identity and the OpenID Connect handler stay in `Auth/` ([ADR 0006](../../doc/decisions/0006-identity-stays-in-the-transport.md), [ADR 0015](../../doc/decisions/0015-google-sign-in.md)).
+   The Google routes are GET navigations, so the `X-KF-Request` rule never applies to them; the handler's state and correlation cookie are their forgery defence. Any other write route needs the header.
 5. Each refusal from `KungFood.Application` becomes a problem listed in [doc/problems.md](../../doc/problems.md) (`ProblemRules`).
 6. The committed OpenAPI document `src/web/openapi.json` matches what this project serves (`OpenApiContract`).
 
 ## Where things go
 
-`Controllers/EatersController.cs` and `Controllers/InvitationsController.cs` for endpoints, `Auth/` for sign-in and policies, `EaterMapping.cs` for Domain to Contracts mapping. `Program.cs` wires everything.
+`Controllers/EatersController.cs`, `Controllers/GoogleController.cs` and `Controllers/InvitationsController.cs` for endpoints, `Auth/` for sign-in and policies (`GoogleHosting.cs` configures the Google handler), `EaterMapping.cs` for Domain to Contracts mapping. `Program.cs` wires everything.
+
+## Setting up Google sign-in
+
+Optional. Without it the app runs, `GET /api/auth/providers` says `google: false` and the Google routes answer `external-sign-in-not-configured`. The owner does this once, in Google Cloud:
+
+1. Create or choose a project in the Google Cloud console, and open Google Auth Platform.
+2. Configure the consent screen. User type External. App name, support email, and developer contact email are required. Scopes: only `openid`, `email` and `profile`, which need no verification review. While the app is in Testing, add each person who will sign in as a test user; publish the app to let anyone in.
+3. Create an OAuth client: application type Web application.
+4. Under Authorised redirect URIs add `<origin of the API>/api/auth/google/callback`. Production: `https://<your host>/api/auth/google/callback`. Development with the AppHost: `http://localhost:<port of the api resource>/api/auth/google/callback` (the port is on the api resource in the Aspire dashboard; set a fixed one in the AppHost if it changes between runs). No authorised JavaScript origin is needed: the browser never calls Google from our page.
+5. Copy the client id and client secret.
+6. Give them to the AppHost as parameters, kept out of the repository:
+
+```
+dotnet user-secrets set "Parameters:google-client-id" "<client id>" --project src/KungFood.AppHost
+dotnet user-secrets set "Parameters:google-client-secret" "<client secret>" --project src/KungFood.AppHost
+```
+
+   The AppHost declares `google-client-id` and `google-client-secret` (a secret) only when the first is set, and passes them to the API as `Google__ClientId` and `Google__ClientSecret`. A production host sets those two environment variables, and forwards the scheme and host from its proxy (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`) so the redirect URI the handler builds is the `https` one registered. `Google__Authority` is for tests and is normally left unset.
 
 ## Tests
 
