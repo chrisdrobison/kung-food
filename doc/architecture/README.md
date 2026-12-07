@@ -51,6 +51,8 @@ flowchart LR
 
 The TypeScript port is `src/web/src/kitchen/`. Both test suites read the one set of fixtures in `src/fixtures/kitchen/`, and CI runs both.
 
+The web app is a PWA ([ADR 0011](../decisions/0011-pwa-shell.md)): a Workbox service worker precaches the built shell, fonts and icons so it opens offline after one visit, never caches `/api/`, and waits for the person to accept an update. The API host serves `sw.js` and the manifest as static files beside `index.html`.
+
 ## Rules
 
 1. Dependencies point inward. The core references no data source, and a data source never references Application. `tests/KungFood.Architecture.Tests/DependencyRules.cs` enforces this.

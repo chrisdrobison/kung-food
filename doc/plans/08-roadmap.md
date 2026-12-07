@@ -9,7 +9,7 @@ Purpose: remove the two biggest risks before building features.
 1. Solution skeleton, CI, Postgres with migrations, architecture tests.
    Aspire AppHost first: `aspire run` starts the full system, and integration and acceptance tests start it through `Aspire.Hosting.Testing`, locally and in CI.
 2. Sign-in (passkeys, Google), households, members, eaters.
-3. ~~Frontend spike~~ Done early: Vue chosen. See [09](09-frontend-spike.md). Remaining Phase 0 frontend work: Vue app skeleton under Aspire, PWA shell, ~~generated API client~~ (done, [ADR 0009](../decisions/0009-generated-api-client.md)), and an offline cook-mode check on a real iPhone.
+3. ~~Frontend spike~~ Done early: Vue chosen. See [09](09-frontend-spike.md). Remaining Phase 0 frontend work: Vue app skeleton under Aspire, ~~PWA shell~~ (done, [ADR 0011](../decisions/0011-pwa-shell.md)), ~~generated API client~~ (done, [ADR 0009](../decisions/0009-generated-api-client.md)), and an offline cook-mode check on a real iPhone.
 4. **Kitchen engine v0**: Quantity model, unit table, practical rounding, with golden tests.
 5. Design tokens as a Nuxt UI theme, and our first wrapper components, in the chosen visual direction.
 6. `CLAUDE.md`, glossary, architecture diagram, first ADRs.

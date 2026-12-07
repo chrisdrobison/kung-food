@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import ui from '@nuxt/ui/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 import { appIcons } from './src/ui/icons.ts'
 
@@ -17,6 +18,33 @@ export default defineConfig({
       ui: { colors: { primary: 'forest', secondary: 'saffron', neutral: 'sage' } },
       components: { include: [nuxtUiRuntime] },
       autoImport: { include: [nuxtUiRuntime] },
+    }),
+    VitePWA({
+      registerType: 'prompt',
+      injectRegister: false,
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        id: '/',
+        name: 'Kung Food',
+        short_name: 'Kung Food',
+        description: 'Household recipes, meal planning, pantry and shopping.',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        theme_color: '#173f30',
+        background_color: '#f5f6f1',
+        icons: [
+          { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{html,js,css,woff2,png,svg,webmanifest}'],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
+        cleanupOutdatedCaches: true,
+      },
     }),
   ],
   resolve: {
