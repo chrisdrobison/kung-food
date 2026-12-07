@@ -1,6 +1,7 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace KungFood.Integration.Tests;
@@ -41,11 +42,13 @@ public class DatabaseMigration
     [Test]
     public async Task The_migrator_has_finished_successfully_before_the_api_starts()
     {
-        var migrator = System.MigratorAtStartup;
-        var api = System.ApiAtStartup;
+        var model = System.App.Services.GetRequiredService<DistributedApplicationModel>();
+        var api = model.Resources.Single(r => r.Name == "api");
+        var waitsForMigrator = api.Annotations.OfType<WaitAnnotation>().Any(w =>
+            w.Resource.Name == Migrator && w.WaitType == WaitType.WaitForCompletion && w.ExitCode == 0);
 
-        await Assert.That(migrator.ExitCode).IsEqualTo(0);
-        await Assert.That(migrator.StopTimeStamp!.Value).IsLessThanOrEqualTo(api.StartTimeStamp!.Value);
+        await Assert.That(System.MigratorAtStartup.ExitCode).IsEqualTo(0);
+        await Assert.That(waitsForMigrator).IsTrue();
     }
 
     private async Task<List<string>> AppliedMigrations()

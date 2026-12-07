@@ -30,6 +30,7 @@ Read only what the task needs.
 8. The C# Kitchen engine is the authority for quantity maths. The TypeScript port in the web app must pass the same shared golden fixtures; change the fixtures first.
 9. Feature code in the web app imports our `ui/` wrappers, never Nuxt UI directly.
 10. Plans go in `doc/plans/`. Decisions go in `doc/decisions/`, one per file.
+11. One type per C# file, named after the type. Commands, queries and DTOs get their own files, separate from their handlers.
 
 ## Working with models
 

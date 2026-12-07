@@ -20,7 +20,6 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
     // Captured before any test runs, because a test may run the migrator again.
     public CustomResourceSnapshot MigratorAtStartup { get; private set; } = null!;
 
-    public CustomResourceSnapshot ApiAtStartup { get; private set; } = null!;
 
     public DistributedApplication App => _app ?? throw new InvalidOperationException("The system has not started.");
 
@@ -35,7 +34,6 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("api", cts.Token);
         await _app.ResourceNotifications.WaitForResourceAsync("web", KnownResourceStates.Running, cts.Token);
         MigratorAtStartup = SnapshotOf("migrator");
-        ApiAtStartup = SnapshotOf("api");
         StartupTime = clock.Elapsed;
     }
 
