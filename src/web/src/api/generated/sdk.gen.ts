@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, PingData, PingResponses, SignOutData, SignOutErrors, SignOutResponses } from './types.gen';
+import type { AddEaterData, AddEaterErrors, AddEaterResponses, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, PingData, PingResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -54,6 +54,45 @@ export const signOut = <ThrowOnError extends boolean = true>(options?: Options<S
  * Says who is signed in.
  */
 export const getSignedInAccount = <ThrowOnError extends boolean = true>(options?: Options<GetSignedInAccountData, ThrowOnError>): RequestResult<GetSignedInAccountResponses, GetSignedInAccountErrors, ThrowOnError> => (options?.client ?? client).get<GetSignedInAccountResponses, GetSignedInAccountErrors, ThrowOnError>({ url: '/api/auth/me', ...options });
+
+/**
+ * Lists everyone who eats in the household.
+ */
+export const listEaters = <ThrowOnError extends boolean = true>(options: Options<ListEatersData, ThrowOnError>): RequestResult<ListEatersResponses, ListEatersErrors, ThrowOnError> => (options.client ?? client).get<ListEatersResponses, ListEatersErrors, ThrowOnError>({ url: '/api/households/{householdId}/eaters', ...options });
+
+/**
+ * Adds an eater with no login, such as a child.
+ */
+export const addEater = <ThrowOnError extends boolean = true>(options: Options<AddEaterData, ThrowOnError>): RequestResult<AddEaterResponses, AddEaterErrors, ThrowOnError> => (options.client ?? client).post<AddEaterResponses, AddEaterErrors, ThrowOnError>({
+    url: '/api/households/{householdId}/eaters',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Removes an eater who has no login.
+ */
+export const removeEater = <ThrowOnError extends boolean = true>(options: Options<RemoveEaterData, ThrowOnError>): RequestResult<RemoveEaterResponses, RemoveEaterErrors, ThrowOnError> => (options.client ?? client).delete<RemoveEaterResponses, RemoveEaterErrors, ThrowOnError>({ url: '/api/households/{householdId}/eaters/{eaterId}', ...options });
+
+/**
+ * Reads one eater.
+ */
+export const getEater = <ThrowOnError extends boolean = true>(options: Options<GetEaterData, ThrowOnError>): RequestResult<GetEaterResponses, GetEaterErrors, ThrowOnError> => (options.client ?? client).get<GetEaterResponses, GetEaterErrors, ThrowOnError>({ url: '/api/households/{householdId}/eaters/{eaterId}', ...options });
+
+/**
+ * Replaces an eater's name and dietary flags.
+ */
+export const updateEater = <ThrowOnError extends boolean = true>(options: Options<UpdateEaterData, ThrowOnError>): RequestResult<UpdateEaterResponses, UpdateEaterErrors, ThrowOnError> => (options.client ?? client).put<UpdateEaterResponses, UpdateEaterErrors, ThrowOnError>({
+    url: '/api/households/{householdId}/eaters/{eaterId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Lists the households the signed-in account is a member of.
