@@ -50,6 +50,8 @@ dotnet test --project tests/KungFood.Kitchen.Tests      # quantity maths, golden
 dotnet test --project tests/KungFood.Specs              # use cases, in-memory fakes
 dotnet test --project tests/KungFood.Web.Tests          # API host in process
 dotnet test --project tests/KungFood.Integration.Tests  # real Postgres and blob store, Docker
+tests/KungFood.Acceptance/install-browser.sh            # once: Chromium for the acceptance tier
+dotnet test --project tests/KungFood.Acceptance         # Gherkin journeys in a browser; Docker, ACCEPTANCE_HEADED=1 shows it
 dotnet ef migrations add <Name> --project src/DataSources/KungFood.DataSources.Postgres --startup-project src/KungFood.Migrator --output-dir Migrations
 UPDATE_GOLDEN=1 dotnet test --project tests/KungFood.Web.Tests  # rewrites src/web/openapi.json; fails once on purpose
 (cd src/web && npm run generate:api)                    # regenerate the API client after an API change

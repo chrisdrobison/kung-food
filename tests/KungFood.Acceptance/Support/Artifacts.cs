@@ -1,0 +1,25 @@
+using System.Text.RegularExpressions;
+
+namespace KungFood.Acceptance.Support;
+
+internal static partial class Artifacts
+{
+    // Under the repository's TestResults folder, which CI uploads.
+    public static string DirectoryFor(string scenario)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "KungFood.slnx")))
+            dir = dir.Parent;
+        var path = Path.Combine(
+            dir?.FullName ?? AppContext.BaseDirectory,
+            "TestResults",
+            "acceptance-artifacts",
+            Unsafe().Replace(scenario, "-").Trim('-')
+        );
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    [GeneratedRegex("[^A-Za-z0-9]+")]
+    private static partial Regex Unsafe();
+}

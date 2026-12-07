@@ -10,7 +10,7 @@ No project reference (`DependencyRules`). It adds projects by path, for example 
 
 1. Any new dependency of the system is declared here.
 2. The API starts only after the Migrator has finished and the bucket exists.
-3. Tests that need infrastructure start this same host through `Aspire.Hosting.Testing` (`RunningSystem` in `KungFood.Integration.Tests`).
+3. Tests that need infrastructure start this same host through `Aspire.Hosting.Testing` (`RunningSystem` in `KungFood.Integration.Tests`, `SystemUnderTest` in `KungFood.Acceptance`).
 
 ## Where things go
 

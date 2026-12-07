@@ -220,7 +220,7 @@ Decided 2026-12-06: Vue. See [ADR 0003](../decisions/0003-vue-frontend.md) and t
 | Offline | vite-plugin-pwa (Workbox) |
 | Drag and drop | vue-draggable-plus (SortableJS), with our own keyboard moves |
 | API client | Generated from `src/web/openapi.json` by Hey API into `src/api/generated/` ([ADR 0009](../decisions/0009-generated-api-client.md)). No hand-written request types. |
-| Tests | Vitest for stores, the TypeScript Kitchen port and components (`@vue/test-utils` in jsdom); Playwright for browser flows |
+| Tests | Vitest for stores, the TypeScript Kitchen port and components (`@vue/test-utils` in jsdom); Playwright for browser flows, driven from `tests/KungFood.Acceptance` in .NET rather than from the web app |
 
 The app lives in `src/web/` (npm, committed lockfile). Feature code sits in `src/features/` and `src/pages/`. Nuxt UI is imported only in `src/ui/`, where we wrap it; ESLint fails any import of `@nuxt/ui` elsewhere, and Nuxt UI's component auto-import is switched off for our own files, so `<UButton>` in a feature template is a lint error too. `npm run lint:rule-check` proves the rule still fires.
 
@@ -308,7 +308,7 @@ From the [Vue library research](../research/08-ui-libraries-vue.md) and the spik
 2. **No tests of private methods or of mocks talking to mocks.** If a class has no observable behaviour through a use case or the domain API, it has no test of its own.
 3. **The Kitchen engine is the exception by design**: it is a pure library with a large public surface, tested with golden tables and property tests.
 4. **Adapters get contract tests** against the real thing (Postgres and the blob store, started once per test session by the Aspire AppHost through `Aspire.Hosting.Testing`, recorded HTTP fixtures for recipe pages).
-5. **Acceptance specs in Gherkin are few** and cover journeys: import a recipe, plan a week, cook from a phone. The Given/When/Then scenarios in each plan document seed these.
+5. **Acceptance specs in Gherkin are few** and cover journeys: import a recipe, plan a week, cook from a phone. The Given/When/Then scenarios in each plan document seed these. `tests/KungFood.Acceptance` runs them with Reqnroll.TUnit and Playwright for .NET against the system the AppHost starts; the first journey is creating an account with a passkey, signing out and signing back in (issue 67). Each scenario gets a fresh Chromium profile with a virtual authenticator, and the steps go through screen drivers, never raw selectors.
 6. **Red, green, refactor.** The failing spec is written first and committed with the change.
 7. **AI behaviour is tested with recorded fixtures** for determinism, plus a small evaluation set (real recipe pages, real pantry photos) run on demand to measure extraction quality when a prompt or model changes.
 
@@ -324,7 +324,8 @@ From the [Vue library research](../research/08-ui-libraries-vue.md) and the spik
 | Specs | `tests/KungFood.Specs` |
 | Web host tests | `tests/KungFood.Web.Tests` |
 | Integration tests | `tests/KungFood.Integration.Tests`, which starts the AppHost: Postgres in Docker plus the Vite dev server, so the job sets up Node and runs `npm ci` first |
-| Web checks | in `src/web`: `npm ci`, `lint`, `lint:rule-check`, `typecheck`, `build`, `check:tokens`, `check:contrast`, `check:icons`, `test` |
+| Web checks | in `src/web`: `npm ci`, `lint`, `lint:rule-check`, `typecheck`, `build`, `check:tokens`, `check:contrast`, `check:icons`, `test`. Vitest writes a JUnit report (`src/web/test-results/vitest.junit.xml`); the job summarises it and uploads it as an artifact |
+| Acceptance journey | `tests/KungFood.Acceptance`: the AppHost starts the system, Playwright drives Chromium through the journey. The job also installs Node packages and Chromium (cached in `~/.cache/ms-playwright`), summarises the TRX and uploads `TestResults/`, which holds a trace and screenshot of each failed scenario |
 
 Each test job builds for itself, so a failing tier never hides behind another. When a test fails, TUnit writes the failing test names and messages to the job summary, and the job uploads its TRX and HTML reports as an artifact. The SDK version comes from `global.json`, Node is 26, and NuGet and npm downloads are cached. Branch protection is a repository setting and is not part of the workflow.
 

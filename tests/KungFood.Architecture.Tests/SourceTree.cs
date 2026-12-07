@@ -60,7 +60,10 @@ internal static class SourceTree
         [
             .. areas
                 .SelectMany(area => Walk(Path.Combine(Root, area)))
-                .Where(path => !path.EndsWith(".g.cs", StringComparison.Ordinal))
+                .Where(path =>
+                    !path.EndsWith(".g.cs", StringComparison.Ordinal)
+                    && !path.EndsWith(".feature.cs", StringComparison.Ordinal)
+                )
                 .Select(path => new SourceFile(
                     Path.GetRelativePath(Root, path).Replace('\\', '/'),
                     File.ReadAllText(path)

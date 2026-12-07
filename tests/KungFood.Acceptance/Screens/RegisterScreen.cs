@@ -1,0 +1,21 @@
+using KungFood.Acceptance.Support;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace KungFood.Acceptance.Screens;
+
+public sealed class RegisterScreen(Device device)
+{
+    public async Task CreateAccountAsync(string email, string name)
+    {
+        await Expect(
+                device.Page.GetByRole(AriaRole.Heading, new() { Name = "Create your account" })
+            )
+            .ToBeVisibleAsync();
+        await device.Page.GetByLabel("Email").FillAsync(email);
+        await device.Page.GetByLabel("Your name").FillAsync(name);
+        await device
+            .Page.GetByRole(AriaRole.Button, new() { Name = "Create account with a passkey" })
+            .ClickAsync();
+    }
+}

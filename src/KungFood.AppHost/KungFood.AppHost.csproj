@@ -10,5 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="KungFood.Integration.Tests" />
+    <InternalsVisibleTo Include="KungFood.Acceptance" />
   </ItemGroup>
 </Project>

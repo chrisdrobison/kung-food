@@ -13,3 +13,5 @@ TestResults/
 aspire.config.json
 .claude/worktrees/
 dist/
+*.feature.cs
+src/web/test-results/

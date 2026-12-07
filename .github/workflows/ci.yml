@@ -180,3 +180,67 @@ jobs:
       - run: npm run check:pwa
       - run: npm run check:api
       - run: npm run test
+      - name: Summarise Vitest results
+        if: always()
+        run: |
+          report=test-results/vitest.junit.xml
+          [ -f "$report" ] || exit 0
+          counts=$(grep -m1 -o '<testsuites[^>]*>' "$report")
+          tests=$(echo "$counts" | sed -E 's/.* tests="([0-9]+)".*/\1/')
+          failures=$(echo "$counts" | sed -E 's/.* failures="([0-9]+)".*/\1/')
+          errors=$(echo "$counts" | sed -E 's/.* errors="([0-9]+)".*/\1/')
+          printf '### Vitest\n\n%s tests, %s failed, %s errors\n' "$tests" "$failures" "$errors" >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-vitest
+          path: src/web/test-results/
+          if-no-files-found: ignore
+
+  acceptance:
+    name: Acceptance journey
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CONFIGURATION: Release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
+      - name: Install web app packages
+        run: npm ci
+        working-directory: src/web
+      - name: Install Chromium
+        run: tests/KungFood.Acceptance/install-browser.sh --with-deps
+      - run: dotnet test --project tests/KungFood.Acceptance --configuration Release --report-trx --results-directory TestResults/acceptance
+      - name: Summarise the acceptance journey
+        if: always()
+        run: |
+          trx=$(ls TestResults/acceptance/*.trx 2>/dev/null | head -n 1)
+          [ -n "$trx" ] || exit 0
+          counters=$(grep -m1 -o '<Counters[^>]*>' "$trx")
+          total=$(echo "$counters" | sed -E 's/.* total="([0-9]+)".*/\1/')
+          passed=$(echo "$counters" | sed -E 's/.* passed="([0-9]+)".*/\1/')
+          failed=$(echo "$counters" | sed -E 's/.* failed="([0-9]+)".*/\1/')
+          printf '### Acceptance journey\n\n%s scenarios, %s passed, %s failed\n' "$total" "$passed" "$failed" >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-acceptance
+          path: TestResults/
+          if-no-files-found: ignore
