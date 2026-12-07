@@ -8,7 +8,7 @@ The same three screens (grouped ingredient editor, offline cook mode, offline sh
 
 Two kinds of number appear below:
 
-- **Independent**: from the shared script in `spikes/measure`, written by an agent that could not modify the apps.
+- **Independent**: from a shared measurement script, written by an agent that could not modify the apps. The spike code and script were deleted after the decision.
 - **Self-reported**: from the agent that built that app. Treat with more caution.
 
 The owner chose Vue before the shared script had finished, so the run was stopped. Blazor has self-reported numbers only. Nothing ran on a real phone.

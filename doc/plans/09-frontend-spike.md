@@ -1,6 +1,6 @@
 # Frontend spike
 
-Status: closed 2026-12-06. The owner chose Vue before the shared measurement run was completed for all three. Throwaway code is in `spikes/` on branch `spike/frontend`. Findings are in [../research/09-frontend-spike-results.md](../research/09-frontend-spike-results.md).
+Status: closed 2026-12-06. The owner chose Vue before the shared measurement run was completed for all three. The throwaway code was deleted after the decision (last commit `1fb0ee0`, never pushed); paths under `spikes/` below describe how it was laid out. Findings are in [../research/09-frontend-spike-results.md](../research/09-frontend-spike-results.md).
 
 ## Question
 
