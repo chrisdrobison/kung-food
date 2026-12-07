@@ -1,6 +1,6 @@
 # Domain model
 
-Status: draft for review, 2026-12-06. Names here become the glossary.
+Status: draft for review, 2026-12-06. Names here are defined in the glossary.
 
 ## Core idea
 
@@ -35,22 +35,7 @@ erDiagram
     PlannedMeal }o--o| PlannedMeal : "leftovers of"
 ```
 
-| Term | Meaning |
-|---|---|
-| Household | The tenant. Owns recipes, pantry, plans, list. |
-| Member | A person with a login and a role in the household. |
-| Eater | Someone who eats but may not log in (a child). Has dietary flags and gives verdicts. Every member is also an eater. |
-| Recipe | Title, description, yield, times, photos, source, ingredient groups, step groups, tags, notes. Versioned. |
-| Ingredient group | A named section of ingredients ("Marinade", "Sauce"). A recipe with no sections has one unnamed group. Order is preserved. |
-| Ingredient line | Original text, quantity, unit, food (or sub-recipe), preparation note, optional flag, scale mode override. |
-| Step | Text, the ingredient lines it uses, detected timers, optional photo. Steps are grouped the same way ingredients are. |
-| Food | The shared master entry for an ingredient: names and aliases, category, aisle, densities, scale mode, substitutions. See [04](04-measurement-and-scaling.md). |
-| Cook log entry | A record that the recipe was cooked: date, scale, note, verdict per eater. |
-| Verdict | One eater's reaction: loved, liked, tolerated, refused, plus an optional note. |
-| Cookbook | An ordered collection of recipes, with sections. Shareable. |
-| Pantry item | A food in a location with a stock level (have, low, out) and optional amount and use-by date. |
-| Planned meal | A slot in a week: a recipe at a scale, or leftovers of another planned meal, or "eating out". |
-| Proposal | An AI-produced change awaiting approval: import draft, pantry items, week plan, cookbook reorganisation, density estimate. Has a diff, accept, edit, reject, and undo after accept. |
+Terms are defined in the [glossary](../GLOSSARY.md).
 
 ## Invariants
 

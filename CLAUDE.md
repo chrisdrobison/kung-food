@@ -13,7 +13,7 @@ Read only what the task needs.
 | What a feature should do | `doc/plans/README.md`, then the one plan it points to |
 | How the system is put together | `doc/architecture/README.md` |
 | Why a choice was made | `doc/decisions/` (ADRs), then `doc/research/` for evidence |
-| What a term means | `doc/GLOSSARY.md` (until it exists: `doc/plans/02-domain-model.md`) |
+| What a term means | `doc/GLOSSARY.md` |
 | A module's rules | the `README.md` in that module's folder |
 
 `doc/research/` files are long. Search them; do not load them whole.

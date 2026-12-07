@@ -1,0 +1,103 @@
+# Glossary
+
+The words this project uses, each with one meaning. Plans and code use these names; if a plan disagrees, fix the plan.
+
+## Households
+
+| Term | Meaning |
+|---|---|
+| Eater | Someone who eats but may not log in, such as a child. Has dietary flags and gives verdicts. Every member is also an eater. |
+| Household | The tenant. Owns recipes, pantry, plans and the shopping list, and every query and command is scoped to one. |
+| Member | A person with a login and a role in the household. May belong to several households. |
+| Role | A person's level of access, either in a household (member) or on a shared cookbook (Viewer, Commenter, Editor, Owner). |
+
+## Recipes
+
+| Term | Meaning |
+|---|---|
+| Cook log entry | A record that a recipe was cooked: date, scale, note, and a verdict per eater. "Cook log" is the collection of these. |
+| Cookbook | An ordered collection of recipes, with sections. A recipe lives in one household and can appear in many cookbooks. |
+| Cook mode | A full-screen layout for cooking: one step in large type, that step's ingredients, timers, screen kept awake. |
+| Fork | A copy of a shared recipe saved into your household ("save a copy"), with attribution and a link to the original. |
+| Ingredient group | A named section of ingredients ("Marinade", "Sauce"). A recipe with no sections has one unnamed group. Order is preserved. |
+| Ingredient line | One ingredient in a recipe: original text, quantity, unit, food (or sub-recipe), preparation note, optional flag, scale mode override. The original text is always kept. |
+| Recipe | Title, description, yield, times, photos, source, ingredient groups, step groups, tags and notes, with the original text kept beside the structure. Every save is a version. |
+| Share link | A public read-only link to a recipe or cookbook, using an unguessable, revocable token that may expire. |
+| Step | Text, the ingredient lines it uses, detected timers, and an optional photo. Steps are grouped the way ingredients are. |
+| Sub-recipe | A recipe used as an ingredient line of another recipe. Its quantities flow into the shopping list. |
+| Verdict | One eater's reaction to a cooked meal: loved, liked, tolerated or refused, plus an optional note. |
+| Version | A saved state of a recipe. Every edit keeps one, so any edit can be reversed. |
+
+## Kitchen and quantities
+
+| Term | Meaning |
+|---|---|
+| Anchor ingredient | The one ingredient whose amount on hand sets the scale factor (factor = have / recipe amount). |
+| Density | Grams per millilitre of a food, used to show volume as weight. Carries a source and a confidence. |
+| Dimension | What a quantity measures: volume, mass, count, length or temperature. |
+| Food | The shared master entry for an ingredient: names and aliases, category, aisle, densities, scale mode, substitutions. |
+| Kitchen engine | The pure C# library (`KungFood.Kitchen`) that does all quantity maths: units, scaling, rounding. It is the authority; the TypeScript port must match it. |
+| Quantity | An exact amount with a unit, a kind and a dimension. Stored exact and unrounded; rounding happens at display time. |
+| Quantity kind | Exact, Range, Approximate or ToTaste. |
+| Scale | The factor a recipe is multiplied by, set by servings, a factor, an anchor ingredient or a pan size. |
+| Scale mode | How a food responds to scaling: Linear, Discrete, Sublinear, Fixed or ToTaste. Set on the food, overridable on an ingredient line. |
+| Unit | A measure with a code, a dimension, a unit system and an exact factor to mL or g. |
+| Unit system | A display preference: US customary, metric or by weight. Set per user, overridable per recipe view. |
+
+## Import
+
+| Term | Meaning |
+|---|---|
+| Import | Turning a source into a recipe through one pipeline, as a background job with progress and Undo. |
+| Import draft | The unsaved result of an import, shown on the review screen beside the original. Type: `RecipeDraft`. |
+| Provenance | What a saved import records: source, method, parser and model versions, and a link to the snapshot. |
+| Snapshot | The raw HTML, file or screenshot kept with its URL, fetch time and hash, so re-extraction is possible. |
+| Source | Where a recipe came from: a site URL, pasted text, photo, PDF, DOCX, Drive file, app export and so on. Each source type is an adapter behind the `IRecipeSource` port. |
+
+## Planning
+
+| Term | Meaning |
+|---|---|
+| Leftovers | A planned meal that eats what an earlier planned meal cooked. It must follow its source meal, and the source meal's scale must cover it. |
+| Planned meal | One slot in a week plan: a recipe at a scale, or leftovers of another planned meal, or "eating out". |
+| Week plan | A household's planned meals for a week. The planner proposes it; accepting it produces the shopping list. |
+
+## Pantry and shopping
+
+| Term | Meaning |
+|---|---|
+| Pantry fit | For each ingredient of a recipe, whether it is on hand, on hand with a substitute, or missing. |
+| Pantry item | A food in a location with a stock level (have, low, out) and an optional amount and use-by date. |
+| Shopping list | The household's single list and source of truth. Duplicates merge with unit maths, each line keeps its source recipes, and pantry stock is subtracted. |
+| Shopping list item | One entry on the shopping list: a food, quantity, unit, source recipes, store and aisle. Unresolved free text stays a plain item. |
+| Stock level | A pantry item's fuzzy state: have, low or out. Exact amounts are opt-in per item. |
+| Substitution | A rule that one food can replace another, with a ratio and caveat. Found by curated rule, then embedding similarity, then LLM judgement. |
+
+## AI and proposals
+
+| Term | Meaning |
+|---|---|
+| MCP server | The endpoint that lets a user's own Claude or ChatGPT drive the app through intent-level tools. |
+| Model gateway | The port (`IModelGateway`) for server-side AI jobs. A job names a capability, not a model. |
+| Proposal | An AI-produced change awaiting approval: import draft, pantry items, week plan, cookbook reorganisation, density estimate. Has a diff, accept, edit, reject, and undo after accept. AI output is saved only this way. |
+
+## Architecture
+
+| Term | Meaning |
+|---|---|
+| Golden fixture | A shared table of inputs and expected outputs that both the C# and TypeScript Kitchen engines must pass. Change the fixtures first. |
+| Port | An interface the core defines and Infrastructure implements, such as `IRecipeStore` or `IModelGateway`. |
+| Slice | One use case as one folder: command or query, handler, validator and tests. |
+| Transport | A way in to the core (HTTP API, MCP tool, background job). It maps a request to a command, sends it on the bus and contains no logic. |
+
+## Words to avoid
+
+| Avoid | Use |
+|---|---|
+| Food master, food master table | Food |
+| RecipeIngredient | Ingredient line |
+| Rating, rated | Verdict |
+| Plan slot, slot | Planned meal |
+| Draft (alone) | Import draft |
+| Commit (a plan) | Accept (a proposal) |
+| List (alone) | Shopping list |

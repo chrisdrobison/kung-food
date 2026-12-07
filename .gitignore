@@ -11,3 +11,4 @@ node_modules/
 TestResults/
 .angular/
 aspire.config.json
+.claude/worktrees/
