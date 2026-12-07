@@ -1,6 +1,6 @@
 # Phase 0 exit: iPhone check
 
-Owner checklist for issue 68, acceptance criteria 2 and 3. They need a real iPhone in Safari and cannot be run in a desktop or headless browser. Criterion 1 (2× matches the golden fixtures) is covered by the web tests. Nothing below has been run yet.
+Owner checklist for issue 68, acceptance criteria 2 and 3. They need a real iPhone in Safari and cannot be run in a desktop or headless browser. Criterion 1 (2× matches the golden fixtures) is covered by the web tests. Nothing below has been run. The owner decided on 2026-12-07 to skip this check for the Phase 0 exit, so these criteria are unverified, not passed. The checklist stays for whenever it is run.
 
 ## Before you start
 
