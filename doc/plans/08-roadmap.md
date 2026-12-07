@@ -16,6 +16,8 @@ Purpose: remove the two biggest risks before building features.
 
 Exit: a signed-in user sees a hard-coded recipe that scales correctly, on phone and desktop.
 
+Status of the exit check (issue 68): the sample recipe, scale and units controls, offline use and the screen wake lock are built and checked in desktop Chrome with fixtures and a headless browser. Still open until the owner runs [the iPhone check](phase-0-iphone-check.md): offline after reopening the installed app on a real iPhone, and the screen staying on.
+
 ## Phase 1: Get my recipes in (about 6 to 8 weeks)
 
 Answers frustrations 1, 6, 9, 10, 11.
