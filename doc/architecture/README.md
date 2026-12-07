@@ -55,6 +55,8 @@ The web app is a PWA ([ADR 0011](../decisions/0011-pwa-shell.md)): a Workbox ser
 
 The web app has sign-in screens: register with a passkey, sign in, sign out. A Pinia session store learns who is signed in from `GET /api/auth/me`, and a router guard sends a signed-out visitor to `/sign-in` and back to the page they wanted. Offline, a device that was signed in keeps working and anyone else is sent to a sign-in screen that says it is offline. Google sign-in is not in the app yet (it waits on issue 43). See Frontend in the architecture plan.
 
+The web app has one hard-coded sample recipe (`src/web/src/features/recipe/`), listed on the recipes page. Its amounts are Kitchen quantities rendered through the TypeScript port at the chosen scale and units; the choice is kept per recipe in `localStorage`. The recipe data is in the app bundle, so it opens and scales offline, and a screen wake lock keeps the screen on while it is open. Recipes from the API replace it in phase 1.
+
 ## Rules
 
 1. Dependencies point inward. The core references no data source, and a data source never references Application. `tests/KungFood.Architecture.Tests/DependencyRules.cs` enforces this.

@@ -19,6 +19,10 @@ Each is checked by an `npm run` script that CI runs.
 
 Every route needs a signed-in session unless it is marked `meta.public` (`src/router.ts`). `src/features/session/` holds the session store, the guard and the WebAuthn conversion; a signed-out visitor goes to `/sign-in?redirect=...` and back. An unreachable API never leaves a spinner: the check gives up after 5 seconds, and offline behaviour is described in the [architecture plan](../../doc/plans/01-architecture.md) under Frontend. Google sign-in waits on issue 43.
 
+## Sample recipe
+
+`src/features/recipe/` holds one hard-coded recipe (`sampleRecipe.ts`), reachable from the recipes list at `/recipes/sample-lentil-soup`. Scale (½×, 1×, 2×, 3×) and units (US, metric) re-render every amount through `src/kitchen/`, and the choice is stored per recipe on the device (`kf-recipe-view:<id>`). The data lives in the bundle, so the service worker precaches it (`check:pwa` fails if it does not). `useWakeLock` keeps the screen on while the recipe is open and does nothing where the browser has no wake lock. Its tests take the expected text from the golden fixtures in `src/fixtures/kitchen/` (`src/test/kitchenFixtures.ts`).
+
 ## Where things go
 
 `src/ui/` wrappers (`AppButton.vue`), `src/features/<feature>/` (`session/useSessionStore.ts`), `src/pages/`, `src/layout/`, `src/api/`, `src/kitchen/`. A test sits beside the file it tests as `*.test.ts`.

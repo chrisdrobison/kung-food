@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -56,6 +56,10 @@ function inspect(dir) {
   if (!has(/\.js$/) || !has(/\.css$/)) fail('service worker does not precache the bundled scripts and styles')
   if (!has(/\.woff2$/)) fail('service worker does not precache the fonts')
   for (const i of icons) if (!precached.includes(String(i.src).replace(/^\//, ''))) fail(`service worker does not precache icon ${i.src}`)
+  const assets = existsSync(join(dir, 'assets')) ? readdirSync(join(dir, 'assets')) : []
+  const recipeChunks = assets.filter((f) => f.endsWith('.js') && readFileSync(join(dir, 'assets', f), 'utf8').includes('sample-lentil-soup'))
+  if (recipeChunks.length === 0) fail('no built script holds the sample recipe')
+  for (const f of recipeChunks) if (!precached.includes(`assets/${f}`)) fail(`service worker does not precache the recipe script assets/${f}`)
   if (!precached.includes('manifest.webmanifest')) fail('service worker does not precache the manifest')
   if (precached.some((u) => /^(?:[a-z]+:)?\/\//i.test(u))) fail('service worker precaches an outside origin')
   if (precached.some((u) => /^\/?api\//.test(u))) fail('service worker precaches an API path')
@@ -99,6 +103,15 @@ broken('browser display mode', editManifest((m) => (m.display = 'browser')), /di
 broken('off-token theme colour', editManifest((m) => (m.theme_color = '#ff0000')), /theme_color/)
 broken('no service worker', (d) => rmSync(join(d, 'sw.js')), /sw.js is missing/)
 broken('shell not precached', (d) => writeFileSync(join(d, 'sw.js'), 'self.skipWaiting()'), /precache/)
+broken(
+  'recipe script not precached',
+  (d) => {
+    const sw = readFileSync(join(d, 'sw.js'), 'utf8')
+    const chunk = readdirSync(join(d, 'assets')).find((f) => f.endsWith('.js') && readFileSync(join(d, 'assets', f), 'utf8').includes('sample-lentil-soup'))
+    writeFileSync(join(d, 'sw.js'), sw.replace(new RegExp(`\\{[^{}]*assets/${chunk}[^{}]*\\},?`), ''))
+  },
+  /recipe script/,
+)
 rmSync(work, { recursive: true, force: true })
 
 process.exit(failed ? 1 : 0)
