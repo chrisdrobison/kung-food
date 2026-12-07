@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+.DS_Store
+node_modules/
+.env
+.env.*
+.claude/settings.local.json
+TestResults/

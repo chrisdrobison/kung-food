@@ -1,0 +1,37 @@
+# Kung Food
+
+Household recipe management, meal planning, pantry and shopping. .NET 11, PostgreSQL, hexagonal core with vertical slices, MCP server for users' own Claude and ChatGPT.
+
+Status: planning. No application code yet.
+
+## Where to look
+
+Read only what the task needs.
+
+| Need | Read |
+|---|---|
+| What a feature should do | `doc/plans/README.md`, then the one plan it points to |
+| How the system is put together | `doc/architecture/README.md` |
+| Why a choice was made | `doc/decisions/` (ADRs), then `doc/research/` for evidence |
+| What a term means | `doc/GLOSSARY.md` (until it exists: `doc/plans/02-domain-model.md`) |
+| A module's rules | the `README.md` in that module's folder |
+
+`doc/research/` files are long. Search them; do not load them whole.
+
+## Hard rules
+
+1. Dependencies point inward: Domain ← Application ← Infrastructure/Web. Transports send commands and queries through the mediator and contain no logic.
+2. Test behaviour, not code. Write the failing spec first, against a use case or the public domain API. No tests of private methods.
+3. AI proposes, people approve. AI output is saved only as a Proposal the user accepts. AI never does quantity arithmetic.
+4. Stored quantities are exact. Rounding happens at display time.
+5. Every query and command is scoped to a household.
+6. Update `doc/architecture/` and the relevant plan in the same change that makes them stale.
+7. Plans go in `doc/plans/`. Decisions go in `doc/decisions/`, one per file.
+
+## Working with models
+
+Use cheaper models as sub-agents for research, bulk reading, drafting from a clear brief, mechanical edits and test runs. Keep architecture, synthesis and final review on the main model.
+
+## Stack
+
+.NET 11, C# 15, EF Core 11 + Npgsql, martinothamar/Mediator, TUnit, Playwright, Reqnroll, Tailwind CSS v4. Frontend framework is pending the Phase 0 spike (`doc/plans/01-architecture.md`).

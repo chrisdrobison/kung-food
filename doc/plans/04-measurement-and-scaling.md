@@ -1,0 +1,107 @@
+# Measurement and scaling
+
+## Goal
+
+Scaled amounts must read the way a cook would write them: fractions, not decimals; measures that exist in a kitchen drawer; teaspoons promoted to tablespoons to cups as amounts grow. A recipe can be scaled by servings, by a factor, or from the amount of one ingredient the user actually has (the chicken package is 2.3 lb, the recipe wants 1.5 lb). Volume can be shown as weight, using educated density values that are honest about their confidence.
+
+## Decisions
+
+- **Own `Quantity` model in the core.** Pure C#: exact amount (Fractions NuGet), unit, kind (Exact, Range, Approximate, ToTaste), dimension (volume, mass, count, length, temperature). UnitsNet stays out of the domain and may serve as a cross-check in tests only.
+- **Store what the author wrote.** Original text plus parsed exact quantity. Scaling and rounding happen at display time; nothing rounded is saved.
+- **Exact arithmetic throughout.** Unit factors are exact rationals of mL or g (US cup = 3785.411784 / 16 mL). The US legal cup (240 mL) and metric cup (250 mL) are separate units.
+- **Scale modes per food:** Linear, Discrete, Sublinear, Fixed, ToTaste. Sublinear results carry a "taste and adjust" flag instead of being silently reduced. Pan size scales by area. Oven temperature never scales. Cook time gets a warning, not a number.
+- **Three scale entry points:** servings, factor, anchor ingredient (factor = have / recipe amount, exact, with an optional "snap to a sensible multiplier").
+- **Unit systems** (US customary, metric, by weight) are per-user display preferences, overridable per recipe view. The model handles the Australian 20 mL tablespoon, fl oz vs oz, sticks of butter, and cans with fixed package size.
+- **Food master is foundational, Phase 1.** Seeded from USDA FoodData Central (CC0), plus a curated overlay (aliases, aisle, package sizes, unit weights, prefers-weight). LLM-estimated densities fill the long tail, are shown as estimates, and can be corrected per household. Open Food Facts (ODbL) lives in a separate layer. The same master serves pantry matching, substitutions, aisle grouping and later nutrition.
+- **AI proposes data, never arithmetic.** The engine is pure and deterministic.
+- **Phasing.** Phase 1: Quantity, parser integration, servings/factor scaling, US and metric, practical rounding. Phase 2: anchor scaling, weight view, scale modes, pan sizes. Phase 3: nutrition, user-corrected densities shared back.
+
+## How display rounding works
+
+Take the exact scaled amount and convert it to the base unit (tsp for US volume). Pick the unit ladder step that fits the size: under 1 tbsp use tsp; up to 3 tbsp use tbsp; from 4 tbsp (¼ cup) use cups; liquids from 4 cups may use quarts. Then look for a single real measure within tolerance of the exact value. The candidate sets are the measures people own: ⅛, ¼, ½, ¾, 1 tsp; ½, 1, 1½, 2 tbsp; ⅛, ¼, ⅓, ½, ⅔, ¾, 1 cup, then quarter and third steps above a cup. Default tolerance is 5%; leavening and spices use 3% and never round up by more than 10%.
+
+If no single measure fits, try a compound of at most two terms, largest first (cups then tbsp, tbsp then tsp), accepted if within tolerance and shorter than any single fallback. Below ⅛ tsp the output is "a pinch". If nothing fits, round to the finest allowed step for the system. Decimals are never printed for kitchen volumes. Ties go to the candidate with fewer terms, then the smaller error, then the more commonly owned measure.
+
+Metric rounds to 1 mL steps up to 30 mL, then 5 mL to 100 mL, 10 mL to 250 mL, 25 mL above, litres past 1000 mL. Grams: 1 g to 10 g, 5 g to 100 g, 10 g to 500 g, 25 g above, kg past 1000 g.
+
+```
+Display(q, food, prefs):
+  if q.kind == ToTaste: return "to taste"
+  if q.dim == Count: return FormatCount(q, food)
+  if WantsWeight(q, food, prefs) and density known: q = ToMass(q, density)
+  if q.dim == Mass:   return SnapMetric(q)
+  base = ToBase(q); tol = TolFor(food.class)
+  for c in Candidates(prefs.system, base):         // single measures
+      if |c - base| / base <= tol: best = argmin(cost(c))
+  if best: return Render(best)
+  for (a, b) in Compounds(base, maxTerms = 2):     // exact tsp arithmetic
+      if within tol: best = argmin(error, terms)
+  if best: return Render(best)
+  if base < 1/8 tsp: return "a pinch"
+  return Render(RoundToFinestStep(base))
+```
+
+Worked examples (US customary):
+
+| Recipe amount | Scale | Exact result | Displayed | Note |
+|---|---|---|---|---|
+| 1½ tsp | ×2 | 3 tsp | 1 tbsp | promotion |
+| 2 tbsp | ×2 | 4 tbsp | ¼ cup | promotion |
+| ¾ cup | ×½ | 3/8 cup = 6 tbsp | ¼ cup + 2 tbsp | compound, exact |
+| 18 tbsp | ×1 | 16 + 2 tbsp | 1 cup + 2 tbsp | compound, exact |
+| 0.72 cup | ×1 | 0.72 cup | ¾ cup | error 4.2%, within 5% |
+| ⅓ cup | ×3 | 1 cup | 1 cup | never "0.99" |
+| 4 tsp | ×1 | 1⅓ tbsp | 1 tbsp + 1 tsp | compound, exact |
+| ¼ tsp | ×0.4 | 0.1 tsp | a pinch | below ⅛ tsp |
+| 3 eggs | ×½ | 1½ eggs | 1–2 eggs | Discrete; note "use 1 egg and a splash, or weigh ~75 g" |
+| 1 cup AP flour | ×1½ | 1½ cups | 180 g | weight view, 120 g per cup, marked as estimate if density is not verified |
+
+## Data model sketch
+
+Fields only; the schema follows research section 8.
+
+- **Quantity** (value object): `Lo`, `Hi?` (Fractions), `Kind`, `Unit?`, `Dimension`.
+- **Unit:** `Code`, `Dimension`, `System` (US, UK, Metric, AU, Universal), `ToBase` (exact rational to mL or g), `Kind` (spoon, cup, package, pinch), singular and plural names; aliases per locale.
+- **Food:** `Name`, `Category`, `Aisle`, `ScaleMode`, `PrefersWeight`, `DefaultUnit`, `FdcId?`, `Density` (rational g/mL, `Source` usda | curated | llm_estimate | household, `Confidence`), aliases.
+- **FoodPortion / density row:** `Food`, `PrepForm` (sifted, chopped), `Unit`, `Amount`, `GramWeight`, `Source`, `Confidence`. Keyed on food, prep form and unit, not food alone.
+- **FoodPackage:** `Food`, `Unit`, `Size`, `Region`. **FoodUnitWeight:** `Food`, `Descriptor` (large egg, clove), `Grams`.
+- **HouseholdDensityOverride:** `Household`, `Food`, `PrepForm`, `Density`, `CreatedAt`.
+- **RecipeIngredient:** `RawText`, `Food?`, `Quantity`, `AltQuantities` (parenthetical alternates), `ScaleModeOverride?`, `Optional`, `AnchorEligible`.
+- **ScaleRequest** (ephemeral): factor, optional anchor ingredient and amount on hand, system and weight preferences.
+- **Substitution** (placeholder): `FromFood`, `ToFood?`, `Ratio`, `Role`, `Caveat`, `Source`, `Status`.
+
+## Behaviour
+
+1. **Promotion.** Given a recipe with 2 tbsp of oil, when the user doubles it, then it shows ¼ cup.
+2. **No decimals.** Given 0.72 cup computed from a factor, then the display is ¾ cup, and the stored recipe still holds the original text and exact quantity.
+3. **Compound.** Given ¾ cup sugar, when the user halves it, then it shows ¼ cup + 2 tbsp.
+4. **Anchor.** Given a recipe wanting 1.5 lb chicken and 1 cup stock, when the user enters 2.3 lb on hand, then the factor is 23/15, shown as "about 1½×" with a choice to snap to 1½×. Stock shows 1½ cups either way (23/15 cup is 2.2% from 1½).
+5. **Count bridge.** Given "2 chicken breasts" and an anchor of 2.3 lb, then the typical unit weight bridges the dimensions; with no weight on file the app asks.
+6. **Sublinear.** Given 1 tsp salt scaled ×4, then the amount shows with a "taste and adjust" flag and the calculated value is not hidden.
+7. **Pan.** Given a 9-inch round pan changed to 9×13, when scale-by-pan is chosen, then the factor is the area ratio, oven temperature is unchanged, and the cook time shows "check doneness early".
+8. **Weight view.** Given a user preferring weight and a recipe with 1½ cups flour, then it shows 180 g; a food with an estimated density shows "~" and an "estimated" badge.
+9. **Household correction.** Given an estimated density, when the user corrects it, then only their household sees the new value, and it applies to all their recipes.
+10. **Unit system.** Given an Australian household viewing a US recipe, then tablespoons shown use 20 mL, and the stored original is unchanged; switching the view back restores US measures.
+
+## Testing approach
+
+TUnit throughout; this is the most heavily tested module and has no infrastructure dependencies.
+
+- **Golden tables:** CSV-style inputs (amount, unit, factor, system, food class) to expected strings, covering every example above, plus the research golden cases: 3 tsp to 1 tbsp, ⅓ cup ×3 to 1 cup, ⅓ shown as ⅓ never 0.33. Tables are reviewed like specifications; a change needs a reason.
+- **Property tests** (FsCheck, or CsCheck if FsCheck's TUnit integration is awkward): displayed value within tolerance of the exact value; display is idempotent; `scale(a)` then `scale(b)` equals `scale(a*b)` before display; no kitchen-volume output contains a decimal point; metric round-trips stay within one step; compounds never exceed two terms.
+- **Cross-checks:** UnitsNet conversions as an oracle for unit factors.
+- **Data tests:** every seeded density passes the 0.1 to 2.0 g/mL plausibility check.
+
+## Open questions
+
+- Real behaviour of Paprika, Mela, Crouton, Tandoor, Mealie and NYT Cooking scaling is unverified; test them against the golden cases.
+- Default tolerances (5%, 3%) and the sublinear curve are unvalidated; tune with user testing.
+- FDC bulk-download schema for `food_portion` is unverified.
+- FAO/INFOODS density database licence is unverified.
+- Whether King Arthur weight figures may be used even as cross-checks; entries may deviate from NIST.
+- Egg and count handling: whether to prefer "1–2 eggs" or a weighed alternative.
+- Open Food Facts US coverage on real pantry barcodes.
+
+## Sources
+
+- [Units, scaling, conversion, density research](../research/03-units-scaling.md)

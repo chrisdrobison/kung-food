@@ -1,0 +1,83 @@
+# Roadmap
+
+Status: draft for review, 2026-12-06. Durations are rough guesses for one developer working with coding agents; treat them as relative sizes. Each phase ends with something you can use at home.
+
+## Phase 0: Foundations and proof (about 2 to 3 weeks)
+
+Purpose: remove the two biggest risks before building features.
+
+1. Solution skeleton, CI, Aspire dev environment, Postgres with migrations, architecture tests.
+2. Sign-in (passkeys, Google), households, members, eaters.
+3. **Frontend spike** with written kill criteria: grouped ingredient editor with drag and drop, cook mode offline on an iPhone, measured WebAssembly payload. Decision: Blazor or SvelteKit.
+4. **Kitchen engine v0**: Quantity model, unit table, practical rounding, with golden tests.
+5. Design tokens and the first ten UI primitives in the chosen visual direction.
+6. `CLAUDE.md`, glossary, architecture diagram, first ADRs.
+
+Exit: a signed-in user sees a hard-coded recipe that scales correctly, on phone and desktop.
+
+## Phase 1: Get my recipes in (about 6 to 8 weeks)
+
+Answers frustrations 1, 6, 9, 10, 11.
+
+1. Recipe model, structured editor with groups, versions.
+2. Import: URL, pasted text, photo, PDF, Word, Google Drive, Paprika. Review screen, undo, batch queue.
+3. Image pipeline and phone capture.
+4. Scaling by servings and factor, US and metric display.
+5. Food master seeded from USDA data.
+6. Cookbooks, tags, search.
+7. Basic cook mode.
+8. Export: JSON-LD and full archive.
+
+Exit: your recipes from Drive, ReciMe and Skylight live in Kung Food and read better than where they came from.
+
+## Phase 2: Plan and shop (about 5 to 6 weeks)
+
+Answers frustrations 2, 3, 4 (in part).
+
+1. Cook log and eater verdicts.
+2. Week planner: constraints, solver, explanations, leftovers.
+3. Shopping list: merge, aisles, real-time household sync, offline.
+4. MCP server with OAuth and the first tool set; connect Claude and ChatGPT.
+5. Meal plan calendar feed.
+
+Exit: you plan a week in ten minutes, in the app or by talking to Claude, and shop from the list.
+
+## Phase 3: Use what I have (about 5 to 6 weeks)
+
+Answers frustrations 5, 7, 8, 12, 13.
+
+1. Pantry with locations, fuzzy stock, photo, barcode and receipt capture.
+2. Pantry fit on every recipe, substitutions, "what can I make".
+3. Pantry-aware planning.
+4. Scale by anchor ingredient, weight view, scale modes.
+5. Shared cookbooks with roles, share links, save-a-copy with attribution.
+6. AI cookbook organisation proposals.
+7. Sub-recipes.
+
+Exit: the planner prefers what is in the house, and another household co-edits a cookbook with you.
+
+## Phase 4: Reach and polish (open-ended)
+
+1. Voice routes: CalDAV feed, webhooks, Home Assistant, Alexa decision.
+2. Browser extension and share-target import; email-in.
+3. Inline widgets in Claude and ChatGPT; directory listing.
+4. Other app importers (Mealie, Tandoor, Copy Me That).
+5. Suggestions workflow on shared recipes.
+6. Nutrition, printable cookbooks, holiday menus.
+
+## Turning this into GitHub issues
+
+When the plans are approved:
+
+1. One GitHub Project with a column per phase.
+2. One epic issue per numbered item above, linking to its plan document.
+3. Epics are split into slices small enough for one pull request. Each slice issue carries its Given/When/Then scenarios from the plan as acceptance criteria.
+4. Labels by module (recipes, import, kitchen, planning, pantry, shopping, households, integrations, platform).
+
+## Decisions needed before Phase 0 starts
+
+1. Frontend: accept the Blazor-with-spike approach, or go straight to a TypeScript front end.
+2. Visual direction: A, B, C, or a mix.
+3. Hosting model: one hosted multi-household instance (assumed), or self-host only.
+4. Hosting target, which decides the available Postgres extensions.
+5. A real Paprika export file, if you have one, and a few sample ReciMe PDFs and Skylight screenshots for import fixtures.
