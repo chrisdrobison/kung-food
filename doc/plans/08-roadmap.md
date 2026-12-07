@@ -6,7 +6,8 @@ Status: draft for review, 2026-12-06. Durations are rough guesses for one develo
 
 Purpose: remove the two biggest risks before building features.
 
-1. Solution skeleton, CI, Aspire dev environment, Postgres with migrations, architecture tests.
+1. Solution skeleton, CI, Postgres with migrations, architecture tests.
+   Aspire AppHost first: `aspire run` starts the full system, and integration and acceptance tests start it through `Aspire.Hosting.Testing`, locally and in CI.
 2. Sign-in (passkeys, Google), households, members, eaters.
 3. **Frontend spike** with written kill criteria: grouped ingredient editor with drag and drop, cook mode offline on an iPhone, measured WebAssembly payload. Decision: Blazor or SvelteKit.
 4. **Kitchen engine v0**: Quantity model, unit table, practical rounding, with golden tests.

@@ -26,7 +26,8 @@ Read only what the task needs.
 4. Stored quantities are exact. Rounding happens at display time.
 5. Every query and command is scoped to a household.
 6. Update `doc/architecture/` and the relevant plan in the same change that makes them stale.
-7. Plans go in `doc/plans/`. Decisions go in `doc/decisions/`, one per file.
+7. Aspire runs everything. Start the system with the AppHost, never by hand. Any new dependency is declared in the AppHost. Tests that need infrastructure start it through `Aspire.Hosting.Testing`.
+8. Plans go in `doc/plans/`. Decisions go in `doc/decisions/`, one per file.
 
 ## Working with models
 
@@ -34,4 +35,4 @@ Use cheaper models as sub-agents for research, bulk reading, drafting from a cle
 
 ## Stack
 
-.NET 11, C# 15, EF Core 11 + Npgsql, martinothamar/Mediator, TUnit, Playwright, Reqnroll, Tailwind CSS v4. Frontend framework is pending the Phase 0 spike (`doc/plans/01-architecture.md`).
+.NET 11, C# 15, Aspire, EF Core 11 + Npgsql, martinothamar/Mediator, TUnit, Playwright, Reqnroll, Tailwind CSS v4. Frontend framework is pending the Phase 0 spike (`doc/plans/01-architecture.md`).

@@ -17,8 +17,24 @@ Status: draft for review, 2026-12-06. Versions are from [research/04-tech-stack.
 | AI | `Microsoft.Extensions.AI` (`IChatClient`), official `Anthropic` SDK as default provider | OpenAI SDK | One abstraction, provider swap per household. |
 | MCP | `ModelContextProtocol.AspNetCore` 2.x, stateless streamable HTTP | n/a | Official SDK. It is a resource server only. |
 | Auth | ASP.NET Core Identity (passkeys, Google sign-in) + embedded OpenIddict as the OAuth 2.1 authorization server for MCP clients | Keycloak | Keeps one deployable. |
-| Dev orchestration | Aspire, dev and test only | docker compose | Fast-moving majors, so it stays out of production. |
-| Tests | TUnit, Testcontainers, TUnit.Playwright, Reqnroll.TUnit | n/a | Ground rule. |
+| Local orchestration | Aspire AppHost | n/a | Ground rule. One command starts everything the app needs. |
+| Tests | TUnit, Aspire.Hosting.Testing, TUnit.Playwright, Reqnroll.TUnit | n/a | Ground rule. |
+
+## Local environment: Aspire runs everything
+
+Ground rule: Aspire orchestrates the whole system locally and for tests.
+
+1. `KungFood.AppHost` is the single definition of the system: the web host, Postgres with its extensions, the blob store (MinIO), the Playwright fetch worker, and stand-ins for external services (a fake model provider, a fake Google Drive, a mail catcher).
+2. `aspire run` is the only way to start the app locally. No README list of containers to start by hand, no docker compose file kept beside it.
+3. Every resource the app talks to is declared in the AppHost and reached through Aspire service discovery and connection strings, never a hard-coded localhost port.
+4. Integration and acceptance tests start the same AppHost through `Aspire.Hosting.Testing`, so tests run against the topology developers run. We do not maintain a second, test-only wiring with raw Testcontainers.
+5. The AppHost has a test mode that swaps real external services for fakes and uses throwaway volumes, so a test run is hermetic and needs no API keys.
+6. The Aspire dashboard is the place to read logs, traces and metrics. OpenTelemetry is wired from the first commit, including spans around model calls and import pipeline stages.
+7. Coding agents use the same entry points: start with Aspire, read state from the dashboard and its MCP server rather than guessing at processes and ports.
+
+Pure tests (the Kitchen engine, use-case specs with in-memory fakes) need no infrastructure and run without starting the AppHost, which keeps the red-green loop in seconds. They run from the same `dotnet test` invocation.
+
+Production deployment is a separate decision. Aspire can generate deployment artefacts, but nothing in the design depends on that.
 
 ## Backend shape: hexagonal boundaries, vertical slices inside
 
@@ -55,12 +71,13 @@ src/
   KungFood.Contracts/         Request and response DTOs shared by API and WebAssembly client
   KungFood.Web/               Host: API endpoints, Blazor SSR pages, MCP endpoint, OAuth server
   KungFood.Web.Client/        WebAssembly islands
-  KungFood.AppHost/           Aspire, dev only
+  KungFood.AppHost/           Aspire: the whole system, for local runs and tests
+  KungFood.ServiceDefaults/   Telemetry, health checks, service discovery
 tests/
   KungFood.Kitchen.Tests/     Golden tables and property tests
   KungFood.Specs/             Behaviour specs through the mediator with fake ports
-  KungFood.Integration.Tests/ Real Postgres via Testcontainers
-  KungFood.Acceptance/        Gherkin + Playwright against the running app
+  KungFood.Integration.Tests/ Adapters against real Postgres and blob store, started by the AppHost
+  KungFood.Acceptance/        Gherkin + Playwright against the AppHost-started app
   KungFood.Architecture.Tests/
 ```
 
@@ -104,7 +121,7 @@ No widget library. Tailwind CSS v4 with our own component set, using BlazorBluep
 1. **Specs are written against use cases.** A spec sends a command through the mediator with in-memory fakes for ports and asserts on results and on what the fakes observed. Names read as behaviour: `Scaling_a_recipe_by_two_shows_one_tablespoon_instead_of_six_teaspoons`. Refactoring a handler's internals breaks no spec.
 2. **No tests of private methods or of mocks talking to mocks.** If a class has no observable behaviour through a use case or the domain API, it has no test of its own.
 3. **The Kitchen engine is the exception by design**: it is a pure library with a large public surface, tested with golden tables and property tests.
-4. **Adapters get contract tests** against the real thing (Postgres in a container, recorded HTTP fixtures for recipe pages).
+4. **Adapters get contract tests** against the real thing (Postgres and the blob store started by the Aspire AppHost, recorded HTTP fixtures for recipe pages).
 5. **Acceptance specs in Gherkin are few** and cover journeys: import a recipe, plan a week, cook from a phone. The Given/When/Then scenarios in each plan document seed these.
 6. **Red, green, refactor.** The failing spec is written first and committed with the change.
 7. **AI behaviour is tested with recorded fixtures** for determinism, plus a small evaluation set (real recipe pages, real pantry photos) run on demand to measure extraction quality when a prompt or model changes.
@@ -122,6 +139,7 @@ The goal is that an agent can find what it needs without loading everything.
 
 ## Open questions
 
+0. `Aspire.Hosting.Testing` with TUnit, and AppHost start-up time per test session, need a check in Phase 0. Aspire ships breaking majors often; pin the version and upgrade deliberately.
 1. bUnit's depth of TUnit support was not verified. If weak, component tests run through Playwright instead.
 2. NetVips licence and AVIF support need a direct check.
 3. OpenIddict has no built-in Client ID Metadata Document support; we would write it. This is security-critical code against a moving spec. See [05](05-ai-mcp-and-planning.md).
