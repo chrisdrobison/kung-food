@@ -44,6 +44,7 @@ From the repository root. Docker must be running for the AppHost and the integra
 
 ```
 dotnet build KungFood.slnx                              # keep at 0 warnings
+dotnet tool restore && dotnet csharpier format .        # format C# before committing; CI runs `check`
 dotnet run --project src/KungFood.AppHost               # start the system
 dotnet test --project tests/KungFood.Architecture.Tests # layout rules
 dotnet test --project tests/KungFood.Kitchen.Tests      # quantity maths, golden tables
