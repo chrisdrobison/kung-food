@@ -13,7 +13,7 @@ flowchart LR
         JOBS["Background jobs"]
     end
 
-    MED{{"Mediator<br/>commands and queries"}}
+    MED{{"Wolverine bus<br/>commands, queries, durable jobs"}}
 
     subgraph Core["Application core"]
         direction TB
@@ -50,7 +50,7 @@ flowchart LR
 ## Rules
 
 1. Dependencies point inward. The core references no adapter.
-2. Transports hold no logic: map, send through the mediator, map back.
+2. Transports hold no logic: map, send through the message bus, map back.
 3. Handlers reach the outside world only through ports, injected normally.
 4. One slice does not call another slice's handler.
 5. Every query and command is scoped to a household.

@@ -20,7 +20,7 @@ Read only what the task needs.
 
 ## Hard rules
 
-1. Dependencies point inward: Domain ← Application ← Infrastructure/Web. Transports send commands and queries through the mediator and contain no logic.
+1. Dependencies point inward: Domain ← Application ← Infrastructure/Web. Transports send commands and queries through the Wolverine message bus and contain no logic.
 2. Test behaviour, not code. Write the failing spec first, against a use case or the public domain API. No tests of private methods.
 3. AI proposes, people approve. AI output is saved only as a Proposal the user accepts. AI never does quantity arithmetic.
 4. Stored quantities are exact. Rounding happens at display time.
@@ -35,4 +35,4 @@ Use cheaper models as sub-agents for research, bulk reading, drafting from a cle
 
 ## Stack
 
-.NET 11, C# 15, Aspire, EF Core 11 + Npgsql, martinothamar/Mediator, TUnit, Playwright, Reqnroll, Tailwind CSS v4. Frontend framework is pending the Phase 0 spike (`doc/plans/01-architecture.md`).
+.NET 11, C# 15, Aspire, EF Core 11 + Npgsql, Wolverine, TUnit, Playwright, Reqnroll, Tailwind CSS v4. Frontend framework is pending the Phase 0 spike (`doc/plans/01-architecture.md`).

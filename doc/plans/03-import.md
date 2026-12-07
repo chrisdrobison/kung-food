@@ -53,7 +53,7 @@ Ingredient groups ("For the sauce") are not in JSON-LD. `recipeIngredient` is a 
 - Social video: user-initiated capture only at first (pasted caption, screenshots, share sheet where supported). Server-side video download and transcription is later and feature-flagged. The reason is plain: scraping Instagram or TikTok server-side breaks their terms of service and is blocked anyway, and Instagram's oEmbed forbids using its metadata for anything but display.
 - App migrations: Paprika file import in Phase 1; Mealie, Tandoor, Copy Me That and Recipe Keeper later. ReciMe has only per-recipe PDF export, so its path is PDF or screenshot import, or re-import from the original URL. Skylight has no export, so its path is photo or screenshot import.
 - Export from day one: schema.org JSON-LD per recipe and a full-account archive. Cooklang export later.
-- Images: download the hero image at import and never hot-link. Generate responsive AVIF and WebP variants plus a blurhash with NetVips. Phone camera capture offers crop and rotate.
+- Images: download the hero image at import and never hot-link. Generate responsive AVIF and WebP variants plus a blurhash with Meziantou.Framework.Imaging (see [ADR 0002](../decisions/0002-managed-image-processing.md)). iPhone HEIC photos are decoded server-side. Phone camera capture offers crop and rotate.
 - Copyright: imports are private to the household with a visible source link. Sharing outside the household shares the factual core (ingredients, and the method in the user's stored form) plus the source link, and never third-party photos or headnotes. A takedown process exists.
 - Phasing: Phase 1 URL, paste, photo/PDF/DOCX upload, Paprika, Google Drive. Phase 2 browser extension, share target, email-in, other app importers. Phase 3 video transcription, cookbook-index pointers (book and page).
 
@@ -122,7 +122,7 @@ flowchart TD
 - Paprika file format: sources conflict (gzipped JSON per recipe vs HTML in a zip) and the menu path is unclear. Obtain a real export from the owner before building.
 - Ingredient-group class names for WP Recipe Maker, Tasty Recipes and Mediavine Create come from memory; verify against live pages.
 - Web Share Target support on iOS is believed absent; verify, and decide whether iOS gets an Apple Shortcut or manual paste.
-- Does AVIF encoding work in the shipped NetVips native build, and which blurhash package fits?
+- Is Meziantou.Framework.Imaging fast and robust enough for AVIF encoding and HEIC decoding on real photos, and which blurhash package fits? NetVips is the fallback.
 - Google Docs markdown export (added 2024) and the 10 MB export limit are unverified.
 - How strict is Google's consent-screen verification for `drive.file` with a self-hosted or small app?
 - Which LLM provider and model for extraction and vision, whose key pays, and whether household members bring their own.

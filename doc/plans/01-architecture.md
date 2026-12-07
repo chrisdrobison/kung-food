@@ -10,10 +10,9 @@ Status: draft for review, 2026-12-06. Versions are from [research/04-tech-stack.
 | Database | PostgreSQL 18 | n/a | Ground rule. |
 | ORM | EF Core 11 + Npgsql 11, raw SQL for search | Dapper for read models | EF 11 vector and hybrid search helpers are SQL Server only, so search queries are hand-written SQL. |
 | Search | `tsvector` + `pg_trgm` + `unaccent` + `pgvector` (HNSW), fused with reciprocal rank fusion | ParadeDB `pg_search` | The chosen extensions exist on Neon, Azure and RDS. `pg_search` does not, and would tie us to self-managed Postgres. |
-| Mediator | martinothamar/Mediator 3 (MIT, source generated) | Hand-rolled | MediatR is commercial from v13. |
-| Background jobs | `BackgroundService` + a jobs table with `FOR UPDATE SKIP LOCKED` | Quartz | No extra infrastructure. TickerQ and Hangfire carry licence or weight we do not need. |
+| Mediator and background jobs | Wolverine (MIT): in-process command and query bus, plus durable Postgres inbox and outbox for jobs | martinothamar/Mediator + a jobs table with `FOR UPDATE SKIP LOCKED` | One tool for dispatch, reliable background work, retries and scheduling. See [ADR 0001](../decisions/0001-wolverine-for-messaging.md). |
 | Blob storage | Port with an S3-compatible adapter (local MinIO in dev) | Azure Blob adapter | Portable. |
-| Images | NetVips | Magick.NET | ImageSharp now requires a licence key. |
+| Images | Meziantou.Framework.Imaging (MIT, fully managed) behind an `IImageProcessor` port | NetVips | No native dependencies, decodes iPhone HEIC, encodes AVIF and WebP, targets .NET 11. Very new, so it sits behind a port. See [ADR 0002](../decisions/0002-managed-image-processing.md). |
 | AI | `Microsoft.Extensions.AI` (`IChatClient`), official `Anthropic` SDK as default provider | OpenAI SDK | One abstraction, provider swap per household. |
 | MCP | `ModelContextProtocol.AspNetCore` 2.x, stateless streamable HTTP | n/a | Official SDK. It is a resource server only. |
 | Auth | ASP.NET Core Identity (passkeys, Google sign-in) + embedded OpenIddict as the OAuth 2.1 authorization server for MCP clients | Keycloak | Keeps one deployable. |
@@ -43,7 +42,13 @@ You asked for my view on hexagonal versus vertical slice. They answer different 
 1. **Hexagonal decides where dependencies point.** The core knows nothing about HTTP, Postgres, LLM vendors or Google. It talks to them through ports. This matters here more than usual because we have unusually many adapters on both sides: three ways in (web UI, HTTP API, MCP tools) and many ways out (Postgres, blob store, model providers, page fetchers, Drive, CalDAV).
 2. **Vertical slices decide how the core is organised.** Instead of `Services/`, `Repositories/`, `Dtos/` folders, each use case is one folder holding its command or query, handler, validator and tests. A change to "import recipe from URL" touches one folder.
 
-The mediator sits exactly where you put it: between transport and use case. The web endpoint, the MCP tool and the Blazor page all send the same `ImportRecipeFromUrl` command. That is the payoff. Handlers receive ports through ordinary constructor injection, as you described.
+The mediator sits exactly where you put it: between transport and use case. The web endpoint, the MCP tool and the Blazor page all send the same `ImportRecipeFromUrl` command. That is the payoff. Handlers receive ports through ordinary dependency injection, as you described.
+
+Wolverine is the bus. Three constraints keep it from leaking:
+
+1. Transports call only `IMessageBus`. Handlers reach the outside world only through ports.
+2. `Domain` and `Kitchen` never reference Wolverine. Only `Application` handlers and the host do.
+3. Work that must survive a restart (imports, image variants, photo reads, embeddings, connector sync) is published through the durable outbox in the same transaction as the data change that caused it.
 
 Rules, enforced by architecture tests:
 
@@ -52,7 +57,7 @@ Rules, enforced by architecture tests:
 3. `Infrastructure` implements ports. Nothing references it except the host.
 4. Transports contain no logic: map request to command, send, map result to response.
 5. A slice may not call another slice's handler. Shared behaviour moves into the domain or a domain service.
-6. Pipeline behaviours handle cross-cutting concerns once: validation, authorisation by household, transaction, logging, AI budget.
+6. Wolverine middleware handles cross-cutting concerns once: validation, authorisation by household, transaction, logging, AI budget.
 
 ### Solution layout
 
@@ -75,7 +80,7 @@ src/
   KungFood.ServiceDefaults/   Telemetry, health checks, service discovery
 tests/
   KungFood.Kitchen.Tests/     Golden tables and property tests
-  KungFood.Specs/             Behaviour specs through the mediator with fake ports
+  KungFood.Specs/             Behaviour specs through the bus with fake ports
   KungFood.Integration.Tests/ Adapters against real Postgres and blob store, started by the AppHost
   KungFood.Acceptance/        Gherkin + Playwright against the AppHost-started app
   KungFood.Architecture.Tests/
@@ -111,14 +116,14 @@ No widget library. Tailwind CSS v4 with our own component set, using BlazorBluep
 
 1. **Three tiers.** `Ui/` (design-system primitives: Button, Field, Sheet, no domain knowledge), `Features/<Feature>/` (RecipeEditor, CookMode, WeekPlan), `Pages/` (routing and layout only).
 2. **Feature folders mirror backend slices** so one feature reads top to bottom across the stack.
-3. **Server-rendered pages send queries through the mediator directly.** Interactive islands call the HTTP API through typed clients built on `KungFood.Contracts`.
+3. **Server-rendered pages send queries through the bus directly.** Interactive islands call the HTTP API through typed clients built on `KungFood.Contracts`.
 4. **State lives in a per-feature store**, not in components. Components render state and raise intents.
 5. **Layout is container-driven.** Components respond to the space they are given, so the same ingredient panel works in a phone tab and a desktop column.
 6. **Design tokens** (colour, type, spacing, radius) are CSS variables, so theme and dark mode are data.
 
 ## Testing: behaviour, not code
 
-1. **Specs are written against use cases.** A spec sends a command through the mediator with in-memory fakes for ports and asserts on results and on what the fakes observed. Names read as behaviour: `Scaling_a_recipe_by_two_shows_one_tablespoon_instead_of_six_teaspoons`. Refactoring a handler's internals breaks no spec.
+1. **Specs are written against use cases.** A spec sends a command through the bus with in-memory fakes for ports and asserts on results and on what the fakes observed. Names read as behaviour: `Scaling_a_recipe_by_two_shows_one_tablespoon_instead_of_six_teaspoons`. Refactoring a handler's internals breaks no spec.
 2. **No tests of private methods or of mocks talking to mocks.** If a class has no observable behaviour through a use case or the domain API, it has no test of its own.
 3. **The Kitchen engine is the exception by design**: it is a pure library with a large public surface, tested with golden tables and property tests.
 4. **Adapters get contract tests** against the real thing (Postgres and the blob store started by the Aspire AppHost, recorded HTTP fixtures for recipe pages).
@@ -139,8 +144,9 @@ The goal is that an agent can find what it needs without loading everything.
 
 ## Open questions
 
+0. Wolverine on .NET 11 is unconfirmed: its NuGet page listed net9 and net10 only on 2026-12-06, with 7.0 at release candidate. Phase 0 checks it with EF Core 11 transactional middleware under the AppHost, driven from a TUnit test. If it fails, use the runner-up.
 0. `Aspire.Hosting.Testing` with TUnit, and AppHost start-up time per test session, need a check in Phase 0. Aspire ships breaking majors often; pin the version and upgrade deliberately.
 1. bUnit's depth of TUnit support was not verified. If weak, component tests run through Playwright instead.
-2. NetVips licence and AVIF support need a direct check.
+2. Meziantou.Framework.Imaging is young (first seen at 1.2.x, late 2026). Phase 0 checks it on real iPhone HEIC photos, AVIF encode time and resource limits on hostile input. NetVips is the fallback.
 3. OpenIddict has no built-in Client ID Metadata Document support; we would write it. This is security-critical code against a moving spec. See [05](05-ai-mcp-and-planning.md).
 4. Hosting target (Azure, Fly, a home server) is undecided and affects which Postgres extensions are available.
