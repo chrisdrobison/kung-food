@@ -49,6 +49,8 @@ flowchart LR
     KIT -. "TypeScript port, same golden tables" .-> UI
 ```
 
+The TypeScript port is `src/web/src/kitchen/`. Both test suites read the one set of fixtures in `src/fixtures/kitchen/`, and CI runs both.
+
 ## Rules
 
 1. Dependencies point inward. The core references no data source, and a data source never references Application. `tests/KungFood.Architecture.Tests/DependencyRules.cs` enforces this.
