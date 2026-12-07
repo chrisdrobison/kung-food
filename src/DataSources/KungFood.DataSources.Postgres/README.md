@@ -9,7 +9,7 @@ The PostgreSQL data source: the EF Core context, the migrations, the adapters fo
 ## Rules
 
 1. Adapters are `internal sealed` classes that implement a port. Its entities are named for the thing (`Eater`), with no `Row` or `Entity` suffix ([hard rule 13](../../../CLAUDE.md#hard-rules)).
-2. Every query is scoped by `householdId`, and another household's data reads as absent ([ADR 0007](../../../doc/decisions/0007-household-scoping.md)).
+2. Every query is scoped by `householdId`, and another household's data reads as absent ([ADR 0007](../../../doc/decisions/0007-household-scoping.md)). Accepting an invitation is the exception: it finds the row by token hash through a narrow policy, then acts in that invitation's household ([ADR 0014](../../../doc/decisions/0014-invitations.md)).
 3. It registers itself with `AddKungFoodPostgres`, and gives Wolverine durability with `UseKungFoodPostgres` ([ADR 0004](../../../doc/decisions/0004-ports-and-adapters-layout.md)).
 4. The Migrator applies the migrations. Nothing creates a schema at request time.
 

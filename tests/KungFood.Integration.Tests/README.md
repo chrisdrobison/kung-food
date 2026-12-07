@@ -14,7 +14,7 @@ Tests that start the AppHost through `Aspire.Hosting.Testing` and use the real P
 
 ## Where things go
 
-A folder per slice: `Eaters/EatersOverTheApi.cs`, `Blobs/S3BlobStoreContract.cs`. System-level checks are at the top: `DatabaseMigration.cs`, `SystemStartup.cs`.
+A folder per slice: `Eaters/EatersOverTheApi.cs`, `Invitations/InvitationsOverTheApi.cs`, `Blobs/S3BlobStoreContract.cs`. System-level checks are at the top: `DatabaseMigration.cs`, `SystemStartup.cs`.
 
 ## Run
 

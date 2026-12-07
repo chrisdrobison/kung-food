@@ -37,6 +37,15 @@ internal static class Problems
     internal static readonly Problem EaterIsAMember = new(
         "urn:kungfood:problem:eater-is-a-member", "The eater is a member", StatusCodes.Status409Conflict);
 
+    internal static readonly Problem OwnerOnly = new(
+        "urn:kungfood:problem:owner-only", "Only an owner may do that", StatusCodes.Status403Forbidden);
+
+    internal static readonly Problem NoSuchInvitation = new(
+        "urn:kungfood:problem:no-such-invitation", "No such invitation", StatusCodes.Status404NotFound);
+
+    internal static readonly Problem InvitationNotUsable = new(
+        "urn:kungfood:problem:invitation-not-usable", "The invitation cannot be used", StatusCodes.Status404NotFound);
+
     internal static readonly Problem PasskeyRejected = new(
         "urn:kungfood:problem:passkey-rejected", "The passkey was not accepted", StatusCodes.Status400BadRequest);
 

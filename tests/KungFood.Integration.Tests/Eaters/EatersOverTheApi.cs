@@ -42,9 +42,9 @@ public class EatersOverTheApi
         var alex = await Register(alexsBrowser, "Alex");
         var household = await HouseholdOf(samsBrowser);
 
-        await Execute(
-            "INSERT INTO \"HouseholdMembers\" (\"HouseholdId\", \"AccountId\", \"Role\") VALUES (@household, @account, 'Member')",
-            ("household", household), ("account", alex.Id));
+        var invitation = await samsBrowser.Post($"/api/households/{household}/invitations");
+        var token = (await invitation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString();
+        await alexsBrowser.Post("/api/invitations/accept", new { token });
         var listed = await Eaters(samsBrowser, household);
 
         var joined = listed.Single(e => e.Id == alex.Id);
@@ -181,8 +181,6 @@ public class EatersOverTheApi
     }
 
     private async Task<long> Count(string sql) => Convert.ToInt64(await Scalar(sql));
-
-    private async Task Execute(string sql, params (string Name, object Value)[] parameters) => await Scalar(sql, parameters);
 
     private async Task<object?> Scalar(string sql, params (string Name, object Value)[] parameters)
     {

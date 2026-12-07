@@ -15,6 +15,9 @@ A test fails when `src/KungFood.Web` names a type that is not listed here, and w
 | `urn:kungfood:problem:eater-name-too-long` | 400 | An eater's name is over 100 characters. |
 | `urn:kungfood:problem:no-such-eater` | 404 | The household has no eater with that id. Another household's eater is the same response. |
 | `urn:kungfood:problem:eater-is-a-member` | 409 | The change would rename a member to something other than their display name, or remove a member from the eaters. |
+| `urn:kungfood:problem:owner-only` | 403 | A member who is not an owner of the household tried to create, list or revoke its invitations. |
+| `urn:kungfood:problem:no-such-invitation` | 404 | The household has no open invitation with that id: it does not exist, was used, revoked or expired, or belongs to another household. |
+| `urn:kungfood:problem:invitation-not-usable` | 404 | The token of an invitation to accept is unknown, expired, already used or revoked, or is not shaped like a token. All of these give this one response. |
 | `urn:kungfood:problem:passkey-rejected` | 400 | The passkey could not be verified. A registration that is refused leaves no account or passkey behind. |
 | `urn:kungfood:problem:sign-in-failed` | 401 | The passkey did not sign anyone in. |
 | `urn:kungfood:problem:missing-request-header` | 400 | A write under `/api` did not send `X-KF-Request: 1`. |
