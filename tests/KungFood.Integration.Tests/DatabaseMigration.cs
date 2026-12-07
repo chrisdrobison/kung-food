@@ -41,11 +41,11 @@ public class DatabaseMigration
     [Test]
     public async Task The_migrator_has_finished_successfully_before_the_api_starts()
     {
-        System.App.ResourceNotifications.TryGetCurrentState(Migrator, out var migrator);
-        System.App.ResourceNotifications.TryGetCurrentState("api", out var api);
+        var migrator = System.MigratorAtStartup;
+        var api = System.ApiAtStartup;
 
-        await Assert.That(migrator!.Snapshot.ExitCode).IsEqualTo(0);
-        await Assert.That(migrator.Snapshot.StopTimeStamp!.Value).IsLessThanOrEqualTo(api!.Snapshot.StartTimeStamp!.Value);
+        await Assert.That(migrator.ExitCode).IsEqualTo(0);
+        await Assert.That(migrator.StopTimeStamp!.Value).IsLessThanOrEqualTo(api.StartTimeStamp!.Value);
     }
 
     private async Task<List<string>> AppliedMigrations()

@@ -184,6 +184,22 @@ From the [Vue library research](../research/08-ui-libraries-vue.md) and the spik
 6. **Red, green, refactor.** The failing spec is written first and committed with the change.
 7. **AI behaviour is tested with recorded fixtures** for determinism, plus a small evaluation set (real recipe pages, real pantry photos) run on demand to measure extraction quality when a prompt or model changes.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`. A newer run on the same ref cancels the older one, and the workflow has read-only access to the repository. Each tier is its own job, so each shows as its own check on the pull request:
+
+| Job | Runs |
+|---|---|
+| Build | `dotnet restore` and `dotnet build` of the whole solution (warnings are errors) |
+| Architecture tests | `tests/KungFood.Architecture.Tests` |
+| Kitchen tests | `tests/KungFood.Kitchen.Tests` |
+| Specs | `tests/KungFood.Specs` |
+| Web host tests | `tests/KungFood.Web.Tests` |
+| Integration tests | `tests/KungFood.Integration.Tests`, which starts the AppHost: Postgres in Docker plus the Vite dev server, so the job sets up Node and runs `npm ci` first |
+| Web checks | in `src/web`: `npm ci`, `lint`, `lint:rule-check`, `typecheck`, `build`, `check:tokens`, `check:icons` |
+
+Each test job builds for itself, so a failing tier never hides behind another. When a test fails, TUnit writes the failing test names and messages to the job summary, and the job uploads its TRX and HTML reports as an artifact. The SDK version comes from `global.json`, Node is 26, and NuGet and npm downloads are cached. Branch protection is a repository setting and is not part of the workflow.
+
 ## Agent context
 
 The goal is that an agent can find what it needs without loading everything.

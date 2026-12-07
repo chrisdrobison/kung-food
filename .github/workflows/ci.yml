@@ -1,0 +1,178 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet restore KungFood.slnx
+      - run: dotnet build KungFood.slnx --no-restore --configuration Release
+
+  architecture-tests:
+    name: Architecture tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      # The tests read every project's restored package graph, so restore the whole solution.
+      - run: dotnet restore KungFood.slnx
+      - run: dotnet test --project tests/KungFood.Architecture.Tests --configuration Release --report-trx --results-directory TestResults/architecture
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-architecture
+          path: TestResults/
+          if-no-files-found: ignore
+
+  kitchen-tests:
+    name: Kitchen tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet test --project tests/KungFood.Kitchen.Tests --configuration Release --report-trx --results-directory TestResults/kitchen
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-kitchen
+          path: TestResults/
+          if-no-files-found: ignore
+
+  specs:
+    name: Specs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet test --project tests/KungFood.Specs --configuration Release --report-trx --results-directory TestResults/specs
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-specs
+          path: TestResults/
+          if-no-files-found: ignore
+
+  web-host-tests:
+    name: Web host tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet test --project tests/KungFood.Web.Tests --configuration Release --report-trx --results-directory TestResults/web-host
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-web-host
+          path: TestResults/
+          if-no-files-found: ignore
+
+  integration-tests:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - name: Install web app packages
+        run: npm ci
+        working-directory: src/web
+      - run: dotnet test --project tests/KungFood.Integration.Tests --configuration Release --report-trx --results-directory TestResults/integration
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-integration
+          path: TestResults/
+          if-no-files-found: ignore
+
+  web-checks:
+    name: Web checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run lint:rule-check
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run check:tokens
+      - run: npm run check:icons
