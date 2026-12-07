@@ -127,12 +127,14 @@ Decided 2026-12-06: Vue. See [ADR 0003](../decisions/0003-vue-frontend.md) and t
 | API client | Generated from the API's OpenAPI document. No hand-written request types. |
 | Tests | Vitest for stores and the TypeScript Kitchen port, component tests through Playwright |
 
+The app lives in `src/web/` (npm, committed lockfile). Feature code sits in `src/features/` and `src/pages/`. Nuxt UI is imported only in `src/ui/`, where we wrap it; ESLint fails any import of `@nuxt/ui` elsewhere, and Nuxt UI's component auto-import is switched off for our own files, so `<UButton>` in a feature template is a lint error too. `npm run lint:rule-check` proves the rule still fires.
+
 ### What this changes on the backend
 
-1. `KungFood.Web` becomes an API host: HTTP API, MCP endpoint, OAuth server. It serves the built Vue app as static files in production.
+1. `KungFood.Web` becomes an API host: HTTP API, MCP endpoint, OAuth server. It serves the built Vue app from its web root in production. Any path that is not a file, an endpoint or under `/api` gets `index.html`, so deep links reach the router. Unknown `/api/*` paths return 404. `dotnet publish` runs `npm ci` and `npm run build` in `src/web` and publishes the output as `wwwroot`; a plain `dotnet build` never runs npm.
 2. `KungFood.Contracts` stays as the request and response types the OpenAPI document is generated from.
 3. Public share pages (a shared recipe or cookbook) are rendered by the API host as plain HTML with link-preview metadata, so they work without JavaScript and unfurl in messages. Everything behind sign-in is the Vue app.
-4. Under Aspire, the AppHost starts the Vite dev server alongside the API, so `aspire run` still starts everything.
+4. Under Aspire, the AppHost starts the Vite dev server (resource `web`) alongside the API, so `aspire run` still starts everything. Aspire gives Vite its port and the API address; Vite proxies `/api` to that address, so the browser stays on one origin and the app calls relative `/api/...` URLs.
 
 ### The Kitchen engine in the browser
 

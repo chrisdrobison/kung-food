@@ -9,7 +9,8 @@ internal static class SourceTree
 
     public static IReadOnlyList<string> Projects() =>
         Directory.Exists(Path.Combine(Root, "src"))
-            ? [.. Directory.EnumerateFiles(Path.Combine(Root, "src"), "KungFood.*.csproj", SearchOption.AllDirectories)
+            ? [.. Directory.EnumerateDirectories(Path.Combine(Root, "src"), "KungFood.*")
+                .SelectMany(dir => Directory.EnumerateFiles(dir, "KungFood.*.csproj"))
                 .Select(Name)
                 .Order()]
             : [];

@@ -12,3 +12,4 @@ TestResults/
 .angular/
 aspire.config.json
 .claude/worktrees/
+dist/

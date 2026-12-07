@@ -10,11 +10,16 @@ var migrator = builder.AddDotnetProject("migrator", "../KungFood.Migrator/KungFo
     .WithReference(database)
     .WaitFor(database);
 
-builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")
+var api = builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")
     .WithHttpEndpoint()
     .WithReference(database)
     .WaitFor(database)
     .WaitForCompletion(migrator)
     .WithHttpHealthCheck("/health");
+
+builder.AddViteApp("web", "../web")
+    .WithNpm()
+    .WithEnvironment("API_URL", api.GetEndpoint("http"))
+    .WaitFor(api);
 
 builder.Build().Run();

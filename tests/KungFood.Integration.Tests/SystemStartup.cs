@@ -20,6 +20,20 @@ public class SystemStartup
     }
 
     [Test]
+    public async Task The_web_app_serves_its_page_and_reaches_the_api_through_the_dev_server()
+    {
+        using var client = System.App.CreateHttpClient("web");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+
+        var page = await client.GetStringAsync("/", timeout.Token);
+        var ping = await client.GetAsync("/api/ping", timeout.Token);
+
+        await Assert.That(page).Contains("<div id=\"app\">");
+        await Assert.That((int)ping.StatusCode).IsEqualTo(200);
+        await Assert.That(await ping.Content.ReadAsStringAsync(timeout.Token)).IsEqualTo("{\"message\":\"pong\"}");
+    }
+
+    [Test]
     public async Task The_database_has_the_extensions_the_application_needs()
     {
         var connectionString = await System.App.GetConnectionStringAsync("kungfood");

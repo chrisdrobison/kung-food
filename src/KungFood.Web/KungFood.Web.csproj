@@ -5,4 +5,19 @@
     <ProjectReference Include="../KungFood.Contracts/KungFood.Contracts.csproj" />
     <ProjectReference Include="../KungFood.ServiceDefaults/KungFood.ServiceDefaults.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="KungFood.Web.Tests" />
+  </ItemGroup>
+  <PropertyGroup>
+    <WebAppDirectory>$(MSBuildProjectDirectory)/../web/</WebAppDirectory>
+  </PropertyGroup>
+  <!-- Publish only: builds the web app and publishes its output as the web root. Plain build never runs npm. -->
+  <Target Name="BuildWebApp" AfterTargets="ComputeFilesToPublish" Condition="'$(SkipWebAppBuild)' != 'true'">
+    <Exec Command="npm ci" WorkingDirectory="$(WebAppDirectory)" />
+    <Exec Command="npm run build" WorkingDirectory="$(WebAppDirectory)" />
+    <ItemGroup>
+      <WebAppFile Include="$(WebAppDirectory)dist/**" />
+      <ResolvedFileToPublish Include="@(WebAppFile)" RelativePath="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>
