@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { fetchPing } from './pingApi'
+import { ping } from '@/api'
 
 export const usePingStore = defineStore('ping', () => {
   const message = ref<string | null>(null)
@@ -8,7 +8,7 @@ export const usePingStore = defineStore('ping', () => {
 
   async function load() {
     try {
-      message.value = (await fetchPing()).message
+      message.value = (await ping()).data.message
       error.value = null
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Unknown error'

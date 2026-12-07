@@ -3,7 +3,7 @@ import tseslint from 'typescript-eslint'
 import pluginVue from 'eslint-plugin-vue'
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'node_modules/**'] },
+  { ignores: ['dist/**', 'node_modules/**', 'src/api/generated/**'] },
   ...tseslint.configs.recommended,
   ...pluginVue.configs['flat/essential'],
   {
@@ -36,7 +36,7 @@ export default tseslint.config(
     rules: { 'no-restricted-imports': 'off' },
   },
   {
-    files: ['scripts/**/*.mjs', 'vite.config.ts'],
+    files: ['scripts/**/*.mjs', 'vite.config.ts', 'openapi-ts.config.ts'],
     languageOptions: { globals: globals.node },
   },
 )
