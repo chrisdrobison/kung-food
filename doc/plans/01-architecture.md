@@ -302,7 +302,7 @@ From the [Vue library research](../research/08-ui-libraries-vue.md) and the spik
 | Specs | `tests/KungFood.Specs` |
 | Web host tests | `tests/KungFood.Web.Tests` |
 | Integration tests | `tests/KungFood.Integration.Tests`, which starts the AppHost: Postgres in Docker plus the Vite dev server, so the job sets up Node and runs `npm ci` first |
-| Web checks | in `src/web`: `npm ci`, `lint`, `lint:rule-check`, `typecheck`, `build`, `check:tokens`, `check:icons`, `test` |
+| Web checks | in `src/web`: `npm ci`, `lint`, `lint:rule-check`, `typecheck`, `build`, `check:tokens`, `check:contrast`, `check:icons`, `test` |
 
 Each test job builds for itself, so a failing tier never hides behind another. When a test fails, TUnit writes the failing test names and messages to the job summary, and the job uploads its TRX and HTML reports as an artifact. The SDK version comes from `global.json`, Node is 26, and NuGet and npm downloads are cached. Branch protection is a repository setting and is not part of the workflow.
 

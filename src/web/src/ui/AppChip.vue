@@ -16,9 +16,9 @@ const toneClass = computed(
   () =>
     ({
       neutral: 'bg-sunken text-ink ring-line',
-      good: 'bg-forest-100 text-forest-900 ring-forest-300',
-      caution: 'bg-highlight text-ink ring-saffron-600',
-      bad: 'bg-red-100 text-red-900 ring-red-300',
+      good: 'bg-tone-good text-tone-good-ink ring-tone-good-line',
+      caution: 'bg-tone-caution text-tone-caution-ink ring-tone-caution-line',
+      bad: 'bg-tone-bad text-tone-bad-ink ring-tone-bad-line',
     })[props.tone],
 )
 </script>
