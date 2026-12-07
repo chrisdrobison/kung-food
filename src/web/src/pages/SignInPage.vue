@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import ContinueWithGoogle from '@/features/session/ContinueWithGoogle.vue'
 import { focusFirstError } from '@/features/session/focusFirstError'
+import { googleProblemIn } from '@/features/session/googleSignIn'
 import { passkeysSupported, unsupportedMessage } from '@/features/session/passkeys'
 import { returnTarget } from '@/features/session/sessionGuard'
 import { useSessionStore } from '@/features/session/useSessionStore'
@@ -15,6 +17,13 @@ const form = ref<HTMLElement | null>(null)
 const failure = ref<string | null>(null)
 const working = ref(false)
 const supported = passkeysSupported()
+const carried = computed(() => (typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {}))
+const notice = ref<HTMLElement | null>(null)
+const refused = computed(() => googleProblemIn(route))
+
+onMounted(() => {
+  if (refused.value) void focusFirstError(notice.value)
+})
 
 async function submit() {
   working.value = true
@@ -35,6 +44,10 @@ async function submit() {
       <p class="mt-2 text-ink-muted">Use the passkey saved on this device. You will not need a password.</p>
     </div>
 
+    <div v-if="refused" ref="notice">
+      <AppAlert :title="refused.title">{{ refused.message }}</AppAlert>
+    </div>
+
     <form ref="form" class="space-y-4" novalidate @submit.prevent="submit">
       <AppAlert v-if="!supported" tone="caution">{{ unsupportedMessage }}</AppAlert>
       <AppAlert v-else-if="session.status === 'unreachable'" tone="caution" title="You are offline">
@@ -51,9 +64,11 @@ async function submit() {
       />
     </form>
 
+    <ContinueWithGoogle />
+
     <p class="text-ink-muted">
       New here?
-      <RouterLink :to="{ name: 'register', query: route.query }" class="font-medium text-primary underline">
+      <RouterLink :to="{ name: 'register', query: carried }" class="font-medium text-primary underline">
         Create an account
       </RouterLink>
     </p>

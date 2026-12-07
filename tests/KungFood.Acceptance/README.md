@@ -2,11 +2,13 @@
 
 A few journeys, written in Gherkin in the glossary's words and run in a real Chromium against the whole system the AppHost starts. Reqnroll.TUnit turns the `.feature` files into TUnit tests, so `dotnet test` runs them like every other tier.
 
+Google sign-in has its own feature (`Features/SigningInWithGoogle.feature`): a new visitor continues with Google and lands signed in, and a person with a passkey account links Google, signs out and continues with Google into the same account. The system always starts with Google set up against `StandInGoogle` (`KungFood.StandIns`), a stand-in provider whose authorize page is a small form where the person says which Google account is signing in, so every scenario sees the sign-in screens of a configured server. Real Google is never called.
+
 The first journey (`Features/SigningIn.feature`): a new person creates an account with a passkey and lands on the signed-in home screen, then signs out and signs back in. The home screen is the recipes page today. The app shows no household name, so the journey proves the session by the display name in the account menu and the app shell around it.
 
 ## References
 
-`AppHost` only, to start the system through `Aspire.Hosting.Testing` (hard rule 7). It references no other project of ours and never reads the database; `AcceptanceRules` enforces both.
+`AppHost`, to start the system through `Aspire.Hosting.Testing` (hard rule 7), and `KungFood.StandIns`, which holds the stand-in Google and references no project of ours. It references nothing else of ours and never reads the database; `AcceptanceRules` enforces both, and that the stand-ins reference nothing of ours, so sharing them with the integration tests does not open a way into the system.
 
 ## Rules
 

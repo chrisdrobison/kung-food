@@ -1,7 +1,7 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
-using KungFood.Integration.Tests.Google;
+using KungFood.StandIns;
 using TUnit.Core.Interfaces;
 
 namespace KungFood.Integration.Tests;

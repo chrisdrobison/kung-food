@@ -82,6 +82,75 @@ describe('sign-in page', () => {
     app.stop()
   })
 
+  describe('with Google', () => {
+    const google = (available: boolean) => ({ 'GET /api/auth/providers': () => Response.json({ google: available }) })
+    const continueLink = (root: HTMLElement) =>
+      [...root.querySelectorAll('a')].find((a) => a.textContent?.includes('Continue with Google'))
+
+    it('offers Continue with Google when the server says it is set up, carrying where the visitor was going', async () => {
+      const app = await mountRoutedApp('/pantry', { ...ceremony, ...google(true) })
+      expect(continueLink(app.root)?.getAttribute('href')).toBe('/api/auth/google/sign-in?returnUrl=%2Fpantry')
+      app.stop()
+    })
+
+    it('offers no button and no error when Google is not set up', async () => {
+      const app = await mountRoutedApp('/sign-in', { ...ceremony, ...google(false) })
+      expect(continueLink(app.root)).toBeUndefined()
+      expect(app.root.querySelector('[role="alert"]')).toBeNull()
+      app.stop()
+    })
+
+    it('leaves the passkey path as it is when the providers cannot be asked', async () => {
+      const app = await mountRoutedApp('/sign-in', {
+        ...ceremony,
+        'GET /api/auth/providers': () => {
+          throw new TypeError('Failed to fetch')
+        },
+      })
+      expect(continueLink(app.root)).toBeUndefined()
+      expect(app.root.querySelector('[role="alert"]')).toBeNull()
+      app.button('Sign in with a passkey').click()
+      await app.settle()
+      await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+      app.stop()
+    })
+
+    it('does not carry a return path that leaves the app', async () => {
+      const app = await mountRoutedApp('/sign-in?redirect=//evil.example', { ...ceremony, ...google(true) })
+      expect(continueLink(app.root)?.getAttribute('href')).toBe('/api/auth/google/sign-in?returnUrl=%2F')
+      app.stop()
+    })
+
+    it.each([
+      ['external-sign-in-failed', /did not finish/],
+      ['external-email-unverified', /verified/],
+      ['external-email-in-use', /sign in the way you did before.*link Google from your account/i],
+      ['external-login-taken', /already linked to another/],
+      ['external-sign-in-not-configured', /does not offer Google/],
+    ])('says what went wrong when Google was refused: %s', async (slug, message) => {
+      const app = await mountRoutedApp(`/sign-in?problem=${slug}`, { ...ceremony, ...google(true) })
+      const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
+      expect(alert.textContent).toMatch(message)
+      expect(document.activeElement).toBe(alert)
+      app.stop()
+    })
+
+    it('shows nothing for a problem it does not know, and never echoes the query', async () => {
+      const app = await mountRoutedApp('/sign-in?problem=%3Cb%3Eoops%3C%2Fb%3E', { ...ceremony, ...google(true) })
+      expect(app.root.querySelector('[role="alert"]')).toBeNull()
+      expect(app.root.innerHTML).not.toContain('oops')
+      app.stop()
+    })
+
+    it('keeps the passkey button working after a refusal', async () => {
+      const app = await mountRoutedApp('/sign-in?problem=external-email-in-use', { ...ceremony, ...google(true) })
+      app.button('Sign in with a passkey').click()
+      await app.settle()
+      await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+      app.stop()
+    })
+  })
+
   it('links to registration and keeps where the visitor was going', async () => {
     const app = await mountRoutedApp('/pantry', ceremony)
     const link = [...app.root.querySelectorAll('a')].find((a) => a.textContent?.includes('Create an account'))!

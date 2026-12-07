@@ -17,7 +17,9 @@ Each is checked by an `npm run` script that CI runs.
 
 ## Sign-in
 
-Every route needs a signed-in session unless it is marked `meta.public` (`src/router.ts`). `src/features/session/` holds the session store, the guard and the WebAuthn conversion; a signed-out visitor goes to `/sign-in?redirect=...` and back. An unreachable API never leaves a spinner: the check gives up after 5 seconds, and offline behaviour is described in the [architecture plan](../../doc/plans/01-architecture.md) under Frontend. Google sign-in waits on issue 43.
+Every route needs a signed-in session unless it is marked `meta.public` (`src/router.ts`). `src/features/session/` holds the session store, the guard and the WebAuthn conversion; a signed-out visitor goes to `/sign-in?redirect=...` and back. An unreachable API never leaves a spinner: the check gives up after 5 seconds, and offline behaviour is described in the [architecture plan](../../doc/plans/01-architecture.md) under Frontend. Google sign-in (issue 43): `ContinueWithGoogle.vue` shows **Continue with Google** on sign-in and register only when `GET /api/auth/providers` says so (`useProvidersStore`; unknown or failed means no button and no error). `googleSignIn.ts` builds the navigation URLs (the return path is the guard's, and only a local path) and holds the five refusal slugs the app will show; an unknown `?problem=` shows nothing. `/account` (`AccountPage.vue`, from the account menu) lists the sign-in methods (`useSignInMethodsStore`) and links Google. The Vite proxy keeps the `Host` header so Google's redirect URI and the app share one origin in development.
+
+The Google button is text only. Google's branding guidance asks for its logo, and none is bundled because no copy has been sourced under a licence we can state; add the official asset here when one is.
 
 ## Sample recipe
 

@@ -18,6 +18,11 @@ public sealed class SignInScreen(Device device)
             .Page.GetByRole(AriaRole.Link, new() { Name = "Create an account" })
             .ClickAsync();
 
+    public async Task ContinueWithGoogleAsync() =>
+        await device
+            .Page.GetByRole(AriaRole.Link, new() { Name = "Continue with Google" })
+            .ClickAsync();
+
     public async Task SignInWithPasskeyAsync() =>
         await device
             .Page.GetByRole(AriaRole.Button, new() { Name = "Sign in with a passkey" })

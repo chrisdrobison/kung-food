@@ -15,7 +15,8 @@ namespace KungFood.Web.Controllers;
 /// <summary>
 /// Signs in with Google, or links Google to the signed-in account. Each flow is a pair of top-level
 /// browser navigations: one starts it and Google answers to the callback, which sends the browser to
-/// the other to finish it.
+/// the other to finish it. A refusal answers a problem, except to a browser navigation (one that accepts
+/// HTML), which is redirected to <c>/sign-in</c> or <c>/account</c> with <c>?problem=&lt;slug&gt;</c>.
 /// </summary>
 [ApiController]
 [Route("/api/auth/google")]
@@ -36,7 +37,7 @@ public sealed class GoogleController(
     public ActionResult BeginSignIn(string? returnUrl)
     {
         if (!providers.Google)
-            return NotConfigured();
+            return NotConfigured(linking: false);
 
         var properties = signIn.ConfigureExternalAuthenticationProperties(
             GoogleSignIn.Scheme,
@@ -63,12 +64,16 @@ public sealed class GoogleController(
     )
     {
         if (!providers.Google)
-            return NotConfigured();
+            return NotConfigured(linking: false);
 
         var info = await signIn.GetExternalLoginInfoAsync();
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
         if (info is null)
-            return Refuse(Problems.ExternalSignInFailed, "There is no Google sign-in to finish.");
+            return Refuse(
+                Problems.ExternalSignInFailed,
+                "There is no Google sign-in to finish.",
+                linking: false
+            );
 
         var email = info.Principal.FindFirstValue("email");
         var verified =
@@ -84,7 +89,7 @@ public sealed class GoogleController(
             cancellationToken
         );
         if (signedIn.IsFailed)
-            return Refused(signedIn);
+            return Refused(signedIn, linking: false);
 
         await signIn.SignInAsync(signedIn.Value.ToSession(), isPersistent: true);
         return LocalRedirect(Local(returnUrl));
@@ -103,7 +108,7 @@ public sealed class GoogleController(
     public ActionResult BeginLink(string? returnUrl)
     {
         if (!providers.Google)
-            return NotConfigured();
+            return NotConfigured(linking: true);
 
         var properties = signIn.ConfigureExternalAuthenticationProperties(
             GoogleSignIn.Scheme,
@@ -133,51 +138,63 @@ public sealed class GoogleController(
     )
     {
         if (!providers.Google)
-            return NotConfigured();
+            return NotConfigured(linking: true);
 
         var accountId = User.AccountId();
         var info = await signIn.GetExternalLoginInfoAsync(accountId.ToString());
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
         if (info is null)
-            return Refuse(Problems.ExternalSignInFailed, "There is no Google link to finish.");
+            return Refuse(
+                Problems.ExternalSignInFailed,
+                "There is no Google link to finish.",
+                linking: true
+            );
 
         var linked = await bus.InvokeAsync<Result>(
             new LinkExternalLogin(accountId, GoogleSignIn.Provider, info.ProviderKey),
             cancellationToken
         );
-        return linked.IsSuccess ? LocalRedirect(Local(returnUrl)) : Refused(linked);
+        return linked.IsSuccess ? LocalRedirect(Local(returnUrl)) : Refused(linked, linking: true);
     }
 
     private string Local(string? returnUrl) =>
         returnUrl is { Length: > 0 } && Url.IsLocalUrl(returnUrl) ? returnUrl : "/";
 
-    private ObjectResult NotConfigured() =>
+    private ActionResult NotConfigured(bool linking) =>
         Refuse(
             Problems.ExternalSignInNotConfigured,
-            "Google sign-in is not set up on this server."
+            "Google sign-in is not set up on this server.",
+            linking
         );
 
-    private ObjectResult Refuse(Problem problem, string detail) =>
-        StatusCode(problem.Status, problem.Refusing(detail));
+    // A browser navigation goes back into the app with the refusal's fixed name; anything else gets the problem.
+    private ActionResult Refuse(Problem problem, string detail, bool linking) =>
+        GoogleReturn.IsNavigation(Request)
+            ? LocalRedirect(GoogleReturn.PathFor(problem, linking))
+            : StatusCode(problem.Status, problem.Refusing(detail));
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult Refused(ResultBase result, bool linking) =>
         result.Errors[0] switch
         {
             ExternalEmailUnverified => Refuse(
                 Problems.ExternalEmailUnverified,
-                "Google has not verified that email address, so no account is made from it."
+                "Google has not verified that email address, so no account is made from it.",
+                linking
             ),
             ExternalEmailInUse => Refuse(
                 Problems.ExternalEmailInUse,
-                "An account already uses the email of that Google account. Sign in the way you did before and link Google from your account."
+                "An account already uses the email of that Google account. Sign in the way you did before and link Google from your account.",
+                linking
             ),
             ExternalLoginTaken => Refuse(
                 Problems.ExternalLoginTaken,
-                "That Google account is already linked to another account."
+                "That Google account is already linked to another account.",
+                linking
             ),
             EmailInvalid or ExternalLoginIncomplete => Refuse(
                 Problems.ExternalSignInFailed,
-                "Google did not give an email address or an identity to sign in with."
+                "Google did not give an email address or an identity to sign in with.",
+                linking
             ),
             NoSuchAccount => Unauthorized(),
             _ => StatusCode(StatusCodes.Status500InternalServerError),

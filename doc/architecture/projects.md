@@ -72,4 +72,4 @@ Solid arrows are project references. Dotted arrows are not: the web app calls th
 
 In development the blob store is the `floci` S3 emulator. The TypeScript port of Kitchen lives in `src/web/src/kitchen/`, so it is inside the Vue app box. Both engines read the golden tables in `src/fixtures/kitchen/`.
 
-Only the acceptance tests are drawn among the test projects: they reference the AppHost and nothing else of ours, and see the system only through the browser (`AcceptanceRules`). The other test projects are described in [tests/README.md](../../tests/README.md).
+Only the acceptance tests are drawn among the test projects: they reference the AppHost and nothing else of ours, plus `KungFood.StandIns`, a library of stand-ins for outside services (Google) that references nothing of ours, and they see the system only through the browser (`AcceptanceRules`). The other test projects are described in [tests/README.md](../../tests/README.md).

@@ -11,11 +11,11 @@ Test behaviour, not code ([hard rule 2](../CLAUDE.md#hard-rules)). The tiers, fa
 | Integration | [`KungFood.Integration.Tests`](KungFood.Integration.Tests/README.md) | yes | Adapters and flows against the AppHost's real Postgres and blob store |
 | Acceptance | [`KungFood.Acceptance`](KungFood.Acceptance/README.md) | yes, and Chromium | A person's journey in a real browser against the whole system the AppHost starts |
 
-[`KungFood.Testing`](KungFood.Testing/README.md) is a library, not a tier: fakes and port contracts shared by Specs and Integration.
+[`KungFood.Testing`](KungFood.Testing/README.md) is a library, not a tier: fakes and port contracts shared by Specs and Integration. `KungFood.StandIns` is the other library: stand-ins for outside services (today an OpenID Connect provider playing Google), shared by Integration and Acceptance. It references nothing of ours.
 
 The web app has its own tier: Vitest for stores, the Kitchen port, pages and `ui/` components, run with `npm run test` in `src/web` ([web README](../src/web/README.md)). It writes a JUnit report that CI uploads. The commands for every tier are in [CLAUDE.md](../CLAUDE.md#commands).
 
 ## Rules
 
-1. A project under `tests/` may reference only what the architecture tests allow: Specs reference no data source, EF Core, Npgsql or Aspire, and Testing references only ports and the domain (`DependencyRules`). Acceptance references only the AppHost and never touches the database (`AcceptanceRules`).
+1. A project under `tests/` may reference only what the architecture tests allow: Specs reference no data source, EF Core, Npgsql or Aspire, and Testing references only ports and the domain (`DependencyRules`). Acceptance references only the AppHost and the stand-ins, which reference nothing of ours, and never touches the database (`AcceptanceRules`).
 2. An empty test project fails `dotnet test`, so a project is added by the slice that adds its first test.

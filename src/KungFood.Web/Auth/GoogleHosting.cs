@@ -46,6 +46,17 @@ internal static class GoogleHosting
                     .CreateLogger("KungFood.Web.Auth.Google")
                     .LogWarning(context.Failure, "Google sign-in was not completed.");
                 context.HandleResponse();
+                if (GoogleReturn.IsNavigation(context.Request))
+                {
+                    var session = await context.HttpContext.AuthenticateAsync(
+                        IdentityConstants.ApplicationScheme
+                    );
+                    var linking = session.Succeeded;
+                    context.Response.Redirect(
+                        GoogleReturn.PathFor(Problems.ExternalSignInFailed, linking)
+                    );
+                    return;
+                }
                 await Problems.ExternalSignInFailed.WriteAsync(
                     context.HttpContext,
                     "Google did not complete the sign-in. Start again."

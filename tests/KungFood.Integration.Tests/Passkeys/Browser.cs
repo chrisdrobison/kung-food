@@ -11,7 +11,7 @@ internal sealed class Browser : IDisposable
     private readonly CookieJar _jar;
     private readonly HttpClient _http;
 
-    public Browser(Uri baseAddress, bool followRedirects = true)
+    public Browser(Uri baseAddress, bool followRedirects = true, bool navigating = false)
     {
         _jar = new CookieJar(
             new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = followRedirects }
@@ -21,6 +21,8 @@ internal sealed class Browser : IDisposable
             BaseAddress = baseAddress,
             Timeout = TimeSpan.FromSeconds(60),
         };
+        if (navigating)
+            _http.DefaultRequestHeaders.Accept.ParseAdd("text/html");
         Origin = baseAddress.GetLeftPart(UriPartial.Authority);
     }
 
