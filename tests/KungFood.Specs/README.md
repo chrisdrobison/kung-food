@@ -12,7 +12,7 @@ dotnet test                                                      # everything
 ## Writing one
 
 1. Name it as behaviour: `Pinning_a_fourth_note_is_refused_because_the_board_holds_three`.
-2. Start a `SpecSystem` per spec with the fakes it needs: `SpecSystem.StartAsync(services => ..., typeof(SomeCommand).Assembly)`. It calls `AddKungFoodInteractors`, so every handler in `KungFood.Interactors` is discovered. Pass other assemblies only for handlers that live outside it (the example below).
+2. Start a `SpecSystem` per spec with the fakes it needs: `SpecSystem.StartAsync(services => ...)`. It calls `AddKungFoodInteractors`, so every handler in `KungFood.Interactors` is discovered. Accounts and households are written together by registration, so their specs start the system through `AccountsAndHouseholds.StartAsync()`, which registers both fakes.
 3. Send the command with `system.Send<TResult>(command)`.
 4. Assert on the returned result and on what the fake holds through its public surface (`system.Fake<InMemoryNoteBoard>().Notes`).
 
@@ -27,7 +27,3 @@ A fake is a small working implementation of one port (an interface in `KungFood.
 ## The pattern
 
 A slice has one handler class. Its commands and queries are one record per file, and its handler is a single `[WolverineHandler] public static class <Slice>Handlers` with one `Handle` overload per message. In the product the records live in `KungFood.Application/<Slice>/` and the class in `KungFood.Interactors/<Slice>/<Slice>Handlers.cs`. Do not write a class per message: an architecture test fails a handler that is not named `<Slice>Handlers`, lacks `[WolverineHandler]`, or lives in `src/` outside `KungFood.Interactors`.
-
-## The example
-
-`Example/` is a throwaway slice (a note board) that shows the pattern: two messages (`PinNote` and `ListNotes`), one handler class (`NoteBoardHandlers`) with a `Handle` overload for each, one port (`INoteBoard`) and its fake. Because there is no production slice yet, the example's handlers live in this project and are passed to `SpecSystem.StartAsync`. Delete the folder when the first real spec lands in issue 44.

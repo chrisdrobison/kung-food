@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -59,7 +60,15 @@ internal static class AuthHosting
                     context.User.Identity?.IsAuthenticated == true
                     || context.Resource is HttpContext http
                         && (!http.Request.Path.StartsWithSegments(ApiPrefix) || http.GetEndpoint() is not { Metadata.Count: > 0 }))
-                .Build());
+                .Build())
+            .AddPolicy(SignedInPolicy.Name, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => context.User.FindAccountId() is not null))
+            .AddPolicy(HouseholdMemberPolicy.Name, policy => policy
+                .RequireAuthenticatedUser()
+                .AddRequirements(new HouseholdMemberRequirement()));
+        builder.Services.AddScoped<IAuthorizationHandler, HouseholdMemberHandler>();
+        builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, HouseholdAuthorizationResultHandler>();
 
         return builder;
     }

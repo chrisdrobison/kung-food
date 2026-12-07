@@ -2,7 +2,7 @@
 
 Living document. Update it in the same change that alters the structure it describes. Rationale is in [../plans/01-architecture.md](../plans/01-architecture.md).
 
-Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist (see Auth in the architecture plan). Everything else in the diagram is still planned.
+Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist, and each new account owns a household that every command and query is scoped to (see Auth and Household scoping in the architecture plan). Everything else in the diagram is still planned.
 
 ```mermaid
 flowchart LR
@@ -52,12 +52,12 @@ flowchart LR
 ## Rules
 
 1. Dependencies point inward. The core references no data source, and a data source never references Application. `tests/KungFood.Architecture.Tests/DependencyRules.cs` enforces this.
-2. Transports hold no logic: map, send through the message bus, map back. A use case that says no returns a FluentResults `Result` carrying an `Error` from `KungFood.Application`; the controller maps each one to a problem details body ([doc/problems.md](../problems.md)). The one exception is the passkey ceremony, which stays in `AuthController` because it is bound to the request's cookies; Identity runs it there, over a store that sends everything it keeps or reads through the bus.
+2. Transports hold no logic: map, send through the message bus, map back. A use case that says no returns a FluentResults `Result` carrying an `Error` from `KungFood.Application`; the controller maps each one to a problem details body ([doc/problems.md](../problems.md)). Every action names a policy or `[AllowAnonymous]`: `SignedIn` for an action that needs an account and no household, `HouseholdMember` for one that acts in a household. Access checks at the HTTP edge are ASP.NET Core authorization policies, named by a constant and applied with `[Authorize(Policy = ...)]`; a policy's handler asks through the message bus and the decision stays in an interactor (hard rule 16). An action in a household route carries the `HouseholdMember` policy, whose handler resolves the `Caller` and hands it to the action. The one exception is the passkey ceremony, which stays in `AuthController` because it is bound to the request's cookies; Identity runs it there, over a store that sends everything it keeps or reads through the bus.
 3. A request flows: controller, `IMessageBus`, `Handle` in `KungFood.Interactors`, a port in `KungFood.Repositories`, its adapter in `src/DataSources`.
 4. Handlers reach the outside world only through ports, injected normally.
 5. A slice has one `[WolverineHandler]` class, `<Slice>Handlers`, with one `Handle` per message. One slice does not call another slice's handler.
 6. One library per data source type: `src/DataSources/KungFood.DataSources.<Type>`.
-7. Every query and command is scoped to a household.
+7. Every query and command is scoped to a household: a message carries a `Caller` (account and household) that only `ResolveCaller` can make for a member (over HTTP the `HouseholdMember` policy sends it, not the controller), and a port method takes `householdId`. A message or port method that works outside a household is listed with a reason in `tests/KungFood.Architecture.Tests/HouseholdScopeAllowList.cs`. `HouseholdScopeRules` fails on one that is neither scoped nor listed, and on a stale entry ([ADR 0007](../decisions/0007-household-scoping.md)).
 
 ## Module pages
 

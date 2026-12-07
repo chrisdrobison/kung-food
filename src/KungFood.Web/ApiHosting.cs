@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
@@ -36,6 +37,10 @@ internal static class ApiHosting
                     schema.Type = JsonSchemaType.Object;
                     schema.Description = "A JSON object whose members the WebAuthn specification defines.";
                 }
+
+                // An enum that names its own string converter is written as its names; the generator leaves the type off.
+                if (context.JsonTypeInfo.Type.IsEnum && context.JsonTypeInfo.Type.IsDefined(typeof(JsonConverterAttribute), inherit: false))
+                    schema.Type = JsonSchemaType.String;
 
                 return Task.CompletedTask;
             });

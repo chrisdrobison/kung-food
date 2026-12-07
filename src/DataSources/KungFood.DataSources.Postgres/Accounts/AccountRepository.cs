@@ -1,3 +1,4 @@
+using KungFood.DataSources.Postgres.Households;
 using KungFood.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -9,11 +10,16 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
     public Task<bool> EmailInUseAsync(string email, CancellationToken cancellationToken = default) =>
         db.Accounts.AnyAsync(a => a.Email == email, cancellationToken);
 
-    public async Task<bool> RegisterAsync(Domain.Accounts.Account account, Domain.Accounts.Passkey passkey, CancellationToken cancellationToken = default)
+    public async Task<bool> RegisterAsync(
+        Domain.Accounts.Account account,
+        Domain.Accounts.Passkey passkey,
+        Domain.Households.Household household,
+        CancellationToken cancellationToken = default)
     {
         var row = new Account { Id = account.Id, Email = account.Email, DisplayName = account.DisplayName };
         row.Passkeys.Add(passkey.ToRow(account.Id));
         db.Accounts.Add(row);
+        db.Households.Add(household.ToRow());
 
         try
         {

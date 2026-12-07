@@ -1,4 +1,3 @@
-using System.Reflection;
 using KungFood.Interactors;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -12,18 +11,11 @@ public sealed class SpecSystem : IAsyncDisposable
 
     private SpecSystem(IHost host) => _host = host;
 
-    public static async Task<SpecSystem> StartAsync(
-        Action<IServiceCollection> registerFakes,
-        params Assembly[] extraHandlerAssemblies)
+    public static async Task<SpecSystem> StartAsync(Action<IServiceCollection> registerFakes)
     {
         var builder = Host.CreateApplicationBuilder();
         registerFakes(builder.Services);
-        builder.AddKungFoodInteractors(options =>
-        {
-            options.Durability.Mode = DurabilityMode.MediatorOnly;
-            foreach (var assembly in extraHandlerAssemblies)
-                options.Discovery.IncludeAssembly(assembly);
-        });
+        builder.AddKungFoodInteractors(options => options.Durability.Mode = DurabilityMode.MediatorOnly);
 
         var host = builder.Build();
         await host.StartAsync();

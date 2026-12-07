@@ -1,9 +1,11 @@
 using KungFood.Domain.Accounts;
+using KungFood.Domain.Households;
 using KungFood.Repositories;
+using KungFood.Specs.Households;
 
 namespace KungFood.Specs.Accounts;
 
-public sealed class InMemoryAccountRepository : IAccountRepository
+public sealed class InMemoryAccountRepository(InMemoryHouseholdRepository households) : IAccountRepository
 {
     private readonly List<Account> _accounts = [];
     private readonly List<(Guid AccountId, Passkey Passkey)> _passkeys = [];
@@ -15,12 +17,13 @@ public sealed class InMemoryAccountRepository : IAccountRepository
     public Task<bool> EmailInUseAsync(string email, CancellationToken cancellationToken = default) =>
         Task.FromResult(_accounts.Any(a => a.Email == email));
 
-    public Task<bool> RegisterAsync(Account account, Passkey passkey, CancellationToken cancellationToken = default)
+    public Task<bool> RegisterAsync(Account account, Passkey passkey, Household household, CancellationToken cancellationToken = default)
     {
         if (_accounts.Any(a => a.Email == account.Email))
             return Task.FromResult(false);
 
         _accounts.Add(account);
+        households.Add(household);
         _passkeys.Add((account.Id, passkey));
         return Task.FromResult(true);
     }

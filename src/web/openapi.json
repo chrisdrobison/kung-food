@@ -245,6 +245,93 @@
         }
       }
     },
+    "/api/households": {
+      "get": {
+        "tags": [
+          "Households"
+        ],
+        "summary": "Lists the households the signed-in account is a member of.",
+        "operationId": "ListHouseholds",
+        "responses": {
+          "200": {
+            "description": "The households, with their members. A new account has one, which it owns.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HouseholdSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}": {
+      "get": {
+        "tags": [
+          "Households"
+        ],
+        "summary": "Reads one household the signed-in account is a member of.",
+        "operationId": "GetHousehold",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The household and its members.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ping": {
       "get": {
         "tags": [
@@ -292,6 +379,70 @@
           }
         },
         "description": "The signed-in account."
+      },
+      "HouseholdMember": {
+        "required": [
+          "accountId",
+          "displayName",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "The member\u0027s account id.",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "What the household calls them."
+          },
+          "role": {
+            "description": "Their role in this household.",
+            "$ref": "#/components/schemas/HouseholdRole"
+          }
+        },
+        "description": "A person with a login in a household."
+      },
+      "HouseholdRole": {
+        "enum": [
+          "Owner",
+          "Member"
+        ],
+        "type": "string",
+        "description": "What a member may do in a household."
+      },
+      "HouseholdSummary": {
+        "required": [
+          "id",
+          "name",
+          "role",
+          "members"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The household\u0027s id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The household\u0027s name."
+          },
+          "role": {
+            "description": "The signed-in account\u0027s role in it.",
+            "$ref": "#/components/schemas/HouseholdRole"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseholdMember"
+            },
+            "description": "Everyone in it, owners first."
+          }
+        },
+        "description": "A household the signed-in account belongs to."
       },
       "JsonElement": {
         "type": "object",
@@ -377,6 +528,9 @@
   "tags": [
     {
       "name": "Auth"
+    },
+    {
+      "name": "Households"
     },
     {
       "name": "Ping"

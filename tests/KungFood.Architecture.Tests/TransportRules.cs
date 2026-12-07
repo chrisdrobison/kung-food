@@ -61,6 +61,51 @@ public partial class TransportRules
     }
 
     [Test]
+    public async Task Every_action_in_a_household_route_carries_the_HouseholdMember_policy()
+    {
+        var offenders = Actions().Where(a => TakesHouseholdId(a.Signature) && !CarriesPolicy(a.Attributes, a.File))
+            .Select(a => $"{Relative(a.File)}: {a.Signature}");
+
+        await Assert.That(offenders).IsEmpty().Because(
+            "an action with a householdId parameter needs [Authorize(Policy = HouseholdMemberPolicy.Name)], on the action or its controller.");
+    }
+
+    [Test]
+    public async Task Every_action_names_a_policy_or_allows_anonymous()
+    {
+        var offenders = Actions().Where(a => !DeclaresAccess(a.Attributes, a.File))
+            .Select(a => $"{Relative(a.File)}: {a.Signature}");
+
+        await Assert.That(offenders).IsEmpty().Because(
+            "an action needs [Authorize(Policy = ...)] or [AllowAnonymous], on the action or its controller.");
+    }
+
+    [Test]
+    public async Task No_controller_resolves_the_caller_itself()
+    {
+        var offenders = ControllerSources().Where(f => ResolvesCaller(File.ReadAllText(f))).Select(Relative);
+
+        await Assert.That(offenders).IsEmpty().Because(
+            "only the HouseholdMember policy handler sends ResolveCaller; a controller reads HttpContext.Caller().");
+    }
+
+    [Test]
+    public async Task The_policy_rules_flag_a_sample_offender()
+    {
+        await Assert.That(TakesHouseholdId("public async Task<ActionResult> Get(Guid householdId, CancellationToken token)")).IsTrue();
+        await Assert.That(TakesHouseholdId("public async Task<ActionResult> List(CancellationToken token)")).IsFalse();
+        await Assert.That(CarriesPolicy("[HttpGet(\"{householdId:guid}\")]", "sealed class X : ControllerBase")).IsFalse();
+        await Assert.That(CarriesPolicy("[HttpGet]\n[Authorize(Policy = HouseholdMemberPolicy.Name)]", "sealed class X : ControllerBase")).IsTrue();
+        await Assert.That(CarriesPolicy("[HttpGet]", "[Authorize(Policy = HouseholdMemberPolicy.Name)]\nsealed class X : ControllerBase")).IsTrue();
+        await Assert.That(DeclaresAccess("[HttpGet]", "sealed class X : ControllerBase")).IsFalse();
+        await Assert.That(DeclaresAccess("[HttpGet]\n[Authorize]", "sealed class X : ControllerBase")).IsFalse();
+        await Assert.That(DeclaresAccess("[HttpGet]\n[AllowAnonymous]", "sealed class X : ControllerBase")).IsTrue();
+        await Assert.That(DeclaresAccess("[HttpGet]", "[Authorize(Policy = SignedInPolicy.Name)]\nsealed class X : ControllerBase")).IsTrue();
+        await Assert.That(ResolvesCaller("await bus.InvokeAsync<Result<Caller>>(new ResolveCaller(a, h), ct);")).IsTrue();
+        await Assert.That(ResolvesCaller("new GetHousehold(caller)")).IsFalse();
+    }
+
+    [Test]
     public async Task The_web_project_never_names_the_database()
     {
         var offenders = WebSources().Where(f => DatabaseUsing().IsMatch(File.ReadAllText(f))).Select(Relative);
@@ -77,6 +122,23 @@ public partial class TransportRules
         await Assert.That(DatabaseUsing().IsMatch("using Npgsql;")).IsTrue();
         await Assert.That(DatabaseUsing().IsMatch("using Microsoft.EntityFrameworkCore.Design;")).IsTrue();
         await Assert.That(ActionAttribute().IsMatch("[HttpGet(Name = \"X\")]")).IsTrue();
+    }
+
+    private static bool TakesHouseholdId(string signature) => Regex.IsMatch(signature, @"\bhouseholdId\b");
+
+    private static bool ResolvesCaller(string text) => Regex.IsMatch(text, @"\bResolveCaller\b");
+
+    private static bool CarriesPolicy(string actionAttributes, string fileOrClassText) =>
+        (actionAttributes + ClassAttributes(fileOrClassText)).Contains("HouseholdMemberPolicy.Name");
+
+    private static bool DeclaresAccess(string actionAttributes, string fileOrClassText) =>
+        Regex.IsMatch(actionAttributes + ClassAttributes(fileOrClassText), @"\[Authorize\(Policy = |\[AllowAnonymous\]");
+
+    // Text before the class keyword is the controller's attributes.
+    private static string ClassAttributes(string fileOrClassText)
+    {
+        var text = File.Exists(fileOrClassText) ? File.ReadAllText(fileOrClassText) : fileOrClassText;
+        return text[..Math.Max(0, text.IndexOf("sealed class", StringComparison.Ordinal))];
     }
 
     private static IReadOnlyList<string> WebSources() =>

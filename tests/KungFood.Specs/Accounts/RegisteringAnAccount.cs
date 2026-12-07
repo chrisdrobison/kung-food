@@ -1,8 +1,7 @@
 using FluentResults;
 using KungFood.Application.Accounts;
 using KungFood.Domain.Accounts;
-using KungFood.Repositories;
-using Microsoft.Extensions.DependencyInjection;
+using KungFood.Specs.Households;
 
 namespace KungFood.Specs.Accounts;
 
@@ -125,10 +124,5 @@ public class RegisteringAnAccount
     private static RegisterAccount Register(Guid id, string email, string displayName) =>
         new(id, email, displayName, SamplePasskey.With([1, 2, 3]));
 
-    private static Task<SpecSystem> StartAsync() =>
-        SpecSystem.StartAsync(services =>
-        {
-            services.AddSingleton<InMemoryAccountRepository>();
-            services.AddSingleton<IAccountRepository>(sp => sp.GetRequiredService<InMemoryAccountRepository>());
-        });
+    private static Task<SpecSystem> StartAsync() => AccountsAndHouseholds.StartAsync();
 }
