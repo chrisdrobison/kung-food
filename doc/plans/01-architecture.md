@@ -12,7 +12,7 @@ Status: draft for review, 2026-12-06. Versions are from [research/04-tech-stack.
 | ORM | EF Core 11 + Npgsql 11, raw SQL for search | Dapper for read models | EF 11 vector and hybrid search helpers are SQL Server only, so search queries are hand-written SQL. |
 | Search | `tsvector` + `pg_trgm` + `unaccent` + `pgvector` (HNSW), fused with reciprocal rank fusion | ParadeDB `pg_search` | The chosen extensions exist on Neon, Azure and RDS. `pg_search` does not, and would tie us to self-managed Postgres. |
 | Mediator and background jobs | Wolverine (MIT): in-process command and query bus, plus durable Postgres inbox and outbox for jobs | martinothamar/Mediator + a jobs table with `FOR UPDATE SKIP LOCKED` | One tool for dispatch, reliable background work, retries and scheduling. See [ADR 0001](../decisions/0001-wolverine-for-messaging.md). |
-| Blob storage | Port in `Repositories` with an S3-compatible data source (local MinIO in dev) | Azure Blob adapter | Portable. |
+| Blob storage | `IBlobStore` in `Repositories` with an S3-compatible data source (`KungFood.DataSources.S3`, floci emulator in dev) | Azure Blob adapter | Portable. MinIO was the first choice, but its community images are no longer published. See [ADR 0008](../decisions/0008-s3-emulator-and-blob-keys.md). |
 | Images | Meziantou.Framework.Imaging (MIT, fully managed) behind an `IImageProcessor` port | NetVips | No native dependencies, decodes iPhone HEIC, encodes AVIF and WebP, targets .NET 11. Very new, so it sits behind a port. See [ADR 0002](../decisions/0002-managed-image-processing.md). |
 | AI | `Microsoft.Extensions.AI` (`IChatClient`), official `Anthropic` SDK as default provider | OpenAI SDK | One abstraction, provider swap per household. |
 | MCP | `ModelContextProtocol.AspNetCore` 2.x, stateless streamable HTTP | n/a | Official SDK. It is a resource server only. |
@@ -24,7 +24,7 @@ Status: draft for review, 2026-12-06. Versions are from [research/04-tech-stack.
 
 Ground rule: Aspire orchestrates the whole system locally and for tests.
 
-1. `KungFood.AppHost` is the single definition of the system: the web host, Postgres with its extensions, the blob store (MinIO), the Playwright fetch worker, and stand-ins for external services (a fake model provider, a fake Google Drive, a mail catcher).
+1. `KungFood.AppHost` is the single definition of the system: the web host, Postgres with its extensions, the blob store (the floci S3 emulator), the Playwright fetch worker, and stand-ins for external services (a fake model provider, a fake Google Drive, a mail catcher).
 2. `aspire run` is the only way to start the app locally. No README list of containers to start by hand, no docker compose file kept beside it.
 3. Every resource the app talks to is declared in the AppHost and reached through Aspire service discovery and connection strings, never a hard-coded localhost port.
 4. Integration and acceptance tests start the same AppHost through `Aspire.Hosting.Testing`, so tests run against the topology developers run. We do not maintain a second, test-only wiring with raw Testcontainers.
@@ -98,7 +98,8 @@ src/
     InteractorServices.cs     AddKungFoodInteractors: handler discovery and code generation
   DataSources/
     KungFood.DataSources.Postgres/   EF Core context, migrations, repositories, Wolverine's Postgres message store
-    KungFood.DataSources.<Type>/     Later: a blob store, model providers, page fetchers, Drive, CalDAV, one library each
+    KungFood.DataSources.S3/         The blob store adapter over any S3-compatible service
+    KungFood.DataSources.<Type>/     Later: model providers, page fetchers, Drive, CalDAV, one library each
   KungFood.Migrator/          Console app that applies pending EF Core migrations, creates Wolverine's tables and exits
   KungFood.Contracts/         Request and response DTOs; source of the OpenAPI document
   KungFood.Web/               Host and composition root: HTTP API, MCP endpoint, OAuth server, public share pages
@@ -109,6 +110,7 @@ src/
 tests/
   KungFood.Kitchen.Tests/     Golden tables and property tests
   KungFood.Specs/             Behaviour specs through the bus with fake ports
+  KungFood.Testing/           Fakes and port contracts shared by Specs and Integration.Tests
   KungFood.Integration.Tests/ Adapters against real Postgres and blob store, started by the AppHost
   KungFood.Acceptance/        Gherkin + Playwright against the AppHost-started app
   KungFood.Architecture.Tests/
@@ -124,13 +126,15 @@ Allowed project references:
 | Application | Domain, Kitchen |
 | Repositories | Domain, Kitchen |
 | Interactors | Application, Domain, Kitchen, Repositories |
-| DataSources.Postgres (and every other data source) | Domain, Kitchen, Repositories |
+| DataSources.Postgres, DataSources.S3 (and every other data source) | Domain, Kitchen, Repositories |
 | ServiceDefaults | nothing |
 | Migrator | DataSources.Postgres, ServiceDefaults |
-| Web | Application, Interactors, Contracts, ServiceDefaults, DataSources.Postgres |
+| Web | Application, Interactors, Contracts, ServiceDefaults, DataSources.Postgres, DataSources.S3 |
 | AppHost | nothing |
 
 The architecture tests read the csproj files and fail on any other reference. They also fail if `Domain`, `Kitchen`, `Application` or `Repositories` resolve, directly or transitively, any Wolverine, EF Core, Npgsql, ASP.NET Core or Aspire package; if `Repositories` resolves any package at all or declares anything but interfaces; if `Interactors` resolves EF Core, Npgsql, ASP.NET Core or Aspire; if a data source references `Application` or `Interactors` references a data source; if a handler lives outside `Interactors`, lacks `[WolverineHandler]` or is not named `<Slice>Handlers`; if a `.cs` file declares more than one top-level type; and if a project under `src/` (or `src/DataSources/`) has no rule.
+
+The blob store is `IBlobStore`: `StoreAsync`, `ReadAsync` and `RemoveAsync`, each taking `Guid householdId` and never a key. A read of another household's blob answers null and a remove answers false. `KungFood.DataSources.S3` issues the `BlobId`, composes the object key `households/{householdId}/blobs/{id}` inside the adapter, and registers itself with `AddKungFoodS3(this IHostApplicationBuilder)`, which also adds a `blob-store` check to `/health`. The AppHost runs the `floci/floci` emulator as `s3`, creates the private `blobs` bucket from `s3/create-buckets.sh`, and gives the API `AWS__ServiceURL`, the region, a dummy key pair and `BlobStore__Bucket`. Each port with an adapter has one contract in `KungFood.Testing`; the in-memory fake passes it in Specs and the real adapter passes it against the emulator in Integration.Tests.
 
 The AppHost is a plain `Microsoft.NET.Sdk` project (`Aspire.AppHost.Sdk` is obsolete in Aspire 17) with the packages `Aspire.Hosting.AppHost`, `Aspire.Hosting.Dotnet` and `Aspire.Hosting.PostgreSQL`. It has no project references. It adds the API by path: `builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")`, with an explicit `WithHttpEndpoint()` because a path-added project has no launch profile.
 

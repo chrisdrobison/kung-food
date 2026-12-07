@@ -6,6 +6,19 @@ var postgres = builder.AddPostgres("postgres")
 
 var database = postgres.AddDatabase("kungfood");
 
+const string blobBucket = "blobs";
+
+var storage = builder.AddContainer("s3", "floci/floci", "2.6.0-compat")
+    .WithHttpEndpoint(targetPort: 4566, name: "edge")
+    .WithEnvironment("BLOB_BUCKET", blobBucket)
+    // Credentials for the init script's CLI. Any non-empty pair is accepted, except a twelve-digit key.
+    .WithEnvironment("AWS_ACCESS_KEY_ID", "test")
+    .WithEnvironment("AWS_SECRET_ACCESS_KEY", "test")
+    .WithEnvironment("AWS_DEFAULT_REGION", "us-east-1")
+    .WithBindMount("s3/create-buckets.sh", "/etc/floci/init/ready.d/create-buckets.sh", isReadOnly: true)
+    // Healthy once the bucket exists, not when the emulator first answers.
+    .WithHttpHealthCheck($"/{blobBucket}", endpointName: "edge");
+
 var migrator = builder.AddDotnetProject("migrator", "../KungFood.Migrator/KungFood.Migrator.csproj")
     .WithReference(database)
     .WaitFor(database);
@@ -16,6 +29,13 @@ var api = builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")
     .WithReference(database)
     .WaitFor(database)
     .WaitForCompletion(migrator)
+    .WaitFor(storage)
+    .WithEnvironment("AWS__ServiceURL", storage.GetEndpoint("edge"))
+    // The signing region, which a client pointed at a ServiceURL cannot derive.
+    .WithEnvironment("AWS__AuthenticationRegion", "us-east-1")
+    .WithEnvironment("AWS_ACCESS_KEY_ID", "test")
+    .WithEnvironment("AWS_SECRET_ACCESS_KEY", "test")
+    .WithEnvironment("BlobStore__Bucket", blobBucket)
     .WithHttpHealthCheck("/health")
     .WithUrls(context => context.Urls.Add(new ResourceUrlAnnotation
     {

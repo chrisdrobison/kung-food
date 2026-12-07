@@ -1,0 +1,139 @@
+using KungFood.Domain.Blobs;
+using KungFood.Repositories;
+
+namespace KungFood.Testing;
+
+/// <summary>What every <see cref="IBlobStore"/> does. The in-memory fake and the real adapter both inherit it.</summary>
+public abstract class BlobStoreContract
+{
+    protected abstract IBlobStore CreateStore();
+
+    private static Guid NewHousehold() => Guid.NewGuid();
+
+    private static Blob Photo(byte[]? content = null) =>
+        new(content ?? [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46], "image/jpeg");
+
+    [Test]
+    public async Task A_stored_blob_reads_back_with_the_same_bytes_and_content_type()
+    {
+        var store = CreateStore();
+        var household = NewHousehold();
+        var photo = Photo();
+
+        var id = await store.StoreAsync(household, photo);
+        var read = await store.ReadAsync(household, id);
+
+        await Assert.That(read).IsNotNull();
+        await Assert.That(read!.Content).IsEquivalentTo(photo.Content);
+        await Assert.That(read.ContentType).IsEqualTo("image/jpeg");
+    }
+
+    [Test]
+    public async Task Every_byte_value_survives_a_round_trip()
+    {
+        var store = CreateStore();
+        var household = NewHousehold();
+        var everyByte = Enumerable.Range(0, 256).Select(value => (byte)value).ToArray();
+
+        var id = await store.StoreAsync(household, Photo(everyByte));
+        var read = await store.ReadAsync(household, id);
+
+        await Assert.That(read!.Content).IsEquivalentTo(everyByte);
+    }
+
+    [Test]
+    public async Task An_empty_blob_reads_back_empty()
+    {
+        var store = CreateStore();
+        var household = NewHousehold();
+
+        var id = await store.StoreAsync(household, Photo([]));
+        var read = await store.ReadAsync(household, id);
+
+        await Assert.That(read).IsNotNull();
+        await Assert.That(read!.Content).IsEmpty();
+    }
+
+    [Test]
+    public async Task Storing_the_same_bytes_twice_issues_two_ids_and_keeps_both()
+    {
+        var store = CreateStore();
+        var household = NewHousehold();
+
+        var first = await store.StoreAsync(household, Photo([1, 2, 3]));
+        var second = await store.StoreAsync(household, Photo([1, 2, 3]));
+        await store.RemoveAsync(household, first);
+
+        await Assert.That(second).IsNotEqualTo(first);
+        await Assert.That(await store.ReadAsync(household, first)).IsNull();
+        await Assert.That(await store.ReadAsync(household, second)).IsNotNull();
+    }
+
+    [Test]
+    public async Task An_id_nothing_was_stored_under_reads_as_null()
+    {
+        var store = CreateStore();
+
+        var read = await store.ReadAsync(NewHousehold(), new BlobId(Guid.NewGuid()));
+
+        await Assert.That(read).IsNull();
+    }
+
+    [Test]
+    public async Task Another_household_cannot_read_a_blob_even_with_its_id()
+    {
+        var store = CreateStore();
+        var owner = NewHousehold();
+        var id = await store.StoreAsync(owner, Photo());
+
+        var read = await store.ReadAsync(NewHousehold(), id);
+
+        await Assert.That(read).IsNull();
+    }
+
+    [Test]
+    public async Task A_removed_blob_no_longer_reads()
+    {
+        var store = CreateStore();
+        var household = NewHousehold();
+        var id = await store.StoreAsync(household, Photo());
+
+        await store.RemoveAsync(household, id);
+
+        await Assert.That(await store.ReadAsync(household, id)).IsNull();
+    }
+
+    [Test]
+    public async Task Removing_a_blob_that_is_not_there_answers_false()
+    {
+        var store = CreateStore();
+
+        var removed = await store.RemoveAsync(NewHousehold(), new BlobId(Guid.NewGuid()));
+
+        await Assert.That(removed).IsFalse();
+    }
+
+    [Test]
+    public async Task Removing_a_stored_blob_answers_true()
+    {
+        var store = CreateStore();
+        var household = NewHousehold();
+        var id = await store.StoreAsync(household, Photo());
+
+        await Assert.That(await store.RemoveAsync(household, id)).IsTrue();
+        await Assert.That(await store.RemoveAsync(household, id)).IsFalse();
+    }
+
+    [Test]
+    public async Task Another_household_cannot_remove_a_blob()
+    {
+        var store = CreateStore();
+        var owner = NewHousehold();
+        var id = await store.StoreAsync(owner, Photo());
+
+        var removed = await store.RemoveAsync(NewHousehold(), id);
+
+        await Assert.That(removed).IsFalse();
+        await Assert.That(await store.ReadAsync(owner, id)).IsNotNull();
+    }
+}

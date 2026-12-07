@@ -13,5 +13,7 @@
     <ProjectReference Include="../../src/KungFood.AppHost/KungFood.AppHost.csproj" />
     <ProjectReference Include="../../src/KungFood.Interactors/KungFood.Interactors.csproj" />
     <ProjectReference Include="../../src/DataSources/KungFood.DataSources.Postgres/KungFood.DataSources.Postgres.csproj" />
+    <ProjectReference Include="../../src/DataSources/KungFood.DataSources.S3/KungFood.DataSources.S3.csproj" />
+    <ProjectReference Include="../KungFood.Testing/KungFood.Testing.csproj" />
   </ItemGroup>
 </Project>

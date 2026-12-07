@@ -11,9 +11,10 @@ public class DependencyRules
         ["Repositories"] = ["Domain", "Kitchen"],
         ["Interactors"] = ["Application", "Domain", "Kitchen", "Repositories"],
         ["DataSources.Postgres"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.S3"] = ["Domain", "Kitchen", "Repositories"],
         ["ServiceDefaults"] = [],
         ["Migrator"] = ["DataSources.Postgres", "ServiceDefaults"],
-        ["Web"] = ["Application", "Interactors", "Contracts", "ServiceDefaults", "DataSources.Postgres"],
+        ["Web"] = ["Application", "Interactors", "Contracts", "ServiceDefaults", "DataSources.Postgres", "DataSources.S3"],
         ["AppHost"] = [],
     };
 
@@ -117,7 +118,16 @@ public class DependencyRules
         var references = SourceTree.ProjectReferences("Specs", "tests");
 
         await Assert.That(references).IsNotEmpty();
-        await Assert.That(references.Except(["Application", "Interactors", "Repositories", "Domain", "Kitchen", "Contracts"])).IsEmpty();
+        await Assert.That(references.Except(["Application", "Interactors", "Repositories", "Domain", "Kitchen", "Contracts", "Testing"])).IsEmpty();
+    }
+
+    [Test]
+    public async Task The_shared_test_library_references_only_ports_and_the_domain()
+    {
+        var references = SourceTree.ProjectReferences("Testing", "tests");
+
+        await Assert.That(references.Except(["Repositories", "Domain", "Kitchen"])).IsEmpty()
+            .Because("Fakes and contracts in KungFood.Testing run against any adapter, so they cannot name one or use a use case.");
     }
 
     [Test]
