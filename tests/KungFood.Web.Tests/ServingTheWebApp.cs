@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Wolverine;
 
 namespace KungFood.Web.Tests;
 
@@ -99,7 +100,10 @@ public class ServingTheWebApp
             builder.UseWebRoot(_webRoot);
             builder.UseSetting("ConnectionStrings:kungfood", "Host=localhost;Database=unused");
             builder.ConfigureServices(services =>
-                services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear()));
+            {
+                services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear());
+                services.DisableAllWolverineMessagePersistence();
+            });
         }
 
         protected override void Dispose(bool disposing)

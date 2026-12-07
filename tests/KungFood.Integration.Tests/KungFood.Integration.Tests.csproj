@@ -9,5 +9,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/KungFood.AppHost/KungFood.AppHost.csproj" />
+    <ProjectReference Include="../../src/KungFood.Infrastructure/KungFood.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

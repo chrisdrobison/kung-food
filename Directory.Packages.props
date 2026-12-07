@@ -1,4 +1,15 @@
 <Project>
+  <PropertyGroup>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- JasperFx.RuntimeCompiler (Wolverine) wants Roslyn 5.0.0; EF Core Design 11 wants 5.9.0. Pin the whole family to 5.9.0. -->
+    <PackageVersion Include="Microsoft.CodeAnalysis" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Scripting.Common" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.VisualBasic" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.VisualBasic.Workspaces" Version="5.9.0" />
+  </ItemGroup>
   <ItemGroup>
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
@@ -17,6 +28,10 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
+    <PackageVersion Include="WolverineFx" Version="6.67.1" />
+    <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.67.1" />
+    <PackageVersion Include="WolverineFx.Postgresql" Version="6.67.1" />
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.67.1" />
     <PackageVersion Include="TUnit" Version="1.90.6" />
   </ItemGroup>
 </Project>

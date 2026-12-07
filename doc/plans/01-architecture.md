@@ -107,7 +107,7 @@ The architecture tests read the csproj files and fail on any other reference. Th
 
 The AppHost is a plain `Microsoft.NET.Sdk` project (`Aspire.AppHost.Sdk` is obsolete in Aspire 17) with the packages `Aspire.Hosting.AppHost`, `Aspire.Hosting.Dotnet` and `Aspire.Hosting.PostgreSQL`. It has no project references. It adds the API by path: `builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")`, with an explicit `WithHttpEndpoint()` because a path-added project has no launch profile.
 
-Postgres runs the `pgvector/pgvector:pg18` image. The first EF Core migration, in `KungFood.Infrastructure`, installs `pg_trgm`, `unaccent`, `citext` and `vector` in the `kungfood` database. The AppHost runs `KungFood.Migrator` once the database is ready, and the API waits for it to finish successfully before it starts, so no schema is created by hand or at request time. Running it again on an up-to-date database applies nothing. The connection string reaches the API only through Aspire, and the Postgres health check is part of `/health`.
+Postgres runs the `pgvector/pgvector:pg18` image. The first EF Core migration, in `KungFood.Infrastructure`, installs `pg_trgm`, `unaccent`, `citext` and `vector` in the `kungfood` database. The AppHost runs `KungFood.Migrator` once the database is ready, and the API waits for it to finish successfully before it starts, so no schema is created by hand or at request time. Running it again on an up-to-date database applies nothing. The same step creates Wolverine's message storage tables in the `wolverine` schema. The API registers Wolverine through `AddMessaging` in `KungFood.Infrastructure`, never creates those tables, and fails to start if they are missing. The connection string reaches the API only through Aspire, and the Postgres health check is part of `/health`.
 
 Only `KungFood.Architecture.Tests` and `KungFood.Integration.Tests` exist so far. Each other test project is created by the slice that adds its first test, because an empty test project fails `dotnet test`.
 
@@ -189,7 +189,7 @@ The goal is that an agent can find what it needs without loading everything.
 
 ## Open questions
 
-0. Wolverine on .NET 11 is unconfirmed: its NuGet page listed net9 and net10 only on 2026-12-06, with 7.0 at release candidate. Phase 0 checks it with EF Core 11 transactional middleware under the AppHost, driven from a TUnit test. If it fails, use the runner-up.
+0. Wolverine on .NET 11: checked on 2026-12-07 and it works. 6.67.1 (net10.0 assets) runs on net11.0 with EF Core 11, transactional middleware and the durable Postgres outbox. Remaining work: pre-generated handler code to avoid the Roslyn cost on the first command, and a move to 7.0 once it is stable. See [ADR 0001](../decisions/0001-wolverine-for-messaging.md).
 0. `Aspire.Hosting.Testing` with TUnit, and AppHost start-up time per test session, need a check in Phase 0. Aspire ships breaking majors often; pin the version and upgrade deliberately.
 2. Meziantou.Framework.Imaging is young (first seen at 1.2.x, late 2026). Phase 0 checks it on real iPhone HEIC photos, AVIF encode time and resource limits on hostile input. NetVips is the fallback.
 3. OpenIddict has no built-in Client ID Metadata Document support; we would write it. This is security-critical code against a moving spec. See [05](05-ai-mcp-and-planning.md).
