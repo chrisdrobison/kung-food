@@ -1,6 +1,6 @@
 # KungFood.Testing
 
-A library of in-memory fakes and port contracts, shared by Specs and Integration tests. It has no tests of its own to run.
+A library of in-memory fakes and port contracts, shared by Specs, Imaging and Integration tests. It has no tests of its own to run.
 
 ## References
 
@@ -8,12 +8,12 @@ A library of in-memory fakes and port contracts, shared by Specs and Integration
 
 ## Rules
 
-1. A contract is an abstract class holding the tests every implementation of a port must pass (`BlobStoreContract`). The fake passes it in Specs and the real adapter passes it in Integration.
+1. A contract is an abstract class holding the tests every implementation of a port must pass (`BlobStoreContract`). The fake passes it in Specs and the real adapter passes it in Integration. `ImageProcessorContract` has no fake: its adapter needs no infrastructure, so it runs in `KungFood.Imaging.Tests`. It cannot name a decoder, so the subclass supplies one (`Decode`) and the contract compares pictures through `Raster`.
 2. A fake is a small working implementation of one port, in memory (`InMemoryBlobStore`). Do not assert how it was called.
 
 ## Where things go
 
-One contract and one fake per port with an adapter, in the project root.
+One contract and one fake per port with an adapter, in the project root. `ImageFixtures` reads the photos in `tests/fixtures/images`; `HostileImages` builds bomb-like inputs at run time.
 
 ## Run
 
@@ -21,5 +21,6 @@ Through the projects that use it:
 
 ```
 dotnet test --project tests/KungFood.Specs
+dotnet test --project tests/KungFood.Imaging.Tests
 dotnet test --project tests/KungFood.Integration.Tests
 ```

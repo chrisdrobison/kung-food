@@ -96,6 +96,8 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Blob | A file kept for a household (a photo, an upload, an original), with its content type. A blob store issues its `BlobId`; the id means something only inside one household, and another household's blob reads as absent. |
 | Adapter | A class that implements a port, `internal sealed`, inside a data source. |
 | Data source | A library under `src/DataSources` that holds the adapters for one kind of outside system (Postgres, a blob store, a model provider). One library per type. |
+| Image processor | The port `IImageProcessor`: reads an image's facts and writes upright, resized AVIF or WebP copies. It refuses a file as a result (`ImageRefusal`: not an image, unsupported, too large, damaged), never as an exception. Its adapter is `KungFood.DataSources.Imaging`. |
+| Variant | An upright copy of a photo, resized so its longest side is at most a given edge and never enlarged, in AVIF or WebP, in sRGB with no metadata. The original is always kept so variants can be regenerated. Requested with `ImageVariantRequest`. |
 | Contract test | One test class in `KungFood.Testing` that states what every implementation of a port does. The in-memory fake and the real adapter each inherit it. |
 | Interactor | A Wolverine handler. A slice has one `<Slice>Handlers` class in `KungFood.Interactors` with one `Handle` overload per command or query. |
 | Slice | One area of use cases: its commands and queries in `KungFood.Application/<Slice>/`, its handlers in `KungFood.Interactors/<Slice>/<Slice>Handlers.cs`. |

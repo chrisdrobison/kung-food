@@ -10,7 +10,7 @@ The rules of the layout, as tests. They read the `.csproj` files, the restored p
 
 | File | Rule |
 |---|---|
-| `DependencyRules` | The allowed project references of each project (the diagram in [doc/architecture/projects.md](../../doc/architecture/projects.md) is drawn from this table), package purity, no data source reachable from Interactors |
+| `DependencyRules` | The allowed project references of each project (the diagram in [doc/architecture/projects.md](../../doc/architecture/projects.md) is drawn from this table), package purity, the image library reached only through its port, no data source reachable from Interactors |
 | `AcceptanceRules` | The acceptance tests reference only the AppHost and never name the database or the core |
 | `HandlerRules` | One `[WolverineHandler]` class per slice, named `<Slice>Handlers`, only in Interactors |
 | `RepositoryRules` | Repositories declares only interfaces, Application none |

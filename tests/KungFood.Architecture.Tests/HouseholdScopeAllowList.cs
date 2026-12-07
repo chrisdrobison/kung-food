@@ -40,6 +40,11 @@ public static class HouseholdScopeAllowList
     [
         new(typeof(IAccountRepository), null, "Accounts belong to people, not to households."),
         new(
+            typeof(IImageProcessor),
+            null,
+            "Works on the bytes it is handed and keeps nothing, so it has no household data to scope."
+        ),
+        new(
             typeof(IHouseholdRepository),
             nameof(IHouseholdRepository.ForAccountAsync),
             "Finds the households of one account, so it cannot be given one."

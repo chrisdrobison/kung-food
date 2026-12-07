@@ -7,15 +7,16 @@ Test behaviour, not code ([hard rule 2](../CLAUDE.md#hard-rules)). The tiers, fa
 | Architecture | [`KungFood.Architecture.Tests`](KungFood.Architecture.Tests/README.md) | no | The dependency and layout rules hold |
 | Kitchen | [`KungFood.Kitchen.Tests`](KungFood.Kitchen.Tests/README.md) | no | Quantity maths, golden tables, properties |
 | Specs | [`KungFood.Specs`](KungFood.Specs/README.md) | no | Use cases through the bus, with in-memory fakes |
+| Imaging | [`KungFood.Imaging.Tests`](KungFood.Imaging.Tests/README.md) | no | The image processor on real photos and hostile files: upright variants, colour, limits |
 | Web host | [`KungFood.Web.Tests`](KungFood.Web.Tests/README.md) | no | The API host in process: routes, protection, OpenAPI |
 | Integration | [`KungFood.Integration.Tests`](KungFood.Integration.Tests/README.md) | yes | Adapters and flows against the AppHost's real Postgres and blob store |
 | Acceptance | [`KungFood.Acceptance`](KungFood.Acceptance/README.md) | yes, and Chromium | A person's journey in a real browser against the whole system the AppHost starts |
 
-[`KungFood.Testing`](KungFood.Testing/README.md) is a library, not a tier: fakes and port contracts shared by Specs and Integration. `KungFood.StandIns` is the other library: stand-ins for outside services (today an OpenID Connect provider playing Google), shared by Integration and Acceptance. It references nothing of ours.
+[`KungFood.Testing`](KungFood.Testing/README.md) is a library, not a tier: fakes and port contracts shared by Specs, Imaging and Integration. `KungFood.StandIns` is the other library: stand-ins for outside services (today an OpenID Connect provider playing Google), shared by Integration and Acceptance. It references nothing of ours. [`KungFood.Imaging.Measurement`](KungFood.Imaging.Measurement/README.md) is a console harness for time and memory, not a test project. Photos for the image tests are in [`fixtures/images`](fixtures/images/SOURCES.md).
 
 The web app has its own tier: Vitest for stores, the Kitchen port, pages and `ui/` components, run with `npm run test` in `src/web` ([web README](../src/web/README.md)). It writes a JUnit report that CI uploads. The commands for every tier are in [CLAUDE.md](../CLAUDE.md#commands).
 
 ## Rules
 
-1. A project under `tests/` may reference only what the architecture tests allow: Specs reference no data source, EF Core, Npgsql or Aspire, and Testing references only ports and the domain (`DependencyRules`). Acceptance references only the AppHost and the stand-ins, which reference nothing of ours, and never touches the database (`AcceptanceRules`).
+1. A project under `tests/` may reference only what the architecture tests allow: Specs reference no data source, EF Core, Npgsql or Aspire, and Testing references only ports and the domain (`DependencyRules`). A port whose adapter needs no infrastructure has its contract run in its own project, as Imaging does, so no Docker is needed. Acceptance references only the AppHost and the stand-ins, which reference nothing of ours, and never touches the database (`AcceptanceRules`).
 2. An empty test project fails `dotnet test`, so a project is added by the slice that adds its first test.

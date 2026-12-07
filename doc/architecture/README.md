@@ -31,6 +31,7 @@ flowchart LR
     subgraph Driven["Ways out (data sources, src/DataSources)"]
         PG[("PostgreSQL<br/>FTS, trigram, pgvector")]
         BLOB[("Blob store<br/>S3 compatible (DataSources.S3)")]
+        IMG["Image codecs<br/>HEIC, AVIF, WebP (DataSources.Imaging)"]
         LLM["Model providers<br/>Anthropic, OpenAI, local"]
         FETCH["Page fetchers<br/>HTTP, Playwright"]
         EXT["Google Drive, CalDAV,<br/>webhooks, barcode lookups"]
@@ -43,6 +44,7 @@ flowchart LR
     MED --> INT
     PORTS --> PG
     PORTS --> BLOB
+    PORTS --> IMG
     PORTS --> LLM
     PORTS --> FETCH
     PORTS --> EXT
@@ -68,6 +70,8 @@ The web app has one hard-coded sample recipe (`src/web/src/features/recipe/`), l
 7. Every query and command is scoped to a household: a message carries a `Caller` (account and household) that only `ResolveCaller` can make for a member (over HTTP the `HouseholdMember` policy sends it, not the controller), and a port method takes `householdId`. A message or port method that works outside a household is listed with a reason in `tests/KungFood.Architecture.Tests/HouseholdScopeAllowList.cs`. `HouseholdScopeRules` fails on one that is neither scoped nor listed, and on a stale entry ([ADR 0007](../decisions/0007-household-scoping.md)).
 9. Postgres row-level security is the second line ([ADR 0013](../decisions/0013-row-level-security.md)). The application connects as `kungfood_app`, which owns nothing and cannot bypass RLS; the migrator connects as the server's role and owns the tables. `Households`, `HouseholdMembers` and `Eaters` have forced policies on the transaction-local setting `kungfood.household_id`, which the Postgres data source sets from the `householdId` each repository method receives. Registration, `ResolveCaller`, listing an account's households and accepting an invitation use narrow, documented paths. The AppHost declares both connection strings and the role's password. `RowLevelSecurityGuard` in the integration tests fails when a household table has no forced policy.
 8. Files go through `IBlobStore` (`KungFood.DataSources.S3`, [ADR 0008](../decisions/0008-s3-emulator-and-blob-keys.md)): every call takes `Guid householdId`, the adapter issues the `BlobId` and composes the object key, and another household's blob reads as absent. Contract tests in `KungFood.Testing` run against the in-memory fake (Specs) and the adapter on the floci emulator (Integration.Tests).
+
+10. Photos are read and resized through `IImageProcessor` (`KungFood.DataSources.Imaging`, [ADR 0002](../decisions/0002-managed-image-processing.md)). It works on bytes, so it is exempt from the household rule; it refuses a file by result, never by exception; and it reads the header and checks the input, pixel and edge limits before any pixel is allocated. Nothing calls it in production yet. Its contract and the real-photo fixtures run in `KungFood.Imaging.Tests`, which needs no Docker.
 
 The journeys a person walks are checked end to end by `tests/KungFood.Acceptance`: the AppHost starts the system, and Playwright drives Chromium against the web endpoint the AppHost exposes, with a virtual passkey. It references only the AppHost and never reads the database.
 

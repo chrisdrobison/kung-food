@@ -12,6 +12,7 @@ public class DependencyRules
         ["Interactors"] = ["Application", "Domain", "Kitchen", "Repositories"],
         ["DataSources.Postgres"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.S3"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.Imaging"] = ["Domain", "Kitchen", "Repositories"],
         ["ServiceDefaults"] = [],
         ["Migrator"] = ["DataSources.Postgres", "ServiceDefaults"],
         ["Web"] =
@@ -126,6 +127,26 @@ public class DependencyRules
             .Where(p => Matches(p, OutwardPackages));
 
         await Assert.That(forbidden).IsEmpty();
+    }
+
+    [Test]
+    [Arguments("Domain")]
+    [Arguments("Kitchen")]
+    [Arguments("Application")]
+    [Arguments("Repositories")]
+    [Arguments("Interactors")]
+    public async Task The_image_library_is_reached_only_through_the_port(string project)
+    {
+        var forbidden = SourceTree
+            .ResolvedPackages(project)
+            .Where(p => Matches(p, ["Meziantou.Framework"]));
+
+        await Assert
+            .That(forbidden)
+            .IsEmpty()
+            .Because(
+                "Only KungFood.DataSources.Imaging may reference the image library. Everything else uses IImageProcessor."
+            );
     }
 
     [Test]
