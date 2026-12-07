@@ -11,6 +11,8 @@ export default defineConfig({
     vue(),
     ui({
       dts: false,
+      colorMode: false,
+      ui: { colors: { primary: 'forest', secondary: 'saffron', neutral: 'sage' } },
       components: { include: [nuxtUiRuntime] },
       autoImport: { include: [nuxtUiRuntime] },
     }),

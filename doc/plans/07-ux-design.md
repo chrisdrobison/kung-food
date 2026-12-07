@@ -47,6 +47,17 @@ Mise's layout and type with Market's colours, and Night Kitchen for cook mode an
 
 The owner chose Market's palette because it is easier on the eyes than Mise's white and red. The canvas artboards for direction A now show this combination; B's own boards are kept for reference.
 
+### Light theme as built
+
+The light tokens live in `src/web/src/theme.css`, the single source. Role names (ground, surface, sunken, line, ink, muted, primary, highlight) are custom properties, so the dark theme gives the same names new values.
+
+- Nuxt UI's solid primary button uses its `primary` colour at shade 500 in light mode (400 in dark mode). We point `--ui-primary` straight at the primary role, which is forest 800, `#173F30`. Highlight is saffron 400, `#F2B632`, wired to `secondary`. Text on saffron is ink, never white (white on saffron is 1.8:1).
+- Forest scale, 50 to 950: `#F0F8F4 #DFF0E8 #C5E1D4 #A3CCB9 #7DB09A #5B947C #417560 #2B5947 #173F30 #0B291E #041810`.
+- Saffron scale: `#FFF9F0 #FEF2DC #FFE4B5 #FED486 #F2B632 #E0A61E #BB8800 #926A04 #6F4F00 #533B02 #342301`.
+- Neutral (`sage`) scale: ground at 50, sunken at 100, line at 200, muted ink at 600, ink at 900.
+- Base radius is 6 px (`--ui-radius: 0.375rem`); Nuxt UI derives its other radii from it. Spacing is Tailwind's default.
+- Fonts are self-hosted variable fonts, Latin subset only: Inter and Space Grotesk, both OFL 1.1.
+
 Still to settle: whether the dark theme keeps Manrope or uses the light theme's type so the two feel like one product. Market's large title band remains a candidate for cookbook covers and public share pages.
 
 ## Screens still to design
