@@ -67,7 +67,7 @@ public static class UsVolumeDisplay
         }
         if (teaspoons < Tablespoon)
         {
-            var eighths = Floor(teaspoons * 8 + new Rational(1, 2));
+            var eighths = RationalRounding.Floor(teaspoons * 8 + new Rational(1, 2));
             return Measure([new Candidate(new Rational(eighths, 8), Unit.Teaspoon)], teaspoons);
         }
         return Measure(Nearest([.. Singles(teaspoons), .. Compounds(teaspoons)], teaspoons, tolerance: null)!, teaspoons);
@@ -115,7 +115,7 @@ public static class UsVolumeDisplay
         foreach (var denominator in CupDenominators)
         {
             var steps = teaspoons / Cup * denominator;
-            var floor = Floor(steps);
+            var floor = RationalRounding.Floor(steps);
             foreach (var step in (BigInteger[])[floor, floor + 1])
             {
                 var cups = new Rational(step, denominator);
@@ -152,12 +152,6 @@ public static class UsVolumeDisplay
             var d when d == 8 => 4,
             _ => 5,
         });
-
-    private static BigInteger Floor(Rational value)
-    {
-        var quotient = BigInteger.DivRem(value.Numerator, value.Denominator, out var remainder);
-        return remainder.Sign < 0 ? quotient - 1 : quotient;
-    }
 
     private static Rational Teaspoons(IEnumerable<Candidate> terms) =>
         terms.Aggregate(Rational.Zero, (total, t) => total + t.Amount * (t.Unit.ToBase / Unit.Teaspoon.ToBase));

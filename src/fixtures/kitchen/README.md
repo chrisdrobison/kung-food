@@ -2,7 +2,7 @@
 
 Shared tables that the C# Kitchen engine and the TypeScript port must both pass. These files are the authority: change a row here first, then the code. Each row needs a reason.
 
-Today the files cover US customary volume display (issue 53). Each `us-volume-*.json` file holds `{ "rows": [ ... ] }`. A test runner reads every `*.json` file in this folder and runs every row.
+The files cover display rounding: US customary volume (`us-volume-*.json`, issue 53), then metric volume, metric mass, US weight, converting between views and counts (issue 54). Each file holds `{ "rows": [ ... ] }`. A test runner reads every `*.json` file in this folder and runs every row.
 
 ## Row
 
@@ -28,18 +28,24 @@ Today the files cover US customary volume display (issue 53). Each `us-volume-*.
 }
 ```
 
-The test is: build the quantity from `input`, multiply it by `scale`, display it with `tolerance`, and compare with `expect`.
+The test is: build the quantity from `input`, multiply it by `scale`, display it in `view` with `tolerance`, and compare with `expect`. Two optional row fields: `view` is `us` (the default, so old rows are unchanged) or `metric`; `names` is `{ "singular": "clove", "plural": "cloves" }` and is used only to render text for counts.
 
 - **Fractions** are `{ "n": "...", "d": "..." }`, numerator and denominator as strings so large values survive JavaScript. Readers should also accept JSON integers. Fractions are not reduced in the files; compare by value.
 - **`input.kind`** is `exact`, `approximate`, `range` or `toTaste`. A `range` also has `to`, the high end, in the same unit. `toTaste` has no `amount` or `unit`.
-- **`input.unit`** is a unit code: `tsp`, `tbsp`, `floz`, `cup`, `pt`, `qt`, `gal`. Each is an exact multiple of a teaspoon (1, 3, 6, 48, 96, 192, 768).
-- **`tolerance`** is the largest allowed relative error, `|measure - amount| / amount`, as a fraction. Default is 1/20 (5%); leavening and spices use 3/100 (3%). A measure exactly on the edge is accepted.
+- **`input.unit`** is a unit code: `tsp`, `tbsp`, `floz`, `cup`, `pt`, `qt`, `gal`, `cup-us-legal`, `ml`, `l`, `cup-metric`, `g`, `kg`, `oz`, `lb`. Leave it out for a count (an amount with no unit). US volume units are exact multiples of a teaspoon (1, 3, 6, 48, 96, 192, 768).
+- **`view`** is the unit system the quantity is shown in. A quantity is converted within its dimension, then rounded for that system. Volume is never converted to weight.
+- **`tolerance`** is the largest allowed relative error, `|measure - amount| / amount`, as a fraction. Default is 1/20 (5%); leavening and spices use 3/100 (3%). A measure exactly on the edge is accepted. It applies to US volumes only; metric, weight and count rows ignore it but still carry it.
 - **`expect.low`** is the displayed amount (the low end for a range). `expect.high` is present only for a range. Neither is present for `toTaste`.
-- **`form`** is `measure` (one or two terms) or `pinch` (no terms, used below 1/8 tsp).
-- **`terms`** are at most two, largest first, each an exact amount and a unit code. `exact` is true when the terms add up to the scaled amount with no rounding.
-- **`text`** is the display text. Rules: unicode fraction glyphs joined to the whole number (`1½`), `cup` for one or less and `cups` above one, terms joined with ` + `, `a pinch`, `to taste`, a prefix `about ` for approximate, and `low to high` for a range (the unit is named once when both ends are one term in the same unit, as in `1 to 2 tsp`). No kitchen text ever contains a decimal point.
+- **`form`** is `measure` (one or two terms) or `pinch` (no terms, used below 1/8 tsp, 1/8 oz, half a millilitre and half a gram).
+- **`terms`** are at most two, largest first, each an exact amount and a unit code (no unit for a count). `exact` is true when the terms add up to the scaled amount with no rounding. Metric terms use `ml` or `l`, `g` or `kg`: the amount of a `l` or `kg` term is in litres or kilograms.
+- **`text`** is the display text. Rules: unicode fraction glyphs joined to the whole number (`1½`), `cup` for one or less and `cups` above one, terms joined with ` + `, `a pinch`, `to taste`, a prefix `about ` for approximate, and `low to high` for a range (the unit is named once when both ends are one term in the same unit, as in `1 to 2 tsp`). Units print as `mL`, `L`, `g`, `kg`, `oz`, `lb`. US volumes, weights and counts never contain a decimal point. Litres and kilograms print up to three decimals with trailing zeros dropped (`1.5 L`, `1.025 kg`).
+- **Count text** is the amount, then the noun from `names` when given: singular when the amount is above 0 and up to 1 (`1 clove`, `½ clove`), plural otherwise (`0 cloves`, `1½ cloves`). A range takes its noun from the high end. Without `names`, only the amount prints. Counts never put the noun in the structured result.
 
 ## Decisions recorded here
 
 - Tolerances are 1/20 (default) and 3/100 (strict). See the `snap-tolerance-*` rows.
 - A quarter teaspoon scaled by 0.4 is `a pinch`, not 1/8 tsp. See `plan-quarter-tsp-times-0.4`.
+- Metric steps follow the plan: mL 1 to 30, 5 to 100, 10 to 250, 25 above; g 1 to 10, 5 to 100, 10 to 500, 25 above. The band comes from the exact amount, the value rounds to the nearest step with halves up, and a rounded value of 1000 or more switches to L or kg (so 1000 mL shows as `1 L`). See the `*-band-edge` rows.
+- Litres and kilograms keep the same 25 step, so they can print `1.025 L`.
+- US weight: ¼ oz steps under 1 oz, ½ oz steps from 1 oz to 1 lb, whole ounces from 1 lb. Amounts on a quarter pound, and exact thirds of a pound, show in pounds (`¾ lb`, `⅓ lb`, `1⅓ lb`) whatever unit they were written in. Otherwise under a pound shows ounces and above shows `1 lb + 5 oz`. Under 1/8 oz is a pinch.
+- Counts round to the nearest half, halves up, never to zero for a nonzero amount, and are marked not exact. See the `count-*` rows.

@@ -4,7 +4,7 @@ namespace KungFood.Kitchen;
 
 internal static class DisplayText
 {
-    public static string Render(DisplayedQuantity displayed)
+    public static string Render(DisplayedQuantity displayed, CountNames? names)
     {
         if (displayed.Kind == QuantityKind.ToTaste || displayed.Low is null)
         {
@@ -13,8 +13,15 @@ internal static class DisplayText
         var text = displayed.High is null
             ? Render(displayed.Low)
             : $"{RenderLowEnd(displayed.Low, displayed.High)} to {Render(displayed.High)}";
+        if (names is not null && IsCount(displayed.Low))
+        {
+            var last = (displayed.High ?? displayed.Low).Terms[0].Amount;
+            text = $"{text} {(last.Sign > 0 && last <= Rational.One ? names.Singular : names.Plural)}";
+        }
         return displayed.Kind == QuantityKind.Approximate ? $"about {text}" : text;
     }
+
+    private static bool IsCount(DisplayAmount amount) => amount.Terms is [{ Unit: null }];
 
     private static string Render(DisplayAmount amount) =>
         amount.Form == DisplayForm.Pinch ? "a pinch" : string.Join(" + ", amount.Terms.Select(Render));
@@ -23,13 +30,35 @@ internal static class DisplayText
         low is { Form: DisplayForm.Measure, Terms: [var only] }
         && high is { Form: DisplayForm.Measure, Terms: [var other] }
         && only.Unit == other.Unit
-            ? Fraction(only.Amount)
+            ? Amount(only)
             : Render(low);
 
-    private static string Render(DisplayTerm term) => $"{Fraction(term.Amount)} {UnitName(term)}";
+    private static string Render(DisplayTerm term) =>
+        term.Unit is null ? Amount(term) : $"{Amount(term)} {UnitName(term)}";
 
     private static string UnitName(DisplayTerm term) =>
-        term.Unit == Unit.Cup && term.Amount > Rational.One ? "cups" : term.Unit.Code;
+        term.Unit switch
+        {
+            { Code: "cup" } when term.Amount > Rational.One => "cups",
+            { Code: "ml" } => "mL",
+            { Code: "l" } => "L",
+            var unit => unit!.Code,
+        };
+
+    private static string Amount(DisplayTerm term) =>
+        term.Unit == Unit.Liter || term.Unit == Unit.Kilogram ? Decimal(term.Amount) : Fraction(term.Amount);
+
+    private static string Decimal(Rational amount)
+    {
+        var whole = RationalRounding.Floor(amount);
+        var thousandths = (amount - new Rational(whole)) * 1000;
+        if (!thousandths.Denominator.IsOne)
+        {
+            throw new InvalidOperationException($"{amount} has more than three decimals.");
+        }
+        var digits = thousandths.Numerator.ToString().PadLeft(3, '0').TrimEnd('0');
+        return digits.Length == 0 ? whole.ToString() : $"{whole}.{digits}";
+    }
 
     private static string Fraction(Rational amount)
     {
