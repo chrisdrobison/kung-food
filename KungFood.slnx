@@ -10,6 +10,7 @@
     <Project Path="src/KungFood.Web/KungFood.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/KungFood.Integration.Tests/KungFood.Integration.Tests.csproj" />
     <Project Path="tests/KungFood.Architecture.Tests/KungFood.Architecture.Tests.csproj" />
   </Folder>
 </Solution>

@@ -103,9 +103,11 @@ Allowed project references:
 
 The architecture tests read the csproj files and fail on any other reference. They also fail if `Domain` or `Kitchen` resolve, directly or transitively, any Wolverine, EF Core, Npgsql, ASP.NET Core or Aspire package, and if a project under `src/` has no rule.
 
-The AppHost is a plain `Microsoft.NET.Sdk` project (`Aspire.AppHost.Sdk` is obsolete in Aspire 17) with the packages `Aspire.Hosting.AppHost` and `Aspire.Hosting.Dotnet`. It has no project references. It adds the API by path: `builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")`.
+The AppHost is a plain `Microsoft.NET.Sdk` project (`Aspire.AppHost.Sdk` is obsolete in Aspire 17) with the packages `Aspire.Hosting.AppHost`, `Aspire.Hosting.Dotnet` and `Aspire.Hosting.PostgreSQL`. It has no project references. It adds the API by path: `builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")`, with an explicit `WithHttpEndpoint()` because a path-added project has no launch profile.
 
-Only `KungFood.Architecture.Tests` exists so far. Each other test project is created by the slice that adds its first test, because an empty test project fails `dotnet test`.
+Postgres runs the `pgvector/pgvector:pg18` image. A script in `src/KungFood.AppHost/postgres-init/` installs `pg_trgm`, `unaccent`, `citext` and `vector` into `template1`, so the `kungfood` database inherits them. The first EF Core migration should take over this job. The connection string reaches the API only through Aspire, and the Postgres health check is part of `/health`.
+
+Only `KungFood.Architecture.Tests` and `KungFood.Integration.Tests` exist so far. Each other test project is created by the slice that adds its first test, because an empty test project fails `dotnet test`.
 
 A modular monolith, one deployable. Modules (Recipes, Import, Kitchen, Planning, Pantry, Shopping, Households, Integrations) are folders with enforced boundaries, not services.
 
