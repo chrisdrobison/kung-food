@@ -12,5 +12,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/KungFood.Integration.Tests/KungFood.Integration.Tests.csproj" />
     <Project Path="tests/KungFood.Architecture.Tests/KungFood.Architecture.Tests.csproj" />
+    <Project Path="tests/KungFood.Kitchen.Tests/KungFood.Kitchen.Tests.csproj" />
   </Folder>
 </Solution>

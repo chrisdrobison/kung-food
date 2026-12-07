@@ -6,7 +6,7 @@ Scaled amounts must read the way a cook would write them: fractions, not decimal
 
 ## Decisions
 
-- **Own `Quantity` model in the core.** Pure C#: exact amount (Fractions NuGet), unit, kind (Exact, Range, Approximate, ToTaste), dimension (volume, mass, count, length, temperature). UnitsNet stays out of the domain and may serve as a cross-check in tests only.
+- **Own `Quantity` model in the core.** Pure C#: exact amount (our own `Rational` over `BigInteger`; small enough that the Fractions package is not needed, and it keeps a third-party type out of the public API), unit, kind (Exact, Range, Approximate, ToTaste), dimension (volume, mass, count, length, temperature). UnitsNet stays out of the domain and may serve as a cross-check in tests only.
 - **Store what the author wrote.** Original text plus parsed exact quantity. Scaling and rounding happen at display time; nothing rounded is saved.
 - **Exact arithmetic throughout.** Unit factors are exact rationals of mL or g (US cup = 3785.411784 / 16 mL). The US legal cup (240 mL) and metric cup (250 mL) are separate units.
 - **Scale modes per food:** Linear, Discrete, Sublinear, Fixed, ToTaste. Sublinear results carry a "taste and adjust" flag instead of being silently reduced. Pan size scales by area. Oven temperature never scales. Cook time gets a warning, not a number.
@@ -60,7 +60,7 @@ Worked examples (US customary):
 
 Fields only; the schema follows research section 8.
 
-- **Quantity** (value object): `Lo`, `Hi?` (Fractions), `Kind`, `Unit?`, `Dimension`.
+- **Quantity** (value object): `Lo`, `Hi?` (`Rational`), `Kind`, `Unit?`, `Dimension`.
 - **Unit:** `Code`, `Dimension`, `System` (US, UK, Metric, AU, Universal), `ToBase` (exact rational to mL or g), `Kind` (spoon, cup, package, pinch), singular and plural names; aliases per locale.
 - **Food:** `Name`, `Category`, `Aisle`, `ScaleMode`, `PrefersWeight`, `DefaultUnit`, `FdcId?`, `Density` (rational g/mL, `Source` usda | curated | llm_estimate | household, `Confidence`), aliases.
 - **FoodPortion / density row:** `Food`, `PrepForm` (sifted, chopped), `Unit`, `Amount`, `GramWeight`, `Source`, `Confidence`. Keyed on food, prep form and unit, not food alone.
