@@ -71,7 +71,17 @@ The light tokens live in `src/web/src/theme.css`, the single source. Role names 
 - One focus ring for everything: a 3 px solid outline in the `--kf-focus` token (ink in the light theme) with a 2 px offset, shown on `:focus-visible` only. It lives unlayered in `theme.css` so it beats Nuxt UI's faint per-component outlines. Segmented options hide the real radio, so the ring is drawn on the whole option instead.
 - Error text uses red 700 (`--ui-error`) so it meets AA on the ground colour; Nuxt UI's default red 500 does not.
 
-Still to settle: whether the dark theme keeps Manrope or uses the light theme's type so the two feel like one product. Market's large title band remains a candidate for cookbook covers and public share pages.
+### Dark theme as built
+
+- Same role names, second set of values under `.dark` in `theme.css`, using the palette in the decision table: ground `#121416`, surface `#1C1F23`, sunken `#24282D`, line `#2E3338`, ink `#F2F3F4`, muted `#A8B0B8`, primary amber `#FFB020`, highlight teal `#5EEAD4`. Error text is red 400. Components have no per-theme branch.
+- Type: the dark theme keeps Space Grotesk and Inter, not Manrope, so the two themes feel like one product and no third font ships ([ADR 0012](../decisions/0012-dark-theme-keeps-the-light-type.md)). Cook mode may revisit this.
+- New roles both themes define: `line-strong` (input, outline button and option boundaries, 3:1 or better; light sage 500, dark `#6B7580`), and `tone-good`, `tone-caution`, `tone-bad` with `-ink` and `-line` variants for chips. Chips use these, never raw palette shades. The light theme's old input border (sage 300, 1.8:1) failed 3:1 and now uses `line-strong`.
+- The theme follows the system (`prefers-color-scheme`) until the user picks System, Light or Dark in the theme control (sidebar foot on desktop, foot of the page on phones). A pick is stored in `localStorage` key `kf-theme`; System removes it. An inline script in `index.html` sets the `dark` class on `<html>` before first paint, so there is no flash. Logic is in `src/ui/theme.ts`, the control is `AppThemeToggle`.
+- Contrast: `npm run check:contrast` (after a build, in CI web checks) reads the built CSS, resolves both themes, and fails below 4.5:1 for text and 3:1 for component boundaries on every pairing the wrappers use (listed in `scripts/contrast-pairs.mjs`). It first proves it flags a known-bad pair. Exempt: disabled controls, the saffron or teal highlight bar (decorative; the current item is also bold, sunken and `aria-current`), and chip rings (the label carries the meaning). A new foreground/background pairing in a wrapper must be added to that list.
+- Lowest ratios when written: light, text 5.37:1 (error on sunken), component 4.56:1 (`line-strong` on sunken); dark, text 5.13:1 (error on sunken), component 3.16:1 (`line-strong` on sunken).
+- Screenshots: `doc/screenshots/58-dark-theme/`.
+
+Market's large title band remains a candidate for cookbook covers and public share pages.
 
 ## Screens still to design
 

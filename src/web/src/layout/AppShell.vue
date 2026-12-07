@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { RouterView } from 'vue-router'
 import AppNavItem from '@/ui/AppNavItem.vue'
+import AppThemeToggle from '@/ui/AppThemeToggle.vue'
 import { navItems } from './navItems'
 import { useMediaQuery } from './useMediaQuery'
 
@@ -26,6 +27,7 @@ const main = ref<HTMLElement | null>(null)
     >
       <p class="px-3 pt-3 pb-4 font-heading text-xl font-semibold">Kung Food</p>
       <AppNavItem v-for="item in navItems" :key="item.to" v-bind="item" layout="inline" />
+      <AppThemeToggle class="mt-auto" />
     </nav>
 
     <main
@@ -40,6 +42,7 @@ const main = ref<HTMLElement | null>(null)
       "
     >
       <RouterView />
+      <AppThemeToggle v-if="!desktop" class="mx-4 mb-4 max-w-sm" />
     </main>
 
     <nav

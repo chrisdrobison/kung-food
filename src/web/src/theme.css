@@ -63,6 +63,17 @@
   --color-ink: var(--kf-ink);
   --color-ink-muted: var(--kf-muted);
   --color-highlight: var(--kf-highlight);
+  --color-line-strong: var(--kf-line-strong);
+
+  --color-tone-good: var(--kf-good-bg);
+  --color-tone-good-ink: var(--kf-good-ink);
+  --color-tone-good-line: var(--kf-good-line);
+  --color-tone-caution: var(--kf-caution-bg);
+  --color-tone-caution-ink: var(--kf-caution-ink);
+  --color-tone-caution-line: var(--kf-caution-line);
+  --color-tone-bad: var(--kf-bad-bg);
+  --color-tone-bad-ink: var(--kf-bad-ink);
+  --color-tone-bad-line: var(--kf-bad-line);
 }
 
 :root,
@@ -71,12 +82,23 @@
   --kf-surface: #ffffff;
   --kf-sunken: var(--color-sage-100);
   --kf-line: var(--color-sage-200);
+  --kf-line-strong: var(--color-sage-500);
   --kf-ink: var(--color-sage-900);
   --kf-muted: var(--color-sage-600);
   --kf-primary: var(--color-forest-800);
   --kf-highlight: var(--color-saffron-400);
   --kf-focus: var(--kf-ink);
   --kf-radius: 0.375rem;
+
+  --kf-good-bg: var(--color-forest-100);
+  --kf-good-ink: var(--color-forest-900);
+  --kf-good-line: var(--color-forest-300);
+  --kf-caution-bg: var(--color-saffron-400);
+  --kf-caution-ink: var(--color-sage-900);
+  --kf-caution-line: var(--color-saffron-600);
+  --kf-bad-bg: var(--color-red-100);
+  --kf-bad-ink: var(--color-red-900);
+  --kf-bad-line: var(--color-red-300);
 
   --ui-radius: var(--kf-radius);
   --ui-primary: var(--kf-primary);
@@ -96,8 +118,32 @@
   --ui-text-inverted: var(--kf-surface);
   --ui-border: var(--kf-line);
   --ui-border-muted: var(--kf-line);
-  --ui-border-accented: var(--color-sage-300);
+  --ui-border-accented: var(--kf-line-strong);
   --ui-border-inverted: var(--kf-ink);
+}
+
+.dark {
+  --kf-ground: #121416;
+  --kf-surface: #1c1f23;
+  --kf-sunken: #24282d;
+  --kf-line: #2e3338;
+  --kf-line-strong: #6b7580;
+  --kf-ink: #f2f3f4;
+  --kf-muted: #a8b0b8;
+  --kf-primary: #ffb020;
+  --kf-highlight: #5eead4;
+
+  --kf-good-bg: var(--color-forest-900);
+  --kf-good-ink: var(--color-forest-100);
+  --kf-good-line: var(--color-forest-500);
+  --kf-caution-bg: var(--color-saffron-900);
+  --kf-caution-ink: var(--color-saffron-100);
+  --kf-caution-line: var(--color-saffron-600);
+  --kf-bad-bg: var(--color-red-950);
+  --kf-bad-ink: var(--color-red-100);
+  --kf-bad-line: var(--color-red-700);
+
+  --ui-error: var(--color-red-400);
 }
 
 /* Unlayered so it beats Nuxt UI's per-component focus utilities: one ring everywhere. */

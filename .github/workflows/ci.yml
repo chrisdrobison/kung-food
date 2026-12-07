@@ -175,6 +175,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm run check:tokens
+      - run: npm run check:contrast
       - run: npm run check:icons
       - run: npm run check:pwa
       - run: npm run check:api

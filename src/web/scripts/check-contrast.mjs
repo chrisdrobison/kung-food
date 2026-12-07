@@ -1,0 +1,44 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { evaluate } from './contrast-pairs.mjs'
+
+let failed = false
+
+const known = `
+  :root { --kf-ground: #ffffff; --kf-surface: #ffffff; --kf-sunken: #ffffff; --kf-line: #ffffff;
+    --kf-ink: #000000; --kf-muted: #000000; --kf-primary: #000000; --ui-primary: var(--kf-primary);
+    --ui-text-inverted: #ffffff; --ui-error: #000000; --kf-line-strong: #000000; --kf-focus: #000000;
+    --kf-good-ink: #000000; --kf-good-bg: #ffffff; --kf-caution-ink: #000000; --kf-caution-bg: #ffffff;
+    --kf-bad-ink: #000000; --kf-bad-bg: #ffffff; }
+`
+const worse = known.replace('--kf-muted: #000000', '--kf-muted: #8a988f')
+const badRun = evaluate(worse)
+const flagged = (theme) => badRun.some((r) => r.theme === theme && r.fg === '--kf-muted' && !r.ok)
+const selfTestOk = evaluate(known).every((r) => r.ok) && flagged('light') && flagged('dark')
+console.log(`${selfTestOk ? 'ok  ' : 'FAIL'} self-test: a known-bad pair is flagged and a good set passes`)
+if (!selfTestOk) failed = true
+
+const assets = new URL('../dist/assets/', import.meta.url).pathname
+if (!existsSync(assets)) {
+  console.error('FAIL dist/assets is missing; run npm run build first')
+  process.exit(1)
+}
+const css = readdirSync(assets)
+  .filter((f) => f.endsWith('.css'))
+  .map((f) => readFileSync(join(assets, f), 'utf8'))
+  .join('\n')
+
+const results = evaluate(css)
+for (const r of results) {
+  const detail = r.error ? r.error : `${r.ratio.toFixed(2)}:1 (needs ${r.min}:1)`
+  if (!r.ok) failed = true
+  console.log(`${r.ok ? 'ok  ' : 'FAIL'} [${r.theme}] ${r.use}: ${r.fg} on ${r.bg} ${detail}`)
+}
+for (const theme of ['light', 'dark']) {
+  const lowest = results
+    .filter((r) => r.theme === theme && !r.error)
+    .sort((a, b) => a.ratio / a.min - b.ratio / b.min)[0]
+  if (lowest) console.log(`lowest margin in ${theme}: ${lowest.use}, ${lowest.fg} on ${lowest.bg}, ${lowest.ratio.toFixed(2)}:1`)
+}
+
+process.exit(failed ? 1 : 0)
