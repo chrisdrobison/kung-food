@@ -57,6 +57,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.ts'],
     setupFiles: ['./src/test/setup.ts'],
+    reporters: ['default', 'junit'],
+    outputFile: { junit: './test-results/vitest.junit.xml' },
   },
   server: {
     port: process.env.PORT ? Number(process.env.PORT) : undefined,

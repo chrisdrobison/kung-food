@@ -1,0 +1,35 @@
+using Microsoft.Playwright;
+using Reqnroll;
+
+namespace KungFood.Acceptance.Support;
+
+[Binding]
+internal static class RunHooks
+{
+    private static SystemUnderTest _system = null!;
+    private static IPlaywright _playwright = null!;
+
+    [BeforeTestRun]
+    public static async Task StartSystemAndBrowser()
+    {
+        _system = new SystemUnderTest();
+        await _system.StartAsync();
+        AcceptanceRun.WebAddress = _system.WebAddress;
+
+        Assertions.SetDefaultExpectTimeout(Device.PatienceMs);
+        _playwright = await Playwright.CreateAsync();
+        AcceptanceRun.Browser = await _playwright.Chromium.LaunchAsync(
+            new BrowserTypeLaunchOptions { Headless = !Headed() }
+        );
+    }
+
+    [AfterTestRun]
+    public static async Task StopSystemAndBrowser()
+    {
+        await AcceptanceRun.Browser.CloseAsync();
+        _playwright.Dispose();
+        await _system.DisposeAsync();
+    }
+
+    private static bool Headed() => Environment.GetEnvironmentVariable("ACCEPTANCE_HEADED") == "1";
+}

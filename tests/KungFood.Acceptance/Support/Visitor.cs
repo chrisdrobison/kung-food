@@ -1,0 +1,9 @@
+namespace KungFood.Acceptance.Support;
+
+// The person in the scenario. The system is shared, so each person gets an address no one else has.
+public sealed class Visitor
+{
+    public string Email { get; } = $"cook-{Guid.NewGuid():N}@example.com";
+
+    public string Name { get; set; } = "";
+}

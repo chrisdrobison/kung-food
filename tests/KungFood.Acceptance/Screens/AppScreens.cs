@@ -1,0 +1,14 @@
+using KungFood.Acceptance.Support;
+
+namespace KungFood.Acceptance.Screens;
+
+public sealed class AppScreens(Device device)
+{
+    public SignInScreen SignIn { get; } = new(device);
+
+    public RegisterScreen Register { get; } = new(device);
+
+    public HomeScreen Home { get; } = new(device);
+
+    public AccountMenu Account { get; } = new(device);
+}

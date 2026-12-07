@@ -45,5 +45,7 @@
     <PackageVersion Include="System.Formats.Cbor" Version="11.0.0" />
     <PackageVersion Include="CsCheck" Version="5.0.2" />
     <PackageVersion Include="TUnit" Version="1.90.6" />
+    <PackageVersion Include="Reqnroll.TUnit" Version="3.3.4" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.65.2" />
   </ItemGroup>
 </Project>
