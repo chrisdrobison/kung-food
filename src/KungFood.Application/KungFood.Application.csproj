@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="FluentResults" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../KungFood.Domain/KungFood.Domain.csproj" />
     <ProjectReference Include="../KungFood.Kitchen/KungFood.Kitchen.csproj" />
   </ItemGroup>

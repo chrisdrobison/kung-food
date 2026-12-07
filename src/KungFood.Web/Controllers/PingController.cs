@@ -1,4 +1,5 @@
 using KungFood.Contracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KungFood.Web.Controllers;
@@ -11,6 +12,7 @@ public sealed class PingController : ControllerBase
     /// <summary>Answers with pong.</summary>
     /// <response code="200">The API is reachable.</response>
     [HttpGet(Name = "Ping")]
+    [AllowAnonymous]
     [ProducesResponseType<Pong>(StatusCodes.Status200OK)]
     public ActionResult<Pong> Get() => new Pong("pong");
 }

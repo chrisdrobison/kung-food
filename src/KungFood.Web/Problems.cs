@@ -1,0 +1,31 @@
+namespace KungFood.Web;
+
+/// <summary>
+/// The stable <c>type</c> URIs this API refuses under, and the title and status that go with each.
+/// Each one is listed in <c>doc/problems.md</c>.
+/// </summary>
+internal static class Problems
+{
+    internal const string ContentType = "application/problem+json";
+
+    internal static readonly Problem EmailInvalid = new(
+        "urn:kungfood:problem:email-invalid", "That is not an email address", StatusCodes.Status400BadRequest);
+
+    internal static readonly Problem DisplayNameMissing = new(
+        "urn:kungfood:problem:display-name-missing", "The display name is missing", StatusCodes.Status400BadRequest);
+
+    internal static readonly Problem DisplayNameTooLong = new(
+        "urn:kungfood:problem:display-name-too-long", "The display name is too long", StatusCodes.Status400BadRequest);
+
+    internal static readonly Problem EmailTaken = new(
+        "urn:kungfood:problem:email-taken", "That email already has an account", StatusCodes.Status409Conflict);
+
+    internal static readonly Problem PasskeyRejected = new(
+        "urn:kungfood:problem:passkey-rejected", "The passkey was not accepted", StatusCodes.Status400BadRequest);
+
+    internal static readonly Problem SignInFailed = new(
+        "urn:kungfood:problem:sign-in-failed", "Sign-in failed", StatusCodes.Status401Unauthorized);
+
+    internal static readonly Problem MissingRequestHeader = new(
+        "urn:kungfood:problem:missing-request-header", "The request header is missing", StatusCodes.Status400BadRequest);
+}

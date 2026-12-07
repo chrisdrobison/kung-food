@@ -66,7 +66,9 @@ public class ApiDocumentation
         using var site = new BuiltSite();
         using var client = site.CreateClient();
 
-        var response = await client.PostAsync("/api/ping", content: null);
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/ping");
+        request.Headers.Add("X-KF-Request", "1");
+        var response = await client.SendAsync(request);
 
         await Assert.That((int)response.StatusCode).IsEqualTo(405);
         await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/problem+json");

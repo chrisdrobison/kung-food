@@ -1,3 +1,4 @@
+using KungFood.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Wolverine;
@@ -11,6 +12,10 @@ public static class InteractorServices
         builder.Services.AddWolverine(options =>
         {
             options.Discovery.IncludeAssembly(typeof(InteractorServices).Assembly);
+
+            // The adapter is internal to its data source, so generated code cannot construct it.
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IAccountRepository>();
+
             configure?.Invoke(options);
         });
 }

@@ -2,7 +2,7 @@
 
 Living document. Update it in the same change that alters the structure it describes. Rationale is in [../plans/01-architecture.md](../plans/01-architecture.md).
 
-Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Everything else in the diagram is still planned.
+Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist (see Auth in the architecture plan). Everything else in the diagram is still planned.
 
 ```mermaid
 flowchart LR
@@ -52,7 +52,7 @@ flowchart LR
 ## Rules
 
 1. Dependencies point inward. The core references no data source, and a data source never references Application. `tests/KungFood.Architecture.Tests/DependencyRules.cs` enforces this.
-2. Transports hold no logic: map, send through the message bus, map back.
+2. Transports hold no logic: map, send through the message bus, map back. A use case that says no returns a FluentResults `Result` carrying an `Error` from `KungFood.Application`; the controller maps each one to a problem details body ([doc/problems.md](../problems.md)). The one exception is the passkey ceremony, which stays in `AuthController` because it is bound to the request's cookies; Identity runs it there, over a store that sends everything it keeps or reads through the bus.
 3. A request flows: controller, `IMessageBus`, `Handle` in `KungFood.Interactors`, a port in `KungFood.Repositories`, its adapter in `src/DataSources`.
 4. Handlers reach the outside world only through ports, injected normally.
 5. A slice has one `[WolverineHandler]` class, `<Slice>Handlers`, with one `Handle` per message. One slice does not call another slice's handler.

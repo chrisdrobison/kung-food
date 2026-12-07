@@ -23,9 +23,13 @@ var api = builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")
         DisplayText = "Scalar",
     }));
 
-builder.AddViteApp("web", "../web")
+var web = builder.AddViteApp("web", "../web")
     .WithNpm()
     .WithEnvironment("API_URL", api.GetEndpoint("http"))
     .WaitFor(api);
+
+// The browser reaches the API through the dev server, so passkeys are created for the dev server's origin.
+api.WithEnvironment("Passkeys__ServerDomain", "localhost")
+    .WithEnvironment("Passkeys__Origins__0", web.GetEndpoint("http"));
 
 builder.Build().Run();

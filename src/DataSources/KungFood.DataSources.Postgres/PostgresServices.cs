@@ -1,3 +1,5 @@
+using KungFood.DataSources.Postgres.Accounts;
+using KungFood.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -15,5 +17,7 @@ public static class PostgresServices
         builder.AddNpgsqlDataSource(DatabaseName);
         builder.Services.AddDbContextWithWolverineIntegration<KungFoodDbContext>((services, options) =>
             options.UseNpgsql(services.GetRequiredService<NpgsqlDataSource>()));
+
+        builder.Services.AddScoped<IAccountRepository, AccountRepository>();
     }
 }

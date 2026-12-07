@@ -32,7 +32,7 @@ Read only what the task needs.
 10. Plans go in `doc/plans/`. Decisions go in `doc/decisions/`, one per file.
 11. One type per C# file, named after the type. Commands, queries and DTOs get their own files, separate from their handlers.
 12. One `[WolverineHandler]` class per slice, `<Slice>Handlers` in `KungFood.Interactors/<Slice>/`, with one `Handle` overload per message. Commands and queries live in `KungFood.Application/<Slice>/`.
-13. Ports live in `KungFood.Repositories`, interfaces only, one per file. Adapters are `internal sealed` classes in a data source.
+13. Ports live in `KungFood.Repositories`, interfaces only, one per file. Adapters are `internal sealed` classes in a data source. A data source's entities are named for the thing (`Account`), with no `Row` or `Entity` suffix.
 14. One library per data source type under `src/DataSources/KungFood.DataSources.<Type>` (Postgres, a blob store, a model provider). It registers itself with an `AddKungFood<Type>(this IHostApplicationBuilder ...)` method.
 15. HTTP endpoints are controllers; every action declares its responses with `ActionResult<T>` and `[ProducesResponseType<T>]`; the OpenAPI golden file (`src/web/openapi.json`) is updated in the same change.
 

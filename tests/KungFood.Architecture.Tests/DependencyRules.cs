@@ -88,6 +88,13 @@ public class DependencyRules
     }
 
     [Test]
+    public async Task Application_resolves_FluentResults_and_no_other_package()
+    {
+        await Assert.That(SourceTree.ResolvedPackages("Application")).IsEquivalentTo(["FluentResults"])
+            .Because("Application holds messages and refusals, and a refusal is a FluentResults Error. It needs no other package.");
+    }
+
+    [Test]
     public async Task Repositories_resolves_no_packages_at_all()
     {
         await Assert.That(SourceTree.ResolvedPackages("Repositories")).IsEmpty()

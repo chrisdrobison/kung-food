@@ -10,6 +10,8 @@ namespace KungFood.Web.Tests;
 internal sealed class BuiltSite(string environment = "Development") : WebApplicationFactory<Program>
 {
     public const string IndexHtml = "<!doctype html><html><body><div id=\"app\"></div></body></html>";
+    public const string ServerDomain = "kitchen.test";
+    public const string Origin = "https://kitchen.test";
 
     private readonly string _webRoot = BuildWebRoot();
 
@@ -18,6 +20,8 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
         builder.UseEnvironment(environment);
         builder.UseWebRoot(_webRoot);
         builder.UseSetting("ConnectionStrings:kungfood", "Host=localhost;Database=unused");
+        builder.UseSetting("Passkeys:ServerDomain", ServerDomain);
+        builder.UseSetting("Passkeys:Origins:0", Origin);
         builder.ConfigureServices(services =>
         {
             services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear());

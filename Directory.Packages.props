@@ -17,6 +17,7 @@
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.1" />
     <PackageVersion Include="Aspire.Npgsql" Version="17.0.1" />
+    <PackageVersion Include="FluentResults" Version="4.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
@@ -34,6 +35,7 @@
     <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.67.1" />
     <PackageVersion Include="WolverineFx.Postgresql" Version="6.67.1" />
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.67.1" />
+    <PackageVersion Include="System.Formats.Cbor" Version="11.0.0" />
     <PackageVersion Include="CsCheck" Version="5.0.2" />
     <PackageVersion Include="TUnit" Version="1.90.6" />
   </ItemGroup>

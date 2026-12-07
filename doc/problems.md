@@ -1,0 +1,17 @@
+# Problem types
+
+The API refuses a request with an RFC 9457 problem details body, content type `application/problem+json`. `type` is one of the stable URNs below; `title` and `status` always go with it, and `detail` is a sentence a person can read. Clients branch on `type`, never on `title` or `detail`.
+
+A test fails when `src/KungFood.Web` names a type that is not listed here, and when a refusal declared in `KungFood.Application` is not turned into a problem by the web project.
+
+| Type | Status | Raised when |
+|---|---|---|
+| `urn:kungfood:problem:email-invalid` | 400 | The email is not an address. |
+| `urn:kungfood:problem:display-name-missing` | 400 | The display name is empty once trimmed. |
+| `urn:kungfood:problem:display-name-too-long` | 400 | The display name is over 100 characters. |
+| `urn:kungfood:problem:email-taken` | 409 | An account already uses the email, whatever its case. |
+| `urn:kungfood:problem:passkey-rejected` | 400 | The passkey could not be verified. A registration that is refused leaves no account or passkey behind. |
+| `urn:kungfood:problem:sign-in-failed` | 401 | The passkey did not sign anyone in. |
+| `urn:kungfood:problem:missing-request-header` | 400 | A write under `/api` did not send `X-KF-Request: 1`. |
+
+Other refusals, such as a body that does not parse, a path that does not exist or a method that is not allowed, carry the framework's own problem details and no `urn:kungfood:problem:` type. A request with no session answers 401 with a problem details body.
