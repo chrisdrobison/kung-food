@@ -8,6 +8,8 @@ internal static class Problems
 {
     internal const string ContentType = "application/problem+json";
 
+    internal const string NoSuchHouseholdDetail = "There is no household with that id that you belong to.";
+
     internal static readonly Problem EmailInvalid = new(
         "urn:kungfood:problem:email-invalid", "That is not an email address", StatusCodes.Status400BadRequest);
 

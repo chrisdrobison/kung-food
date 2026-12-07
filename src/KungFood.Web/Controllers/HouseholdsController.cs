@@ -3,6 +3,8 @@ using FluentResults;
 using KungFood.Application.Households;
 using KungFood.Contracts;
 using KungFood.Domain.Households;
+using KungFood.Web.Auth;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
 
@@ -36,20 +38,15 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
     [HttpGet("{householdId:guid}", Name = "GetHousehold")]
+    [Authorize(Policy = HouseholdMemberPolicy.Name)]
     [ProducesResponseType<HouseholdSummary>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     public async Task<ActionResult<HouseholdSummary>> Get(Guid householdId, CancellationToken cancellationToken)
     {
-        if (SignedInAccount() is not { } accountId)
-            return Unauthorized();
-
-        var caller = await bus.InvokeAsync<Result<Caller>>(new ResolveCaller(accountId, householdId), cancellationToken);
-        if (caller.IsFailed)
-            return Refused(caller);
-
-        var read = await bus.InvokeAsync<Result<Household>>(new GetHousehold(caller.Value), cancellationToken);
-        return read.IsSuccess ? Ok(read.Value.ToSummary(accountId)) : Refused(read);
+        var caller = HttpContext.Caller();
+        var read = await bus.InvokeAsync<Result<Household>>(new GetHousehold(caller), cancellationToken);
+        return read.IsSuccess ? Ok(read.Value.ToSummary(caller.AccountId)) : Refused(read);
     }
 
     private Guid? SignedInAccount() =>
@@ -60,7 +57,7 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
         {
             NoSuchHousehold => StatusCode(
                 Problems.NoSuchHousehold.Status,
-                Problems.NoSuchHousehold.Refusing("There is no household with that id that you belong to.")),
+                Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };
 }

@@ -17,7 +17,9 @@ internal static class HandlerSource
             .Where(file => !file.Path.StartsWith(ArchitectureTestsFolder, StringComparison.Ordinal))
             .Where(file => IsHandlerFile(file.Text))];
 
-    public static bool IsHandlerFile(string source) => HandlerSignals.IsMatch(source);
+    // ASP.NET Core's authorization result handler has a HandleAsync of its own; it is not a message handler.
+    public static bool IsHandlerFile(string source) =>
+        HandlerSignals.IsMatch(source) && !source.Contains("IAuthorizationMiddlewareResultHandler", StringComparison.Ordinal);
 
     public static bool CarriesWolverineHandler(string source) => source.Contains("[WolverineHandler]", StringComparison.Ordinal);
 }

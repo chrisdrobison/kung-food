@@ -73,6 +73,26 @@ public class HouseholdsOverTheApi
     }
 
     [Test]
+    public async Task A_household_that_does_not_exist_is_refused_exactly_as_one_the_caller_is_not_in()
+    {
+        using var samsBrowser = NewBrowser();
+        using var alexsBrowser = NewBrowser();
+        await Register(samsBrowser, new SoftwareAuthenticator(), "Sam");
+        await Register(alexsBrowser, new SoftwareAuthenticator(), "Alex");
+        var alexsHousehold = (await Households(alexsBrowser)).Single();
+
+        var notMember = await samsBrowser.Get($"/api/households/{alexsHousehold.Id}");
+        var missing = await samsBrowser.Get($"/api/households/{Guid.NewGuid()}");
+
+        var notMemberProblem = await notMember.Content.ReadFromJsonAsync<JsonElement>();
+        var missingProblem = await missing.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(missing.StatusCode).IsEqualTo(notMember.StatusCode);
+        await Assert.That(missing.Content.Headers.ContentType?.ToString()).IsEqualTo(notMember.Content.Headers.ContentType?.ToString());
+        foreach (var member in new[] { "type", "title", "status", "detail" })
+            await Assert.That(missingProblem.GetProperty(member).ToString()).IsEqualTo(notMemberProblem.GetProperty(member).ToString());
+    }
+
+    [Test]
     public async Task A_member_reads_their_own_household_by_id()
     {
         using var browser = NewBrowser();
