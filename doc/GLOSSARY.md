@@ -7,7 +7,8 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Term | Meaning |
 |---|---|
 | Account | The sign-in identity of one person: a unique email, a display name and one or more passkeys. Joining a household makes an account a member of it. |
-| Eater | Someone who eats but may not log in, such as a child. Has dietary flags and gives verdicts. Every member is also an eater. |
+| Dietary flag | A diet or avoidance an eater keeps, such as vegetarian, nut free or halal. A fixed list in `DietaryFlag`; the planner treats each as a hard constraint. |
+| Eater | Someone who eats but may not log in, such as a child. Has a name, dietary flags and gives verdicts. Every member is also an eater, with the member's account id as the eater id, and is listed without being added. |
 | Caller | Who is asking and the household they act in: an account id and a household id. Made only by resolving a member of that household, and carried by every household-scoped command and query. Type: `Caller`. |
 | Household | The tenant. Owns recipes, pantry, plans and the shopping list, and every query and command is scoped to one. A new account starts one and owns it. |
 | Member | A person with a login and a role in the household. May belong to several households. |

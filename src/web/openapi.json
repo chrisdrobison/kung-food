@@ -245,6 +245,383 @@
         }
       }
     },
+    "/api/households/{householdId}/eaters": {
+      "get": {
+        "tags": [
+          "Eaters"
+        ],
+        "summary": "Lists everyone who eats in the household.",
+        "operationId": "ListEaters",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The members, owners first, then the eaters with no login by name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EaterSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Eaters"
+        ],
+        "summary": "Adds an eater with no login, such as a child.",
+        "operationId": "AddEater",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The eater\u0027s name and dietary flags.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEater"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEater"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEater"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new eater. They have no account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EaterSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is empty or too long, or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/eaters/{eaterId}": {
+      "get": {
+        "tags": [
+          "Eaters"
+        ],
+        "summary": "Reads one eater.",
+        "operationId": "GetEater",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eaterId",
+            "in": "path",
+            "description": "The eater\u0027s id. A member\u0027s is their account id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The eater.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EaterSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household or eater in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Eaters"
+        ],
+        "summary": "Replaces an eater\u0027s name and dietary flags.",
+        "operationId": "UpdateEater",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eaterId",
+            "in": "path",
+            "description": "The eater\u0027s id. A member\u0027s is their account id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "What the eater becomes.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EaterChanges"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EaterChanges"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/EaterChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The eater as changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EaterSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is empty or too long, or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household or eater in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The eater is a member and the name is not their display name.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Eaters"
+        ],
+        "summary": "Removes an eater who has no login.",
+        "operationId": "RemoveEater",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eaterId",
+            "in": "path",
+            "description": "The eater\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The eater is gone."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household or eater in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The eater is a member, who stays an eater while they are in the household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households": {
       "get": {
         "tags": [
@@ -380,6 +757,83 @@
         },
         "description": "The signed-in account."
       },
+      "DietaryFlag": {
+        "enum": [
+          "Vegetarian",
+          "Vegan",
+          "Pescatarian",
+          "GlutenFree",
+          "DairyFree",
+          "EggFree",
+          "NutFree",
+          "PeanutFree",
+          "SoyFree",
+          "ShellfishFree",
+          "Halal",
+          "Kosher"
+        ],
+        "type": "string",
+        "description": "A diet or avoidance an eater keeps."
+      },
+      "EaterChanges": {
+        "required": [
+          "name",
+          "dietaryFlags"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the household calls them. For a member it must be their current display name."
+          },
+          "dietaryFlags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DietaryFlag"
+            },
+            "description": "The diets and avoidances they keep. Omitted means none."
+          }
+        },
+        "description": "What an eater becomes: both fields replace what is there."
+      },
+      "EaterSummary": {
+        "required": [
+          "id",
+          "name",
+          "hasLogin",
+          "dietaryFlags"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The eater\u0027s id. For a member it is their account id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the household calls them."
+          },
+          "hasLogin": {
+            "type": "boolean",
+            "description": "Whether they are a member with an account, as opposed to an eater such as a child with none."
+          },
+          "dietaryFlags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DietaryFlag"
+            },
+            "description": "The diets and avoidances they keep, without repeats."
+          }
+        },
+        "description": "Someone who eats in a household."
+      },
       "HouseholdMember": {
         "required": [
           "accountId",
@@ -472,6 +926,33 @@
         },
         "description": "Who is registering."
       },
+      "NewEater": {
+        "required": [
+          "name",
+          "dietaryFlags"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the household calls them, up to 100 characters."
+          },
+          "dietaryFlags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DietaryFlag"
+            },
+            "description": "The diets and avoidances they keep. Omitted means none."
+          }
+        },
+        "description": "An eater with no login to add to the household."
+      },
       "Pong": {
         "required": [
           "message"
@@ -528,6 +1009,9 @@
   "tags": [
     {
       "name": "Auth"
+    },
+    {
+      "name": "Eaters"
     },
     {
       "name": "Households"

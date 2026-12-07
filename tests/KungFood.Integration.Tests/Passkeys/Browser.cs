@@ -27,9 +27,16 @@ internal sealed class Browser : IDisposable
 
     public Task<HttpResponseMessage> Get(string path) => _http.GetAsync(path);
 
-    public Task<HttpResponseMessage> Post(string path, object? body = null, bool withRequestHeader = true)
+    public Task<HttpResponseMessage> Post(string path, object? body = null, bool withRequestHeader = true) =>
+        Send(HttpMethod.Post, path, body, withRequestHeader);
+
+    public Task<HttpResponseMessage> Put(string path, object? body = null) => Send(HttpMethod.Put, path, body, true);
+
+    public Task<HttpResponseMessage> Delete(string path) => Send(HttpMethod.Delete, path, null, true);
+
+    private Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body, bool withRequestHeader)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, path);
+        var request = new HttpRequestMessage(method, path);
         if (withRequestHeader)
             request.Headers.Add("X-KF-Request", "1");
         if (body is string json)

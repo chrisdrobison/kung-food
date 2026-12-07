@@ -11,6 +11,12 @@ public sealed class InMemoryHouseholdRepository : IHouseholdRepository
 
     public void Add(Household household) => _households.Add(household);
 
+    public void Join(Guid householdId, Member member)
+    {
+        var index = _households.FindIndex(h => h.Id == householdId);
+        _households[index] = _households[index] with { Members = [.. _households[index].Members, member] };
+    }
+
     public Task<Household?> FindAsync(Guid householdId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_households.FirstOrDefault(h => h.Id == householdId));
 
