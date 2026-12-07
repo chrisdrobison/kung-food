@@ -2,7 +2,7 @@
 
 Living document. Update it in the same change that alters the structure it describes. Rationale is in [../plans/01-architecture.md](../plans/01-architecture.md).
 
-Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist, and each new account owns a household that every command and query is scoped to, a household lists its eaters: members plus eaters with no login, and an owner invites people to it with an expiring single-use link (see Auth, Households, Eaters and Invitations in the architecture plan). Everything else in the diagram below is still planned. [projects.md](projects.md) shows what exists.
+Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey or with Google, and a cookie session, exist, and each new account owns a household that every command and query is scoped to, a household lists its eaters: members plus eaters with no login, and an owner invites people to it with an expiring single-use link (see Auth, Households, Eaters and Invitations in the architecture plan). Everything else in the diagram below is still planned. [projects.md](projects.md) shows what exists.
 
 ```mermaid
 flowchart LR
@@ -53,7 +53,7 @@ The TypeScript port is `src/web/src/kitchen/`. Both test suites read the one set
 
 The web app is a PWA ([ADR 0011](../decisions/0011-pwa-shell.md)): a Workbox service worker precaches the built shell, fonts and icons so it opens offline after one visit, never caches `/api/`, and waits for the person to accept an update. The API host serves `sw.js` and the manifest as static files beside `index.html`.
 
-The web app has sign-in screens: register with a passkey, sign in, sign out. A Pinia session store learns who is signed in from `GET /api/auth/me`, and a router guard sends a signed-out visitor to `/sign-in` and back to the page they wanted. Offline, a device that was signed in keeps working and anyone else is sent to a sign-in screen that says it is offline. Google sign-in is not in the app yet (it waits on issue 43). See Frontend in the architecture plan.
+The web app has sign-in screens: register with a passkey, sign in, sign out. A Pinia session store learns who is signed in from `GET /api/auth/me`, and a router guard sends a signed-out visitor to `/sign-in` and back to the page they wanted. Offline, a device that was signed in keeps working and anyone else is sent to a sign-in screen that says it is offline. The API can sign in with Google or link Google to an account (issue 43), but the app has no Google button yet. See Frontend in the architecture plan.
 
 The web app has one hard-coded sample recipe (`src/web/src/features/recipe/`), listed on the recipes page. Its amounts are Kitchen quantities rendered through the TypeScript port at the chosen scale and units; the choice is kept per recipe in `localStorage`. The recipe data is in the app bundle, so it opens and scales offline, and a screen wake lock keeps the screen on while it is open. Recipes from the API replace it in phase 1.
 

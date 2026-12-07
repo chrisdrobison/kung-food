@@ -3,7 +3,7 @@ using KungFood.Domain.Households;
 
 namespace KungFood.Repositories;
 
-/// <summary>Where accounts and their passkeys are kept.</summary>
+/// <summary>Where accounts, their passkeys and their external logins are kept.</summary>
 public interface IAccountRepository
 {
     /// <summary>Whether an account already uses this email, whatever its case.</summary>
@@ -13,6 +13,14 @@ public interface IAccountRepository
     Task<bool> RegisterAsync(
         Account account,
         Passkey passkey,
+        Household household,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Keeps a new account, its first external login and the household it owns together. False, with nothing kept, when the email or the login is already in use.</summary>
+    Task<bool> RegisterAsync(
+        Account account,
+        ExternalLogin login,
         Household household,
         CancellationToken cancellationToken = default
     );
@@ -50,6 +58,26 @@ public interface IAccountRepository
     Task<bool> RemovePasskeyAsync(
         Guid accountId,
         byte[] credentialId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>The account that owns the login with this provider and subject, or null when none does.</summary>
+    Task<Account?> FindByExternalLoginAsync(
+        string provider,
+        string subject,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Every external login of the account, oldest first.</summary>
+    Task<IReadOnlyList<ExternalLogin>> ExternalLoginsAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Gives the account the login. False when some account already has a login with this provider and subject.</summary>
+    Task<bool> AddExternalLoginAsync(
+        Guid accountId,
+        ExternalLogin login,
         CancellationToken cancellationToken = default
     );
 }

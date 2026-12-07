@@ -64,6 +64,30 @@ export type EaterSummary = {
 };
 
 /**
+ * An outside identity an account can sign in with.
+ */
+export type ExternalLoginSummary = {
+    /**
+     * The provider's name, for example `google`.
+     */
+    provider: string;
+    /**
+     * When the account gained this login.
+     */
+    linkedAt: string;
+};
+
+/**
+ * Which outside sign-in providers this server has been set up for.
+ */
+export type ExternalProviders = {
+    /**
+     * Whether the Google endpoints work. When false they answer with a not-configured problem.
+     */
+    google: boolean;
+};
+
+/**
  * A person with a login in a household.
  */
 export type HouseholdMember = {
@@ -209,6 +233,20 @@ export type ProblemDetails = {
     status?: null | number | string;
     detail?: null | string;
     instance?: null | string;
+};
+
+/**
+ * The ways the signed-in account can sign in.
+ */
+export type SignInMethods = {
+    /**
+     * How many passkeys it has.
+     */
+    passkeys: number | string;
+    /**
+     * The outside identities linked to it, oldest first.
+     */
+    externalLogins: Array<ExternalLoginSummary>;
 };
 
 export type BeginRegistrationData = {
@@ -385,6 +423,47 @@ export type GetSignedInAccountResponses = {
 };
 
 export type GetSignedInAccountResponse = GetSignedInAccountResponses[keyof GetSignedInAccountResponses];
+
+export type GetExternalProvidersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/providers';
+};
+
+export type GetExternalProvidersResponses = {
+    /**
+     * The providers.
+     */
+    200: ExternalProviders;
+};
+
+export type GetExternalProvidersResponse = GetExternalProvidersResponses[keyof GetExternalProvidersResponses];
+
+export type GetSignInMethodsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/sign-in-methods';
+};
+
+export type GetSignInMethodsErrors = {
+    /**
+     * Nobody is signed in, or the account no longer exists.
+     */
+    401: ProblemDetails;
+};
+
+export type GetSignInMethodsError = GetSignInMethodsErrors[keyof GetSignInMethodsErrors];
+
+export type GetSignInMethodsResponses = {
+    /**
+     * The passkey count and the linked outside logins.
+     */
+    200: SignInMethods;
+};
+
+export type GetSignInMethodsResponse = GetSignInMethodsResponses[keyof GetSignInMethodsResponses];
 
 export type ListEatersData = {
     body?: never;
@@ -593,6 +672,114 @@ export type UpdateEaterResponses = {
 };
 
 export type UpdateEaterResponse = UpdateEaterResponses[keyof UpdateEaterResponses];
+
+export type BeginGoogleSignInData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * A path on this site to land on afterwards. Anything else is ignored and the site root is used.
+         */
+        returnUrl?: string;
+    };
+    url: '/api/auth/google/sign-in';
+};
+
+export type BeginGoogleSignInErrors = {
+    /**
+     * Google sign-in is not set up on this server.
+     */
+    404: ProblemDetails;
+};
+
+export type BeginGoogleSignInError = BeginGoogleSignInErrors[keyof BeginGoogleSignInErrors];
+
+export type FinishGoogleSignInData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The path chosen when the sign-in began.
+         */
+        returnUrl?: string;
+    };
+    url: '/api/auth/google/sign-in/complete';
+};
+
+export type FinishGoogleSignInErrors = {
+    /**
+     * Google's answer was missing or not complete, or Google did not vouch for the email.
+     */
+    400: ProblemDetails;
+    /**
+     * Google sign-in is not set up on this server.
+     */
+    404: ProblemDetails;
+    /**
+     * An account already uses Google's email. Sign in another way and link Google from there.
+     */
+    409: ProblemDetails;
+};
+
+export type FinishGoogleSignInError = FinishGoogleSignInErrors[keyof FinishGoogleSignInErrors];
+
+export type BeginGoogleLinkData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * A path on this site to land on afterwards. Anything else is ignored and the site root is used.
+         */
+        returnUrl?: string;
+    };
+    url: '/api/auth/google/link';
+};
+
+export type BeginGoogleLinkErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * Google sign-in is not set up on this server.
+     */
+    404: ProblemDetails;
+};
+
+export type BeginGoogleLinkError = BeginGoogleLinkErrors[keyof BeginGoogleLinkErrors];
+
+export type FinishGoogleLinkData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The path chosen when the link began.
+         */
+        returnUrl?: string;
+    };
+    url: '/api/auth/google/link/complete';
+};
+
+export type FinishGoogleLinkErrors = {
+    /**
+     * Google's answer was missing, not complete, or began for another account.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * Google sign-in is not set up on this server.
+     */
+    404: ProblemDetails;
+    /**
+     * That Google identity is already linked to another account.
+     */
+    409: ProblemDetails;
+};
+
+export type FinishGoogleLinkError = FinishGoogleLinkErrors[keyof FinishGoogleLinkErrors];
 
 export type ListInvitationsData = {
     body?: never;

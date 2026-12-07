@@ -1,3 +1,4 @@
+using KungFood.Contracts;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
@@ -66,6 +67,24 @@ internal static class AuthHosting
             }
         );
 
+        // The short-lived cookie that carries Google's answer from the callback to the action that finishes it.
+        builder.Services.Configure<CookieAuthenticationOptions>(
+            IdentityConstants.ExternalScheme,
+            options =>
+            {
+                options.Cookie.Name = "kf.external";
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+                options.ExpireTimeSpan = TimeSpan.FromMinutes(10);
+            }
+        );
+
+        var google = GoogleSettings.From(builder.Configuration);
+        builder.Services.AddSingleton(new ExternalProviders(Google: google is not null));
+        if (google is not null)
+            builder.Services.AddAuthentication().AddGoogleSignIn(google);
+
         // Anything under /api needs a signed-in account unless its endpoint says AllowAnonymous.
         // A request that matched no endpoint, or only the router's own 404 or 405 stub, has nothing to guard.
         builder
@@ -113,15 +132,9 @@ internal static class AuthHosting
                     && context.Request.Headers[RequestHeader] != RequestHeaderValue
                 )
                 {
-                    var problem = Problems.MissingRequestHeader.Refusing(
+                    await Problems.MissingRequestHeader.WriteAsync(
+                        context,
                         $"Send the {RequestHeader} header with {RequestHeaderValue} on every write."
-                    );
-                    problem.Instance = context.Request.Path;
-                    context.Response.StatusCode = problem.Status!.Value;
-                    await context.Response.WriteAsJsonAsync(
-                        problem,
-                        options: null,
-                        contentType: Problems.ContentType
                     );
                     return;
                 }

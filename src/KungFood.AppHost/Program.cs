@@ -78,4 +78,18 @@ var web = builder
 api.WithEnvironment("Passkeys__ServerDomain", "localhost")
     .WithEnvironment("Passkeys__Origins__0", web.GetEndpoint("http"));
 
+// Declared only when set, so a system with no Google client starts without asking for them.
+if (builder.Configuration["Parameters:google-client-id"] is { Length: > 0 })
+{
+    api.WithEnvironment("Google__ClientId", builder.AddParameter("google-client-id"))
+        .WithEnvironment(
+            "Google__ClientSecret",
+            builder.AddParameter("google-client-secret", secret: true)
+        );
+
+    // Points sign-in at a stand-in provider; unset, the API uses Google.
+    if (builder.Configuration["Google:Authority"] is { Length: > 0 } authority)
+        api.WithEnvironment("Google__Authority", authority);
+}
+
 builder.Build().Run();

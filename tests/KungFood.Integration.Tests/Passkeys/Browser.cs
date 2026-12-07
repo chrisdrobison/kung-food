@@ -8,11 +8,14 @@ namespace KungFood.Integration.Tests.Passkeys;
 // The session cookie is Secure, which a plain-http client would drop, so this jar keeps whatever it is given.
 internal sealed class Browser : IDisposable
 {
-    private readonly CookieJar _jar = new(new SocketsHttpHandler { UseCookies = false });
+    private readonly CookieJar _jar;
     private readonly HttpClient _http;
 
-    public Browser(Uri baseAddress)
+    public Browser(Uri baseAddress, bool followRedirects = true)
     {
+        _jar = new CookieJar(
+            new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = followRedirects }
+        );
         _http = new HttpClient(_jar)
         {
             BaseAddress = baseAddress,

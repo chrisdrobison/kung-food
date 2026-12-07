@@ -1,6 +1,7 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
+using KungFood.Integration.Tests.Google;
 using TUnit.Core.Interfaces;
 
 namespace KungFood.Integration.Tests;
@@ -20,6 +21,9 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
     // Captured before any test runs, because a test may run the migrator again.
     public CustomResourceSnapshot MigratorAtStartup { get; private set; } = null!;
 
+    // Stands in for Google, so sign-in is tested without calling it.
+    public StandInGoogle Google { get; private set; } = null!;
+
     public DistributedApplication App =>
         _app ?? throw new InvalidOperationException("The system has not started.");
 
@@ -28,7 +32,15 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
         Interlocked.Increment(ref _starts);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         using var cts = new CancellationTokenSource(StartupTimeout);
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(cts.Token);
+        Google = await StandInGoogle.StartAsync();
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(
+            [
+                $"--Parameters:google-client-id={StandInGoogle.ClientId}",
+                $"--Parameters:google-client-secret={StandInGoogle.ClientSecret}",
+                $"--Google:Authority={Google.Authority}",
+            ],
+            cts.Token
+        );
         _app = await builder.BuildAsync(cts.Token);
         await _app.StartAsync(cts.Token);
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("api", cts.Token);
@@ -50,5 +62,7 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
     {
         if (_app is not null)
             await _app.DisposeAsync();
+        if (Google is not null)
+            await Google.DisposeAsync();
     }
 }

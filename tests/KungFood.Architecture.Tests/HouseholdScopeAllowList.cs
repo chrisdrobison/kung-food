@@ -22,6 +22,10 @@ public static class HouseholdScopeAllowList
             [typeof(GetPasskey)] = AccountBelongsToAPerson,
             [typeof(RemovePasskey)] = AccountBelongsToAPerson,
             [typeof(GetAccount)] = AccountBelongsToAPerson,
+            [typeof(SignInWithExternalLogin)] =
+                "The account exists before any household; a first sign-in starts its first.",
+            [typeof(LinkExternalLogin)] = AccountBelongsToAPerson,
+            [typeof(ListExternalLogins)] = AccountBelongsToAPerson,
             [typeof(RegisterAccount)] =
                 "The account exists before any household; registering it starts its first.",
             [typeof(ResolveCaller)] =

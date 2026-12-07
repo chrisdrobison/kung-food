@@ -1,6 +1,6 @@
 # KungFood.Domain
 
-The domain types and the rules that belong to them: `Account`, `Household`, `Member`, `Eater`, `Invitation`, `Blob`, and who is asking (`Caller`). Terms follow [the glossary](../../doc/GLOSSARY.md).
+The domain types and the rules that belong to them: `Account`, `ExternalLogin`, `Household`, `Member`, `Eater`, `Invitation`, `Blob`, and who is asking (`Caller`). Terms follow [the glossary](../../doc/GLOSSARY.md).
 
 ## References
 
