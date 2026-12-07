@@ -1,0 +1,37 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace KungFood.DataSources.Postgres;
+
+// Row-level security reads these settings. They are set inside a transaction, so they end with it and cannot outlive a use of the pooled connection.
+internal static class HouseholdSession
+{
+    private const string Household = "kungfood.household_id";
+    private const string Account = "kungfood.account_id";
+
+    public static Task<T> InHouseholdAsync<T>(
+        this KungFoodDbContext db, Guid householdId, Func<Task<T>> work, CancellationToken cancellationToken) =>
+        RunAsync(db, Household, householdId, work, cancellationToken);
+
+    public static Task<T> ForAccountAsync<T>(
+        this KungFoodDbContext db, Guid accountId, Func<Task<T>> work, CancellationToken cancellationToken) =>
+        RunAsync(db, Account, accountId, work, cancellationToken);
+
+    private static async Task<T> RunAsync<T>(
+        KungFoodDbContext db, string setting, Guid id, Func<Task<T>> work, CancellationToken cancellationToken)
+    {
+        var owned = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        await using var _ = owned;
+
+        await db.Database.ExecuteSqlAsync($"SELECT set_config({setting}, {id.ToString()}, true)", cancellationToken);
+        var result = await work();
+
+        if (owned is null)
+            await db.Database.ExecuteSqlAsync($"SELECT set_config({setting}, '', true)", cancellationToken);
+        else
+            await owned.CommitAsync(cancellationToken);
+
+        return result;
+    }
+}
