@@ -4,7 +4,6 @@ using KungFood.Domain.Households;
 namespace KungFood.Repositories;
 
 /// <summary>Where accounts and their passkeys are kept.</summary>
-[OutsideHousehold("Accounts belong to people, not to households.")]
 public interface IAccountRepository
 {
     /// <summary>Whether an account already uses this email, whatever its case.</summary>

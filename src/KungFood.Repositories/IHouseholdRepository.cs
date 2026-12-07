@@ -15,6 +15,5 @@ public interface IHouseholdRepository
     Task<bool> IsMemberAsync(Guid householdId, Guid accountId, CancellationToken cancellationToken = default);
 
     /// <summary>Every household the account is a member of, in a stable order.</summary>
-    [OutsideHousehold("Finds the households of one account, so it cannot be given one.")]
     Task<IReadOnlyList<Household>> ForAccountAsync(Guid accountId, CancellationToken cancellationToken = default);
 }

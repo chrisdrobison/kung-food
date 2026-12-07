@@ -57,7 +57,7 @@ flowchart LR
 4. Handlers reach the outside world only through ports, injected normally.
 5. A slice has one `[WolverineHandler]` class, `<Slice>Handlers`, with one `Handle` per message. One slice does not call another slice's handler.
 6. One library per data source type: `src/DataSources/KungFood.DataSources.<Type>`.
-7. Every query and command is scoped to a household: a message carries a `Caller` (account and household) that only `ResolveCaller` can make for a member, and a port method takes `householdId`. A message or port that works outside a household says why with `[OutsideHousehold]`. `HouseholdScopeRules` fails on one that does not ([ADR 0007](../decisions/0007-household-scoping.md)).
+7. Every query and command is scoped to a household: a message carries a `Caller` (account and household) that only `ResolveCaller` can make for a member, and a port method takes `householdId`. A message or port method that works outside a household is listed with a reason in `tests/KungFood.Architecture.Tests/HouseholdScopeAllowList.cs`. `HouseholdScopeRules` fails on one that is neither scoped nor listed, and on a stale entry ([ADR 0007](../decisions/0007-household-scoping.md)).
 
 ## Module pages
 
