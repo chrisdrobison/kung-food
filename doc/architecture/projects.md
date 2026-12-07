@@ -1,0 +1,71 @@
+# Projects and references
+
+Every box is a project in `KungFood.slnx`, the web app in `src/web`, or something the AppHost starts. An arrow from A to B means A has a project reference to B in its `.csproj`. The arrows are the allow-list in `tests/KungFood.Architecture.Tests/DependencyRules.cs`, which fails on any other reference. Names drop the `KungFood.` prefix. Update this page in the same change as a reference or project changes.
+
+```mermaid
+flowchart TB
+    subgraph Hosts["Hosts"]
+        AppHost["AppHost<br/>starts the system"]
+        Web["Web<br/>HTTP API, composition root"]
+        Migrator["Migrator<br/>applies migrations"]
+    end
+
+    subgraph Core["Core"]
+        Interactors["Interactors<br/>handlers"]
+        Application["Application<br/>messages, refusals"]
+        Repositories["Repositories<br/>ports"]
+        Domain["Domain"]
+        Kitchen["Kitchen<br/>quantities"]
+    end
+
+    subgraph Sources["Data sources"]
+        Postgres["DataSources.Postgres"]
+        S3["DataSources.S3"]
+    end
+
+    Contracts["Contracts<br/>API request and response types"]
+    Defaults["ServiceDefaults"]
+
+    Web --> Application
+    Web --> Interactors
+    Web --> Contracts
+    Web --> Defaults
+    Web --> Postgres
+    Web --> S3
+    Migrator --> Postgres
+    Migrator --> Defaults
+    Interactors --> Application
+    Interactors --> Domain
+    Interactors --> Kitchen
+    Interactors --> Repositories
+    Application --> Domain
+    Application --> Kitchen
+    Repositories --> Domain
+    Repositories --> Kitchen
+    Postgres --> Domain
+    Postgres --> Kitchen
+    Postgres --> Repositories
+    S3 --> Domain
+    S3 --> Kitchen
+    S3 --> Repositories
+    Domain --> Kitchen
+
+    Vue["Vue web app<br/>src/web"]
+    PG[("PostgreSQL")]
+    Blob[("Blob store<br/>S3 API")]
+
+    Vue -. "HTTP, generated client" .-> Web
+    Postgres -. "EF Core, Npgsql" .-> PG
+    S3 -. "S3 API" .-> Blob
+    AppHost -. "starts" .-> Web
+    AppHost -. "starts" .-> Migrator
+    AppHost -. "starts" .-> Vue
+    AppHost -. "starts" .-> PG
+    AppHost -. "starts" .-> Blob
+```
+
+Solid arrows are project references. Dotted arrows are not: the web app calls the API over HTTP, a data source talks to its service at run time, and the AppHost starts things by path or image and references no project.
+
+In development the blob store is the `floci` S3 emulator. The TypeScript port of Kitchen lives in `src/web/src/kitchen/`, so it is inside the Vue app box. Both engines read the golden tables in `src/fixtures/kitchen/`.
+
+Test projects are not drawn. They are described in [tests/README.md](../../tests/README.md).

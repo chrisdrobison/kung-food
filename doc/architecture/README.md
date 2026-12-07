@@ -2,7 +2,7 @@
 
 Living document. Update it in the same change that alters the structure it describes. Rationale is in [../plans/01-architecture.md](../plans/01-architecture.md).
 
-Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist, and each new account owns a household that every command and query is scoped to, and a household lists its eaters: members plus eaters with no login (see Auth, Households and Eaters in the architecture plan). Everything else in the diagram is still planned.
+Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist, and each new account owns a household that every command and query is scoped to, and a household lists its eaters: members plus eaters with no login (see Auth, Households and Eaters in the architecture plan). Everything else in the diagram below is still planned. [projects.md](projects.md) shows what exists.
 
 ```mermaid
 flowchart LR
@@ -62,6 +62,6 @@ The TypeScript port is `src/web/src/kitchen/`. Both test suites read the one set
 7. Every query and command is scoped to a household: a message carries a `Caller` (account and household) that only `ResolveCaller` can make for a member (over HTTP the `HouseholdMember` policy sends it, not the controller), and a port method takes `householdId`. A message or port method that works outside a household is listed with a reason in `tests/KungFood.Architecture.Tests/HouseholdScopeAllowList.cs`. `HouseholdScopeRules` fails on one that is neither scoped nor listed, and on a stale entry ([ADR 0007](../decisions/0007-household-scoping.md)).
 8. Files go through `IBlobStore` (`KungFood.DataSources.S3`, [ADR 0008](../decisions/0008-s3-emulator-and-blob-keys.md)): every call takes `Guid householdId`, the adapter issues the `BlobId` and composes the object key, and another household's blob reads as absent. Contract tests in `KungFood.Testing` run against the in-memory fake (Specs) and the adapter on the floci emulator (Integration.Tests).
 
-Add one page per module here as each is built: purpose, ports, invariants, key decisions.
+Each module has a `README.md` in its folder: purpose, references, rules, where things go, how to test. The projects and their references, as they are today, are drawn in [projects.md](projects.md).
 
 See [ADR 0004](../decisions/0004-ports-and-adapters-layout.md) for why the projects are laid out this way.

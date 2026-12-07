@@ -1,0 +1,20 @@
+# Tests
+
+Test behaviour, not code ([hard rule 2](../CLAUDE.md#hard-rules)). The tiers, fastest first. All run with TUnit through `dotnet test --project <folder>`.
+
+| Tier | Project | Needs Docker | What it proves |
+|---|---|---|---|
+| Architecture | [`KungFood.Architecture.Tests`](KungFood.Architecture.Tests/README.md) | no | The dependency and layout rules hold |
+| Kitchen | [`KungFood.Kitchen.Tests`](KungFood.Kitchen.Tests/README.md) | no | Quantity maths, golden tables, properties |
+| Specs | [`KungFood.Specs`](KungFood.Specs/README.md) | no | Use cases through the bus, with in-memory fakes |
+| Web host | [`KungFood.Web.Tests`](KungFood.Web.Tests/README.md) | no | The API host in process: routes, protection, OpenAPI |
+| Integration | [`KungFood.Integration.Tests`](KungFood.Integration.Tests/README.md) | yes | Adapters and flows against the AppHost's real Postgres and blob store |
+
+[`KungFood.Testing`](KungFood.Testing/README.md) is a library, not a tier: fakes and port contracts shared by Specs and Integration.
+
+The web app has its own tests, run with `npm run test` in `src/web` ([web README](../src/web/README.md)). The commands for every tier are in [CLAUDE.md](../CLAUDE.md#commands).
+
+## Rules
+
+1. A project under `tests/` may reference only what the architecture tests allow: Specs reference no data source, EF Core, Npgsql or Aspire, and Testing references only ports and the domain (`DependencyRules`).
+2. An empty test project fails `dotnet test`, so a project is added by the slice that adds its first test.
