@@ -66,14 +66,15 @@ Exit: the planner prefers what is in the house, and another household co-edits a
 5. Suggestions workflow on shared recipes.
 6. Nutrition, printable cookbooks, holiday menus.
 
-## Turning this into GitHub issues
+## Tracking
 
-When the plans are approved:
+Created 2026-12-06:
 
-1. One GitHub Project with a column per phase.
-2. One epic issue per numbered item above, linking to its plan document.
-3. Epics are split into slices small enough for one pull request. Each slice issue carries its Given/When/Then scenarios from the plan as acceptance criteria.
-4. Labels by module (recipes, import, kitchen, planning, pantry, shopping, households, integrations, platform).
+- Project: https://github.com/users/chrisdrobison/projects/3, with a `Phase` field to group by.
+- One epic issue per numbered item above (issues 1 to 35), labelled `epic` plus a module label, in a milestone per phase.
+- Phase 0 has one epic that is not in the list above: the technical checks from ADRs 0001 and 0002 and the Aspire testing check (issue 2). The Google Drive and Paprika importers are separate epics from the main import pipeline.
+
+Before work starts on an epic, split it into slice issues small enough for one pull request. Each slice carries its Given/When/Then scenarios from the plan as acceptance criteria.
 
 ## Decisions needed before Phase 0 starts
 
