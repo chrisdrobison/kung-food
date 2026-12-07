@@ -34,6 +34,7 @@ Read only what the task needs.
 12. One `[WolverineHandler]` class per slice, `<Slice>Handlers` in `KungFood.Interactors/<Slice>/`, with one `Handle` overload per message. Commands and queries live in `KungFood.Application/<Slice>/`.
 13. Ports live in `KungFood.Repositories`, interfaces only, one per file. Adapters are `internal sealed` classes in a data source.
 14. One library per data source type under `src/DataSources/KungFood.DataSources.<Type>` (Postgres, a blob store, a model provider). It registers itself with an `AddKungFood<Type>(this IHostApplicationBuilder ...)` method.
+15. HTTP endpoints are controllers; every action declares its responses with `ActionResult<T>` and `[ProducesResponseType<T>]`; the OpenAPI golden file (`src/web/openapi.json`) is updated in the same change.
 
 ## Working with models
 
@@ -41,4 +42,4 @@ Use cheaper models as sub-agents for research, bulk reading, drafting from a cle
 
 ## Stack
 
-.NET 11, C# 15, Aspire, EF Core 11 + Npgsql, Wolverine, TUnit, Playwright, Reqnroll. Frontend: Vue 3 + TypeScript + Vite, Nuxt UI 4 (Tailwind CSS v4), Pinia, vite-plugin-pwa, Vitest.
+.NET 11, C# 15, Aspire, EF Core 11 + Npgsql, Wolverine, TUnit, Playwright, Reqnroll, ASP.NET Core controllers with OpenAPI (`Microsoft.AspNetCore.OpenApi`) and Scalar. Frontend: Vue 3 + TypeScript + Vite, Nuxt UI 4 (Tailwind CSS v4), Pinia, vite-plugin-pwa, Vitest.

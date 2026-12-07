@@ -10,17 +10,11 @@ internal static class WebAppHosting
         return app;
     }
 
-    public static WebApplication MapApi(this WebApplication app)
-    {
-        app.MapGet("/api/ping", () => Results.Json(new { message = "pong" }));
-        app.Map("/api/{**path}", () => Results.NotFound());
-        return app;
-    }
-
     // Any path nothing else handles gets the app's index page so deep links reach the client router.
+    // The API, its document and its reference are left out, so an unknown one is a 404 and not a page.
     public static WebApplication MapWebApp(this WebApplication app)
     {
-        app.MapFallbackToFile("{*path}", "index.html");
+        app.MapFallbackToFile("{*path:regex(^(?!(api|openapi|scalar)(/|$)).*)}", "index.html");
         return app;
     }
 }

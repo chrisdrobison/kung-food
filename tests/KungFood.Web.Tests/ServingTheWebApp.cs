@@ -1,14 +1,8 @@
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Wolverine;
-
 namespace KungFood.Web.Tests;
 
 public class ServingTheWebApp
 {
-    private const string IndexHtml = "<!doctype html><html><body><div id=\"app\"></div></body></html>";
+    private const string IndexHtml = BuiltSite.IndexHtml;
 
     [Test]
     public async Task A_deep_link_to_a_route_gets_the_apps_index_page()
@@ -81,36 +75,5 @@ public class ServingTheWebApp
         await Assert.That((int)response.StatusCode).IsEqualTo(200);
         await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/json");
         await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("{\"message\":\"pong\"}");
-    }
-
-    // The API host with a stand-in for the web app's build output as its web root.
-    private sealed class BuiltSite : WebApplicationFactory<Program>
-    {
-        private readonly string _webRoot = Directory.CreateTempSubdirectory("kungfood-web").FullName;
-
-        public BuiltSite()
-        {
-            Directory.CreateDirectory(Path.Combine(_webRoot, "assets"));
-            File.WriteAllText(Path.Combine(_webRoot, "index.html"), IndexHtml);
-            File.WriteAllText(Path.Combine(_webRoot, "assets", "app.js"), "console.log('app');");
-        }
-
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseWebRoot(_webRoot);
-            builder.UseSetting("ConnectionStrings:kungfood", "Host=localhost;Database=unused");
-            builder.ConfigureServices(services =>
-            {
-                services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear());
-                services.DisableAllWolverineMessagePersistence();
-            });
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            base.Dispose(disposing);
-            if (disposing && Directory.Exists(_webRoot))
-                Directory.Delete(_webRoot, recursive: true);
-        }
     }
 }

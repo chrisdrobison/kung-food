@@ -12,10 +12,16 @@ var migrator = builder.AddDotnetProject("migrator", "../KungFood.Migrator/KungFo
 
 var api = builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")
     .WithHttpEndpoint()
+    .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
     .WithReference(database)
     .WaitFor(database)
     .WaitForCompletion(migrator)
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health")
+    .WithUrls(context => context.Urls.Add(new ResourceUrlAnnotation
+    {
+        Url = $"{context.GetEndpoint("http")!.Url}/scalar",
+        DisplayText = "Scalar",
+    }));
 
 builder.AddViteApp("web", "../web")
     .WithNpm()

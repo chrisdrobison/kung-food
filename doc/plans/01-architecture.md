@@ -65,6 +65,17 @@ Rules, enforced by architecture tests:
 8. A slice may not call another slice's handler. Shared behaviour moves into the domain, or into a service in `Interactors` that both handlers call.
 9. Wolverine middleware handles cross-cutting concerns once: validation, authorisation by household, transaction, logging, AI budget.
 
+### HTTP transport
+
+The HTTP API is controllers, not minimal APIs ([ADR 0005](../decisions/0005-controllers-openapi-scalar.md)). The aim is that each action's signature and attributes say what it returns.
+
+1. Controllers live in `src/KungFood.Web/Controllers/`: `public sealed class XController(IMessageBus bus) : ControllerBase` with `[ApiController]`, an absolute `[Route("/api/...")]` and a named route on each verb attribute, `[HttpGet(Name = "...")]`. The route name becomes the OpenAPI `operationId`, and so the name of the generated TypeScript function.
+2. An action returns `ActionResult<T>` or `Task<ActionResult<T>>` and carries a `[ProducesResponseType<T>(StatusCodes.StatusXXX)]` for every status it can return. Its XML `<summary>` and `<response code>` docs flow into the OpenAPI document. Request and response types live in `KungFood.Contracts`, one per file.
+3. Errors are RFC 9457 problem details (`AddProblemDetails`, `UseStatusCodePages`, and `ProducesErrorResponseType(typeof(ProblemDetails))` for the assembly). A 404 or 405 under `/api` has a `application/problem+json` body. Bodies are JSON only.
+4. The OpenAPI document is served at `/openapi/v1.json` and Scalar at `/scalar`, in the Development environment only. The AppHost runs the `api` resource as Development and links Scalar from the dashboard. Scalar's agent, MCP, telemetry and developer-tools features are off because they call Scalar's own service. Both paths are left out of the SPA fallback, so in Production they are 404.
+5. The document is committed as `src/web/openapi.json`; the web app will generate its TypeScript client from it. `KungFood.Web.Tests` fails when the served document differs from the committed one. To update it, run `UPDATE_GOLDEN=1 dotnet test --project tests/KungFood.Web.Tests`, which rewrites the file and fails once on purpose; read the diff, commit it, and run the tests again without the variable.
+6. Architecture tests (`TransportRules`) forbid `MapGet`, `MapPost` and the like in `KungFood.Web`, require every controller to be a sealed `ControllerBase` with `[ApiController]`, require `[ProducesResponseType]` on every action, and forbid EF Core and Npgsql in the host.
+
 ### Solution layout
 
 ```
@@ -182,7 +193,7 @@ To add a wrapper:
 
 ### What this changes on the backend
 
-1. `KungFood.Web` becomes an API host: HTTP API, MCP endpoint, OAuth server. It serves the built Vue app from its web root in production. Any path that is not a file, an endpoint or under `/api` gets `index.html`, so deep links reach the router. Unknown `/api/*` paths return 404. `dotnet publish` runs `npm ci` and `npm run build` in `src/web` and publishes the output as `wwwroot`; a plain `dotnet build` never runs npm.
+1. `KungFood.Web` becomes an API host: HTTP API, MCP endpoint, OAuth server. It serves the built Vue app from its web root in production. Any path that is not a file, an endpoint or under `/api`, `/openapi` or `/scalar` gets `index.html`, so deep links reach the router. Unknown `/api/*` paths return 404. `dotnet publish` runs `npm ci` and `npm run build` in `src/web` and publishes the output as `wwwroot`; a plain `dotnet build` never runs npm.
 2. `KungFood.Contracts` stays as the request and response types the OpenAPI document is generated from.
 3. Public share pages (a shared recipe or cookbook) are rendered by the API host as plain HTML with link-preview metadata, so they work without JavaScript and unfurl in messages. Everything behind sign-in is the Vue app.
 4. Under Aspire, the AppHost starts the Vite dev server (resource `web`) alongside the API, so `aspire run` still starts everything. Aspire gives Vite its port and the API address; Vite proxies `/api` to that address, so the browser stays on one origin and the app calls relative `/api/...` URLs.

@@ -1,0 +1,43 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Wolverine;
+
+namespace KungFood.Web.Tests;
+
+// The API host with a stand-in for the web app's build output as its web root.
+internal sealed class BuiltSite(string environment = "Development") : WebApplicationFactory<Program>
+{
+    public const string IndexHtml = "<!doctype html><html><body><div id=\"app\"></div></body></html>";
+
+    private readonly string _webRoot = BuildWebRoot();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment(environment);
+        builder.UseWebRoot(_webRoot);
+        builder.UseSetting("ConnectionStrings:kungfood", "Host=localhost;Database=unused");
+        builder.ConfigureServices(services =>
+        {
+            services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear());
+            services.DisableAllWolverineMessagePersistence();
+        });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && Directory.Exists(_webRoot))
+            Directory.Delete(_webRoot, recursive: true);
+    }
+
+    private static string BuildWebRoot()
+    {
+        var webRoot = Directory.CreateTempSubdirectory("kungfood-web").FullName;
+        Directory.CreateDirectory(Path.Combine(webRoot, "assets"));
+        File.WriteAllText(Path.Combine(webRoot, "index.html"), IndexHtml);
+        File.WriteAllText(Path.Combine(webRoot, "assets", "app.js"), "console.log('app');");
+        return webRoot;
+    }
+}
