@@ -47,4 +47,11 @@ public class SystemStartup
 
         await Assert.That(installed).Contains("citext").And.Contains("pg_trgm").And.Contains("unaccent").And.Contains("vector");
     }
+
+    [Test]
+    public async Task One_system_is_started_for_the_whole_test_session()
+    {
+        await Assert.That(RunningSystem.Starts).IsEqualTo(1);
+        await Assert.That(System.StartupTime).IsGreaterThan(TimeSpan.Zero);
+    }
 }

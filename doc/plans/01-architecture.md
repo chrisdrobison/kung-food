@@ -109,7 +109,9 @@ The AppHost is a plain `Microsoft.NET.Sdk` project (`Aspire.AppHost.Sdk` is obso
 
 Postgres runs the `pgvector/pgvector:pg18` image. The first EF Core migration, in `KungFood.Infrastructure`, installs `pg_trgm`, `unaccent`, `citext` and `vector` in the `kungfood` database. The AppHost runs `KungFood.Migrator` once the database is ready, and the API waits for it to finish successfully before it starts, so no schema is created by hand or at request time. Running it again on an up-to-date database applies nothing. The same step creates Wolverine's message storage tables in the `wolverine` schema. The API registers Wolverine through `AddMessaging` in `KungFood.Infrastructure`, never creates those tables, and fails to start if they are missing. The connection string reaches the API only through Aspire, and the Postgres health check is part of `/health`.
 
-Only `KungFood.Architecture.Tests` and `KungFood.Integration.Tests` exist so far. Each other test project is created by the slice that adds its first test, because an empty test project fails `dotnet test`.
+Test projects that exist so far: `KungFood.Architecture.Tests`, `KungFood.Integration.Tests`, `KungFood.Kitchen.Tests`, `KungFood.Web.Tests` and `KungFood.Specs`. Each other test project is created by the slice that adds its first test, because an empty test project fails `dotnet test`.
+
+`KungFood.Specs` references Application only and hosts Wolverine in-process in mediator-only mode (no persistence, no transports), discovering the real handlers. It must not reference Infrastructure, EF Core, Npgsql or Aspire; the architecture tests enforce this. The first command in a process pays about one second of handler compilation, and later specs take 15 to 30 milliseconds.
 
 A modular monolith, one deployable. Modules (Recipes, Import, Kitchen, Planning, Pantry, Shopping, Households, Integrations) are folders with enforced boundaries, not services.
 
@@ -168,10 +170,10 @@ From the [Vue library research](../research/08-ui-libraries-vue.md) and the spik
 
 ## Testing: behaviour, not code
 
-1. **Specs are written against use cases.** A spec sends a command through the bus with in-memory fakes for ports and asserts on results and on what the fakes observed. Names read as behaviour: `Scaling_a_recipe_by_two_shows_one_tablespoon_instead_of_six_teaspoons`. Refactoring a handler's internals breaks no spec.
+1. **Specs are written against use cases.** A spec sends a command through the bus with in-memory fakes for ports and asserts on results and on what the fakes observed. Names read as behaviour: `Scaling_a_recipe_by_two_shows_one_tablespoon_instead_of_six_teaspoons`. Refactoring a handler's internals breaks no spec. Specs run with `dotnet test --project tests/KungFood.Specs` and need no Docker. See `tests/KungFood.Specs/README.md`.
 2. **No tests of private methods or of mocks talking to mocks.** If a class has no observable behaviour through a use case or the domain API, it has no test of its own.
 3. **The Kitchen engine is the exception by design**: it is a pure library with a large public surface, tested with golden tables and property tests.
-4. **Adapters get contract tests** against the real thing (Postgres and the blob store started by the Aspire AppHost, recorded HTTP fixtures for recipe pages).
+4. **Adapters get contract tests** against the real thing (Postgres and the blob store, started once per test session by the Aspire AppHost through `Aspire.Hosting.Testing`, recorded HTTP fixtures for recipe pages).
 5. **Acceptance specs in Gherkin are few** and cover journeys: import a recipe, plan a week, cook from a phone. The Given/When/Then scenarios in each plan document seed these.
 6. **Red, green, refactor.** The failing spec is written first and committed with the change.
 7. **AI behaviour is tested with recorded fixtures** for determinism, plus a small evaluation set (real recipe pages, real pantry photos) run on demand to measure extraction quality when a prompt or model changes.
@@ -190,7 +192,7 @@ The goal is that an agent can find what it needs without loading everything.
 ## Open questions
 
 0. Wolverine on .NET 11: checked on 2026-12-07 and it works. 6.67.1 (net10.0 assets) runs on net11.0 with EF Core 11, transactional middleware and the durable Postgres outbox. Remaining work: pre-generated handler code to avoid the Roslyn cost on the first command, and a move to 7.0 once it is stable. See [ADR 0001](../decisions/0001-wolverine-for-messaging.md).
-0. `Aspire.Hosting.Testing` with TUnit, and AppHost start-up time per test session, need a check in Phase 0. Aspire ships breaking majors often; pin the version and upgrade deliberately.
+0. `Aspire.Hosting.Testing` with TUnit works: one AppHost is shared per test session, and it takes about 12 seconds to become healthy on one Apple silicon laptop (measured 2026-12-07). Aspire ships breaking majors often; pin the version and upgrade deliberately.
 2. Meziantou.Framework.Imaging is young (first seen at 1.2.x, late 2026). Phase 0 checks it on real iPhone HEIC photos, AVIF encode time and resource limits on hostile input. NetVips is the fallback.
 3. OpenIddict has no built-in Client ID Metadata Document support; we would write it. This is security-critical code against a moving spec. See [05](05-ai-mcp-and-planning.md).
 4. Hosting target (Azure, Fly, a home server) is undecided and affects which Postgres extensions are available.

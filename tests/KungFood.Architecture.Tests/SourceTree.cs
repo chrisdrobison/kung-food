@@ -15,23 +15,23 @@ internal static class SourceTree
                 .Order()]
             : [];
 
-    public static IReadOnlyList<string> ProjectReferences(string project) =>
-        [.. XDocument.Load(ProjectFile(project))
+    public static IReadOnlyList<string> ProjectReferences(string project, string area = "src") =>
+        [.. XDocument.Load(ProjectFile(project, area))
             .Descendants("ProjectReference")
             .Select(r => Name(r.Attribute("Include")!.Value.Replace('\\', '/')))];
 
     // Every package the project resolves, including transitive ones.
-    public static IReadOnlyList<string> ResolvedPackages(string project)
+    public static IReadOnlyList<string> ResolvedPackages(string project, string area = "src")
     {
-        var assets = Path.Combine(Root, "src", $"KungFood.{project}", "obj", "project.assets.json");
+        var assets = Path.Combine(Root, area, $"KungFood.{project}", "obj", "project.assets.json");
         using var json = JsonDocument.Parse(File.ReadAllText(assets));
         return [.. json.RootElement.GetProperty("libraries").EnumerateObject()
             .Where(l => l.Value.GetProperty("type").GetString() == "package")
             .Select(l => l.Name.Split('/')[0])];
     }
 
-    private static string ProjectFile(string project) =>
-        Path.Combine(Root, "src", $"KungFood.{project}", $"KungFood.{project}.csproj");
+    private static string ProjectFile(string project, string area) =>
+        Path.Combine(Root, area, $"KungFood.{project}", $"KungFood.{project}.csproj");
 
     private static string Name(string path) =>
         Path.GetFileNameWithoutExtension(path)["KungFood.".Length..];
