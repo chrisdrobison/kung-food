@@ -2,7 +2,7 @@
 
 Household recipe management, meal planning, pantry and shopping. .NET 11, PostgreSQL, ports and adapters with vertical slices, MCP server for users' own Claude and ChatGPT.
 
-Status: Phase 0. Solution skeleton exists; no features yet.
+Status: Phase 0. Sign-in with passkeys, households, eaters and the blob store exist, with a web app shell. No recipe features yet.
 
 ## Where to look
 
@@ -14,7 +14,8 @@ Read only what the task needs.
 | How the system is put together | `doc/architecture/README.md` |
 | Why a choice was made | `doc/decisions/` (ADRs), then `doc/research/` for evidence |
 | What a term means | `doc/GLOSSARY.md` |
-| A module's rules | the `README.md` in that module's folder |
+| A module's rules | the `README.md` in that module's folder (`tests/README.md` for the test tiers) |
+| Which project references which | `doc/architecture/projects.md` |
 
 `doc/research/` files are long. Search them; do not load them whole.
 
@@ -36,6 +37,24 @@ Read only what the task needs.
 14. One library per data source type under `src/DataSources/KungFood.DataSources.<Type>` (Postgres, a blob store, a model provider). It registers itself with an `AddKungFood<Type>(this IHostApplicationBuilder ...)` method.
 15. HTTP endpoints are controllers; every action declares its responses with `ActionResult<T>` and `[ProducesResponseType<T>]`; the OpenAPI golden file (`src/web/openapi.json`) is updated in the same change.
 16. Access checks at the HTTP edge are ASP.NET Core authorization policies, named by a constant and applied with `[Authorize(Policy = ...)]`. A policy's handler asks through the message bus; the decision stays in an interactor. Every action names a policy or `[AllowAnonymous]`. No hand-written access checks in controller actions.
+
+## Commands
+
+From the repository root. Docker must be running for the AppHost and the integration tests.
+
+```
+dotnet build KungFood.slnx                              # keep at 0 warnings
+dotnet run --project src/KungFood.AppHost               # start the system
+dotnet test --project tests/KungFood.Architecture.Tests # layout rules
+dotnet test --project tests/KungFood.Kitchen.Tests      # quantity maths, golden tables
+dotnet test --project tests/KungFood.Specs              # use cases, in-memory fakes
+dotnet test --project tests/KungFood.Web.Tests          # API host in process
+dotnet test --project tests/KungFood.Integration.Tests  # real Postgres and blob store, Docker
+dotnet ef migrations add <Name> --project src/DataSources/KungFood.DataSources.Postgres --startup-project src/KungFood.Migrator --output-dir Migrations
+UPDATE_GOLDEN=1 dotnet test --project tests/KungFood.Web.Tests  # rewrites src/web/openapi.json; fails once on purpose
+(cd src/web && npm run generate:api)                    # regenerate the API client after an API change
+(cd src/web && npm ci && npm run lint && npm run lint:rule-check && npm run typecheck && npm run build && npm run check:tokens && npm run check:icons && npm run check:api && npm run test)
+```
 
 ## Working with models
 

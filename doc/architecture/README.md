@@ -2,7 +2,7 @@
 
 Living document. Update it in the same change that alters the structure it describes. Rationale is in [../plans/01-architecture.md](../plans/01-architecture.md).
 
-Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist, and each new account owns a household that every command and query is scoped to, and a household lists its eaters: members plus eaters with no login (see Auth, Households and Eaters in the architecture plan). Everything else in the diagram is still planned.
+Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist, and each new account owns a household that every command and query is scoped to, and a household lists its eaters: members plus eaters with no login (see Auth, Households and Eaters in the architecture plan). Everything else in the diagram below is still planned. [projects.md](projects.md) shows what exists.
 
 ```mermaid
 flowchart LR
@@ -65,6 +65,6 @@ The web app is a PWA ([ADR 0011](../decisions/0011-pwa-shell.md)): a Workbox ser
 9. Postgres row-level security is the second line ([ADR 0013](../decisions/0013-row-level-security.md)). The application connects as `kungfood_app`, which owns nothing and cannot bypass RLS; the migrator connects as the server's role and owns the tables. `Households`, `HouseholdMembers` and `Eaters` have forced policies on the transaction-local setting `kungfood.household_id`, which the Postgres data source sets from the `householdId` each repository method receives. Registration, `ResolveCaller` and listing an account's households use narrow, documented paths. The AppHost declares both connection strings and the role's password. `RowLevelSecurityGuard` in the integration tests fails when a household table has no forced policy.
 8. Files go through `IBlobStore` (`KungFood.DataSources.S3`, [ADR 0008](../decisions/0008-s3-emulator-and-blob-keys.md)): every call takes `Guid householdId`, the adapter issues the `BlobId` and composes the object key, and another household's blob reads as absent. Contract tests in `KungFood.Testing` run against the in-memory fake (Specs) and the adapter on the floci emulator (Integration.Tests).
 
-Add one page per module here as each is built: purpose, ports, invariants, key decisions.
+Each module has a `README.md` in its folder: purpose, references, rules, where things go, how to test. The projects and their references, as they are today, are drawn in [projects.md](projects.md).
 
 See [ADR 0004](../decisions/0004-ports-and-adapters-layout.md) for why the projects are laid out this way.

@@ -1,0 +1,29 @@
+# Web app
+
+The Vue 3 and TypeScript single-page app, built with Vite and Nuxt UI. It calls the API through a generated client and holds the TypeScript port of the Kitchen engine.
+
+## References
+
+It does not import .NET code. It talks to the API through `src/api/`, generated from `openapi.json`. The AppHost starts it with the API, and `KungFood.Web` publishes its build.
+
+## Rules
+
+Each is checked by an `npm run` script that CI runs.
+
+1. Feature code imports our `ui/` wrappers, never Nuxt UI or Iconify ([hard rule 9](../../CLAUDE.md#hard-rules)). `lint:rule-check` proves the lint rules reject a bad import.
+2. Feature code imports only `@/api` for the API. `src/api/generated/` is committed and `check:api` fails when it differs from `openapi.json` ([ADR 0009](../../doc/decisions/0009-generated-api-client.md)).
+3. `src/kitchen/` passes the golden fixtures in [`src/fixtures/kitchen/`](../fixtures/kitchen/README.md), the same ones the C# engine passes (`fixtures.test.ts`).
+4. The design tokens reach the built CSS and the fonts are bundled (`check:tokens`). Icons are bundled and the built JS never calls the Iconify service (`check:icons`).
+
+## Where things go
+
+`src/ui/` wrappers (`AppButton.vue`), `src/features/<feature>/` (`ping/usePingStore.ts`), `src/pages/`, `src/layout/`, `src/api/`, `src/kitchen/`. A test sits beside the file it tests as `*.test.ts`.
+
+## Run and test
+
+```
+npm ci
+npm run test
+```
+
+The other checks are in [CLAUDE.md](../../CLAUDE.md#commands). Start the app with the AppHost, not `npm run dev` by hand.

@@ -1,0 +1,25 @@
+# KungFood.Domain
+
+The domain types and the rules that belong to them: `Account`, `Household`, `Member`, `Eater`, `Blob`, and who is asking (`Caller`). Terms follow [the glossary](../../doc/GLOSSARY.md).
+
+## References
+
+`KungFood.Kitchen` only. It resolves no Wolverine, EF Core, Npgsql, ASP.NET Core or Aspire package (`The_core_resolves_no_messaging_database_or_web_packages` in `DependencyRules`).
+
+## Rules
+
+1. Plain C# types in native .NET types, with no framework attributes.
+2. Only the household handlers make a `Caller`; nothing else may write `new Caller(` (`Only_the_household_handlers_make_a_Caller` in `HouseholdScopeRules`).
+3. `IHouseholdScoped` is the marker for a command or query that acts in one household. It is defined here and implemented by messages in `KungFood.Application`.
+
+## Where things go
+
+One folder per slice, one type per file: `Eaters/Eater.cs`, `Eaters/EaterRules.cs`, `Households/Caller.cs`.
+
+## Tests
+
+No project of its own. Specs exercise it through the use cases:
+
+```
+dotnet test --project tests/KungFood.Specs
+```

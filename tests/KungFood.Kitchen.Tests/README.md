@@ -1,0 +1,22 @@
+# KungFood.Kitchen.Tests
+
+Tests of the Kitchen engine: the golden tables, and property tests over scaling, conversion and display.
+
+## References
+
+`KungFood.Kitchen` only, plus TUnit and CsCheck. The golden tables are in [`src/fixtures/kitchen/`](../../src/fixtures/kitchen/README.md) and are copied beside the test build.
+
+## Rules
+
+1. The golden tables are shared with the TypeScript port. Change a row there first, with a reason ([hard rule 8](../../CLAUDE.md#hard-rules)).
+2. A fixture file is read as a whole: `KitchenFixtures` runs every row of every `*.json` file in the folder.
+
+## Where things go
+
+`UsVolumeDisplayTests.cs` for table-driven display rows, `DisplayBoundsPropertyTests.cs` for a property, `KitchenGenerators.cs` for the CsCheck generators.
+
+## Run
+
+```
+dotnet test --project tests/KungFood.Kitchen.Tests
+```

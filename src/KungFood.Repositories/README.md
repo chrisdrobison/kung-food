@@ -1,0 +1,26 @@
+# KungFood.Repositories
+
+The ports: interfaces the handlers use to reach storage and other outside systems, written over Domain types and native .NET types.
+
+## References
+
+`KungFood.Domain` and `KungFood.Kitchen`. It resolves no package at all (`Repositories_resolves_no_packages_at_all`) and declares only interfaces (`KungFood_Repositories_declares_only_interfaces`).
+
+## Rules
+
+1. A flat folder, one interface per file ([hard rule 13](../../CLAUDE.md#hard-rules)).
+2. A method over household data takes `Guid householdId`. One that works outside a household is listed with a reason in `HouseholdScopeAllowList.cs` (`Every_port_method_takes_the_household_id_or_is_in_the_allow_list`).
+3. Implementations live in a [data source](../DataSources/KungFood.DataSources.Postgres/README.md), never here.
+
+## Where things go
+
+`IEaterRepository.cs`, `IBlobStore.cs`. A port with an adapter has one contract in [`tests/KungFood.Testing`](../../tests/KungFood.Testing/README.md), run against an in-memory fake and against the real adapter.
+
+## Tests
+
+```
+dotnet test --project tests/KungFood.Specs
+dotnet test --project tests/KungFood.Integration.Tests
+```
+
+The second needs Docker.

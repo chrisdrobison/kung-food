@@ -1,0 +1,28 @@
+# KungFood.DataSources.Postgres
+
+The PostgreSQL data source: the EF Core context, the migrations, the adapters for the repository ports, and Wolverine's Postgres message store.
+
+## References
+
+`Domain`, `Kitchen` and `Repositories` only. It never references `Application` (`A_data_source_cannot_reference_Application`, `DependencyRules`).
+
+## Rules
+
+1. Adapters are `internal sealed` classes that implement a port. Its entities are named for the thing (`Eater`), with no `Row` or `Entity` suffix ([hard rule 13](../../../CLAUDE.md#hard-rules)).
+2. Every query is scoped by `householdId`, and another household's data reads as absent ([ADR 0007](../../../doc/decisions/0007-household-scoping.md)).
+3. It registers itself with `AddKungFoodPostgres`, and gives Wolverine durability with `UseKungFoodPostgres` ([ADR 0004](../../../doc/decisions/0004-ports-and-adapters-layout.md)).
+4. The Migrator applies the migrations. Nothing creates a schema at request time.
+
+## Where things go
+
+One folder per slice: `Eaters/EaterRepository.cs`, `Eaters/Eater.cs`, `Eaters/EaterMapping.cs`. Migrations are in `Migrations/`. To add one, see [CLAUDE.md](../../../CLAUDE.md#commands).
+
+## Tests
+
+The adapters run against real Postgres, started by the AppHost:
+
+```
+dotnet test --project tests/KungFood.Integration.Tests
+```
+
+It needs Docker.
