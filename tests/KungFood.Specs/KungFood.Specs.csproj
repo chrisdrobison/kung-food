@@ -10,5 +10,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/KungFood.Application/KungFood.Application.csproj" />
     <ProjectReference Include="../../src/KungFood.Interactors/KungFood.Interactors.csproj" />
+    <ProjectReference Include="../KungFood.Testing/KungFood.Testing.csproj" />
   </ItemGroup>
 </Project>

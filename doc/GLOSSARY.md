@@ -90,8 +90,10 @@ The words this project uses, each with one meaning. Plans and code use these nam
 |---|---|
 | Golden fixture | A shared table of inputs and expected outputs that both the C# and TypeScript Kitchen engines must pass. Change the fixtures first. |
 | Port | An interface in `KungFood.Repositories` that a data source implements, such as `IRecipeStore` or `IModelGateway`. Interfaces only, one per file. |
+| Blob | A file kept for a household (a photo, an upload, an original), with its content type. A blob store issues its `BlobId`; the id means something only inside one household, and another household's blob reads as absent. |
 | Adapter | A class that implements a port, `internal sealed`, inside a data source. |
 | Data source | A library under `src/DataSources` that holds the adapters for one kind of outside system (Postgres, a blob store, a model provider). One library per type. |
+| Contract test | One test class in `KungFood.Testing` that states what every implementation of a port does. The in-memory fake and the real adapter each inherit it. |
 | Interactor | A Wolverine handler. A slice has one `<Slice>Handlers` class in `KungFood.Interactors` with one `Handle` overload per command or query. |
 | Slice | One area of use cases: its commands and queries in `KungFood.Application/<Slice>/`, its handlers in `KungFood.Interactors/<Slice>/<Slice>Handlers.cs`. |
 | Transport | A way in to the core (HTTP API, MCP tool, background job). It maps a request to a command, sends it on the bus and contains no logic. |

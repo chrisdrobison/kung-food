@@ -30,7 +30,7 @@ flowchart LR
 
     subgraph Driven["Ways out (data sources, src/DataSources)"]
         PG[("PostgreSQL<br/>FTS, trigram, pgvector")]
-        BLOB[("Blob store<br/>S3 compatible")]
+        BLOB[("Blob store<br/>S3 compatible (DataSources.S3)")]
         LLM["Model providers<br/>Anthropic, OpenAI, local"]
         FETCH["Page fetchers<br/>HTTP, Playwright"]
         EXT["Google Drive, CalDAV,<br/>webhooks, barcode lookups"]
@@ -58,8 +58,7 @@ flowchart LR
 5. A slice has one `[WolverineHandler]` class, `<Slice>Handlers`, with one `Handle` per message. One slice does not call another slice's handler.
 6. One library per data source type: `src/DataSources/KungFood.DataSources.<Type>`.
 7. Every query and command is scoped to a household: a message carries a `Caller` (account and household) that only `ResolveCaller` can make for a member (over HTTP the `HouseholdMember` policy sends it, not the controller), and a port method takes `householdId`. A message or port method that works outside a household is listed with a reason in `tests/KungFood.Architecture.Tests/HouseholdScopeAllowList.cs`. `HouseholdScopeRules` fails on one that is neither scoped nor listed, and on a stale entry ([ADR 0007](../decisions/0007-household-scoping.md)).
-
-## Module pages
+8. Files go through `IBlobStore` (`KungFood.DataSources.S3`, [ADR 0008](../decisions/0008-s3-emulator-and-blob-keys.md)): every call takes `Guid householdId`, the adapter issues the `BlobId` and composes the object key, and another household's blob reads as absent. Contract tests in `KungFood.Testing` run against the in-memory fake (Specs) and the adapter on the floci emulator (Integration.Tests).
 
 Add one page per module here as each is built: purpose, ports, invariants, key decisions.
 

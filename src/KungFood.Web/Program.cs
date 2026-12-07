@@ -1,4 +1,5 @@
 using KungFood.DataSources.Postgres;
+using KungFood.DataSources.S3;
 using KungFood.Interactors;
 using KungFood.Web;
 using KungFood.Web.Auth;
@@ -8,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.AddKungFoodPostgres();
+builder.AddKungFoodS3();
 builder.AddKungFoodInteractors(options => options.UseKungFoodPostgres(builder.Configuration));
 builder.AddApi();
 builder.AddAuth();

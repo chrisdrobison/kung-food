@@ -1,0 +1,21 @@
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+
+namespace KungFood.DataSources.S3;
+
+/// <summary>Reports unready when the blob bucket is unreachable.</summary>
+internal sealed class BlobStoreHealthCheck(S3BlobStore store) : IHealthCheck
+{
+    public async Task<HealthCheckResult> CheckHealthAsync(
+        HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await store.EnsureReachableAsync(cancellationToken);
+            return HealthCheckResult.Healthy();
+        }
+        catch (Exception unreachable)
+        {
+            return HealthCheckResult.Unhealthy("the blob bucket is unreachable.", unreachable);
+        }
+    }
+}

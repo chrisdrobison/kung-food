@@ -15,6 +15,7 @@
     <ProjectReference Include="../KungFood.Application/KungFood.Application.csproj" />
     <ProjectReference Include="../KungFood.Interactors/KungFood.Interactors.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.Postgres/KungFood.DataSources.Postgres.csproj" />
+    <ProjectReference Include="../DataSources/KungFood.DataSources.S3/KungFood.DataSources.S3.csproj" />
     <ProjectReference Include="../KungFood.Contracts/KungFood.Contracts.csproj" />
     <ProjectReference Include="../KungFood.ServiceDefaults/KungFood.ServiceDefaults.csproj" />
   </ItemGroup>

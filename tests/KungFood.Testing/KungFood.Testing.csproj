@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/KungFood.Domain/KungFood.Domain.csproj" />
+    <ProjectReference Include="../../src/KungFood.Repositories/KungFood.Repositories.csproj" />
+  </ItemGroup>
+</Project>
