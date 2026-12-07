@@ -76,6 +76,8 @@ Created 2026-12-06:
 
 Before work starts on an epic, split it into slice issues small enough for one pull request. Each slice carries its Given/When/Then scenarios from the plan as acceptance criteria.
 
+Phase 0 is split: issues 36 to 69, labelled `slice`, each a sub-issue of its epic with its dependencies listed. Slices with no dependencies, where work can start: 36 (solution and dependency rules) and 62 (glossary).
+
 ## Decisions needed before Phase 0 starts
 
 1. ~~Frontend~~ Decided: Vue with Nuxt UI. See [ADR 0003](../decisions/0003-vue-frontend.md).
