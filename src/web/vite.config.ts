@@ -63,8 +63,9 @@ export default defineConfig({
   server: {
     port: process.env.PORT ? Number(process.env.PORT) : undefined,
     strictPort: Boolean(process.env.PORT),
+    // The Host is kept, so Google's redirect URI and the app share one origin in development.
     proxy: process.env.API_URL
-      ? { '/api': { target: process.env.API_URL, changeOrigin: true } }
+      ? { '/api': { target: process.env.API_URL } }
       : undefined,
   },
 })

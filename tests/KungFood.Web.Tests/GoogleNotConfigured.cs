@@ -39,6 +39,24 @@ public class GoogleNotConfigured
     }
 
     [Test]
+    [Arguments("/api/auth/google/sign-in")]
+    [Arguments("/api/auth/google/sign-in/complete")]
+    public async Task A_browser_is_sent_back_to_the_sign_in_page_with_the_refusal_named(string path)
+    {
+        using var site = new BuiltSite();
+        using var client = site.CreateClient(new() { AllowAutoRedirect = false });
+        using var navigation = new HttpRequestMessage(HttpMethod.Get, path);
+        navigation.Headers.Accept.ParseAdd("text/html");
+
+        var response = await client.SendAsync(navigation);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
+        await Assert
+            .That(response.Headers.Location!.OriginalString)
+            .IsEqualTo("/sign-in?problem=external-sign-in-not-configured");
+    }
+
+    [Test]
     [Arguments("/api/auth/google/link")]
     [Arguments("/api/auth/google/link/complete")]
     public async Task Linking_needs_a_session_before_it_says_anything_else(string path)

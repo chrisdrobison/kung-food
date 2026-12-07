@@ -42,6 +42,13 @@ describe('AppButton', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
+  it('is a plain link to a page the server answers when external, which the router never takes', () => {
+    const wrapper = mountApp(() => h(AppButton, { label: 'Go', to: '/api/somewhere?x=%2Fa', external: true }))
+    const link = wrapper.root.querySelector('a')!
+    expect(link.getAttribute('href')).toBe('/api/somewhere?x=%2Fa')
+    expect(link.textContent?.trim()).toBe('Go')
+  })
+
   it('submits a form when its type is submit', () => {
     const onSubmit = vi.fn((e: Event) => e.preventDefault())
     const wrapper = mountApp(() => h('form', { onSubmit }, [h(AppButton, { label: 'Go', type: 'submit' })]))

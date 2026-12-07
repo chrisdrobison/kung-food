@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import ContinueWithGoogle from '@/features/session/ContinueWithGoogle.vue'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import { passkeysSupported, unsupportedMessage } from '@/features/session/passkeys'
 import { returnTarget } from '@/features/session/sessionGuard'
@@ -20,6 +21,7 @@ const nameError = ref<string>()
 const failure = ref<string | null>(null)
 const working = ref(false)
 const supported = passkeysSupported()
+const carried = computed(() => (typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {}))
 
 async function submit() {
   failure.value = null
@@ -80,9 +82,11 @@ async function submit() {
       />
     </form>
 
+    <ContinueWithGoogle />
+
     <p class="text-ink-muted">
       Already have an account?
-      <RouterLink :to="{ name: 'sign-in', query: route.query }" class="font-medium text-primary underline">
+      <RouterLink :to="{ name: 'sign-in', query: carried }" class="font-medium text-primary underline">
         Sign in
       </RouterLink>
     </p>

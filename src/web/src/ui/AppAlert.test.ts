@@ -21,6 +21,15 @@ describe('AppAlert', () => {
     expect(wrapper.root.querySelector('[role="alert"]')).toBeNull()
   })
 
+  it('announces a success politely and not by colour alone', () => {
+    const wrapper = alert({ tone: 'good', title: 'Saved' }, 'Google is linked.')
+    const region = wrapper.root.querySelector('[role="status"]')!
+    expect(region.textContent).toContain('Saved')
+    expect(region.textContent).toContain('Google is linked.')
+    expect(region.querySelector('svg, [class*="i-"]')).not.toBeNull()
+    expect(wrapper.root.querySelector('[role="alert"]')).toBeNull()
+  })
+
   it('is not interactive', () => {
     expect(alert({}).root.querySelector('button, a, input, [tabindex]')).toBeNull()
   })

@@ -8,6 +8,7 @@ const props = withDefaults(
   defineProps<{
     label?: string
     to?: ButtonProps['to']
+    external?: boolean
     variant?: 'primary' | 'secondary' | 'quiet'
     icon?: AppIconName
     type?: 'button' | 'submit'
@@ -35,6 +36,7 @@ const style = computed(() => {
   <UButton
     :label="props.label"
     :to="props.to"
+    :external="props.external"
     :icon="props.icon"
     :type="props.type"
     :disabled="props.disabled"

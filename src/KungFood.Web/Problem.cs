@@ -5,6 +5,9 @@ namespace KungFood.Web;
 /// <summary>One refusal's stable name, its summary and its status.</summary>
 internal sealed record Problem(string Type, string Title, int Status)
 {
+    /// <summary>The part of <see cref="Type"/> after the last colon.</summary>
+    internal string Slug => Type[(Type.LastIndexOf(':') + 1)..];
+
     internal ProblemDetails Refusing(string detail) =>
         new()
         {

@@ -6,6 +6,7 @@ using System.Web;
 using Aspire.Hosting.Testing;
 using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.Passkeys;
+using KungFood.StandIns;
 using Npgsql;
 
 namespace KungFood.Integration.Tests.Google;
@@ -459,8 +460,109 @@ public class SigningInWithGoogle
             .IsEqualTo(0);
     }
 
-    private Browser NewBrowser() =>
-        new(System.App.GetEndpoint("api", "http"), followRedirects: false);
+    [Test]
+    public async Task A_browser_whose_email_is_unverified_is_sent_back_to_the_sign_in_page()
+    {
+        using var browser = NewBrowser(navigating: true);
+
+        var back = await GoogleFlow.Run(
+            browser,
+            System.Google,
+            "/api/auth/google/sign-in?returnUrl=%2Fpantry",
+            System.Google.NewPerson(emailVerified: false)
+        );
+
+        await Assert.That(back.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
+        await Assert
+            .That(back.Headers.Location!.OriginalString)
+            .IsEqualTo("/sign-in?problem=external-email-unverified");
+        await Assert.That(browser.Cookies.Keys).DoesNotContain("kf.session");
+    }
+
+    [Test]
+    public async Task A_browser_whose_email_belongs_to_a_passkey_account_is_sent_back_to_the_sign_in_page()
+    {
+        var (account, _) = await PasskeyAccount(new SoftwareAuthenticator());
+        using var browser = NewBrowser(navigating: true);
+
+        var back = await GoogleFlow.Run(
+            browser,
+            System.Google,
+            "/api/auth/google/sign-in",
+            System.Google.NewPerson(email: account.Email)
+        );
+
+        await Assert
+            .That(back.Headers.Location!.OriginalString)
+            .IsEqualTo("/sign-in?problem=external-email-in-use");
+    }
+
+    [Test]
+    public async Task A_browser_that_fails_the_callback_is_sent_back_to_the_sign_in_page()
+    {
+        using var browser = NewBrowser(navigating: true);
+
+        var back = await GoogleFlow.Run(
+            browser,
+            System.Google,
+            "/api/auth/google/sign-in",
+            System.Google.NewPerson(),
+            callback => new Uri(Regex.Replace(callback.AbsoluteUri, "state=[^&]+", "state=forged"))
+        );
+
+        await Assert
+            .That(back.Headers.Location!.OriginalString)
+            .IsEqualTo("/sign-in?problem=external-sign-in-failed");
+    }
+
+    [Test]
+    public async Task A_signed_in_browser_refused_a_link_is_sent_back_to_the_account_page()
+    {
+        var alex = System.Google.NewPerson();
+        var (_, first) = await PasskeyAccount(new SoftwareAuthenticator());
+        await GoogleFlow.Run(first, System.Google, "/api/auth/google/link", alex);
+        var (_, second) = await PasskeyAccount(new SoftwareAuthenticator());
+        using var navigating = NewBrowser(navigating: true);
+        navigating.SetCookies(second.Cookies);
+
+        var taken = await GoogleFlow.Run(navigating, System.Google, "/api/auth/google/link", alex);
+        var failed = await GoogleFlow.Run(
+            navigating,
+            System.Google,
+            "/api/auth/google/link",
+            System.Google.NewPerson(),
+            callback => new Uri(Regex.Replace(callback.AbsoluteUri, "state=[^&]+", "state=forged"))
+        );
+
+        await Assert
+            .That(taken.Headers.Location!.OriginalString)
+            .IsEqualTo("/account?problem=external-login-taken");
+        await Assert
+            .That(failed.Headers.Location!.OriginalString)
+            .IsEqualTo("/account?problem=external-sign-in-failed");
+    }
+
+    [Test]
+    public async Task A_browser_that_links_google_is_sent_back_to_where_it_asked()
+    {
+        var (_, signedIn) = await PasskeyAccount(new SoftwareAuthenticator());
+        using var navigating = NewBrowser(navigating: true);
+        navigating.SetCookies(signedIn.Cookies);
+
+        var back = await GoogleFlow.Run(
+            navigating,
+            System.Google,
+            $"/api/auth/google/link?returnUrl={Uri.EscapeDataString("/account?linked=google")}",
+            System.Google.NewPerson()
+        );
+
+        await Assert
+            .That(back.Headers.Location!.OriginalString)
+            .IsEqualTo("/account?linked=google");
+    }
+
+    private Browser NewBrowser(bool navigating = false) =>
+        new(System.App.GetEndpoint("api", "http"), followRedirects: false, navigating);
 
     private async Task<(AccountBody Account, Browser SignedIn)> PasskeyAccount(
         SoftwareAuthenticator passkey

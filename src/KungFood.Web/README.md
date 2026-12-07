@@ -20,6 +20,8 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 
 `Controllers/EatersController.cs`, `Controllers/GoogleController.cs` and `Controllers/InvitationsController.cs` for endpoints, `Auth/` for sign-in and policies (`GoogleHosting.cs` configures the Google handler), `EaterMapping.cs` for Domain to Contracts mapping. `Program.cs` wires everything.
 
+A refusal on the Google routes is a problem to a script and a redirect to `/sign-in?problem=<slug>` (`/account?problem=<slug>` when linking) to a browser navigation, which sends `Accept: text/html` ([ADR 0015](../../doc/decisions/0015-google-sign-in.md), decision 13).
+
 ## Setting up Google sign-in
 
 Optional. Without it the app runs, `GET /api/auth/providers` says `google: false` and the Google routes answer `external-sign-in-not-configured`. The owner does this once, in Google Cloud:
@@ -27,7 +29,7 @@ Optional. Without it the app runs, `GET /api/auth/providers` says `google: false
 1. Create or choose a project in the Google Cloud console, and open Google Auth Platform.
 2. Configure the consent screen. User type External. App name, support email, and developer contact email are required. Scopes: only `openid`, `email` and `profile`, which need no verification review. While the app is in Testing, add each person who will sign in as a test user; publish the app to let anyone in.
 3. Create an OAuth client: application type Web application.
-4. Under Authorised redirect URIs add `<origin of the API>/api/auth/google/callback`. Production: `https://<your host>/api/auth/google/callback`. Development with the AppHost: `http://localhost:<port of the api resource>/api/auth/google/callback` (the port is on the api resource in the Aspire dashboard; set a fixed one in the AppHost if it changes between runs). No authorised JavaScript origin is needed: the browser never calls Google from our page.
+4. Under Authorised redirect URIs add `<origin of the API>/api/auth/google/callback`. Production: `https://<your host>/api/auth/google/callback`. Development with the AppHost: `http://localhost:<port of the web resource>/api/auth/google/callback` (the Vite dev server's port, on the web resource in the Aspire dashboard; it changes between runs unless you fix it in the AppHost). No authorised JavaScript origin is needed: the browser never calls Google from our page.
 5. Copy the client id and client secret.
 6. Give them to the AppHost as parameters, kept out of the repository:
 

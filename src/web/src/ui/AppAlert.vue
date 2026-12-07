@@ -3,13 +3,18 @@ import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
 import type { AppIconName } from './icons'
 
-const props = withDefaults(defineProps<{ tone?: 'bad' | 'caution'; title?: string }>(), { tone: 'bad' })
+const props = withDefaults(defineProps<{ tone?: 'bad' | 'caution' | 'good'; title?: string }>(), { tone: 'bad' })
 
-const icon = computed<AppIconName>(() => (props.tone === 'bad' ? 'lucide:triangle-alert' : 'lucide:info'))
-const toneClass = computed(() =>
-  props.tone === 'bad'
-    ? 'bg-tone-bad text-tone-bad-ink border-tone-bad-line'
-    : 'bg-tone-caution text-tone-caution-ink border-tone-caution-line',
+const icon = computed<AppIconName>(() =>
+  props.tone === 'bad' ? 'lucide:triangle-alert' : props.tone === 'good' ? 'lucide:check' : 'lucide:info',
+)
+const toneClass = computed(
+  () =>
+    ({
+      bad: 'bg-tone-bad text-tone-bad-ink border-tone-bad-line',
+      caution: 'bg-tone-caution text-tone-caution-ink border-tone-caution-line',
+      good: 'bg-tone-good text-tone-good-ink border-tone-good-line',
+    })[props.tone],
 )
 </script>
 

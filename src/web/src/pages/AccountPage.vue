@@ -1,0 +1,81 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { googleProblemIn, linkGoogleUrl } from '@/features/session/googleSignIn'
+import { useProvidersStore } from '@/features/session/useProvidersStore'
+import { useSessionStore } from '@/features/session/useSessionStore'
+import { useSignInMethodsStore } from '@/features/session/useSignInMethodsStore'
+import AppAlert from '@/ui/AppAlert.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppChip from '@/ui/AppChip.vue'
+
+const session = useSessionStore()
+const providers = useProvidersStore()
+const methods = useSignInMethodsStore()
+const route = useRoute()
+const notice = ref<HTMLElement | null>(null)
+
+const refused = computed(() => googleProblemIn(route))
+const linked = computed(() => route.query.linked === 'google' && methods.googleLinked)
+const passkeys = computed(() => Number(methods.methods?.passkeys ?? 0))
+
+onMounted(async () => {
+  void providers.load()
+  await methods.load()
+  await nextTick()
+  const message = notice.value?.querySelector<HTMLElement>('[role]')
+  if (!message) return
+  message.tabIndex = -1
+  message.focus()
+})
+</script>
+
+<template>
+  <div class="p-4 md:p-6">
+    <h1 class="text-2xl font-semibold">Your account</h1>
+    <div class="mt-2 h-1 w-12 rounded-full bg-highlight" />
+
+    <div class="mt-4 max-w-xl space-y-4">
+      <div v-if="refused || linked" ref="notice">
+        <AppAlert v-if="refused" :title="refused.title">{{ refused.message }}</AppAlert>
+        <AppAlert v-else tone="good" title="Google is linked">
+          You can now sign in with Google or with your passkey. Both reach this account.
+        </AppAlert>
+      </div>
+
+      <p v-if="session.account" class="text-ink-muted">
+        {{ session.account.displayName }}, {{ session.account.email }}
+      </p>
+
+      <section aria-labelledby="sign-in-methods" class="rounded-lg border border-line bg-surface p-4 sm:p-6">
+        <h2 id="sign-in-methods" class="text-lg font-semibold">Ways to sign in</h2>
+
+        <AppAlert v-if="methods.failed" tone="caution" class="mt-4">
+          Could not load your sign-in methods. Check your connection and reload.
+        </AppAlert>
+
+        <ul v-else-if="methods.methods" class="mt-4 divide-y divide-line">
+          <li class="flex min-h-11 items-center justify-between gap-3 py-3">
+            <span>Passkeys</span>
+            <AppChip
+              :label="passkeys === 1 ? '1 passkey' : `${passkeys} passkeys`"
+              :tone="passkeys > 0 ? 'good' : 'neutral'"
+            />
+          </li>
+          <li class="flex min-h-11 flex-wrap items-center justify-between gap-3 py-3">
+            <span>Google</span>
+            <AppChip v-if="methods.googleLinked" label="Linked" tone="good" icon="lucide:check" />
+            <AppButton
+              v-else-if="providers.google"
+              variant="secondary"
+              label="Link Google"
+              external
+              :to="linkGoogleUrl()"
+            />
+            <AppChip v-else label="Not set up on this server" />
+          </li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</template>

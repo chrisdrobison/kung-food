@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -10,10 +11,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace KungFood.Integration.Tests.Google;
+namespace KungFood.StandIns;
 
-// A minimal OpenID Connect provider: discovery, signing keys, authorize and token endpoints. The test plays the
-// person at its sign-in page by adding `as=<person id>` to the authorize URL. It checks PKCE and the client secret.
+// A minimal OpenID Connect provider: discovery, signing keys, authorize and token endpoints. A test plays the person
+// at its sign-in page by adding `as=<person id>` to the authorize URL; a browser gets a small form instead.
+// It checks PKCE and the client secret.
 public sealed class StandInGoogle : IAsyncDisposable
 {
     public const string ClientId = "kungfood-test-client";
@@ -118,9 +120,13 @@ public sealed class StandInGoogle : IAsyncDisposable
             || string.IsNullOrEmpty(query["state"])
             || string.IsNullOrEmpty(query["nonce"])
             || string.IsNullOrEmpty(query["redirect_uri"])
-            || !_people.TryGetValue(query["as"].ToString(), out var person)
         )
             return Results.BadRequest("The request is not one this provider will sign in.");
+
+        if (!TryChoosePerson(request, out var person))
+            return request.Headers.Accept.ToString().Contains("text/html")
+                ? Results.Content(SignInPage(query), "text/html")
+                : Results.BadRequest("The request is not one this provider will sign in.");
 
         var code = Base64Url(RandomNumberGenerator.GetBytes(24));
         _codes[code] = new IssuedCode(
@@ -133,6 +139,70 @@ public sealed class StandInGoogle : IAsyncDisposable
         var back =
             $"{query["redirect_uri"]}?code={code}&state={Uri.EscapeDataString(query["state"]!)}";
         return Results.Redirect(back);
+    }
+
+    // Either a person a test made (`as`), or one a browser typed into the form. The same email is the same Google account.
+    private bool TryChoosePerson(HttpRequest request, out GooglePerson person)
+    {
+        var query = request.Query;
+        if (_people.TryGetValue(query["as"].ToString(), out var known))
+        {
+            person = known;
+            return true;
+        }
+
+        var email = query["email"].ToString().Trim();
+        if (email.Length == 0)
+        {
+            person = null!;
+            return false;
+        }
+
+        var hash = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(email.ToLowerInvariant()))
+        );
+        var name = query["name"].ToString().Trim();
+        person = new GooglePerson(
+            hash,
+            $"sub-{hash[..24]}",
+            email,
+            query["verified"] == "yes",
+            name.Length > 0 ? name : email
+        );
+        _people[person.Id] = person;
+        return true;
+    }
+
+    private static string SignInPage(IQueryCollection query)
+    {
+        var carried = string.Concat(
+            query
+                .Where(pair => pair.Key is not ("email" or "name" or "verified" or "as"))
+                .Select(pair =>
+                    $"<input type=\"hidden\" name=\"{WebUtility.HtmlEncode(pair.Key)}\" value=\"{WebUtility.HtmlEncode(pair.Value.ToString())}\">"
+                )
+        );
+        return $"""
+            <!doctype html>
+            <html lang="en">
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Stand-in Google sign-in</title>
+            </head>
+            <body style="font-family: sans-serif; max-width: 24rem; margin: 3rem auto; padding: 0 1rem">
+            <h1>Stand-in Google</h1>
+            <p>A test double for Google's sign-in page. Choose who is signing in.</p>
+            <form method="get" action="/authorize">
+            {carried}
+            <p><label>Email <input name="email" type="email" required autocomplete="off"></label></p>
+            <p><label>Name <input name="name" autocomplete="off"></label></p>
+            <p><label><input name="verified" type="checkbox" value="yes" checked> Google has verified this email</label></p>
+            <p><button type="submit">Continue</button></p>
+            </form>
+            </body>
+            </html>
+            """;
     }
 
     private IResult Token(HttpRequest request)

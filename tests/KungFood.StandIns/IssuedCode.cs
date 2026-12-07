@@ -1,4 +1,4 @@
-namespace KungFood.Integration.Tests.Google;
+namespace KungFood.StandIns;
 
 internal sealed record IssuedCode(
     GooglePerson Person,

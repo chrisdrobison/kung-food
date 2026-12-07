@@ -134,6 +134,23 @@ describe('register page', () => {
     app.stop()
   })
 
+  it('offers Continue with Google, carrying where the person was going, only when the server has it', async () => {
+    const google = (available: boolean) => ({
+      ...ceremony,
+      'GET /api/auth/providers': () => Response.json({ google: available }),
+    })
+    const find = (root: HTMLElement) =>
+      [...root.querySelectorAll('a')].find((a) => a.textContent?.includes('Continue with Google'))
+
+    const offered = await mountRoutedApp('/register?redirect=/pantry', google(true))
+    expect(find(offered.root)?.getAttribute('href')).toBe('/api/auth/google/sign-in?returnUrl=%2Fpantry')
+    offered.stop()
+
+    const withheld = await mountRoutedApp('/register', google(false))
+    expect(find(withheld.root)).toBeUndefined()
+    withheld.stop()
+  })
+
   it('links to sign-in', async () => {
     const app = await mountRoutedApp('/register?redirect=/pantry', ceremony)
     const link = [...app.root.querySelectorAll('a')].find((a) => a.textContent?.includes('Sign in'))!

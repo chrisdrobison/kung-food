@@ -1,4 +1,4 @@
-namespace KungFood.Integration.Tests.Google;
+namespace KungFood.StandIns;
 
 /// <summary>Someone who can sign in at the stand-in provider, and what it will say about them.</summary>
 public sealed record GooglePerson(

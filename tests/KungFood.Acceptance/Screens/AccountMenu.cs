@@ -11,6 +11,9 @@ public sealed class AccountMenu(Device device)
     public async Task ShouldShowSignedInAsAsync(string name) =>
         await Expect(Menu).ToContainTextAsync($"Signed in as {name}");
 
+    public async Task OpenYourAccountAsync() =>
+        await Menu.GetByRole(AriaRole.Link, new() { Name = "Your account" }).ClickAsync();
+
     public async Task SignOutAsync() =>
         await Menu.GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
 }

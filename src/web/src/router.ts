@@ -24,6 +24,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('./pages/PlaceholderPage.vue'),
     meta: { title: 'List', description: 'The shopping list will be built here.' },
   },
+  { path: '/account', name: 'account', component: () => import('./pages/AccountPage.vue') },
   { path: '/status', name: 'status', component: () => import('./pages/HomePage.vue') },
   { path: '/about', name: 'about', component: () => import('./pages/AboutPage.vue') },
   ...(import.meta.env.DEV

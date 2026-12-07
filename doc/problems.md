@@ -27,4 +27,6 @@ A test fails when `src/KungFood.Web` names a type that is not listed here, and w
 | `urn:kungfood:problem:external-login-taken` | 409 | The Google identity is already linked to another account. |
 | `urn:kungfood:problem:missing-request-header` | 400 | A write under `/api` did not send `X-KF-Request: 1`. |
 
+The five `external-` problems above are answered as JSON to a script. To a browser navigation (a request that accepts `text/html`) the Google routes redirect instead to `/sign-in?problem=<slug>`, or `/account?problem=<slug>` when linking, and the web app shows its own message for the slug ([ADR 0015](decisions/0015-google-sign-in.md), decision 13).
+
 Other refusals, such as a body that does not parse, a path that does not exist or a method that is not allowed, carry the framework's own problem details and no `urn:kungfood:problem:` type. A request with no session answers 401 with a problem details body.

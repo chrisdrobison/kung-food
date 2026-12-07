@@ -20,6 +20,7 @@ async function signOut() {
     <p class="px-3 text-sm text-ink-muted">
       Signed in as <span class="font-medium text-ink">{{ session.account.displayName }}</span>
     </p>
+    <AppButton class="w-full" variant="quiet" label="Your account" icon="lucide:user-round" to="/account" />
     <AppAlert v-if="failure">{{ failure }}</AppAlert>
     <AppButton
       class="w-full"
