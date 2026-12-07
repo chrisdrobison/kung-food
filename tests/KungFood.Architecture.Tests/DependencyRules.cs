@@ -10,6 +10,7 @@ public class DependencyRules
         ["Application"] = ["Domain", "Kitchen", "Contracts"],
         ["Infrastructure"] = ["Application", "Domain", "Kitchen"],
         ["ServiceDefaults"] = [],
+        ["Migrator"] = ["Infrastructure", "ServiceDefaults"],
         ["Web"] = ["Application", "Infrastructure", "Contracts", "ServiceDefaults"],
         ["AppHost"] = [],
     };

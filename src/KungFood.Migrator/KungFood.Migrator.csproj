@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../KungFood.Infrastructure/KungFood.Infrastructure.csproj" />
+    <ProjectReference Include="../KungFood.ServiceDefaults/KungFood.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

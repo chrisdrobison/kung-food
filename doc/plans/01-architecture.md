@@ -73,7 +73,8 @@ src/
     Pantry/CapturePhoto/
     ...
     Ports/                    IRecipeStore, IBlobStore, IModelGateway, IPageFetcher, ...
-  KungFood.Infrastructure/    Postgres, S3, model providers, fetchers, Drive, CalDAV
+  KungFood.Infrastructure/    Postgres (EF Core context and migrations), S3, model providers, fetchers, Drive, CalDAV
+  KungFood.Migrator/          Console app that applies pending EF Core migrations and exits
   KungFood.Contracts/         Request and response DTOs; source of the OpenAPI document
   KungFood.Web/               Host: HTTP API, MCP endpoint, OAuth server, public share pages
   web/                        Vue app (Vite, Nuxt UI, PWA) with the TypeScript Kitchen port
@@ -98,6 +99,7 @@ Allowed project references:
 | Application | Domain, Kitchen, Contracts |
 | Infrastructure | Application, Domain, Kitchen |
 | ServiceDefaults | nothing |
+| Migrator | Infrastructure, ServiceDefaults |
 | Web | Application, Infrastructure, Contracts, ServiceDefaults |
 | AppHost | nothing |
 
@@ -105,7 +107,7 @@ The architecture tests read the csproj files and fail on any other reference. Th
 
 The AppHost is a plain `Microsoft.NET.Sdk` project (`Aspire.AppHost.Sdk` is obsolete in Aspire 17) with the packages `Aspire.Hosting.AppHost`, `Aspire.Hosting.Dotnet` and `Aspire.Hosting.PostgreSQL`. It has no project references. It adds the API by path: `builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")`, with an explicit `WithHttpEndpoint()` because a path-added project has no launch profile.
 
-Postgres runs the `pgvector/pgvector:pg18` image. A script in `src/KungFood.AppHost/postgres-init/` installs `pg_trgm`, `unaccent`, `citext` and `vector` into `template1`, so the `kungfood` database inherits them. The first EF Core migration should take over this job. The connection string reaches the API only through Aspire, and the Postgres health check is part of `/health`.
+Postgres runs the `pgvector/pgvector:pg18` image. The first EF Core migration, in `KungFood.Infrastructure`, installs `pg_trgm`, `unaccent`, `citext` and `vector` in the `kungfood` database. The AppHost runs `KungFood.Migrator` once the database is ready, and the API waits for it to finish successfully before it starts, so no schema is created by hand or at request time. Running it again on an up-to-date database applies nothing. The connection string reaches the API only through Aspire, and the Postgres health check is part of `/health`.
 
 Only `KungFood.Architecture.Tests` and `KungFood.Integration.Tests` exist so far. Each other test project is created by the slice that adds its first test, because an empty test project fails `dotnet test`.
 

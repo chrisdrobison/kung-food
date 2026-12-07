@@ -6,6 +6,7 @@
     <Project Path="src/KungFood.Domain/KungFood.Domain.csproj" />
     <Project Path="src/KungFood.Infrastructure/KungFood.Infrastructure.csproj" />
     <Project Path="src/KungFood.Kitchen/KungFood.Kitchen.csproj" />
+    <Project Path="src/KungFood.Migrator/KungFood.Migrator.csproj" />
     <Project Path="src/KungFood.ServiceDefaults/KungFood.ServiceDefaults.csproj" />
     <Project Path="src/KungFood.Web/KungFood.Web.csproj" />
   </Folder>
