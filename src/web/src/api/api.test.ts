@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiProblem, api, beginSignIn, ping } from './index'
+import { ApiProblem, api, beginSignIn, onUnauthorized, ping } from './index'
 
 const fetchStub = vi.fn<typeof fetch>()
 
@@ -9,11 +9,12 @@ beforeEach(() => {
 })
 
 function respond(status: number, body: unknown, contentType = 'application/json') {
-  fetchStub.mockResolvedValue(
-    new Response(typeof body === 'string' ? body : JSON.stringify(body), {
-      status,
-      headers: { 'Content-Type': contentType },
-    }),
+  fetchStub.mockImplementation(
+    async () =>
+      new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': contentType },
+      }),
   )
 }
 
@@ -44,6 +45,17 @@ describe('api client', () => {
     expect(problem.status).toBe(401)
     expect(problem.type).toBe('urn:kungfood:problem:sign-in-failed')
     expect(problem.detail).toBe('Try again.')
+  })
+
+  it('tells listeners when the API answers 401, until they unsubscribe', async () => {
+    const heard = vi.fn()
+    const stop = onUnauthorized(heard)
+    respond(401, { title: 'Unauthorized', status: 401 }, 'application/problem+json')
+    await ping().catch(() => {})
+    expect(heard).toHaveBeenCalledOnce()
+    stop()
+    await ping().catch(() => {})
+    expect(heard).toHaveBeenCalledOnce()
   })
 
   it('throws a problem for a refusal that is not problem details', async () => {

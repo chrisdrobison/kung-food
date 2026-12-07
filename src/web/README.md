@@ -15,9 +15,13 @@ Each is checked by an `npm run` script that CI runs.
 3. `src/kitchen/` passes the golden fixtures in [`src/fixtures/kitchen/`](../fixtures/kitchen/README.md), the same ones the C# engine passes (`fixtures.test.ts`).
 4. The design tokens reach the built CSS and the fonts are bundled (`check:tokens`). Icons are bundled and the built JS never calls the Iconify service (`check:icons`).
 
+## Sign-in
+
+Every route needs a signed-in session unless it is marked `meta.public` (`src/router.ts`). `src/features/session/` holds the session store, the guard and the WebAuthn conversion; a signed-out visitor goes to `/sign-in?redirect=...` and back. An unreachable API never leaves a spinner: the check gives up after 5 seconds, and offline behaviour is described in the [architecture plan](../../doc/plans/01-architecture.md) under Frontend. Google sign-in waits on issue 43.
+
 ## Where things go
 
-`src/ui/` wrappers (`AppButton.vue`), `src/features/<feature>/` (`ping/usePingStore.ts`), `src/pages/`, `src/layout/`, `src/api/`, `src/kitchen/`. A test sits beside the file it tests as `*.test.ts`.
+`src/ui/` wrappers (`AppButton.vue`), `src/features/<feature>/` (`session/useSessionStore.ts`), `src/pages/`, `src/layout/`, `src/api/`, `src/kitchen/`. A test sits beside the file it tests as `*.test.ts`.
 
 ## Run and test
 

@@ -33,7 +33,14 @@ export const beginRegistration = <ThrowOnError extends boolean = true>(options: 
 /**
  * Verifies the new passkey, creates the account and signs it in.
  */
-export const finishRegistration = <ThrowOnError extends boolean = true>(options?: Options<FinishRegistrationData, ThrowOnError>): RequestResult<FinishRegistrationResponses, FinishRegistrationErrors, ThrowOnError> => (options?.client ?? client).post<FinishRegistrationResponses, FinishRegistrationErrors, ThrowOnError>({ url: '/api/auth/register/finish', ...options });
+export const finishRegistration = <ThrowOnError extends boolean = true>(options: Options<FinishRegistrationData, ThrowOnError>): RequestResult<FinishRegistrationResponses, FinishRegistrationErrors, ThrowOnError> => (options.client ?? client).post<FinishRegistrationResponses, FinishRegistrationErrors, ThrowOnError>({
+    url: '/api/auth/register/finish',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Returns the WebAuthn options for signing in with any passkey on this site.
@@ -43,7 +50,14 @@ export const beginSignIn = <ThrowOnError extends boolean = true>(options?: Optio
 /**
  * Verifies the passkey assertion and signs its account in.
  */
-export const finishSignIn = <ThrowOnError extends boolean = true>(options?: Options<FinishSignInData, ThrowOnError>): RequestResult<FinishSignInResponses, FinishSignInErrors, ThrowOnError> => (options?.client ?? client).post<FinishSignInResponses, FinishSignInErrors, ThrowOnError>({ url: '/api/auth/sign-in/finish', ...options });
+export const finishSignIn = <ThrowOnError extends boolean = true>(options: Options<FinishSignInData, ThrowOnError>): RequestResult<FinishSignInResponses, FinishSignInErrors, ThrowOnError> => (options.client ?? client).post<FinishSignInResponses, FinishSignInErrors, ThrowOnError>({
+    url: '/api/auth/sign-in/finish',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Ends the session.

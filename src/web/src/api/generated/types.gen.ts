@@ -194,7 +194,10 @@ export type BeginRegistrationResponses = {
 export type BeginRegistrationResponse = BeginRegistrationResponses[keyof BeginRegistrationResponses];
 
 export type FinishRegistrationData = {
-    body?: never;
+    /**
+     * The credential as the browser serialised it, from `PublicKeyCredential.toJSON()`.
+     */
+    body: JsonElement;
     path?: never;
     query?: never;
     url: '/api/auth/register/finish';
@@ -248,7 +251,10 @@ export type BeginSignInResponses = {
 export type BeginSignInResponse = BeginSignInResponses[keyof BeginSignInResponses];
 
 export type FinishSignInData = {
-    body?: never;
+    /**
+     * The credential as the browser serialised it, from `PublicKeyCredential.toJSON()`.
+     */
+    body: JsonElement;
     path?: never;
     query?: never;
     url: '/api/auth/sign-in/finish';

@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 export const routes: RouteRecordRaw[] = [
+  { path: '/sign-in', name: 'sign-in', component: () => import('./pages/SignInPage.vue'), meta: { public: true } },
+  { path: '/register', name: 'register', component: () => import('./pages/RegisterPage.vue'), meta: { public: true } },
   { path: '/', redirect: '/recipes' },
   { path: '/recipes', name: 'recipes', component: () => import('./pages/RecipesPage.vue') },
   { path: '/recipes/:recipeId', name: 'recipe', component: () => import('./pages/RecipePage.vue') },
@@ -25,7 +27,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/status', name: 'status', component: () => import('./pages/HomePage.vue') },
   { path: '/about', name: 'about', component: () => import('./pages/AboutPage.vue') },
   ...(import.meta.env.DEV
-    ? [{ path: '/ui', name: 'ui-gallery', component: () => import('./pages/UiGalleryPage.vue') }]
+    ? [{ path: '/ui', name: 'ui-gallery', component: () => import('./pages/UiGalleryPage.vue'), meta: { public: true } }]
     : []),
 ]
 

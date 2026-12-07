@@ -47,6 +47,7 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
     }
 
     /// <summary>Verifies the new passkey, creates the account and signs it in.</summary>
+    /// <param name="credential">The credential as the browser serialised it, from <c>PublicKeyCredential.toJSON()</c>.</param>
     /// <response code="200">The account, now signed in.</response>
     /// <response code="400">The passkey was not accepted, the account's details no longer pass, or the request header is missing.</response>
     /// <response code="409">An account has taken that email since the registration began.</response>
@@ -56,10 +57,11 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
     [ProducesResponseType<AccountSummary>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
-    public async Task<ActionResult<AccountSummary>> FinishRegistration(CancellationToken cancellationToken)
+    public async Task<ActionResult<AccountSummary>> FinishRegistration(
+        [FromBody] JsonElement credential, CancellationToken cancellationToken)
     {
-        var credential = await ReadBody();
-        var attestation = await Ceremony(() => signIn.PerformPasskeyAttestationAsync(credential));
+        var json = credential.GetRawText();
+        var attestation = await Ceremony(() => signIn.PerformPasskeyAttestationAsync(json));
         if (attestation is not { Succeeded: true } || !Guid.TryParse(attestation.UserEntity.Id, out var id))
             return PasskeyRejected();
 
@@ -88,6 +90,7 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
         Content(await signIn.MakePasskeyRequestOptionsAsync(null), Json);
 
     /// <summary>Verifies the passkey assertion and signs its account in.</summary>
+    /// <param name="credential">The credential as the browser serialised it, from <c>PublicKeyCredential.toJSON()</c>.</param>
     /// <response code="200">The account, now signed in.</response>
     /// <response code="400">The request header is missing.</response>
     /// <response code="401">The passkey was not accepted.</response>
@@ -97,10 +100,11 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
     [ProducesResponseType<AccountSummary>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
-    public async Task<ActionResult<AccountSummary>> FinishSignIn(CancellationToken cancellationToken)
+    public async Task<ActionResult<AccountSummary>> FinishSignIn(
+        [FromBody] JsonElement credential, CancellationToken cancellationToken)
     {
-        var credential = await ReadBody();
-        var result = await Ceremony(() => signIn.PasskeySignInAsync(credential));
+        var json = credential.GetRawText();
+        var result = await Ceremony(() => signIn.PasskeySignInAsync(json));
         if (result is not { Succeeded: true } || User.FindAccountId() is not { } id)
             return Refuse(Problems.SignInFailed, "That passkey did not sign you in.");
 
@@ -150,12 +154,6 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
         {
             return null;
         }
-    }
-
-    private async Task<string> ReadBody()
-    {
-        using var reader = new StreamReader(Request.Body);
-        return await reader.ReadToEndAsync();
     }
 
     private ObjectResult Refuse(Problem problem, string detail) =>

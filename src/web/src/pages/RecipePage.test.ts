@@ -1,5 +1,6 @@
 import { h } from 'vue'
 import { flushPromises } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AppShell from '@/layout/AppShell.vue'
@@ -13,7 +14,7 @@ async function openRecipe(windowWidth: number, contentWidth: number) {
   stubContainerWidth(contentWidth)
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push('/recipes/layout-preview')
-  const wrapper = mountApp(() => h(AppShell), { plugins: [router] })
+  const wrapper = mountApp(() => h(AppShell), { plugins: [createPinia(), router] })
   await flushPromises()
   return wrapper
 }

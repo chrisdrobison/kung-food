@@ -1,0 +1,249 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { api, listHouseholds } from '@/api'
+import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { useSessionStore } from './useSessionStore'
+
+const fetchStub = vi.fn<typeof fetch>()
+let browser: ReturnType<typeof stubPasskeyBrowser>
+
+function route(...answers: Record<string, () => Response>[]) {
+  const table = Object.assign({}, ...answers) as Record<string, () => Response>
+  fetchStub.mockImplementation(async (input) => {
+    const key = describeRequest(input as Request)
+    const answer = table[key]
+    if (!answer) throw new Error(`unexpected request ${key}`)
+    return answer()
+  })
+}
+
+const describeRequest = (request: Request) => `${request.method} ${new URL(request.url).pathname}`
+const calls = () => fetchStub.mock.calls.map(([input]) => describeRequest(input as Request))
+
+const me = (response: () => Response) => ({ 'GET /api/auth/me': response })
+const ceremonies = {
+  'POST /api/auth/register/begin': () => Response.json({ challenge: 'BAUG' }),
+  'POST /api/auth/register/finish': () => Response.json(cook),
+  'POST /api/auth/sign-in/begin': () => Response.json({ challenge: 'BAUG' }),
+  'POST /api/auth/sign-in/finish': () => Response.json(cook),
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+  fetchStub.mockReset()
+  api.setConfig({ fetch: fetchStub, baseUrl: 'http://localhost' })
+  browser = stubPasskeyBrowser()
+})
+
+afterEach(() => browser.restore())
+
+describe('session store', () => {
+  it('does not know who is signed in until it asks', () => {
+    expect(useSessionStore().status).toBe('unknown')
+  })
+
+  it('learns who is signed in from the API', async () => {
+    route(me(() => Response.json(cook)))
+    const session = useSessionStore()
+    await session.load()
+    expect(session.status).toBe('signedIn')
+    expect(session.account).toEqual(cook)
+  })
+
+  it('learns that nobody is signed in from a 401', async () => {
+    route(me(() => problem(401, 'unauthorised', 'Sign in.')))
+    const session = useSessionStore()
+    await session.load()
+    expect(session.status).toBe('signedOut')
+    expect(session.account).toBeNull()
+  })
+
+  it('asks the API once when asked twice at the same time', async () => {
+    route(me(() => Response.json(cook)))
+    const session = useSessionStore()
+    await Promise.all([session.load(), session.load()])
+    expect(calls()).toEqual(['GET /api/auth/me'])
+  })
+
+  it('cannot tell when the API is unreachable, and does not claim to', async () => {
+    fetchStub.mockRejectedValue(new TypeError('Failed to fetch'))
+    const session = useSessionStore()
+    await session.load()
+    expect(session.status).toBe('unreachable')
+    expect(session.account).toBeNull()
+    expect(session.mayWorkOffline).toBe(false)
+  })
+
+  it('lets someone who was signed in on this device keep working while offline', async () => {
+    route(me(() => Response.json(cook)))
+    await useSessionStore().load()
+
+    setActivePinia(createPinia())
+    fetchStub.mockRejectedValue(new TypeError('Failed to fetch'))
+    const reloaded = useSessionStore()
+    await reloaded.load()
+    expect(reloaded.status).toBe('unreachable')
+    expect(reloaded.mayWorkOffline).toBe(true)
+  })
+
+  it('gives up waiting for an API that never answers', async () => {
+    vi.useFakeTimers()
+    try {
+      fetchStub.mockImplementation(
+        (input) =>
+          new Promise((_, reject) => {
+            ;(input as Request).signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+          }),
+      )
+      const session = useSessionStore()
+      const loaded = session.load()
+      await vi.advanceTimersByTimeAsync(6000)
+      await loaded
+      expect(session.status).toBe('unreachable')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('treats a server error as unreachable, not as signed out', async () => {
+    route(me(() => problem(503, 'down', 'Unavailable.')))
+    const session = useSessionStore()
+    await session.load()
+    expect(session.status).toBe('unreachable')
+  })
+
+  describe('register', () => {
+    it('creates the passkey and signs the new account in', async () => {
+      route(ceremonies)
+      const session = useSessionStore()
+      const failure = await session.register('cook@example.com', 'Cook')
+      expect(failure).toBeNull()
+      expect(session.status).toBe('signedIn')
+      expect(session.account).toEqual(cook)
+      expect(calls()).toEqual(['POST /api/auth/register/begin', 'POST /api/auth/register/finish'])
+      expect(browser.create).toHaveBeenCalledOnce()
+    })
+
+    it('sends what the person typed, and the passkey the browser made', async () => {
+      route(ceremonies)
+      await useSessionStore().register('cook@example.com', 'Cook')
+      const [begin, finish] = fetchStub.mock.calls.map(([input]) => input as Request)
+      expect(await begin!.clone().json()).toEqual({ email: 'cook@example.com', displayName: 'Cook' })
+      expect(await finish!.clone().json()).toEqual({ id: 'new-passkey', type: 'public-key' })
+    })
+
+    it('points at the email field when the email is taken', async () => {
+      route(ceremonies, {
+        'POST /api/auth/register/begin': () => problem(409, 'email-taken', 'An account already uses that email.'),
+      })
+      const session = useSessionStore()
+      const failure = await session.register('cook@example.com', 'Cook')
+      expect(failure).toEqual({ field: 'email', message: 'An account already uses that email.' })
+      expect(session.status).toBe('unknown')
+      expect(browser.create).not.toHaveBeenCalled()
+    })
+
+    it('points at the name field when the name is not usable', async () => {
+      route(ceremonies, {
+        'POST /api/auth/register/begin': () =>
+          problem(400, 'display-name-too-long', 'A display name can be at most 100 characters.'),
+      })
+      const failure = await useSessionStore().register('cook@example.com', 'x'.repeat(101))
+      expect(failure).toMatchObject({ field: 'displayName' })
+    })
+
+    it('says the passkey was rejected, with the API detail, and stays signed out', async () => {
+      route(ceremonies, {
+        'POST /api/auth/register/finish': () =>
+          problem(400, 'passkey-rejected', 'That passkey could not be verified. Try again.'),
+      })
+      const session = useSessionStore()
+      const failure = await session.register('cook@example.com', 'Cook')
+      expect(failure).toEqual({ message: 'That passkey could not be verified. Try again.' })
+      expect(session.status).toBe('unknown')
+    })
+
+    it('says so when the person closes the passkey prompt, and sends nothing more', async () => {
+      route(ceremonies)
+      browser.create.mockRejectedValue(new DOMException('dismissed', 'NotAllowedError'))
+      const failure = await useSessionStore().register('cook@example.com', 'Cook')
+      expect(failure?.message).toMatch(/closed or timed out/)
+      expect(calls()).toEqual(['POST /api/auth/register/begin'])
+    })
+
+    it('says so when the browser has no passkey support', async () => {
+      browser.restore()
+      route(ceremonies)
+      const failure = await useSessionStore().register('cook@example.com', 'Cook')
+      expect(failure?.message).toMatch(/cannot use passkeys/)
+    })
+
+    it('says the API cannot be reached, without raw error text', async () => {
+      fetchStub.mockRejectedValue(new TypeError('Failed to fetch'))
+      const failure = await useSessionStore().register('cook@example.com', 'Cook')
+      expect(failure?.message).toMatch(/reach Kung Food/)
+      expect(failure?.message).not.toMatch(/Failed to fetch/)
+    })
+  })
+
+  describe('signIn', () => {
+    it('uses a passkey and signs the account in', async () => {
+      route(ceremonies)
+      const session = useSessionStore()
+      expect(await session.signIn()).toBeNull()
+      expect(session.status).toBe('signedIn')
+      expect(session.account).toEqual(cook)
+      expect(calls()).toEqual(['POST /api/auth/sign-in/begin', 'POST /api/auth/sign-in/finish'])
+    })
+
+    it('shows the API detail when the passkey is refused', async () => {
+      route(ceremonies, {
+        'POST /api/auth/sign-in/finish': () => problem(401, 'sign-in-failed', 'That passkey did not sign you in.'),
+      })
+      const session = useSessionStore()
+      expect(await session.signIn()).toEqual({ message: 'That passkey did not sign you in.' })
+      expect(session.status).toBe('unknown')
+    })
+
+    it('says so when the person closes the passkey prompt', async () => {
+      route(ceremonies)
+      browser.get.mockRejectedValue(new DOMException('dismissed', 'NotAllowedError'))
+      expect((await useSessionStore().signIn())?.message).toMatch(/closed or timed out/)
+    })
+  })
+
+  describe('signOut', () => {
+    async function signedIn() {
+      route(ceremonies, { 'POST /api/auth/sign-out': () => new Response(null, { status: 204 }) })
+      const session = useSessionStore()
+      await session.signIn()
+      return session
+    }
+
+    it('ends the session and forgets the account', async () => {
+      const session = await signedIn()
+      expect(await session.signOut()).toBeNull()
+      expect(session.status).toBe('signedOut')
+      expect(session.account).toBeNull()
+      expect(session.mayWorkOffline).toBe(false)
+    })
+
+    it('stays signed in, and says so, when the API cannot be reached', async () => {
+      const session = await signedIn()
+      fetchStub.mockRejectedValue(new TypeError('Failed to fetch'))
+      expect((await session.signOut())?.message).toMatch(/reach Kung Food/)
+      expect(session.status).toBe('signedIn')
+    })
+  })
+
+  it('becomes signed out when the API later answers 401 to a signed-in person', async () => {
+    route(ceremonies, { 'GET /api/households': () => problem(401, 'unauthorised', 'Sign in.') })
+    const session = useSessionStore()
+    await session.signIn()
+    await listHouseholds().catch(() => {})
+    expect(session.status).toBe('signedOut')
+    expect(session.account).toBeNull()
+    expect(session.mayWorkOffline).toBe(false)
+  })
+})

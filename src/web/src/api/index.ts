@@ -24,7 +24,15 @@ export class ApiProblem extends Error {
 
 api.setConfig({ headers: { 'X-KF-Request': '1' } })
 
+const unauthorizedListeners = new Set<() => void>()
+
+export function onUnauthorized(listener: () => void) {
+  unauthorizedListeners.add(listener)
+  return () => unauthorizedListeners.delete(listener)
+}
+
 api.interceptors.error.use((error, response) => {
   if (!response) return error
+  if (response.status === 401) unauthorizedListeners.forEach((listener) => listener())
   return new ApiProblem(response.status, typeof error === 'object' ? (error as ProblemDetails) : undefined)
 })

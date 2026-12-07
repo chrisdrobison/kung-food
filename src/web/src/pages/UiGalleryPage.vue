@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppField from '@/ui/AppField.vue'
@@ -52,6 +53,12 @@ const clicks = ref(0)
       <AppField v-model="email" label="Email" type="email" required hint="We never share it" />
       <AppField model-value="" label="Password" type="password" error="Use at least 12 characters" />
       <AppField model-value="Locked" label="Disabled" disabled />
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-alert">
+      <h2 id="g-alert" class="text-lg font-semibold">Alert</h2>
+      <AppAlert title="Could not sign you in">That passkey did not sign you in.</AppAlert>
+      <AppAlert tone="caution" title="You are offline">Signing in needs a connection.</AppAlert>
     </section>
 
     <section class="space-y-3" aria-labelledby="g-segmented">
