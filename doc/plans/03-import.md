@@ -122,7 +122,7 @@ flowchart TD
 - Paprika file format: sources conflict (gzipped JSON per recipe vs HTML in a zip) and the menu path is unclear. Obtain a real export from the owner before building.
 - Ingredient-group class names for WP Recipe Maker, Tasty Recipes and Mediavine Create come from memory; verify against live pages.
 - Web Share Target support on iOS is believed absent; verify, and decide whether iOS gets an Apple Shortcut or manual paste.
-- Is Meziantou.Framework.Imaging fast and robust enough for AVIF encoding and HEIC decoding on real photos, and which blurhash package fits? NetVips is the fallback.
+- Meziantou.Framework.Imaging passed the Phase 0 check on 2026-12-07: HEIC decode, orientation, AVIF and WebP encode and limits, on photos that are not real iPhone captures ([ADR 0002](../decisions/0002-managed-image-processing.md)). Still open: re-check with a real iPhone photo, and which blurhash package fits. NetVips is the fallback.
 - Google Docs markdown export (added 2024) and the 10 MB export limit are unverified.
 - How strict is Google's consent-screen verification for `drive.file` with a self-hosted or small app?
 - Which LLM provider and model for extraction and vision, whose key pays, and whether household members bring their own.

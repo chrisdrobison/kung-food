@@ -1,0 +1,392 @@
+using System.Diagnostics;
+using KungFood.Domain.Images;
+using KungFood.Repositories;
+
+namespace KungFood.Testing;
+
+/// <summary>
+/// What every <see cref="IImageProcessor"/> does with real photos and hostile files. A subclass supplies the processor, with
+/// limits below 250 megapixels, and an independent decoder for the pictures it writes. Fixtures are in
+/// <c>tests/fixtures/images</c>.
+/// </summary>
+public abstract class ImageProcessorContract
+{
+    // Largest difference in any channel between the mean colours of the 4 by 4 grid cells of a variant and of its source.
+    // Lossy coding and resampling move these by a few levels; a wrong rotation or mirror moves them by tens.
+    private const double Tolerance = 12;
+
+    protected abstract IImageProcessor CreateProcessor();
+
+    /// <summary>Decodes a picture to RGB exactly as stored, applying no orientation and no colour conversion.</summary>
+    protected abstract Raster Decode(byte[] encoded);
+
+    private static readonly Lazy<byte[]> DeclaredOnly = new(() =>
+        HostileImages.PngDeclaring(100_000, 100_000)
+    );
+
+    private static readonly Lazy<byte[]> Compressible = new(() =>
+        HostileImages.CompressiblePng(16_000, 16_000)
+    );
+
+    private async Task<(ImageFacts Facts, byte[] Bytes)> Variant(
+        string fixture,
+        ImageVariantFormat format,
+        int maxEdge,
+        int quality = 70
+    )
+    {
+        using var written = new MemoryStream();
+        var outcome = await CreateProcessor()
+            .WriteVariantAsync(
+                ImageFixtures.Open(fixture),
+                written,
+                new ImageVariantRequest(format, maxEdge, quality)
+            );
+
+        await Assert
+            .That(outcome.IsRefused)
+            .IsFalse()
+            .Because($"{fixture} was refused: {outcome.Refusal}");
+        return (outcome.Value!, written.ToArray());
+    }
+
+    private static (int Width, int Height) Fit(int width, int height, int maxEdge)
+    {
+        var scale = Math.Min(1.0, (double)maxEdge / Math.Max(width, height));
+        return ((int)Math.Round(width * scale), (int)Math.Round(height * scale));
+    }
+
+    private static async Task AssertSize(ImageFacts facts, int width, int height)
+    {
+        await Assert.That(Math.Abs(facts.Width - width)).IsLessThanOrEqualTo(1);
+        await Assert.That(Math.Abs(facts.Height - height)).IsLessThanOrEqualTo(1);
+    }
+
+    private double[] SourceGrid(string fixture, ImageOrientation orientation) =>
+        Decode(ImageFixtures.Read(fixture)).Thumbnail(256).Upright(orientation).Grid();
+
+    [Test]
+    [Arguments("photo-12mp.jpg", ImageFormat.Jpeg, 4032, 3024, ImageOrientation.TopLeft)]
+    [Arguments("rotated-6-12mp.jpg", ImageFormat.Jpeg, 4000, 3000, ImageOrientation.RightTop)]
+    [Arguments("orientation-1.jpg", ImageFormat.Jpeg, 960, 720, ImageOrientation.TopLeft)]
+    [Arguments("orientation-2.jpg", ImageFormat.Jpeg, 960, 720, ImageOrientation.TopRight)]
+    [Arguments("orientation-3.jpg", ImageFormat.Jpeg, 960, 720, ImageOrientation.BottomRight)]
+    [Arguments("orientation-4.jpg", ImageFormat.Jpeg, 960, 720, ImageOrientation.BottomLeft)]
+    [Arguments("orientation-5.jpg", ImageFormat.Jpeg, 960, 720, ImageOrientation.LeftTop)]
+    [Arguments("orientation-6.jpg", ImageFormat.Jpeg, 960, 720, ImageOrientation.RightTop)]
+    [Arguments("orientation-7.jpg", ImageFormat.Jpeg, 960, 720, ImageOrientation.RightBottom)]
+    [Arguments("orientation-8.jpg", ImageFormat.Jpeg, 960, 720, ImageOrientation.LeftBottom)]
+    [Arguments("portrait-24mp.jpg", ImageFormat.Jpeg, 4337, 5760, ImageOrientation.TopLeft)]
+    [Arguments("heic-landscape.heic", ImageFormat.Heic, 2016, 1512, ImageOrientation.TopLeft)]
+    [Arguments("heic-portrait.heic", ImageFormat.Heic, 1536, 2040, ImageOrientation.TopLeft)]
+    [Arguments(
+        "heic-portrait-rotated.heic",
+        ImageFormat.Heic,
+        2040,
+        1536,
+        ImageOrientation.RightTop
+    )]
+    [Arguments("heic-12mp.heic", ImageFormat.Heic, 4032, 3024, ImageOrientation.TopLeft)]
+    [Arguments("wide-gamut-p3.jpg", ImageFormat.Jpeg, 1200, 900, ImageOrientation.TopLeft)]
+    public async Task The_facts_of_a_photo_are_its_format_stored_size_and_orientation(
+        string fixture,
+        ImageFormat format,
+        int width,
+        int height,
+        ImageOrientation orientation
+    )
+    {
+        var outcome = await CreateProcessor().ReadFactsAsync(ImageFixtures.Open(fixture));
+
+        await Assert.That(outcome.IsRefused).IsFalse();
+        await Assert
+            .That(outcome.Value)
+            .IsEqualTo(new ImageFacts(format, width, height, orientation));
+    }
+
+    [Test]
+    [Arguments("photo-12mp.jpg")]
+    [Arguments("rotated-6-12mp.jpg")]
+    [Arguments("portrait-24mp.jpg")]
+    [Arguments("heic-landscape.heic")]
+    [Arguments("heic-portrait.heic")]
+    [Arguments("heic-portrait-rotated.heic")]
+    [Arguments("heic-12mp.heic")]
+    [Arguments("wide-gamut-p3.jpg")]
+    [Arguments("orientation-5.jpg")]
+    public async Task Every_fixture_becomes_an_AVIF_and_a_WebP_at_its_upright_size(string fixture)
+    {
+        var facts = (await CreateProcessor().ReadFactsAsync(ImageFixtures.Open(fixture))).Value!;
+        var (width, height) = Fit(facts.DisplayWidth, facts.DisplayHeight, 640);
+
+        foreach (var format in Enum.GetValues<ImageVariantFormat>())
+        {
+            var (written, _) = await Variant(fixture, format, 640);
+            await AssertSize(written, width, height);
+        }
+    }
+
+    [Test]
+    public async Task The_eight_orientations_of_the_fixture_look_different_so_the_next_tests_can_tell_a_wrong_turn()
+    {
+        var grids = Enumerable
+            .Range(1, 8)
+            .Select(n => SourceGrid("orientation-1.jpg", (ImageOrientation)n))
+            .ToArray();
+
+        for (var a = 0; a < 8; a++)
+        {
+            for (var b = a + 1; b < 8; b++)
+            {
+                await Assert
+                    .That(Raster.Distance(grids[a], grids[b]))
+                    .IsGreaterThan(Tolerance * 2)
+                    .Because($"orientations {a + 1} and {b + 1} cannot be told apart");
+            }
+        }
+    }
+
+    [Test]
+    [Arguments(1)]
+    [Arguments(2)]
+    [Arguments(3)]
+    [Arguments(4)]
+    [Arguments(5)]
+    [Arguments(6)]
+    [Arguments(7)]
+    [Arguments(8)]
+    public async Task A_jpeg_with_an_exif_orientation_comes_out_upright(int exif)
+    {
+        var orientation = (ImageOrientation)exif;
+        var expected = SourceGrid($"orientation-{exif}.jpg", orientation);
+        var transposes = exif >= 5;
+
+        foreach (var format in Enum.GetValues<ImageVariantFormat>())
+        {
+            var (facts, bytes) = await Variant($"orientation-{exif}.jpg", format, 480);
+
+            await AssertSize(facts, transposes ? 360 : 480, transposes ? 480 : 360);
+            await Assert.That(facts.Orientation).IsEqualTo(ImageOrientation.TopLeft);
+            await Assert
+                .That(Raster.Distance(expected, Decode(bytes).Grid()))
+                .IsLessThan(Tolerance)
+                .Because($"{format} variant of orientation {exif} is not upright");
+        }
+    }
+
+    [Test]
+    public async Task A_large_jpeg_stored_landscape_with_orientation_6_comes_out_portrait_and_upright()
+    {
+        var expected = SourceGrid("rotated-6-12mp.jpg", ImageOrientation.RightTop);
+
+        foreach (var format in Enum.GetValues<ImageVariantFormat>())
+        {
+            var (facts, bytes) = await Variant("rotated-6-12mp.jpg", format, 800);
+
+            await AssertSize(facts, 600, 800);
+            await Assert
+                .That(Raster.Distance(expected, Decode(bytes).Grid()))
+                .IsLessThan(Tolerance)
+                .Because($"{format} variant is not upright");
+        }
+    }
+
+    [Test]
+    [Arguments("heic-landscape.heic", "photo-12mp.jpg")]
+    [Arguments("heic-portrait.heic", "portrait-1536.jpg")]
+    [Arguments("heic-portrait-rotated.heic", "portrait-1536.jpg")]
+    [Arguments("heic-12mp.heic", "photo-12mp.jpg")]
+    public async Task A_heic_comes_out_looking_like_the_upright_photo_it_was_made_from(
+        string heic,
+        string original
+    )
+    {
+        var reference = Decode(ImageFixtures.Read(original));
+        var expected = reference.Thumbnail(256).Grid();
+        var (width, height) = Fit(reference.Width, reference.Height, 800);
+
+        foreach (var format in Enum.GetValues<ImageVariantFormat>())
+        {
+            var (facts, bytes) = await Variant(heic, format, 800);
+
+            await AssertSize(facts, width, height);
+            await Assert
+                .That(Raster.Distance(expected, Decode(bytes).Grid()))
+                .IsLessThan(Tolerance)
+                .Because($"{format} variant of {heic} is not upright");
+        }
+    }
+
+    [Test]
+    public async Task A_display_P3_photo_is_converted_to_srgb_and_carries_no_profile()
+    {
+        var srgb = SourceGrid("wide-gamut-srgb.jpg", ImageOrientation.TopLeft);
+        var stored = Decode(ImageFixtures.Read("wide-gamut-p3.jpg"));
+
+        await Assert
+            .That(Raster.Distance(srgb, stored.Thumbnail(256).Grid()))
+            .IsGreaterThan(Tolerance / 2)
+            .Because("the P3 fixture must differ from sRGB as stored, or this test proves nothing");
+
+        foreach (var format in Enum.GetValues<ImageVariantFormat>())
+        {
+            var (_, bytes) = await Variant("wide-gamut-p3.jpg", format, 600);
+            var variant = Decode(bytes);
+
+            await Assert.That(variant.CarriesColourProfile).IsFalse();
+            await Assert
+                .That(Raster.Distance(srgb, variant.Grid()))
+                .IsLessThan(Tolerance / 2)
+                .Because($"{format} variant was not converted to sRGB");
+        }
+    }
+
+    [Test]
+    [Arguments(320)]
+    [Arguments(640)]
+    [Arguments(1280)]
+    [Arguments(1920)]
+    public async Task A_variant_has_the_maximum_edge_on_its_longest_side_and_the_same_proportions(
+        int maxEdge
+    )
+    {
+        foreach (var format in Enum.GetValues<ImageVariantFormat>())
+        {
+            var (facts, _) = await Variant("photo-12mp.jpg", format, maxEdge);
+
+            await Assert.That(facts.Width).IsEqualTo(maxEdge);
+            await Assert
+                .That(Math.Abs(facts.Height - maxEdge * 3024 / 4032))
+                .IsLessThanOrEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task A_picture_smaller_than_the_maximum_edge_is_never_enlarged()
+    {
+        foreach (var format in Enum.GetValues<ImageVariantFormat>())
+        {
+            var (facts, _) = await Variant("orientation-1.jpg", format, 5000);
+
+            await Assert.That(facts.Width).IsEqualTo(960);
+            await Assert.That(facts.Height).IsEqualTo(720);
+        }
+    }
+
+    [Test]
+    public async Task A_lower_quality_makes_a_smaller_file()
+    {
+        foreach (var format in Enum.GetValues<ImageVariantFormat>())
+        {
+            var (_, low) = await Variant("photo-12mp.jpg", format, 640, 30);
+            var (_, high) = await Variant("photo-12mp.jpg", format, 640, 90);
+
+            await Assert.That(low.Length).IsLessThan(high.Length);
+        }
+    }
+
+    [Test]
+    public async Task A_variant_reads_back_as_the_format_and_size_that_was_written()
+    {
+        var expectations = new[]
+        {
+            (ImageVariantFormat.Avif, ImageFormat.Avif),
+            (ImageVariantFormat.WebP, ImageFormat.WebP),
+        };
+
+        foreach (var (variant, format) in expectations)
+        {
+            var (written, bytes) = await Variant("photo-12mp.jpg", variant, 640);
+            var read = await CreateProcessor().ReadFactsAsync(new MemoryStream(bytes));
+            var decoded = Decode(bytes);
+
+            await Assert.That(written.Format).IsEqualTo(format);
+            await Assert.That(read.Value).IsEqualTo(written);
+            await Assert.That(decoded.Width).IsEqualTo(written.Width);
+            await Assert.That(decoded.Height).IsEqualTo(written.Height);
+        }
+    }
+
+    [Test]
+    public async Task Bytes_that_are_not_a_picture_are_refused_and_nothing_is_written()
+    {
+        var processor = CreateProcessor();
+        using var destination = new MemoryStream();
+        var text = "This is a recipe, not a photograph."u8.ToArray();
+
+        var facts = await processor.ReadFactsAsync(new MemoryStream(text));
+        var variant = await processor.WriteVariantAsync(
+            new MemoryStream(text),
+            destination,
+            new ImageVariantRequest(ImageVariantFormat.Avif, 640, 70)
+        );
+        var empty = await processor.ReadFactsAsync(new MemoryStream([]));
+
+        await Assert.That(facts.Refusal).IsEqualTo(ImageRefusal.NotAnImage);
+        await Assert.That(variant.Refusal).IsEqualTo(ImageRefusal.NotAnImage);
+        await Assert.That(empty.Refusal).IsEqualTo(ImageRefusal.NotAnImage);
+        await Assert.That(destination.Length).IsEqualTo(0);
+    }
+
+    [Test]
+    [Arguments("photo-12mp.jpg")]
+    [Arguments("heic-12mp.heic")]
+    public async Task A_truncated_photo_is_refused_as_damaged_and_nothing_is_written(string fixture)
+    {
+        var whole = ImageFixtures.Read(fixture);
+        using var destination = new MemoryStream();
+
+        var outcome = await CreateProcessor()
+            .WriteVariantAsync(
+                new MemoryStream(whole, 0, whole.Length * 6 / 10),
+                destination,
+                new ImageVariantRequest(ImageVariantFormat.Avif, 640, 70)
+            );
+
+        await Assert.That(outcome.Refusal).IsEqualTo(ImageRefusal.Damaged);
+        await Assert.That(destination.Length).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task A_picture_in_a_format_we_do_not_handle_is_refused_as_unsupported()
+    {
+        var outcome = await CreateProcessor()
+            .ReadFactsAsync(new MemoryStream(HostileImages.Bitmap2By2()));
+
+        await Assert.That(outcome.Refusal).IsEqualTo(ImageRefusal.Unsupported);
+    }
+
+    [Test]
+    [NotInParallel("image-memory")]
+    public async Task A_picture_over_the_limit_is_refused_quickly_without_allocating_its_pixels()
+    {
+        var processor = CreateProcessor();
+        using var destination = new MemoryStream();
+        var request = new ImageVariantRequest(ImageVariantFormat.Avif, 640, 70);
+
+        foreach (var hostile in new[] { DeclaredOnly.Value, Compressible.Value })
+        {
+            var allocated = GC.GetAllocatedBytesForCurrentThread();
+            var clock = Stopwatch.StartNew();
+
+            var outcome = await processor.WriteVariantAsync(
+                new MemoryStream(hostile),
+                destination,
+                request
+            );
+            var facts = await processor.ReadFactsAsync(new MemoryStream(hostile));
+
+            clock.Stop();
+            allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+
+            await Assert.That(outcome.Refusal).IsEqualTo(ImageRefusal.TooLarge);
+            await Assert.That(facts.Refusal).IsEqualTo(ImageRefusal.TooLarge);
+            await Assert.That(destination.Length).IsEqualTo(0);
+            await Assert.That(clock.ElapsedMilliseconds).IsLessThan(2_000);
+            await Assert
+                .That(allocated)
+                .IsLessThan(32L * 1024 * 1024)
+                .Because($"{hostile.Length} bytes of input must not cost its pixels in memory");
+        }
+    }
+}

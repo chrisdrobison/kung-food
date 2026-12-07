@@ -103,6 +103,28 @@ jobs:
           path: TestResults/
           if-no-files-found: ignore
 
+  imaging-tests:
+    name: Imaging tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet test --project tests/KungFood.Imaging.Tests --configuration Release --report-trx --results-directory TestResults/imaging
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-imaging
+          path: TestResults/
+          if-no-files-found: ignore
+
   web-host-tests:
     name: Web host tests
     runs-on: ubuntu-latest

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Meziantou.Framework.Imaging" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../KungFood.Domain/KungFood.Domain.csproj" />
+    <ProjectReference Include="../../KungFood.Repositories/KungFood.Repositories.csproj" />
+  </ItemGroup>
+</Project>

@@ -14,12 +14,13 @@ The ports: interfaces the handlers use to reach storage and other outside system
 
 ## Where things go
 
-`IEaterRepository.cs`, `IInvitationRepository.cs`, `IBlobStore.cs`. A port with an adapter has one contract in [`tests/KungFood.Testing`](../../tests/KungFood.Testing/README.md), run against an in-memory fake and against the real adapter.
+`IEaterRepository.cs`, `IInvitationRepository.cs`, `IBlobStore.cs`, `IImageProcessor.cs` (works on bytes, so it is exempt from the household rule in `HouseholdScopeAllowList.cs`). A port with an adapter has one contract in [`tests/KungFood.Testing`](../../tests/KungFood.Testing/README.md), run against an in-memory fake and against the real adapter.
 
 ## Tests
 
 ```
 dotnet test --project tests/KungFood.Specs
+dotnet test --project tests/KungFood.Imaging.Tests
 dotnet test --project tests/KungFood.Integration.Tests
 ```
 
