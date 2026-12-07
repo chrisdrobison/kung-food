@@ -106,7 +106,11 @@ Against Blazor:
 2. WebAssembly download size on first load of an island.
 3. The headless component ecosystem is young.
 
-The three hardest screens decide it. Phase 0 includes a one to two week spike that builds them for real: the drag-and-drop grouped ingredient editor, cook mode offline on an iPhone, and a measured WebAssembly payload. Kill criteria are written before the spike starts. If it fails, the fallback is SvelteKit on the same HTTP API, and nothing in the backend changes because the API and contracts are already the boundary.
+The three hardest screens decide it. Phase 0 includes a one to two week spike that builds them for real: the drag-and-drop grouped ingredient editor, cook mode offline on an iPhone, and a measured WebAssembly payload. Kill criteria are written before the spike starts. If it fails, the fallback is Angular, with Vue as the second choice, on the same HTTP API. Nothing in the backend changes because the API and contracts are already the boundary.
+
+Why Angular first: its first-party CDK gives unstyled drag-and-drop, overlays and focus management, which suits "our own look, no widget library"; its service worker package covers the offline PWA; and its dependency injection and strict TypeScript are familiar ground for a .NET codebase. Vue is lighter and simpler, but more of that kit comes from third parties.
+
+In either fallback the Kitchen engine does not have to be rewritten in TypeScript. It can be compiled to WebAssembly on its own and called from JavaScript through `JSExport`, or scaling can be done by the API. Which one is a decision for that moment.
 
 ### UI layer
 

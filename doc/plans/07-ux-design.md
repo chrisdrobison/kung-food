@@ -1,6 +1,6 @@
 # UX and visual design
 
-Status: three directions proposed, awaiting a choice. 2026-12-06.
+Status: direction chosen 2026-12-06; remaining screens not yet designed.
 
 Mock-ups: https://claude.ai/artifact/Te3FPQ1fXSwoW2atW5vnfP (a design canvas, private to the owner's account). Each direction shows the same recipe page on desktop plus a different phone screen.
 
@@ -28,9 +28,26 @@ Mock-ups: https://claude.ai/artifact/Te3FPQ1fXSwoW2atW5vnfP (a design canvas, pr
 | Best at | Information density on desktop | Photos and browsing | Cooking with messy hands, evenings |
 | Weakest at | Can feel plain without photos | Lower density; more scrolling | Long reading and editing sessions |
 
-## Recommendation
+## Decision (2026-12-06)
 
-A · Mise as the base, with C · Night Kitchen's cook mode and as the dark theme. A uses desktop space best, which you asked for, and its restraint keeps the food photos as the colour on the page. B's large title band is worth borrowing for cookbook covers and shared public pages, where browsing matters more than density.
+Mise's layout and type with Market's colours, and Night Kitchen for cook mode and the dark theme.
+
+| Token | Light (Mise layout, Market colours) | Dark (Night Kitchen) |
+|---|---|---|
+| Ground | Pale sage `#F5F6F1` | Charcoal `#121416` |
+| Surface | White `#FFFFFF` | `#1C1F23` |
+| Sunken surface | `#E7ECE7` | `#24282D` |
+| Line | `#D5DDD6` | `#2E3338` |
+| Ink | `#16211C` | `#F2F3F4` |
+| Muted ink | `#3B4A43` | `#A8B0B8` |
+| Primary | Forest green `#173F30` | Amber `#FFB020` |
+| Highlight | Saffron `#F2B632` | Teal `#5EEAD4` |
+| Headings | Space Grotesk | Manrope |
+| Body | Inter | Manrope |
+
+The owner chose Market's palette because it is easier on the eyes than Mise's white and red. The canvas artboards for direction A now show this combination; B's own boards are kept for reference.
+
+Still to settle: whether the dark theme keeps Manrope or uses the light theme's type so the two feel like one product. Market's large title band remains a candidate for cookbook covers and public share pages.
 
 ## Screens still to design
 
