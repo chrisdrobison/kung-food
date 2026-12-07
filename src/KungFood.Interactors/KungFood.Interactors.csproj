@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="WolverineFx" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../KungFood.Application/KungFood.Application.csproj" />
+    <ProjectReference Include="../KungFood.Domain/KungFood.Domain.csproj" />
+    <ProjectReference Include="../KungFood.Kitchen/KungFood.Kitchen.csproj" />
+    <ProjectReference Include="../KungFood.Repositories/KungFood.Repositories.csproj" />
+  </ItemGroup>
+</Project>

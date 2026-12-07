@@ -12,7 +12,7 @@ Status: draft for review, 2026-12-06. Versions are from [research/04-tech-stack.
 | ORM | EF Core 11 + Npgsql 11, raw SQL for search | Dapper for read models | EF 11 vector and hybrid search helpers are SQL Server only, so search queries are hand-written SQL. |
 | Search | `tsvector` + `pg_trgm` + `unaccent` + `pgvector` (HNSW), fused with reciprocal rank fusion | ParadeDB `pg_search` | The chosen extensions exist on Neon, Azure and RDS. `pg_search` does not, and would tie us to self-managed Postgres. |
 | Mediator and background jobs | Wolverine (MIT): in-process command and query bus, plus durable Postgres inbox and outbox for jobs | martinothamar/Mediator + a jobs table with `FOR UPDATE SKIP LOCKED` | One tool for dispatch, reliable background work, retries and scheduling. See [ADR 0001](../decisions/0001-wolverine-for-messaging.md). |
-| Blob storage | Port with an S3-compatible adapter (local MinIO in dev) | Azure Blob adapter | Portable. |
+| Blob storage | Port in `Repositories` with an S3-compatible data source (local MinIO in dev) | Azure Blob adapter | Portable. |
 | Images | Meziantou.Framework.Imaging (MIT, fully managed) behind an `IImageProcessor` port | NetVips | No native dependencies, decodes iPhone HEIC, encodes AVIF and WebP, targets .NET 11. Very new, so it sits behind a port. See [ADR 0002](../decisions/0002-managed-image-processing.md). |
 | AI | `Microsoft.Extensions.AI` (`IChatClient`), official `Anthropic` SDK as default provider | OpenAI SDK | One abstraction, provider swap per household. |
 | MCP | `ModelContextProtocol.AspNetCore` 2.x, stateless streamable HTTP | n/a | Official SDK. It is a resource server only. |
@@ -36,29 +36,34 @@ Pure tests (the Kitchen engine, use-case specs with in-memory fakes) need no inf
 
 Production deployment is a separate decision. Aspire can generate deployment artefacts, but nothing in the design depends on that.
 
-## Backend shape: hexagonal boundaries, vertical slices inside
+## Backend shape: ports and adapters, vertical slices inside
 
-You asked for my view on hexagonal versus vertical slice. They answer different questions, and we should use both.
+You asked for my view on hexagonal versus vertical slice. They answer different questions, and we should use both. See [ADR 0004](../decisions/0004-ports-and-adapters-layout.md) for the layout.
 
-1. **Hexagonal decides where dependencies point.** The core knows nothing about HTTP, Postgres, LLM vendors or Google. It talks to them through ports. This matters here more than usual because we have unusually many adapters on both sides: three ways in (HTTP API for the web app, MCP tools, background jobs) and many ways out (Postgres, blob store, model providers, page fetchers, Drive, CalDAV).
-2. **Vertical slices decide how the core is organised.** Instead of `Services/`, `Repositories/`, `Dtos/` folders, each use case is one folder holding its command or query, handler, validator and tests. A change to "import recipe from URL" touches one folder.
+1. **Ports and adapters decide where dependencies point.** The core knows nothing about HTTP, Postgres, LLM vendors or Google. It talks to them through ports. This matters here more than usual because we have unusually many adapters on both sides: three ways in (HTTP API for the web app, MCP tools, background jobs) and many ways out (Postgres, blob store, model providers, page fetchers, Drive, CalDAV).
+2. **Vertical slices decide how the core is organised.** Instead of `Services/`, `Repositories/`, `Dtos/` folders, each use case is a slice: its commands and queries in `Application/<Slice>/`, its handlers in `Interactors/<Slice>/<Slice>Handlers.cs`. A change to "import recipe from URL" touches one folder in each of those two projects.
 
 The mediator sits exactly where you put it: between transport and use case. The web endpoint, the MCP tool and a background job all send the same `ImportRecipeFromUrl` command. That is the payoff. Handlers receive ports through ordinary dependency injection, as you described.
+
+A request flows: controller → `IMessageBus` → `Handle` in `KungFood.Interactors` → a port in `KungFood.Repositories` → its adapter in `src/DataSources`.
 
 Wolverine is the bus. Three constraints keep it from leaking:
 
 1. Transports call only `IMessageBus`. Handlers reach the outside world only through ports.
-2. `Domain` and `Kitchen` never reference Wolverine. Only `Application` handlers and the host do.
+2. `Domain`, `Kitchen`, `Application` and `Repositories` never reference Wolverine. Only `Interactors`, the data source that provides durability, and the host do.
 3. Work that must survive a restart (imports, image variants, photo reads, embeddings, connector sync) is published through the durable outbox in the same transaction as the data change that caused it.
 
 Rules, enforced by architecture tests:
 
 1. `Domain` references `Kitchen` only. `Kitchen` references nothing.
-2. `Application` references `Domain`, `Kitchen` and `Contracts`. It defines ports as interfaces.
-3. `Infrastructure` implements ports. Nothing references it except the host.
-4. Transports contain no logic: map request to command, send, map result to response.
-5. A slice may not call another slice's handler. Shared behaviour moves into the domain or a domain service.
-6. Wolverine middleware handles cross-cutting concerns once: validation, authorisation by household, transaction, logging, AI budget.
+2. `Application` holds commands, queries, their result types and refusals. It references `Domain` and `Kitchen`. It has no handlers and no ports.
+3. `Repositories` holds the ports: interfaces only, one per file, over Domain types. It references `Domain` and `Kitchen` and no package.
+4. `Interactors` holds the Wolverine handlers, services shared between handlers, and the Wolverine setup. It references `Application`, `Domain`, `Kitchen` and `Repositories`, and the `WolverineFx` package only. It never references EF Core or Npgsql, and never a data source.
+5. A data source implements ports with `internal sealed` classes. It references `Domain`, `Kitchen` and `Repositories`, never `Application`, because an adapter that can name a use case is not an adapter. There is one library per data source type.
+6. Only `Interactors` declares handlers. A slice has one `[WolverineHandler]` class named `<Slice>Handlers`, with one `Handle` overload per message.
+7. Transports contain no logic: map request to command, send, map result to response.
+8. A slice may not call another slice's handler. Shared behaviour moves into the domain, or into a service in `Interactors` that both handlers call.
+9. Wolverine middleware handles cross-cutting concerns once: validation, authorisation by household, transaction, logging, AI budget.
 
 ### Solution layout
 
@@ -67,16 +72,21 @@ src/
   KungFood.Domain/            Recipe, Quantity, Food, Plan aggregates. Pure C#.
   KungFood.Kitchen/           Measurement engine: units, scaling, rounding. Pure C#. Authority for the TypeScript port.
   KungFood.Application/
-    Recipes/ImportFromUrl/    Command, handler, validator
-    Recipes/ScaleRecipe/
-    Planning/ProposeWeekPlan/
-    Pantry/CapturePhoto/
+    Recipes/                  ImportRecipeFromUrl, ScaleRecipe, ... commands, queries, results, refusals
+    Planning/
+    Pantry/
     ...
-    Ports/                    IRecipeStore, IBlobStore, IModelGateway, IPageFetcher, ...
-  KungFood.Infrastructure/    Postgres (EF Core context and migrations), S3, model providers, fetchers, Drive, CalDAV
-  KungFood.Migrator/          Console app that applies pending EF Core migrations and exits
+  KungFood.Repositories/      The ports: IRecipeStore, IBlobStore, IModelGateway, IPageFetcher, ... Interfaces only.
+  KungFood.Interactors/
+    Recipes/RecipeHandlers.cs One [WolverineHandler] class per slice
+    Planning/PlanningHandlers.cs
+    InteractorServices.cs     AddKungFoodInteractors: handler discovery and code generation
+  DataSources/
+    KungFood.DataSources.Postgres/   EF Core context, migrations, repositories, Wolverine's Postgres message store
+    KungFood.DataSources.<Type>/     Later: a blob store, model providers, page fetchers, Drive, CalDAV, one library each
+  KungFood.Migrator/          Console app that applies pending EF Core migrations, creates Wolverine's tables and exits
   KungFood.Contracts/         Request and response DTOs; source of the OpenAPI document
-  KungFood.Web/               Host: HTTP API, MCP endpoint, OAuth server, public share pages
+  KungFood.Web/               Host and composition root: HTTP API, MCP endpoint, OAuth server, public share pages
   web/                        Vue app (Vite, Nuxt UI, PWA) with the TypeScript Kitchen port
   fixtures/kitchen/           Golden tables shared by the C# and TypeScript engines
   KungFood.AppHost/           Aspire: the whole system, for local runs and tests
@@ -96,22 +106,39 @@ Allowed project references:
 | Kitchen | nothing |
 | Domain | Kitchen |
 | Contracts | nothing |
-| Application | Domain, Kitchen, Contracts |
-| Infrastructure | Application, Domain, Kitchen |
+| Application | Domain, Kitchen |
+| Repositories | Domain, Kitchen |
+| Interactors | Application, Domain, Kitchen, Repositories |
+| DataSources.Postgres (and every other data source) | Domain, Kitchen, Repositories |
 | ServiceDefaults | nothing |
-| Migrator | Infrastructure, ServiceDefaults |
-| Web | Application, Infrastructure, Contracts, ServiceDefaults |
+| Migrator | DataSources.Postgres, ServiceDefaults |
+| Web | Application, Interactors, Contracts, ServiceDefaults, DataSources.Postgres |
 | AppHost | nothing |
 
-The architecture tests read the csproj files and fail on any other reference. They also fail if `Domain` or `Kitchen` resolve, directly or transitively, any Wolverine, EF Core, Npgsql, ASP.NET Core or Aspire package, and if a project under `src/` has no rule.
+The architecture tests read the csproj files and fail on any other reference. They also fail if `Domain`, `Kitchen`, `Application` or `Repositories` resolve, directly or transitively, any Wolverine, EF Core, Npgsql, ASP.NET Core or Aspire package; if `Repositories` resolves any package at all or declares anything but interfaces; if `Interactors` resolves EF Core, Npgsql, ASP.NET Core or Aspire; if a data source references `Application` or `Interactors` references a data source; if a handler lives outside `Interactors`, lacks `[WolverineHandler]` or is not named `<Slice>Handlers`; if a `.cs` file declares more than one top-level type; and if a project under `src/` (or `src/DataSources/`) has no rule.
 
 The AppHost is a plain `Microsoft.NET.Sdk` project (`Aspire.AppHost.Sdk` is obsolete in Aspire 17) with the packages `Aspire.Hosting.AppHost`, `Aspire.Hosting.Dotnet` and `Aspire.Hosting.PostgreSQL`. It has no project references. It adds the API by path: `builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")`, with an explicit `WithHttpEndpoint()` because a path-added project has no launch profile.
 
-Postgres runs the `pgvector/pgvector:pg18` image. The first EF Core migration, in `KungFood.Infrastructure`, installs `pg_trgm`, `unaccent`, `citext` and `vector` in the `kungfood` database. The AppHost runs `KungFood.Migrator` once the database is ready, and the API waits for it to finish successfully before it starts, so no schema is created by hand or at request time. Running it again on an up-to-date database applies nothing. The same step creates Wolverine's message storage tables in the `wolverine` schema. The API registers Wolverine through `AddMessaging` in `KungFood.Infrastructure`, never creates those tables, and fails to start if they are missing. The connection string reaches the API only through Aspire, and the Postgres health check is part of `/health`.
+Postgres runs the `pgvector/pgvector:pg18` image. The first EF Core migration, in `KungFood.DataSources.Postgres`, installs `pg_trgm`, `unaccent`, `citext` and `vector` in the `kungfood` database. The AppHost runs `KungFood.Migrator` once the database is ready, and the API waits for it to finish successfully before it starts, so no schema is created by hand or at request time. Running it again on an up-to-date database applies nothing. The same step creates Wolverine's message storage tables in the `wolverine` schema.
+
+Wolverine is wired in two halves so that `Interactors` never sees EF Core or Npgsql. `KungFood.Interactors` exposes `AddKungFoodInteractors(this IHostApplicationBuilder, Action<WolverineOptions>? configure = null)`, which registers Wolverine and discovers the Interactors assembly. `KungFood.DataSources.Postgres` exposes `AddKungFoodPostgres(this IHostApplicationBuilder)` for the `NpgsqlDataSource`, the `KungFoodDbContext` and the repositories, and `UseKungFoodPostgres(this WolverineOptions, IConfiguration, string schema = "wolverine")` for durability: the Postgres message store, EF Core transactions applied automatically, and durable local queues. The host composes them:
+
+```csharp
+builder.AddKungFoodPostgres();
+builder.AddKungFoodInteractors(options => options.UseKungFoodPostgres(builder.Configuration));
+```
+
+The API never creates Wolverine's tables and fails to start if they are missing (`AutoCreate.None`). The Migrator registers Wolverine with `UseKungFoodPostgres` alone and calls `SetupMessageStoreAsync()`. The connection string reaches the API only through Aspire, and the Postgres health check is part of `/health`.
+
+Add a migration with the EF Core tool from `dotnet-tools.json`, from the repository root. Migrations live in `Migrations/` inside the data source project:
+
+```
+dotnet ef migrations add <Name> --project src/DataSources/KungFood.DataSources.Postgres --startup-project src/KungFood.Migrator --output-dir Migrations
+```
 
 Test projects that exist so far: `KungFood.Architecture.Tests`, `KungFood.Integration.Tests`, `KungFood.Kitchen.Tests`, `KungFood.Web.Tests` and `KungFood.Specs`. Each other test project is created by the slice that adds its first test, because an empty test project fails `dotnet test`.
 
-`KungFood.Specs` references Application only and hosts Wolverine in-process in mediator-only mode (no persistence, no transports), discovering the real handlers. It must not reference Infrastructure, EF Core, Npgsql or Aspire; the architecture tests enforce this. The first command in a process pays about one second of handler compilation, and later specs take 15 to 30 milliseconds.
+`KungFood.Specs` references `Application` and `Interactors` and hosts Wolverine in-process in mediator-only mode (no persistence, no transports) through `AddKungFoodInteractors`, discovering the real handlers. It may add one more handler assembly of its own for the throwaway example slice. It must not reference a data source, EF Core, Npgsql or Aspire; the architecture tests enforce this. The first command in a process pays about one second of handler compilation, and later specs take 15 to 30 milliseconds.
 
 A modular monolith, one deployable. Modules (Recipes, Import, Kitchen, Planning, Pantry, Shopping, Households, Integrations) are folders with enforced boundaries, not services.
 

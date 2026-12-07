@@ -1,5 +1,5 @@
 using System.Reflection;
-using KungFood.Application;
+using KungFood.Interactors;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Wolverine;
@@ -18,10 +18,9 @@ public sealed class SpecSystem : IAsyncDisposable
     {
         var builder = Host.CreateApplicationBuilder();
         registerFakes(builder.Services);
-        builder.Services.AddWolverine(options =>
+        builder.AddKungFoodInteractors(options =>
         {
             options.Durability.Mode = DurabilityMode.MediatorOnly;
-            options.ApplicationAssembly = ApplicationAssembly.Value;
             foreach (var assembly in extraHandlerAssemblies)
                 options.Discovery.IncludeAssembly(assembly);
         });

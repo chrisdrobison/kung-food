@@ -1,11 +1,5 @@
 namespace KungFood.Kitchen;
 
-public enum UnitSystem
-{
-    Us,
-    Metric,
-}
-
 /// <param name="ToBase">Exact factor to the base unit of the dimension: mL for volume, g for mass.</param>
 public sealed record Unit(string Code, Dimension Dimension, UnitSystem System, Rational ToBase)
 {

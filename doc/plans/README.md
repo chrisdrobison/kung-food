@@ -5,7 +5,7 @@ Planning documents for Kung Food. Nothing here is implemented yet. Evidence behi
 | # | Document | Covers |
 |---|---|---|
 | 00 | [Vision and scope](00-vision-and-scope.md) | Principles, frustrations mapped to features, what research changed, added features, non-goals |
-| 01 | [Architecture](01-architecture.md) | Stack, hexagonal plus vertical slices, frontend recommendation, testing, agent context |
+| 01 | [Architecture](01-architecture.md) | Stack, ports and adapters plus vertical slices, frontend recommendation, testing, agent context |
 | 02 | [Domain model](02-domain-model.md) | Entities, vocabulary, invariants, editor implications |
 | 03 | [Import](03-import.md) | Pipeline, sources, JSON-LD explained |
 | 04 | [Measurement and scaling](04-measurement-and-scaling.md) | Quantity engine, rounding, weight conversion, anchor scaling |

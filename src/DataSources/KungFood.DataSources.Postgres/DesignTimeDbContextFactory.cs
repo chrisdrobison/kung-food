@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
-namespace KungFood.Infrastructure.Persistence;
+namespace KungFood.DataSources.Postgres;
 
 // Lets `dotnet ef` build the context without the AppHost. Migration scaffolding never connects.
 internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<KungFoodDbContext>

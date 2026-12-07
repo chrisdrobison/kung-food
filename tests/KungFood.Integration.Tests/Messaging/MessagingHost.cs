@@ -1,4 +1,5 @@
-using KungFood.Infrastructure;
+using KungFood.DataSources.Postgres;
+using KungFood.Interactors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,9 +65,13 @@ public sealed class MessagingHost : IAsyncDisposable
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
         builder.Configuration["ConnectionStrings:kungfood"] = connectionString;
-        builder.AddInfrastructure();
-        builder.AddMessaging([typeof(MessagingHost).Assembly], ProbeDbContext.Schema, options =>
-            options.Durability.ScheduledJobPollingTime = TimeSpan.FromSeconds(1));
+        builder.AddKungFoodPostgres();
+        builder.AddKungFoodInteractors(options =>
+        {
+            options.Discovery.IncludeAssembly(typeof(MessagingHost).Assembly);
+            options.UseKungFoodPostgres(builder.Configuration, ProbeDbContext.Schema);
+            options.Durability.ScheduledJobPollingTime = TimeSpan.FromSeconds(1);
+        });
         builder.Services.AddDbContextWithWolverineIntegration<ProbeDbContext>(options => options.UseNpgsql(connectionString));
         builder.Services.AddSingleton(log);
         return builder.Build();

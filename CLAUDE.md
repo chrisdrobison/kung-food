@@ -1,6 +1,6 @@
 # Kung Food
 
-Household recipe management, meal planning, pantry and shopping. .NET 11, PostgreSQL, hexagonal core with vertical slices, MCP server for users' own Claude and ChatGPT.
+Household recipe management, meal planning, pantry and shopping. .NET 11, PostgreSQL, ports and adapters with vertical slices, MCP server for users' own Claude and ChatGPT.
 
 Status: Phase 0. Solution skeleton exists; no features yet.
 
@@ -20,7 +20,7 @@ Read only what the task needs.
 
 ## Hard rules
 
-1. Dependencies point inward: Domain ← Application ← Infrastructure/Web. Transports send commands and queries through the Wolverine message bus and contain no logic.
+1. Dependencies point inward: Domain ← Application and Repositories ← Interactors ← Web. A data source (`src/DataSources`) implements Repositories and never references Application or Interactors. Transports send commands and queries through the Wolverine message bus and contain no logic.
 2. Test behaviour, not code. Write the failing spec first, against a use case or the public domain API. No tests of private methods.
 3. AI proposes, people approve. AI output is saved only as a Proposal the user accepts. AI never does quantity arithmetic.
 4. Stored quantities are exact. Rounding happens at display time.
@@ -31,6 +31,9 @@ Read only what the task needs.
 9. Feature code in the web app imports our `ui/` wrappers, never Nuxt UI directly.
 10. Plans go in `doc/plans/`. Decisions go in `doc/decisions/`, one per file.
 11. One type per C# file, named after the type. Commands, queries and DTOs get their own files, separate from their handlers.
+12. One `[WolverineHandler]` class per slice, `<Slice>Handlers` in `KungFood.Interactors/<Slice>/`, with one `Handle` overload per message. Commands and queries live in `KungFood.Application/<Slice>/`.
+13. Ports live in `KungFood.Repositories`, interfaces only, one per file. Adapters are `internal sealed` classes in a data source.
+14. One library per data source type under `src/DataSources/KungFood.DataSources.<Type>` (Postgres, a blob store, a model provider). It registers itself with an `AddKungFood<Type>(this IHostApplicationBuilder ...)` method.
 
 ## Working with models
 

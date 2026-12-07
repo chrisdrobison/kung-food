@@ -1,16 +1,16 @@
-using KungFood.Infrastructure;
-using KungFood.Infrastructure.Persistence;
+using KungFood.DataSources.Postgres;
 using KungFood.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Wolverine;
 
 var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddServiceDefaults();
-builder.AddInfrastructure();
-builder.AddMessaging([]);
+builder.AddKungFoodPostgres();
+builder.Services.AddWolverine(options => options.UseKungFoodPostgres(builder.Configuration));
 
 using var host = builder.Build();
 await using var scope = host.Services.CreateAsyncScope();

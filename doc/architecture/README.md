@@ -17,16 +17,18 @@ flowchart LR
 
     subgraph Core["Application core"]
         direction TB
-        SL["Use-case slices<br/>Recipes, Import, Planning,<br/>Pantry, Shopping, Households"]
+        APP["Application<br/>commands, queries, refusals"]
+        INT["Interactors<br/>one handler class per slice:<br/>Recipes, Import, Planning,<br/>Pantry, Shopping, Households"]
         DOM["Domain<br/>Recipe, Food, Plan, Proposal"]
         KIT["Kitchen engine<br/>quantities, scaling, rounding"]
-        PORTS["Ports"]
-        SL --> DOM
-        SL --> KIT
-        SL --> PORTS
+        PORTS["Repositories<br/>the ports, interfaces only"]
+        INT --> APP
+        INT --> DOM
+        INT --> KIT
+        INT --> PORTS
     end
 
-    subgraph Driven["Ways out (driven adapters)"]
+    subgraph Driven["Ways out (data sources, src/DataSources)"]
         PG[("PostgreSQL<br/>FTS, trigram, pgvector")]
         BLOB[("Blob store<br/>S3 compatible")]
         LLM["Model providers<br/>Anthropic, OpenAI, local"]
@@ -38,7 +40,7 @@ flowchart LR
     API --> MED
     MCP --> MED
     JOBS --> MED
-    MED --> SL
+    MED --> INT
     PORTS --> PG
     PORTS --> BLOB
     PORTS --> LLM
@@ -49,12 +51,16 @@ flowchart LR
 
 ## Rules
 
-1. Dependencies point inward. The core references no adapter. `tests/KungFood.Architecture.Tests/DependencyRules.cs` enforces this.
+1. Dependencies point inward. The core references no data source, and a data source never references Application. `tests/KungFood.Architecture.Tests/DependencyRules.cs` enforces this.
 2. Transports hold no logic: map, send through the message bus, map back.
-3. Handlers reach the outside world only through ports, injected normally.
-4. One slice does not call another slice's handler.
-5. Every query and command is scoped to a household.
+3. A request flows: controller, `IMessageBus`, `Handle` in `KungFood.Interactors`, a port in `KungFood.Repositories`, its adapter in `src/DataSources`.
+4. Handlers reach the outside world only through ports, injected normally.
+5. A slice has one `[WolverineHandler]` class, `<Slice>Handlers`, with one `Handle` per message. One slice does not call another slice's handler.
+6. One library per data source type: `src/DataSources/KungFood.DataSources.<Type>`.
+7. Every query and command is scoped to a household.
 
 ## Module pages
 
 Add one page per module here as each is built: purpose, ports, invariants, key decisions.
+
+See [ADR 0004](../decisions/0004-ports-and-adapters-layout.md) for why the projects are laid out this way.

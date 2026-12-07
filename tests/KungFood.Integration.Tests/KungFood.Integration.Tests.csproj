@@ -6,9 +6,11 @@
     <PackageReference Include="TUnit" />
     <PackageReference Include="Aspire.Hosting.Testing" />
     <PackageReference Include="Npgsql" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/KungFood.AppHost/KungFood.AppHost.csproj" />
-    <ProjectReference Include="../../src/KungFood.Infrastructure/KungFood.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/KungFood.Interactors/KungFood.Interactors.csproj" />
+    <ProjectReference Include="../../src/DataSources/KungFood.DataSources.Postgres/KungFood.DataSources.Postgres.csproj" />
   </ItemGroup>
 </Project>

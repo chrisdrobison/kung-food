@@ -7,20 +7,32 @@ public class DependencyRules
         ["Kitchen"] = [],
         ["Domain"] = ["Kitchen"],
         ["Contracts"] = [],
-        ["Application"] = ["Domain", "Kitchen", "Contracts"],
-        ["Infrastructure"] = ["Application", "Domain", "Kitchen"],
+        ["Application"] = ["Domain", "Kitchen"],
+        ["Repositories"] = ["Domain", "Kitchen"],
+        ["Interactors"] = ["Application", "Domain", "Kitchen", "Repositories"],
+        ["DataSources.Postgres"] = ["Domain", "Kitchen", "Repositories"],
         ["ServiceDefaults"] = [],
-        ["Migrator"] = ["Infrastructure", "ServiceDefaults"],
-        ["Web"] = ["Application", "Infrastructure", "Contracts", "ServiceDefaults"],
+        ["Migrator"] = ["DataSources.Postgres", "ServiceDefaults"],
+        ["Web"] = ["Application", "Interactors", "Contracts", "ServiceDefaults", "DataSources.Postgres"],
         ["AppHost"] = [],
     };
 
-    private static readonly string[] InfrastructurePackages =
+    private static readonly string[] OutwardPackages =
         ["Wolverine", "WolverineFx", "Microsoft.EntityFrameworkCore", "Npgsql", "Microsoft.AspNetCore", "Aspire"];
+
+    private static readonly string[] InteractorForbiddenPackages =
+        ["Microsoft.EntityFrameworkCore", "Npgsql", "Microsoft.AspNetCore", "Aspire"];
 
     private static readonly string[] SpecsForbiddenPackages = ["Microsoft.EntityFrameworkCore", "Npgsql", "Aspire"];
 
     public static IEnumerable<string> ProjectNames() => Allowed.Keys;
+
+    public static IEnumerable<string> DataSources() => Allowed.Keys.Where(IsDataSource);
+
+    private static bool IsDataSource(string project) => project.StartsWith("DataSources.", StringComparison.Ordinal);
+
+    private static bool Matches(string package, IEnumerable<string> prefixes) =>
+        prefixes.Any(f => package == f || package.StartsWith(f + ".", StringComparison.OrdinalIgnoreCase));
 
     [Test]
     public async Task Every_source_project_has_a_dependency_rule()
@@ -38,30 +50,73 @@ public class DependencyRules
     }
 
     [Test]
+    public async Task Data_sources_are_found_under_src_DataSources()
+    {
+        await Assert.That(DataSources()).IsNotEmpty();
+        await Assert.That(SourceTree.Projects().Where(IsDataSource)).IsEquivalentTo(DataSources().Order());
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DataSources))]
+    public async Task A_data_source_cannot_reference_Application(string dataSource)
+    {
+        var references = SourceTree.ProjectReferences(dataSource);
+
+        await Assert.That(references).DoesNotContain("Application")
+            .Because($"{dataSource} must not reference Application: an adapter that can name a use case is not an adapter. Take what you need from Domain or Repositories.");
+    }
+
+    [Test]
+    public async Task Interactors_cannot_reference_a_data_source()
+    {
+        var dataSources = SourceTree.ProjectReferences("Interactors").Where(IsDataSource);
+
+        await Assert.That(dataSources).IsEmpty()
+            .Because("Interactors reach a data source only through an interface in Repositories. The host wires the data source in.");
+    }
+
+    [Test]
     [Arguments("Domain")]
     [Arguments("Kitchen")]
+    [Arguments("Application")]
+    [Arguments("Repositories")]
     public async Task The_core_resolves_no_messaging_database_or_web_packages(string project)
     {
-        var forbidden = SourceTree.ResolvedPackages(project)
-            .Where(p => InfrastructurePackages.Any(f => p == f || p.StartsWith(f + ".", StringComparison.OrdinalIgnoreCase)));
+        var forbidden = SourceTree.ResolvedPackages(project).Where(p => Matches(p, OutwardPackages));
 
         await Assert.That(forbidden).IsEmpty();
     }
 
     [Test]
-    public async Task The_specs_reference_the_core_and_never_the_infrastructure()
+    public async Task Repositories_resolves_no_packages_at_all()
+    {
+        await Assert.That(SourceTree.ResolvedPackages("Repositories")).IsEmpty()
+            .Because("Repositories holds interfaces over Domain types, so it needs no package.");
+    }
+
+    [Test]
+    public async Task Interactors_hold_Wolverine_and_resolve_no_database_web_or_orchestration_packages()
+    {
+        var resolved = SourceTree.ResolvedPackages("Interactors");
+
+        await Assert.That(resolved).Contains("WolverineFx");
+        await Assert.That(resolved.Where(p => Matches(p, InteractorForbiddenPackages))).IsEmpty()
+            .Because("Interactors may use Wolverine but never EF Core, Npgsql, ASP.NET Core or Aspire. Durability and storage belong to a data source.");
+    }
+
+    [Test]
+    public async Task The_specs_reference_the_core_and_never_a_data_source()
     {
         var references = SourceTree.ProjectReferences("Specs", "tests");
 
         await Assert.That(references).IsNotEmpty();
-        await Assert.That(references.Except(["Application", "Domain", "Kitchen", "Contracts"])).IsEmpty();
+        await Assert.That(references.Except(["Application", "Interactors", "Repositories", "Domain", "Kitchen", "Contracts"])).IsEmpty();
     }
 
     [Test]
     public async Task The_specs_resolve_no_database_or_orchestration_packages()
     {
-        var forbidden = SourceTree.ResolvedPackages("Specs", "tests")
-            .Where(p => SpecsForbiddenPackages.Any(f => p == f || p.StartsWith(f + ".", StringComparison.OrdinalIgnoreCase)));
+        var forbidden = SourceTree.ResolvedPackages("Specs", "tests").Where(p => Matches(p, SpecsForbiddenPackages));
 
         await Assert.That(forbidden).IsEmpty();
     }

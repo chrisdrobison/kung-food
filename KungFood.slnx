@@ -4,11 +4,15 @@
     <Project Path="src/KungFood.Application/KungFood.Application.csproj" />
     <Project Path="src/KungFood.Contracts/KungFood.Contracts.csproj" />
     <Project Path="src/KungFood.Domain/KungFood.Domain.csproj" />
-    <Project Path="src/KungFood.Infrastructure/KungFood.Infrastructure.csproj" />
+    <Project Path="src/KungFood.Interactors/KungFood.Interactors.csproj" />
     <Project Path="src/KungFood.Kitchen/KungFood.Kitchen.csproj" />
     <Project Path="src/KungFood.Migrator/KungFood.Migrator.csproj" />
+    <Project Path="src/KungFood.Repositories/KungFood.Repositories.csproj" />
     <Project Path="src/KungFood.ServiceDefaults/KungFood.ServiceDefaults.csproj" />
     <Project Path="src/KungFood.Web/KungFood.Web.csproj" />
+  </Folder>
+  <Folder Name="/src/DataSources/">
+    <Project Path="src/DataSources/KungFood.DataSources.Postgres/KungFood.DataSources.Postgres.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/KungFood.Integration.Tests/KungFood.Integration.Tests.csproj" />

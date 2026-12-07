@@ -39,6 +39,18 @@ public class PinningNotes
         await Assert.That(system.Fake<InMemoryNoteBoard>().Notes).IsEquivalentTo(["One", "Two", "Three"]);
     }
 
+    [Test]
+    public async Task Listing_the_notes_returns_what_was_pinned_in_order()
+    {
+        await using var system = await StartAsync();
+        await system.Send<PinOutcome>(new PinNote("First"));
+        await system.Send<PinOutcome>(new PinNote("  Second  "));
+
+        var pinned = await system.Send<PinnedNotes>(new ListNotes());
+
+        await Assert.That(pinned.Texts).IsEquivalentTo(["First", "Second"]);
+    }
+
     private static Task<SpecSystem> StartAsync() =>
         SpecSystem.StartAsync(
             services =>

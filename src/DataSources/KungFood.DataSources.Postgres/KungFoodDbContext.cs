@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace KungFood.Infrastructure.Persistence;
+namespace KungFood.DataSources.Postgres;
 
 public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : DbContext(options)
 {

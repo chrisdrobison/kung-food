@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../KungFood.Domain/KungFood.Domain.csproj" />
+    <ProjectReference Include="../KungFood.Kitchen/KungFood.Kitchen.csproj" />
+  </ItemGroup>
+</Project>

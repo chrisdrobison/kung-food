@@ -4,12 +4,11 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="WolverineFx.EntityFrameworkCore" />
     <PackageReference Include="WolverineFx.Postgresql" />
-    <PackageReference Include="WolverineFx.RuntimeCompilation" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../KungFood.Application/KungFood.Application.csproj" />
-    <ProjectReference Include="../KungFood.Domain/KungFood.Domain.csproj" />
-    <ProjectReference Include="../KungFood.Kitchen/KungFood.Kitchen.csproj" />
+    <ProjectReference Include="../../KungFood.Domain/KungFood.Domain.csproj" />
+    <ProjectReference Include="../../KungFood.Kitchen/KungFood.Kitchen.csproj" />
+    <ProjectReference Include="../../KungFood.Repositories/KungFood.Repositories.csproj" />
   </ItemGroup>
 </Project>

@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace KungFood.Infrastructure.Persistence.Migrations;
+namespace KungFood.DataSources.Postgres.Migrations;
 
 /// <inheritdoc />
 public partial class _20261207034234_Initial : Migration
