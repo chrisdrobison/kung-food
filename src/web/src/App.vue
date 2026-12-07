@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
+import AppShell from '@/layout/AppShell.vue'
 import AppRoot from '@/ui/AppRoot.vue'
 </script>
 
 <template>
   <AppRoot>
-    <RouterView />
+    <AppShell />
   </AppRoot>
 </template>

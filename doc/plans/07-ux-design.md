@@ -47,6 +47,13 @@ Mise's layout and type with Market's colours, and Night Kitchen for cook mode an
 
 The owner chose Market's palette because it is easier on the eyes than Mise's white and red. The canvas artboards for direction A now show this combination; B's own boards are kept for reference.
 
+### App shell as built
+
+- Window 64 rem (1024 px) and wider: left sidebar of 15 rem with the four destinations as icon and label rows, and the content to its right. Narrower: a bottom bar with the four destinations as icon over label, padded for the device's safe areas. Both show the same items in the same order: Recipes, Plan, Pantry, List.
+- The current destination has `aria-current="page"`, a sunken background, bold text and a saffron bar, so it never relies on colour alone. A recipe page keeps Recipes current.
+- Recipe panels follow their container, not the window: three columns (Ingredients, Method, Context) from 900 px of content width, tabs (Ingredients, Method, Notes) below. At 1360 px the sidebar leaves about 1120 px, so three columns; at 390 px, tabs with the bottom bar showing.
+- A "Skip to content" link is the first focus stop and moves focus to `main`.
+
 ### Light theme as built
 
 The light tokens live in `src/web/src/theme.css`, the single source. Role names (ground, surface, sunken, line, ink, muted, primary, highlight) are custom properties, so the dark theme gives the same names new values.

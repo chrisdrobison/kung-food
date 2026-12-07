@@ -178,7 +178,7 @@ Decided 2026-12-06: Vue. See [ADR 0003](../decisions/0003-vue-frontend.md) and t
 | Offline | vite-plugin-pwa (Workbox) |
 | Drag and drop | vue-draggable-plus (SortableJS), with our own keyboard moves |
 | API client | Generated from the API's OpenAPI document. No hand-written request types. |
-| Tests | Vitest for stores and the TypeScript Kitchen port, component tests through Playwright |
+| Tests | Vitest for stores, the TypeScript Kitchen port and components (`@vue/test-utils` in jsdom); Playwright for browser flows |
 
 The app lives in `src/web/` (npm, committed lockfile). Feature code sits in `src/features/` and `src/pages/`. Nuxt UI is imported only in `src/ui/`, where we wrap it; ESLint fails any import of `@nuxt/ui` elsewhere, and Nuxt UI's component auto-import is switched off for our own files, so `<UButton>` in a feature template is a lint error too. `npm run lint:rule-check` proves the rule still fires.
 
@@ -188,9 +188,15 @@ To add an icon, add `'lucide:<name>'` to `appIcons` in `src/ui/icons.ts`. A name
 
 `npm run build` runs `scripts/verify-icons.mjs` and the type check first. The script fails the build if a name in `icons.ts` is not in the collection, if a Nuxt UI default icon is not bundled, or if any `lucide:` or `i-lucide-` name in `src/` is not bundled. `npm run check:icons` proves each of those fails on bad input and, after a build, that `dist/` names no icon service and holds no Iconify loader code. It cannot catch icon names built at run time, names from other collections used in strings (only `lucide` is scanned), or icons that only a particular Nuxt UI component asks for outside its default set.
 
+### App shell
+
+`src/layout/AppShell.vue` holds the skip link, the one `nav` landmark, `main` and the router view. Its arrangement follows the window: at 64 rem and wider the navigation is a left sidebar, below that a bottom bar padded for `env(safe-area-inset-*)` (the page sets `viewport-fit=cover`). Only one of the two is rendered, chosen by `matchMedia` in `useMediaQuery`, so assistive technology sees a single navigation. The destinations (Recipes, Plan, Pantry, List) are in `src/layout/navItems.ts`. Routes `/recipes`, `/plan`, `/pantry` and `/list` are placeholder pages; `/` redirects to `/recipes`, and `/recipes/:recipeId` shows the three-panel recipe layout with no data yet. Inside a page, `AppPanels` measures its own box with a `ResizeObserver` (`useContainerWidth`), so it adapts to the room the shell leaves it rather than to the window. Pages do not render their own `main`.
+
 ### Wrappers
 
 The wrappers in `src/web/src/ui/` are `AppButton`, `AppField`, `AppSegmentedControl`, `AppChip`, `AppTabs` and `AppSheet` (plus `AppIcon`, `AppAccordion` and `AppRoot`). Each wraps one Nuxt UI component: Button, FormField with Input, RadioGroup, Badge, Tabs and Slideover (a bottom sheet). Slideover is used rather than Drawer because Drawer's underlying library blocks auto-focus, so keyboard focus stayed behind the overlay.
+
+Two more wrappers serve the app shell: `AppNavItem` (a router link with an icon and label that sets `aria-current="page"` on its destination and on pages beneath it) and `AppPanels` (columns when its own container is wide enough, tabs when it is not). Both are in the `/ui` gallery.
 
 A wrapper exposes only the props, events and slots the app needs now, with its own types (for example `AppButton` takes `variant: 'primary' | 'secondary' | 'quiet'`, not Nuxt UI's colour and variant pair). It never re-exports Nuxt UI's prop surface. Need something new? Add it to the wrapper, with a test.
 
@@ -263,7 +269,7 @@ From the [Vue library research](../research/08-ui-libraries-vue.md) and the spik
 | Specs | `tests/KungFood.Specs` |
 | Web host tests | `tests/KungFood.Web.Tests` |
 | Integration tests | `tests/KungFood.Integration.Tests`, which starts the AppHost: Postgres in Docker plus the Vite dev server, so the job sets up Node and runs `npm ci` first |
-| Web checks | in `src/web`: `npm ci`, `lint`, `lint:rule-check`, `typecheck`, `build`, `check:tokens`, `check:icons` |
+| Web checks | in `src/web`: `npm ci`, `lint`, `lint:rule-check`, `typecheck`, `build`, `check:tokens`, `check:icons`, `test` |
 
 Each test job builds for itself, so a failing tier never hides behind another. When a test fails, TUnit writes the failing test names and messages to the job summary, and the job uploads its TRX and HTML reports as an artifact. The SDK version comes from `global.json`, Node is 26, and NuGet and npm downloads are cached. Branch protection is a repository setting and is not part of the workflow.
 

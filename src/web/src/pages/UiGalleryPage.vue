@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppField from '@/ui/AppField.vue'
+import AppNavItem from '@/ui/AppNavItem.vue'
+import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import AppTabs from '@/ui/AppTabs.vue'
@@ -21,12 +23,13 @@ const tabs = [
   { label: 'Method', value: 'method' },
   { label: 'Notes', value: 'notes' },
 ]
+const panelItems = tabs.map((t) => ({ ...t }))
 const sheetOpen = ref(false)
 const clicks = ref(0)
 </script>
 
 <template>
-  <main class="mx-auto max-w-2xl space-y-8 p-4 sm:p-6">
+  <div class="mx-auto max-w-2xl space-y-8 p-4 sm:p-6">
     <h1 class="text-2xl font-semibold">UI wrappers</h1>
 
     <section class="space-y-3" aria-labelledby="g-button">
@@ -86,5 +89,26 @@ const clicks = ref(0)
         </div>
       </AppSheet>
     </section>
-  </main>
+    <section class="space-y-3" aria-labelledby="g-nav">
+      <h2 id="g-nav" class="text-lg font-semibold">Nav item</h2>
+      <div class="flex max-w-md gap-2">
+        <AppNavItem class="flex-1" label="Plan" to="/ui" icon="lucide:calendar-days" layout="stacked" />
+        <AppNavItem class="flex-1" label="Pantry" to="/pantry" icon="lucide:refrigerator" layout="stacked" />
+      </div>
+      <div class="max-w-xs space-y-1">
+        <AppNavItem label="Recipes" to="/recipes" icon="lucide:book-open" />
+        <AppNavItem label="Gallery (current)" to="/ui" icon="lucide:list-checks" />
+      </div>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-panels">
+      <h2 id="g-panels" class="text-lg font-semibold">Panels</h2>
+      <p class="text-ink-muted">Columns when this container is at least 36 rem wide, tabs below.</p>
+      <AppPanels :panels="panelItems" :min-width="576">
+        <template #ingredients><p class="text-ink-muted">Ingredients body</p></template>
+        <template #method><p class="text-ink-muted">Method body</p></template>
+        <template #notes><p class="text-ink-muted">Notes body</p></template>
+      </AppPanels>
+    </section>
+  </div>
 </template>
