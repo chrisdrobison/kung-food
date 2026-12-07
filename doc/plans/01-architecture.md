@@ -241,6 +241,8 @@ Cook mode must scale and convert offline, so the engine has to run in the browse
 
 Decision: the C# `KungFood.Kitchen` is the authority, and a TypeScript port lives in the web app. Both are held to the same golden tables and the same generated property-test cases, kept as shared fixture files that both test suites read. A change to rounding behaviour is a change to the fixtures first.
 
+Built in issue 56: the port is `src/web/src/kitchen/`, pure functions over exact `bigint` ratios with no Vue or Nuxt UI imports. The fixtures live once, in `src/fixtures/kitchen/`; `tests/KungFood.Kitchen.Tests` copies them to its output and `src/web/src/kitchen/fixtures.test.ts` reads them from the folder. CI runs both (`Kitchen tests` and `Web checks`), so a row changed for one implementation fails the other. The port covers display scaling (scale, convert, round, render text); parsing and recipe-level maths are not ported.
+
 The spike is evidence this works: three independent implementations (C#, and TypeScript twice) matched all 66 golden rows.
 
 Rejected: compiling the C# engine to WebAssembly for the browser. It would bring back most of the 1.9 MB download that was Blazor's one failure.
