@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../KungFood.Application/KungFood.Application.csproj" />
+    <ProjectReference Include="../KungFood.Infrastructure/KungFood.Infrastructure.csproj" />
+    <ProjectReference Include="../KungFood.Contracts/KungFood.Contracts.csproj" />
+    <ProjectReference Include="../KungFood.ServiceDefaults/KungFood.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

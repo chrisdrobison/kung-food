@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/KungFood.AppHost/KungFood.AppHost.csproj" />
+    <Project Path="src/KungFood.Application/KungFood.Application.csproj" />
+    <Project Path="src/KungFood.Contracts/KungFood.Contracts.csproj" />
+    <Project Path="src/KungFood.Domain/KungFood.Domain.csproj" />
+    <Project Path="src/KungFood.Infrastructure/KungFood.Infrastructure.csproj" />
+    <Project Path="src/KungFood.Kitchen/KungFood.Kitchen.csproj" />
+    <Project Path="src/KungFood.ServiceDefaults/KungFood.ServiceDefaults.csproj" />
+    <Project Path="src/KungFood.Web/KungFood.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/KungFood.Architecture.Tests/KungFood.Architecture.Tests.csproj" />
+  </Folder>
+</Solution>

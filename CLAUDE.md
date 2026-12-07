@@ -2,7 +2,7 @@
 
 Household recipe management, meal planning, pantry and shopping. .NET 11, PostgreSQL, hexagonal core with vertical slices, MCP server for users' own Claude and ChatGPT.
 
-Status: planning. No application code yet.
+Status: Phase 0. Solution skeleton exists; no features yet.
 
 ## Where to look
 

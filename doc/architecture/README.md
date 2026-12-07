@@ -2,7 +2,7 @@
 
 Living document. Update it in the same change that alters the structure it describes. Rationale is in [../plans/01-architecture.md](../plans/01-architecture.md).
 
-Current state: planned, nothing built.
+Current state: solution skeleton only (empty projects and architecture tests). Everything in the diagram is still planned.
 
 ```mermaid
 flowchart LR
@@ -49,7 +49,7 @@ flowchart LR
 
 ## Rules
 
-1. Dependencies point inward. The core references no adapter.
+1. Dependencies point inward. The core references no adapter. `tests/KungFood.Architecture.Tests/DependencyRules.cs` enforces this.
 2. Transports hold no logic: map, send through the message bus, map back.
 3. Handlers reach the outside world only through ports, injected normally.
 4. One slice does not call another slice's handler.
