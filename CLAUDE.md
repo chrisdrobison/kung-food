@@ -43,8 +43,7 @@ Read only what the task needs.
 From the repository root. Docker must be running for the AppHost and the integration tests.
 
 ```
-dotnet build KungFood.slnx                              # keep at 0 warnings
-dotnet tool restore && dotnet csharpier format .        # format C# before committing; CI runs `check`
+dotnet build KungFood.slnx                              # keep at 0 warnings; formats C# with CSharpier (a Release build fails on unformatted code instead)
 dotnet run --project src/KungFood.AppHost               # start the system
 dotnet test --project tests/KungFood.Architecture.Tests # layout rules
 dotnet test --project tests/KungFood.Kitchen.Tests      # quantity maths, golden tables

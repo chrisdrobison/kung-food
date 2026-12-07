@@ -36,7 +36,10 @@ internal static class SourceTree
                 .Select(r => Name(r.Attribute("Include")!.Value.Replace('\\', '/'))),
         ];
 
-    // Every package the project resolves, including transitive ones.
+    // Added to every project by Directory.Packages.props; they run at build time and ship no code.
+    private static readonly string[] BuildTools = ["CSharpier.MsBuild"];
+
+    // Every package the project resolves, including transitive ones, apart from the build tools.
     public static IReadOnlyList<string> ResolvedPackages(string project, string area = "src")
     {
         var assets = Path.Combine(ProjectDirectory(project, area), "obj", "project.assets.json");
@@ -47,7 +50,8 @@ internal static class SourceTree
                 .RootElement.GetProperty("libraries")
                 .EnumerateObject()
                 .Where(l => l.Value.GetProperty("type").GetString() == "package")
-                .Select(l => l.Name.Split('/')[0]),
+                .Select(l => l.Name.Split('/')[0])
+                .Except(BuildTools),
         ];
     }
 
