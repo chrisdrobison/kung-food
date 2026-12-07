@@ -89,13 +89,17 @@ public class QuantityTests
     [Test]
     public async Task Scaling_by_a_negative_factor_is_refused()
     {
-        await Assert.That(() => Quantity.Exact(2, Cup).Scale(-1)).Throws<ArgumentOutOfRangeException>();
+        await Assert
+            .That(() => Quantity.Exact(2, Cup).Scale(-1))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]
     public async Task Quantities_with_the_same_kind_amount_and_unit_are_equal()
     {
-        await Assert.That(Quantity.Exact(new Rational(2, 4), Cup)).IsEqualTo(Quantity.Exact(new Rational(1, 2), Cup));
+        await Assert
+            .That(Quantity.Exact(new Rational(2, 4), Cup))
+            .IsEqualTo(Quantity.Exact(new Rational(1, 2), Cup));
     }
 
     [Test]
@@ -113,7 +117,9 @@ public class QuantityTests
     {
         await Assert.That(() => Quantity.Exact(-1, Cup)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => Quantity.Range(-1, 2, Cup)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => Quantity.Approximate(-1, Cup)).Throws<ArgumentOutOfRangeException>();
+        await Assert
+            .That(() => Quantity.Approximate(-1, Cup))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]

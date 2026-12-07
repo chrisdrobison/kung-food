@@ -23,9 +23,8 @@ public readonly struct Rational : IEquatable<Rational>, IComparable<Rational>
         _denominator = denominator / gcd;
     }
 
-    public Rational(BigInteger value) : this(value, BigInteger.One)
-    {
-    }
+    public Rational(BigInteger value)
+        : this(value, BigInteger.One) { }
 
     public BigInteger Numerator => _numerator;
 
@@ -36,10 +35,16 @@ public readonly struct Rational : IEquatable<Rational>, IComparable<Rational>
     public static implicit operator Rational(long value) => new(value);
 
     public static Rational operator +(Rational a, Rational b) =>
-        new(a.Numerator * b.Denominator + b.Numerator * a.Denominator, a.Denominator * b.Denominator);
+        new(
+            a.Numerator * b.Denominator + b.Numerator * a.Denominator,
+            a.Denominator * b.Denominator
+        );
 
     public static Rational operator -(Rational a, Rational b) =>
-        new(a.Numerator * b.Denominator - b.Numerator * a.Denominator, a.Denominator * b.Denominator);
+        new(
+            a.Numerator * b.Denominator - b.Numerator * a.Denominator,
+            a.Denominator * b.Denominator
+        );
 
     public static Rational operator *(Rational a, Rational b) =>
         new(a.Numerator * b.Numerator, a.Denominator * b.Denominator);
@@ -65,7 +70,8 @@ public readonly struct Rational : IEquatable<Rational>, IComparable<Rational>
 
     public static bool operator >=(Rational a, Rational b) => a.CompareTo(b) >= 0;
 
-    public bool Equals(Rational other) => Numerator == other.Numerator && Denominator == other.Denominator;
+    public bool Equals(Rational other) =>
+        Numerator == other.Numerator && Denominator == other.Denominator;
 
     public override bool Equals(object? obj) => obj is Rational other && Equals(other);
 
@@ -74,5 +80,6 @@ public readonly struct Rational : IEquatable<Rational>, IComparable<Rational>
     public int CompareTo(Rational other) =>
         (Numerator * other.Denominator).CompareTo(other.Numerator * Denominator);
 
-    public override string ToString() => Denominator.IsOne ? Numerator.ToString() : $"{Numerator}/{Denominator}";
+    public override string ToString() =>
+        Denominator.IsOne ? Numerator.ToString() : $"{Numerator}/{Denominator}";
 }

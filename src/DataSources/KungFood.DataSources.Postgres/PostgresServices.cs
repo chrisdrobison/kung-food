@@ -18,8 +18,10 @@ public static class PostgresServices
     public static void AddKungFoodPostgres(this IHostApplicationBuilder builder)
     {
         builder.AddNpgsqlDataSource(DatabaseName);
-        builder.Services.AddDbContextWithWolverineIntegration<KungFoodDbContext>((services, options) =>
-            options.UseNpgsql(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddDbContextWithWolverineIntegration<KungFoodDbContext>(
+            (services, options) =>
+                options.UseNpgsql(services.GetRequiredService<NpgsqlDataSource>())
+        );
 
         builder.Services.AddScoped<IAccountRepository, AccountRepository>();
         builder.Services.AddScoped<IHouseholdRepository, HouseholdRepository>();

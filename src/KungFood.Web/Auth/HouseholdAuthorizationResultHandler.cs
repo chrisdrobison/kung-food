@@ -9,15 +9,27 @@ internal sealed class HouseholdAuthorizationResultHandler : IAuthorizationMiddle
     private readonly AuthorizationMiddlewareResultHandler fallback = new();
 
     public async Task HandleAsync(
-        RequestDelegate next, HttpContext context, AuthorizationPolicy policy, PolicyAuthorizationResult authorizeResult)
+        RequestDelegate next,
+        HttpContext context,
+        AuthorizationPolicy policy,
+        PolicyAuthorizationResult authorizeResult
+    )
     {
-        if (authorizeResult.Forbidden
-            && authorizeResult.AuthorizationFailure?.FailureReasons.Any(reason => reason.Handler is HouseholdMemberHandler) == true)
+        if (
+            authorizeResult.Forbidden
+            && authorizeResult.AuthorizationFailure?.FailureReasons.Any(reason =>
+                reason.Handler is HouseholdMemberHandler
+            ) == true
+        )
         {
             var problem = Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail);
             problem.Instance = context.Request.Path;
             context.Response.StatusCode = problem.Status!.Value;
-            await context.Response.WriteAsJsonAsync(problem, options: null, contentType: Problems.ContentType);
+            await context.Response.WriteAsJsonAsync(
+                problem,
+                options: null,
+                contentType: Problems.ContentType
+            );
             return;
         }
 

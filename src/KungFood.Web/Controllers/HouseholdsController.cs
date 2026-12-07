@@ -21,12 +21,20 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
     [Authorize(Policy = SignedInPolicy.Name)]
     [ProducesResponseType<IReadOnlyList<HouseholdSummary>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
-    public async Task<ActionResult<IReadOnlyList<HouseholdSummary>>> List(CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<HouseholdSummary>>> List(
+        CancellationToken cancellationToken
+    )
     {
         var accountId = User.AccountId();
-        var listed = await bus.InvokeAsync<Result<IReadOnlyList<Household>>>(new ListHouseholds(accountId), cancellationToken);
+        var listed = await bus.InvokeAsync<Result<IReadOnlyList<Household>>>(
+            new ListHouseholds(accountId),
+            cancellationToken
+        );
         return listed.IsSuccess
-            ? Ok((IReadOnlyList<HouseholdSummary>)[.. listed.Value.Select(h => h.ToSummary(accountId))])
+            ? Ok(
+                (IReadOnlyList<HouseholdSummary>)
+                    [.. listed.Value.Select(h => h.ToSummary(accountId))]
+            )
             : Refused(listed);
     }
 
@@ -40,10 +48,16 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
     [ProducesResponseType<HouseholdSummary>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<HouseholdSummary>> Get(Guid householdId, CancellationToken cancellationToken)
+    public async Task<ActionResult<HouseholdSummary>> Get(
+        Guid householdId,
+        CancellationToken cancellationToken
+    )
     {
         var caller = HttpContext.Caller();
-        var read = await bus.InvokeAsync<Result<Household>>(new GetHousehold(caller), cancellationToken);
+        var read = await bus.InvokeAsync<Result<Household>>(
+            new GetHousehold(caller),
+            cancellationToken
+        );
         return read.IsSuccess ? Ok(read.Value.ToSummary(caller.AccountId)) : Refused(read);
     }
 
@@ -52,7 +66,8 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
         {
             NoSuchHousehold => StatusCode(
                 Problems.NoSuchHousehold.Status,
-                Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)),
+                Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)
+            ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };
 }

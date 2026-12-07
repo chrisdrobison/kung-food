@@ -1,6 +1,6 @@
 using KungFood.Repositories;
-using KungFood.Specs.Eaters;
 using KungFood.Specs.Accounts;
+using KungFood.Specs.Eaters;
 using KungFood.Specs.Invitations;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,12 +15,20 @@ internal static class AccountsAndHouseholds
             services.AddSingleton<FakeClock>();
             services.AddSingleton<TimeProvider>(sp => sp.GetRequiredService<FakeClock>());
             services.AddSingleton<InMemoryHouseholdRepository>();
-            services.AddSingleton<IHouseholdRepository>(sp => sp.GetRequiredService<InMemoryHouseholdRepository>());
+            services.AddSingleton<IHouseholdRepository>(sp =>
+                sp.GetRequiredService<InMemoryHouseholdRepository>()
+            );
             services.AddSingleton<InMemoryEaterRepository>();
-            services.AddSingleton<IEaterRepository>(sp => sp.GetRequiredService<InMemoryEaterRepository>());
+            services.AddSingleton<IEaterRepository>(sp =>
+                sp.GetRequiredService<InMemoryEaterRepository>()
+            );
             services.AddSingleton<InMemoryAccountRepository>();
-            services.AddSingleton<IAccountRepository>(sp => sp.GetRequiredService<InMemoryAccountRepository>());
+            services.AddSingleton<IAccountRepository>(sp =>
+                sp.GetRequiredService<InMemoryAccountRepository>()
+            );
             services.AddSingleton<InMemoryInvitationRepository>();
-            services.AddSingleton<IInvitationRepository>(sp => sp.GetRequiredService<InMemoryInvitationRepository>());
+            services.AddSingleton<IInvitationRepository>(sp =>
+                sp.GetRequiredService<InMemoryInvitationRepository>()
+            );
         });
 }

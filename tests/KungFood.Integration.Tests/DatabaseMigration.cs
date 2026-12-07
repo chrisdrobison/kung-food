@@ -28,10 +28,14 @@ public class DatabaseMigration
         System.App.ResourceNotifications.TryGetCurrentState(Migrator, out var first);
         var firstFinish = first!.Snapshot.StopTimeStamp;
 
-        var result = await System.App.ResourceCommands.ExecuteCommandAsync(Migrator, KnownResourceCommands.StartCommand);
-        await System.App.ResourceNotifications.WaitForResourceAsync(
+        var result = await System.App.ResourceCommands.ExecuteCommandAsync(
             Migrator,
-            e => e.Snapshot.State?.Text == KnownResourceStates.Finished && e.Snapshot.StopTimeStamp > firstFinish);
+            KnownResourceCommands.StartCommand
+        );
+        await System.App.ResourceNotifications.WaitForResourceAsync(Migrator, e =>
+            e.Snapshot.State?.Text == KnownResourceStates.Finished
+            && e.Snapshot.StopTimeStamp > firstFinish
+        );
         System.App.ResourceNotifications.TryGetCurrentState(Migrator, out var second);
 
         await Assert.That(result.Success).IsTrue();
@@ -44,8 +48,13 @@ public class DatabaseMigration
     {
         var model = System.App.Services.GetRequiredService<DistributedApplicationModel>();
         var api = model.Resources.Single(r => r.Name == "api");
-        var waitsForMigrator = api.Annotations.OfType<WaitAnnotation>().Any(w =>
-            w.Resource.Name == Migrator && w.WaitType == WaitType.WaitForCompletion && w.ExitCode == 0);
+        var waitsForMigrator = api
+            .Annotations.OfType<WaitAnnotation>()
+            .Any(w =>
+                w.Resource.Name == Migrator
+                && w.WaitType == WaitType.WaitForCompletion
+                && w.ExitCode == 0
+            );
 
         await Assert.That(System.MigratorAtStartup.ExitCode).IsEqualTo(0);
         await Assert.That(waitsForMigrator).IsTrue();
@@ -57,7 +66,9 @@ public class DatabaseMigration
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY \"MigrationId\"", connection);
+            "SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY \"MigrationId\"",
+            connection
+        );
         await using var reader = await command.ExecuteReaderAsync();
         var ids = new List<string>();
         while (await reader.ReadAsync())

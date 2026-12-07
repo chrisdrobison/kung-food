@@ -6,7 +6,12 @@ namespace KungFood.Domain.Eaters;
 /// Someone who eats in a household. <paramref name="AccountId"/> is set for a member, whose id is their account id,
 /// and null for an eater with no login.
 /// </summary>
-public sealed record Eater(Guid Id, string Name, Guid? AccountId, IReadOnlyList<DietaryFlag> DietaryFlags)
+public sealed record Eater(
+    Guid Id,
+    string Name,
+    Guid? AccountId,
+    IReadOnlyList<DietaryFlag> DietaryFlags
+)
 {
     public bool IsMember => AccountId is not null;
 

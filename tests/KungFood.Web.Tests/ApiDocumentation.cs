@@ -14,7 +14,9 @@ public class ApiDocumentation
         var document = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
 
         await Assert.That((int)response.StatusCode).IsEqualTo(200);
-        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/json");
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/json");
         await Assert.That(document["info"]!["title"]!.ToString()).IsEqualTo("Kung Food");
     }
 
@@ -31,7 +33,10 @@ public class ApiDocumentation
         await Assert.That(ping["operationId"]!.ToString()).IsEqualTo("Ping");
         await Assert.That(ping["summary"]!.ToString()).IsEqualTo("Answers with pong.");
         await Assert.That(schema["$ref"]!.ToString()).IsEqualTo("#/components/schemas/Pong");
-        await Assert.That(document["components"]!["schemas"]!["Pong"]!["properties"]!["message"]!.ToString())
+        await Assert
+            .That(
+                document["components"]!["schemas"]!["Pong"]!["properties"]!["message"]!.ToString()
+            )
             .Contains("string");
     }
 
@@ -56,7 +61,9 @@ public class ApiDocumentation
         var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
 
         await Assert.That((int)response.StatusCode).IsEqualTo(404);
-        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/problem+json");
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
         await Assert.That((int)problem["status"]!).IsEqualTo(404);
     }
 
@@ -71,6 +78,8 @@ public class ApiDocumentation
         var response = await client.SendAsync(request);
 
         await Assert.That((int)response.StatusCode).IsEqualTo(405);
-        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/problem+json");
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
     }
 }

@@ -6,5 +6,11 @@ namespace KungFood.Web;
 internal sealed record Problem(string Type, string Title, int Status)
 {
     internal ProblemDetails Refusing(string detail) =>
-        new() { Type = Type, Title = Title, Status = Status, Detail = detail };
+        new()
+        {
+            Type = Type,
+            Title = Title,
+            Status = Status,
+            Detail = detail,
+        };
 }

@@ -13,8 +13,14 @@ public class QuantityDisplayTests
     {
         var displayed = Show(row);
 
-        await Assert.That(KitchenFixtures.Describe(displayed)).IsEqualTo(row.ExpectedStructure).Because($"row '{row.Id}' structure");
-        await Assert.That(displayed.Render(row.Names)).IsEqualTo(row.ExpectedText).Because($"row '{row.Id}' text");
+        await Assert
+            .That(KitchenFixtures.Describe(displayed))
+            .IsEqualTo(row.ExpectedStructure)
+            .Because($"row '{row.Id}' structure");
+        await Assert
+            .That(displayed.Render(row.Names))
+            .IsEqualTo(row.ExpectedText)
+            .Because($"row '{row.Id}' text");
     }
 
     [Test]
@@ -27,9 +33,14 @@ public class QuantityDisplayTests
             var text = displayed.Render(row.Names);
             var decimalUnits = new[] { displayed.Low, displayed.High }
                 .SelectMany(a => a?.Terms ?? [])
-                .Any(t => (t.Unit == Unit.Liter || t.Unit == Unit.Kilogram) && !t.Amount.Denominator.IsOne);
+                .Any(t =>
+                    (t.Unit == Unit.Liter || t.Unit == Unit.Kilogram) && !t.Amount.Denominator.IsOne
+                );
 
-            await Assert.That(text.Contains('.')).IsEqualTo(decimalUnits).Because($"row '{row.Id}' displayed '{text}'");
+            await Assert
+                .That(text.Contains('.'))
+                .IsEqualTo(decimalUnits)
+                .Because($"row '{row.Id}' displayed '{text}'");
         }
     }
 
@@ -40,17 +51,28 @@ public class QuantityDisplayTests
         {
             var displayed = Show(row);
 
-            await Assert.That(displayed.Low?.Terms.Count ?? 0).IsLessThanOrEqualTo(2).Because($"row '{row.Id}'");
-            await Assert.That(displayed.High?.Terms.Count ?? 0).IsLessThanOrEqualTo(2).Because($"row '{row.Id}'");
+            await Assert
+                .That(displayed.Low?.Terms.Count ?? 0)
+                .IsLessThanOrEqualTo(2)
+                .Because($"row '{row.Id}'");
+            await Assert
+                .That(displayed.High?.Terms.Count ?? 0)
+                .IsLessThanOrEqualTo(2)
+                .Because($"row '{row.Id}'");
         }
     }
 
     [Test]
     public async Task Names_never_change_the_structured_result()
     {
-        var named = QuantityDisplay.Display(Quantity.Exact(4).Scale(new Rational(1, 3)), UnitSystem.Us);
+        var named = QuantityDisplay.Display(
+            Quantity.Exact(4).Scale(new Rational(1, 3)),
+            UnitSystem.Us
+        );
 
-        await Assert.That(KitchenFixtures.Describe(named)).IsEqualTo("Exact low=[Measure/rounded/3/2] high=[]");
+        await Assert
+            .That(KitchenFixtures.Describe(named))
+            .IsEqualTo("Exact low=[Measure/rounded/3/2] high=[]");
         await Assert.That(named.Text).IsEqualTo("1½");
         await Assert.That(named.Render(new CountNames("clove", "cloves"))).IsEqualTo("1½ cloves");
     }
@@ -58,7 +80,10 @@ public class QuantityDisplayTests
     [Test]
     public async Task Names_are_ignored_for_quantities_that_are_not_counts()
     {
-        var displayed = QuantityDisplay.Display(Quantity.Exact(250, Unit.Milliliter), UnitSystem.Metric);
+        var displayed = QuantityDisplay.Display(
+            Quantity.Exact(250, Unit.Milliliter),
+            UnitSystem.Metric
+        );
 
         await Assert.That(displayed.Render(new CountNames("clove", "cloves"))).IsEqualTo("250 mL");
     }
@@ -84,7 +109,14 @@ public class QuantityDisplayTests
     [Test]
     public async Task A_negative_tolerance_is_refused()
     {
-        await Assert.That(() => QuantityDisplay.Display(Quantity.Exact(1, Unit.Cup), UnitSystem.Us, new Rational(-1, 20)))
+        await Assert
+            .That(() =>
+                QuantityDisplay.Display(
+                    Quantity.Exact(1, Unit.Cup),
+                    UnitSystem.Us,
+                    new Rational(-1, 20)
+                )
+            )
             .Throws<ArgumentOutOfRangeException>();
     }
 }

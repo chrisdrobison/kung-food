@@ -36,7 +36,9 @@ public class ProtectingTheApi
     {
         using var site = new BuiltSite().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
-                services.AddControllers().AddApplicationPart(typeof(RecipesController).Assembly)));
+                services.AddControllers().AddApplicationPart(typeof(RecipesController).Assembly)
+            )
+        );
         using var client = site.CreateClient();
 
         var protectedByDefault = await client.GetAsync("/api/recipes");
@@ -69,7 +71,9 @@ public class ProtectingTheApi
         using var site = new BuiltSite();
         using var client = site.CreateClient();
 
-        var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), "/api/anything"));
+        var response = await client.SendAsync(
+            new HttpRequestMessage(new HttpMethod(method), "/api/anything")
+        );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
     }
@@ -83,8 +87,12 @@ public class ProtectingTheApi
         var response = await client.PostAsync("/api/auth/sign-in/begin", content: null);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
 
-        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/problem+json");
-        await Assert.That(problem.GetProperty("type").GetString()).IsEqualTo("urn:kungfood:problem:missing-request-header");
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:missing-request-header");
         await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(400);
     }
 
@@ -135,10 +143,20 @@ public class ProtectingTheApi
         var options = await response.Content.ReadFromJsonAsync<JsonElement>();
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        await Assert.That(options.GetProperty("rpId").GetString()).IsEqualTo(BuiltSite.ServerDomain);
+        await Assert
+            .That(options.GetProperty("rpId").GetString())
+            .IsEqualTo(BuiltSite.ServerDomain);
         await Assert.That(options.GetProperty("challenge").GetString()).IsNotEmpty();
-        await Assert.That(options.GetProperty("userVerification").GetString()).IsEqualTo("required");
-        await Assert.That(options.TryGetProperty("allowCredentials", out var allowed) ? allowed.GetArrayLength() : 0).IsEqualTo(0);
+        await Assert
+            .That(options.GetProperty("userVerification").GetString())
+            .IsEqualTo("required");
+        await Assert
+            .That(
+                options.TryGetProperty("allowCredentials", out var allowed)
+                    ? allowed.GetArrayLength()
+                    : 0
+            )
+            .IsEqualTo(0);
     }
 
     [Test]

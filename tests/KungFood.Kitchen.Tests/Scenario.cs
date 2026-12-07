@@ -1,12 +1,18 @@
 namespace KungFood.Kitchen.Tests;
 
-internal sealed record Scenario(Quantity Quantity, Rational Factor, UnitSystem View, Rational Tolerance)
+internal sealed record Scenario(
+    Quantity Quantity,
+    Rational Factor,
+    UnitSystem View,
+    Rational Tolerance
+)
 {
     public Quantity Scaled => Quantity.Scale(Factor);
 
     public DisplayedQuantity Shown => QuantityDisplay.Display(Scaled, View, Tolerance);
 
-    public override string ToString() => $"{Describe(Quantity)} x {Factor} shown in {View} at tolerance {Tolerance}";
+    public override string ToString() =>
+        $"{Describe(Quantity)} x {Factor} shown in {View} at tolerance {Tolerance}";
 
     public static string Describe(Quantity quantity) =>
         quantity.Kind == QuantityKind.ToTaste

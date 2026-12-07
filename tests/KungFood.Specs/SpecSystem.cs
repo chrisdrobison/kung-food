@@ -15,7 +15,9 @@ public sealed class SpecSystem : IAsyncDisposable
     {
         var builder = Host.CreateApplicationBuilder();
         registerFakes(builder.Services);
-        builder.AddKungFoodInteractors(options => options.Durability.Mode = DurabilityMode.MediatorOnly);
+        builder.AddKungFoodInteractors(options =>
+            options.Durability.Mode = DurabilityMode.MediatorOnly
+        );
 
         var host = builder.Build();
         await host.StartAsync();
@@ -26,7 +28,8 @@ public sealed class SpecSystem : IAsyncDisposable
 
     public Task<TResult> Send<TResult>(object command) => Bus.InvokeAsync<TResult>(command);
 
-    public TFake Fake<TFake>() where TFake : notnull => _host.Services.GetRequiredService<TFake>();
+    public TFake Fake<TFake>()
+        where TFake : notnull => _host.Services.GetRequiredService<TFake>();
 
     private IMessageBus Bus => _host.Services.GetRequiredService<IMessageBus>();
 

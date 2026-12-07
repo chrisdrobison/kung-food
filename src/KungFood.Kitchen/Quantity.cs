@@ -31,7 +31,10 @@ public sealed record Quantity
         NonNegative(lo);
         if (hi < lo)
         {
-            throw new ArgumentException("The high end of a range cannot be below its low end.", nameof(hi));
+            throw new ArgumentException(
+                "The high end of a range cannot be below its low end.",
+                nameof(hi)
+            );
         }
         return new(QuantityKind.Range, lo, hi, unit);
     }
@@ -53,12 +56,15 @@ public sealed record Quantity
         }
         if (Unit is null)
         {
-            throw new InvalidOperationException($"A quantity without a unit cannot be converted to {target.Code}.");
+            throw new InvalidOperationException(
+                $"A quantity without a unit cannot be converted to {target.Code}."
+            );
         }
         if (Unit.Dimension != target.Dimension)
         {
             throw new InvalidOperationException(
-                $"Cannot convert {Unit.Dimension} ({Unit.Code}) to {target.Dimension} ({target.Code}) without a density.");
+                $"Cannot convert {Unit.Dimension} ({Unit.Code}) to {target.Dimension} ({target.Code}) without a density."
+            );
         }
         var factor = Unit.ToBase / target.ToBase;
         return new(Kind, Lo * factor, Hi * factor, target);

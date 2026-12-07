@@ -13,14 +13,22 @@ internal sealed class CookieJar(HttpMessageHandler inner) : DelegatingHandler(in
             Cookies[cookie.Key] = cookie.Value;
     }
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken
+    )
     {
         if (Cookies.Count > 0)
-            request.Headers.Add("Cookie", string.Join("; ", Cookies.Select(c => $"{c.Key}={c.Value}")));
+            request.Headers.Add(
+                "Cookie",
+                string.Join("; ", Cookies.Select(c => $"{c.Key}={c.Value}"))
+            );
 
         var response = await base.SendAsync(request, cancellationToken);
 
-        LastSetCookies = response.Headers.TryGetValues("Set-Cookie", out var values) ? [.. values] : [];
+        LastSetCookies = response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? [.. values]
+            : [];
         foreach (var setCookie in LastSetCookies)
             Store(setCookie);
         return response;
@@ -30,8 +38,11 @@ internal sealed class CookieJar(HttpMessageHandler inner) : DelegatingHandler(in
     {
         var parts = setCookie.Split(';', StringSplitOptions.TrimEntries);
         var pair = parts[0].Split('=', 2);
-        var expired = parts.Any(p => p.StartsWith("expires=", StringComparison.OrdinalIgnoreCase)
-            && DateTimeOffset.TryParse(p["expires=".Length..], out var at) && at < DateTimeOffset.UtcNow);
+        var expired = parts.Any(p =>
+            p.StartsWith("expires=", StringComparison.OrdinalIgnoreCase)
+            && DateTimeOffset.TryParse(p["expires=".Length..], out var at)
+            && at < DateTimeOffset.UtcNow
+        );
 
         if (pair[1].Length == 0 || expired)
             Cookies.Remove(pair[0]);

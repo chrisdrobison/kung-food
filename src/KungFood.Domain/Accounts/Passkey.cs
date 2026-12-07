@@ -17,4 +17,5 @@ public sealed record Passkey(
     byte[] AttestationObject,
     byte[] ClientDataJson,
     byte[]? Aaguid = null,
-    string? Name = null);
+    string? Name = null
+);

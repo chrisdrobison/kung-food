@@ -20,14 +20,31 @@ public static class QuantityDisplay
         return (quantity.Dimension, view) switch
         {
             (Dimension.Count, _) => Ends(quantity, CountDisplay.Amount),
-            (Dimension.Volume, UnitSystem.Us) => UsVolumeDisplay.Display(quantity.ConvertTo(Unit.Teaspoon), tolerance),
-            (Dimension.Volume, UnitSystem.Metric) => Ends(quantity.ConvertTo(Unit.Milliliter), MetricDisplay.Volume),
-            (Dimension.Mass, UnitSystem.Us) => Ends(quantity.ConvertTo(Unit.Ounce), UsWeightDisplay.Amount),
-            (Dimension.Mass, UnitSystem.Metric) => Ends(quantity.ConvertTo(Unit.Gram), MetricDisplay.Mass),
-            _ => throw new ArgumentException($"{quantity.Dimension} quantities cannot be displayed.", nameof(quantity)),
+            (Dimension.Volume, UnitSystem.Us) => UsVolumeDisplay.Display(
+                quantity.ConvertTo(Unit.Teaspoon),
+                tolerance
+            ),
+            (Dimension.Volume, UnitSystem.Metric) => Ends(
+                quantity.ConvertTo(Unit.Milliliter),
+                MetricDisplay.Volume
+            ),
+            (Dimension.Mass, UnitSystem.Us) => Ends(
+                quantity.ConvertTo(Unit.Ounce),
+                UsWeightDisplay.Amount
+            ),
+            (Dimension.Mass, UnitSystem.Metric) => Ends(
+                quantity.ConvertTo(Unit.Gram),
+                MetricDisplay.Mass
+            ),
+            _ => throw new ArgumentException(
+                $"{quantity.Dimension} quantities cannot be displayed.",
+                nameof(quantity)
+            ),
         };
     }
 
-    private static DisplayedQuantity Ends(Quantity quantity, Func<Rational, DisplayAmount> display) =>
-        new(quantity.Kind, display(quantity.Lo), quantity.Hi is { } hi ? display(hi) : null);
+    private static DisplayedQuantity Ends(
+        Quantity quantity,
+        Func<Rational, DisplayAmount> display
+    ) => new(quantity.Kind, display(quantity.Lo), quantity.Hi is { } hi ? display(hi) : null);
 }

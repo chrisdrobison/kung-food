@@ -19,12 +19,17 @@ public class RepositoriesUnderRowLevelSecurity
 
         await using (var scope = services.CreateAsyncScope())
         {
-            var eaters = await scope.ServiceProvider.GetRequiredService<IEaterRepository>().ListAsync(seeded.HouseholdA);
+            var eaters = await scope
+                .ServiceProvider.GetRequiredService<IEaterRepository>()
+                .ListAsync(seeded.HouseholdA);
             await Assert.That(eaters.Select(e => e.Id)).IsEquivalentTo([seeded.EaterA]);
         }
 
         await using var connection = await dataSource.OpenConnectionAsync();
-        var setting = await Databases.Scalar<string?>(connection, "SELECT nullif(current_setting('kungfood.household_id', true), '')");
+        var setting = await Databases.Scalar<string?>(
+            connection,
+            "SELECT nullif(current_setting('kungfood.household_id', true), '')"
+        );
         var visible = await Databases.Scalar<long>(connection, "SELECT count(*) FROM \"Eaters\"");
         await Assert.That(setting).IsNull();
         await Assert.That(visible).IsEqualTo(0L);
@@ -59,7 +64,14 @@ public class RepositoriesUnderRowLevelSecurity
         await eaters.SaveAsync(seeded.HouseholdA, robin);
 
         await using var admin = await Databases.Open(System, Databases.AdminResource);
-        await Assert.That(await Databases.Scalar<Guid>(admin, "SELECT \"HouseholdId\" FROM \"Eaters\" WHERE \"Id\" = @id", ("id", robin.Id)))
+        await Assert
+            .That(
+                await Databases.Scalar<Guid>(
+                    admin,
+                    "SELECT \"HouseholdId\" FROM \"Eaters\" WHERE \"Id\" = @id",
+                    ("id", robin.Id)
+                )
+            )
             .IsEqualTo(seeded.HouseholdA);
     }
 
@@ -71,8 +83,12 @@ public class RepositoriesUnderRowLevelSecurity
         await using var scope = services.CreateAsyncScope();
         var households = scope.ServiceProvider.GetRequiredService<IHouseholdRepository>();
 
-        await Assert.That(await households.IsMemberAsync(seeded.HouseholdA, seeded.AccountA)).IsTrue();
-        await Assert.That(await households.IsMemberAsync(seeded.HouseholdA, seeded.AccountB)).IsFalse();
+        await Assert
+            .That(await households.IsMemberAsync(seeded.HouseholdA, seeded.AccountA))
+            .IsTrue();
+        await Assert
+            .That(await households.IsMemberAsync(seeded.HouseholdA, seeded.AccountB))
+            .IsFalse();
         await Assert.That(await households.FindAsync(Guid.NewGuid())).IsNull();
     }
 
@@ -81,9 +97,12 @@ public class RepositoriesUnderRowLevelSecurity
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
         await using (var admin = await Databases.Open(System, Databases.AdminResource))
-            await Databases.Run(admin,
+            await Databases.Run(
+                admin,
                 "INSERT INTO \"HouseholdMembers\" (\"HouseholdId\", \"AccountId\", \"Role\") VALUES (@household, @account, 'Member')",
-                ("household", seeded.HouseholdB), ("account", seeded.AccountA));
+                ("household", seeded.HouseholdB),
+                ("account", seeded.AccountA)
+            );
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var households = scope.ServiceProvider.GetRequiredService<IHouseholdRepository>();
@@ -91,8 +110,11 @@ public class RepositoriesUnderRowLevelSecurity
         var ofA = await households.ForAccountAsync(seeded.AccountA);
         var ofB = await households.ForAccountAsync(seeded.AccountB);
 
-        await Assert.That(ofA.Select(h => h.Id)).IsEquivalentTo([seeded.HouseholdA, seeded.HouseholdB]);
-        await Assert.That(ofA.Single(h => h.Id == seeded.HouseholdB).Members.Select(m => m.AccountId))
+        await Assert
+            .That(ofA.Select(h => h.Id))
+            .IsEquivalentTo([seeded.HouseholdA, seeded.HouseholdB]);
+        await Assert
+            .That(ofA.Single(h => h.Id == seeded.HouseholdB).Members.Select(m => m.AccountId))
             .IsEquivalentTo([seeded.AccountA, seeded.AccountB]);
         await Assert.That(ofB.Select(h => h.Id)).IsEquivalentTo([seeded.HouseholdB]);
         await Assert.That(await households.ForAccountAsync(Guid.NewGuid())).IsEmpty();

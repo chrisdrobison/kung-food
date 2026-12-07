@@ -12,6 +12,10 @@ internal static class CountDisplay
         {
             rounded = Half;
         }
-        return new DisplayAmount(DisplayForm.Measure, [new DisplayTerm(rounded, null)], rounded == count);
+        return new DisplayAmount(
+            DisplayForm.Measure,
+            [new DisplayTerm(rounded, null)],
+            rounded == count
+        );
     }
 }

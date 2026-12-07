@@ -5,4 +5,9 @@ namespace KungFood.Contracts;
 /// <param name="Name">The household's name.</param>
 /// <param name="Role">The signed-in account's role in it.</param>
 /// <param name="Members">Everyone in it, owners first.</param>
-public sealed record HouseholdSummary(Guid Id, string Name, HouseholdRole Role, IReadOnlyList<HouseholdMember> Members);
+public sealed record HouseholdSummary(
+    Guid Id,
+    string Name,
+    HouseholdRole Role,
+    IReadOnlyList<HouseholdMember> Members
+);

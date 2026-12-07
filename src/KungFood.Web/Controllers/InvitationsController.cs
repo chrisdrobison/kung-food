@@ -26,10 +26,16 @@ public sealed class InvitationsController(IMessageBus bus) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<HouseholdSummary>> Accept(InvitationToken request, CancellationToken cancellationToken)
+    public async Task<ActionResult<HouseholdSummary>> Accept(
+        InvitationToken request,
+        CancellationToken cancellationToken
+    )
     {
         var accountId = User.AccountId();
-        var accepted = await bus.InvokeAsync<Result<Household>>(new AcceptInvitation(accountId, request.Token), cancellationToken);
+        var accepted = await bus.InvokeAsync<Result<Household>>(
+            new AcceptInvitation(accountId, request.Token),
+            cancellationToken
+        );
         return accepted.IsSuccess ? Ok(accepted.Value.ToSummary(accountId)) : Refused(accepted);
     }
 
@@ -38,7 +44,10 @@ public sealed class InvitationsController(IMessageBus bus) : ControllerBase
         {
             InvitationNotUsable => StatusCode(
                 Problems.InvitationNotUsable.Status,
-                Problems.InvitationNotUsable.Refusing("That invitation cannot be used. It may have expired, been used or been withdrawn.")),
+                Problems.InvitationNotUsable.Refusing(
+                    "That invitation cannot be used. It may have expired, been used or been withdrawn."
+                )
+            ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };
 }

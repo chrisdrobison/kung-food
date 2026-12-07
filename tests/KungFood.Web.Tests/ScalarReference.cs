@@ -12,7 +12,9 @@ public class ScalarReference
 
         await Assert.That((int)response.StatusCode).IsEqualTo(200);
         await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("text/html");
-        await Assert.That(await response.Content.ReadAsStringAsync()).IsNotEqualTo(BuiltSite.IndexHtml);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsNotEqualTo(BuiltSite.IndexHtml);
     }
 
     [Test]
@@ -26,7 +28,9 @@ public class ScalarReference
         var response = await client.GetAsync(path);
 
         await Assert.That((int)response.StatusCode).IsEqualTo(404);
-        await Assert.That(await response.Content.ReadAsStringAsync()).IsNotEqualTo(BuiltSite.IndexHtml);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsNotEqualTo(BuiltSite.IndexHtml);
     }
 
     [Test]
@@ -37,6 +41,8 @@ public class ScalarReference
 
         var response = await client.GetAsync("/api/ping");
 
-        await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("{\"message\":\"pong\"}");
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo("{\"message\":\"pong\"}");
     }
 }

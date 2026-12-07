@@ -8,14 +8,17 @@ public static class EaterRules
 
     public static string CleanName(string? name) => (name ?? "").Trim();
 
-    public static IReadOnlyList<DietaryFlag> CleanFlags(IEnumerable<DietaryFlag>? flags) => [.. (flags ?? []).Distinct().Order()];
+    public static IReadOnlyList<DietaryFlag> CleanFlags(IEnumerable<DietaryFlag>? flags) =>
+        [.. (flags ?? []).Distinct().Order()];
 
     /// <summary>Everyone who eats in the household: its members, owners first, then the eaters with no login by name.</summary>
     public static IReadOnlyList<Eater> Roster(Household household, IReadOnlyList<Eater> kept) =>
-    [
-        .. household.Members.Select(member => Eater.Of(member, kept.FirstOrDefault(e => e.Id == member.AccountId))),
-        .. kept.Where(e => !e.IsMember)
-            .OrderBy(e => e.Name, StringComparer.InvariantCultureIgnoreCase)
-            .ThenBy(e => e.Id),
-    ];
+        [
+            .. household.Members.Select(member =>
+                Eater.Of(member, kept.FirstOrDefault(e => e.Id == member.AccountId))
+            ),
+            .. kept.Where(e => !e.IsMember)
+                .OrderBy(e => e.Name, StringComparer.InvariantCultureIgnoreCase)
+                .ThenBy(e => e.Id),
+        ];
 }

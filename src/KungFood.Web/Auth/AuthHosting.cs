@@ -15,8 +15,11 @@ internal static class AuthHosting
     public static WebApplicationBuilder AddAuth(this WebApplicationBuilder builder)
     {
         var serverDomain = builder.Configuration["Passkeys:ServerDomain"]
-            ?? throw new InvalidOperationException("Configuration 'Passkeys:ServerDomain' is missing.");
-        var origins = builder.Configuration.GetSection("Passkeys:Origins").Get<string[]>() is { Length: > 0 } configured
+            ?? throw new InvalidOperationException(
+                "Configuration 'Passkeys:ServerDomain' is missing."
+            );
+        var origins = builder.Configuration.GetSection("Passkeys:Origins").Get<string[]>()
+            is { Length: > 0 } configured
             ? new HashSet<string>(configured, StringComparer.OrdinalIgnoreCase)
             : throw new InvalidOperationException("Configuration 'Passkeys:Origins' is missing.");
 
@@ -25,14 +28,20 @@ internal static class AuthHosting
             options.ServerDomain = serverDomain;
             options.UserVerificationRequirement = "required";
             options.ResidentKeyRequirement = "required";
-            options.ValidateOrigin = context => ValueTask.FromResult(!context.CrossOrigin && origins.Contains(context.Origin));
+            options.ValidateOrigin = context =>
+                ValueTask.FromResult(!context.CrossOrigin && origins.Contains(context.Origin));
         });
 
-        builder.Services.AddIdentityCore<SessionAccount>().AddUserStore<AccountStore>().AddSignInManager();
+        builder
+            .Services.AddIdentityCore<SessionAccount>()
+            .AddUserStore<AccountStore>()
+            .AddSignInManager();
         // Our own rules for an account's details are the handlers', and Identity must not look names up in the store.
         builder.Services.RemoveAll<IUserValidator<SessionAccount>>();
 
-        builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+        builder
+            .Services.AddAuthentication(IdentityConstants.ApplicationScheme)
+            .AddIdentityCookies();
         builder.Services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.Name = "kf.session";
@@ -41,34 +50,51 @@ internal static class AuthHosting
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.ExpireTimeSpan = TimeSpan.FromDays(14);
             options.SlidingExpiration = true;
-            options.Events.OnRedirectToLogin = context => Respond(context.Response, StatusCodes.Status401Unauthorized);
-            options.Events.OnRedirectToAccessDenied = context => Respond(context.Response, StatusCodes.Status403Forbidden);
+            options.Events.OnRedirectToLogin = context =>
+                Respond(context.Response, StatusCodes.Status401Unauthorized);
+            options.Events.OnRedirectToAccessDenied = context =>
+                Respond(context.Response, StatusCodes.Status403Forbidden);
         });
 
-        builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.TwoFactorUserIdScheme, options =>
-        {
-            options.Cookie.HttpOnly = true;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-            options.Cookie.SameSite = SameSiteMode.Lax;
-        });
+        builder.Services.Configure<CookieAuthenticationOptions>(
+            IdentityConstants.TwoFactorUserIdScheme,
+            options =>
+            {
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+            }
+        );
 
         // Anything under /api needs a signed-in account unless its endpoint says AllowAnonymous.
         // A request that matched no endpoint, or only the router's own 404 or 405 stub, has nothing to guard.
-        builder.Services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder()
-                .RequireAssertion(context =>
-                    context.User.Identity?.IsAuthenticated == true
-                    || context.Resource is HttpContext http
-                        && (!http.Request.Path.StartsWithSegments(ApiPrefix) || http.GetEndpoint() is not { Metadata.Count: > 0 }))
-                .Build())
-            .AddPolicy(SignedInPolicy.Name, policy => policy
-                .RequireAuthenticatedUser()
-                .RequireAssertion(context => context.User.FindAccountId() is not null))
-            .AddPolicy(HouseholdMemberPolicy.Name, policy => policy
-                .RequireAuthenticatedUser()
-                .AddRequirements(new HouseholdMemberRequirement()));
+        builder
+            .Services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(
+                new AuthorizationPolicyBuilder()
+                    .RequireAssertion(context =>
+                        context.User.Identity?.IsAuthenticated == true
+                        || context.Resource is HttpContext http
+                            && (
+                                !http.Request.Path.StartsWithSegments(ApiPrefix)
+                                || http.GetEndpoint() is not { Metadata.Count: > 0 }
+                            )
+                    )
+                    .Build()
+            )
+            .AddPolicy(SignedInPolicy.Name, policy =>
+                policy
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(context => context.User.FindAccountId() is not null)
+            )
+            .AddPolicy(HouseholdMemberPolicy.Name, policy =>
+                policy.RequireAuthenticatedUser().AddRequirements(new HouseholdMemberRequirement())
+            );
         builder.Services.AddScoped<IAuthorizationHandler, HouseholdMemberHandler>();
-        builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, HouseholdAuthorizationResultHandler>();
+        builder.Services.AddSingleton<
+            IAuthorizationMiddlewareResultHandler,
+            HouseholdAuthorizationResultHandler
+        >();
 
         return builder;
     }
@@ -77,22 +103,32 @@ internal static class AuthHosting
     // plain navigation cannot add a custom header, so requiring one on writes blocks forged requests.
     public static WebApplication UseAuth(this WebApplication app)
     {
-        app.Use(async (context, next) =>
-        {
-            if (context.Request.Path.StartsWithSegments(ApiPrefix)
-                && !HttpMethods.IsGet(context.Request.Method)
-                && !HttpMethods.IsHead(context.Request.Method)
-                && context.Request.Headers[RequestHeader] != RequestHeaderValue)
+        app.Use(
+            async (context, next) =>
             {
-                var problem = Problems.MissingRequestHeader.Refusing($"Send the {RequestHeader} header with {RequestHeaderValue} on every write.");
-                problem.Instance = context.Request.Path;
-                context.Response.StatusCode = problem.Status!.Value;
-                await context.Response.WriteAsJsonAsync(problem, options: null, contentType: Problems.ContentType);
-                return;
-            }
+                if (
+                    context.Request.Path.StartsWithSegments(ApiPrefix)
+                    && !HttpMethods.IsGet(context.Request.Method)
+                    && !HttpMethods.IsHead(context.Request.Method)
+                    && context.Request.Headers[RequestHeader] != RequestHeaderValue
+                )
+                {
+                    var problem = Problems.MissingRequestHeader.Refusing(
+                        $"Send the {RequestHeader} header with {RequestHeaderValue} on every write."
+                    );
+                    problem.Instance = context.Request.Path;
+                    context.Response.StatusCode = problem.Status!.Value;
+                    await context.Response.WriteAsJsonAsync(
+                        problem,
+                        options: null,
+                        contentType: Problems.ContentType
+                    );
+                    return;
+                }
 
-            await next();
-        });
+                await next();
+            }
+        );
         app.UseAuthentication();
         app.UseAuthorization();
         return app;

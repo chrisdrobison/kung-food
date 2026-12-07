@@ -25,7 +25,10 @@ public sealed class MessagingHost : IAsyncDisposable
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand($"DROP SCHEMA IF EXISTS {ProbeDbContext.Schema} CASCADE", connection);
+        await using var command = new NpgsqlCommand(
+            $"DROP SCHEMA IF EXISTS {ProbeDbContext.Schema} CASCADE",
+            connection
+        );
         await command.ExecuteNonQueryAsync();
     }
 
@@ -38,7 +41,9 @@ public sealed class MessagingHost : IAsyncDisposable
             $"""
             CREATE SCHEMA {ProbeDbContext.Schema};
             CREATE TABLE {ProbeDbContext.Schema}.probes ("Id" uuid PRIMARY KEY);
-            """, connection);
+            """,
+            connection
+        );
         await command.ExecuteNonQueryAsync();
 
         using var setup = Build(connectionString, new ProbeLog());
@@ -72,7 +77,9 @@ public sealed class MessagingHost : IAsyncDisposable
             options.UseKungFoodPostgres(builder.Configuration, ProbeDbContext.Schema);
             options.Durability.ScheduledJobPollingTime = TimeSpan.FromSeconds(1);
         });
-        builder.Services.AddDbContextWithWolverineIntegration<ProbeDbContext>(options => options.UseNpgsql(connectionString));
+        builder.Services.AddDbContextWithWolverineIntegration<ProbeDbContext>(options =>
+            options.UseNpgsql(connectionString)
+        );
         builder.Services.AddSingleton(log);
         return builder.Build();
     }

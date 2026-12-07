@@ -13,7 +13,11 @@ internal sealed class Browser : IDisposable
 
     public Browser(Uri baseAddress)
     {
-        _http = new HttpClient(_jar) { BaseAddress = baseAddress, Timeout = TimeSpan.FromSeconds(60) };
+        _http = new HttpClient(_jar)
+        {
+            BaseAddress = baseAddress,
+            Timeout = TimeSpan.FromSeconds(60),
+        };
         Origin = baseAddress.GetLeftPart(UriPartial.Authority);
     }
 
@@ -27,14 +31,24 @@ internal sealed class Browser : IDisposable
 
     public Task<HttpResponseMessage> Get(string path) => _http.GetAsync(path);
 
-    public Task<HttpResponseMessage> Post(string path, object? body = null, bool withRequestHeader = true) =>
-        Send(HttpMethod.Post, path, body, withRequestHeader);
+    public Task<HttpResponseMessage> Post(
+        string path,
+        object? body = null,
+        bool withRequestHeader = true
+    ) => Send(HttpMethod.Post, path, body, withRequestHeader);
 
-    public Task<HttpResponseMessage> Put(string path, object? body = null) => Send(HttpMethod.Put, path, body, true);
+    public Task<HttpResponseMessage> Put(string path, object? body = null) =>
+        Send(HttpMethod.Put, path, body, true);
 
-    public Task<HttpResponseMessage> Delete(string path) => Send(HttpMethod.Delete, path, null, true);
+    public Task<HttpResponseMessage> Delete(string path) =>
+        Send(HttpMethod.Delete, path, null, true);
 
-    private Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body, bool withRequestHeader)
+    private Task<HttpResponseMessage> Send(
+        HttpMethod method,
+        string path,
+        object? body,
+        bool withRequestHeader
+    )
     {
         var request = new HttpRequestMessage(method, path);
         if (withRequestHeader)

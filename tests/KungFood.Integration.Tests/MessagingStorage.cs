@@ -21,10 +21,14 @@ public class MessagingStorage
     [Test]
     public async Task The_migrator_has_created_the_message_storage_tables()
     {
-        await using var connection = new NpgsqlConnection(await System.App.GetConnectionStringAsync("kungfood"));
+        await using var connection = new NpgsqlConnection(
+            await System.App.GetConnectionStringAsync("kungfood")
+        );
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'wolverine'", connection);
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'wolverine'",
+            connection
+        );
         await using var reader = await command.ExecuteReaderAsync();
         var tables = new List<string>();
         while (await reader.ReadAsync())

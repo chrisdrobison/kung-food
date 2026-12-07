@@ -16,7 +16,8 @@ internal static class DisplayText
         if (names is not null && IsCount(displayed.Low))
         {
             var last = (displayed.High ?? displayed.Low).Terms[0].Amount;
-            text = $"{text} {(last.Sign > 0 && last <= Rational.One ? names.Singular : names.Plural)}";
+            text =
+                $"{text} {(last.Sign > 0 && last <= Rational.One ? names.Singular : names.Plural)}";
         }
         return displayed.Kind == QuantityKind.Approximate ? $"about {text}" : text;
     }
@@ -24,7 +25,9 @@ internal static class DisplayText
     private static bool IsCount(DisplayAmount amount) => amount.Terms is [{ Unit: null }];
 
     private static string Render(DisplayAmount amount) =>
-        amount.Form == DisplayForm.Pinch ? "a pinch" : string.Join(" + ", amount.Terms.Select(Render));
+        amount.Form == DisplayForm.Pinch
+            ? "a pinch"
+            : string.Join(" + ", amount.Terms.Select(Render));
 
     private static string RenderLowEnd(DisplayAmount low, DisplayAmount high) =>
         low is { Form: DisplayForm.Measure, Terms: [var only] }
@@ -46,7 +49,9 @@ internal static class DisplayText
         };
 
     private static string Amount(DisplayTerm term) =>
-        term.Unit == Unit.Liter || term.Unit == Unit.Kilogram ? Decimal(term.Amount) : Fraction(term.Amount);
+        term.Unit == Unit.Liter || term.Unit == Unit.Kilogram
+            ? Decimal(term.Amount)
+            : Fraction(term.Amount);
 
     private static string Decimal(Rational amount)
     {

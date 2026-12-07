@@ -22,7 +22,9 @@ public class InvitingToAHousehold
         await Assert.That(created.IsSuccess).IsTrue();
         await Assert.That(created.Value.Invitation.HouseholdId).IsEqualTo(sam.Caller.HouseholdId);
         await Assert.That(created.Value.Invitation.CreatedBy).IsEqualTo(sam.AccountId);
-        await Assert.That(created.Value.Invitation.ExpiresAt).IsEqualTo(now + InvitationRules.Lifetime);
+        await Assert
+            .That(created.Value.Invitation.ExpiresAt)
+            .IsEqualTo(now + InvitationRules.Lifetime);
         await Assert.That(InvitationRules.Lifetime).IsEqualTo(TimeSpan.FromDays(7));
     }
 
@@ -32,8 +34,12 @@ public class InvitingToAHousehold
         await using var system = await AccountsAndHouseholds.StartAsync();
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
 
-        var first = (await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller))).Value.Token;
-        var second = (await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller))).Value.Token;
+        var first = (await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller)))
+            .Value
+            .Token;
+        var second = (await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller)))
+            .Value
+            .Token;
 
         await Assert.That(first).IsNotEqualTo(second);
         await Assert.That(first.Length * 6).IsGreaterThanOrEqualTo(128);
@@ -59,13 +65,23 @@ public class InvitingToAHousehold
         await using var system = await AccountsAndHouseholds.StartAsync();
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
         var alex = await SignedUpAccount.RegisterAsync(system, "alex@example.com", "Alex");
-        var issued = (await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller))).Value;
+        var issued = (
+            await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller))
+        ).Value;
         await system.Send<Result<Household>>(new AcceptInvitation(alex.AccountId, issued.Token));
-        var asMember = await system.Send<Result<Caller>>(new ResolveCaller(alex.AccountId, sam.Caller.HouseholdId));
+        var asMember = await system.Send<Result<Caller>>(
+            new ResolveCaller(alex.AccountId, sam.Caller.HouseholdId)
+        );
 
-        var create = await system.Send<Result<IssuedInvitation>>(new CreateInvitation(asMember.Value));
-        var list = await system.Send<Result<IReadOnlyList<Invitation>>>(new ListInvitations(asMember.Value));
-        var revoke = await system.Send<Result>(new RevokeInvitation(asMember.Value, issued.Invitation.Id));
+        var create = await system.Send<Result<IssuedInvitation>>(
+            new CreateInvitation(asMember.Value)
+        );
+        var list = await system.Send<Result<IReadOnlyList<Invitation>>>(
+            new ListInvitations(asMember.Value)
+        );
+        var revoke = await system.Send<Result>(
+            new RevokeInvitation(asMember.Value, issued.Invitation.Id)
+        );
 
         await Assert.That(create.HasError<NotAnOwner>()).IsTrue();
         await Assert.That(list.HasError<NotAnOwner>()).IsTrue();
@@ -77,15 +93,27 @@ public class InvitingToAHousehold
     {
         await using var system = await AccountsAndHouseholds.StartAsync();
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var old = (await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller))).Value.Invitation;
+        var old = (await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller)))
+            .Value
+            .Invitation;
         system.Fake<FakeClock>().Advance(TimeSpan.FromDays(6));
-        var revoked = (await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller))).Value.Invitation;
-        var open = (await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller))).Value.Invitation;
+        var revoked = (
+            await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller))
+        )
+            .Value
+            .Invitation;
+        var open = (await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller)))
+            .Value
+            .Invitation;
         await system.Send<Result>(new RevokeInvitation(sam.Caller, revoked.Id));
 
-        var beforeExpiry = await system.Send<Result<IReadOnlyList<Invitation>>>(new ListInvitations(sam.Caller));
+        var beforeExpiry = await system.Send<Result<IReadOnlyList<Invitation>>>(
+            new ListInvitations(sam.Caller)
+        );
         system.Fake<FakeClock>().Advance(TimeSpan.FromDays(2));
-        var afterExpiry = await system.Send<Result<IReadOnlyList<Invitation>>>(new ListInvitations(sam.Caller));
+        var afterExpiry = await system.Send<Result<IReadOnlyList<Invitation>>>(
+            new ListInvitations(sam.Caller)
+        );
 
         await Assert.That(beforeExpiry.Value.Select(i => i.Id)).IsEquivalentTo([old.Id, open.Id]);
         await Assert.That(afterExpiry.Value.Select(i => i.Id)).IsEquivalentTo([open.Id]);
@@ -97,9 +125,15 @@ public class InvitingToAHousehold
         await using var system = await AccountsAndHouseholds.StartAsync();
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
         var alex = await SignedUpAccount.RegisterAsync(system, "alex@example.com", "Alex");
-        var samsInvitation = (await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller))).Value.Invitation;
+        var samsInvitation = (
+            await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller))
+        )
+            .Value
+            .Invitation;
 
-        var byAnotherHousehold = await system.Send<Result>(new RevokeInvitation(alex.Caller, samsInvitation.Id));
+        var byAnotherHousehold = await system.Send<Result>(
+            new RevokeInvitation(alex.Caller, samsInvitation.Id)
+        );
         var first = await system.Send<Result>(new RevokeInvitation(sam.Caller, samsInvitation.Id));
         var second = await system.Send<Result>(new RevokeInvitation(sam.Caller, samsInvitation.Id));
         var unknown = await system.Send<Result>(new RevokeInvitation(sam.Caller, Guid.NewGuid()));
@@ -118,7 +152,9 @@ public class InvitingToAHousehold
         var alex = await SignedUpAccount.RegisterAsync(system, "alex@example.com", "Alex");
         await system.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller));
 
-        var alexSees = await system.Send<Result<IReadOnlyList<Invitation>>>(new ListInvitations(alex.Caller));
+        var alexSees = await system.Send<Result<IReadOnlyList<Invitation>>>(
+            new ListInvitations(alex.Caller)
+        );
 
         await Assert.That(alexSees.Value).IsEmpty();
     }

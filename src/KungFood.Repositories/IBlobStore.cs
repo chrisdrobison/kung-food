@@ -6,11 +6,23 @@ namespace KungFood.Repositories;
 public interface IBlobStore
 {
     /// <summary>Keeps the blob for the household and returns the id it was issued.</summary>
-    Task<BlobId> StoreAsync(Guid householdId, Blob blob, CancellationToken cancellationToken = default);
+    Task<BlobId> StoreAsync(
+        Guid householdId,
+        Blob blob,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>The blob with this id in this household, or null when the household has none. Another household's blob is never returned.</summary>
-    Task<Blob?> ReadAsync(Guid householdId, BlobId id, CancellationToken cancellationToken = default);
+    Task<Blob?> ReadAsync(
+        Guid householdId,
+        BlobId id,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Removes the blob and answers true, or answers false when the household has no such blob. Another household's blob is never removed.</summary>
-    Task<bool> RemoveAsync(Guid householdId, BlobId id, CancellationToken cancellationToken = default);
+    Task<bool> RemoveAsync(
+        Guid householdId,
+        BlobId id,
+        CancellationToken cancellationToken = default
+    );
 }

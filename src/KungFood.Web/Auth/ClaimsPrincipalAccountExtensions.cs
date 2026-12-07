@@ -10,5 +10,7 @@ internal static class ClaimsPrincipalAccountExtensions
     /// <summary>The signed-in account's id. Only an action carrying a policy that requires sign-in has one.</summary>
     public static Guid AccountId(this ClaimsPrincipal user) =>
         user.FindAccountId()
-        ?? throw new InvalidOperationException($"No account: the action needs [Authorize(Policy = \"{SignedInPolicy.Name}\")].");
+        ?? throw new InvalidOperationException(
+            $"No account: the action needs [Authorize(Policy = \"{SignedInPolicy.Name}\")]."
+        );
 }

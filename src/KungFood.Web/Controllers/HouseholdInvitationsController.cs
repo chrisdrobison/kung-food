@@ -29,10 +29,18 @@ public sealed class HouseholdInvitationsController(IMessageBus bus) : Controller
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<InvitationCreated>> Create(Guid householdId, CancellationToken cancellationToken)
+    public async Task<ActionResult<InvitationCreated>> Create(
+        Guid householdId,
+        CancellationToken cancellationToken
+    )
     {
-        var created = await bus.InvokeAsync<Result<IssuedInvitation>>(new CreateInvitation(HttpContext.Caller()), cancellationToken);
-        return created.IsSuccess ? StatusCode(StatusCodes.Status201Created, created.Value.ToCreated()) : Refused(created);
+        var created = await bus.InvokeAsync<Result<IssuedInvitation>>(
+            new CreateInvitation(HttpContext.Caller()),
+            cancellationToken
+        );
+        return created.IsSuccess
+            ? StatusCode(StatusCodes.Status201Created, created.Value.ToCreated())
+            : Refused(created);
     }
 
     /// <summary>Lists the invitations that have not been used, revoked or expired.</summary>
@@ -46,9 +54,15 @@ public sealed class HouseholdInvitationsController(IMessageBus bus) : Controller
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<IReadOnlyList<InvitationSummary>>> List(Guid householdId, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<InvitationSummary>>> List(
+        Guid householdId,
+        CancellationToken cancellationToken
+    )
     {
-        var listed = await bus.InvokeAsync<Result<IReadOnlyList<Invitation>>>(new ListInvitations(HttpContext.Caller()), cancellationToken);
+        var listed = await bus.InvokeAsync<Result<IReadOnlyList<Invitation>>>(
+            new ListInvitations(HttpContext.Caller()),
+            cancellationToken
+        );
         return listed.IsSuccess
             ? Ok((IReadOnlyList<InvitationSummary>)[.. listed.Value.Select(i => i.ToSummary())])
             : Refused(listed);
@@ -68,9 +82,16 @@ public sealed class HouseholdInvitationsController(IMessageBus bus) : Controller
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult> Revoke(Guid householdId, Guid invitationId, CancellationToken cancellationToken)
+    public async Task<ActionResult> Revoke(
+        Guid householdId,
+        Guid invitationId,
+        CancellationToken cancellationToken
+    )
     {
-        var revoked = await bus.InvokeAsync<Result>(new RevokeInvitation(HttpContext.Caller(), invitationId), cancellationToken);
+        var revoked = await bus.InvokeAsync<Result>(
+            new RevokeInvitation(HttpContext.Caller(), invitationId),
+            cancellationToken
+        );
         return revoked.IsSuccess ? NoContent() : Refused(revoked);
     }
 
@@ -79,13 +100,20 @@ public sealed class HouseholdInvitationsController(IMessageBus bus) : Controller
         {
             NotAnOwner => StatusCode(
                 Problems.OwnerOnly.Status,
-                Problems.OwnerOnly.Refusing("Only an owner of the household may manage its invitations.")),
+                Problems.OwnerOnly.Refusing(
+                    "Only an owner of the household may manage its invitations."
+                )
+            ),
             NoSuchInvitation => StatusCode(
                 Problems.NoSuchInvitation.Status,
-                Problems.NoSuchInvitation.Refusing("The household has no open invitation with that id.")),
+                Problems.NoSuchInvitation.Refusing(
+                    "The household has no open invitation with that id."
+                )
+            ),
             NoSuchHousehold => StatusCode(
                 Problems.NoSuchHousehold.Status,
-                Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)),
+                Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)
+            ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };
 }

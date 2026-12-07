@@ -36,7 +36,9 @@ public class ServingTheWebApp
         var response = await client.GetAsync("/assets/app.js");
 
         await Assert.That((int)response.StatusCode).IsEqualTo(200);
-        await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("console.log('app');");
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo("console.log('app');");
     }
 
     [Test]
@@ -73,7 +75,11 @@ public class ServingTheWebApp
         var response = await client.GetAsync("/api/ping");
 
         await Assert.That((int)response.StatusCode).IsEqualTo(200);
-        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/json");
-        await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("{\"message\":\"pong\"}");
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/json");
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo("{\"message\":\"pong\"}");
     }
 }

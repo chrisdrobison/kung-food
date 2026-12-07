@@ -9,7 +9,9 @@ namespace KungFood.Interactors;
 public static class InteractorServices
 {
     public static void AddKungFoodInteractors(
-        this IHostApplicationBuilder builder, Action<WolverineOptions>? configure = null)
+        this IHostApplicationBuilder builder,
+        Action<WolverineOptions>? configure = null
+    )
     {
         // A host that registered a clock first, such as a spec with a fake one, keeps it.
         builder.Services.TryAddSingleton(TimeProvider.System);

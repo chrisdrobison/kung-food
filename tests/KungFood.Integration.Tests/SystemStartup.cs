@@ -30,7 +30,9 @@ public class SystemStartup
 
         await Assert.That(page).Contains("<div id=\"app\">");
         await Assert.That((int)ping.StatusCode).IsEqualTo(200);
-        await Assert.That(await ping.Content.ReadAsStringAsync(timeout.Token)).IsEqualTo("{\"message\":\"pong\"}");
+        await Assert
+            .That(await ping.Content.ReadAsStringAsync(timeout.Token))
+            .IsEqualTo("{\"message\":\"pong\"}");
     }
 
     [Test]
@@ -45,7 +47,12 @@ public class SystemStartup
         while (await reader.ReadAsync())
             installed.Add(reader.GetString(0));
 
-        await Assert.That(installed).Contains("citext").And.Contains("pg_trgm").And.Contains("unaccent").And.Contains("vector");
+        await Assert
+            .That(installed)
+            .Contains("citext")
+            .And.Contains("pg_trgm")
+            .And.Contains("unaccent")
+            .And.Contains("vector");
     }
 
     [Test]

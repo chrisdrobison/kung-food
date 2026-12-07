@@ -20,16 +20,25 @@ public class EatersOverTheApi
         var sam = await Register(browser, "Sam Cook");
         var household = await HouseholdOf(browser);
 
-        var added = await browser.Post($"/api/households/{household}/eaters", new { name = "Robin", dietaryFlags = new[] { "NutFree", "Vegetarian" } });
+        var added = await browser.Post(
+            $"/api/households/{household}/eaters",
+            new { name = "Robin", dietaryFlags = new[] { "NutFree", "Vegetarian" } }
+        );
         var listed = await Eaters(browser, household);
 
         await Assert.That(added.StatusCode).IsEqualTo(HttpStatusCode.Created);
         var robin = (await added.Content.ReadFromJsonAsync<EaterBody>())!;
-        await Assert.That(added.Headers.Location?.AbsolutePath).IsEqualTo($"/api/households/{household}/eaters/{robin.Id}");
+        await Assert
+            .That(added.Headers.Location?.AbsolutePath)
+            .IsEqualTo($"/api/households/{household}/eaters/{robin.Id}");
         await Assert.That(robin.HasLogin).IsFalse();
         await Assert.That(listed.Select(e => e.Name)).IsEquivalentTo(["Sam Cook", "Robin"]);
-        await Assert.That(listed.Single(e => e.Id == robin.Id).DietaryFlags).IsEquivalentTo(["Vegetarian", "NutFree"]);
-        await Assert.That(await Count("SELECT count(*) FROM \"Accounts\" WHERE \"DisplayName\" = 'Robin'")).IsEqualTo(0);
+        await Assert
+            .That(listed.Single(e => e.Id == robin.Id).DietaryFlags)
+            .IsEquivalentTo(["Vegetarian", "NutFree"]);
+        await Assert
+            .That(await Count("SELECT count(*) FROM \"Accounts\" WHERE \"DisplayName\" = 'Robin'"))
+            .IsEqualTo(0);
         await Assert.That(listed.Single(e => e.Id == sam.Id).HasLogin).IsTrue();
     }
 
@@ -43,7 +52,9 @@ public class EatersOverTheApi
         var household = await HouseholdOf(samsBrowser);
 
         var invitation = await samsBrowser.Post($"/api/households/{household}/invitations");
-        var token = (await invitation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString();
+        var token = (await invitation.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("token")
+            .GetString();
         await alexsBrowser.Post("/api/invitations/accept", new { token });
         var listed = await Eaters(samsBrowser, household);
 
@@ -60,7 +71,10 @@ public class EatersOverTheApi
         var household = await HouseholdOf(browser);
         var robin = await Add(browser, household, "Robin", "NutFree");
 
-        var changed = await browser.Put($"/api/households/{household}/eaters/{robin.Id}", new { name = "Robyn", dietaryFlags = new[] { "DairyFree" } });
+        var changed = await browser.Put(
+            $"/api/households/{household}/eaters/{robin.Id}",
+            new { name = "Robyn", dietaryFlags = new[] { "DairyFree" } }
+        );
         var read = await browser.Get($"/api/households/{household}/eaters/{robin.Id}");
         var removed = await browser.Delete($"/api/households/{household}/eaters/{robin.Id}");
         var readAgain = await browser.Get($"/api/households/{household}/eaters/{robin.Id}");
@@ -80,8 +94,14 @@ public class EatersOverTheApi
         var sam = await Register(browser, "Sam");
         var household = await HouseholdOf(browser);
 
-        var flagged = await browser.Put($"/api/households/{household}/eaters/{sam.Id}", new { name = "Sam", dietaryFlags = new[] { "GlutenFree" } });
-        var renamed = await browser.Put($"/api/households/{household}/eaters/{sam.Id}", new { name = "Someone else", dietaryFlags = Array.Empty<string>() });
+        var flagged = await browser.Put(
+            $"/api/households/{household}/eaters/{sam.Id}",
+            new { name = "Sam", dietaryFlags = new[] { "GlutenFree" } }
+        );
+        var renamed = await browser.Put(
+            $"/api/households/{household}/eaters/{sam.Id}",
+            new { name = "Someone else", dietaryFlags = Array.Empty<string>() }
+        );
         var removed = await browser.Delete($"/api/households/{household}/eaters/{sam.Id}");
         var listed = await Eaters(browser, household);
 
@@ -98,9 +118,18 @@ public class EatersOverTheApi
         await Register(browser, "Sam");
         var household = await HouseholdOf(browser);
 
-        var blank = await browser.Post($"/api/households/{household}/eaters", new { name = " ", dietaryFlags = Array.Empty<string>() });
-        var tooLong = await browser.Post($"/api/households/{household}/eaters", new { name = new string('r', 101) });
-        var unknownFlag = await browser.Post($"/api/households/{household}/eaters", new { name = "Robin", dietaryFlags = new[] { "Sugarless" } });
+        var blank = await browser.Post(
+            $"/api/households/{household}/eaters",
+            new { name = " ", dietaryFlags = Array.Empty<string>() }
+        );
+        var tooLong = await browser.Post(
+            $"/api/households/{household}/eaters",
+            new { name = new string('r', 101) }
+        );
+        var unknownFlag = await browser.Post(
+            $"/api/households/{household}/eaters",
+            new { name = "Robin", dietaryFlags = new[] { "Sugarless" } }
+        );
 
         await AssertProblem(blank, HttpStatusCode.BadRequest, "eater-name-missing");
         await AssertProblem(tooLong, HttpStatusCode.BadRequest, "eater-name-too-long");
@@ -120,23 +149,55 @@ public class EatersOverTheApi
         var robin = await Add(samsBrowser, samsHousehold, "Robin", "NutFree");
 
         var listSamsAsAlex = await alexsBrowser.Get($"/api/households/{samsHousehold}/eaters");
-        var readFromSams = await alexsBrowser.Get($"/api/households/{samsHousehold}/eaters/{robin.Id}");
-        var addToSams = await alexsBrowser.Post($"/api/households/{samsHousehold}/eaters", new { name = "Intruder" });
-        var changeInSams = await alexsBrowser.Put($"/api/households/{samsHousehold}/eaters/{robin.Id}", new { name = "Changed" });
-        var removeFromSams = await alexsBrowser.Delete($"/api/households/{samsHousehold}/eaters/{robin.Id}");
-        var readThroughOwn = await alexsBrowser.Get($"/api/households/{alexsHousehold}/eaters/{robin.Id}");
-        var changeThroughOwn = await alexsBrowser.Put($"/api/households/{alexsHousehold}/eaters/{robin.Id}", new { name = "Changed" });
-        var removeThroughOwn = await alexsBrowser.Delete($"/api/households/{alexsHousehold}/eaters/{robin.Id}");
-        var missing = await alexsBrowser.Get($"/api/households/{alexsHousehold}/eaters/{Guid.NewGuid()}");
+        var readFromSams = await alexsBrowser.Get(
+            $"/api/households/{samsHousehold}/eaters/{robin.Id}"
+        );
+        var addToSams = await alexsBrowser.Post(
+            $"/api/households/{samsHousehold}/eaters",
+            new { name = "Intruder" }
+        );
+        var changeInSams = await alexsBrowser.Put(
+            $"/api/households/{samsHousehold}/eaters/{robin.Id}",
+            new { name = "Changed" }
+        );
+        var removeFromSams = await alexsBrowser.Delete(
+            $"/api/households/{samsHousehold}/eaters/{robin.Id}"
+        );
+        var readThroughOwn = await alexsBrowser.Get(
+            $"/api/households/{alexsHousehold}/eaters/{robin.Id}"
+        );
+        var changeThroughOwn = await alexsBrowser.Put(
+            $"/api/households/{alexsHousehold}/eaters/{robin.Id}",
+            new { name = "Changed" }
+        );
+        var removeThroughOwn = await alexsBrowser.Delete(
+            $"/api/households/{alexsHousehold}/eaters/{robin.Id}"
+        );
+        var missing = await alexsBrowser.Get(
+            $"/api/households/{alexsHousehold}/eaters/{Guid.NewGuid()}"
+        );
 
-        foreach (var response in new[] { listSamsAsAlex, readFromSams, addToSams, changeInSams, removeFromSams })
+        foreach (
+            var response in new[]
+            {
+                listSamsAsAlex,
+                readFromSams,
+                addToSams,
+                changeInSams,
+                removeFromSams,
+            }
+        )
             await AssertProblem(response, HttpStatusCode.NotFound, "no-such-household");
-        foreach (var response in new[] { readThroughOwn, changeThroughOwn, removeThroughOwn, missing })
+        foreach (
+            var response in new[] { readThroughOwn, changeThroughOwn, removeThroughOwn, missing }
+        )
             await AssertProblem(response, HttpStatusCode.NotFound, "no-such-eater");
         var stillThere = (await Eaters(samsBrowser, samsHousehold)).Single(e => e.Id == robin.Id);
         await Assert.That(stillThere.Name).IsEqualTo("Robin");
         await Assert.That(stillThere.DietaryFlags).IsEquivalentTo(["NutFree"]);
-        await Assert.That((await Eaters(alexsBrowser, alexsHousehold)).Select(e => e.Name)).IsEquivalentTo(["Alex"]);
+        await Assert
+            .That((await Eaters(alexsBrowser, alexsHousehold)).Select(e => e.Name))
+            .IsEquivalentTo(["Alex"]);
     }
 
     [Test]
@@ -145,19 +206,30 @@ public class EatersOverTheApi
         using var browser = NewBrowser();
 
         var list = await browser.Get($"/api/households/{Guid.NewGuid()}/eaters");
-        var add = await browser.Post($"/api/households/{Guid.NewGuid()}/eaters", new { name = "Robin" });
+        var add = await browser.Post(
+            $"/api/households/{Guid.NewGuid()}/eaters",
+            new { name = "Robin" }
+        );
 
         await Assert.That(list.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(add.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
     }
 
-    private static async Task AssertProblem(HttpResponseMessage response, HttpStatusCode status, string slug)
+    private static async Task AssertProblem(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string slug
+    )
     {
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
 
         await Assert.That(response.StatusCode).IsEqualTo(status);
-        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("application/problem+json");
-        await Assert.That(problem.GetProperty("type").GetString()).IsEqualTo($"urn:kungfood:problem:{slug}");
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo($"urn:kungfood:problem:{slug}");
     }
 
     private static async Task<Guid> HouseholdOf(Browser browser)
@@ -173,9 +245,17 @@ public class EatersOverTheApi
         return (await response.Content.ReadFromJsonAsync<List<EaterBody>>())!;
     }
 
-    private static async Task<EaterBody> Add(Browser browser, Guid household, string name, params string[] flags)
+    private static async Task<EaterBody> Add(
+        Browser browser,
+        Guid household,
+        string name,
+        params string[] flags
+    )
     {
-        var response = await browser.Post($"/api/households/{household}/eaters", new { name, dietaryFlags = flags });
+        var response = await browser.Post(
+            $"/api/households/{household}/eaters",
+            new { name, dietaryFlags = flags }
+        );
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
         return (await response.Content.ReadFromJsonAsync<EaterBody>())!;
     }
@@ -184,7 +264,9 @@ public class EatersOverTheApi
 
     private async Task<object?> Scalar(string sql, params (string Name, object Value)[] parameters)
     {
-        await using var connection = new NpgsqlConnection(await System.App.GetConnectionStringAsync("kungfood"));
+        await using var connection = new NpgsqlConnection(
+            await System.App.GetConnectionStringAsync("kungfood")
+        );
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters)
@@ -199,9 +281,17 @@ public class EatersOverTheApi
         var passkey = new SoftwareAuthenticator();
         var begin = await browser.Post(
             "/api/auth/register/begin",
-            new { email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com", displayName });
+            new
+            {
+                email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com",
+                displayName,
+            }
+        );
         await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var finish = await browser.Post("/api/auth/register/finish", passkey.Register(await begin.Content.ReadAsStringAsync(), browser.Origin));
+        var finish = await browser.Post(
+            "/api/auth/register/finish",
+            passkey.Register(await begin.Content.ReadAsStringAsync(), browser.Origin)
+        );
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
         return (await finish.Content.ReadFromJsonAsync<AccountBody>())!;
     }

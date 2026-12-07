@@ -6,7 +6,9 @@ namespace KungFood.DataSources.S3;
 internal sealed class BlobStoreHealthCheck(S3BlobStore store) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(
-        HealthCheckContext context, CancellationToken cancellationToken = default)
+        HealthCheckContext context,
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {

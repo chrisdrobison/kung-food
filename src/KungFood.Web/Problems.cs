@@ -8,50 +8,96 @@ internal static class Problems
 {
     internal const string ContentType = "application/problem+json";
 
-    internal const string NoSuchHouseholdDetail = "There is no household with that id that you belong to.";
+    internal const string NoSuchHouseholdDetail =
+        "There is no household with that id that you belong to.";
 
     internal static readonly Problem EmailInvalid = new(
-        "urn:kungfood:problem:email-invalid", "That is not an email address", StatusCodes.Status400BadRequest);
+        "urn:kungfood:problem:email-invalid",
+        "That is not an email address",
+        StatusCodes.Status400BadRequest
+    );
 
     internal static readonly Problem DisplayNameMissing = new(
-        "urn:kungfood:problem:display-name-missing", "The display name is missing", StatusCodes.Status400BadRequest);
+        "urn:kungfood:problem:display-name-missing",
+        "The display name is missing",
+        StatusCodes.Status400BadRequest
+    );
 
     internal static readonly Problem DisplayNameTooLong = new(
-        "urn:kungfood:problem:display-name-too-long", "The display name is too long", StatusCodes.Status400BadRequest);
+        "urn:kungfood:problem:display-name-too-long",
+        "The display name is too long",
+        StatusCodes.Status400BadRequest
+    );
 
     internal static readonly Problem EmailTaken = new(
-        "urn:kungfood:problem:email-taken", "That email already has an account", StatusCodes.Status409Conflict);
+        "urn:kungfood:problem:email-taken",
+        "That email already has an account",
+        StatusCodes.Status409Conflict
+    );
 
     internal static readonly Problem NoSuchHousehold = new(
-        "urn:kungfood:problem:no-such-household", "No such household", StatusCodes.Status404NotFound);
+        "urn:kungfood:problem:no-such-household",
+        "No such household",
+        StatusCodes.Status404NotFound
+    );
 
     internal static readonly Problem EaterNameMissing = new(
-        "urn:kungfood:problem:eater-name-missing", "The eater's name is missing", StatusCodes.Status400BadRequest);
+        "urn:kungfood:problem:eater-name-missing",
+        "The eater's name is missing",
+        StatusCodes.Status400BadRequest
+    );
 
     internal static readonly Problem EaterNameTooLong = new(
-        "urn:kungfood:problem:eater-name-too-long", "The eater's name is too long", StatusCodes.Status400BadRequest);
+        "urn:kungfood:problem:eater-name-too-long",
+        "The eater's name is too long",
+        StatusCodes.Status400BadRequest
+    );
 
     internal static readonly Problem NoSuchEater = new(
-        "urn:kungfood:problem:no-such-eater", "No such eater", StatusCodes.Status404NotFound);
+        "urn:kungfood:problem:no-such-eater",
+        "No such eater",
+        StatusCodes.Status404NotFound
+    );
 
     internal static readonly Problem EaterIsAMember = new(
-        "urn:kungfood:problem:eater-is-a-member", "The eater is a member", StatusCodes.Status409Conflict);
+        "urn:kungfood:problem:eater-is-a-member",
+        "The eater is a member",
+        StatusCodes.Status409Conflict
+    );
 
     internal static readonly Problem OwnerOnly = new(
-        "urn:kungfood:problem:owner-only", "Only an owner may do that", StatusCodes.Status403Forbidden);
+        "urn:kungfood:problem:owner-only",
+        "Only an owner may do that",
+        StatusCodes.Status403Forbidden
+    );
 
     internal static readonly Problem NoSuchInvitation = new(
-        "urn:kungfood:problem:no-such-invitation", "No such invitation", StatusCodes.Status404NotFound);
+        "urn:kungfood:problem:no-such-invitation",
+        "No such invitation",
+        StatusCodes.Status404NotFound
+    );
 
     internal static readonly Problem InvitationNotUsable = new(
-        "urn:kungfood:problem:invitation-not-usable", "The invitation cannot be used", StatusCodes.Status404NotFound);
+        "urn:kungfood:problem:invitation-not-usable",
+        "The invitation cannot be used",
+        StatusCodes.Status404NotFound
+    );
 
     internal static readonly Problem PasskeyRejected = new(
-        "urn:kungfood:problem:passkey-rejected", "The passkey was not accepted", StatusCodes.Status400BadRequest);
+        "urn:kungfood:problem:passkey-rejected",
+        "The passkey was not accepted",
+        StatusCodes.Status400BadRequest
+    );
 
     internal static readonly Problem SignInFailed = new(
-        "urn:kungfood:problem:sign-in-failed", "Sign-in failed", StatusCodes.Status401Unauthorized);
+        "urn:kungfood:problem:sign-in-failed",
+        "Sign-in failed",
+        StatusCodes.Status401Unauthorized
+    );
 
     internal static readonly Problem MissingRequestHeader = new(
-        "urn:kungfood:problem:missing-request-header", "The request header is missing", StatusCodes.Status400BadRequest);
+        "urn:kungfood:problem:missing-request-header",
+        "The request header is missing",
+        StatusCodes.Status400BadRequest
+    );
 }

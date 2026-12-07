@@ -10,17 +10,36 @@ public static class UsVolumeDisplay
     private static readonly Rational Cup = 48;
 
     private static readonly Rational[] TeaspoonMeasures =
-        [new(1, 8), new(1, 4), new(1, 2), new(3, 4), 1, new(3, 2), 2, new(5, 2)];
+    [
+        new(1, 8),
+        new(1, 4),
+        new(1, 2),
+        new(3, 4),
+        1,
+        new(3, 2),
+        2,
+        new(5, 2),
+    ];
 
     private static readonly Rational[] TablespoonMeasures = [1, new(3, 2), 2, 3];
 
     private static readonly Rational[] CompoundTablespoons = [new(1, 2), 1, new(3, 2), 2, 3];
 
-    private static readonly Rational[] CompoundTeaspoons = [new(1, 8), new(1, 4), new(1, 2), new(3, 4), 1, new(3, 2), 2];
+    private static readonly Rational[] CompoundTeaspoons =
+    [
+        new(1, 8),
+        new(1, 4),
+        new(1, 2),
+        new(3, 4),
+        1,
+        new(3, 2),
+        2,
+    ];
 
     private static readonly int[] CupDenominators = [3, 4];
 
-    public static DisplayedQuantity Display(Quantity quantity) => Display(quantity, DisplayTolerance.Default);
+    public static DisplayedQuantity Display(Quantity quantity) =>
+        Display(quantity, DisplayTolerance.Default);
 
     public static DisplayedQuantity Display(Quantity quantity, Rational tolerance)
     {
@@ -32,7 +51,10 @@ public static class UsVolumeDisplay
         }
         if (quantity.Unit is not { Dimension: Dimension.Volume, System: UnitSystem.Us } unit)
         {
-            throw new ArgumentException("Only US customary volumes can be displayed here.", nameof(quantity));
+            throw new ArgumentException(
+                "Only US customary volumes can be displayed here.",
+                nameof(quantity)
+            );
         }
         var perUnit = unit.ToBase / Unit.Teaspoon.ToBase;
         var low = DisplayAmount(quantity.Lo * perUnit, tolerance);
@@ -63,11 +85,17 @@ public static class UsVolumeDisplay
             var eighths = RationalRounding.Floor(teaspoons * 8 + new Rational(1, 2));
             return Measure([new Candidate(new Rational(eighths, 8), Unit.Teaspoon)], teaspoons);
         }
-        return Measure(Nearest([.. Singles(teaspoons), .. Compounds(teaspoons)], teaspoons, tolerance: null)!, teaspoons);
+        return Measure(
+            Nearest([.. Singles(teaspoons), .. Compounds(teaspoons)], teaspoons, tolerance: null)!,
+            teaspoons
+        );
     }
 
     private static DisplayAmount Measure(Candidate[] terms, Rational teaspoons) =>
-        Measure([.. terms.Select(t => new DisplayTerm(t.Amount, t.Unit))], Teaspoons(terms) == teaspoons);
+        Measure(
+            [.. terms.Select(t => new DisplayTerm(t.Amount, t.Unit))],
+            Teaspoons(terms) == teaspoons
+        );
 
     private static DisplayAmount Measure(DisplayTerm[] terms, bool isExact) =>
         new(DisplayForm.Measure, terms, isExact);
@@ -76,7 +104,9 @@ public static class UsVolumeDisplay
     {
         var singles = new List<Candidate[]>();
         singles.AddRange(TeaspoonMeasures.Select(a => new[] { new Candidate(a, Unit.Teaspoon) }));
-        singles.AddRange(TablespoonMeasures.Select(a => new[] { new Candidate(a, Unit.Tablespoon) }));
+        singles.AddRange(
+            TablespoonMeasures.Select(a => new[] { new Candidate(a, Unit.Tablespoon) })
+        );
         singles.AddRange(CupsNear(teaspoons).Select(a => new[] { new Candidate(a, Unit.Cup) }));
         return singles;
     }
@@ -88,14 +118,20 @@ public static class UsVolumeDisplay
         {
             foreach (var lead in CupsNear(teaspoons - second * Tablespoon))
             {
-                compounds.Add([new Candidate(lead, Unit.Cup), new Candidate(second, Unit.Tablespoon)]);
+                compounds.Add([
+                    new Candidate(lead, Unit.Cup),
+                    new Candidate(second, Unit.Tablespoon),
+                ]);
             }
         }
         foreach (var lead in (Rational[])[1, 2, 3])
         {
             foreach (var second in CompoundTeaspoons)
             {
-                compounds.Add([new Candidate(lead, Unit.Tablespoon), new Candidate(second, Unit.Teaspoon)]);
+                compounds.Add([
+                    new Candidate(lead, Unit.Tablespoon),
+                    new Candidate(second, Unit.Teaspoon),
+                ]);
             }
         }
         return compounds;
@@ -120,7 +156,11 @@ public static class UsVolumeDisplay
         }
     }
 
-    private static Candidate[]? Nearest(List<Candidate[]> candidates, Rational teaspoons, Rational? tolerance) =>
+    private static Candidate[]? Nearest(
+        List<Candidate[]> candidates,
+        Rational teaspoons,
+        Rational? tolerance
+    ) =>
         candidates
             .Where(c => tolerance is not { } t || Distance(c, teaspoons) <= t * teaspoons)
             .OrderBy(c => Distance(c, teaspoons))
@@ -136,18 +176,22 @@ public static class UsVolumeDisplay
     }
 
     private static int Cost(Candidate[] terms) =>
-        terms.Sum(t => t.Amount.Denominator switch
-        {
-            var d when d.IsOne => 0,
-            var d when d == 2 => 1,
-            var d when d == 4 => 2,
-            var d when d == 3 => 3,
-            var d when d == 8 => 4,
-            _ => 5,
-        });
+        terms.Sum(t =>
+            t.Amount.Denominator switch
+            {
+                var d when d.IsOne => 0,
+                var d when d == 2 => 1,
+                var d when d == 4 => 2,
+                var d when d == 3 => 3,
+                var d when d == 8 => 4,
+                _ => 5,
+            }
+        );
 
     private static Rational Teaspoons(IEnumerable<Candidate> terms) =>
-        terms.Aggregate(Rational.Zero, (total, t) => total + t.Amount * (t.Unit.ToBase / Unit.Teaspoon.ToBase));
+        terms.Aggregate(Rational.Zero, (total, t) =>
+            total + t.Amount * (t.Unit.ToBase / Unit.Teaspoon.ToBase)
+        );
 
     private sealed record Candidate(Rational Amount, Unit Unit);
 }

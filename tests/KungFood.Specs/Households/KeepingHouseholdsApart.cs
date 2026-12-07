@@ -16,7 +16,9 @@ public class KeepingHouseholdsApart
         var (alex, alexHousehold) = await Registered(system, "alex@example.com", "Alex");
 
         var samSees = await system.Send<Result<IReadOnlyList<Household>>>(new ListHouseholds(sam));
-        var alexSees = await system.Send<Result<IReadOnlyList<Household>>>(new ListHouseholds(alex));
+        var alexSees = await system.Send<Result<IReadOnlyList<Household>>>(
+            new ListHouseholds(alex)
+        );
 
         await Assert.That(samSees.Value.Select(h => h.Id)).IsEquivalentTo([samHousehold]);
         await Assert.That(alexSees.Value.Select(h => h.Id)).IsEquivalentTo([alexHousehold]);
@@ -59,8 +61,12 @@ public class KeepingHouseholdsApart
         var someoneElses = await system.Send<Result<Caller>>(new ResolveCaller(sam, alexHousehold));
         var missing = await system.Send<Result<Caller>>(new ResolveCaller(sam, Guid.NewGuid()));
 
-        await Assert.That(missing.Errors.Single().GetType()).IsEqualTo(someoneElses.Errors.Single().GetType());
-        await Assert.That(missing.Errors.Single().Message).IsEqualTo(someoneElses.Errors.Single().Message);
+        await Assert
+            .That(missing.Errors.Single().GetType())
+            .IsEqualTo(someoneElses.Errors.Single().GetType());
+        await Assert
+            .That(missing.Errors.Single().Message)
+            .IsEqualTo(someoneElses.Errors.Single().Message);
     }
 
     [Test]
@@ -69,7 +75,9 @@ public class KeepingHouseholdsApart
         await using var system = await AccountsAndHouseholds.StartAsync();
         var (_, samHousehold) = await Registered(system, "sam@example.com", "Sam");
 
-        var caller = await system.Send<Result<Caller>>(new ResolveCaller(Guid.NewGuid(), samHousehold));
+        var caller = await system.Send<Result<Caller>>(
+            new ResolveCaller(Guid.NewGuid(), samHousehold)
+        );
 
         await Assert.That(caller.HasError<NoSuchHousehold>()).IsTrue();
     }
@@ -80,7 +88,9 @@ public class KeepingHouseholdsApart
         await using var system = await AccountsAndHouseholds.StartAsync();
         var (sam, samHousehold) = await Registered(system, "sam@example.com", "Sam");
 
-        var noAccount = await system.Send<Result<Caller>>(new ResolveCaller(Guid.Empty, samHousehold));
+        var noAccount = await system.Send<Result<Caller>>(
+            new ResolveCaller(Guid.Empty, samHousehold)
+        );
         var noHousehold = await system.Send<Result<Caller>>(new ResolveCaller(sam, Guid.Empty));
 
         await Assert.That(noAccount.HasError<NoSuchHousehold>()).IsTrue();
@@ -90,15 +100,27 @@ public class KeepingHouseholdsApart
     [Test]
     public async Task A_caller_cannot_be_made_without_an_account_or_a_household()
     {
-        await Assert.That(() => new Caller(Guid.Empty, Guid.NewGuid())).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => new Caller(Guid.NewGuid(), Guid.Empty)).Throws<ArgumentOutOfRangeException>();
+        await Assert
+            .That(() => new Caller(Guid.Empty, Guid.NewGuid()))
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert
+            .That(() => new Caller(Guid.NewGuid(), Guid.Empty))
+            .Throws<ArgumentOutOfRangeException>();
     }
 
-    private static async Task<(Guid Account, Guid Household)> Registered(SpecSystem system, string email, string displayName)
+    private static async Task<(Guid Account, Guid Household)> Registered(
+        SpecSystem system,
+        string email,
+        string displayName
+    )
     {
         var account = Guid.NewGuid();
-        await system.Send<Result>(new RegisterAccount(account, email, displayName, SamplePasskey.With([1, 2, 3])));
-        var listed = await system.Send<Result<IReadOnlyList<Household>>>(new ListHouseholds(account));
+        await system.Send<Result>(
+            new RegisterAccount(account, email, displayName, SamplePasskey.With([1, 2, 3]))
+        );
+        var listed = await system.Send<Result<IReadOnlyList<Household>>>(
+            new ListHouseholds(account)
+        );
         return (account, listed.Value.Single().Id);
     }
 }

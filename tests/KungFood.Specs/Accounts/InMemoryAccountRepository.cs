@@ -5,7 +5,8 @@ using KungFood.Specs.Households;
 
 namespace KungFood.Specs.Accounts;
 
-public sealed class InMemoryAccountRepository(InMemoryHouseholdRepository households) : IAccountRepository
+public sealed class InMemoryAccountRepository(InMemoryHouseholdRepository households)
+    : IAccountRepository
 {
     private readonly List<Account> _accounts = [];
     private readonly List<(Guid AccountId, Passkey Passkey)> _passkeys = [];
@@ -14,10 +15,17 @@ public sealed class InMemoryAccountRepository(InMemoryHouseholdRepository househ
 
     public IReadOnlyList<(Guid AccountId, Passkey Passkey)> AllPasskeys => _passkeys;
 
-    public Task<bool> EmailInUseAsync(string email, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_accounts.Any(a => a.Email == email));
+    public Task<bool> EmailInUseAsync(
+        string email,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult(_accounts.Any(a => a.Email == email));
 
-    public Task<bool> RegisterAsync(Account account, Passkey passkey, Household household, CancellationToken cancellationToken = default)
+    public Task<bool> RegisterAsync(
+        Account account,
+        Passkey passkey,
+        Household household,
+        CancellationToken cancellationToken = default
+    )
     {
         if (_accounts.Any(a => a.Email == account.Email))
             return Task.FromResult(false);
@@ -31,37 +39,75 @@ public sealed class InMemoryAccountRepository(InMemoryHouseholdRepository househ
     public Task<Account?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_accounts.FirstOrDefault(a => a.Id == id));
 
-    public Task<Account?> FindByPasskeyAsync(byte[] credentialId, CancellationToken cancellationToken = default)
+    public Task<Account?> FindByPasskeyAsync(
+        byte[] credentialId,
+        CancellationToken cancellationToken = default
+    )
     {
-        var owner = _passkeys.FirstOrDefault(p => p.Passkey.CredentialId.AsSpan().SequenceEqual(credentialId));
+        var owner = _passkeys.FirstOrDefault(p =>
+            p.Passkey.CredentialId.AsSpan().SequenceEqual(credentialId)
+        );
         return Task.FromResult(_accounts.FirstOrDefault(a => a.Id == owner.AccountId));
     }
 
-    public Task<IReadOnlyList<Passkey>> PasskeysAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<Passkey>>([.. _passkeys.Where(p => p.AccountId == accountId).Select(p => p.Passkey)]);
+    public Task<IReadOnlyList<Passkey>> PasskeysAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult<IReadOnlyList<Passkey>>([
+            .. _passkeys.Where(p => p.AccountId == accountId).Select(p => p.Passkey),
+        ]);
 
-    public Task<Passkey?> FindPasskeyAsync(Guid accountId, byte[] credentialId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_passkeys
-            .Where(p => p.AccountId == accountId && p.Passkey.CredentialId.AsSpan().SequenceEqual(credentialId))
-            .Select(p => p.Passkey)
-            .FirstOrDefault());
+    public Task<Passkey?> FindPasskeyAsync(
+        Guid accountId,
+        byte[] credentialId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            _passkeys
+                .Where(p =>
+                    p.AccountId == accountId
+                    && p.Passkey.CredentialId.AsSpan().SequenceEqual(credentialId)
+                )
+                .Select(p => p.Passkey)
+                .FirstOrDefault()
+        );
 
-    public Task<bool> RecordPasskeyUseAsync(Guid accountId, Passkey passkey, CancellationToken cancellationToken = default)
+    public Task<bool> RecordPasskeyUseAsync(
+        Guid accountId,
+        Passkey passkey,
+        CancellationToken cancellationToken = default
+    )
     {
-        var index = _passkeys.FindIndex(p => p.AccountId == accountId && p.Passkey.CredentialId.AsSpan().SequenceEqual(passkey.CredentialId));
+        var index = _passkeys.FindIndex(p =>
+            p.AccountId == accountId
+            && p.Passkey.CredentialId.AsSpan().SequenceEqual(passkey.CredentialId)
+        );
         if (index < 0)
             return Task.FromResult(false);
 
-        _passkeys[index] = (accountId, _passkeys[index].Passkey with
-        {
-            SignCount = passkey.SignCount,
-            IsUserVerified = passkey.IsUserVerified,
-            IsBackedUp = passkey.IsBackedUp,
-            Name = passkey.Name,
-        });
+        _passkeys[index] = (
+            accountId,
+            _passkeys[index].Passkey with
+            {
+                SignCount = passkey.SignCount,
+                IsUserVerified = passkey.IsUserVerified,
+                IsBackedUp = passkey.IsBackedUp,
+                Name = passkey.Name,
+            }
+        );
         return Task.FromResult(true);
     }
 
-    public Task<bool> RemovePasskeyAsync(Guid accountId, byte[] credentialId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_passkeys.RemoveAll(p => p.AccountId == accountId && p.Passkey.CredentialId.AsSpan().SequenceEqual(credentialId)) > 0);
+    public Task<bool> RemovePasskeyAsync(
+        Guid accountId,
+        byte[] credentialId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            _passkeys.RemoveAll(p =>
+                p.AccountId == accountId
+                && p.Passkey.CredentialId.AsSpan().SequenceEqual(credentialId)
+            ) > 0
+        );
 }

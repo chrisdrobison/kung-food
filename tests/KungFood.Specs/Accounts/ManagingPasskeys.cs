@@ -15,11 +15,15 @@ public class ManagingPasskeys
         await using var system = await StartAsync();
         var id = Guid.NewGuid();
 
-        var registered = await system.Send<Result>(new RegisterAccount(id, "sam@example.com", "Sam", SamplePasskey.With(Credential)));
+        var registered = await system.Send<Result>(
+            new RegisterAccount(id, "sam@example.com", "Sam", SamplePasskey.With(Credential))
+        );
         var listed = await system.Send<Result<IReadOnlyList<Passkey>>>(new ListPasskeys(id));
 
         await Assert.That(registered.IsSuccess).IsTrue();
-        await Assert.That(listed.Value.Select(p => p.CredentialId.ToArray())).IsEquivalentTo([Credential]);
+        await Assert
+            .That(listed.Value.Select(p => p.CredentialId.ToArray()))
+            .IsEquivalentTo([Credential]);
         await Assert.That(listed.Value.Single().PublicKey).IsEquivalentTo(new byte[] { 9, 9, 9 });
     }
 
@@ -27,10 +31,19 @@ public class ManagingPasskeys
     public async Task Registering_with_a_taken_email_stores_neither_the_account_nor_its_passkey()
     {
         await using var system = await StartAsync();
-        await system.Send<Result>(new RegisterAccount(Guid.NewGuid(), "sam@example.com", "Sam", SamplePasskey.With(Credential)));
+        await system.Send<Result>(
+            new RegisterAccount(
+                Guid.NewGuid(),
+                "sam@example.com",
+                "Sam",
+                SamplePasskey.With(Credential)
+            )
+        );
         var other = Guid.NewGuid();
 
-        var registered = await system.Send<Result>(new RegisterAccount(other, "SAM@example.com", "Other", SamplePasskey.With([8, 8])));
+        var registered = await system.Send<Result>(
+            new RegisterAccount(other, "SAM@example.com", "Other", SamplePasskey.With([8, 8]))
+        );
         var found = await system.Send<Result<Account>>(new FindAccountByPasskey([8, 8]));
         var listed = await system.Send<Result<IReadOnlyList<Passkey>>>(new ListPasskeys(other));
 
@@ -44,7 +57,9 @@ public class ManagingPasskeys
     {
         await using var system = await StartAsync();
         var id = Guid.NewGuid();
-        await system.Send<Result>(new RegisterAccount(id, "sam@example.com", "Sam", SamplePasskey.With(Credential)));
+        await system.Send<Result>(
+            new RegisterAccount(id, "sam@example.com", "Sam", SamplePasskey.With(Credential))
+        );
 
         var owner = await system.Send<Result<Account>>(new FindAccountByPasskey([1, 2, 3]));
         var stranger = await system.Send<Result<Account>>(new FindAccountByPasskey([3, 2, 1]));
@@ -58,10 +73,14 @@ public class ManagingPasskeys
     {
         await using var system = await StartAsync();
         var id = Guid.NewGuid();
-        await system.Send<Result>(new RegisterAccount(id, "sam@example.com", "Sam", SamplePasskey.With(Credential)));
+        await system.Send<Result>(
+            new RegisterAccount(id, "sam@example.com", "Sam", SamplePasskey.With(Credential))
+        );
 
         var mine = await system.Send<Result<Passkey>>(new GetPasskey(id, Credential));
-        var someoneElses = await system.Send<Result<Passkey>>(new GetPasskey(Guid.NewGuid(), Credential));
+        var someoneElses = await system.Send<Result<Passkey>>(
+            new GetPasskey(Guid.NewGuid(), Credential)
+        );
 
         await Assert.That(mine.IsSuccess).IsTrue();
         await Assert.That(someoneElses.HasError<NoSuchPasskey>()).IsTrue();
@@ -72,9 +91,18 @@ public class ManagingPasskeys
     {
         await using var system = await StartAsync();
         var id = Guid.NewGuid();
-        await system.Send<Result>(new RegisterAccount(id, "sam@example.com", "Sam", SamplePasskey.With(Credential, signCount: 0)));
+        await system.Send<Result>(
+            new RegisterAccount(
+                id,
+                "sam@example.com",
+                "Sam",
+                SamplePasskey.With(Credential, signCount: 0)
+            )
+        );
 
-        var recorded = await system.Send<Result>(new RecordPasskeyUse(id, SamplePasskey.With(Credential, signCount: 7)));
+        var recorded = await system.Send<Result>(
+            new RecordPasskeyUse(id, SamplePasskey.With(Credential, signCount: 7))
+        );
         var stored = await system.Send<Result<Passkey>>(new GetPasskey(id, Credential));
 
         await Assert.That(recorded.IsSuccess).IsTrue();
@@ -86,9 +114,13 @@ public class ManagingPasskeys
     {
         await using var system = await StartAsync();
         var id = Guid.NewGuid();
-        await system.Send<Result>(new RegisterAccount(id, "sam@example.com", "Sam", SamplePasskey.With(Credential)));
+        await system.Send<Result>(
+            new RegisterAccount(id, "sam@example.com", "Sam", SamplePasskey.With(Credential))
+        );
 
-        var recorded = await system.Send<Result>(new RecordPasskeyUse(id, SamplePasskey.With([5, 5], signCount: 1)));
+        var recorded = await system.Send<Result>(
+            new RecordPasskeyUse(id, SamplePasskey.With([5, 5], signCount: 1))
+        );
 
         await Assert.That(recorded.HasError<NoSuchPasskey>()).IsTrue();
     }
@@ -98,7 +130,9 @@ public class ManagingPasskeys
     {
         await using var system = await StartAsync();
         var id = Guid.NewGuid();
-        await system.Send<Result>(new RegisterAccount(id, "sam@example.com", "Sam", SamplePasskey.With(Credential)));
+        await system.Send<Result>(
+            new RegisterAccount(id, "sam@example.com", "Sam", SamplePasskey.With(Credential))
+        );
 
         var removed = await system.Send<Result>(new RemovePasskey(id, Credential));
         var removedAgain = await system.Send<Result>(new RemovePasskey(id, Credential));

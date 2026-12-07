@@ -15,7 +15,9 @@ public class DisplayShapePropertyTests
         {
             var first = s.Shown;
             var second = s.Shown;
-            return KitchenFixtures.Describe(first) == KitchenFixtures.Describe(second) && first.Text == second.Text
+            return
+                KitchenFixtures.Describe(first) == KitchenFixtures.Describe(second)
+                && first.Text == second.Text
                 ? null
                 : "showing the same quantity twice gave two results";
         });
@@ -25,13 +27,27 @@ public class DisplayShapePropertyTests
     public void A_display_has_at_most_two_terms_with_no_zero_term_unless_the_amount_is_zero()
     {
         Anything.Holds(s =>
-            Ends(s).Select(end => end.Shown switch
-            {
-                { Form: DisplayForm.Pinch } => end.Shown.Terms.Count == 0 && !end.Shown.IsExact && end.Exact.Sign > 0 ? null : "a pinch has no terms",
-                { Terms.Count: 1 or 2 } when end.Exact.Sign == 0 => end.Shown.Terms is [{ Amount.Sign: 0 }] ? null : "zero shows as one zero term",
-                { Terms.Count: 1 or 2 } => end.Shown.Terms.All(t => t.Amount.Sign > 0) ? null : "a term is zero for a nonzero amount",
-                _ => $"{end.Shown.Terms.Count} terms",
-            }).FirstOrDefault(message => message is not null));
+            Ends(s)
+                .Select(end =>
+                    end.Shown switch
+                    {
+                        { Form: DisplayForm.Pinch } => end.Shown.Terms.Count == 0
+                        && !end.Shown.IsExact
+                        && end.Exact.Sign > 0
+                            ? null
+                            : "a pinch has no terms",
+                        { Terms.Count: 1 or 2 } when end.Exact.Sign == 0 => end.Shown.Terms
+                            is [{ Amount.Sign: 0 }]
+                            ? null
+                            : "zero shows as one zero term",
+                        { Terms.Count: 1 or 2 } => end.Shown.Terms.All(t => t.Amount.Sign > 0)
+                            ? null
+                            : "a term is zero for a nonzero amount",
+                        _ => $"{end.Shown.Terms.Count} terms",
+                    }
+                )
+                .FirstOrDefault(message => message is not null)
+        );
     }
 
     [Test]
@@ -40,16 +56,20 @@ public class DisplayShapePropertyTests
         Anything.Holds(s =>
         {
             var allowed = AllowedUnits(s);
-            return Ends(s).Select(end =>
-            {
-                var units = end.Shown.Terms.Select(t => t.Unit).ToList();
-                if (units.Any(u => !allowed.Contains(u)))
+            return Ends(s)
+                .Select(end =>
                 {
-                    return $"unit outside {string.Join(", ", allowed.Select(u => u?.Code ?? "count"))}";
-                }
-                var descending = units.Zip(units.Skip(1)).All(p => p.First!.ToBase > p.Second!.ToBase);
-                return descending ? null : "terms are not in descending unit order";
-            }).FirstOrDefault(message => message is not null);
+                    var units = end.Shown.Terms.Select(t => t.Unit).ToList();
+                    if (units.Any(u => !allowed.Contains(u)))
+                    {
+                        return $"unit outside {string.Join(", ", allowed.Select(u => u?.Code ?? "count"))}";
+                    }
+                    var descending = units
+                        .Zip(units.Skip(1))
+                        .All(p => p.First!.ToBase > p.Second!.ToBase);
+                    return descending ? null : "terms are not in descending unit order";
+                })
+                .FirstOrDefault(message => message is not null);
         });
     }
 
@@ -67,19 +87,25 @@ public class DisplayShapePropertyTests
             var shown = s.Shown;
             var decimalUnits = new[] { shown.Low, shown.High }
                 .SelectMany(a => a?.Terms ?? [])
-                .Any(t => (t.Unit == Unit.Liter || t.Unit == Unit.Kilogram) && !t.Amount.Denominator.IsOne);
-            return shown.Text.Contains('.') == decimalUnits ? null : $"'{shown.Text}' and the terms disagree about a decimal point";
+                .Any(t =>
+                    (t.Unit == Unit.Liter || t.Unit == Unit.Kilogram) && !t.Amount.Denominator.IsOne
+                );
+            return shown.Text.Contains('.') == decimalUnits
+                ? null
+                : $"'{shown.Text}' and the terms disagree about a decimal point";
         });
     }
 
     [Test]
     public void Counts_never_print_a_decimal_point_with_or_without_a_noun()
     {
-        KitchenGenerators.Scenarios(u => u is null).Holds(s =>
-        {
-            var text = s.Shown.Render(new CountNames("clove", "cloves"));
-            return text.Contains('.') ? $"'{text}' has a decimal point" : null;
-        });
+        KitchenGenerators
+            .Scenarios(u => u is null)
+            .Holds(s =>
+            {
+                var text = s.Shown.Render(new CountNames("clove", "cloves"));
+                return text.Contains('.') ? $"'{text}' has a decimal point" : null;
+            });
     }
 
     private static List<(Rational Exact, DisplayAmount Shown)> Ends(Scenario s) =>

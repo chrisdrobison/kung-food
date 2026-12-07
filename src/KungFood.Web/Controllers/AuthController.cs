@@ -2,8 +2,8 @@ using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Accounts;
 using KungFood.Contracts;
-using KungFood.Web.Auth;
 using KungFood.Domain.Accounts;
+using KungFood.Web.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +14,8 @@ namespace KungFood.Web.Controllers;
 /// <summary>Registers an account with a passkey, signs it in and out, and says who is signed in.</summary>
 [ApiController]
 [Route("/api/auth")]
-public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount> signIn) : ControllerBase
+public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount> signIn)
+    : ControllerBase
 {
     private const string Json = "application/json";
 
@@ -29,20 +30,26 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult<JsonElement>> BeginRegistration(
-        NewAccount request, CancellationToken cancellationToken)
+        NewAccount request,
+        CancellationToken cancellationToken
+    )
     {
         var started = await bus.InvokeAsync<Result<Account>>(
-            new StartRegistration(request.Email ?? "", request.DisplayName ?? ""), cancellationToken);
+            new StartRegistration(request.Email ?? "", request.DisplayName ?? ""),
+            cancellationToken
+        );
         if (started.IsFailed)
             return Refused(started);
 
         var account = started.Value;
-        var options = await signIn.MakePasskeyCreationOptionsAsync(new PasskeyUserEntity
-        {
-            Id = account.Id.ToString(),
-            Name = account.Email,
-            DisplayName = account.DisplayName,
-        });
+        var options = await signIn.MakePasskeyCreationOptionsAsync(
+            new PasskeyUserEntity
+            {
+                Id = account.Id.ToString(),
+                Name = account.Email,
+                DisplayName = account.DisplayName,
+            }
+        );
         return Content(options, Json);
     }
 
@@ -58,16 +65,27 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult<AccountSummary>> FinishRegistration(
-        [FromBody] JsonElement credential, CancellationToken cancellationToken)
+        [FromBody] JsonElement credential,
+        CancellationToken cancellationToken
+    )
     {
         var json = credential.GetRawText();
         var attestation = await Ceremony(() => signIn.PerformPasskeyAttestationAsync(json));
-        if (attestation is not { Succeeded: true } || !Guid.TryParse(attestation.UserEntity.Id, out var id))
+        if (
+            attestation is not { Succeeded: true }
+            || !Guid.TryParse(attestation.UserEntity.Id, out var id)
+        )
             return PasskeyRejected();
 
         var registered = await bus.InvokeAsync<Result>(
-            new RegisterAccount(id, attestation.UserEntity.Name, attestation.UserEntity.DisplayName, attestation.Passkey.ToDomain()),
-            cancellationToken);
+            new RegisterAccount(
+                id,
+                attestation.UserEntity.Name,
+                attestation.UserEntity.DisplayName,
+                attestation.Passkey.ToDomain()
+            ),
+            cancellationToken
+        );
         if (registered.IsFailed)
             return Refused(registered);
 
@@ -101,7 +119,9 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     public async Task<ActionResult<AccountSummary>> FinishSignIn(
-        [FromBody] JsonElement credential, CancellationToken cancellationToken)
+        [FromBody] JsonElement credential,
+        CancellationToken cancellationToken
+    )
     {
         var json = credential.GetRawText();
         var result = await Ceremony(() => signIn.PasskeySignInAsync(json));
@@ -109,7 +129,9 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
             return Refuse(Problems.SignInFailed, "That passkey did not sign you in.");
 
         var read = await bus.InvokeAsync<Result<Account>>(new GetAccount(id), cancellationToken);
-        return read.IsSuccess ? Ok(Summarise(read.Value)) : Refuse(Problems.SignInFailed, "That passkey did not sign you in.");
+        return read.IsSuccess
+            ? Ok(Summarise(read.Value))
+            : Refuse(Problems.SignInFailed, "That passkey did not sign you in.");
     }
 
     /// <summary>Ends the session.</summary>
@@ -136,7 +158,10 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     public async Task<ActionResult<AccountSummary>> Me(CancellationToken cancellationToken)
     {
-        var read = await bus.InvokeAsync<Result<Account>>(new GetAccount(User.AccountId()), cancellationToken);
+        var read = await bus.InvokeAsync<Result<Account>>(
+            new GetAccount(User.AccountId()),
+            cancellationToken
+        );
         return read.IsSuccess ? Ok(Summarise(read.Value)) : Refused(read);
     }
 
@@ -144,7 +169,8 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
         new(account.Id, account.Email, account.DisplayName);
 
     // Identity throws when the ceremony's state cookie is absent; to the caller that is a refused credential.
-    private static async Task<T?> Ceremony<T>(Func<Task<T>> perform) where T : class
+    private static async Task<T?> Ceremony<T>(Func<Task<T>> perform)
+        where T : class
     {
         try
         {
@@ -165,10 +191,15 @@ public sealed class AuthController(IMessageBus bus, SignInManager<SessionAccount
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
         {
-            EmailInvalid => Refuse(Problems.EmailInvalid, "Enter an email address such as name@example.com."),
+            EmailInvalid => Refuse(
+                Problems.EmailInvalid,
+                "Enter an email address such as name@example.com."
+            ),
             DisplayNameMissing => Refuse(Problems.DisplayNameMissing, "Enter a name to show."),
             DisplayNameTooLong tooLong => Refuse(
-                Problems.DisplayNameTooLong, $"A display name can be at most {tooLong.Limit} characters."),
+                Problems.DisplayNameTooLong,
+                $"A display name can be at most {tooLong.Limit} characters."
+            ),
             EmailTaken => Refuse(Problems.EmailTaken, "An account already uses that email."),
             NoSuchAccount => Unauthorized(),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
