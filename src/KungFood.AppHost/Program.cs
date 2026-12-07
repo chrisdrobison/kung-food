@@ -6,6 +6,13 @@ var postgres = builder.AddPostgres("postgres")
 
 var database = postgres.AddDatabase("kungfood");
 
+// The migrator connects with the server's own role and creates this one. It owns nothing and cannot bypass row-level security.
+const string appRole = "kungfood_app";
+var appRolePassword = builder.AddParameter(
+    "kungfood-app-password", new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
+var appDatabase = builder.AddConnectionString("kungfood-app", ReferenceExpression.Create(
+    $"Host={postgres.Resource.PrimaryEndpoint.Property(EndpointProperty.Host)};Port={postgres.Resource.PrimaryEndpoint.Property(EndpointProperty.Port)};Username={appRole};Password={appRolePassword};Database=kungfood;Application Name=kungfood-api"));
+
 const string blobBucket = "blobs";
 
 var storage = builder.AddContainer("s3", "floci/floci", "2.6.0-compat")
@@ -21,12 +28,13 @@ var storage = builder.AddContainer("s3", "floci/floci", "2.6.0-compat")
 
 var migrator = builder.AddDotnetProject("migrator", "../KungFood.Migrator/KungFood.Migrator.csproj")
     .WithReference(database)
+    .WithEnvironment("AppRole__Password", appRolePassword)
     .WaitFor(database);
 
 var api = builder.AddDotnetProject("api", "../KungFood.Web/KungFood.Web.csproj")
     .WithHttpEndpoint()
     .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
-    .WithReference(database)
+    .WithReference(appDatabase, "kungfood")
     .WaitFor(database)
     .WaitForCompletion(migrator)
     .WaitFor(storage)

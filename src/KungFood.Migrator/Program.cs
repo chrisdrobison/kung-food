@@ -21,4 +21,7 @@ var pending = await context.Database.GetPendingMigrationsAsync();
 logger.LogInformation("Pending migrations: {Count}", pending.Count());
 await context.Database.MigrateAsync();
 await host.SetupMessageStoreAsync();
+await host.GrantMessageStoreAccessAsync();
+await host.EnableAppRoleLoginAsync(
+    builder.Configuration["AppRole:Password"] ?? throw new InvalidOperationException("AppRole:Password is missing."));
 logger.LogInformation("Database is up to date");

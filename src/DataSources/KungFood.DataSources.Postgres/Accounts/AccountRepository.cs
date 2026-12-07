@@ -23,7 +23,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
 
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
+            await db.InHouseholdAsync(household.Id, () => db.SaveChangesAsync(cancellationToken), cancellationToken);
             return true;
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException

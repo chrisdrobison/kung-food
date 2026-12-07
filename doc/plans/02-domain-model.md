@@ -44,7 +44,7 @@ Terms are defined in the [glossary](../GLOSSARY.md).
 3. Removing an ingredient group never deletes its lines silently; they move to the adjacent group.
 4. A step can only link to ingredient lines of its own recipe.
 5. A leftovers meal must follow the meal it comes from, and the source meal's scale must cover it.
-6. Everything is scoped to a household. A message carries a `Caller` that only a membership check can make, and a repository method takes the household id; architecture tests fail on one that does not, with Postgres row-level security as a second line ([ADR 0007](../decisions/0007-household-scoping.md)).
+6. Everything is scoped to a household. A message carries a `Caller` that only a membership check can make, and a repository method takes the household id; architecture tests fail on one that does not, with Postgres row-level security as a second line ([ADR 0007](../decisions/0007-household-scoping.md), [ADR 0013](../decisions/0013-row-level-security.md)).
 7. Accepting a proposal is one transaction and produces one undoable change.
 
 ## Recipe editor implications
