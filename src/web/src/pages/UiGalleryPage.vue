@@ -1,0 +1,90 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppChip from '@/ui/AppChip.vue'
+import AppField from '@/ui/AppField.vue'
+import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
+import AppSheet from '@/ui/AppSheet.vue'
+import AppTabs from '@/ui/AppTabs.vue'
+
+const name = ref('')
+const email = ref('cook@example.com')
+const scale = ref('one')
+const scaleOptions = [
+  { label: 'Half', value: 'half' },
+  { label: 'One', value: 'one' },
+  { label: 'Double', value: 'double' },
+]
+const tab = ref('ingredients')
+const tabs = [
+  { label: 'Ingredients', value: 'ingredients' },
+  { label: 'Method', value: 'method' },
+  { label: 'Notes', value: 'notes' },
+]
+const sheetOpen = ref(false)
+const clicks = ref(0)
+</script>
+
+<template>
+  <main class="mx-auto max-w-2xl space-y-8 p-4 sm:p-6">
+    <h1 class="text-2xl font-semibold">UI wrappers</h1>
+
+    <section class="space-y-3" aria-labelledby="g-button">
+      <h2 id="g-button" class="text-lg font-semibold">Button</h2>
+      <div class="flex flex-wrap gap-3">
+        <AppButton label="Primary" @click="clicks++" />
+        <AppButton label="Secondary" variant="secondary" />
+        <AppButton label="Quiet" variant="quiet" />
+        <AppButton label="With icon" icon="lucide:check" />
+        <AppButton label="Disabled" disabled />
+        <AppButton label="Loading" loading />
+        <AppButton icon="lucide:house" variant="quiet" aria-label="Home" />
+      </div>
+      <p class="text-ink-muted">Primary clicked {{ clicks }} times</p>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-field">
+      <h2 id="g-field" class="text-lg font-semibold">Field</h2>
+      <AppField v-model="name" label="Name" hint="Optional" data-testid="gallery-name" />
+      <AppField v-model="email" label="Email" type="email" required hint="We never share it" />
+      <AppField model-value="" label="Password" type="password" error="Use at least 12 characters" />
+      <AppField model-value="Locked" label="Disabled" disabled />
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-segmented">
+      <h2 id="g-segmented" class="text-lg font-semibold">Segmented control</h2>
+      <AppSegmentedControl v-model="scale" label="Scale" :options="scaleOptions" />
+      <p class="text-ink-muted">Selected: {{ scale }}</p>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-chip">
+      <h2 id="g-chip" class="text-lg font-semibold">Chip</h2>
+      <div class="flex flex-wrap gap-2">
+        <AppChip label="Have" tone="good" icon="lucide:check" />
+        <AppChip label="Substitute" tone="caution" icon="lucide:triangle-alert" />
+        <AppChip label="Buy" tone="bad" icon="lucide:shopping-cart" />
+        <AppChip label="Unknown" />
+      </div>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-tabs">
+      <h2 id="g-tabs" class="text-lg font-semibold">Tabs</h2>
+      <AppTabs v-model="tab" :items="tabs">
+        <template #default="{ item }">
+          <p class="py-3">{{ item.label }} panel</p>
+        </template>
+      </AppTabs>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-sheet">
+      <h2 id="g-sheet" class="text-lg font-semibold">Sheet</h2>
+      <AppButton label="Open sheet" variant="secondary" @click="sheetOpen = true" />
+      <AppSheet v-model:open="sheetOpen" title="Scale this recipe">
+        <div class="space-y-4">
+          <AppSegmentedControl v-model="scale" label="Sheet scale" :options="scaleOptions" />
+          <AppButton label="Done" @click="sheetOpen = false" />
+        </div>
+      </AppSheet>
+    </section>
+  </main>
+</template>

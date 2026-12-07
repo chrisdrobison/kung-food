@@ -137,6 +137,22 @@ To add an icon, add `'lucide:<name>'` to `appIcons` in `src/ui/icons.ts`. A name
 
 `npm run build` runs `scripts/verify-icons.mjs` and the type check first. The script fails the build if a name in `icons.ts` is not in the collection, if a Nuxt UI default icon is not bundled, or if any `lucide:` or `i-lucide-` name in `src/` is not bundled. `npm run check:icons` proves each of those fails on bad input and, after a build, that `dist/` names no icon service and holds no Iconify loader code. It cannot catch icon names built at run time, names from other collections used in strings (only `lucide` is scanned), or icons that only a particular Nuxt UI component asks for outside its default set.
 
+### Wrappers
+
+The wrappers in `src/web/src/ui/` are `AppButton`, `AppField`, `AppSegmentedControl`, `AppChip`, `AppTabs` and `AppSheet` (plus `AppIcon`, `AppAccordion` and `AppRoot`). Each wraps one Nuxt UI component: Button, FormField with Input, RadioGroup, Badge, Tabs and Slideover (a bottom sheet). Slideover is used rather than Drawer because Drawer's underlying library blocks auto-focus, so keyboard focus stayed behind the overlay.
+
+A wrapper exposes only the props, events and slots the app needs now, with its own types (for example `AppButton` takes `variant: 'primary' | 'secondary' | 'quiet'`, not Nuxt UI's colour and variant pair). It never re-exports Nuxt UI's prop surface. Need something new? Add it to the wrapper, with a test.
+
+To add a wrapper:
+
+1. Create `src/ui/App<Name>.vue`, import the Nuxt UI component by path, and give it a small typed API. Icons use `AppIconName`.
+2. Make it at least 44 px high and wide if it is interactive (`min-h-11 min-w-11`).
+3. Style with theme tokens and Tailwind utilities, never hex values. Do not set a focus style; the shared ring in `theme.css` covers it.
+4. Add a `*.test.ts` beside it that checks behaviour through the rendered DOM (roles, labels, attributes, emitted `v-model` updates).
+5. Add it to the gallery at `/ui` (`src/pages/UiGalleryPage.vue`). The route exists only in the dev server (`import.meta.env.DEV`), so the production bundle has neither the page nor the route.
+
+`AppField` puts `data-testid` on the `<input>` itself and nowhere else, which closes known gap 6 below for text fields. `npm run test` runs Vitest with `@vue/test-utils` in jsdom. jsdom has no layout, so touch-target sizes and focus-ring visibility are checked in a real browser (automated in issue 67).
+
 ### What this changes on the backend
 
 1. `KungFood.Web` becomes an API host: HTTP API, MCP endpoint, OAuth server. It serves the built Vue app from its web root in production. Any path that is not a file, an endpoint or under `/api` gets `index.html`, so deep links reach the router. Unknown `/api/*` paths return 404. `dotnet publish` runs `npm ci` and `npm run build` in `src/web` and publishes the output as `wwwroot`; a plain `dotnet build` never runs npm.

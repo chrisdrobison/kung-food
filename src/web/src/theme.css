@@ -75,10 +75,12 @@
   --kf-muted: var(--color-sage-600);
   --kf-primary: var(--color-forest-800);
   --kf-highlight: var(--color-saffron-400);
+  --kf-focus: var(--kf-ink);
   --kf-radius: 0.375rem;
 
   --ui-radius: var(--kf-radius);
   --ui-primary: var(--kf-primary);
+  --ui-error: var(--color-red-700);
   --ui-secondary: var(--kf-highlight);
 
   --ui-bg: var(--kf-surface);
@@ -96,6 +98,17 @@
   --ui-border-muted: var(--kf-line);
   --ui-border-accented: var(--color-sage-300);
   --ui-border-inverted: var(--kf-ink);
+}
+
+/* Unlayered so it beats Nuxt UI's per-component focus utilities: one ring everywhere. */
+:focus-visible,
+.kf-focus-host:has(:focus-visible) {
+  outline: 3px solid var(--kf-focus);
+  outline-offset: 2px;
+}
+
+[role='dialog']:focus-visible {
+  outline: none;
 }
 
 @layer base {

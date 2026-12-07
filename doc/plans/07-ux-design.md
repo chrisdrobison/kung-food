@@ -58,6 +58,12 @@ The light tokens live in `src/web/src/theme.css`, the single source. Role names 
 - Base radius is 6 px (`--ui-radius: 0.375rem`); Nuxt UI derives its other radii from it. Spacing is Tailwind's default.
 - Fonts are self-hosted variable fonts, Latin subset only: Inter and Space Grotesk, both OFL 1.1.
 
+### Touch targets, focus and error colour as built
+
+- The 44 px minimum applies at every width, not only on phones. Every interactive wrapper (button, input, segmented option, tab, sheet close button) is at least 44 by 44 CSS px. Non-interactive chips are exempt. If the dense desktop layout needs smaller controls later, add a wider-screen override then and record it here.
+- One focus ring for everything: a 3 px solid outline in the `--kf-focus` token (ink in the light theme) with a 2 px offset, shown on `:focus-visible` only. It lives unlayered in `theme.css` so it beats Nuxt UI's faint per-component outlines. Segmented options hide the real radio, so the ring is drawn on the whole option instead.
+- Error text uses red 700 (`--ui-error`) so it meets AA on the ground colour; Nuxt UI's default red 500 does not.
+
 Still to settle: whether the dark theme keeps Manrope or uses the light theme's type so the two feel like one product. Market's large title band remains a candidate for cookbook covers and public share pages.
 
 ## Screens still to design

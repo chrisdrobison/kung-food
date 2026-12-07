@@ -1,0 +1,21 @@
+<script setup lang="ts">
+import USlideover from '@nuxt/ui/components/Slideover.vue'
+
+const open = defineModel<boolean>('open', { default: false })
+
+defineProps<{ title: string }>()
+</script>
+
+<template>
+  <USlideover
+    v-model:open="open"
+    :title="title"
+    side="bottom"
+    :close="{ class: 'min-h-11 min-w-11' }"
+    :ui="{ content: 'mx-auto max-w-xl rounded-t-lg' }"
+  >
+    <template #body>
+      <slot />
+    </template>
+  </USlideover>
+</template>
