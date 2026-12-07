@@ -23,6 +23,47 @@ export type AccountSummary = {
 };
 
 /**
+ * A diet or avoidance an eater keeps.
+ */
+export type DietaryFlag = 'Vegetarian' | 'Vegan' | 'Pescatarian' | 'GlutenFree' | 'DairyFree' | 'EggFree' | 'NutFree' | 'PeanutFree' | 'SoyFree' | 'ShellfishFree' | 'Halal' | 'Kosher';
+
+/**
+ * What an eater becomes: both fields replace what is there.
+ */
+export type EaterChanges = {
+    /**
+     * What the household calls them. For a member it must be their current display name.
+     */
+    name: null | string;
+    /**
+     * The diets and avoidances they keep. Omitted means none.
+     */
+    dietaryFlags: null | Array<DietaryFlag>;
+};
+
+/**
+ * Someone who eats in a household.
+ */
+export type EaterSummary = {
+    /**
+     * The eater's id. For a member it is their account id.
+     */
+    id: string;
+    /**
+     * What the household calls them.
+     */
+    name: string;
+    /**
+     * Whether they are a member with an account, as opposed to an eater such as a child with none.
+     */
+    hasLogin: boolean;
+    /**
+     * The diets and avoidances they keep, without repeats.
+     */
+    dietaryFlags: Array<DietaryFlag>;
+};
+
+/**
  * A person with a login in a household.
  */
 export type HouseholdMember = {
@@ -86,6 +127,20 @@ export type NewAccount = {
      * What the household calls them.
      */
     displayName: null | string;
+};
+
+/**
+ * An eater with no login to add to the household.
+ */
+export type NewEater = {
+    /**
+     * What the household calls them, up to 100 characters.
+     */
+    name: null | string;
+    /**
+     * The diets and avoidances they keep. Omitted means none.
+     */
+    dietaryFlags: null | Array<DietaryFlag>;
 };
 
 /**
@@ -274,6 +329,214 @@ export type GetSignedInAccountResponses = {
 };
 
 export type GetSignedInAccountResponse = GetSignedInAccountResponses[keyof GetSignedInAccountResponses];
+
+export type ListEatersData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/eaters';
+};
+
+export type ListEatersErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListEatersError = ListEatersErrors[keyof ListEatersErrors];
+
+export type ListEatersResponses = {
+    /**
+     * The members, owners first, then the eaters with no login by name.
+     */
+    200: Array<EaterSummary>;
+};
+
+export type ListEatersResponse = ListEatersResponses[keyof ListEatersResponses];
+
+export type AddEaterData = {
+    /**
+     * The eater's name and dietary flags.
+     */
+    body: NewEater;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/eaters';
+};
+
+export type AddEaterErrors = {
+    /**
+     * The name is empty or too long, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type AddEaterError = AddEaterErrors[keyof AddEaterErrors];
+
+export type AddEaterResponses = {
+    /**
+     * The new eater. They have no account.
+     */
+    201: EaterSummary;
+};
+
+export type AddEaterResponse = AddEaterResponses[keyof AddEaterResponses];
+
+export type RemoveEaterData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The eater's id.
+         */
+        eaterId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/eaters/{eaterId}';
+};
+
+export type RemoveEaterErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household or eater in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The eater is a member, who stays an eater while they are in the household.
+     */
+    409: ProblemDetails;
+};
+
+export type RemoveEaterError = RemoveEaterErrors[keyof RemoveEaterErrors];
+
+export type RemoveEaterResponses = {
+    /**
+     * The eater is gone.
+     */
+    204: void;
+};
+
+export type RemoveEaterResponse = RemoveEaterResponses[keyof RemoveEaterResponses];
+
+export type GetEaterData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The eater's id. A member's is their account id.
+         */
+        eaterId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/eaters/{eaterId}';
+};
+
+export type GetEaterErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household or eater in it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetEaterError = GetEaterErrors[keyof GetEaterErrors];
+
+export type GetEaterResponses = {
+    /**
+     * The eater.
+     */
+    200: EaterSummary;
+};
+
+export type GetEaterResponse = GetEaterResponses[keyof GetEaterResponses];
+
+export type UpdateEaterData = {
+    /**
+     * What the eater becomes.
+     */
+    body: EaterChanges;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The eater's id. A member's is their account id.
+         */
+        eaterId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/eaters/{eaterId}';
+};
+
+export type UpdateEaterErrors = {
+    /**
+     * The name is empty or too long, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household or eater in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The eater is a member and the name is not their display name.
+     */
+    409: ProblemDetails;
+};
+
+export type UpdateEaterError = UpdateEaterErrors[keyof UpdateEaterErrors];
+
+export type UpdateEaterResponses = {
+    /**
+     * The eater as changed.
+     */
+    200: EaterSummary;
+};
+
+export type UpdateEaterResponse = UpdateEaterResponses[keyof UpdateEaterResponses];
 
 export type ListHouseholdsData = {
     body?: never;

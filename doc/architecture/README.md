@@ -2,7 +2,7 @@
 
 Living document. Update it in the same change that alters the structure it describes. Rationale is in [../plans/01-architecture.md](../plans/01-architecture.md).
 
-Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist, and each new account owns a household that every command and query is scoped to (see Auth and Household scoping in the architecture plan). Everything else in the diagram is still planned.
+Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey and a cookie session exist, and each new account owns a household that every command and query is scoped to, and a household lists its eaters: members plus eaters with no login (see Auth, Households and Eaters in the architecture plan). Everything else in the diagram is still planned.
 
 ```mermaid
 flowchart LR
@@ -18,7 +18,7 @@ flowchart LR
     subgraph Core["Application core"]
         direction TB
         APP["Application<br/>commands, queries, refusals"]
-        INT["Interactors<br/>one handler class per slice:<br/>Recipes, Import, Planning,<br/>Pantry, Shopping, Households"]
+        INT["Interactors<br/>one handler class per slice:<br/>Recipes, Import, Planning,<br/>Pantry, Shopping, Households, Eaters"]
         DOM["Domain<br/>Recipe, Food, Plan, Proposal"]
         KIT["Kitchen engine<br/>quantities, scaling, rounding"]
         PORTS["Repositories<br/>the ports, interfaces only"]

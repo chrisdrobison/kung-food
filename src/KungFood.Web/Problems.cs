@@ -25,6 +25,18 @@ internal static class Problems
     internal static readonly Problem NoSuchHousehold = new(
         "urn:kungfood:problem:no-such-household", "No such household", StatusCodes.Status404NotFound);
 
+    internal static readonly Problem EaterNameMissing = new(
+        "urn:kungfood:problem:eater-name-missing", "The eater's name is missing", StatusCodes.Status400BadRequest);
+
+    internal static readonly Problem EaterNameTooLong = new(
+        "urn:kungfood:problem:eater-name-too-long", "The eater's name is too long", StatusCodes.Status400BadRequest);
+
+    internal static readonly Problem NoSuchEater = new(
+        "urn:kungfood:problem:no-such-eater", "No such eater", StatusCodes.Status404NotFound);
+
+    internal static readonly Problem EaterIsAMember = new(
+        "urn:kungfood:problem:eater-is-a-member", "The eater is a member", StatusCodes.Status409Conflict);
+
     internal static readonly Problem PasskeyRejected = new(
         "urn:kungfood:problem:passkey-rejected", "The passkey was not accepted", StatusCodes.Status400BadRequest);
 
