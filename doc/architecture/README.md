@@ -53,6 +53,8 @@ The TypeScript port is `src/web/src/kitchen/`. Both test suites read the one set
 
 The web app is a PWA ([ADR 0011](../decisions/0011-pwa-shell.md)): a Workbox service worker precaches the built shell, fonts and icons so it opens offline after one visit, never caches `/api/`, and waits for the person to accept an update. The API host serves `sw.js` and the manifest as static files beside `index.html`.
 
+The web app has sign-in screens: register with a passkey, sign in, sign out. A Pinia session store learns who is signed in from `GET /api/auth/me`, and a router guard sends a signed-out visitor to `/sign-in` and back to the page they wanted. Offline, a device that was signed in keeps working and anyone else is sent to a sign-in screen that says it is offline. Google sign-in is not in the app yet (it waits on issue 43). See Frontend in the architecture plan.
+
 ## Rules
 
 1. Dependencies point inward. The core references no data source, and a data source never references Application. `tests/KungFood.Architecture.Tests/DependencyRules.cs` enforces this.

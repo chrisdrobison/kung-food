@@ -58,6 +58,12 @@ describe('AppField', () => {
     expect(input.disabled).toBe(true)
   })
 
+  it('passes autocomplete and name to the input so browsers can fill it', () => {
+    const input = field({ autocomplete: 'email', name: 'email' }).root.querySelector('input')!
+    expect(input.getAttribute('autocomplete')).toBe('email')
+    expect(input.name).toBe('email')
+  })
+
   it('emits v-model updates as the user types', async () => {
     const updates: string[] = []
     const wrapper = field({ modelValue: '', 'onUpdate:modelValue': (v: string) => updates.push(v) })

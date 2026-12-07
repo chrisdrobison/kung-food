@@ -53,7 +53,7 @@ dotnet test --project tests/KungFood.Integration.Tests  # real Postgres and blob
 dotnet ef migrations add <Name> --project src/DataSources/KungFood.DataSources.Postgres --startup-project src/KungFood.Migrator --output-dir Migrations
 UPDATE_GOLDEN=1 dotnet test --project tests/KungFood.Web.Tests  # rewrites src/web/openapi.json; fails once on purpose
 (cd src/web && npm run generate:api)                    # regenerate the API client after an API change
-(cd src/web && npm ci && npm run lint && npm run lint:rule-check && npm run typecheck && npm run build && npm run check:tokens && npm run check:icons && npm run check:api && npm run test)
+(cd src/web && npm ci && npm run lint && npm run lint:rule-check && npm run typecheck && npm run build && npm run check:tokens && npm run check:contrast && npm run check:icons && npm run check:pwa && npm run check:api && npm run test)
 ```
 
 ## Working with models

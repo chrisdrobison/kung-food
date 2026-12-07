@@ -1,0 +1,141 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import {
+  ApiProblem,
+  beginRegistration,
+  beginSignIn,
+  finishRegistration,
+  finishSignIn,
+  getSignedInAccount,
+  onUnauthorized,
+  signOut as endSession,
+  type AccountSummary,
+  type JsonElement,
+} from '@/api'
+import { createPasskey, getPasskey, PasskeyError, requirePasskeys } from './passkeys'
+
+export type SessionStatus = 'unknown' | 'signedIn' | 'signedOut' | 'unreachable'
+
+export type Failure = { message: string; field?: 'email' | 'displayName' }
+
+const offlineTimeout = 5000
+const signedInHint = 'kf-signed-in'
+
+const unreachable: Failure = { message: 'Could not reach Kung Food. Check your connection and try again.' }
+
+function failureOf(error: unknown): Failure {
+  if (error instanceof PasskeyError) return { message: error.message }
+  if (!(error instanceof ApiProblem)) return unreachable
+  const message = error.detail ?? 'Something went wrong. Try again.'
+  if (error.type === 'urn:kungfood:problem:email-taken' || error.type === 'urn:kungfood:problem:email-invalid')
+    return { field: 'email', message }
+  if (error.type?.startsWith('urn:kungfood:problem:display-name-')) return { field: 'displayName', message }
+  return { message }
+}
+
+function remember(signedIn: boolean) {
+  try {
+    if (signedIn) localStorage.setItem(signedInHint, '1')
+    else localStorage.removeItem(signedInHint)
+  } catch {
+    // Storage can be unavailable; the hint only helps offline.
+  }
+}
+
+function remembered() {
+  try {
+    return localStorage.getItem(signedInHint) === '1'
+  } catch {
+    return false
+  }
+}
+
+export const useSessionStore = defineStore('session', () => {
+  const status = ref<SessionStatus>('unknown')
+  const account = ref<AccountSummary | null>(null)
+  const hinted = ref(remembered())
+  const choseToLeave = ref(false)
+  let loading: Promise<void> | null = null
+
+  const mayWorkOffline = computed(() => status.value === 'unreachable' && hinted.value)
+
+  function enter(next: AccountSummary) {
+    account.value = next
+    status.value = 'signedIn'
+    hinted.value = true
+    choseToLeave.value = false
+    remember(true)
+  }
+
+  function leave() {
+    account.value = null
+    status.value = 'signedOut'
+    hinted.value = false
+    remember(false)
+  }
+
+  onUnauthorized(() => {
+    if (status.value === 'signedIn') leave()
+  })
+
+  function load() {
+    loading ??= ask()
+    return loading
+  }
+
+  async function ask() {
+    const controller = new AbortController()
+    const giveUp = setTimeout(() => controller.abort(), offlineTimeout)
+    try {
+      enter((await getSignedInAccount({ signal: controller.signal })).data)
+    } catch (error) {
+      if (error instanceof ApiProblem && error.status === 401) leave()
+      else {
+        account.value = null
+        status.value = 'unreachable'
+      }
+    } finally {
+      clearTimeout(giveUp)
+      loading = null
+    }
+  }
+
+  async function register(email: string, displayName: string): Promise<Failure | null> {
+    try {
+      requirePasskeys()
+      const { data: options } = await beginRegistration({ body: { email, displayName } })
+      const credential = await createPasskey(options)
+      const { data } = await finishRegistration({ body: credential as JsonElement })
+      enter(data)
+      return null
+    } catch (error) {
+      return failureOf(error)
+    }
+  }
+
+  async function signIn(): Promise<Failure | null> {
+    try {
+      requirePasskeys()
+      const { data: options } = await beginSignIn()
+      const credential = await getPasskey(options)
+      const { data } = await finishSignIn({ body: credential as JsonElement })
+      enter(data)
+      return null
+    } catch (error) {
+      return failureOf(error)
+    }
+  }
+
+  async function signOut(): Promise<Failure | null> {
+    try {
+      await endSession()
+    } catch (error) {
+      if (!(error instanceof ApiProblem && error.status === 401)) return failureOf(error)
+    }
+    leave()
+    choseToLeave.value = true
+    return null
+  }
+
+  return { status, account, choseToLeave, mayWorkOffline, load, register, signIn, signOut }
+})

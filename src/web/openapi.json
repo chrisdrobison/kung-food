@@ -74,6 +74,22 @@
         ],
         "summary": "Verifies the new passkey, creates the account and signs it in.",
         "operationId": "FinishRegistration",
+        "requestBody": {
+          "description": "The credential as the browser serialised it, from \u0060PublicKeyCredential.toJSON()\u0060.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "The account, now signed in.",
@@ -146,6 +162,22 @@
         ],
         "summary": "Verifies the passkey assertion and signs its account in.",
         "operationId": "FinishSignIn",
+        "requestBody": {
+          "description": "The credential as the browser serialised it, from \u0060PublicKeyCredential.toJSON()\u0060.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "The account, now signed in.",

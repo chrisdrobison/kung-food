@@ -12,6 +12,8 @@ withDefaults(
     required?: boolean
     type?: 'text' | 'email' | 'password' | 'number' | 'search' | 'tel' | 'url'
     disabled?: boolean
+    autocomplete?: string
+    name?: string
     dataTestid?: string
   }>(),
   { type: 'text' },
@@ -25,6 +27,8 @@ withDefaults(
       :type="type"
       :required="required"
       :disabled="disabled"
+      :autocomplete="autocomplete"
+      :name="name"
       :data-testid="dataTestid"
       size="xl"
       class="w-full"

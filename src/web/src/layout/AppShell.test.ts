@@ -1,5 +1,6 @@
 import { h } from 'vue'
 import { flushPromises } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/router'
@@ -13,7 +14,7 @@ async function mountShell(width: number, path = '/recipes') {
   const viewport = stubViewport(width)
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push(path)
-  const wrapper = mountApp(() => h(AppShell), { plugins: [router] })
+  const wrapper = mountApp(() => h(AppShell), { plugins: [createPinia(), router] })
   await flushPromises()
   const nav = () => wrapper.root.querySelector<HTMLElement>('nav[aria-label="Main"]')
   const links = () => [...(nav()?.querySelectorAll('a') ?? [])]

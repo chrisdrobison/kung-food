@@ -81,6 +81,13 @@ The light tokens live in `src/web/src/theme.css`, the single source. Role names 
 - Lowest ratios when written: light, text 5.37:1 (error on sunken), component 4.56:1 (`line-strong` on sunken); dark, text 5.13:1 (error on sunken), component 3.16:1 (`line-strong` on sunken).
 - Screenshots: `doc/screenshots/58-dark-theme/`.
 
+### Sign-in screens as built
+
+- Register and sign in are single-column forms, at most 24 rem wide and vertically centred, with no navigation: the shell hides the sidebar and bottom bar on routes marked public. The signed-in shell shows "Signed in as <name>" and a Sign out button at the foot of the sidebar (desktop) or of the page above the theme control (phone).
+- Fields are labelled, an error is tied to its field (`aria-invalid`, described by the message) and focus moves to the first invalid field. A problem that belongs to no field shows as an alert (`AppAlert`) and takes focus. Notices that are not errors, such as "You are offline", use the caution tone and `role="status"`.
+- `AppAlert` uses the chip tones, so its text pairs are the chip pairs already checked by `check:contrast`; it adds no new pairing. An alert always has an icon and words, never colour alone.
+- Screenshots: `doc/screenshots/66-sign-in-screens/`.
+
 Market's large title band remains a candidate for cookbook covers and public share pages.
 
 ## Screens still to design
