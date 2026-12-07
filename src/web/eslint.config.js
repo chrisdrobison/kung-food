@@ -21,6 +21,10 @@ export default tseslint.config(
               group: ['@nuxt/ui', '@nuxt/ui/*'],
               message: 'Import Nuxt UI only from src/ui/. Wrap the component there.',
             },
+            {
+              group: ['@iconify/*', '@iconify-json/*'],
+              message: 'Icons come from src/ui/. Use AppIcon, and add the name to src/ui/icons.ts.',
+            },
           ],
         },
       ],

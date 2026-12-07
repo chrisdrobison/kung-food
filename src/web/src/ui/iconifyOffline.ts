@@ -1,0 +1,14 @@
+import { addIcon as addStoredIcon } from '@iconify/vue/offline'
+
+export { Icon, addCollection } from '@iconify/vue/offline'
+
+const loaded = new Set<string>()
+const dashed = (name: string) => name.replace(':', '-')
+
+export function addIcon(name: string, data: Parameters<typeof addStoredIcon>[1]) {
+  addStoredIcon(name, data)
+  addStoredIcon(dashed(name), data)
+  loaded.add(dashed(name))
+}
+
+export const iconLoaded = (name: string) => loaded.has(dashed(name))

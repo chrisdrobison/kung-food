@@ -22,6 +22,24 @@ const cases = [
     expectRule: 'vue/no-undef-components',
   },
   {
+    name: 'Iconify import in features/',
+    filePath: 'src/features/bad/BadIconify.ts',
+    code: "import { Icon } from '@iconify/vue'\nexport const i = Icon\n",
+    expectRule: 'no-restricted-imports',
+  },
+  {
+    name: 'Iconify collection import in pages/',
+    filePath: 'src/pages/BadCollection.ts',
+    code: "import lucide from '@iconify-json/lucide/icons.json'\nexport const i = lucide\n",
+    expectRule: 'no-restricted-imports',
+  },
+  {
+    name: 'Iconify import inside ui/ is allowed',
+    filePath: 'src/ui/GoodIconify.ts',
+    code: "import { addIcon } from '@iconify/vue/offline'\nexport const i = addIcon\n",
+    expectRule: null,
+  },
+  {
     name: 'Nuxt UI import inside ui/ is allowed',
     filePath: 'src/ui/GoodButton.vue',
     code: "<script setup lang=\"ts\">\nimport UButton from '@nuxt/ui/components/Button.vue'\n</script>\n<template><UButton /></template>\n",

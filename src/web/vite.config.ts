@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import ui from '@nuxt/ui/vite'
 import { defineConfig } from 'vite'
+import { appIcons } from './src/ui/icons.ts'
 
 const nuxtUiRuntime = /[\\/]node_modules[\\/]@nuxt[\\/]ui[\\/]/
 
@@ -12,13 +13,17 @@ export default defineConfig({
     ui({
       dts: false,
       colorMode: false,
+      icon: { clientBundle: { icons: [...appIcons] } },
       ui: { colors: { primary: 'forest', secondary: 'saffron', neutral: 'sage' } },
       components: { include: [nuxtUiRuntime] },
       autoImport: { include: [nuxtUiRuntime] },
     }),
   ],
   resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: [
+      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      { find: /^@iconify\/vue$/, replacement: fileURLToPath(new URL('./src/ui/iconifyOffline.ts', import.meta.url)) },
+    ],
   },
   server: {
     port: process.env.PORT ? Number(process.env.PORT) : undefined,

@@ -17,7 +17,7 @@ onMounted(() => ping.load())
         <template v-else-if="ping.message">API says: {{ ping.message }}</template>
         <template v-else>Calling the API...</template>
       </p>
-      <AppButton class="mt-4" label="About" to="/about" />
+      <AppButton class="mt-4" icon="lucide:info" label="About" to="/about" />
     </section>
   </main>
 </template>
