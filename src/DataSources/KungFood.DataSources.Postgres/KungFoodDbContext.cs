@@ -1,6 +1,7 @@
 using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Households;
+using KungFood.DataSources.Postgres.Invitations;
 using Microsoft.EntityFrameworkCore;
 
 namespace KungFood.DataSources.Postgres;
@@ -16,6 +17,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<Member> HouseholdMembers => Set<Member>();
 
     public DbSet<Eater> Eaters => Set<Eater>();
+
+    public DbSet<Invitation> Invitations => Set<Invitation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -66,6 +69,14 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             eater.HasKey(e => new { e.HouseholdId, e.Id });
             eater.Property(e => e.Name).HasMaxLength(100);
             eater.HasOne<Household>().WithMany().HasForeignKey(e => e.HouseholdId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Invitation>(invitation =>
+        {
+            invitation.ToTable("Invitations");
+            invitation.HasKey(i => new { i.HouseholdId, i.Id });
+            invitation.HasIndex(i => i.TokenHash).IsUnique();
+            invitation.HasOne<Household>().WithMany().HasForeignKey(i => i.HouseholdId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

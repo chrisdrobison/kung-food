@@ -11,6 +11,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Eater | Someone who eats but may not log in, such as a child. Has a name, dietary flags and gives verdicts. Every member is also an eater, with the member's account id as the eater id, and is listed without being added. |
 | Caller | Who is asking and the household they act in: an account id and a household id. Made only by resolving a member of that household, and carried by every household-scoped command and query. Type: `Caller`. |
 | Household | The tenant. Owns recipes, pantry, plans and the shopping list, and every query and command is scoped to one. A new account starts one and owns it. |
+| Invitation | An owner's offer to join their household, carried by a secret token. Open for seven days (`InvitationRules.Lifetime`), usable once, and withdrawn by revoking. Only the hash of the token is stored. Accepting it makes the signed-in person a Member. Type: `Invitation`. |
 | Member | A person with a login and a role in the household. May belong to several households. |
 | Refusal | One way a use case says no, for example an email already taken. It is an `Error` class in `KungFood.Application`, carried in a FluentResults `Result`, and the HTTP transport turns it into a problem details body whose `type` is listed in `doc/problems.md`. |
 | Role | A person's level of access, either in a household (Owner or Member) or on a shared cookbook (Viewer, Commenter, Editor, Owner). |

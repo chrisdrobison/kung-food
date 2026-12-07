@@ -9,7 +9,7 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 ## Rules
 
 1. HTTP endpoints are controllers: sealed, `ControllerBase`, `[ApiController]`, no minimal APIs. Every action declares its responses and names a policy or `[AllowAnonymous]` (`TransportRules`, hard rules [15](../../CLAUDE.md#hard-rules) and 16).
-2. An action in a household route carries the `HouseholdMember` policy, and no controller resolves the `Caller` itself (`TransportRules`, [ADR 0007](../../doc/decisions/0007-household-scoping.md)).
+2. An action in a household route carries the `HouseholdMember` policy, and no controller resolves the `Caller` itself. The one action by someone who is not yet a member, accepting an invitation, carries `SignedIn` (`TransportRules`, [ADR 0007](../../doc/decisions/0007-household-scoping.md)).
 3. Only `Program.cs` names a data source, and nothing here names EF Core or Npgsql (`IdentityBoundaryRules`, `TransportRules`).
 4. ASP.NET Core Identity stays in `Auth/` ([ADR 0006](../../doc/decisions/0006-identity-stays-in-the-transport.md)).
 5. Each refusal from `KungFood.Application` becomes a problem listed in [doc/problems.md](../../doc/problems.md) (`ProblemRules`).
@@ -17,7 +17,7 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 
 ## Where things go
 
-`Controllers/EatersController.cs` for endpoints, `Auth/` for sign-in and policies, `EaterMapping.cs` for Domain to Contracts mapping. `Program.cs` wires everything.
+`Controllers/EatersController.cs` and `Controllers/InvitationsController.cs` for endpoints, `Auth/` for sign-in and policies, `EaterMapping.cs` for Domain to Contracts mapping. `Program.cs` wires everything.
 
 ## Tests
 

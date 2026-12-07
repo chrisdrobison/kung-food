@@ -1,5 +1,6 @@
 using KungFood.Application.Accounts;
 using KungFood.Application.Households;
+using KungFood.Application.Invitations;
 using KungFood.Repositories;
 
 namespace KungFood.Architecture.Tests;
@@ -22,11 +23,13 @@ public static class HouseholdScopeAllowList
         [typeof(RegisterAccount)] = "The account exists before any household; registering it starts its first.",
         [typeof(ResolveCaller)] = "Runs before there is a caller to scope to; it is how a transport gets one.",
         [typeof(ListHouseholds)] = "Answers which households an account has, so it cannot start inside one.",
+        [typeof(AcceptInvitation)] = "Made by someone who is not a member yet; the token names the household, and accepting is what makes them one.",
     };
 
     public static IReadOnlyList<PortExemption> Ports { get; } =
     [
         new(typeof(IAccountRepository), null, "Accounts belong to people, not to households."),
         new(typeof(IHouseholdRepository), nameof(IHouseholdRepository.ForAccountAsync), "Finds the households of one account, so it cannot be given one."),
+        new(typeof(IInvitationRepository), nameof(IInvitationRepository.AcceptAsync), "Finds the invitation by its token hash, which names the household, before the account is a member of it."),
     ];
 }

@@ -16,7 +16,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207192355_RowLevelSecurity";
+    public override string LastMigrationId => "20261207200244_Invitations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -170,6 +170,44 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("HouseholdMembers");
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Invitations.Invitation", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<byte[]>("TokenHash")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<DateTimeOffset?>("UsedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("UsedBy")
+                    .HasColumnType("uuid");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.ToTable("Invitations");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.Passkey", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", null)
@@ -203,6 +241,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Account");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Invitations.Invitation", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.Account", b =>

@@ -14,7 +14,7 @@ The ports: interfaces the handlers use to reach storage and other outside system
 
 ## Where things go
 
-`IEaterRepository.cs`, `IBlobStore.cs`. A port with an adapter has one contract in [`tests/KungFood.Testing`](../../tests/KungFood.Testing/README.md), run against an in-memory fake and against the real adapter.
+`IEaterRepository.cs`, `IInvitationRepository.cs`, `IBlobStore.cs`. A port with an adapter has one contract in [`tests/KungFood.Testing`](../../tests/KungFood.Testing/README.md), run against an in-memory fake and against the real adapter.
 
 ## Tests
 

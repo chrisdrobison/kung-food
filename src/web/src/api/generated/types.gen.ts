@@ -109,6 +109,56 @@ export type HouseholdSummary = {
 };
 
 /**
+ * A new invitation. The token is shown here once and cannot be read again.
+ */
+export type InvitationCreated = {
+    /**
+     * The invitation's id, used to revoke it.
+     */
+    id: string;
+    /**
+     * The secret to share, 43 URL-safe characters. Whoever holds it can join until it expires or is used.
+     */
+    token: string;
+    /**
+     * When it stops working, seven days after it was made.
+     */
+    expiresAt: string;
+};
+
+/**
+ * An invitation that can still be accepted. It never carries the token.
+ */
+export type InvitationSummary = {
+    /**
+     * The invitation's id.
+     */
+    id: string;
+    /**
+     * The account id of the owner who made it.
+     */
+    createdBy: string;
+    /**
+     * When it was made.
+     */
+    createdAt: string;
+    /**
+     * When it stops working.
+     */
+    expiresAt: string;
+};
+
+/**
+ * The token of an invitation to accept.
+ */
+export type InvitationToken = {
+    /**
+     * The secret an owner shared.
+     */
+    token: null | string;
+};
+
+/**
  * A JSON object whose members the WebAuthn specification defines.
  */
 export type JsonElement = {
@@ -538,6 +588,132 @@ export type UpdateEaterResponses = {
 
 export type UpdateEaterResponse = UpdateEaterResponses[keyof UpdateEaterResponses];
 
+export type ListInvitationsData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/invitations';
+};
+
+export type ListInvitationsErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The signed-in account is a member but not an owner.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListInvitationsError = ListInvitationsErrors[keyof ListInvitationsErrors];
+
+export type ListInvitationsResponses = {
+    /**
+     * The open invitations, oldest first, without their tokens.
+     */
+    200: Array<InvitationSummary>;
+};
+
+export type ListInvitationsResponse = ListInvitationsResponses[keyof ListInvitationsResponses];
+
+export type CreateInvitationData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/invitations';
+};
+
+export type CreateInvitationErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The signed-in account is a member but not an owner.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type CreateInvitationError = CreateInvitationErrors[keyof CreateInvitationErrors];
+
+export type CreateInvitationResponses = {
+    /**
+     * The invitation and its token. The token is shown only here, and works for seven days or until it is used.
+     */
+    201: InvitationCreated;
+};
+
+export type CreateInvitationResponse = CreateInvitationResponses[keyof CreateInvitationResponses];
+
+export type RevokeInvitationData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The invitation's id.
+         */
+        invitationId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/invitations/{invitationId}';
+};
+
+export type RevokeInvitationErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The signed-in account is a member but not an owner.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or it has no open invitation with that id.
+     */
+    404: ProblemDetails;
+};
+
+export type RevokeInvitationError = RevokeInvitationErrors[keyof RevokeInvitationErrors];
+
+export type RevokeInvitationResponses = {
+    /**
+     * The invitation is revoked.
+     */
+    204: void;
+};
+
+export type RevokeInvitationResponse = RevokeInvitationResponses[keyof RevokeInvitationResponses];
+
 export type ListHouseholdsData = {
     body?: never;
     path?: never;
@@ -596,6 +772,42 @@ export type GetHouseholdResponses = {
 };
 
 export type GetHouseholdResponse = GetHouseholdResponses[keyof GetHouseholdResponses];
+
+export type AcceptInvitationData = {
+    /**
+     * The token an owner shared.
+     */
+    body: InvitationToken;
+    path?: never;
+    query?: never;
+    url: '/api/invitations/accept';
+};
+
+export type AcceptInvitationErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The token is unknown, expired, already used or revoked. The four are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type AcceptInvitationError = AcceptInvitationErrors[keyof AcceptInvitationErrors];
+
+export type AcceptInvitationResponses = {
+    /**
+     * The household. An account that already belongs gets it too, keeps its role and leaves the invitation open.
+     */
+    200: HouseholdSummary;
+};
+
+export type AcceptInvitationResponse = AcceptInvitationResponses[keyof AcceptInvitationResponses];
 
 export type PingData = {
     body?: never;

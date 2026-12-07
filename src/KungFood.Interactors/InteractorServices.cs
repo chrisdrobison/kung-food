@@ -1,5 +1,6 @@
 using KungFood.Repositories;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Wolverine;
 
@@ -8,7 +9,11 @@ namespace KungFood.Interactors;
 public static class InteractorServices
 {
     public static void AddKungFoodInteractors(
-        this IHostApplicationBuilder builder, Action<WolverineOptions>? configure = null) =>
+        this IHostApplicationBuilder builder, Action<WolverineOptions>? configure = null)
+    {
+        // A host that registered a clock first, such as a spec with a fake one, keeps it.
+        builder.Services.TryAddSingleton(TimeProvider.System);
+
         builder.Services.AddWolverine(options =>
         {
             options.Discovery.IncludeAssembly(typeof(InteractorServices).Assembly);
@@ -17,7 +22,9 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAccountRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IHouseholdRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IEaterRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IInvitationRepository>();
 
             configure?.Invoke(options);
         });
+    }
 }
