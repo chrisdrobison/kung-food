@@ -67,6 +67,38 @@ Worked examples (US customary):
 | 3 eggs | ×½ | 1½ eggs | 1–2 eggs | Discrete; note "use 1 egg and a splash, or weigh ~75 g" |
 | 1 cup AP flour | ×1½ | 1½ cups | 180 g | weight view, 120 g per cup, marked as estimate if density is not verified |
 
+## Invariants
+
+What the engine guarantees, for every non-negative amount and factor. Generated-case tests assert each line (see Testing approach). Where a rule has a fallback, the fallback has its own bound, and the bound is part of the guarantee.
+
+**Exact arithmetic.**
+
+- Scaling by `a` then `b` gives exactly the stored quantity that scaling by `a x b` gives, so the display is identical. Scaling by 1 changes nothing. Scaling by 0 shows zero at every end.
+- Converting to another unit of the same dimension and back returns the original quantity exactly. The unit a recipe was written in never changes how it is shown.
+
+**Shape of every display.**
+
+- At most two terms, the larger unit first and the units different. A term is above zero; zero shows as one exact zero term, and a pinch has none.
+- US volume uses cup, tbsp and tsp; US weight uses lb and oz; metric uses mL and L, g and kg; counts have no unit. Only litres and kilograms print a decimal point, and only when the amount is not whole.
+- The text is a rendering of the terms and reads back to exactly them. Showing the same quantity twice gives the same result.
+- A range shows each end as that end would show alone.
+
+**Accuracy, by display path.** `x` is the exact amount at one end.
+
+- *US volume, tolerance `t`.* A measure people own is used when it is within `t` of `x`. Otherwise one of three named fallbacks applies.
+  - Under 1/8 tsp, when 1/8 tsp itself is not within `t` of `x`: "a pinch".
+  - From 1/8 tsp to under 1 tbsp: the nearest 1/8 tsp, within 1/16 tsp of `x`. The result may be within tolerance by luck and still not be a measure people own (17/6 tsp shows 2⅞ tsp).
+  - From 1 tbsp up: the nearest single or compound measure. The gap between neighbouring measures is at most 3 tsp, so the error is at most 1½ tsp and at most 1/11 of `x` (the worst case is 5½ tsp, between 5 and 6). This bound does not depend on `t`, and the error can exceed `t`: ⅓ cup is 5.9% from 17 tsp, so 17 tsp shows ¼ cup + 1½ tbsp.
+- *Metric.* The band comes from `x` (volume: 1 mL to 30, 5 to 100, 10 to 250, 25 above; mass: 1 g to 10, 5 to 100, 10 to 500, 25 above). The shown amount is a multiple of the step and within half a step of `x`. Below half a millilitre or gram is a pinch. Tolerance is ignored.
+- *US weight.* Quarter and third pounds show exactly. Otherwise the shown amount is a multiple of the step for `x` (¼ oz under 1 oz, ½ oz to 1 lb, 1 oz above) and within half a step of `x`. Under 1/8 oz is a pinch. Tolerance is ignored.
+- *Counts.* A multiple of ½ within ¼ of `x`, except that an amount under ¼ shows ½ (an error of under ½). Never zero for a nonzero amount. The view and tolerance are ignored.
+- The exact flag is true exactly when the terms add up to `x`.
+
+**Order and stability.**
+
+- A larger amount never shows smaller, for the same unit, view and tolerance. The one exception: US weights that are an exact third of a pound that is not also a quarter pound (⅓, ⅔, 1⅓ lb and so on). These show exactly, while a slightly larger amount rounds to the nearest half or whole ounce and can show less (5⅓ oz shows ⅓ lb, but 5.25 oz shows 5½ oz). A range whose end is such a weight can show its low end above its high end for the same reason.
+- Showing an already shown value again gives the same display for metric amounts, US weights and counts, and for a single owned US volume measure. It does not for US compounds or the 1/8 tsp fallback, because tolerance is measured from the new amount (¼ cup + 1½ tbsp is 16½ tsp, which now shows ⅓ cup).
+
 ## Data model sketch
 
 Fields only; the schema follows research section 8.
@@ -99,7 +131,7 @@ Fields only; the schema follows research section 8.
 TUnit throughout; this is the most heavily tested module and has no infrastructure dependencies.
 
 - **Golden tables:** CSV-style inputs (amount, unit, factor, system, food class) to expected strings, covering every example above, plus the research golden cases: 3 tsp to 1 tbsp, ⅓ cup ×3 to 1 cup, ⅓ shown as ⅓ never 0.33. Tables are reviewed like specifications; a change needs a reason.
-- **Property tests** (FsCheck, or CsCheck if FsCheck's TUnit integration is awkward): displayed value within tolerance of the exact value; display is idempotent; `scale(a)` then `scale(b)` equals `scale(a*b)` before display; no US volume, weight or count output contains a decimal point (only litres and kilograms may); metric round-trips stay within one step; compounds never exceed two terms.
+- **Property tests** (CsCheck 5, Apache-2.0, no dependencies; it generates, shrinks and prints a seed for every failure): one test per invariant above, through the public API only. Inputs are kitchen fractions (halves to eighths, sevenths, large numerators, tiny and huge amounts) in every unit and as counts, all kinds, both views, both tolerances plus 0 and 1/10, and factors such as ⅓, ½, ⅔, 1½, 2, 2½, 3 and 10 beside random ones. US volume monotonicity and bounds also run over a fine grid and every tolerance edge of every owned measure, because random cases rarely land on an edge. Runs are fixed by a default seed and case count so CI repeats exactly; set `KUNGFOOD_PROPERTY_CASES` to run more cases and `KUNGFOOD_PROPERTY_SEED` to replay the seed a failure printed.
 - **Cross-checks:** UnitsNet conversions as an oracle for unit factors.
 - **Data tests:** every seeded density passes the 0.1 to 2.0 g/mL plausibility check.
 

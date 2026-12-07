@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="CsCheck" />
     <PackageReference Include="TUnit" />
   </ItemGroup>
   <ItemGroup>

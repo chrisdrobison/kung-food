@@ -32,6 +32,7 @@
     <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.67.1" />
     <PackageVersion Include="WolverineFx.Postgresql" Version="6.67.1" />
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.67.1" />
+    <PackageVersion Include="CsCheck" Version="5.0.2" />
     <PackageVersion Include="TUnit" Version="1.90.6" />
   </ItemGroup>
 </Project>
