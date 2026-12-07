@@ -9,3 +9,7 @@ node_modules/
 .env.*
 .claude/settings.local.json
 TestResults/
+spikes/**/dist/
+spikes/**/dist-baseline/
+spikes/**/.verify/
+.angular/

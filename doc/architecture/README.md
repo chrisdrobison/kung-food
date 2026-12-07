@@ -7,7 +7,7 @@ Current state: planned, nothing built.
 ```mermaid
 flowchart LR
     subgraph Driving["Ways in (driving adapters)"]
-        UI["Blazor web app<br/>SSR pages + WASM islands"]
+        UI["Vue web app<br/>installable, works offline"]
         API["HTTP API"]
         MCP["MCP server<br/>Claude, ChatGPT"]
         JOBS["Background jobs"]
@@ -34,7 +34,7 @@ flowchart LR
         EXT["Google Drive, CalDAV,<br/>webhooks, barcode lookups"]
     end
 
-    UI --> MED
+    UI --> API
     API --> MED
     MCP --> MED
     JOBS --> MED
@@ -44,7 +44,7 @@ flowchart LR
     PORTS --> LLM
     PORTS --> FETCH
     PORTS --> EXT
-    KIT -. "also compiled to WebAssembly" .-> UI
+    KIT -. "TypeScript port, same golden tables" .-> UI
 ```
 
 ## Rules

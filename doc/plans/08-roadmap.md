@@ -9,9 +9,9 @@ Purpose: remove the two biggest risks before building features.
 1. Solution skeleton, CI, Postgres with migrations, architecture tests.
    Aspire AppHost first: `aspire run` starts the full system, and integration and acceptance tests start it through `Aspire.Hosting.Testing`, locally and in CI.
 2. Sign-in (passkeys, Google), households, members, eaters.
-3. **Frontend spike** with written kill criteria: grouped ingredient editor with drag and drop, cook mode offline on an iPhone, measured WebAssembly payload. Decision: Blazor, or fall back to Angular (Vue second).
+3. ~~Frontend spike~~ Done early: Vue chosen. See [09](09-frontend-spike.md). Remaining Phase 0 frontend work: Vue app skeleton under Aspire, PWA shell, generated API client, and an offline cook-mode check on a real iPhone.
 4. **Kitchen engine v0**: Quantity model, unit table, practical rounding, with golden tests.
-5. Design tokens and the first ten UI primitives in the chosen visual direction.
+5. Design tokens as a Nuxt UI theme, and our first wrapper components, in the chosen visual direction.
 6. `CLAUDE.md`, glossary, architecture diagram, first ADRs.
 
 Exit: a signed-in user sees a hard-coded recipe that scales correctly, on phone and desktop.
@@ -77,7 +77,7 @@ When the plans are approved:
 
 ## Decisions needed before Phase 0 starts
 
-1. Frontend: accept the Blazor-with-spike approach, or go straight to a TypeScript front end.
+1. ~~Frontend~~ Decided: Vue with Nuxt UI. See [ADR 0003](../decisions/0003-vue-frontend.md).
 2. ~~Visual direction~~ Decided: Mise layout, Market colours, Night Kitchen for cook mode and dark theme. See [07](07-ux-design.md).
 3. Hosting model: one hosted multi-household instance (assumed), or self-host only.
 4. Hosting target, which decides the available Postgres extensions.

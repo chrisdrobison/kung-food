@@ -39,10 +39,10 @@ Production deployment is a separate decision. Aspire can generate deployment art
 
 You asked for my view on hexagonal versus vertical slice. They answer different questions, and we should use both.
 
-1. **Hexagonal decides where dependencies point.** The core knows nothing about HTTP, Postgres, LLM vendors or Google. It talks to them through ports. This matters here more than usual because we have unusually many adapters on both sides: three ways in (web UI, HTTP API, MCP tools) and many ways out (Postgres, blob store, model providers, page fetchers, Drive, CalDAV).
+1. **Hexagonal decides where dependencies point.** The core knows nothing about HTTP, Postgres, LLM vendors or Google. It talks to them through ports. This matters here more than usual because we have unusually many adapters on both sides: three ways in (HTTP API for the web app, MCP tools, background jobs) and many ways out (Postgres, blob store, model providers, page fetchers, Drive, CalDAV).
 2. **Vertical slices decide how the core is organised.** Instead of `Services/`, `Repositories/`, `Dtos/` folders, each use case is one folder holding its command or query, handler, validator and tests. A change to "import recipe from URL" touches one folder.
 
-The mediator sits exactly where you put it: between transport and use case. The web endpoint, the MCP tool and the Blazor page all send the same `ImportRecipeFromUrl` command. That is the payoff. Handlers receive ports through ordinary dependency injection, as you described.
+The mediator sits exactly where you put it: between transport and use case. The web endpoint, the MCP tool and a background job all send the same `ImportRecipeFromUrl` command. That is the payoff. Handlers receive ports through ordinary dependency injection, as you described.
 
 Wolverine is the bus. Three constraints keep it from leaking:
 
@@ -64,7 +64,7 @@ Rules, enforced by architecture tests:
 ```
 src/
   KungFood.Domain/            Recipe, Quantity, Food, Plan aggregates. Pure C#.
-  KungFood.Kitchen/           Measurement engine: units, scaling, rounding. Pure C#, also runs in WebAssembly.
+  KungFood.Kitchen/           Measurement engine: units, scaling, rounding. Pure C#. Authority for the TypeScript port.
   KungFood.Application/
     Recipes/ImportFromUrl/    Command, handler, validator
     Recipes/ScaleRecipe/
@@ -73,9 +73,10 @@ src/
     ...
     Ports/                    IRecipeStore, IBlobStore, IModelGateway, IPageFetcher, ...
   KungFood.Infrastructure/    Postgres, S3, model providers, fetchers, Drive, CalDAV
-  KungFood.Contracts/         Request and response DTOs shared by API and WebAssembly client
-  KungFood.Web/               Host: API endpoints, Blazor SSR pages, MCP endpoint, OAuth server
-  KungFood.Web.Client/        WebAssembly islands
+  KungFood.Contracts/         Request and response DTOs; source of the OpenAPI document
+  KungFood.Web/               Host: HTTP API, MCP endpoint, OAuth server, public share pages
+  web/                        Vue app (Vite, Nuxt UI, PWA) with the TypeScript Kitchen port
+  fixtures/kitchen/           Golden tables shared by the C# and TypeScript engines
   KungFood.AppHost/           Aspire: the whole system, for local runs and tests
   KungFood.ServiceDefaults/   Telemetry, health checks, service discovery
 tests/
@@ -90,38 +91,52 @@ A modular monolith, one deployable. Modules (Recipes, Import, Kitchen, Planning,
 
 ## Frontend
 
-### Recommendation: Blazor, behind a spike with a kill switch
+Decided 2026-12-06: Vue. See [ADR 0003](../decisions/0003-vue-frontend.md) and the [spike results](../research/09-frontend-spike-results.md).
 
-I recommend a Blazor Web App: static server rendering for read pages, WebAssembly islands for the editor, cook mode and shopping list. I am pushing back on one part of the idea, so here is the honest trade.
+| Concern | Choice |
+|---|---|
+| Framework | Vue 3.5 (stable, not Vapor), TypeScript strict, plain Vite single-page app. Not Nuxt: we have our own API and do not need its server. |
+| UI library | Nuxt UI 4 (MIT, Tailwind CSS v4), themed with the tokens in [07](07-ux-design.md) |
+| Routing and state | vue-router, Pinia |
+| Offline | vite-plugin-pwa (Workbox) |
+| Drag and drop | vue-draggable-plus (SortableJS), with our own keyboard moves |
+| API client | Generated from the API's OpenAPI document. No hand-written request types. |
+| Tests | Vitest for stores and the TypeScript Kitchen port, component tests through Playwright |
 
-For Blazor:
+### What this changes on the backend
 
-1. **The measurement engine runs in the browser unchanged.** `KungFood.Kitchen` compiles to WebAssembly, so scaling and unit switching are instant and work offline in cook mode, with one implementation and one test suite. In a TypeScript front end we would either round-trip to the server for every scale change or write and test the engine twice.
-2. One language, shared contracts, shared validation.
-3. Server-rendered read pages are fast and need no client framework.
+1. `KungFood.Web` becomes an API host: HTTP API, MCP endpoint, OAuth server. It serves the built Vue app as static files in production.
+2. `KungFood.Contracts` stays as the request and response types the OpenAPI document is generated from.
+3. Public share pages (a shared recipe or cookbook) are rendered by the API host as plain HTML with link-preview metadata, so they work without JavaScript and unfurl in messages. Everything behind sign-in is the Vue app.
+4. Under Aspire, the AppHost starts the Vite dev server alongside the API, so `aspire run` still starts everything.
 
-Against Blazor:
+### The Kitchen engine in the browser
 
-1. Offline, service worker, camera, share target and drag-and-drop all need hand-written JavaScript anyway.
-2. WebAssembly download size on first load of an island.
-3. The headless component ecosystem is young.
+Cook mode must scale and convert offline, so the engine has to run in the browser. Choosing Vue gives up running the C# engine there unchanged.
 
-The three hardest screens decide it. Phase 0 includes a one to two week spike that builds them for real: the drag-and-drop grouped ingredient editor, cook mode offline on an iPhone, and a measured WebAssembly payload. Kill criteria are written before the spike starts. If it fails, the fallback is Angular, with Vue as the second choice, on the same HTTP API. Nothing in the backend changes because the API and contracts are already the boundary.
+Decision: the C# `KungFood.Kitchen` is the authority, and a TypeScript port lives in the web app. Both are held to the same golden tables and the same generated property-test cases, kept as shared fixture files that both test suites read. A change to rounding behaviour is a change to the fixtures first.
 
-Why Angular first: its first-party CDK gives unstyled drag-and-drop, overlays and focus management, which suits "our own look, no widget library"; its service worker package covers the offline PWA; and its dependency injection and strict TypeScript are familiar ground for a .NET codebase. Vue is lighter and simpler, but more of that kit comes from third parties.
+The spike is evidence this works: three independent implementations (C#, and TypeScript twice) matched all 66 golden rows.
 
-In either fallback the Kitchen engine does not have to be rewritten in TypeScript. It can be compiled to WebAssembly on its own and called from JavaScript through `JSExport`, or scaling can be done by the API. Which one is a decision for that moment.
+Rejected: compiling the C# engine to WebAssembly for the browser. It would bring back most of the 1.9 MB download that was Blazor's one failure.
 
-### UI layer
+### Known gaps to build ourselves
 
-No widget library. Tailwind CSS v4 with our own component set, using BlazorBlueprint.Primitives (headless, Apache-2.0) for the behaviour that is hard to get right: dialogs, popovers, comboboxes, focus management. MudBlazor, Radzen and Blazorise all impose a look that fights the design directions in [07](07-ux-design.md).
+From the [Vue library research](../research/08-ui-libraries-vue.md) and the spike:
+
+1. Keyboard and screen-reader reordering for nested lists. No library in any of the three ecosystems provides it.
+2. The week planner grid.
+3. Camera capture and image crop.
+4. The offline write queue and sync.
+5. Icons must be bundled. Nuxt UI fetches icons from an outside service at runtime by default, which breaks offline; the icon set is registered locally and the remote provider is disabled.
+6. Nuxt UI inputs do not forward test hooks to the inner input. Wrap them once in our own field components.
 
 ### Frontend architecture
 
-1. **Three tiers.** `Ui/` (design-system primitives: Button, Field, Sheet, no domain knowledge), `Features/<Feature>/` (RecipeEditor, CookMode, WeekPlan), `Pages/` (routing and layout only).
+1. **Three tiers.** `ui/` (our wrappers over Nuxt UI plus our own primitives, no domain knowledge), `features/<feature>/` (recipe-editor, cook-mode, week-plan), `pages/` (routing and layout only).
 2. **Feature folders mirror backend slices** so one feature reads top to bottom across the stack.
-3. **Server-rendered pages send queries through the bus directly.** Interactive islands call the HTTP API through typed clients built on `KungFood.Contracts`.
-4. **State lives in a per-feature store**, not in components. Components render state and raise intents.
+3. **Feature code never imports Nuxt UI directly**, only our `ui/` wrappers, so the library can be upgraded or replaced in one place.
+4. **State lives in a per-feature Pinia store**, not in components. Components render state and raise intents.
 5. **Layout is container-driven.** Components respond to the space they are given, so the same ingredient panel works in a phone tab and a desktop column.
 6. **Design tokens** (colour, type, spacing, radius) are CSS variables, so theme and dark mode are data.
 
@@ -150,7 +165,6 @@ The goal is that an agent can find what it needs without loading everything.
 
 0. Wolverine on .NET 11 is unconfirmed: its NuGet page listed net9 and net10 only on 2026-12-06, with 7.0 at release candidate. Phase 0 checks it with EF Core 11 transactional middleware under the AppHost, driven from a TUnit test. If it fails, use the runner-up.
 0. `Aspire.Hosting.Testing` with TUnit, and AppHost start-up time per test session, need a check in Phase 0. Aspire ships breaking majors often; pin the version and upgrade deliberately.
-1. bUnit's depth of TUnit support was not verified. If weak, component tests run through Playwright instead.
 2. Meziantou.Framework.Imaging is young (first seen at 1.2.x, late 2026). Phase 0 checks it on real iPhone HEIC photos, AVIF encode time and resource limits on hostile input. NetVips is the fallback.
 3. OpenIddict has no built-in Client ID Metadata Document support; we would write it. This is security-critical code against a moving spec. See [05](05-ai-mcp-and-planning.md).
 4. Hosting target (Azure, Fly, a home server) is undecided and affects which Postgres extensions are available.

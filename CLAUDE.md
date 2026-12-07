@@ -27,7 +27,9 @@ Read only what the task needs.
 5. Every query and command is scoped to a household.
 6. Update `doc/architecture/` and the relevant plan in the same change that makes them stale.
 7. Aspire runs everything. Start the system with the AppHost, never by hand. Any new dependency is declared in the AppHost. Tests that need infrastructure start it through `Aspire.Hosting.Testing`.
-8. Plans go in `doc/plans/`. Decisions go in `doc/decisions/`, one per file.
+8. The C# Kitchen engine is the authority for quantity maths. The TypeScript port in the web app must pass the same shared golden fixtures; change the fixtures first.
+9. Feature code in the web app imports our `ui/` wrappers, never Nuxt UI directly.
+10. Plans go in `doc/plans/`. Decisions go in `doc/decisions/`, one per file.
 
 ## Working with models
 
@@ -35,4 +37,4 @@ Use cheaper models as sub-agents for research, bulk reading, drafting from a cle
 
 ## Stack
 
-.NET 11, C# 15, Aspire, EF Core 11 + Npgsql, Wolverine, TUnit, Playwright, Reqnroll, Tailwind CSS v4. Frontend framework is pending the Phase 0 spike (`doc/plans/01-architecture.md`).
+.NET 11, C# 15, Aspire, EF Core 11 + Npgsql, Wolverine, TUnit, Playwright, Reqnroll. Frontend: Vue 3 + TypeScript + Vite, Nuxt UI 4 (Tailwind CSS v4), Pinia, vite-plugin-pwa, Vitest.
