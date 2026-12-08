@@ -28,6 +28,12 @@ Issue 132, step 3 of the import pipeline ([plan 03](../plans/03-import.md)): tur
 2. **Pages with no usable data** go to the model fallback on readable text, only for the gaps (issue 139). The score says when.
 3. **RDFa and OpenGraph** are not read. Nor is the `<title>` or the page text.
 
+## Checked against real pages
+
+On 2026-12-08 one recipe page from each of 30 well-known sites was asked for with a plain bot user agent, honouring `robots.txt`. Eight refused the request (403), one disallowed it, six had no recipe on the pages tried, and 15 gave a page. The reader's title, ingredient lines and step count matched an independent reading of the JSON-LD on all 14 pages that had it. Two gaps showed and were closed: `HowToTip` items beside the steps were read as steps (they are now `Notes`), and the Jetpack recipe block marks its directions with the `e-instructions` class and no `itemprop` (the microdata reader now falls back to that class). The pages themselves are not kept; `src/fixtures/recipe-pages/site-*.html` keep their structure with every value replaced.
+
+Sites that refuse a server fetch are the case for the client-side capture in [plan 03](../plans/03-import.md), not for evasion.
+
 ## Costs accepted
 
 1. A site that publishes two Recipes (a roundup) gets the first only.

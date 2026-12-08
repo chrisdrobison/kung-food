@@ -12,6 +12,9 @@ public sealed record ExtractedRecipe
 
     public IReadOnlyList<ExtractedStepSection> StepSections { get; init; } = [];
 
+    /// <summary>Tips the page gives beside its steps.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+
     public string? Yield { get; init; }
 
     public TimeSpan? PrepTime { get; init; }

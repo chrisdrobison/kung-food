@@ -27,6 +27,7 @@ internal sealed class JsonLdRecipeMapper(
             Title = title,
             Ingredients = ingredients,
             StepSections = sections,
+            Notes = steps.Notes,
             Yield = Yield(Get(node, "recipeYield")),
             PrepTime = IsoDuration.Parse(Text(Get(node, "prepTime"))),
             CookTime = IsoDuration.Parse(Text(Get(node, "cookTime"))),
@@ -121,7 +122,12 @@ internal sealed class JsonLdRecipeMapper(
 
     private void AddInstructionNode(JsonElement node, StepSectionsBuilder steps, int depth)
     {
-        if (JsonLdNodes.IsOfType(node, "HowToSection"))
+        if (JsonLdNodes.IsOfType(node, "HowToTip"))
+        {
+            if ((Text(Get(node, "text")) ?? Text(Get(node, "name"))) is { } tip)
+                steps.Notes.Add(tip);
+        }
+        else if (JsonLdNodes.IsOfType(node, "HowToSection"))
         {
             steps.BeginSection(Text(Get(node, "name")));
             AddInstructions(Get(node, "itemListElement"), steps, depth + 1);

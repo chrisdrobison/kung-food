@@ -21,6 +21,8 @@ internal static class MicrodataRecipeReader
         foreach (var element in Elements(props, "recipeInstructions"))
             AddInstruction(element, steps, 0);
         var sections = steps.Build();
+        if (sections.Count == 0)
+            sections = MicroformatInstructions(scope);
         if (title is null && ingredients.Count == 0 && sections.Count == 0)
             return null;
 
@@ -53,6 +55,13 @@ internal static class MicrodataRecipeReader
             Method = ExtractedMethod.Microdata,
         };
     }
+
+    // Jetpack's recipe block marks its directions with the h-recipe class only, not with an itemprop.
+    private static IReadOnlyList<ExtractedStepSection> MicroformatInstructions(IElement scope) =>
+        scope.QuerySelector(".e-instructions, .instructions") is { } directions
+        && TextCleaner.Lines(directions.InnerHtml) is { Count: > 0 } steps
+            ? [new ExtractedStepSection(null, steps)]
+            : [];
 
     private static bool IsType(IElement element, string type) =>
         (element.GetAttribute("itemtype") ?? "")
