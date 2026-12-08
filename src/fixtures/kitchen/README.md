@@ -4,6 +4,16 @@ Shared tables that the C# Kitchen engine and the TypeScript port must both pass.
 
 The files cover display rounding: US customary volume (`us-volume-*.json`, issue 53), then metric volume, metric mass, US weight, converting between views and counts (issue 54). Each file holds `{ "rows": [ ... ] }`. A test runner reads every `*.json` file in this folder and runs every row.
 
+## Parser rows
+
+`parse/ingredient-lines.json` holds the ingredient line parser rows. They live in a subfolder because the display runners read every `*.json` file directly in this folder. Each row has an `id`, an optional `note`, an `input` (the raw line) and an `expect`:
+
+```json
+{"id": "mixed-issue-ac1", "input": "1 1/2 cups flour, sifted", "expect": {"parsed": true, "quantity": {"kind": "exact", "amount": {"n": "3", "d": "2"}, "unit": "cup"}, "food": "flour", "note": "sifted"}}
+```
+
+`quantity` is left out when the line has none; a `range` adds `to`; `unit` is left out for a count; `note` is left out when there is none. `{"parsed": false}` means no structured parts. The parsed result's original text must equal `input`. Behaviour is described in [the plan](../../../doc/plans/04-measurement-and-scaling.md).
+
 ## Row
 
 ```json

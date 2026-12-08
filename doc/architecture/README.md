@@ -20,7 +20,7 @@ flowchart LR
         APP["Application<br/>commands, queries, refusals"]
         INT["Interactors<br/>one handler class per slice:<br/>Recipes, Import, Planning,<br/>Pantry, Shopping, Households, Eaters,<br/>Invitations"]
         DOM["Domain<br/>Recipe, Food, Plan, Proposal"]
-        KIT["Kitchen engine<br/>quantities, scaling, rounding"]
+        KIT["Kitchen engine<br/>quantities, scaling, rounding, line parsing"]
         PORTS["Repositories<br/>the ports, interfaces only"]
         INT --> APP
         INT --> DOM
@@ -51,7 +51,7 @@ flowchart LR
     KIT -. "TypeScript port, same golden tables" .-> UI
 ```
 
-The TypeScript port is `src/web/src/kitchen/`. Both test suites read the one set of fixtures in `src/fixtures/kitchen/`, and CI runs both.
+The TypeScript port is `src/web/src/kitchen/`. Both test suites read the one set of fixtures in `src/fixtures/kitchen/`, and CI runs both. The engine also parses an ingredient line (`IngredientLineParser`) into a quantity, unit, food and note without AI or network; its rows are in `src/fixtures/kitchen/parse/`.
 
 The web app is a PWA ([ADR 0011](../decisions/0011-pwa-shell.md)): a Workbox service worker precaches the built shell, fonts and icons so it opens offline after one visit, never caches `/api/`, and waits for the person to accept an update. The API host serves `sw.js` and the manifest as static files beside `index.html`.
 

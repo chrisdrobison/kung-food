@@ -26,6 +26,20 @@ Ranges show each end on its own ("1 to 2 cups", the unit named once when both en
 
 Settled in issue 53: the tolerances above stay 5% and 3%, and the "never round up by more than 10%" cap is dropped because it can never bind under 3%. A quarter teaspoon scaled by 0.4 (0.1 tsp) shows "a pinch", not ⅛ tsp: ⅛ tsp would be 25% off, and a pinch is how a cook reads that amount. Both are recorded as fixture rows; the tolerance and sublinear curve still need user testing.
 
+## How the ingredient line parser works
+
+`IngredientLineParser.Parse` (C#) and `parseIngredientLine` (TypeScript) read one free-text line into an exact quantity (or range), a unit, the food text and a note. The original text is always kept and never changed. There is no AI and no network. Golden rows are in `src/fixtures/kitchen/parse/`.
+
+- **Amounts** are read exactly: whole numbers, mixed numbers (`1 1/2`), fractions, unicode fractions (`½`, `1½`, `1 ½`), and decimals with a point (`0.5`, `.5`). A decimal comma (`1,5`) is not read, because a comma starts the note; such a line is unparseable. A zero denominator is unparseable.
+- **Ranges** use `-`, `–`, `—` or `to` (any case), with or without spaces. A range whose high end is below its low end is unparseable, never reordered. A whole number, a hyphen with no spaces and a proper fraction (or a fraction glyph) is a mixed number, not a range: `1-1/2 cups` is exactly 3/2 and `2-3/4 tsp` is 11/4. `1-2`, `1 - 1/2`, `1/2-3/4` and `1-3/2` stay ranges.
+- **Sizes.** A number joined to a word by a hyphen is a size, not a quantity: `2-inch piece ginger` has no quantity and the food is the text as written. A food never starts with a dash; such a line is unparseable.
+- **Units** come from the engine's own unit table, by name, plural, abbreviation and case (`T` is a tablespoon, `t` a teaspoon). A unit must be a whole word and may be attached to the number (`250ml`). A word that is not a known unit, such as `cloves` or `sticks`, stays in the food. The unit systems have no `cup-us-legal` or `cup-metric` spelling, so those are never produced.
+- **Food and note.** The food is the text up to the first comma or parenthesis; the rest is the note, with a wholly parenthesised note unwrapped. `to taste` at the end of the food moves to the note. A leading `of` after the unit is dropped. The food keeps its case.
+- **Package sizes.** `1 (14 oz) can tomatoes` is a quantity of 1 with no unit, the food `tomatoes`, and the note `14 oz can`. A size in parentheses after any quantity or unit goes to the note, and a following package word (can, jar, package, bottle, box, bag, carton, tin) joins it. Linking the size to a package is the food master's job.
+- **No quantity.** `salt to taste` has no quantity: food `salt`, note `to taste`. Approximate prefixes such as `about` are not read.
+- **Unreadable.** Empty text, text with no food (`2 cups`, `½`, `???`) and the cases above return the original text and nothing else. The parser never throws.
+- Units for unitless foods are not inferred, and nothing is linked to a food master here.
+
 Metric rounds to 1 mL steps up to 30 mL, then 5 mL to 100 mL, 10 mL to 250 mL, 25 mL above, litres past 1000 mL. Grams: 1 g to 10 g, 5 g to 100 g, 10 g to 500 g, 25 g above, kg past 1000 g.
 
 Settled in issue 54. A view is a unit system (US or metric) in which a quantity is shown: it converts within its dimension, then rounds for that system. Stored quantities never change, and volume is never turned into weight here. One entry point, `QuantityDisplay.Display(quantity, view, tolerance)`, picks the rule by dimension and system. The TypeScript port (issue 56) has the same entry point, `displayQuantity(quantity, view, tolerance)`, and passes the same fixture rows.
