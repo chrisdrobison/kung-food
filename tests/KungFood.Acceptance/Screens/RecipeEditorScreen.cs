@@ -91,4 +91,95 @@ public sealed class RecipeEditorScreen(Device device)
         await Expect(Title).ToBeFocusedAsync();
         await Expect(device.Page).ToHaveURLAsync(new Regex("/recipes/new$"));
     }
+
+    private ILocator MoveHandle(int group, int line) =>
+        IngredientGroup(group)
+            .GetByRole(
+                AriaRole.Button,
+                new() { Name = $"Move Ingredient {line} of ingredient group {group}." }
+            );
+
+    public Task FocusMoveHandleAsync(int group, int line) => MoveHandle(group, line).FocusAsync();
+
+    public Task PressAltDownAsync() => device.Page.Keyboard.PressAsync("Alt+ArrowDown");
+
+    public Task ShouldReadAsync(int group, int line, string text) =>
+        Expect(Textbox(IngredientGroup(group), $"Ingredient {line}")).ToHaveValueAsync(text);
+
+    public Task ShouldHaveFocusOnMoveHandleAsync(int group, int line) =>
+        Expect(MoveHandle(group, line)).ToBeFocusedAsync();
+
+    public Task ShouldAnnounceAsync(string announcement) =>
+        Expect(device.Page.GetByRole(AriaRole.Status)).ToHaveTextAsync(announcement);
+
+    public Task RemoveIngredientGroupAsync(int group) =>
+        IngredientGroup(group)
+            .GetByRole(AriaRole.Button, new() { Name = $"Remove ingredient group {group}." })
+            .ClickAsync();
+
+    public async Task ShouldShowIngredientInGroupAsync(string ingredient, string group)
+    {
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Pancakes", Level = 1 }))
+            .ToBeVisibleAsync();
+        await Expect(
+                Main.GetByRole(AriaRole.Group, new() { Name = group, Exact = true })
+                    .GetByRole(AriaRole.Listitem)
+                    .Filter(new() { HasText = ingredient })
+            )
+            .ToBeVisibleAsync();
+    }
+
+    public async Task DragLineByTouchAsync(int fromGroup, int line, int toGroup)
+    {
+        var handle = MoveHandle(fromGroup, line);
+        await handle.ScrollIntoViewIfNeededAsync();
+        var target = Textbox(IngredientGroup(toGroup), "Ingredient 1");
+        var far = (await CenterOf(target)).Y - 500;
+        if (far > 0)
+        {
+            await device.Page.Mouse.WheelAsync(0, (float)far);
+            await device.Page.WaitForTimeoutAsync(300);
+        }
+        var from = await CenterOf(handle);
+        var to = await CenterOf(target);
+        var cdp = await device.Page.Context.NewCDPSessionAsync(device.Page);
+        await cdp.SendAsync("Input.dispatchTouchEvent", Touch("touchStart", from));
+        const int steps = 12;
+        for (var i = 1; i <= steps; i++)
+        {
+            await cdp.SendAsync(
+                "Input.dispatchTouchEvent",
+                Touch(
+                    "touchMove",
+                    (from.X + (to.X - from.X) * i / steps, from.Y + (to.Y - from.Y) * i / steps)
+                )
+            );
+            await device.Page.WaitForTimeoutAsync(30);
+        }
+        await cdp.SendAsync(
+            "Input.dispatchTouchEvent",
+            new Dictionary<string, object>
+            {
+                ["type"] = "touchEnd",
+                ["touchPoints"] = Array.Empty<object>(),
+            }
+        );
+    }
+
+    private static Dictionary<string, object> Touch(string type, (double X, double Y) at) =>
+        new()
+        {
+            ["type"] = type,
+            ["touchPoints"] = new[]
+            {
+                new Dictionary<string, object> { ["x"] = at.X, ["y"] = at.Y },
+            },
+        };
+
+    private static async Task<(double X, double Y)> CenterOf(ILocator locator)
+    {
+        var box = await locator.BoundingBoxAsync()
+            ?? throw new InvalidOperationException("The element is not on screen.");
+        return (box.X + box.Width / 2, box.Y + box.Height / 2);
+    }
 }
