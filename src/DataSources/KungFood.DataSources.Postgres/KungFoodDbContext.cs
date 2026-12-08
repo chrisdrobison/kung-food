@@ -1,6 +1,7 @@
 using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Households;
+using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
 using KungFood.DataSources.Postgres.Recipes;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<Eater> Eaters => Set<Eater>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
+
+    public DbSet<Import> Imports => Set<Import>();
 
     public DbSet<Recipe> Recipes => Set<Recipe>();
 
@@ -226,6 +229,23 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             invitation.HasKey(i => new { i.HouseholdId, i.Id });
             invitation.HasIndex(i => i.TokenHash).IsUnique();
             invitation
+                .HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(i => i.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Import>(import =>
+        {
+            import.ToTable("Imports");
+            import.HasKey(i => new { i.HouseholdId, i.Id });
+            import.Property(i => i.SourceUrl).HasMaxLength(Domain.Imports.ImportRules.UrlMaxLength);
+            import.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
+            import.Property(i => i.Failure).HasConversion<string>().HasMaxLength(30);
+            import.Property(i => i.SnapshotFinalUrl).HasMaxLength(2048);
+            import.Property(i => i.SnapshotSha256).HasMaxLength(64);
+            import.Property(i => i.SnapshotContentType).HasMaxLength(100);
+            import
                 .HasOne<Household>()
                 .WithMany()
                 .HasForeignKey(i => i.HouseholdId)

@@ -1,6 +1,7 @@
 using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Households;
+using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
 using KungFood.DataSources.Postgres.Recipes;
 using KungFood.Repositories;
@@ -29,5 +30,6 @@ public static class PostgresServices
         builder.Services.AddScoped<IEaterRepository, EaterRepository>();
         builder.Services.AddScoped<IInvitationRepository, InvitationRepository>();
         builder.Services.AddScoped<IRecipeRepository, RecipeRepository>();
+        builder.Services.AddScoped<IImportRepository, ImportRepository>();
     }
 }

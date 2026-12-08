@@ -1,0 +1,32 @@
+using KungFood.Domain.Imports;
+
+namespace KungFood.DataSources.Postgres.Imports;
+
+public sealed class Import
+{
+    public Guid HouseholdId { get; set; }
+
+    public Guid Id { get; set; }
+
+    public string SourceUrl { get; set; } = "";
+
+    public ImportStatus Status { get; set; }
+
+    public Guid StartedBy { get; set; }
+
+    public DateTimeOffset StartedAt { get; set; }
+
+    public ImportFailure? Failure { get; set; }
+
+    public Guid? SnapshotBlobId { get; set; }
+
+    public string? SnapshotFinalUrl { get; set; }
+
+    public DateTimeOffset? SnapshotFetchedAt { get; set; }
+
+    public string? SnapshotSha256 { get; set; }
+
+    public string? SnapshotContentType { get; set; }
+
+    public long? SnapshotSize { get; set; }
+}

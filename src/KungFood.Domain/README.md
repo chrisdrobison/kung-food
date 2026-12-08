@@ -1,6 +1,6 @@
 # KungFood.Domain
 
-The domain types and the rules that belong to them: `Account`, `ExternalLogin`, `Household`, `Member`, `Eater`, `Invitation`, `Recipe` with its groups, lines and steps, `RecipeDiff` and the `RecipeChange` types it returns (what changed between two versions of a recipe, in recipe terms), `Blob`, the facts and refusals of an image (`ImageFacts`, `ImageRefusal`, `ImageOutcome<T>`), and who is asking (`Caller`). Terms follow [the glossary](../../doc/GLOSSARY.md).
+The domain types and the rules that belong to them: `Account`, `ExternalLogin`, `Household`, `Member`, `Eater`, `Invitation`, `Import` with its `PageSnapshot`, `ImportFailure` and the `PageFetchOutcome` a page fetcher returns, `Recipe` with its groups, lines and steps, `RecipeDiff` and the `RecipeChange` types it returns (what changed between two versions of a recipe, in recipe terms), `Blob`, the facts and refusals of an image (`ImageFacts`, `ImageRefusal`, `ImageOutcome<T>`), and who is asking (`Caller`). Terms follow [the glossary](../../doc/GLOSSARY.md).
 
 ## References
 

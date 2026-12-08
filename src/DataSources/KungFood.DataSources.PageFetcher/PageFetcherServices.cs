@@ -1,0 +1,19 @@
+using KungFood.Repositories;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace KungFood.DataSources.PageFetcher;
+
+/// <summary>Registers the guarded page fetcher, with its limits bound from the <c>PageFetcher</c> section.</summary>
+public static class PageFetcherServices
+{
+    public static void AddKungFoodPageFetcher(this IHostApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton(
+            builder.Configuration.GetSection(PageFetcherOptions.Section).Get<PageFetcherOptions>()
+                ?? new PageFetcherOptions()
+        );
+        builder.Services.AddSingleton<IPageFetcher, GuardedPageFetcher>();
+    }
+}

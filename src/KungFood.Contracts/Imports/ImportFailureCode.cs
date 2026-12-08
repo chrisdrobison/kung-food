@@ -1,0 +1,29 @@
+using System.Text.Json.Serialization;
+
+namespace KungFood.Contracts;
+
+/// <summary>Why a page was not fetched. Clients branch on this, never on the message.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ImportFailureCode
+{
+    /// <summary>The address, or one it redirects to, is private, loopback, link-local or otherwise not public, or not on the default port.</summary>
+    BlockedAddress,
+
+    /// <summary>The site's robots.txt disallows the page for this fetcher.</summary>
+    NotAllowedByRobots,
+
+    /// <summary>The page is larger than the size limit.</summary>
+    TooLarge,
+
+    /// <summary>The response is not a web page.</summary>
+    NotAWebPage,
+
+    /// <summary>The fetch did not finish in time.</summary>
+    TimedOut,
+
+    /// <summary>The site could not be reached, or redirected too many times.</summary>
+    Unreachable,
+
+    /// <summary>The site answered with a status other than success.</summary>
+    BadStatus,
+}

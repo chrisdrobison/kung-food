@@ -2,7 +2,7 @@
 
 Household recipe management, meal planning, pantry and shopping. .NET 11, PostgreSQL, ports and adapters with vertical slices, MCP server for users' own Claude and ChatGPT.
 
-Status: Phase 0, technical checks passed. Built: sign-in with passkeys and Google, households, eaters, invitations, the blob store, the image processor (not called yet) and a web app shell with a recipe list and recipe view (scale, US and metric) that read the household's recipes from the API and open offline once seen. The recipe aggregate can be created, read, updated and listed through the API, and the web app has a structured recipe editor (groups, typed lines with chips, steps, reordering by mouse, touch and keyboard, pasting a block of ingredients with undo; steps can link ingredient lines with `@`), and every save is kept as a version with a readable history and a restore (online only). What Phase 0 still lacks is listed in `doc/plans/08-roadmap.md`.
+Status: Phase 0, technical checks passed. Built: sign-in with passkeys and Google, households, eaters, invitations, the blob store, the image processor (not called yet) and a web app shell with a recipe list and recipe view (scale, US and metric) that read the household's recipes from the API and open offline once seen. The recipe aggregate can be created, read, updated and listed through the API, and the web app has a structured recipe editor (groups, typed lines with chips, steps, reordering by mouse, touch and keyboard, pasting a block of ingredients with undo; steps can link ingredient lines with `@`), and every save is kept as a version with a readable history and a restore (online only). An import can be started from a web address and keeps a snapshot of the page (no extraction or screen yet). What Phase 0 still lacks is listed in `doc/plans/08-roadmap.md`.
 
 ## Where to look
 
@@ -49,6 +49,7 @@ dotnet test --project tests/KungFood.Architecture.Tests # layout rules
 dotnet test --project tests/KungFood.Kitchen.Tests      # quantity maths, golden tables
 dotnet test --project tests/KungFood.Specs              # use cases, in-memory fakes
 dotnet test --project tests/KungFood.Imaging.Tests      # image processor on real photos, no Docker
+dotnet test --project tests/KungFood.PageFetcher.Tests  # page fetcher guards against a local server, no Docker
 dotnet test --project tests/KungFood.Web.Tests          # API host in process
 dotnet test --project tests/KungFood.Integration.Tests  # real Postgres and blob store, Docker
 tests/KungFood.Acceptance/install-browser.sh            # once: Chromium for the acceptance tier

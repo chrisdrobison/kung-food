@@ -89,6 +89,18 @@ internal static class Problems
         StatusCodes.Status409Conflict
     );
 
+    internal static readonly Problem ImportUrlInvalid = new(
+        "urn:kungfood:problem:import-url-invalid",
+        "That is not an address that can be imported",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem NoSuchImport = new(
+        "urn:kungfood:problem:no-such-import",
+        "No such import",
+        StatusCodes.Status404NotFound
+    );
+
     internal static readonly Problem OwnerOnly = new(
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",

@@ -19,6 +19,8 @@ A test fails when `src/KungFood.Web` names a type that is not listed here, and w
 | `urn:kungfood:problem:recipe-changed` | 409 | An update to a recipe, or a restore of one of its versions, sent a `version` that is no longer the recipe's: someone else saved first. Nothing changed; read the recipe again and redo the edit. |
 | `urn:kungfood:problem:no-such-recipe` | 404 | The household has no recipe with that id. Another household's recipe is the same response. |
 | `urn:kungfood:problem:no-such-recipe-version` | 404 | The recipe has no saved version with that number, for a comparison or a restore. A recipe saved before history was kept has none. |
+| `urn:kungfood:problem:import-url-invalid` | 400 | The address to import is missing, over 2048 characters, not absolute, not `http` or `https`, or carries a user name or password. Nothing is recorded. An address that is well formed but points somewhere the fetcher may not go is not refused here: the import is recorded and fails with the code `blockedAddress`. |
+| `urn:kungfood:problem:no-such-import` | 404 | The household has no import with that id. Another household's import is the same response. |
 | `urn:kungfood:problem:owner-only` | 403 | A member who is not an owner of the household tried to create, list or revoke its invitations. |
 | `urn:kungfood:problem:no-such-invitation` | 404 | The household has no open invitation with that id: it does not exist, was used, revoked or expired, or belongs to another household. |
 | `urn:kungfood:problem:invitation-not-usable` | 404 | The token of an invitation to accept is unknown, expired, already used or revoked, or is not shaped like a token. All of these give this one response. |

@@ -11,13 +11,15 @@ public sealed class SpecSystem : IAsyncDisposable
 
     private SpecSystem(IHost host) => _host = host;
 
-    public static async Task<SpecSystem> StartAsync(Action<IServiceCollection> registerFakes)
+    // A spec that needs a handler to send another message asks for local queues; the mediator mode refuses to send.
+    public static async Task<SpecSystem> StartAsync(
+        Action<IServiceCollection> registerFakes,
+        DurabilityMode mode = DurabilityMode.MediatorOnly
+    )
     {
         var builder = Host.CreateApplicationBuilder();
         registerFakes(builder.Services);
-        builder.AddKungFoodInteractors(options =>
-            options.Durability.Mode = DurabilityMode.MediatorOnly
-        );
+        builder.AddKungFoodInteractors(options => options.Durability.Mode = mode);
 
         var host = builder.Build();
         await host.StartAsync();

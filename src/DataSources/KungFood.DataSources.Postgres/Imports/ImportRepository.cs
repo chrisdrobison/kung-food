@@ -1,0 +1,93 @@
+using KungFood.Domain.Imports;
+using KungFood.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace KungFood.DataSources.Postgres.Imports;
+
+internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
+{
+    public Task AddAsync(
+        Guid householdId,
+        Domain.Imports.Import import,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            async () =>
+            {
+                db.Imports.Add(import.ToRow(householdId));
+                return await db.SaveChangesAsync(cancellationToken);
+            },
+            cancellationToken
+        );
+
+    public async Task<Domain.Imports.Import?> FindAsync(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken = default
+    ) =>
+        (
+            await db.InHouseholdAsync(
+                householdId,
+                () =>
+                    db
+                        .Imports.AsNoTracking()
+                        .Where(i => i.HouseholdId == householdId && i.Id == importId)
+                        .FirstOrDefaultAsync(cancellationToken),
+                cancellationToken
+            )
+        )?.ToDomain();
+
+    public async Task<bool> MarkFetchedAsync(
+        Guid householdId,
+        Guid importId,
+        PageSnapshot snapshot,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Imports.Where(i =>
+                        i.HouseholdId == householdId
+                        && i.Id == importId
+                        && i.Status == ImportStatus.Queued
+                    )
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(i => i.Status, ImportStatus.Fetched)
+                                .SetProperty(i => i.SnapshotBlobId, snapshot.Blob.Value)
+                                .SetProperty(i => i.SnapshotFinalUrl, snapshot.FinalUrl.AbsoluteUri)
+                                .SetProperty(i => i.SnapshotFetchedAt, snapshot.FetchedAt)
+                                .SetProperty(i => i.SnapshotSha256, snapshot.Sha256)
+                                .SetProperty(i => i.SnapshotContentType, snapshot.ContentType)
+                                .SetProperty(i => i.SnapshotSize, snapshot.Size),
+                        cancellationToken
+                    ),
+            cancellationToken
+        ) > 0;
+
+    public async Task<bool> MarkFailedAsync(
+        Guid householdId,
+        Guid importId,
+        ImportFailure failure,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Imports.Where(i =>
+                        i.HouseholdId == householdId
+                        && i.Id == importId
+                        && i.Status == ImportStatus.Queued
+                    )
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(i => i.Status, ImportStatus.Failed)
+                                .SetProperty(i => i.Failure, failure),
+                        cancellationToken
+                    ),
+            cancellationToken
+        ) > 0;
+}

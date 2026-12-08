@@ -13,6 +13,7 @@ public class DependencyRules
         ["DataSources.Postgres"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.S3"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.Imaging"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.PageFetcher"] = ["Domain", "Kitchen", "Repositories"],
         ["ServiceDefaults"] = [],
         ["Migrator"] = ["DataSources.Postgres", "ServiceDefaults"],
         ["Web"] =
@@ -23,6 +24,7 @@ public class DependencyRules
             "ServiceDefaults",
             "DataSources.Postgres",
             "DataSources.S3",
+            "DataSources.PageFetcher",
         ],
         ["AppHost"] = [],
     };

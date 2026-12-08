@@ -1,0 +1,52 @@
+using FluentResults;
+using KungFood.Application.Imports;
+using KungFood.Domain.Households;
+using KungFood.Domain.Imports;
+using KungFood.Repositories;
+using KungFood.Specs.Households;
+using KungFood.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Wolverine;
+
+namespace KungFood.Specs.Imports;
+
+// The system with the in-memory imports, a scripted page fetcher and blob store, on top of accounts and households.
+internal static class ImportsSystem
+{
+    public static readonly Uri Page = new("https://recipes.example/pancakes");
+
+    public static Task<SpecSystem> StartAsync() =>
+        SpecSystem.StartAsync(
+            services =>
+            {
+                AccountsAndHouseholds.Register(services);
+                services.AddSingleton<InMemoryImportRepository>();
+                services.AddSingleton<IImportRepository>(sp =>
+                    sp.GetRequiredService<InMemoryImportRepository>()
+                );
+                services.AddSingleton<FakePageFetcher>();
+                services.AddSingleton<IPageFetcher>(sp => sp.GetRequiredService<FakePageFetcher>());
+                services.AddSingleton<InMemoryBlobStore>();
+                services.AddSingleton<IBlobStore>(sp => sp.GetRequiredService<InMemoryBlobStore>());
+            },
+            DurabilityMode.Solo
+        );
+
+    public static FetchedPage PageOf(string html, Uri? finalUrl = null) =>
+        new(System.Text.Encoding.UTF8.GetBytes(html), finalUrl ?? Page, "text/html");
+
+    public static async Task<Import> StartedAsync(SpecSystem system, Caller caller, Uri url) =>
+        (await system.Send<Result<Import>>(new StartImport(caller, url.AbsoluteUri))).Value;
+
+    public static async Task<Import> SettledAsync(SpecSystem system, Caller caller, Guid importId)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (true)
+        {
+            var read = await system.Send<Result<Import>>(new GetImport(caller, importId));
+            if (read.Value.Status != ImportStatus.Queued || DateTime.UtcNow > deadline)
+                return read.Value;
+            await Task.Delay(20);
+        }
+    }
+}

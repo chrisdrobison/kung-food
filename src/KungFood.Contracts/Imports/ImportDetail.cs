@@ -1,0 +1,19 @@
+namespace KungFood.Contracts;
+
+/// <summary>An import of a web page into a household.</summary>
+/// <param name="Id">The import's id.</param>
+/// <param name="Url">The address the member gave.</param>
+/// <param name="State">Where the import stands.</param>
+/// <param name="StartedBy">The account that started it.</param>
+/// <param name="StartedAt">When it was started.</param>
+/// <param name="Failure">Why the page was not fetched. Present only when the state is failed.</param>
+/// <param name="Snapshot">The page that was kept. Present only when the state is fetched.</param>
+public sealed record ImportDetail(
+    Guid Id,
+    string Url,
+    ImportState State,
+    Guid StartedBy,
+    DateTimeOffset StartedAt,
+    ImportFailureDetail? Failure,
+    ImportSnapshotDetail? Snapshot
+);

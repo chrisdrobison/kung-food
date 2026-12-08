@@ -146,6 +146,84 @@ export type HouseholdSummary = {
     members: Array<HouseholdMember>;
 };
 
+/**
+ * An import of a web page into a household.
+ */
+export type ImportDetail = {
+    /**
+     * The import's id.
+     */
+    id: string;
+    /**
+     * The address the member gave.
+     */
+    url: string;
+    /**
+     * Where the import stands.
+     */
+    state: ImportState;
+    /**
+     * The account that started it.
+     */
+    startedBy: string;
+    /**
+     * When it was started.
+     */
+    startedAt: string;
+    failure: null | ImportFailureDetail;
+    snapshot: null | ImportSnapshotDetail;
+};
+
+/**
+ * Why a page was not fetched. Clients branch on this, never on the message.
+ */
+export type ImportFailureCode = 'BlockedAddress' | 'NotAllowedByRobots' | 'TooLarge' | 'NotAWebPage' | 'TimedOut' | 'Unreachable' | 'BadStatus';
+
+/**
+ * Why an import failed.
+ */
+export type ImportFailureDetail = {
+    /**
+     * The reason, for a client to branch on.
+     */
+    code: ImportFailureCode;
+    /**
+     * A sentence a person can read.
+     */
+    message: string;
+};
+
+/**
+ * The raw page kept for an import. Its bytes are never served.
+ */
+export type ImportSnapshotDetail = {
+    /**
+     * The address that answered, after redirects.
+     */
+    finalUrl: string;
+    /**
+     * When the page was fetched.
+     */
+    fetchedAt: string;
+    /**
+     * The lowercase hex SHA-256 of the page's bytes.
+     */
+    sha256: string;
+    /**
+     * The page's media type, without parameters.
+     */
+    contentType: string;
+    /**
+     * The number of bytes kept.
+     */
+    sizeBytes: number | string;
+};
+
+/**
+ * Where an import stands.
+ */
+export type ImportState = 'Queued' | 'Fetched' | 'Failed';
+
 export type IngredientGroupDetail = {
     /**
      * The group's id.
@@ -287,6 +365,16 @@ export type NewEater = {
      * The diets and avoidances they keep. Omitted means none.
      */
     dietaryFlags: null | Array<DietaryFlag>;
+};
+
+/**
+ * A web page to import.
+ */
+export type NewImport = {
+    /**
+     * The page's address: an absolute `http` or `https` address with no user name or password, up to 2048 characters.
+     */
+    url: null | string;
 };
 
 export type NewIngredientGroup = {
@@ -1378,6 +1466,85 @@ export type GetHouseholdResponses = {
 };
 
 export type GetHouseholdResponse = GetHouseholdResponses[keyof GetHouseholdResponses];
+
+export type StartImportData = {
+    /**
+     * The page's address.
+     */
+    body: NewImport;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/imports';
+};
+
+export type StartImportErrors = {
+    /**
+     * The address is missing, too long, or not an absolute http or https address without a user name or password. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type StartImportError = StartImportErrors[keyof StartImportErrors];
+
+export type StartImportResponses = {
+    /**
+     * The import, queued. The fetch has not run yet.
+     */
+    202: ImportDetail;
+};
+
+export type StartImportResponse = StartImportResponses[keyof StartImportResponses];
+
+export type GetImportData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The import's id.
+         */
+        importId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/imports/{importId}';
+};
+
+export type GetImportErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such import in it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetImportError = GetImportErrors[keyof GetImportErrors];
+
+export type GetImportResponses = {
+    /**
+     * The import.
+     */
+    200: ImportDetail;
+};
+
+export type GetImportResponse = GetImportResponses[keyof GetImportResponses];
 
 export type AcceptInvitationData = {
     /**

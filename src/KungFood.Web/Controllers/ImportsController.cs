@@ -1,0 +1,91 @@
+using FluentResults;
+using KungFood.Application.Imports;
+using KungFood.Contracts;
+using KungFood.Domain.Imports;
+using KungFood.Web.Auth;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Wolverine;
+
+namespace KungFood.Web.Controllers;
+
+/// <summary>A household's imports of web pages.</summary>
+[ApiController]
+[Route("/api/households/{householdId:guid}/imports")]
+[Authorize(Policy = HouseholdMemberPolicy.Name)]
+public sealed class ImportsController(IMessageBus bus) : ControllerBase
+{
+    /// <summary>Starts an import of a web page. The page is fetched in the background.</summary>
+    /// <remarks>
+    /// The answer is the queued import. Read it from the `Location` address to see when the fetch has finished and what came of it.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="request">The page's address.</param>
+    /// <response code="202">The import, queued. The fetch has not run yet.</response>
+    /// <response code="400">The address is missing, too long, or not an absolute http or https address without a user name or password. Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    [HttpPost(Name = "StartImport")]
+    [ProducesResponseType<ImportDetail>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<ImportDetail>> Start(
+        Guid householdId,
+        NewImport request,
+        CancellationToken cancellationToken
+    )
+    {
+        var started = await bus.InvokeAsync<Result<Import>>(
+            new StartImport(HttpContext.Caller(), request.Url),
+            cancellationToken
+        );
+        return started.IsSuccess
+            ? AcceptedAtRoute(
+                "GetImport",
+                new { householdId, importId = started.Value.Id },
+                started.Value.ToDetail()
+            )
+            : Refused(started);
+    }
+
+    /// <summary>Reads an import: its state, why it failed, or the facts of the page that was kept.</summary>
+    /// <remarks>The page's bytes and where they are kept are never part of the answer.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="importId">The import's id.</param>
+    /// <response code="200">The import.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such import in it.</response>
+    [HttpGet("{importId:guid}", Name = "GetImport")]
+    [ProducesResponseType<ImportDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<ImportDetail>> Get(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken
+    )
+    {
+        var read = await bus.InvokeAsync<Result<Import>>(
+            new GetImport(HttpContext.Caller(), importId),
+            cancellationToken
+        );
+        return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
+    }
+
+    private ActionResult Refused(ResultBase result) =>
+        result.Errors[0] switch
+        {
+            ImportUrlInvalid => StatusCode(
+                Problems.ImportUrlInvalid.Status,
+                Problems.ImportUrlInvalid.Refusing(
+                    "Give the full address of a web page, starting with http:// or https://, with no user name or password."
+                )
+            ),
+            NoSuchImport => StatusCode(
+                Problems.NoSuchImport.Status,
+                Problems.NoSuchImport.Refusing("There is no import with that id in this household.")
+            ),
+            _ => StatusCode(StatusCodes.Status500InternalServerError),
+        };
+}

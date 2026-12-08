@@ -41,6 +41,10 @@ Messy, and the reader must tolerate all of it:
 
 Ingredient groups ("For the sauce") are not in JSON-LD. `recipeIngredient` is a flat list; only instructions can have sections. The groups exist only in the page HTML, in the recipe plugin's own markup. That is why URL import needs a second HTML pass.
 
+## Built so far
+
+Steps 1 and 2 of the pipeline for a web address (issue 131): `POST /api/households/{id}/imports` records an import and answers 202, the fetch runs in the background through the message bus behind the guards of [ADR 0020](../decisions/0020-guarded-page-fetch.md), and `GET .../imports/{importId}` gives the status, a failure code with a readable sentence, or the snapshot's facts (final URL, fetch time, SHA-256, type, size). The raw page is kept private in the household's blob store. There is no extraction, no screen and no Playwright tier yet.
+
 ## Decisions
 
 - One pipeline for all sources. Every source is an adapter behind one port, `IRecipeSource`, which returns a `RecipeDraft`. The internal model is richer than schema.org: ingredient groups, step-to-ingredient links, structured quantities with the original line kept.

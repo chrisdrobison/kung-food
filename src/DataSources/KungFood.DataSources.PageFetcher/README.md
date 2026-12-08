@@ -1,0 +1,32 @@
+# KungFood.DataSources.PageFetcher
+
+The page fetcher behind `IPageFetcher`: it fetches the web page of an import and refuses everything it should not reach. The threat and the guards are in [ADR 0020](../../../doc/decisions/0020-guarded-page-fetch.md).
+
+## References
+
+`Domain`, `Kitchen` and `Repositories` only. It never references `Application` (`DependencyRules`).
+
+## Rules
+
+1. `GuardedPageFetcher` implements `IPageFetcher`. It is `internal sealed`, registered by `AddKungFoodPageFetcher`, and it returns a typed `ImportFailure` for every page it cannot get; it throws only for the caller's own cancellation.
+2. The address is checked on the IP the socket connects to (`ConnectCallback` and `AddressPolicy`), never only on the URL. Redirects are followed by hand, at most five, and every hop is checked again. Only `http` and `https` on their default ports, with no user-info.
+3. One time limit covers robots.txt, redirects and body. The body is counted while it is read, after decompression. The content type must be HTML.
+4. robots.txt is honoured for `KungFoodImporter` and `*` (`RobotsRules`). A missing or unreadable file allows the fetch.
+5. No cookies, credentials or proxy. The `User-Agent` carries a product name and no contact details.
+6. `PageFetcher:AllowLoopbackForTests` is for tests only. It defaults to off and the AppHost never sets it. Do not set it on a running system.
+
+## Settings
+
+The `PageFetcher` section, bound to `PageFetcherOptions`: `MaxBytes` (5 MiB), `Timeout` (20 s), `MaxRedirects` (5), `UserAgent` (`KungFoodImporter/1.0`), `AllowLoopbackForTests` (false).
+
+## Where things go
+
+`GuardedPageFetcher.cs` is the adapter, `AddressPolicy.cs` the address classification (a pure function), `RobotsRules.cs` the robots.txt reader, `PageFetcherOptions.cs` the settings, `PageFetcherServices.cs` the registration. `PageFetchException.cs` and `BlockedAddressException.cs` are internal and never leave the adapter.
+
+## Tests
+
+`tests/KungFood.PageFetcher.Tests`, against a server on a loopback port. No Docker, no outside network.
+
+```
+dotnet test --project tests/KungFood.PageFetcher.Tests
+```
