@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { frac, line, soup } from '@/test/recipeFakes'
+import { frac, line, linkedSoup, soup } from '@/test/recipeFakes'
 import { fixtureRowFor } from '@/test/kitchenFixtures'
 import type { UnitSystem } from '@/kitchen'
 import { recipeFromApi } from './recipeFromApi'
-import { type Ingredient, ingredientAmount, ingredientLabel, parseScale } from './recipeView'
+import { type Ingredient, type Step, ingredientAmount, ingredientLabel, parseScale, stepPieces } from './recipeView'
 
 const only = (over: Parameters<typeof line>[1]) => recipeFromApi({
   ...soup,
@@ -91,5 +91,51 @@ describe('the amounts shown', () => {
   it('shows 1/3 cup as a fraction and a range as a range', () => {
     expect(amount(ingredients[0]!)).toBe('⅓ cup')
     expect(amount(ingredients[2]!)).toBe('½ to 1 tsp')
+  })
+})
+
+describe('the links of a step', () => {
+  it('keeps each link with the line it points at', () => {
+    const steps = recipeFromApi(linkedSoup).stepGroups[0]!.steps
+    expect(steps[0]!.links).toEqual([{ lineId: 'oil', start: 9, length: 3 }])
+    expect(steps[1]!.links.map((l) => l.lineId)).toEqual(['chilli', 'flour'])
+  })
+
+  it('reads positions the API sent as strings', () => {
+    const detail = { ...soup, stepGroups: [{ id: 's', name: null, steps: [{ id: 'a', text: 'Warm the oil.', links: [{ lineId: 'oil', start: '9', length: '3' }] }] }] }
+    expect(recipeFromApi(detail as unknown as typeof soup).stepGroups[0]!.steps[0]!.links).toEqual([{ lineId: 'oil', start: 9, length: 3 }])
+  })
+
+  it('reads a recipe cached before links existed as steps with none', () => {
+    const cached = JSON.parse(JSON.stringify(soup)) as typeof soup
+    for (const group of cached.stepGroups) for (const step of group.steps) delete (step as { links?: unknown }).links
+    expect(recipeFromApi(cached).stepGroups[0]!.steps.map((s) => s.links)).toEqual([[], []])
+  })
+})
+
+describe('cutting a step into pieces', () => {
+  const step = (text: string, links: Step['links']): Step => ({ id: 's', text, links })
+
+  it('gives plain and linked pieces in order that add up to the text', () => {
+    const pieces = stepPieces(step('Add chilli and flour.', [{ lineId: 'c', start: 4, length: 6 }, { lineId: 'f', start: 15, length: 5 }]))
+    expect(pieces).toEqual([
+      { text: 'Add ' },
+      { text: 'chilli', lineId: 'c' },
+      { text: ' and ' },
+      { text: 'flour', lineId: 'f' },
+      { text: '.' },
+    ])
+    expect(pieces.map((p) => p.text).join('')).toBe('Add chilli and flour.')
+  })
+
+  it('is one plain piece with no links and none for no text', () => {
+    expect(stepPieces(step('Serve.', []))).toEqual([{ text: 'Serve.' }])
+    expect(stepPieces(step('', []))).toEqual([])
+  })
+
+  it('ignores a link that does not fit the text or overlaps one before it', () => {
+    const pieces = stepPieces(step('Mix well', [{ lineId: 'a', start: 0, length: 3 }, { lineId: 'b', start: 2, length: 3 }, { lineId: 'c', start: 6, length: 9 }, { lineId: 'd', start: 3, length: 0 }]))
+    expect(pieces.map((p) => p.text).join('')).toBe('Mix well')
+    expect(pieces.filter((p) => p.lineId).map((p) => p.lineId)).toEqual(['a'])
   })
 })

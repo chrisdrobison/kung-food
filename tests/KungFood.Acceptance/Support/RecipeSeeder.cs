@@ -58,7 +58,10 @@ public sealed class RecipeSeeder(Device device)
                 {
                     title,
                     ingredientGroups,
-                    stepGroups = new[] { new { name = "Cook", steps = new[] { step } } },
+                    stepGroups = new[]
+                    {
+                        new { name = "Cook", steps = new[] { new { text = step } } },
+                    },
                 },
             }
         );

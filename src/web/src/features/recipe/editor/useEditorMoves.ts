@@ -32,6 +32,8 @@ export interface KindMoves<G, T> {
 export interface EditorMoves {
   ingredients: KindMoves<IngredientGroupDraft, LineDraft>
   steps: KindMoves<StepGroupDraft, StepDraft>
+  /** Says something through the editor's one polite live region. */
+  announce: (text: string) => void
   /** Returns false when the text is left to the browser. */
   pasteIngredients: (group: IngredientGroupDraft, line: LineDraft, text: string) => boolean
   undoPaste: () => void
@@ -148,6 +150,7 @@ export function provideEditorMoves(editor: RecipeEditor, root: () => HTMLElement
   }
 
   const moves: EditorMoves = {
+    announce: (text) => void announce(text),
     pasteIngredients(group, line, text) {
       return editor.paste(group, line, text) !== null
     },

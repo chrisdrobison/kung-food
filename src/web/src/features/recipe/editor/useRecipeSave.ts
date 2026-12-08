@@ -14,7 +14,8 @@ const fieldPattern =
   /^(title|(ingredientGroups|stepGroups)\[\d+\]\.name|ingredientGroups\[\d+\]\.lines\[\d+\]\.(text|quantity|unit|food|note)|stepGroups\[\d+\]\.steps\[\d+\])$/
 
 // The quantity chip holds the whole amount, so an error on its high end belongs there.
-export const errorKey = (field: string) => field.replace(/\.quantityTo$/, '.quantity')
+// A refused link belongs to the step's text, which it points into.
+export const errorKey = (field: string) => field.replace(/\.quantityTo$/, '.quantity').replace(/\.links\[\d+\]\.\w+$/, '')
 
 export async function focusField(root: HTMLElement | null | undefined, field: string) {
   await nextTick()

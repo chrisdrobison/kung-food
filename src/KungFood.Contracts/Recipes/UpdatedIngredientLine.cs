@@ -7,6 +7,7 @@ namespace KungFood.Contracts;
 /// <param name="Unit">A unit code such as cup, tbsp or g. Needs a quantity.</param>
 /// <param name="Food">The food as plain text, such as flour.</param>
 /// <param name="Note">A preparation note, such as sifted.</param>
+/// <param name="Ref">A name for this line in this request, unique within it, so a step's link can point at the line by <c>lineRef</c> before it has an id.</param>
 public sealed record UpdatedIngredientLine(
     Guid? Id,
     string? Text,
@@ -14,5 +15,6 @@ public sealed record UpdatedIngredientLine(
     string? Unit,
     string? Food,
     string? Note,
-    Fraction? QuantityTo
+    Fraction? QuantityTo,
+    string? Ref = null
 );

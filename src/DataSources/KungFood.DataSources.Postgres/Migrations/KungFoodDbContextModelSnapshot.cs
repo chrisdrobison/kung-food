@@ -17,7 +17,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208163802_AddRecipeVersions";
+    public override string LastMigrationId => "20261208220627_AddStepIngredientLinks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -416,6 +416,33 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("RecipeStepGroups");
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.StepIngredientLink", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("StepId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Start")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Length")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("LineId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("HouseholdId", "StepId", "Start");
+
+                b.HasIndex("HouseholdId", "LineId");
+
+                b.ToTable("StepIngredientLinks", t =>
+                    {
+                        t.HasCheckConstraint("CK_StepIngredientLinks_Span", "\"Start\" >= 0 AND \"Length\" >= 1");
+                    });
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.ExternalLogin", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", null)
@@ -523,6 +550,21 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.StepIngredientLink", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Recipes.IngredientLine", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "LineId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("KungFood.DataSources.Postgres.Recipes.Step", null)
+                    .WithMany("Links")
+                    .HasForeignKey("HouseholdId", "StepId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.Account", b =>
             {
                 b.Navigation("ExternalLogins");
@@ -545,6 +587,11 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("IngredientGroups");
 
                 b.Navigation("StepGroups");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.Step", b =>
+            {
+                b.Navigation("Links");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.StepGroup", b =>

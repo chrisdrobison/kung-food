@@ -5,7 +5,7 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
@@ -189,5 +189,37 @@ describe('keeping the screen on', () => {
     await app.router.push('/recipes')
     await flushPromises()
     expect(release).toHaveBeenCalled()
+  })
+})
+
+describe('a step that links ingredients', () => {
+  it('marks each linked piece of the text inline, with the whole ingredient line as its description', async () => {
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(linkedSoup) })
+    const steps = [...app.root.querySelectorAll('main ol li')]
+    expect(steps[0]!.textContent).toContain('Warm the oil.')
+    const marks = [...app.root.querySelectorAll<HTMLElement>('[data-step-link]')]
+    expect(marks.map((m) => m.textContent)).toEqual(['oil', 'chilli', 'flour'])
+    expect(marks.map((m) => document.getElementById(m.getAttribute('aria-describedby')!)?.textContent)).toEqual([
+      'Ingredient: 1 tbsp oil',
+      'Ingredient: 1/2 to 1 tsp chilli',
+      'Ingredient: 1/3 cup flour',
+    ])
+    expect(steps[1]!.textContent).toContain('Add chilli and flour.')
+  })
+
+  it('shows a step with no links as plain text', async () => {
+    const app = await openRecipe(1360, 1120)
+    expect(app.root.querySelector('[data-step-link]')).toBeNull()
+  })
+
+  it('opens a recipe saved on the device before links existed', async () => {
+    const cached = JSON.parse(JSON.stringify(soup)) as typeof soup
+    for (const group of cached.stepGroups) for (const step of group.steps) delete (step as { links?: unknown }).links
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(cached) })
+    expect([...app.root.querySelectorAll('main ol li')].map((li) => li.textContent?.trim())).toEqual([
+      'Warm the oil.',
+      'Add the lentils.',
+      'Serve hot.',
+    ])
   })
 })

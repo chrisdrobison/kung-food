@@ -163,4 +163,16 @@ describe('the paste notice', () => {
     expect(editor.pastedIsFresh.value).toBe(false)
     expect(editor.pasted.value).not.toBeNull()
   })
+
+  it('drops a step link to a pasted line when the paste is undone, and keeps the step text', () => {
+    const { editor, group, line } = start()
+    editor.paste(group, line, '1 cup flour\n2 eggs')
+    const step = editor.draft.stepGroups[0]!.steps[0]!
+    editor.setStepText(step, 'Beat @e')
+    editor.linkLine(step, { start: 5, end: 7, query: 'e' }, group.lines[1]!.key)
+    expect(step.links).toHaveLength(1)
+    editor.undoPaste()
+    expect(step.text).toBe('Beat eggs')
+    expect(step.links).toEqual([])
+  })
 })

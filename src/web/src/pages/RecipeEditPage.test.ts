@@ -5,7 +5,7 @@ import type { NewRecipe, RecipeDetail, UpdatedRecipe } from '@/api'
 import { clearOffline, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
 
 const recipes = `/api/households/${householdId}/recipes`
 const base = {
@@ -134,7 +134,7 @@ describe('saving a new recipe', () => {
           ],
         },
       ],
-      stepGroups: [{ name: null, steps: ['Knead.'] }],
+      stepGroups: [{ name: null, steps: [{ text: 'Knead.', links: [] }] }],
     })
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes/new-recipe'))
     expect(await readOffline<RecipeDetail>(`recipe:${householdId}:new-recipe`)).toMatchObject({ title: 'Flatbread' })
@@ -326,5 +326,98 @@ describe('adding and removing', () => {
     await app.settle()
     expect(app.root.querySelector('[aria-label="ingredient group 2"]')).not.toBeNull()
     expect(app.root.querySelector('[aria-label="step group 2"]')).not.toBeNull()
+  })
+})
+
+describe('linking an ingredient in a step', () => {
+  const typeAt = async (app: App, label: string, text: string) => {
+    const area = app.input(label)
+    area.value = text
+    area.setSelectionRange(text.length, text.length)
+    area.dispatchEvent(new Event('input', { bubbles: true }))
+    await app.settle()
+    return area
+  }
+
+  const options = (app: App) => [...app.root.querySelectorAll<HTMLElement>('[role="option"]')]
+
+  const pick = async (app: App, at: number) => {
+    const option = options(app)[at]!
+    option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    option.click()
+    await app.settle()
+  }
+
+  it('shows the picked line inline as a chip, and sends the link by ref with the new line', async () => {
+    const created = saved()
+    const app = await open('/recipes/new', {
+      [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
+      [`GET ${recipes}/new-recipe`]: () => Response.json(created),
+    })
+    app.type(app.input('Title'), 'Omelette')
+    app.type(app.input('Ingredient 1'), '2 eggs')
+    await typeAt(app, 'Step 1', 'Whisk @e')
+    expect(options(app).map((o) => o.textContent)).toEqual(['eggs2 eggs'])
+
+    await pick(app, 0)
+
+    expect(app.input('Step 1').value).toBe('Whisk eggs')
+    expect(app.root.querySelector('[aria-label="Ingredients linked in step 1"]')?.textContent).toContain('eggs')
+    await save(app)
+    const body = (await bodyOf<NewRecipe>(app, 'POST'))!
+    const link = body.stepGroups![0]!.steps![0]!.links![0]!
+    expect(body.stepGroups![0]!.steps![0]).toMatchObject({ text: 'Whisk eggs' })
+    expect(link).toMatchObject({ lineId: null, start: 6, length: 4 })
+    expect(body.ingredientGroups![0]!.lines![0]).toMatchObject({ text: '2 eggs', ref: link.lineRef })
+  })
+
+  it('removes only the link when its chip is removed', async () => {
+    const app = await open(`/recipes/${soupId}/edit`, { [`GET ${recipes}/${soupId}`]: () => Response.json(linkedSoup) })
+    const list = () => app.root.querySelector('[aria-label="Ingredients linked in step 1"]')
+    expect(list()?.textContent).toContain('olive oil')
+
+    app.root.querySelector<HTMLButtonElement>('[aria-label="Remove the link to olive oil from step 1"]')!.click()
+    await app.settle()
+
+    expect(list()).toBeNull()
+    expect(app.input('Step 1').value).toBe('Warm the oil.')
+  })
+
+  it('keeps the step text and drops the link when the linked line is removed, and saves', async () => {
+    const app = await open(`/recipes/${soupId}/edit`, {
+      [`GET ${recipes}/${soupId}`]: () => Response.json(linkedSoup),
+      [`PUT ${recipes}/${soupId}`]: () => Response.json({ ...linkedSoup, version: 2 }),
+    })
+    app.root.querySelector<HTMLButtonElement>('[aria-label="Remove Ingredient 1 of ingredient group 2"]')!.click()
+    await app.settle()
+    expect(app.root.querySelector('[aria-label="Ingredients linked in step 1"]')).toBeNull()
+    expect(app.input('Step 1').value).toBe('Warm the oil.')
+
+    await save(app)
+
+    const body = (await bodyOf<UpdatedRecipe>(app, 'PUT'))!
+    expect(body.stepGroups![0]!.steps![0]).toEqual({ id: 'a', text: 'Warm the oil.', links: [] })
+    expect(body.stepGroups![0]!.steps![1]!.links).toHaveLength(2)
+  })
+
+  it('opens a recipe cached before links existed', async () => {
+    const cached = JSON.parse(JSON.stringify(soup)) as RecipeDetail
+    for (const group of cached.stepGroups) for (const step of group.steps) delete (step as { links?: unknown }).links
+    const app = await open(`/recipes/${soupId}/edit`, { [`GET ${recipes}/${soupId}`]: () => Response.json(cached) })
+    expect(app.input('Step 1').value).toBe('Warm the oil.')
+    expect(app.root.querySelector('[aria-label^="Ingredients linked in step"]')).toBeNull()
+  })
+
+  it('shows a refused link at the step it is in', async () => {
+    const app = await open(`/recipes/${soupId}/edit`, {
+      [`GET ${recipes}/${soupId}`]: () => Response.json(linkedSoup),
+      [`PUT ${recipes}/${soupId}`]: () =>
+        refusal(400, 'recipe-invalid', "The recipe's stepGroups[0].steps[0].links[0].lineId is not a line of this recipe.", {
+          field: 'stepGroups[0].steps[0].links[0].lineId',
+        }),
+    })
+    await save(app)
+    expect(app.root.textContent).toContain('is not a line of this recipe')
+    expect(app.input('Step 1').getAttribute('aria-invalid')).toBe('true')
   })
 })

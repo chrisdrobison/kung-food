@@ -102,4 +102,31 @@ public sealed class WritingRecipesSteps(AppScreens screens, RecipeSeeder recipes
     [Then("I see the ingredient {string} in the group {string}")]
     public Task ThenISeeTheIngredientInTheGroup(string ingredient, string group) =>
         screens.Editor.ShouldShowIngredientInGroupAsync(ingredient, group);
+
+    [When("I type {string} into step {int} key by key")]
+    public Task WhenITypeKeyByKey(string text, int step) =>
+        screens.Editor.TypeStepKeyByKeyAsync(step, text);
+
+    [When("I pick the ingredient {string} from the list")]
+    public Task WhenIPickTheIngredient(string name) =>
+        screens.Editor.PickIngredientByClickAsync(name);
+
+    [When("I choose the first ingredient in the list with the keyboard")]
+    public Task WhenIChooseWithTheKeyboard() => screens.Editor.PickFirstIngredientByKeyboardAsync();
+
+    [Then("step {int} reads {string} and shows the linked ingredient {string}")]
+    public Task ThenStepReadsAndShowsTheLink(int step, string text, string linked) =>
+        screens.Editor.ShouldReadStepWithLinkAsync(step, text, linked);
+
+    [When("I remove line {int} of ingredient group {int}")]
+    public Task WhenIRemoveTheLine(int line, int group) =>
+        screens.Editor.RemoveIngredientLineAsync(group, line);
+
+    [Then("I see the step {string} with {string} marked as the ingredient {string}")]
+    public Task ThenISeeTheMarkedIngredient(string step, string marked, string line) =>
+        screens.Editor.ShouldShowMarkedIngredientAsync(step, marked, line);
+
+    [Then("I see the step {string} with no ingredient marked")]
+    public Task ThenISeeTheStepWithNoMark(string step) =>
+        screens.Editor.ShouldShowStepWithNoMarkedIngredientAsync(step);
 }

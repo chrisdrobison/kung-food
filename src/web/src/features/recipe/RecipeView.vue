@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
-import { ingredientAmount, ingredientLabel, parseScale, scaleOptions, unitOptions, type Recipe } from './recipeView'
+import { ingredientAmount, ingredientLabel, parseScale, scaleOptions, stepPieces, unitOptions, type Ingredient, type Recipe } from './recipeView'
 import { useRecipeView } from './useRecipeView'
 import { useWakeLock } from './useWakeLock'
 
@@ -22,6 +22,10 @@ const stepGroups = computed(() => {
     return { ...group, start }
   })
 })
+
+const ingredients = computed(
+  () => new Map(props.recipe.groups.flatMap((group) => group.ingredients).map((ingredient): [string, Ingredient] => [ingredient.id, ingredient])),
+)
 
 const panels = [
   { value: 'ingredients', label: 'Ingredients' },
@@ -74,8 +78,28 @@ const panels = [
         <section v-for="group in stepGroups" :key="group.id" class="mb-5">
           <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>
           <ol :start="group.start" class="list-decimal space-y-3 pl-5">
-            <li v-for="step in group.steps" :key="step.id">{{ step.text }}</li>
+            <li v-for="step in group.steps" :key="step.id">
+              <template v-for="(piece, at) in stepPieces(step)" :key="at">
+                <span
+                  v-if="piece.lineId && ingredients.has(piece.lineId)"
+                  data-step-link
+                  class="rounded-sm bg-sunken px-1 font-medium ring-1 ring-line"
+                  :aria-describedby="`${step.id}-link-${at}`"
+                  >{{ piece.text }}</span
+                >
+                <template v-else>{{ piece.text }}</template>
+              </template>
+            </li>
           </ol>
+          <div hidden>
+            <template v-for="step in group.steps" :key="step.id">
+              <template v-for="(piece, at) in stepPieces(step)" :key="at">
+                <span v-if="piece.lineId && ingredients.has(piece.lineId)" :id="`${step.id}-link-${at}`"
+                  >Ingredient: {{ ingredients.get(piece.lineId)!.text }}</span
+                >
+              </template>
+            </template>
+          </div>
         </section>
       </template>
       <template #notes>

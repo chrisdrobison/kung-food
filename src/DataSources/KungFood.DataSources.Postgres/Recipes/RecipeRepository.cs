@@ -43,6 +43,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                             .ThenInclude(g => g.Lines)
                         .Include(r => r.StepGroups)
                             .ThenInclude(g => g.Steps)
+                                .ThenInclude(s => s.Links)
                         .FirstOrDefaultAsync(
                             r => r.HouseholdId == householdId && r.Id == recipeId,
                             cancellationToken
@@ -200,6 +201,13 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
         var keptGroups = recipe.StepGroups.Select(g => g.Id).ToHashSet();
         var keptSteps = recipe.StepGroups.SelectMany(g => g.Steps).Select(s => s.Id).ToHashSet();
 
+        var existingSteps = stepsById.Keys.ToList();
+        await db.Set<StepIngredientLink>()
+            .Where(l => l.HouseholdId == householdId && existingSteps.Contains(l.StepId))
+            .ExecuteDeleteAsync(cancellationToken);
+        foreach (var gone in db.ChangeTracker.Entries<StepIngredientLink>().ToList())
+            gone.State = EntityState.Detached;
+
         foreach (var (group, position) in recipe.StepGroups.Select((g, p) => (g, p)))
         {
             var groupRow = group.ToRow(householdId, recipe.Id, position);
@@ -212,7 +220,10 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
             {
                 var stepRow = step.ToRow(householdId, group.Id, stepPosition);
                 if (stepsById.TryGetValue(step.Id, out var keptStep))
+                {
                     db.Entry(keptStep).CurrentValues.SetValues(stepRow);
+                    db.AddRange(stepRow.Links);
+                }
                 else
                     db.Add(stepRow);
             }

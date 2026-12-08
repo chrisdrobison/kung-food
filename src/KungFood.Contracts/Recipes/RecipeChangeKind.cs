@@ -60,6 +60,9 @@ public enum RecipeChangeKind
     /// <summary>A step's text changed: <c>step</c> as it is now and <c>previousStep</c>.</summary>
     StepTextChanged,
 
+    /// <summary>The ingredient lines a step links changed: <c>step</c> as it is now and <c>previousStep</c>.</summary>
+    StepLinksChanged,
+
     /// <summary>Parts that stayed in the recipe changed their order: <c>part</c>, and for lines and steps the group's <c>groupId</c> and <c>groupName</c>.</summary>
     PartsReordered,
 }

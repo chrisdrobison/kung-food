@@ -12,6 +12,7 @@ internal sealed class RecipeIdentities
     private readonly HashSet<Guid> _stepGroups;
     private readonly HashSet<Guid> _steps;
     private readonly HashSet<Guid> _claimed = [];
+    private readonly Dictionary<string, Guid> _lineRefs = new(StringComparer.Ordinal);
 
     private RecipeIdentities(Recipe? existing)
     {
@@ -28,6 +29,14 @@ internal sealed class RecipeIdentities
     public Result<Guid> IngredientGroup(Guid? id, string at) => Claim(_ingredientGroups, id, at);
 
     public Result<Guid> Line(Guid? id, string at) => Claim(_lines, id, at);
+
+    public RecipeInvalid? NameLine(string reference, Guid id, string at) =>
+        _lineRefs.TryAdd(reference, id)
+            ? null
+            : new RecipeInvalid($"{at}.ref", "is used more than once");
+
+    public Guid? LineNamed(string reference) =>
+        _lineRefs.TryGetValue(reference, out var id) ? id : null;
 
     public Result<Guid> StepGroup(Guid? id, string at) => Claim(_stepGroups, id, at);
 

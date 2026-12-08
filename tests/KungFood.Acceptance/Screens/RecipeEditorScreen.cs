@@ -52,8 +52,61 @@ public sealed class RecipeEditorScreen(Device device)
         await Textbox(IngredientGroup(2), "Name of ingredient group 2").FillAsync(name);
     }
 
-    public Task TypeStepAsync(int step, string text) =>
-        Textbox(Main, $"Step {step}").FillAsync(text);
+    private ILocator StepField(int step) =>
+        Main.GetByRole(AriaRole.Combobox, new() { Name = $"Step {step}", Exact = true });
+
+    public Task TypeStepAsync(int step, string text) => StepField(step).FillAsync(text);
+
+    public async Task TypeStepKeyByKeyAsync(int step, string text)
+    {
+        await StepField(step).ClickAsync();
+        await StepField(step).PressSequentiallyAsync(text);
+    }
+
+    public Task PickIngredientByClickAsync(string name) =>
+        Main.GetByRole(AriaRole.Option, new() { Name = name }).ClickAsync();
+
+    public async Task PickFirstIngredientByKeyboardAsync()
+    {
+        await Expect(Main.GetByRole(AriaRole.Listbox)).ToBeVisibleAsync();
+        await device.Page.Keyboard.PressAsync("Enter");
+    }
+
+    public async Task ShouldReadStepWithLinkAsync(int step, string text, string linked)
+    {
+        await Expect(StepField(step)).ToHaveValueAsync(text);
+        await Expect(
+                Main.GetByRole(
+                    AriaRole.List,
+                    new() { Name = $"Ingredients linked in step {step}", Exact = true }
+                )
+            )
+            .ToContainTextAsync(linked);
+    }
+
+    public Task RemoveIngredientLineAsync(int group, int line) =>
+        IngredientGroup(group)
+            .GetByRole(
+                AriaRole.Button,
+                new() { Name = $"Remove Ingredient {line} of ingredient group {group}" }
+            )
+            .ClickAsync();
+
+    public async Task ShouldShowMarkedIngredientAsync(string step, string marked, string line)
+    {
+        await Expect(Main.GetByRole(AriaRole.Listitem).Filter(new() { HasText = step }))
+            .ToBeVisibleAsync();
+        var mark = Main.Locator("[data-step-link]");
+        await Expect(mark).ToHaveTextAsync(marked);
+        await Expect(mark).ToHaveAccessibleDescriptionAsync($"Ingredient: {line}");
+    }
+
+    public async Task ShouldShowStepWithNoMarkedIngredientAsync(string step)
+    {
+        await Expect(Main.GetByRole(AriaRole.Listitem).Filter(new() { HasText = step }))
+            .ToBeVisibleAsync();
+        await Expect(Main.Locator("[data-step-link]")).ToHaveCountAsync(0);
+    }
 
     public Task SaveAsync() =>
         Main.GetByRole(AriaRole.Button, new() { Name = "Save recipe" }).ClickAsync();

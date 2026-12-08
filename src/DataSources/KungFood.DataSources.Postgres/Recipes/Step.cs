@@ -11,4 +11,6 @@ public sealed class Step
     public int Position { get; set; }
 
     public string Text { get; set; } = "";
+
+    public List<StepIngredientLink> Links { get; set; } = [];
 }

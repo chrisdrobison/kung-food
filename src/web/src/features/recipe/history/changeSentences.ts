@@ -99,6 +99,8 @@ export function describeChange(change: RecipeChangeDetail, units: UnitSystem = '
       return `Moved the step ${quote(shorten(step!.text))} from ${groupLabel(change.previousGroupName)} to ${groupLabel(change.groupName)}`
     case 'StepTextChanged':
       return `Step changed: ${quote(shorten(change.previousStep!.text))} → ${quote(shorten(step!.text))}`
+    case 'StepLinksChanged':
+      return `Changed the linked ingredients in the step ${quote(shorten(step!.text))}`
     case 'PartsReordered':
       switch (change.part) {
         case 'IngredientGroups':

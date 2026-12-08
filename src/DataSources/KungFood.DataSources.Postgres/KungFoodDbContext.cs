@@ -181,6 +181,31 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             step.ToTable("RecipeSteps");
             step.HasKey(s => new { s.HouseholdId, s.Id });
             step.Property(s => s.Text).HasMaxLength(Domain.Recipes.RecipeRules.StepTextMaxLength);
+            step.HasMany(s => s.Links)
+                .WithOne()
+                .HasForeignKey(l => new { l.HouseholdId, l.StepId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StepIngredientLink>(link =>
+        {
+            link.ToTable("StepIngredientLinks", table =>
+                table.HasCheckConstraint(
+                    "CK_StepIngredientLinks_Span",
+                    "\"Start\" >= 0 AND \"Length\" >= 1"
+                )
+            );
+            link.HasKey(l => new
+            {
+                l.HouseholdId,
+                l.StepId,
+                l.Start,
+            });
+            link.HasIndex(l => new { l.HouseholdId, l.LineId });
+            link.HasOne<IngredientLine>()
+                .WithMany()
+                .HasForeignKey(l => new { l.HouseholdId, l.LineId })
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<RecipeVersion>(version =>

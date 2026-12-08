@@ -7,6 +7,7 @@ namespace KungFood.Application.Recipes;
 /// <param name="DenominatorTo">The denominator of the upper bound.</param>
 /// <param name="Unit">A Kitchen unit code such as <c>cup</c>.</param>
 /// <param name="Id">On an update, the id of an existing line of the recipe to keep; null for a new line.</param>
+/// <param name="Ref">A name for this line in this request, so a step's link can point at a line that has no id yet. Unique within the request.</param>
 public sealed record IngredientLineDraft(
     string? Text,
     long? Numerator,
@@ -16,5 +17,6 @@ public sealed record IngredientLineDraft(
     string? Note,
     long? NumeratorTo = null,
     long? DenominatorTo = null,
-    Guid? Id = null
+    Guid? Id = null,
+    string? Ref = null
 );
