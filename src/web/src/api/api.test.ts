@@ -47,6 +47,12 @@ describe('api client', () => {
     expect(problem.detail).toBe('Try again.')
   })
 
+  it('keeps the field a problem names', async () => {
+    respond(400, { type: 'urn:kungfood:problem:recipe-invalid', status: 400, detail: 'Bad.', field: 'title' }, 'application/problem+json')
+    const error = (await beginSignIn().catch((e: unknown) => e)) as ApiProblem
+    expect(error.field).toBe('title')
+  })
+
   it('tells listeners when the API answers 401, until they unsubscribe', async () => {
     const heard = vi.fn()
     const stop = onUnauthorized(heard)

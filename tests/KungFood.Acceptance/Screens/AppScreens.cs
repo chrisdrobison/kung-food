@@ -12,6 +12,8 @@ public sealed class AppScreens(Device device)
 
     public RecipesScreen Recipes { get; } = new(device);
 
+    public RecipeEditorScreen Editor { get; } = new(device);
+
     public AccountMenu Account { get; } = new(device);
 
     public YourAccountScreen YourAccount { get; } = new(device);

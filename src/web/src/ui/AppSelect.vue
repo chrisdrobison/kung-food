@@ -1,0 +1,33 @@
+<script setup lang="ts">
+import { useId } from 'vue'
+
+const model = defineModel<string>({ default: '' })
+
+defineProps<{
+  label: string
+  options: { label: string; value: string }[]
+  error?: string
+  name?: string
+  disabled?: boolean
+}>()
+
+const id = useId()
+</script>
+
+<template>
+  <div class="flex flex-col gap-1.5">
+    <label :for="id" class="block text-base font-medium text-ink">{{ label }}</label>
+    <select
+      :id="id"
+      v-model="model"
+      :name="name"
+      :disabled="disabled"
+      :aria-invalid="error ? 'true' : undefined"
+      :aria-describedby="error ? `${id}-error` : undefined"
+      class="min-h-11 w-full rounded-md border border-line-strong bg-surface px-2 text-base text-ink"
+    >
+      <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+    </select>
+    <p v-if="error" :id="`${id}-error`" class="text-error">{{ error }}</p>
+  </div>
+</template>

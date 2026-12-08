@@ -26,6 +26,7 @@ const { status, data: recipes, failure, fromCache, retry } = useRecipeList()
 
     <div v-else class="mt-4 space-y-3 sm:max-w-xl">
       <AppAlert v-if="fromCache" tone="caution">Showing the recipes saved on this device. You may be offline.</AppAlert>
+      <AppButton variant="secondary" label="Add a recipe" to="/recipes/new" />
       <ul class="grid gap-3">
         <li v-for="recipe in recipes" :key="recipe.id">
           <RouterLink

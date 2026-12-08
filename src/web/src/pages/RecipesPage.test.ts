@@ -43,6 +43,12 @@ describe('the recipes list', () => {
     expect(links[0]!.getAttribute('href')).toBe(`/recipes/${soupId}`)
   })
 
+  it('offers to add a recipe when there are some', async () => {
+    const app = await open({ ...online, [listPath]: () => Response.json([{ id: soupId, title: 'Soup', createdAt: '2026-12-01T00:00:00Z' }]) })
+    const add = [...app.root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.includes('Add a recipe'))!
+    expect(add.getAttribute('href')).toBe('/recipes/new')
+  })
+
   it('says there are no recipes and offers to add one', async () => {
     const app = await open({ ...online, [listPath]: () => Response.json([]) })
     expect(text(app.root)).toContain('No recipes yet')

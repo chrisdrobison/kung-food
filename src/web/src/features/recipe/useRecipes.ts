@@ -1,5 +1,5 @@
 import { ref, shallowRef } from 'vue'
-import type { RecipeListItem } from '@/api'
+import type { RecipeDetail, RecipeListItem } from '@/api'
 import { recipeFromApi } from './recipeFromApi'
 import { type Failure, type Loaded, failureOf, loadRecipe, loadRecipeList } from './recipeSource'
 import type { Recipe } from './recipeView'
@@ -30,5 +30,8 @@ function useLoaded<T, R>(load: () => Promise<Loaded<T>>, map: (data: T) => R) {
 /** The household's recipes, in the order the API gives them. */
 export const useRecipeList = () => useLoaded<RecipeListItem[], RecipeListItem[]>(loadRecipeList, (items) => items)
 
-export const useRecipe = (recipeId: string) =>
+/** The recipe as the API holds it, for the editor. */
+export const useRecipeDetail = (recipeId: string) => useLoaded(() => loadRecipe(recipeId), (detail: RecipeDetail) => detail)
+
+export const useRecipe =(recipeId: string) =>
   useLoaded(() => loadRecipe(recipeId), (detail): Recipe => recipeFromApi(detail))

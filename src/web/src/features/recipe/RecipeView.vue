@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AppButton from '@/ui/AppButton.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import { ingredientAmount, ingredientLabel, parseScale, scaleOptions, unitOptions, type Recipe } from './recipeView'
@@ -31,7 +32,10 @@ const panels = [
 
 <template>
   <div class="p-4 md:p-6">
-    <h1 class="text-2xl font-semibold">{{ recipe.title }}</h1>
+    <div class="flex items-start justify-between gap-3">
+      <h1 class="text-2xl font-semibold">{{ recipe.title }}</h1>
+      <AppButton variant="secondary" label="Edit" :to="`/recipes/${recipe.id}/edit`" />
+    </div>
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
     <AppPanels :panels="panels">
       <template #ingredients>
