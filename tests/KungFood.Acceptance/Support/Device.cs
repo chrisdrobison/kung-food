@@ -11,6 +11,8 @@ public sealed class Device
 
     public IPage Page { get; private set; } = null!;
 
+    public IAPIRequestContext Api => _context.APIRequest;
+
     public async Task StartAsync()
     {
         _context = await AcceptanceRun.Browser.NewContextAsync(

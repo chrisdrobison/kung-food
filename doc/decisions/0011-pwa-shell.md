@@ -10,7 +10,7 @@ Date: 2026-12-07. Status: accepted.
 
 1. `vite-plugin-pwa` in `generateSW` mode with `registerType: 'prompt'`. The manifest is declared in `vite.config.ts`: name, `start_url` and `scope` `/`, `display: standalone`, `theme_color` the primary token (`forest-800`), `background_color` the ground token (`sage-50`), and 192 and 512 pixel PNG icons (the 512 also as maskable) in `public/`, drawn from `public/icon.svg`.
 2. The service worker precaches the build output: HTML, scripts, styles, the self-hosted woff2 fonts, the icons and the manifest. Navigations fall back to the precached `index.html`, except paths under `/api/`.
-3. There are no runtime caching routes. `/api/...` is never served from the precache or any cache, and nothing per-user is stored. Offline data (the write queue, cached recipes) is a later slice and will use IndexedDB scoped to the signed-in household, not the Cache Storage.
+3. There are no runtime caching routes. `/api/...` is never served from the precache or any cache, and nothing per-user is stored. Offline data is kept by the app in IndexedDB, not the Cache Storage: recipes read from the API since issue 113, held for one account at a time and cleared on sign-out; the write queue is a later slice.
 4. A new version waits. `src/layout/UpdatePrompt.vue`, built from `AppButton`, shows "A new version is ready." with Later and Update. Update activates the waiting worker and reloads; Later hides the prompt until the next visit.
 5. `npm run check:pwa` fails the build when the output has no valid manifest or no worker precaching the shell, and proves its own failure cases against broken copies of `dist/`. CI runs it in the web checks.
 

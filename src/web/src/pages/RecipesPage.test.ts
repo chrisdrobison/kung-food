@@ -1,0 +1,127 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearOffline } from '@/features/offline/offlineStore'
+import { problem, cook } from '@/test/authFakes'
+import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { household, householdId, soupId } from '@/test/recipeFakes'
+import { stubViewport } from '@/test/viewport'
+
+const listPath = `GET /api/households/${householdId}/recipes`
+const online = {
+  'GET /api/auth/me': () => Response.json(cook),
+  'GET /api/households': () => Response.json([household]),
+}
+const text = (root: HTMLElement) => root.querySelector('main')!.textContent!
+const settled = (app: { root: HTMLElement }) =>
+  vi.waitFor(() => expect(app.root.textContent).not.toContain('Loading recipes'))
+async function open(answers: Record<string, () => Response>) {
+  const app = await mountRoutedApp('/recipes', answers, true)
+  await settled(app)
+  return app
+}
+
+beforeEach(async () => {
+  localStorage.clear()
+  await clearOffline()
+  stubViewport(1360)
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('the recipes list', () => {
+  it('shows the household recipes by title, in the order the API gives them', async () => {
+    const app = await open({
+        ...online,
+        [listPath]: () =>
+          Response.json([
+            { id: soupId, title: 'Zucchini bread', createdAt: '2026-12-01T00:00:00Z' },
+            { id: 'b', title: 'Apple pie', createdAt: '2026-12-02T00:00:00Z' },
+          ]),
+      })
+    const links = [...app.root.querySelectorAll<HTMLAnchorElement>('main ul a')]
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['Zucchini bread', 'Apple pie'])
+    expect(links[0]!.getAttribute('href')).toBe(`/recipes/${soupId}`)
+  })
+
+  it('says there are no recipes and offers to add one', async () => {
+    const app = await open({ ...online, [listPath]: () => Response.json([]) })
+    expect(text(app.root)).toContain('No recipes yet')
+    const add = [...app.root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.includes('Add a recipe'))!
+    add.click()
+    await vi.waitFor(() => expect(app.where().path).toBe('/recipes/new'))
+    expect(text(app.root)).toContain('Add a recipe')
+  })
+
+  it('shows the problem the API gives when the list cannot be read', async () => {
+    const app = await open({ ...online, [listPath]: () => problem(500, 'boom', 'The kitchen is on fire.') })
+    expect(text(app.root)).toContain('Could not load your recipes')
+    expect(text(app.root)).toContain('The kitchen is on fire.')
+    expect(app.button('Try again')).toBeDefined()
+  })
+
+  it('says it could not reach the server when offline with nothing saved', async () => {
+    const app = await open({ ...online, [listPath]: () => Promise.reject(new TypeError('x')) as never })
+    expect(text(app.root)).toContain('Could not reach Kung Food')
+  })
+
+  it('asks for nothing outside the signed-in household', async () => {
+    const app = await open({ ...online, [listPath]: () => Response.json([]) })
+    const paths = app.requests.map((r) => new URL(r.url).pathname)
+    expect(paths.filter((p) => p.includes('/recipes'))).toEqual([`/api/households/${householdId}/recipes`])
+  })
+})
+
+describe('the recipes list offline', () => {
+  const offline = () => {
+    throw new TypeError('Failed to fetch')
+  }
+  const answers = {
+    'GET /api/auth/me': offline,
+    'GET /api/households': offline,
+    [listPath]: offline,
+  }
+
+  it('opens from the copy saved on the last visit', async () => {
+    const first = await open({ ...online, [listPath]: () => Response.json([{ id: soupId, title: 'Lentil soup', createdAt: '2026-12-01T00:00:00Z' }]) })
+    await first.settle()
+    first.stop()
+    first.root.remove()
+
+    const second = await open(answers)
+    await second.settle()
+    expect(text(second.root)).toContain('Lentil soup')
+    expect(text(second.root)).toContain('saved on this device')
+  })
+
+  it('does not show a list that another account saved on the device', async () => {
+    const first = await open({ ...online, [listPath]: () => Response.json([{ id: soupId, title: 'Ann private soup', createdAt: '2026-12-01T00:00:00Z' }]) })
+    await first.settle()
+    first.stop()
+
+    const bob = { ...cook, id: '7d6b0b1e-0000-4000-8000-0000000000bb', displayName: 'Bob' }
+    const second = await open({ ...online, 'GET /api/auth/me': () => Response.json(bob), [listPath]: () => Response.json([]) })
+    await second.settle()
+    second.stop()
+
+    const third = await open(answers)
+    await third.settle()
+    expect(text(third.root)).not.toContain('Ann private soup')
+  })
+
+  it('is removed when the person signs out', async () => {
+    const first = await open({
+        ...online,
+        [listPath]: () => Response.json([{ id: soupId, title: 'Lentil soup', createdAt: '2026-12-01T00:00:00Z' }]),
+        'POST /api/auth/sign-out': () => new Response(null, { status: 204 }),
+      })
+    await first.settle()
+    const { useSessionStore } = await import('@/features/session/useSessionStore')
+    expect(await useSessionStore().signOut()).toBeNull()
+    first.stop()
+
+    localStorage.setItem('kf-signed-in', '1')
+    const second = await open(answers)
+    await second.settle()
+    expect(text(second.root)).not.toContain('Lentil soup')
+  })
+})

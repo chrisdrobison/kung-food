@@ -1,0 +1,50 @@
+import type { Fraction, IngredientLineDetail, RecipeDetail } from '@/api'
+
+export const householdId = '11111111-0000-4000-8000-000000000001'
+export const soupId = '22222222-0000-4000-8000-000000000001'
+
+export const frac = (numerator: number, denominator = 1): Fraction => ({ numerator, denominator })
+
+export const line = (id: string, over: Partial<IngredientLineDetail> = {}): IngredientLineDetail => ({
+  id,
+  text: id,
+  quantity: null,
+  unit: null,
+  food: null,
+  note: null,
+  quantityTo: null,
+  ...over,
+})
+
+export const soup: RecipeDetail = {
+  id: soupId,
+  title: 'Lentil soup',
+  createdAt: '2026-12-01T10:00:00Z',
+  updatedAt: '2026-12-01T10:00:00Z',
+  version: 1,
+  ingredientGroups: [
+    {
+      id: 'g1',
+      name: 'Soup',
+      lines: [
+        line('flour', { text: '1/3 cup flour', quantity: frac(1, 3), unit: 'cup', food: 'flour', note: 'sifted' }),
+        line('garlic', { text: '4 garlic', quantity: frac(4), food: 'garlic' }),
+        line('chilli', { text: '1/2 to 1 tsp chilli', quantity: frac(1, 2), quantityTo: frac(1), unit: 'tsp', food: 'chilli flakes' }),
+        line('salt', { text: 'salt to taste', food: 'salt', note: 'to taste' }),
+        line('loose', { text: 'a handful of parsley, torn' }),
+      ],
+    },
+    { id: 'g2', name: 'Finish', lines: [line('oil', { text: '1 tbsp oil', quantity: frac(1), unit: 'tbsp', food: 'olive oil' })] },
+  ],
+  stepGroups: [
+    { id: 's1', name: 'Cook', steps: [{ id: 'a', text: 'Warm the oil.' }, { id: 'b', text: 'Add the lentils.' }] },
+    { id: 's2', name: null, steps: [{ id: 'c', text: 'Serve hot.' }] },
+  ],
+}
+
+export const household = {
+  id: householdId,
+  name: 'Home',
+  role: 'Owner',
+  members: [{ accountId: '7d6b0b1e-0000-4000-8000-000000000001', displayName: 'Cook', role: 'Owner' }],
+}
