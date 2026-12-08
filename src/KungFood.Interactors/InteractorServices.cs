@@ -25,6 +25,7 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IHouseholdRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IEaterRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IInvitationRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IRecipeRepository>();
 
             configure?.Invoke(options);
         });

@@ -65,6 +65,18 @@ internal static class Problems
         StatusCodes.Status409Conflict
     );
 
+    internal static readonly Problem RecipeInvalid = new(
+        "urn:kungfood:problem:recipe-invalid",
+        "The recipe has a part that is missing or not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem NoSuchRecipe = new(
+        "urn:kungfood:problem:no-such-recipe",
+        "No such recipe",
+        StatusCodes.Status404NotFound
+    );
+
     internal static readonly Problem OwnerOnly = new(
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",

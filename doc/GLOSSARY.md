@@ -30,6 +30,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Recipe | Title, description, yield, times, photos, source, ingredient groups, step groups, tags and notes, with the original text kept beside the structure. Every save is a version. |
 | Share link | A public read-only link to a recipe or cookbook, using an unguessable, revocable token that may expire. |
 | Step | Text, the ingredient lines it uses, detected timers, and an optional photo. Steps are grouped the way ingredients are. |
+| Step group | A named section of steps ("Mix", "Cook"), like an ingredient group. A recipe with no sections has one unnamed group. Order is preserved. |
 | Sub-recipe | A recipe used as an ingredient line of another recipe. Its quantities flow into the shopping list. |
 | Verdict | One eater's reaction to a cooked meal: loved, liked, tolerated or refused, plus an optional note. |
 | Version | A saved state of a recipe. Every edit keeps one, so any edit can be reversed. |

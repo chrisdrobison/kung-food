@@ -1,6 +1,6 @@
 # KungFood.Domain
 
-The domain types and the rules that belong to them: `Account`, `ExternalLogin`, `Household`, `Member`, `Eater`, `Invitation`, `Blob`, the facts and refusals of an image (`ImageFacts`, `ImageRefusal`, `ImageOutcome<T>`), and who is asking (`Caller`). Terms follow [the glossary](../../doc/GLOSSARY.md).
+The domain types and the rules that belong to them: `Account`, `ExternalLogin`, `Household`, `Member`, `Eater`, `Invitation`, `Recipe` with its groups, lines and steps, `Blob`, the facts and refusals of an image (`ImageFacts`, `ImageRefusal`, `ImageOutcome<T>`), and who is asking (`Caller`). Terms follow [the glossary](../../doc/GLOSSARY.md).
 
 ## References
 
@@ -14,7 +14,7 @@ The domain types and the rules that belong to them: `Account`, `ExternalLogin`, 
 
 ## Where things go
 
-One folder per slice, one type per file: `Eaters/Eater.cs`, `Eaters/EaterRules.cs`, `Households/Caller.cs`, `Invitations/InvitationRules.cs`.
+One folder per slice, one type per file: `Eaters/Eater.cs`, `Eaters/EaterRules.cs`, `Recipes/Recipe.cs`, `Households/Caller.cs`, `Invitations/InvitationRules.cs`.
 
 ## Tests
 
