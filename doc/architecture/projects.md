@@ -23,6 +23,7 @@ flowchart TB
         S3["DataSources.S3"]
         Imaging["DataSources.Imaging"]
         PageFetcher["DataSources.PageFetcher"]
+        RecipePages["DataSources.RecipePages"]
     end
 
     Contracts["Contracts<br/>API request and response types"]
@@ -38,6 +39,7 @@ flowchart TB
     Web --> Postgres
     Web --> S3
     Web --> PageFetcher
+    Web --> RecipePages
     Migrator --> Postgres
     Migrator --> Defaults
     Interactors --> Application
@@ -59,6 +61,8 @@ flowchart TB
     PageFetcher --> Domain
     PageFetcher --> Kitchen
     PageFetcher --> Repositories
+    RecipePages --> Domain
+    RecipePages --> Repositories
     Domain --> Kitchen
 
     Vue["Vue web app<br/>src/web"]
@@ -72,6 +76,7 @@ flowchart TB
     S3 -. "S3 API" .-> Blob
     Imaging -. "Meziantou.Framework.Imaging" .-> Codecs
     PageFetcher -. "HTTP, public addresses only" .-> Sites
+    RecipePages -. "AngleSharp, System.Text.Json" .-> Pages["Page HTML<br/>parsed in process"]
     AppHost -. "starts" .-> Web
     AppHost -. "starts" .-> Migrator
     AppHost -. "starts" .-> Vue
@@ -82,6 +87,6 @@ flowchart TB
 
 Solid arrows are project references. Dotted arrows are not: the web app calls the API over HTTP, a data source talks to its service at run time, and the AppHost starts things by path or image and references no project.
 
-`DataSources.Imaging` is not referenced by the web host yet: nothing calls the image processor in production until Phase 1. In development the blob store is the `floci` S3 emulator. The TypeScript port of Kitchen lives in `src/web/src/kitchen/`, so it is inside the Vue app box. Both engines read the golden tables in `src/fixtures/kitchen/`. `DataSources.PageFetcher` fetches the page of an import and refuses any address that is not public ([ADR 0020](../decisions/0020-guarded-page-fetch.md)); its test project `KungFood.PageFetcher.Tests` serves pages from a local server and needs no Docker.
+`DataSources.Imaging` is not referenced by the web host yet: nothing calls the image processor in production until Phase 1. `DataSources.RecipePages` is registered by the web host but nothing calls the page reader until the import slices of Phase 1. In development the blob store is the `floci` S3 emulator. The TypeScript port of Kitchen lives in `src/web/src/kitchen/`, so it is inside the Vue app box. Both engines read the golden tables in `src/fixtures/kitchen/`. `DataSources.PageFetcher` fetches the page of an import and refuses any address that is not public ([ADR 0020](../decisions/0020-guarded-page-fetch.md)); its test project `KungFood.PageFetcher.Tests` serves pages from a local server and needs no Docker.
 
 Only the acceptance tests are drawn among the test projects: they reference the AppHost and nothing else of ours, plus `KungFood.StandIns`, a library of stand-ins for outside services (Google) that references nothing of ours, and they see the system only through the browser (`AcceptanceRules`). The other test projects are described in [tests/README.md](../../tests/README.md).

@@ -50,6 +50,11 @@ public static class HouseholdScopeAllowList
             "Fetches a public address and keeps nothing, so it has no household data to scope."
         ),
         new(
+            typeof(IRecipePageReader),
+            null,
+            "Reads the HTML it is handed and keeps nothing, so it has no household data to scope."
+        ),
+        new(
             typeof(IHouseholdRepository),
             nameof(IHouseholdRepository.ForAccountAsync),
             "Finds the households of one account, so it cannot be given one."

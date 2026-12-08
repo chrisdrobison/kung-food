@@ -15,6 +15,7 @@
     <Project Path="src/DataSources/KungFood.DataSources.Imaging/KungFood.DataSources.Imaging.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.PageFetcher/KungFood.DataSources.PageFetcher.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.Postgres/KungFood.DataSources.Postgres.csproj" />
+    <Project Path="src/DataSources/KungFood.DataSources.RecipePages/KungFood.DataSources.RecipePages.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.S3/KungFood.DataSources.S3.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -25,6 +26,7 @@
     <Project Path="tests/KungFood.Imaging.Tests/KungFood.Imaging.Tests.csproj" />
     <Project Path="tests/KungFood.Kitchen.Tests/KungFood.Kitchen.Tests.csproj" />
     <Project Path="tests/KungFood.PageFetcher.Tests/KungFood.PageFetcher.Tests.csproj" />
+    <Project Path="tests/KungFood.RecipePages.Tests/KungFood.RecipePages.Tests.csproj" />
     <Project Path="tests/KungFood.Specs/KungFood.Specs.csproj" />
     <Project Path="tests/KungFood.StandIns/KungFood.StandIns.csproj" />
     <Project Path="tests/KungFood.Testing/KungFood.Testing.csproj" />

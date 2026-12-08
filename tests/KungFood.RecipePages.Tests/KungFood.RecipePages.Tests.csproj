@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="TUnit.Assertions.Enums" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/DataSources/KungFood.DataSources.RecipePages/KungFood.DataSources.RecipePages.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None
+      Include="../../src/fixtures/recipe-pages/*.html"
+      Link="fixtures/recipe-pages/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+</Project>

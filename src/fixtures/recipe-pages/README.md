@@ -1,0 +1,33 @@
+# Recipe pages
+
+Saved pages for `KungFood.RecipePages.Tests`. Every page publishes an invented recipe; no text, image or address from a real site is kept. Each `lentil-stew-*` page publishes the same Smoky Lentil & Tomato Stew in a different shape, so each must read back as `lentil-stew.html` does.
+
+| Page | Shape it proves |
+|---|---|
+| `lentil-stew` | Clean JSON-LD: array of `HowToStep`, image as a string, a canonical link |
+| `lentil-stew-seo-graph` | `@graph` among Organization, WebSite, ImageObject, WebPage, BreadcrumbList, Person and Article; author and image by `@id` |
+| `lentil-stew-type-array` | `@type` as an array with a prefixed name, author as an array, yield as a number |
+| `lentil-stew-sections` | `HowToSection` with nested `HowToStep` |
+| `lentil-stew-steps-one-string` | Steps as one string with mixed line breaks |
+| `lentil-stew-image-object` | Image as an `ImageObject` |
+| `lentil-stew-image-array` | Image as an array of a string and an object |
+| `lentil-stew-entities` | Entities, double-encoded entities, tags and extra space inside text |
+| `lentil-stew-microdata` | Microdata only: `meta`, `time`, `img` and a nested author item |
+| `lentil-stew-microdata-sections` | Microdata `HowToSection` and `HowToStep` items, `link` and `a` values |
+| `malformed-json-ld-beside-good` | A broken block and an empty one beside a good one |
+| `malformed-json-ld` | Only a broken block: nothing found |
+| `no-recipe` | JSON-LD and microdata with no Recipe: nothing found |
+
+## Pages shaped like real sites
+
+Each `site-*` page keeps the structure of the structured data one real site published on 2026-12-08: the script blocks and their attributes, the node types, the keys, the nesting and the `@id` links. Every value was replaced: the recipe's own fields with the lentil stew, addresses with `example.com` ones, all other text with filler. Lists other than the ingredients, the steps and an `@graph` were cut to two entries. Dates, durations and numbers were left as they were. The pages were fetched once with a plain bot user agent, honouring `robots.txt`; sites that refused are not here.
+
+| Page | What its shape has |
+|---|---|
+| `site-budgetbytes-com`, `site-minimalistbaker-com`, `site-natashaskitchen-com`, `site-recipetineats-com` | One `yoast-schema-graph` block; the Recipe (WP Recipe Maker) among Article, WebPage, ImageObject, BreadcrumbList, WebSite, Organization and Person; author and `isPartOf` by `@id`; steps with `name`, `text` and `url` |
+| `site-sallysbakingaddiction-com`, `site-pinchofyum-com` | The same graph with a Tasty Recipes Recipe |
+| `site-101cookbooks-com`, `site-tasteofhome-com` | A Recipe block of its own beside an SEO block |
+| `site-kingarthurbaking-com` | `HowToSection` items followed by `HowToTip` items in `recipeInstructions` |
+| `site-bbc-co-uk` | Steps as an array of strings; image as an array |
+| `site-bonappetit-com`, `site-delish-com`, `site-food-com`, `site-marmiton-org` | Publisher pages: a lone Recipe with article fields, `ImageObject` or image arrays, yield as text |
+| `site-smittenkitchen-com` | The Jetpack recipe block: microdata for the name, yield and ingredients; the directions marked only by the `e-instructions` class; no image or author |

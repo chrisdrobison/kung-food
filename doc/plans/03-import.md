@@ -87,6 +87,10 @@ flowchart TD
 8. Review screen: source and draft side by side, per-field confidence flags, "inferred by AI" markers, editable.
 9. Save with provenance: source, method, parser and model versions, snapshot link.
 
+### Built so far
+
+Steps 3 and 4 for web pages, in part (issue 132, [ADR 0021](../decisions/0021-recipe-page-reader.md)): `IRecipePageReader` (`KungFood.DataSources.RecipePages`) reads JSON-LD, then microdata, into an `ExtractedRecipe`, and `CompletenessScore` says whether it has a name, two ingredients, a step and an image. It is proven on saved pages in `KungFood.RecipePages.Tests` and called by nothing yet. Not built: RDFa, OpenGraph, the plugin HTML pass for ingredient groups (issue 137), the model fallback (issue 139), and documents.
+
 ## Sources
 
 | Source | How | Phase | Caveats |
