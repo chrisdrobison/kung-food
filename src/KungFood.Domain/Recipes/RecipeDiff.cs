@@ -125,6 +125,8 @@ public static class RecipeDiff
                 );
             if (!string.Equals(before.Step.Text, step.Text, StringComparison.Ordinal))
                 changes.Add(new StepTextChanged(before.Step, step));
+            if (LinksChanged(before.Step, step))
+                changes.Add(new StepLinksChanged(before.Step, step));
         }
         changes.AddRange(
             from.StepGroups.SelectMany(g => g.Steps.Select(s => (Step: s, Group: g)))
@@ -139,6 +141,15 @@ public static class RecipeDiff
             )
                 changes.Add(new RecipePartsReordered(RecipePart.Steps, group.Id, group.Name));
     }
+
+    // An edit of the text moves the spans, so then only the set of linked lines counts.
+    private static bool LinksChanged(Step before, Step after) =>
+        string.Equals(before.Text, after.Text, StringComparison.Ordinal)
+            ? !before.Links.SequenceEqual(after.Links)
+            : !before
+                .Links.Select(l => l.LineId)
+                .Order()
+                .SequenceEqual(after.Links.Select(l => l.LineId).Order());
 
     // Only the parts present on both sides count, so an addition or a removal is not also a reorder.
     private static bool Reordered(IEnumerable<Guid> before, IEnumerable<Guid> after)

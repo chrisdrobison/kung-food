@@ -32,6 +32,8 @@ export interface KindMoves<G, T> {
 export interface EditorMoves {
   ingredients: KindMoves<IngredientGroupDraft, LineDraft>
   steps: KindMoves<StepGroupDraft, StepDraft>
+  /** Says something through the editor's one polite live region. */
+  announce: (text: string) => void
 }
 
 const movesKey: InjectionKey<EditorMoves> = Symbol('editor moves')
@@ -140,6 +142,7 @@ export function provideEditorMoves(editor: RecipeEditor, root: () => HTMLElement
   }
 
   const moves: EditorMoves = {
+    announce: (text) => void announce(text),
     ingredients: movesFor<IngredientGroupDraft, LineDraft>({
       groups: () => editor.draft.ingredientGroups,
       items: (group) => group.lines,

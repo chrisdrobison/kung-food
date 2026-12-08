@@ -60,7 +60,17 @@ internal static class RecipeHistoryFixtures
         new(group.Name, [.. group.Lines.Select(Keep)], group.Id);
 
     public static StepGroupDraft Keep(StepGroup group) =>
-        new(group.Name, [.. group.Steps.Select(s => new StepDraft(s.Text, s.Id))], group.Id);
+        new(
+            group.Name,
+            [
+                .. group.Steps.Select(s => new StepDraft(
+                    s.Text,
+                    s.Id,
+                    [.. s.Links.Select(l => new StepLinkDraft(l.LineId, null, l.Start, l.Length))]
+                )),
+            ],
+            group.Id
+        );
 
     public static IngredientLineDraft Keep(IngredientLine line) =>
         new(

@@ -103,6 +103,11 @@ internal static class RecipeHistoryMapping
                 Step = c.After.ToDetail(),
                 PreviousStep = c.Before.ToDetail(),
             },
+            StepLinksChanged c => Of(RecipeChangeKind.StepLinksChanged) with
+            {
+                Step = c.After.ToDetail(),
+                PreviousStep = c.Before.ToDetail(),
+            },
             RecipePartsReordered c => Group(
                 RecipeChangeKind.PartsReordered,
                 c.GroupId,
@@ -119,8 +124,6 @@ internal static class RecipeHistoryMapping
             },
             _ => throw new InvalidOperationException($"No contract for {change.GetType().Name}."),
         };
-
-    private static StepDetail ToDetail(this Step step) => new(step.Id, step.Text);
 
     private static RecipeChangeDetail Of(RecipeChangeKind kind) =>
         new(kind, null, null, null, null, null, null, null, null, null, null);

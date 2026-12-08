@@ -37,8 +37,31 @@ export const soup: RecipeDetail = {
     { id: 'g2', name: 'Finish', lines: [line('oil', { text: '1 tbsp oil', quantity: frac(1), unit: 'tbsp', food: 'olive oil' })] },
   ],
   stepGroups: [
-    { id: 's1', name: 'Cook', steps: [{ id: 'a', text: 'Warm the oil.' }, { id: 'b', text: 'Add the lentils.' }] },
-    { id: 's2', name: null, steps: [{ id: 'c', text: 'Serve hot.' }] },
+    { id: 's1', name: 'Cook', steps: [{ id: 'a', text: 'Warm the oil.', links: [] }, { id: 'b', text: 'Add the lentils.', links: [] }] },
+    { id: 's2', name: null, steps: [{ id: 'c', text: 'Serve hot.', links: [] }] },
+  ],
+}
+
+/** The soup with its first step linking the olive oil and its second linking the chilli and the flour. */
+export const linkedSoup: RecipeDetail = {
+  ...soup,
+  stepGroups: [
+    {
+      id: 's1',
+      name: 'Cook',
+      steps: [
+        { id: 'a', text: 'Warm the oil.', links: [{ lineId: 'oil', start: 9, length: 3 }] },
+        {
+          id: 'b',
+          text: 'Add chilli and flour.',
+          links: [
+            { lineId: 'chilli', start: 4, length: 6 },
+            { lineId: 'flour', start: 15, length: 5 },
+          ],
+        },
+      ],
+    },
+    { id: 's2', name: null, steps: [{ id: 'c', text: 'Serve hot.', links: [] }] },
   ],
 }
 

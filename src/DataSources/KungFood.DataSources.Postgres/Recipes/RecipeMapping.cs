@@ -26,7 +26,19 @@ internal static class RecipeMapping
                         [
                             .. g
                                 .Steps.OrderBy(s => s.Position)
-                                .Select(s => new Domain.Recipes.Step(s.Id, s.Text)),
+                                .Select(s => new Domain.Recipes.Step(
+                                    s.Id,
+                                    s.Text,
+                                    [
+                                        .. s
+                                            .Links.OrderBy(l => l.Start)
+                                            .Select(l => new Domain.Recipes.IngredientLink(
+                                                l.LineId,
+                                                l.Start,
+                                                l.Length
+                                            )),
+                                    ]
+                                )),
                         ]
                     )),
             ],
@@ -121,6 +133,17 @@ internal static class RecipeMapping
             GroupId = groupId,
             Position = position,
             Text = step.Text,
+            Links =
+            [
+                .. step.Links.Select(l => new StepIngredientLink
+                {
+                    HouseholdId = householdId,
+                    StepId = step.Id,
+                    Start = l.Start,
+                    Length = l.Length,
+                    LineId = l.LineId,
+                }),
+            ],
         };
 
     private static Domain.Recipes.IngredientLine ToDomain(IngredientLine row) =>

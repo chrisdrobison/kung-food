@@ -184,7 +184,7 @@ describe('adding and removing', () => {
     expect(body.ingredientGroups).toHaveLength(1)
     expect(body.ingredientGroups![0]!.lines).toHaveLength(1)
     expect(body.stepGroups).toHaveLength(1)
-    expect(body.stepGroups![0]!.steps).toEqual(['Boil.'])
+    expect(body.stepGroups![0]!.steps).toEqual([{ text: 'Boil.', links: [] }])
   })
 
   it('sends a named group and a step with line breaks as typed', () => {
@@ -195,7 +195,7 @@ describe('adding and removing', () => {
     const body = editor.toNewRecipe()
     expect(body.title).toBe('Soup')
     expect(body.ingredientGroups![0]!.name).toBe('Marinade')
-    expect(body.stepGroups![0]!.steps).toEqual(['Mix.\nRest.'])
+    expect(body.stepGroups![0]!.steps).toEqual([{ text: 'Mix.\nRest.', links: [] }])
   })
 })
 

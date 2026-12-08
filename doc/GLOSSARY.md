@@ -28,10 +28,11 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Ingredient group | A named section of ingredients ("Marinade", "Sauce"). A recipe with no sections has one unnamed group. Order is preserved. |
 | Ingredient line | One ingredient in a recipe: original text, quantity, unit, food (or sub-recipe), preparation note, optional flag, scale mode override. The original text is always kept. |
 | Ingredient line parser | The Kitchen engine function that reads free text into a quantity, unit, food and note with no AI. Text it cannot read comes back as the original with no parts. |
+| Ingredient link | A span of a step's text that points at one ingredient line of the same recipe: line id, start and length in UTF-16 code units. The text stays plain; deleting the line drops the link and keeps the text. Type: `IngredientLink`. |
 | Recipe history | The versions of one recipe, newest first, each with who saved it and when and the changes since the version before. A member can restore an earlier version; the restore is itself a new version. |
 | Recipe | Title, description, yield, times, photos, source, ingredient groups, step groups, tags and notes, with the original text kept beside the structure. Every save is a version. |
 | Share link | A public read-only link to a recipe or cookbook, using an unguessable, revocable token that may expire. |
-| Step | Text, the ingredient lines it uses, detected timers, and an optional photo. Steps are grouped the way ingredients are. |
+| Step | Text, its ingredient links, detected timers, and an optional photo. Steps are grouped the way ingredients are. |
 | Step group | A named section of steps ("Mix", "Cook"), like an ingredient group. A recipe with no sections has one unnamed group. Order is preserved. |
 | Sub-recipe | A recipe used as an ingredient line of another recipe. Its quantities flow into the shopping list. |
 | Verdict | One eater's reaction to a cooked meal: loved, liked, tolerated or refused, plus an optional note. |

@@ -59,8 +59,16 @@ public class RecipesOverTheApi
                 },
                 stepGroups = new object[]
                 {
-                    new { name = "Mix", steps = new[] { "Whisk.", "Rest." } },
-                    new { name = "Cook", steps = new[] { "Heat the pan.", "Flip." } },
+                    new
+                    {
+                        name = "Mix",
+                        steps = new[] { new { text = "Whisk." }, new { text = "Rest." } },
+                    },
+                    new
+                    {
+                        name = "Cook",
+                        steps = new[] { new { text = "Heat the pan." }, new { text = "Flip." } },
+                    },
                 },
             }
         );
@@ -594,6 +602,147 @@ public class RecipesOverTheApi
         await Assert.That(read.GetProperty("version").GetInt32()).IsEqualTo(2);
     }
 
+    [Test]
+    public async Task A_step_links_a_line_by_ref_then_by_id_and_a_line_of_another_recipe_is_refused()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var created = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new
+            {
+                title = "Pancakes",
+                ingredientGroups = new object[]
+                {
+                    new { lines = new object[] { new { text = "2 eggs", @ref = "eggs" } } },
+                },
+                stepGroups = new object[]
+                {
+                    new
+                    {
+                        steps = new object[]
+                        {
+                            new
+                            {
+                                text = "Whisk the eggs.",
+                                links = new[]
+                                {
+                                    new
+                                    {
+                                        lineRef = "eggs",
+                                        start = 10,
+                                        length = 4,
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            }
+        );
+        var made = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var url = $"/api/households/{household}/recipes/{made.GetProperty("id").GetGuid()}";
+        var eggs = made.GetProperty("ingredientGroups")[0]
+            .GetProperty("lines")[0]
+            .GetProperty("id");
+        var step = made.GetProperty("stepGroups")[0].GetProperty("steps")[0];
+        var other = await (
+            await browser.Post(
+                $"/api/households/{household}/recipes",
+                new
+                {
+                    title = "Waffles",
+                    ingredientGroups = new object[]
+                    {
+                        new { lines = new object[] { new { text = "batter" } } },
+                    },
+                }
+            )
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        var foreign = other
+            .GetProperty("ingredientGroups")[0]
+            .GetProperty("lines")[0]
+            .GetProperty("id");
+
+        object Update(object link) =>
+            new
+            {
+                version = 1,
+                title = "Pancakes",
+                ingredientGroups = new object[]
+                {
+                    new
+                    {
+                        id = made.GetProperty("ingredientGroups")[0].GetProperty("id"),
+                        lines = new object[] { new { id = eggs, text = "2 eggs" } },
+                    },
+                },
+                stepGroups = new object[]
+                {
+                    new
+                    {
+                        id = made.GetProperty("stepGroups")[0].GetProperty("id"),
+                        steps = new object[]
+                        {
+                            new
+                            {
+                                id = step.GetProperty("id"),
+                                text = "Whisk the eggs.",
+                                links = new[] { link },
+                            },
+                        },
+                    },
+                },
+            };
+
+        var refused = await browser.Put(
+            url,
+            Update(
+                new
+                {
+                    lineId = foreign,
+                    start = 10,
+                    length = 4,
+                }
+            )
+        );
+        var kept = await browser.Put(
+            url,
+            Update(
+                new
+                {
+                    lineId = eggs,
+                    start = 10,
+                    length = 4,
+                }
+            )
+        );
+
+        await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        var link = step.GetProperty("links")[0];
+        await Assert.That(link.GetProperty("lineId").GetGuid()).IsEqualTo(eggs.GetGuid());
+        await Assert.That(link.GetProperty("start").GetInt32()).IsEqualTo(10);
+        await Assert.That(link.GetProperty("length").GetInt32()).IsEqualTo(4);
+        await AssertProblem(
+            refused,
+            HttpStatusCode.BadRequest,
+            "recipe-invalid",
+            "stepGroups[0].steps[0].links[0].lineId"
+        );
+        await Assert.That(kept.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var read = await (await browser.Get(url)).Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(read.GetProperty("version").GetInt32()).IsEqualTo(2);
+        await Assert
+            .That(
+                read.GetProperty("stepGroups")[0]
+                    .GetProperty("steps")[0]
+                    .GetProperty("links")
+                    .GetArrayLength()
+            )
+            .IsEqualTo(1);
+    }
+
     private static async Task<JsonElement> CreateTwoGroupRecipe(Browser browser, Guid household)
     {
         var created = await browser.Post(
@@ -616,7 +765,11 @@ public class RecipesOverTheApi
                 },
                 stepGroups = new object[]
                 {
-                    new { name = "Mix", steps = new[] { "Whisk.", "Rest." } },
+                    new
+                    {
+                        name = "Mix",
+                        steps = new[] { new { text = "Whisk." }, new { text = "Rest." } },
+                    },
                 },
             }
         );

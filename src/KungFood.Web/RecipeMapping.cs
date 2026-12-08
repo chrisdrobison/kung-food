@@ -24,10 +24,23 @@ internal static class RecipeMapping
                 .. recipe.StepGroups.Select(g => new StepGroupDetail(
                     g.Id,
                     g.Name,
-                    [.. g.Steps.Select(s => new StepDetail(s.Id, s.Text))]
+                    [.. g.Steps.Select(ToDetail)]
                 )),
             ]
         );
+
+    internal static StepDetail ToDetail(this Domain.Recipes.Step step) =>
+        new(
+            step.Id,
+            step.Text,
+            [.. step.Links.Select(l => new IngredientLinkDetail(l.LineId, l.Start, l.Length))]
+        );
+
+    private static StepLinkDraft ToDraft(StepLinkRequest link) =>
+        new(link.LineId, link.LineRef, link.Start, link.Length);
+
+    private static IReadOnlyList<StepLinkDraft> ToDrafts(IReadOnlyList<StepLinkRequest>? links) =>
+        [.. (links ?? []).Select(ToDraft)];
 
     public static RecipeListItem ToListItem(this Domain.Recipes.RecipeListing listing) =>
         new(listing.Id, listing.Title, listing.CreatedAt);
@@ -45,7 +58,7 @@ internal static class RecipeMapping
             [
                 .. (request.StepGroups ?? []).Select(g => new StepGroupDraft(
                     g.Name,
-                    [.. (g.Steps ?? []).Select(s => new StepDraft(s))]
+                    [.. (g.Steps ?? []).Select(s => new StepDraft(s.Text, null, ToDrafts(s.Links)))]
                 )),
             ]
         );
@@ -70,7 +83,13 @@ internal static class RecipeMapping
             [
                 .. (request.StepGroups ?? []).Select(g => new StepGroupDraft(
                     g.Name,
-                    [.. (g.Steps ?? []).Select(s => new StepDraft(s.Text, s.Id))],
+                    [
+                        .. (g.Steps ?? []).Select(s => new StepDraft(
+                            s.Text,
+                            s.Id,
+                            ToDrafts(s.Links)
+                        )),
+                    ],
                     g.Id
                 )),
             ]
@@ -100,7 +119,8 @@ internal static class RecipeMapping
             line.Food,
             line.Note,
             line.QuantityTo?.Numerator,
-            line.QuantityTo?.Denominator
+            line.QuantityTo?.Denominator,
+            Ref: line.Ref
         );
 
     private static IngredientLineDraft ToDraft(UpdatedIngredientLine line) =>
@@ -113,6 +133,7 @@ internal static class RecipeMapping
             line.Note,
             line.QuantityTo?.Numerator,
             line.QuantityTo?.Denominator,
-            line.Id
+            line.Id,
+            line.Ref
         );
 }

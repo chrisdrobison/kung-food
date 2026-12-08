@@ -1,6 +1,6 @@
-import type { Fraction, IngredientLineDetail, RecipeDetail } from '@/api'
+import type { Fraction, IngredientLineDetail, RecipeDetail, StepDetail } from '@/api'
 import { type Quantity, exact, findUnit, range, ratio } from '@/kitchen'
-import type { Ingredient, Recipe } from './recipeView'
+import type { Ingredient, Recipe, Step } from './recipeView'
 
 const fraction = (value: Fraction) => ratio(BigInt(value.numerator), BigInt(value.denominator))
 
@@ -24,6 +24,17 @@ const ingredientOf = (line: IngredientLineDetail): Ingredient => ({
   quantity: quantityOf(line),
 })
 
+// A recipe cached before links existed has steps with no links member.
+const stepOf = (step: StepDetail): Step => ({
+  id: step.id,
+  text: step.text,
+  links: ((step.links as StepDetail['links'] | undefined) ?? []).map((link) => ({
+    lineId: link.lineId,
+    start: Number(link.start),
+    length: Number(link.length),
+  })),
+})
+
 export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   id: detail.id,
   title: detail.title,
@@ -32,5 +43,5 @@ export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
     title: group.name,
     ingredients: group.lines.map(ingredientOf),
   })),
-  stepGroups: detail.stepGroups.map((group) => ({ id: group.id, title: group.name, steps: group.steps })),
+  stepGroups: detail.stepGroups.map((group) => ({ id: group.id, title: group.name, steps: group.steps.map(stepOf) })),
 })

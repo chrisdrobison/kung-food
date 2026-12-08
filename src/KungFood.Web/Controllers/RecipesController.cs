@@ -62,7 +62,7 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
 
     /// <summary>Creates a recipe from parts the caller has already structured.</summary>
     /// <param name="householdId">The household's id.</param>
-    /// <param name="request">The title, ingredient groups and step groups.</param>
+    /// <param name="request">The title, ingredient groups and step groups. A step may link ingredient lines by span, naming each line by the `ref` of a line in this request.</param>
     /// <response code="201">The new recipe.</response>
     /// <response code="400">A part is missing or not valid; the problem's field names it. Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>

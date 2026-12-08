@@ -14,9 +14,36 @@ export interface IngredientGroup {
   ingredients: Ingredient[]
 }
 
+export interface StepLink {
+  lineId: string
+  start: number
+  length: number
+}
+
 export interface Step {
   id: string
   text: string
+  links: StepLink[]
+}
+
+export interface StepPiece {
+  text: string
+  /** The ingredient line this piece stands for. */
+  lineId?: string
+}
+
+/** The step's text in order as plain pieces and linked pieces; a link that does not fit the text is ignored. */
+export function stepPieces(step: Step): StepPiece[] {
+  const pieces: StepPiece[] = []
+  let at = 0
+  for (const link of [...step.links].sort((a, b) => a.start - b.start)) {
+    if (link.start < at || link.length < 1 || link.start + link.length > step.text.length) continue
+    if (link.start > at) pieces.push({ text: step.text.slice(at, link.start) })
+    pieces.push({ text: step.text.slice(link.start, link.start + link.length), lineId: link.lineId })
+    at = link.start + link.length
+  }
+  if (at < step.text.length) pieces.push({ text: step.text.slice(at) })
+  return pieces
 }
 
 export interface StepGroup {

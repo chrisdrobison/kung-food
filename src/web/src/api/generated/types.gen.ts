@@ -187,6 +187,24 @@ export type IngredientLineDetail = {
 };
 
 /**
+ * A span of a step's text that stands for an ingredient line of the same recipe.
+ */
+export type IngredientLinkDetail = {
+    /**
+     * The id of the linked ingredient line.
+     */
+    lineId: string;
+    /**
+     * Where the span starts, in UTF-16 code units of the step's text (what JavaScript counts as string length).
+     */
+    start: number | string;
+    /**
+     * How many code units the span covers.
+     */
+    length: number | string;
+};
+
+/**
  * A new invitation. The token is shown here once and cannot be read again.
  */
 export type InvitationCreated = {
@@ -301,6 +319,10 @@ export type NewIngredientLine = {
      */
     note: null | string;
     quantityTo: null | Fraction;
+    /**
+     * A name for this line in this request, unique within it, so a step's link can point at the line by `lineRef` before it has an id.
+     */
+    ref?: null | string;
 };
 
 /**
@@ -321,15 +343,26 @@ export type NewRecipe = {
     stepGroups: null | Array<NewStepGroup>;
 };
 
+export type NewStep = {
+    /**
+     * What to do, up to 5000 characters.
+     */
+    text: null | string;
+    /**
+     * Spans of the text that link ingredient lines of this recipe, by `lineRef`. Omitted means none.
+     */
+    links: null | Array<StepLinkRequest>;
+};
+
 export type NewStepGroup = {
     /**
      * A section name such as Sauce, up to 100 characters. Omitted for an unnamed group.
      */
     name: null | string;
     /**
-     * The steps' text in order, each up to 5000 characters. Omitted means none.
+     * The steps in order. Omitted means none.
      */
-    steps: null | Array<string>;
+    steps: null | Array<NewStep>;
 };
 
 export type ProblemDetails = {
@@ -379,7 +412,7 @@ export type RecipeChangeDetail = {
 /**
  * What a change to a recipe did, in recipe terms. It says which members of the change are set.
  */
-export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'PartsReordered';
+export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'StepLinksChanged' | 'PartsReordered';
 
 /**
  * A recipe with its groups, lines and steps in the order they were given.
@@ -490,6 +523,10 @@ export type StepDetail = {
      * What to do.
      */
     text: string;
+    /**
+     * The linked ingredient lines, ordered by start; empty when there are none.
+     */
+    links: Array<IngredientLinkDetail>;
 };
 
 export type StepGroupDetail = {
@@ -505,6 +542,28 @@ export type StepGroupDetail = {
      * The steps in order.
      */
     steps: Array<StepDetail>;
+};
+
+/**
+ * A span of a step's text that links an ingredient line. Name the line by exactly one of `lineId` and `lineRef`.
+ */
+export type StepLinkRequest = {
+    /**
+     * The id of a line of this recipe as it will be after the save. A line the same request removes, or a line of another recipe, is refused.
+     */
+    lineId: null | string;
+    /**
+     * The `ref` of a line in the same request, for a line that has no id yet.
+     */
+    lineRef: null | string;
+    /**
+     * Where the span starts, in UTF-16 code units of the step's text.
+     */
+    start: null | number | string;
+    /**
+     * How many code units the span covers, at least 1. Spans of one step may not overlap.
+     */
+    length: null | number | string;
 };
 
 export type UpdatedIngredientGroup = {
@@ -545,6 +604,10 @@ export type UpdatedIngredientLine = {
      */
     note: null | string;
     quantityTo: null | Fraction;
+    /**
+     * A name for this line in this request, unique within it, so a step's link can point at the line by `lineRef` before it has an id.
+     */
+    ref?: null | string;
 };
 
 /**
@@ -578,6 +641,10 @@ export type UpdatedStep = {
      * What to do, up to 5000 characters.
      */
     text: null | string;
+    /**
+     * Spans of the text that link ingredient lines of this recipe. Omitted means none; a link is never dropped silently.
+     */
+    links: null | Array<StepLinkRequest>;
 };
 
 export type UpdatedStepGroup = {
@@ -1384,7 +1451,7 @@ export type ListRecipesResponse = ListRecipesResponses[keyof ListRecipesResponse
 
 export type CreateRecipeData = {
     /**
-     * The title, ingredient groups and step groups.
+     * The title, ingredient groups and step groups. A step may link ingredient lines by span, naming each line by the `ref` of a line in this request.
      */
     body: NewRecipe;
     path: {

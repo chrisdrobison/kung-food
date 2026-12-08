@@ -1348,7 +1348,7 @@
           }
         ],
         "requestBody": {
-          "description": "The title, ingredient groups and step groups.",
+          "description": "The title, ingredient groups and step groups. A step may link ingredient lines by span, naming each line by the \u0060ref\u0060 of a line in this request.",
           "content": {
             "application/json": {
               "schema": {
@@ -2185,6 +2185,40 @@
           }
         }
       },
+      "IngredientLinkDetail": {
+        "required": [
+          "lineId",
+          "start",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "The id of the linked ingredient line.",
+            "format": "uuid"
+          },
+          "start": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Where the span starts, in UTF-16 code units of the step\u0027s text (what JavaScript counts as string length).",
+            "format": "int32"
+          },
+          "length": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many code units the span covers.",
+            "format": "int32"
+          }
+        },
+        "description": "A span of a step\u0027s text that stands for an ingredient line of the same recipe."
+      },
       "InvitationCreated": {
         "required": [
           "id",
@@ -2399,6 +2433,13 @@
                 "$ref": "#/components/schemas/Fraction"
               }
             ]
+          },
+          "ref": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A name for this line in this request, unique within it, so a step\u0027s link can point at the line by \u0060lineRef\u0060 before it has an id."
           }
         }
       },
@@ -2440,6 +2481,32 @@
         },
         "description": "A recipe to create, already split into its structured parts."
       },
+      "NewStep": {
+        "required": [
+          "text",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What to do, up to 5000 characters."
+          },
+          "links": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StepLinkRequest"
+            },
+            "description": "Spans of the text that link ingredient lines of this recipe, by \u0060lineRef\u0060. Omitted means none."
+          }
+        }
+      },
       "NewStepGroup": {
         "required": [
           "name",
@@ -2460,9 +2527,9 @@
               "array"
             ],
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/NewStep"
             },
-            "description": "The steps\u0027 text in order, each up to 5000 characters. Omitted means none."
+            "description": "The steps in order. Omitted means none."
           }
         }
       },
@@ -2638,6 +2705,7 @@
           "StepRemoved",
           "StepMoved",
           "StepTextChanged",
+          "StepLinksChanged",
           "PartsReordered"
         ],
         "type": "string",
@@ -2820,7 +2888,8 @@
       "StepDetail": {
         "required": [
           "id",
-          "text"
+          "text",
+          "links"
         ],
         "type": "object",
         "properties": {
@@ -2832,6 +2901,13 @@
           "text": {
             "type": "string",
             "description": "What to do."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngredientLinkDetail"
+            },
+            "description": "The linked ingredient lines, ordered by start; empty when there are none."
           }
         }
       },
@@ -2863,6 +2939,53 @@
             "description": "The steps in order."
           }
         }
+      },
+      "StepLinkRequest": {
+        "required": [
+          "lineId",
+          "lineRef",
+          "start",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a line of this recipe as it will be after the save. A line the same request removes, or a line of another recipe, is refused.",
+            "format": "uuid"
+          },
+          "lineRef": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The \u0060ref\u0060 of a line in the same request, for a line that has no id yet."
+          },
+          "start": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Where the span starts, in UTF-16 code units of the step\u0027s text.",
+            "format": "int32"
+          },
+          "length": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How many code units the span covers, at least 1. Spans of one step may not overlap.",
+            "format": "int32"
+          }
+        },
+        "description": "A span of a step\u0027s text that links an ingredient line. Name the line by exactly one of \u0060lineId\u0060 and \u0060lineRef\u0060."
       },
       "UpdatedIngredientGroup": {
         "required": [
@@ -2968,6 +3091,13 @@
                 "$ref": "#/components/schemas/Fraction"
               }
             ]
+          },
+          "ref": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A name for this line in this request, unique within it, so a step\u0027s link can point at the line by \u0060lineRef\u0060 before it has an id."
           }
         }
       },
@@ -3023,7 +3153,8 @@
       "UpdatedStep": {
         "required": [
           "id",
-          "text"
+          "text",
+          "links"
         ],
         "type": "object",
         "properties": {
@@ -3041,6 +3172,16 @@
               "string"
             ],
             "description": "What to do, up to 5000 characters."
+          },
+          "links": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StepLinkRequest"
+            },
+            "description": "Spans of the text that link ingredient lines of this recipe. Omitted means none; a link is never dropped silently."
           }
         }
       },

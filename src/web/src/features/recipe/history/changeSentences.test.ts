@@ -125,19 +125,26 @@ describe('describing a change in recipe terms', () => {
   })
 
   it('tells step changes', () => {
-    const whisk = { id: 'a', text: 'Whisk.' }
+    const whisk = { id: 'a', text: 'Whisk.', links: [] }
     expect(describeChange(change({ kind: 'StepAdded', step: whisk, groupName: 'Mix' }))).toBe('Added the step “Whisk.” to Mix')
     expect(describeChange(change({ kind: 'StepRemoved', step: whisk }))).toBe('Removed the step “Whisk.”')
     expect(describeChange(change({ kind: 'StepMoved', step: whisk, previousGroupName: 'Mix', groupName: 'Cook' }))).toBe(
       'Moved the step “Whisk.” from Mix to Cook',
     )
-    expect(describeChange(change({ kind: 'StepTextChanged', previousStep: whisk, step: { id: 'a', text: 'Whisk well.' } }))).toBe(
+    expect(describeChange(change({ kind: 'StepTextChanged', previousStep: whisk, step: { id: 'a', text: 'Whisk well.', links: [] } }))).toBe(
       'Step changed: “Whisk.” → “Whisk well.”',
     )
   })
 
+  it('tells that the ingredients a step links changed', () => {
+    const step = { id: 'a', text: 'Whisk the eggs.', links: [{ lineId: 'e', start: 10, length: 4 }] }
+    expect(describeChange(change({ kind: 'StepLinksChanged', previousStep: { ...step, links: [] }, step }))).toBe(
+      'Changed the linked ingredients in the step “Whisk the eggs.”',
+    )
+  })
+
   it('shortens a long step', () => {
-    const long = { id: 'a', text: 'Stir '.repeat(40) }
+    const long = { id: 'a', text: 'Stir '.repeat(40), links: [] }
     expect(describeChange(change({ kind: 'StepRemoved', step: long }))).toMatch(/^Removed the step “Stir (Stir )*Stir…”$/)
   })
 

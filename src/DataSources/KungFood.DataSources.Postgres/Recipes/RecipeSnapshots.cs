@@ -42,7 +42,19 @@ internal static class RecipeSnapshots
                 .. snapshot.StepGroups.Select(g => new Domain.Recipes.StepGroup(
                     g.Id,
                     g.Name,
-                    [.. g.Steps.Select(s => new Domain.Recipes.Step(s.Id, s.Text))]
+                    [
+                        .. g.Steps.Select(s => new Domain.Recipes.Step(
+                            s.Id,
+                            s.Text,
+                            [
+                                .. (s.Links ?? []).Select(l => new Domain.Recipes.IngredientLink(
+                                    l.LineId,
+                                    l.Start,
+                                    l.Length
+                                )),
+                            ]
+                        )),
+                    ]
                 )),
             ],
             snapshot.CreatedAt,
@@ -66,7 +78,19 @@ internal static class RecipeSnapshots
                 .. recipe.StepGroups.Select(g => new StepGroupSnapshot(
                     g.Id,
                     g.Name,
-                    [.. g.Steps.Select(s => new StepSnapshot(s.Id, s.Text))]
+                    [
+                        .. g.Steps.Select(s => new StepSnapshot(
+                            s.Id,
+                            s.Text,
+                            [
+                                .. s.Links.Select(l => new StepLinkSnapshot(
+                                    l.LineId,
+                                    l.Start,
+                                    l.Length
+                                )),
+                            ]
+                        )),
+                    ]
                 )),
             ]
         );

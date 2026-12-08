@@ -36,10 +36,11 @@ internal static class RecipeBuilder
             ingredientGroups.Add(built.Value);
         }
 
+        var lineIds = ingredientGroups.SelectMany(g => g.Lines).Select(l => l.Id).ToHashSet();
         var stepGroups = new List<StepGroup>();
         for (var g = 0; g < stepGroupDrafts.Count; g++)
         {
-            var built = StepGroupOf(stepGroupDrafts[g], $"stepGroups[{g}]", identities);
+            var built = StepGroupOf(stepGroupDrafts[g], $"stepGroups[{g}]", identities, lineIds);
             if (built.IsFailed)
                 return built.ToResult<Recipe>();
             stepGroups.Add(built.Value);
@@ -93,9 +94,15 @@ internal static class RecipeBuilder
         if (quantity.IsFailed)
             return quantity.ToResult<IngredientLine>();
         var id = identities.Line(draft.Id, at);
-        return id.IsFailed
-            ? id.ToResult<IngredientLine>()
-            : Result.Ok(new IngredientLine(id.Value, text, quantity.Value, food, note));
+        if (id.IsFailed)
+            return id.ToResult<IngredientLine>();
+
+        var reference = RecipeRules.CleanOptional(draft.Ref);
+        if (Refusal($"{at}.ref", reference, RecipeRules.LineRefMaxLength) is { } badRef)
+            return Result.Fail<IngredientLine>(badRef);
+        if (reference is not null && identities.NameLine(reference, id.Value, at) is { } reused)
+            return Result.Fail<IngredientLine>(reused);
+        return Result.Ok(new IngredientLine(id.Value, text, quantity.Value, food, note));
     }
 
     private static Result<Quantity?> QuantityOf(IngredientLineDraft draft, string at)
@@ -147,7 +154,8 @@ internal static class RecipeBuilder
     private static Result<StepGroup> StepGroupOf(
         StepGroupDraft draft,
         string at,
-        RecipeIdentities identities
+        RecipeIdentities identities,
+        IReadOnlySet<Guid> lineIds
     )
     {
         var name = RecipeRules.CleanOptional(draft.Name);
@@ -169,9 +177,53 @@ internal static class RecipeBuilder
             var stepId = identities.Step(draft.Steps[s].Id, $"{at}.steps[{s}]");
             if (stepId.IsFailed)
                 return stepId.ToResult<StepGroup>();
-            steps.Add(new Step(stepId.Value, text));
+            var links = LinksOf(
+                text,
+                draft.Steps[s].Links ?? [],
+                $"{at}.steps[{s}]",
+                identities,
+                lineIds
+            );
+            if (links.IsFailed)
+                return links.ToResult<StepGroup>();
+            steps.Add(new Step(stepId.Value, text, links.Value));
         }
         return Result.Ok(new StepGroup(groupId.Value, name, steps));
+    }
+
+    private static Result<IReadOnlyList<IngredientLink>> LinksOf(
+        string text,
+        IReadOnlyList<StepLinkDraft> drafts,
+        string at,
+        RecipeIdentities identities,
+        IReadOnlySet<Guid> lineIds
+    )
+    {
+        var links = new List<IngredientLink>();
+        for (var i = 0; i < drafts.Count; i++)
+        {
+            var draft = drafts[i];
+            var where = $"{at}.links[{i}]";
+            var reference = RecipeRules.CleanOptional(draft.LineRef);
+            if ((draft.LineId is null) == (reference is null))
+                return Fail($"{where}.lineId", "needs exactly one of lineId and lineRef");
+
+            var lineId = draft.LineId;
+            if (reference is not null && (lineId = identities.LineNamed(reference)) is null)
+                return Fail($"{where}.lineRef", "is not the ref of a line in this request");
+            if (draft.Start is null)
+                return Fail($"{where}.start", "is missing");
+            if (draft.Length is null)
+                return Fail($"{where}.length", "is missing");
+            links.Add(new IngredientLink(lineId!.Value, draft.Start.Value, draft.Length.Value));
+        }
+
+        if (RecipeRules.FirstLinkProblem(text, links, lineIds) is { } problem)
+            return Fail($"{at}.links[{problem.Index}].{problem.Member}", problem.Reason);
+        return Result.Ok<IReadOnlyList<IngredientLink>>([.. links.OrderBy(l => l.Start)]);
+
+        static Result<IReadOnlyList<IngredientLink>> Fail(string field, string reason) =>
+            Result.Fail<IReadOnlyList<IngredientLink>>(new RecipeInvalid(field, reason));
     }
 
     private static RecipeInvalid? Refusal(
