@@ -80,6 +80,25 @@ public sealed class WritingRecipesSteps(AppScreens screens, RecipeSeeder recipes
     [When("I remove ingredient group {int}")]
     public Task WhenIRemoveTheGroup(int group) => screens.Editor.RemoveIngredientGroupAsync(group);
 
+    [When("I paste the following into line {int} of ingredient group {int}")]
+    public Task WhenIPaste(int line, int group, string text) =>
+        screens.Editor.PasteIntoIngredientAsync(group, line, text);
+
+    [Then("the editor says {string}")]
+    public Task ThenTheEditorSays(string notice) => screens.Editor.ShouldSayAsync(notice);
+
+    [When("I undo the paste")]
+    public Task WhenIUndoThePaste() => screens.Editor.UndoPasteAsync();
+
+    [Then("the editor has {int} ingredient group")]
+    [Then("the editor has {int} ingredient groups")]
+    public Task ThenTheEditorHasGroups(int count) =>
+        screens.Editor.ShouldHaveIngredientGroupsAsync(count);
+
+    [Then("ingredient group {int} is named {string}")]
+    public Task ThenTheGroupIsNamed(int group, string name) =>
+        screens.Editor.ShouldNameGroupAsync(group, name);
+
     [Then("I see the ingredient {string} in the group {string}")]
     public Task ThenISeeTheIngredientInTheGroup(string ingredient, string group) =>
         screens.Editor.ShouldShowIngredientInGroupAsync(ingredient, group);

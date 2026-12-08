@@ -73,3 +73,35 @@ Feature: Writing recipes
     When I save the recipe
     Then I see the ingredient "syrup" in the group "Batter"
     And I see the ingredient "milk" in the group "Batter"
+
+  Scenario: A member pastes a block of ingredients, undoes it and pastes it again
+    Given "Casey Cook" has created an account and is signed in
+    When I start a new recipe titled "Pancakes"
+    And I paste the following into line 1 of ingredient group 1
+      """
+      1 cup flour
+      For the sauce:
+      2 tbsp syrup
+      TOPPING
+      1 pat butter
+      """
+    Then the editor says "Added 3 lines in 2 groups"
+    And line 1 of ingredient group 1 reads "1 cup flour"
+    And ingredient group 2 is named "For the sauce"
+    And line 1 of ingredient group 2 reads "2 tbsp syrup"
+    And ingredient group 3 is named "TOPPING"
+    And line 1 of ingredient group 3 reads "1 pat butter"
+    When I undo the paste
+    Then the editor has 1 ingredient group
+    And line 1 of ingredient group 1 reads ""
+    When I paste the following into line 1 of ingredient group 1
+      """
+      1 cup flour
+      For the sauce:
+      2 tbsp syrup
+      TOPPING
+      1 pat butter
+      """
+    And I save the recipe
+    Then I see the ingredient "syrup" in the group "For the sauce"
+    And I see the ingredient "butter" in the group "TOPPING"

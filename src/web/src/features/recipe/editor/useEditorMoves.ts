@@ -1,7 +1,7 @@
 import { inject, nextTick, provide, ref, type InjectionKey } from 'vue'
 import type { SortMove } from '@/ui/sortable'
 import type { Delta, GroupPlacement, ItemPlacement, Removal } from './moves'
-import type { IngredientGroupDraft, LineDraft, RecipeEditor, StepDraft, StepGroupDraft } from './recipeEditor'
+import type { IngredientGroupDraft, LineDraft, PasteSummary, RecipeEditor, StepDraft, StepGroupDraft } from './recipeEditor'
 
 interface Keyed {
   key: string
@@ -34,6 +34,9 @@ export interface EditorMoves {
   steps: KindMoves<StepGroupDraft, StepDraft>
   /** Says something through the editor's one polite live region. */
   announce: (text: string) => void
+  /** Returns false when the text is left to the browser. */
+  pasteIngredients: (group: IngredientGroupDraft, line: LineDraft, text: string) => boolean
+  undoPaste: () => void
 }
 
 const movesKey: InjectionKey<EditorMoves> = Symbol('editor moves')
@@ -46,6 +49,11 @@ export const moveDelta = (event: KeyboardEvent): Delta | null => {
   if (event.target instanceof HTMLSelectElement) return null
   return event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : null
 }
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+
+export const describePaste = ({ lines, groups }: PasteSummary) =>
+  `Added ${plural(lines, 'line')}${groups > 0 ? ` in ${plural(groups, 'group')}` : ''}`
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
@@ -143,6 +151,14 @@ export function provideEditorMoves(editor: RecipeEditor, root: () => HTMLElement
 
   const moves: EditorMoves = {
     announce: (text) => void announce(text),
+    pasteIngredients(group, line, text) {
+      return editor.paste(group, line, text) !== null
+    },
+    undoPaste() {
+      if (!editor.undoPaste()) return
+      void announce('Paste undone.')
+      void nextTick(() => root()?.querySelector<HTMLElement>('[name^="ingredientGroups"][name$=".text"]')?.focus())
+    },
     ingredients: movesFor<IngredientGroupDraft, LineDraft>({
       groups: () => editor.draft.ingredientGroups,
       items: (group) => group.lines,
