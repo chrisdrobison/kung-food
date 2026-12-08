@@ -2,6 +2,7 @@ using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Invitations;
+using KungFood.DataSources.Postgres.Recipes;
 using KungFood.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,5 +28,6 @@ public static class PostgresServices
         builder.Services.AddScoped<IHouseholdRepository, HouseholdRepository>();
         builder.Services.AddScoped<IEaterRepository, EaterRepository>();
         builder.Services.AddScoped<IInvitationRepository, InvitationRepository>();
+        builder.Services.AddScoped<IRecipeRepository, RecipeRepository>();
     }
 }

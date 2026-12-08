@@ -6,6 +6,8 @@ Status: draft for review, 2026-12-06. Names here are defined in the glossary.
 
 A recipe is structured data. The original text is always kept beside the structure, so nothing is lost when parsing is imperfect and the user can always see what the source said.
 
+Built so far: creating, reading and listing a recipe with its groups, lines and steps (issue 111, see Recipes in [01-architecture.md](01-architecture.md)). Invariant 1 and 2 hold there; the rest are still plans.
+
 ## Aggregates
 
 ```mermaid

@@ -15,7 +15,7 @@ The PostgreSQL data source: the EF Core context, the migrations, the adapters fo
 
 ## Where things go
 
-One folder per slice: `Eaters/EaterRepository.cs`, `Eaters/Eater.cs`, `Eaters/EaterMapping.cs`. Migrations are in `Migrations/`. To add one, see [CLAUDE.md](../../../CLAUDE.md#commands).
+One folder per slice: `Eaters/EaterRepository.cs`, `Eaters/Eater.cs`, `Eaters/EaterMapping.cs`; a slice with a tree of tables keeps them together, as `Recipes/` does. Migrations are in `Migrations/`. To add one, see [CLAUDE.md](../../../CLAUDE.md#commands).
 
 ## Tests
 

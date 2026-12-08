@@ -88,6 +88,20 @@ export type ExternalProviders = {
 };
 
 /**
+ * An exact amount as a fraction, so 1/3 stays 1/3.
+ */
+export type Fraction = {
+    /**
+     * The top, 0 or more.
+     */
+    numerator: number | string;
+    /**
+     * The bottom, above 0.
+     */
+    denominator: number | string;
+};
+
+/**
  * A person with a login in a household.
  */
 export type HouseholdMember = {
@@ -130,6 +144,46 @@ export type HouseholdSummary = {
      * Everyone in it, owners first.
      */
     members: Array<HouseholdMember>;
+};
+
+export type IngredientGroupDetail = {
+    /**
+     * The group's id.
+     */
+    id: string;
+    /**
+     * The section name, or null for an unnamed group.
+     */
+    name: null | string;
+    /**
+     * The ingredient lines in order.
+     */
+    lines: Array<IngredientLineDetail>;
+};
+
+export type IngredientLineDetail = {
+    /**
+     * The line's id.
+     */
+    id: string;
+    /**
+     * The original text, exactly as it was given.
+     */
+    text: string;
+    quantity: null | Fraction;
+    /**
+     * The unit code, or null.
+     */
+    unit: null | string;
+    /**
+     * The food as plain text, or null.
+     */
+    food: null | string;
+    /**
+     * The preparation note, or null.
+     */
+    note: null | string;
+    quantityTo: null | Fraction;
 };
 
 /**
@@ -217,6 +271,67 @@ export type NewEater = {
     dietaryFlags: null | Array<DietaryFlag>;
 };
 
+export type NewIngredientGroup = {
+    /**
+     * A section name such as Marinade, up to 100 characters. Omitted for an unnamed group.
+     */
+    name: null | string;
+    /**
+     * The ingredient lines in order. Omitted means none.
+     */
+    lines: null | Array<NewIngredientLine>;
+};
+
+export type NewIngredientLine = {
+    /**
+     * The original text, such as "1 1/2 cups flour, sifted". It is kept as given and returned unchanged.
+     */
+    text: null | string;
+    quantity: null | Fraction;
+    /**
+     * A unit code such as cup, tbsp or g. Needs a quantity.
+     */
+    unit: null | string;
+    /**
+     * The food as plain text, such as flour.
+     */
+    food: null | string;
+    /**
+     * A preparation note, such as sifted.
+     */
+    note: null | string;
+    quantityTo: null | Fraction;
+};
+
+/**
+ * A recipe to create, already split into its structured parts.
+ */
+export type NewRecipe = {
+    /**
+     * The recipe's name, up to 200 characters.
+     */
+    title: null | string;
+    /**
+     * The ingredient groups in order. Omitted means none.
+     */
+    ingredientGroups: null | Array<NewIngredientGroup>;
+    /**
+     * The step groups in order. Omitted means none.
+     */
+    stepGroups: null | Array<NewStepGroup>;
+};
+
+export type NewStepGroup = {
+    /**
+     * A section name such as Sauce, up to 100 characters. Omitted for an unnamed group.
+     */
+    name: null | string;
+    /**
+     * The steps' text in order, each up to 5000 characters. Omitted means none.
+     */
+    steps: null | Array<string>;
+};
+
 /**
  * The answer to a ping.
  */
@@ -236,6 +351,50 @@ export type ProblemDetails = {
 };
 
 /**
+ * A recipe with its groups, lines and steps in the order they were given.
+ */
+export type RecipeDetail = {
+    /**
+     * The recipe's id.
+     */
+    id: string;
+    /**
+     * The recipe's name.
+     */
+    title: string;
+    /**
+     * When it was created.
+     */
+    createdAt: string;
+    /**
+     * The ingredient groups in order.
+     */
+    ingredientGroups: Array<IngredientGroupDetail>;
+    /**
+     * The step groups in order.
+     */
+    stepGroups: Array<StepGroupDetail>;
+};
+
+/**
+ * One recipe in a list.
+ */
+export type RecipeListItem = {
+    /**
+     * The recipe's id.
+     */
+    id: string;
+    /**
+     * The recipe's name.
+     */
+    title: string;
+    /**
+     * When it was created.
+     */
+    createdAt: string;
+};
+
+/**
  * The ways the signed-in account can sign in.
  */
 export type SignInMethods = {
@@ -247,6 +406,32 @@ export type SignInMethods = {
      * The outside identities linked to it, oldest first.
      */
     externalLogins: Array<ExternalLoginSummary>;
+};
+
+export type StepDetail = {
+    /**
+     * The step's id.
+     */
+    id: string;
+    /**
+     * What to do.
+     */
+    text: string;
+};
+
+export type StepGroupDetail = {
+    /**
+     * The group's id.
+     */
+    id: string;
+    /**
+     * The section name, or null for an unnamed group.
+     */
+    name: null | string;
+    /**
+     * The steps in order.
+     */
+    steps: Array<StepDetail>;
 };
 
 export type BeginRegistrationData = {
@@ -1017,3 +1202,116 @@ export type PingResponses = {
 };
 
 export type PingResponse = PingResponses[keyof PingResponses];
+
+export type ListRecipesData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes';
+};
+
+export type ListRecipesErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListRecipesError = ListRecipesErrors[keyof ListRecipesErrors];
+
+export type ListRecipesResponses = {
+    /**
+     * The recipes by title.
+     */
+    200: Array<RecipeListItem>;
+};
+
+export type ListRecipesResponse = ListRecipesResponses[keyof ListRecipesResponses];
+
+export type CreateRecipeData = {
+    /**
+     * The title, ingredient groups and step groups.
+     */
+    body: NewRecipe;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes';
+};
+
+export type CreateRecipeErrors = {
+    /**
+     * A part is missing or not valid; the problem's field names it. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type CreateRecipeError = CreateRecipeErrors[keyof CreateRecipeErrors];
+
+export type CreateRecipeResponses = {
+    /**
+     * The new recipe.
+     */
+    201: RecipeDetail;
+};
+
+export type CreateRecipeResponse = CreateRecipeResponses[keyof CreateRecipeResponses];
+
+export type GetRecipeData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}';
+};
+
+export type GetRecipeErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetRecipeError = GetRecipeErrors[keyof GetRecipeErrors];
+
+export type GetRecipeResponses = {
+    /**
+     * The recipe, its groups, lines and steps in order.
+     */
+    200: RecipeDetail;
+};
+
+export type GetRecipeResponse = GetRecipeResponses[keyof GetRecipeResponses];

@@ -2,6 +2,7 @@ using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Invitations;
+using KungFood.DataSources.Postgres.Recipes;
 using Microsoft.EntityFrameworkCore;
 
 namespace KungFood.DataSources.Postgres;
@@ -21,6 +22,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<Eater> Eaters => Set<Eater>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
+
+    public DbSet<Recipe> Recipes => Set<Recipe>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -104,6 +107,78 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(e => e.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Recipe>(recipe =>
+        {
+            recipe.ToTable("Recipes");
+            recipe.HasKey(r => new { r.HouseholdId, r.Id });
+            recipe.Property(r => r.Title).HasMaxLength(Domain.Recipes.RecipeRules.TitleMaxLength);
+            recipe
+                .HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(r => r.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+            recipe
+                .HasMany(r => r.IngredientGroups)
+                .WithOne()
+                .HasForeignKey(g => new { g.HouseholdId, g.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+            recipe
+                .HasMany(r => r.StepGroups)
+                .WithOne()
+                .HasForeignKey(g => new { g.HouseholdId, g.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<IngredientGroup>(group =>
+        {
+            group.ToTable("RecipeIngredientGroups");
+            group.HasKey(g => new { g.HouseholdId, g.Id });
+            group.Property(g => g.Name).HasMaxLength(Domain.Recipes.RecipeRules.GroupNameMaxLength);
+            group
+                .HasMany(g => g.Lines)
+                .WithOne()
+                .HasForeignKey(l => new { l.HouseholdId, l.GroupId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<IngredientLine>(line =>
+        {
+            line.ToTable("RecipeIngredientLines", table =>
+                table.HasCheckConstraint(
+                    "CK_RecipeIngredientLines_Quantity",
+                    "(\"QuantityNumerator\" IS NULL AND \"QuantityDenominator\" IS NULL AND \"QuantityToNumerator\" IS NULL AND \"QuantityToDenominator\" IS NULL AND \"Unit\" IS NULL) OR (\"QuantityNumerator\" >= 0 AND \"QuantityDenominator\" > 0 AND ((\"QuantityToNumerator\" IS NULL AND \"QuantityToDenominator\" IS NULL) OR (\"QuantityToNumerator\" IS NOT NULL AND \"QuantityToDenominator\" IS NOT NULL AND \"QuantityToDenominator\" > 0 AND \"QuantityToNumerator\" * \"QuantityDenominator\" >= \"QuantityNumerator\" * \"QuantityToDenominator\")))"
+                )
+            );
+            line.HasKey(l => new { l.HouseholdId, l.Id });
+            line.Property(l => l.Text).HasMaxLength(Domain.Recipes.RecipeRules.LineTextMaxLength);
+            line.Property(l => l.QuantityNumerator).HasColumnType("numeric");
+            line.Property(l => l.QuantityDenominator).HasColumnType("numeric");
+            line.Property(l => l.QuantityToNumerator).HasColumnType("numeric");
+            line.Property(l => l.QuantityToDenominator).HasColumnType("numeric");
+            line.Property(l => l.Unit).HasMaxLength(20);
+            line.Property(l => l.Food).HasMaxLength(Domain.Recipes.RecipeRules.FoodMaxLength);
+            line.Property(l => l.Note).HasMaxLength(Domain.Recipes.RecipeRules.NoteMaxLength);
+        });
+
+        modelBuilder.Entity<StepGroup>(group =>
+        {
+            group.ToTable("RecipeStepGroups");
+            group.HasKey(g => new { g.HouseholdId, g.Id });
+            group.Property(g => g.Name).HasMaxLength(Domain.Recipes.RecipeRules.GroupNameMaxLength);
+            group
+                .HasMany(g => g.Steps)
+                .WithOne()
+                .HasForeignKey(s => new { s.HouseholdId, s.GroupId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Step>(step =>
+        {
+            step.ToTable("RecipeSteps");
+            step.HasKey(s => new { s.HouseholdId, s.Id });
+            step.Property(s => s.Text).HasMaxLength(Domain.Recipes.RecipeRules.StepTextMaxLength);
         });
 
         modelBuilder.Entity<Invitation>(invitation =>

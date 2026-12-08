@@ -1294,6 +1294,207 @@
           }
         }
       }
+    },
+    "/api/households/{householdId}/recipes": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Lists the household\u0027s recipes.",
+        "operationId": "ListRecipes",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recipes by title.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeListItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Creates a recipe from parts the caller has already structured.",
+        "operationId": "CreateRecipe",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The title, ingredient groups and step groups.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecipe"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecipe"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecipe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new recipe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A part is missing or not valid; the problem\u0027s field names it. Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/recipes/{recipeId}": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Reads one recipe with its groups, lines and steps.",
+        "operationId": "GetRecipe",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recipe, its groups, lines and steps in order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1431,6 +1632,34 @@
         },
         "description": "Which outside sign-in providers this server has been set up for."
       },
+      "Fraction": {
+        "required": [
+          "numerator",
+          "denominator"
+        ],
+        "type": "object",
+        "properties": {
+          "numerator": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The top, 0 or more.",
+            "format": "int64"
+          },
+          "denominator": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The bottom, above 0.",
+            "format": "int64"
+          }
+        },
+        "description": "An exact amount as a fraction, so 1/3 stays 1/3."
+      },
       "HouseholdMember": {
         "required": [
           "accountId",
@@ -1494,6 +1723,101 @@
           }
         },
         "description": "A household the signed-in account belongs to."
+      },
+      "IngredientGroupDetail": {
+        "required": [
+          "id",
+          "name",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The group\u0027s id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The section name, or null for an unnamed group."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngredientLineDetail"
+            },
+            "description": "The ingredient lines in order."
+          }
+        }
+      },
+      "IngredientLineDetail": {
+        "required": [
+          "id",
+          "text",
+          "quantity",
+          "unit",
+          "food",
+          "note",
+          "quantityTo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The line\u0027s id.",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "description": "The original text, exactly as it was given."
+          },
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The exact amount, or the lower bound of a range, or null when there is none.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The unit code, or null."
+          },
+          "food": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The food as plain text, or null."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The preparation note, or null."
+          },
+          "quantityTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The upper bound when the amount is a range, otherwise null.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          }
+        }
       },
       "InvitationCreated": {
         "required": [
@@ -1623,6 +1947,159 @@
         },
         "description": "An eater with no login to add to the household."
       },
+      "NewIngredientGroup": {
+        "required": [
+          "name",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A section name such as Marinade, up to 100 characters. Omitted for an unnamed group."
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NewIngredientLine"
+            },
+            "description": "The ingredient lines in order. Omitted means none."
+          }
+        }
+      },
+      "NewIngredientLine": {
+        "required": [
+          "text",
+          "quantity",
+          "unit",
+          "food",
+          "note",
+          "quantityTo"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The original text, such as \u00221 1/2 cups flour, sifted\u0022. It is kept as given and returned unchanged."
+          },
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The exact amount, or the lower bound of a range. Omitted when the line has none.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A unit code such as cup, tbsp or g. Needs a quantity."
+          },
+          "food": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The food as plain text, such as flour."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A preparation note, such as sifted."
+          },
+          "quantityTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The upper bound when the amount is a range such as 1-2, with \u0060quantity\u0060 as the lower bound. Needs a quantity and may not be below it.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          }
+        }
+      },
+      "NewRecipe": {
+        "required": [
+          "title",
+          "ingredientGroups",
+          "stepGroups"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe\u0027s name, up to 200 characters."
+          },
+          "ingredientGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NewIngredientGroup"
+            },
+            "description": "The ingredient groups in order. Omitted means none."
+          },
+          "stepGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NewStepGroup"
+            },
+            "description": "The step groups in order. Omitted means none."
+          }
+        },
+        "description": "A recipe to create, already split into its structured parts."
+      },
+      "NewStepGroup": {
+        "required": [
+          "name",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A section name such as Sauce, up to 100 characters. Omitted for an unnamed group."
+          },
+          "steps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The steps\u0027 text in order, each up to 5000 characters. Omitted means none."
+          }
+        }
+      },
       "Pong": {
         "required": [
           "message"
@@ -1674,6 +2151,72 @@
           }
         }
       },
+      "RecipeDetail": {
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "ingredientGroups",
+          "stepGroups"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recipe\u0027s id.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "The recipe\u0027s name."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was created.",
+            "format": "date-time"
+          },
+          "ingredientGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngredientGroupDetail"
+            },
+            "description": "The ingredient groups in order."
+          },
+          "stepGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepGroupDetail"
+            },
+            "description": "The step groups in order."
+          }
+        },
+        "description": "A recipe with its groups, lines and steps in the order they were given."
+      },
+      "RecipeListItem": {
+        "required": [
+          "id",
+          "title",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recipe\u0027s id.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "The recipe\u0027s name."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was created.",
+            "format": "date-time"
+          }
+        },
+        "description": "One recipe in a list."
+      },
       "SignInMethods": {
         "required": [
           "passkeys",
@@ -1699,6 +2242,53 @@
           }
         },
         "description": "The ways the signed-in account can sign in."
+      },
+      "StepDetail": {
+        "required": [
+          "id",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The step\u0027s id.",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "description": "What to do."
+          }
+        }
+      },
+      "StepGroupDetail": {
+        "required": [
+          "id",
+          "name",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The group\u0027s id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The section name, or null for an unnamed group."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepDetail"
+            },
+            "description": "The steps in order."
+          }
+        }
       }
     }
   },
@@ -1723,6 +2313,9 @@
     },
     {
       "name": "Ping"
+    },
+    {
+      "name": "Recipes"
     }
   ]
 }
