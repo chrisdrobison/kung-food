@@ -77,6 +77,7 @@ function remove(line: LineDraft, at: number) {
         :key="line.key"
         :editor="editor"
         :line="line"
+        :group="group"
         :path="`${path}.lines[${at}]`"
         :label="`Ingredient ${at + 1}`"
         :group-label="label"

@@ -9,7 +9,7 @@ import AppSortable from '@/ui/AppSortable.vue'
 import IngredientGroupEditor from './IngredientGroupEditor.vue'
 import StepGroupEditor from './StepGroupEditor.vue'
 import { createRecipeEditor } from './recipeEditor'
-import { provideEditorMoves } from './useEditorMoves'
+import { describePaste, provideEditorMoves } from './useEditorMoves'
 import { focusField, useRecipeSave } from './useRecipeSave'
 
 const props = defineProps<{ recipe?: RecipeDetail }>()
@@ -32,6 +32,13 @@ const warnBeforeUnload = (event: BeforeUnloadEvent) => {
 onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnload))
 
+function keydown(event: KeyboardEvent) {
+  const undo = event.key.toLowerCase() === 'z' && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey
+  if (!undo || !editor.pastedIsFresh.value) return
+  event.preventDefault()
+  moves.undoPaste()
+}
+
 function addIngredientGroup() {
   const group = editor.addIngredientGroup()
   const at = editor.draft.ingredientGroups.indexOf(group)
@@ -51,7 +58,7 @@ function addStepGroup() {
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
 
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
-    <form ref="form" class="space-y-6 sm:max-w-2xl" novalidate @submit.prevent="save">
+    <form ref="form" class="space-y-6 sm:max-w-2xl" novalidate @submit.prevent="save" @keydown="keydown">
       <AppAlert v-if="alert" :title="alert.title">{{ alert.message }}</AppAlert>
       <AppAlert v-if="conflict" title="Someone else saved this recipe first">
         <p>Your changes were not saved. They are still on this page, and loading the latest version replaces them.</p>
@@ -70,6 +77,12 @@ function addStepGroup() {
 
       <section class="space-y-3" aria-labelledby="editor-ingredients">
         <h2 id="editor-ingredients" class="text-lg font-semibold">Ingredients</h2>
+        <AppAlert v-if="editor.pasted.value" tone="good">
+          <div class="flex flex-wrap items-center gap-2">
+            <span>{{ describePaste(editor.pasted.value) }}</span>
+            <AppButton variant="quiet" label="Undo" @click="moves.undoPaste" />
+          </div>
+        </AppAlert>
         <AppSortable kind="ingredient-group" list-id="ingredient-groups" class="space-y-3" @move="moves.ingredients.dropGroup">
           <IngredientGroupEditor
             v-for="(group, index) in editor.draft.ingredientGroups"
