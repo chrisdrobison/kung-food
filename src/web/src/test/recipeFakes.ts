@@ -20,6 +20,8 @@ export const soup: RecipeDetail = {
   id: soupId,
   title: 'Lentil soup',
   createdAt: '2026-12-01T10:00:00Z',
+  updatedAt: '2026-12-01T10:00:00Z',
+  version: 1,
   ingredientGroups: [
     {
       id: 'g1',
