@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, BeginGoogleLinkData, BeginGoogleLinkErrors, BeginGoogleSignInData, BeginGoogleSignInErrors, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateRecipeData, CreateRecipeErrors, CreateRecipeResponses, FinishGoogleLinkData, FinishGoogleLinkErrors, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetExternalProvidersData, GetExternalProvidersResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetRecipeData, GetRecipeErrors, GetRecipeResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListRecipesData, ListRecipesErrors, ListRecipesResponses, ListRecipeVersionChangesData, ListRecipeVersionChangesErrors, ListRecipeVersionChangesResponses, ListRecipeVersionsData, ListRecipeVersionsErrors, ListRecipeVersionsResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RestoreRecipeVersionData, RestoreRecipeVersionErrors, RestoreRecipeVersionResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses, UpdateRecipeData, UpdateRecipeErrors, UpdateRecipeResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, BeginGoogleLinkData, BeginGoogleLinkErrors, BeginGoogleSignInData, BeginGoogleSignInErrors, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateRecipeData, CreateRecipeErrors, CreateRecipeResponses, FinishGoogleLinkData, FinishGoogleLinkErrors, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetExternalProvidersData, GetExternalProvidersResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetImportData, GetImportErrors, GetImportResponses, GetRecipeData, GetRecipeErrors, GetRecipeResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListRecipesData, ListRecipesErrors, ListRecipesResponses, ListRecipeVersionChangesData, ListRecipeVersionChangesErrors, ListRecipeVersionChangesResponses, ListRecipeVersionsData, ListRecipeVersionsErrors, ListRecipeVersionsResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RestoreRecipeVersionData, RestoreRecipeVersionErrors, RestoreRecipeVersionResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SignOutData, SignOutErrors, SignOutResponses, StartImportData, StartImportErrors, StartImportResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses, UpdateRecipeData, UpdateRecipeErrors, UpdateRecipeResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -162,6 +162,27 @@ export const listHouseholds = <ThrowOnError extends boolean = true>(options?: Op
  * Reads one household the signed-in account is a member of.
  */
 export const getHousehold = <ThrowOnError extends boolean = true>(options: Options<GetHouseholdData, ThrowOnError>): RequestResult<GetHouseholdResponses, GetHouseholdErrors, ThrowOnError> => (options.client ?? client).get<GetHouseholdResponses, GetHouseholdErrors, ThrowOnError>({ url: '/api/households/{householdId}', ...options });
+
+/**
+ * Starts an import of a web page. The page is fetched in the background.
+ *
+ * The answer is the queued import. Read it from the `Location` address to see when the fetch has finished and what came of it.
+ */
+export const startImport = <ThrowOnError extends boolean = true>(options: Options<StartImportData, ThrowOnError>): RequestResult<StartImportResponses, StartImportErrors, ThrowOnError> => (options.client ?? client).post<StartImportResponses, StartImportErrors, ThrowOnError>({
+    url: '/api/households/{householdId}/imports',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reads an import: its state, why it failed, or the facts of the page that was kept.
+ *
+ * The page's bytes and where they are kept are never part of the answer.
+ */
+export const getImport = <ThrowOnError extends boolean = true>(options: Options<GetImportData, ThrowOnError>): RequestResult<GetImportResponses, GetImportErrors, ThrowOnError> => (options.client ?? client).get<GetImportResponses, GetImportErrors, ThrowOnError>({ url: '/api/households/{householdId}/imports/{importId}', ...options });
 
 /**
  * Joins the household the token invites the signed-in account to, as a member.

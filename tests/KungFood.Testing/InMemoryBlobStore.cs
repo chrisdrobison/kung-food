@@ -8,6 +8,8 @@ public sealed class InMemoryBlobStore : IBlobStore
 {
     private readonly ConcurrentDictionary<(Guid, BlobId), Blob> _blobs = new();
 
+    public int Count => _blobs.Count;
+
     public Task<BlobId> StoreAsync(
         Guid householdId,
         Blob blob,

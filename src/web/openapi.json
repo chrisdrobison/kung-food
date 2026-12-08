@@ -1202,6 +1202,155 @@
         }
       }
     },
+    "/api/households/{householdId}/imports": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Starts an import of a web page. The page is fetched in the background.",
+        "description": "The answer is the queued import. Read it from the \u0060Location\u0060 address to see when the fetch has finished and what came of it.",
+        "operationId": "StartImport",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The page\u0027s address.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImport"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImport"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The import, queued. The fetch has not run yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The address is missing, too long, or not an absolute http or https address without a user name or password. Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/imports/{importId}": {
+      "get": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Reads an import: its state, why it failed, or the facts of the page that was kept.",
+        "description": "The page\u0027s bytes and where they are kept are never part of the answer.",
+        "operationId": "GetImport",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "importId",
+            "in": "path",
+            "description": "The import\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The import.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such import in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/invitations/accept": {
       "post": {
         "tags": [
@@ -2090,6 +2239,145 @@
         },
         "description": "A household the signed-in account belongs to."
       },
+      "ImportDetail": {
+        "required": [
+          "id",
+          "url",
+          "state",
+          "startedBy",
+          "startedAt",
+          "failure",
+          "snapshot"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The import\u0027s id.",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "The address the member gave."
+          },
+          "state": {
+            "description": "Where the import stands.",
+            "$ref": "#/components/schemas/ImportState"
+          },
+          "startedBy": {
+            "type": "string",
+            "description": "The account that started it.",
+            "format": "uuid"
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "When it was started.",
+            "format": "date-time"
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the page was not fetched. Present only when the state is failed.",
+                "$ref": "#/components/schemas/ImportFailureDetail"
+              }
+            ]
+          },
+          "snapshot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The page that was kept. Present only when the state is fetched.",
+                "$ref": "#/components/schemas/ImportSnapshotDetail"
+              }
+            ]
+          }
+        },
+        "description": "An import of a web page into a household."
+      },
+      "ImportFailureCode": {
+        "enum": [
+          "BlockedAddress",
+          "NotAllowedByRobots",
+          "TooLarge",
+          "NotAWebPage",
+          "TimedOut",
+          "Unreachable",
+          "BadStatus"
+        ],
+        "type": "string",
+        "description": "Why a page was not fetched. Clients branch on this, never on the message."
+      },
+      "ImportFailureDetail": {
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "The reason, for a client to branch on.",
+            "$ref": "#/components/schemas/ImportFailureCode"
+          },
+          "message": {
+            "type": "string",
+            "description": "A sentence a person can read."
+          }
+        },
+        "description": "Why an import failed."
+      },
+      "ImportSnapshotDetail": {
+        "required": [
+          "finalUrl",
+          "fetchedAt",
+          "sha256",
+          "contentType",
+          "sizeBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "finalUrl": {
+            "type": "string",
+            "description": "The address that answered, after redirects."
+          },
+          "fetchedAt": {
+            "type": "string",
+            "description": "When the page was fetched.",
+            "format": "date-time"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "The lowercase hex SHA-256 of the page\u0027s bytes."
+          },
+          "contentType": {
+            "type": "string",
+            "description": "The page\u0027s media type, without parameters."
+          },
+          "sizeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The number of bytes kept.",
+            "format": "int64"
+          }
+        },
+        "description": "The raw page kept for an import. Its bytes are never served."
+      },
+      "ImportState": {
+        "enum": [
+          "Queued",
+          "Fetched",
+          "Failed"
+        ],
+        "type": "string",
+        "description": "Where an import stands."
+      },
       "IngredientGroupDetail": {
         "required": [
           "id",
@@ -2346,6 +2634,22 @@
           }
         },
         "description": "An eater with no login to add to the household."
+      },
+      "NewImport": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page\u0027s address: an absolute \u0060http\u0060 or \u0060https\u0060 address with no user name or password, up to 2048 characters."
+          }
+        },
+        "description": "A web page to import."
       },
       "NewIngredientGroup": {
         "required": [
@@ -3237,6 +3541,9 @@
     },
     {
       "name": "Households"
+    },
+    {
+      "name": "Imports"
     },
     {
       "name": "Invitations"

@@ -17,7 +17,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208220627_AddStepIngredientLinks";
+    public override string LastMigrationId => "20261208231757_AddImports";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -192,6 +192,60 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AccountId");
 
                 b.ToTable("HouseholdMembers");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Imports.Import", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Failure")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<Guid?>("SnapshotBlobId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("SnapshotContentType")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<DateTimeOffset?>("SnapshotFetchedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("SnapshotFinalUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
+                b.Property<string>("SnapshotSha256")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<long?>("SnapshotSize")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("SourceUrl")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("StartedBy")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.ToTable("Imports");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Invitations.Invitation", b =>
@@ -485,6 +539,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Account");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Imports.Import", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Invitations.Invitation", b =>

@@ -45,6 +45,11 @@ public static class HouseholdScopeAllowList
             "Works on the bytes it is handed and keeps nothing, so it has no household data to scope."
         ),
         new(
+            typeof(IPageFetcher),
+            null,
+            "Fetches a public address and keeps nothing, so it has no household data to scope."
+        ),
+        new(
             typeof(IRecipePageReader),
             null,
             "Reads the HTML it is handed and keeps nothing, so it has no household data to scope."

@@ -8,6 +8,7 @@ Test behaviour, not code ([hard rule 2](../CLAUDE.md#hard-rules)). The tiers, fa
 | Kitchen | [`KungFood.Kitchen.Tests`](KungFood.Kitchen.Tests/README.md) | no | Quantity maths, golden tables, properties |
 | Specs | [`KungFood.Specs`](KungFood.Specs/README.md) | no | Use cases through the bus, with in-memory fakes |
 | Imaging | [`KungFood.Imaging.Tests`](KungFood.Imaging.Tests/README.md) | no | The image processor on real photos and hostile files: upright variants, colour, limits |
+| Page fetcher | [`KungFood.PageFetcher.Tests`](KungFood.PageFetcher.Tests/README.md) | no | The page fetcher's guards: address classification, redirects, size, time, content type and robots.txt, against a local server |
 | Recipe pages | [`KungFood.RecipePages.Tests`](KungFood.RecipePages.Tests/README.md) | no | The recipe page reader on saved pages: JSON-LD in its awkward shapes, microdata, pages with no recipe, hostile text |
 | Web host | [`KungFood.Web.Tests`](KungFood.Web.Tests/README.md) | no | The API host in process: routes, protection, OpenAPI |
 | Integration | [`KungFood.Integration.Tests`](KungFood.Integration.Tests/README.md) | yes | Adapters and flows against the AppHost's real Postgres and blob store |

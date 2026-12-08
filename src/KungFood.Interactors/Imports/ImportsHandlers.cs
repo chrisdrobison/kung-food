@@ -1,0 +1,93 @@
+using System.Security.Cryptography;
+using FluentResults;
+using KungFood.Application.Imports;
+using KungFood.Domain.Blobs;
+using KungFood.Domain.Imports;
+using KungFood.Repositories;
+using Wolverine;
+using Wolverine.Attributes;
+
+namespace KungFood.Interactors.Imports;
+
+[WolverineHandler]
+public static class ImportsHandlers
+{
+    public static async Task<(Result<Import>, OutgoingMessages)> Handle(
+        StartImport command,
+        IImportRepository imports,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        if (ImportRules.ParseSource(command.Url) is not { } url)
+            return (Result.Fail<Import>(new ImportUrlInvalid()), []);
+
+        var import = new Import(
+            Guid.CreateVersion7(),
+            url,
+            ImportStatus.Queued,
+            command.Caller.AccountId,
+            clock.GetUtcNow(),
+            null,
+            null
+        );
+        await imports.AddAsync(command.Caller.HouseholdId, import, cancellationToken);
+        return (Result.Ok(import), [new FetchImport(command.Caller, import.Id)]);
+    }
+
+    public static async Task Handle(
+        FetchImport command,
+        IImportRepository imports,
+        IPageFetcher fetcher,
+        IBlobStore blobs,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await imports.FindAsync(householdId, command.ImportId, cancellationToken)
+            is not { Status: ImportStatus.Queued } import
+        )
+            return;
+
+        var fetched = await fetcher.FetchAsync(import.SourceUrl, cancellationToken);
+        if (fetched.IsFailed)
+        {
+            await imports.MarkFailedAsync(
+                householdId,
+                import.Id,
+                fetched.Failure.Value,
+                cancellationToken
+            );
+            return;
+        }
+
+        var page = fetched.Page;
+        var blob = await blobs.StoreAsync(
+            householdId,
+            new Blob(page.Content, page.ContentType),
+            cancellationToken
+        );
+        var snapshot = new PageSnapshot(
+            blob,
+            page.FinalUrl,
+            clock.GetUtcNow(),
+            Convert.ToHexStringLower(SHA256.HashData(page.Content)),
+            page.ContentType,
+            page.Content.LongLength
+        );
+        if (!await imports.MarkFetchedAsync(householdId, import.Id, snapshot, cancellationToken))
+            await blobs.RemoveAsync(householdId, blob, cancellationToken);
+    }
+
+    public static async Task<Result<Import>> Handle(
+        GetImport query,
+        IImportRepository imports,
+        CancellationToken cancellationToken
+    ) =>
+        await imports.FindAsync(query.Caller.HouseholdId, query.ImportId, cancellationToken)
+            is { } import
+            ? Result.Ok(import)
+            : Result.Fail<Import>(new NoSuchImport());
+}

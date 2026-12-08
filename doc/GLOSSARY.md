@@ -63,7 +63,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Completeness score | Which of four parts an extracted recipe has: a name, at least two ingredients, at least one step, an image. Without a name, ingredients or steps it is poor and the page goes on to the model fallback; a missing image alone does not. Type: `CompletenessScore`. |
 | Import draft | The unsaved result of an import, shown on the review screen beside the original. Type: `RecipeDraft`. |
 | Provenance | What a saved import records: source, method, parser and model versions, and a link to the snapshot. |
-| Snapshot | The raw HTML, file or screenshot kept with its URL, fetch time and hash, so re-extraction is possible. |
+| Snapshot | The raw HTML, file or screenshot kept with its URL, fetch time and hash, so re-extraction is possible. For a web address it is a `PageSnapshot`: the blob, the final URL after redirects, fetch time, SHA-256, content type and size. |
 | Source | Where a recipe came from: a site URL, pasted text, photo, PDF, DOCX, Drive file, app export and so on. Each source type is an adapter behind the `IRecipeSource` port. |
 
 ## Planning
