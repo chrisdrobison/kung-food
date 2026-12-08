@@ -132,12 +132,19 @@ const blankDraft = (): RecipeDraft => ({
   stepGroups: [blankStepGroup()],
 })
 
+const isBlank = (text: string) => text.trim() === ''
+
 const snapshotOf = (draft: RecipeDraft) =>
-  JSON.stringify(draft, (name, value: unknown) => (name === 'key' || name === 'replaced' ? undefined : value))
+  JSON.stringify(
+    {
+      ...draft,
+      ingredientGroups: draft.ingredientGroups.map((g) => ({ ...g, lines: g.lines.filter((l) => !isBlank(l.text)) })),
+      stepGroups: draft.stepGroups.map((g) => ({ ...g, steps: g.steps.filter((x) => !isBlank(x.text)) })),
+    },
+    (name, value: unknown) => (name === 'key' || name === 'replaced' ? undefined : value),
+  )
 
 const optional = (text: string) => text.trim() || null
-
-const isBlank = (text: string) => text.trim() === ''
 
 function lineBody(line: LineDraft): NewIngredientLine {
   const none = { quantity: null, quantityTo: null, unit: null, food: null, note: null }
@@ -222,6 +229,8 @@ export function createRecipeEditor(detail?: RecipeDetail) {
     }
     draft.ingredientGroups = keep(draft.ingredientGroups, (group) => group.lines.length)
     draft.stepGroups = keep(draft.stepGroups, (group) => group.steps.length)
+    for (const group of draft.ingredientGroups) group.lines.push(blankLine())
+    for (const group of draft.stepGroups) group.steps.push(blankStep())
   }
 
   /** Drops what is blank, then names what stops a save. Nothing is sent while this returns a problem. */
@@ -241,15 +250,21 @@ export function createRecipeEditor(detail?: RecipeDetail) {
     return problems
   }
 
+  const filled = (group: IngredientGroupDraft) => group.lines.filter((line) => !isBlank(line.text))
+
   const stepGroupsBody = () =>
-    draft.stepGroups.map((group) => ({ group, name: optional(group.name), steps: group.steps }))
+    draft.stepGroups.map((group) => ({
+      group,
+      name: optional(group.name),
+      steps: group.steps.filter((step) => !isBlank(step.text)),
+    }))
 
   function toNewRecipe(): NewRecipe {
     return {
       title: draft.title.trim(),
       ingredientGroups: draft.ingredientGroups.map((group) => ({
         name: optional(group.name),
-        lines: group.lines.map(lineBody),
+        lines: filled(group).map(lineBody),
       })),
       stepGroups: stepGroupsBody().map(({ name, steps }) => ({ name, steps: steps.map((step) => step.text) })),
     }
@@ -262,7 +277,7 @@ export function createRecipeEditor(detail?: RecipeDetail) {
       ingredientGroups: draft.ingredientGroups.map((group) =>
         withId(group.id, {
           name: optional(group.name),
-          lines: group.lines.map((line): UpdatedIngredientLine => withId(line.id, lineBody(line))),
+          lines: filled(group).map((line): UpdatedIngredientLine => withId(line.id, lineBody(line))),
         }),
       ),
       stepGroups: stepGroupsBody().map(({ group, name, steps }) =>

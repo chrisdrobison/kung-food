@@ -136,7 +136,7 @@ describe('saving a new recipe', () => {
       ],
       stepGroups: [{ name: null, steps: ['Knead.'] }],
     })
-    expect(app.where().fullPath).toBe('/recipes/new-recipe')
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes/new-recipe'))
     expect(await readOffline<RecipeDetail>(`recipe:${householdId}:new-recipe`)).toMatchObject({ title: 'Flatbread' })
     const list = await readOffline<{ title: string }[]>(`recipes:${householdId}`)
     expect(list?.map((r) => r.title)).toEqual(['Flatbread', 'Zucchini'])
@@ -152,6 +152,19 @@ describe('saving a new recipe', () => {
     expect(app.root.querySelector('[role="alert"]')).not.toBeNull()
     expect(app.requests.some((r) => r.method === 'POST')).toBe(false)
     expect(app.where().fullPath).toBe('/recipes/new')
+  })
+
+  it('keeps the blank rows after a failed save, so the line can be typed without adding one', async () => {
+    const app = await open('/recipes/new', { [`POST ${recipes}`]: () => Response.json(saved(), { status: 201 }) })
+    await save(app)
+    expect(fieldsOf(app, 'Ingredient 1')).toHaveLength(1)
+    expect(fieldsOf(app, 'Step 1')).toHaveLength(1)
+    app.type(app.input('Title'), 'Flatbread')
+    await typeLine(app, '2 cups flour')
+    await save(app)
+    const body = (await bodyOf<NewRecipe>(app, 'POST'))!
+    expect(body.ingredientGroups![0]!.lines![0]).toMatchObject({ text: '2 cups flour', food: 'flour' })
+    expect(body.ingredientGroups![0]!.lines).toHaveLength(1)
   })
 
   it('shows a recipe-invalid message at the field the problem names and focuses it', async () => {
@@ -220,7 +233,7 @@ describe('editing a recipe', () => {
     expect(body.ingredientGroups!.map((g) => g.id)).toEqual(['g1', 'g2'])
     expect(body.ingredientGroups![0]!.lines!.map((l) => l.id)).toEqual(['flour', 'garlic', 'chilli', 'salt', 'loose'])
     expect(body.stepGroups![0]!.steps!.map((s) => s.id)).toEqual(['a', 'b'])
-    expect(app.where().fullPath).toBe(`/recipes/${soupId}`)
+    await vi.waitFor(() => expect(app.where().fullPath).toBe(`/recipes/${soupId}`))
     expect(await readOffline<RecipeDetail>(`recipe:${householdId}:${soupId}`)).toMatchObject({ title: 'Better soup', version: 2 })
   })
 

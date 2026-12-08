@@ -199,6 +199,37 @@ describe('adding and removing', () => {
   })
 })
 
+describe('a blank form after a check', () => {
+  it('looks the same as before, apart from the error, and is not dirty', () => {
+    const editor = createRecipeEditor()
+    const before = JSON.stringify(editor.draft, (k, v: unknown) => (k === 'key' ? undefined : v))
+    expect(editor.check()).toHaveLength(1)
+    expect(JSON.stringify(editor.draft, (k, v: unknown) => (k === 'key' ? undefined : v))).toBe(before)
+    expect(editor.dirty.value).toBe(false)
+  })
+
+  it('keeps one blank row at the end of every group, and never sends it', () => {
+    const editor = createRecipeEditor()
+    editor.draft.title = 'Soup'
+    editor.setLineText(editor.draft.ingredientGroups[0]!.lines[0]!, '1 cup rice')
+    editor.addLine(editor.draft.ingredientGroups[0]!)
+    editor.addLine(editor.draft.ingredientGroups[0]!)
+    editor.check()
+    const group = editor.draft.ingredientGroups[0]!
+    expect(group.lines.map((l) => l.text)).toEqual(['1 cup rice', ''])
+    expect(editor.draft.stepGroups[0]!.steps).toHaveLength(1)
+    expect(editor.toNewRecipe().ingredientGroups![0]!.lines).toHaveLength(1)
+    expect(editor.toNewRecipe().stepGroups![0]!.steps).toEqual([])
+  })
+
+  it('does not count a trailing blank row as a change', () => {
+    const editor = createRecipeEditor(soup)
+    editor.addLine(editor.draft.ingredientGroups[0]!)
+    editor.addStep(editor.draft.stepGroups[0]!)
+    expect(editor.dirty.value).toBe(false)
+  })
+})
+
 describe('checking before saving', () => {
   it('reports a missing title', () => {
     const editor = createRecipeEditor()
