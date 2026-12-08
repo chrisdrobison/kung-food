@@ -27,6 +27,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Fork | A copy of a shared recipe saved into your household ("save a copy"), with attribution and a link to the original. |
 | Ingredient group | A named section of ingredients ("Marinade", "Sauce"). A recipe with no sections has one unnamed group. Order is preserved. |
 | Ingredient line | One ingredient in a recipe: original text, quantity, unit, food (or sub-recipe), preparation note, optional flag, scale mode override. The original text is always kept. |
+| Ingredient line parser | The Kitchen engine function that reads free text into a quantity, unit, food and note with no AI. Text it cannot read comes back as the original with no parts. |
 | Recipe | Title, description, yield, times, photos, source, ingredient groups, step groups, tags and notes, with the original text kept beside the structure. Every save is a version. |
 | Share link | A public read-only link to a recipe or cookbook, using an unguessable, revocable token that may expire. |
 | Step | Text, the ingredient lines it uses, detected timers, and an optional photo. Steps are grouped the way ingredients are. |

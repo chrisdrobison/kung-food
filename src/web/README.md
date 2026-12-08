@@ -12,7 +12,7 @@ Each is checked by an `npm run` script that CI runs.
 
 1. Feature code imports our `ui/` wrappers, never Nuxt UI or Iconify ([hard rule 9](../../CLAUDE.md#hard-rules)). `lint:rule-check` proves the lint rules reject a bad import.
 2. Feature code imports only `@/api` for the API. `src/api/generated/` is committed and `check:api` fails when it differs from `openapi.json` ([ADR 0009](../../doc/decisions/0009-generated-api-client.md)).
-3. `src/kitchen/` passes the golden fixtures in [`src/fixtures/kitchen/`](../fixtures/kitchen/README.md), the same ones the C# engine passes (`fixtures.test.ts`).
+3. `src/kitchen/` passes the golden fixtures in [`src/fixtures/kitchen/`](../fixtures/kitchen/README.md), the same ones the C# engine passes (`fixtures.test.ts`, and `ingredientLine.test.ts` for the line parser rows in `parse/`).
 4. The design tokens reach the built CSS and the fonts are bundled (`check:tokens`). Icons are bundled and the built JS never calls the Iconify service (`check:icons`).
 
 ## Sign-in
