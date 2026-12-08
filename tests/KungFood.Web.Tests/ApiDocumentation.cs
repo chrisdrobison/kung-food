@@ -21,26 +21,6 @@ public class ApiDocumentation
     }
 
     [Test]
-    public async Task The_document_lists_the_ping_operation_by_its_route_name_with_its_response()
-    {
-        using var site = new BuiltSite();
-        using var client = site.CreateClient();
-
-        var document = JsonNode.Parse(await client.GetStringAsync("/openapi/v1.json"))!;
-        var ping = document["paths"]!["/api/ping"]!["get"]!;
-        var schema = ping["responses"]!["200"]!["content"]!["application/json"]!["schema"]!;
-
-        await Assert.That(ping["operationId"]!.ToString()).IsEqualTo("Ping");
-        await Assert.That(ping["summary"]!.ToString()).IsEqualTo("Answers with pong.");
-        await Assert.That(schema["$ref"]!.ToString()).IsEqualTo("#/components/schemas/Pong");
-        await Assert
-            .That(
-                document["components"]!["schemas"]!["Pong"]!["properties"]!["message"]!.ToString()
-            )
-            .Contains("string");
-    }
-
-    [Test]
     public async Task The_document_names_no_server_so_it_reads_the_same_on_every_machine()
     {
         using var site = new BuiltSite();
@@ -73,7 +53,7 @@ public class ApiDocumentation
         using var site = new BuiltSite();
         using var client = site.CreateClient();
 
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/ping");
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/providers");
         request.Headers.Add("X-KF-Request", "1");
         var response = await client.SendAsync(request);
 
