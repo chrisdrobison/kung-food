@@ -1,6 +1,6 @@
 # 0001: Wolverine for command dispatch and background jobs
 
-Date: 2026-12-06. Status: accepted. The Phase 0 check passed on 2026-12-07, with caveats listed below.
+Date: 2026-12-06. Status: accepted. The Phase 0 check passed on 2026-12-07, with caveats listed under Check results. The fallback was not adopted.
 
 ## Context
 
@@ -33,7 +33,9 @@ Use Wolverine for both in-process dispatch and durable background work, with its
 
 Wolverine running on .NET 11 with EF Core 11 transactional middleware, started under the Aspire AppHost, exercised from a TUnit test. .NET 11 support was unconfirmed on the decision date.
 
-### Result, 2026-12-07: works, with caveats
+## Check results
+
+Run on 2026-12-07 (issue 40; results recorded for issue 65). Outcome: **pass**. The fallback below was not adopted, and nothing in the check failed. Caveats and numbers follow.
 
 Versions: `WolverineFx`, `WolverineFx.EntityFrameworkCore`, `WolverineFx.Postgresql` and `WolverineFx.RuntimeCompilation`, all 6.67.1, the latest stable release. Those packages ship net9.0 and net10.0 assets only, and depend on EF Core 10.0.4 as a minimum. They run on net11.0 with EF Core 11.0.0 and Npgsql 11.0.0 without any change. Version 7.0.0-rc.7 is the first build that lists net11.0 and EF Core 11, but it is a release candidate and we do not use it. Moving to 7.0 once it is stable is a version bump to check, not a rewrite.
 
@@ -55,7 +57,20 @@ Runtime async: no problem found. Every project, including the one holding the ha
 
 Schema handling: the API sets `AutoBuildMessageStorageOnStartup = AutoCreate.None`. Wolverine's own start-up check then throws if its tables are missing, so the API fails fast and does not self-heal. The Migrator calls Wolverine's resource setup (`IHost.SetupResources()`, which applies only additive changes and never drops data), so the tables are created and kept current by the same tool that defines them. We did not put them in an EF Core migration, which would tie our migration history to Wolverine's internal schema across upgrades.
 
-Cold cost: with the Roslyn compiler, the first command in a fresh process took about 3.5 seconds, because it compiles the handler code. Building and starting a host took about 0.4 seconds the first time in a process and 30 to 50 milliseconds after that. Measured on one Apple silicon laptop in the test process, not under the AppHost. Pre-generated code would remove the first-command cost.
+Cold cost: with the Roslyn compiler, the first command in a fresh process took about 3.5 seconds, because it compiles the handler code. Building and starting a host took about 0.4 seconds the first time in a process and 30 to 50 milliseconds after that. Measured on one Apple silicon laptop in the test process, not under the AppHost. Pre-generated code would remove the first-command cost. These three figures were taken when the check was written; no test keeps measuring them and they were not repeated for issue 65.
+
+Test durations, from the TRX reports of three runs of `dotnet test --project tests/KungFood.Integration.Tests` on 2026-12-07 (Debug build, Apple M1 Max, 10 cores, Postgres already started by the AppHost):
+
+| Check | Duration |
+|---|---|
+| Command commits its data and runs the follow-up | 0.19 to 0.23 s |
+| Handler throws after publishing: no row, no envelope, no follow-up | 0.39 to 0.42 s |
+| Start without the tables fails and creates nothing | 0.25 to 0.33 s |
+| Scheduled message survives a host restart and is handled | 9.7 to 10.2 s, of which 8 s is the delay the test schedules and waits out |
+
+The same tests pass in the `Integration tests` job in CI (ubuntu-latest, x64) in every successful run on `main` from 47882802001 to 47938188736 (12 runs). Start-up time of the whole system for that tier is in [ADR 0016](0016-aspire-testing-starts-the-system.md).
+
+Not measured: restarting the API container itself (the restart test stops and starts a host inside the test process); throughput, latency or memory of the bus and outbox under load; more than one node reading the same outbox; pre-generated handler code; Wolverine 7.0 once stable.
 
 ## Fallback
 

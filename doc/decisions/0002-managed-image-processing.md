@@ -67,6 +67,10 @@ Passes. Pass lines I set, since the issue gives no thresholds (change them if yo
 
 Failed criteria: none, so the fallback does not apply and no NetVips adapter was added. The same contract (`ImageProcessorContract`) is what a NetVips adapter would have to pass.
 
+On Linux x64: the Imaging tier runs the contract on the same fixtures in the `Imaging tests` CI job on ubuntu-latest and passes (the test run took 17.9 s in run 47938188736). The time and memory table below was measured on the laptop only and was not repeated on Linux.
+
+Still open: a genuine iPhone photo in the fixture set, which the owner must supply, and the other gaps listed in the first section above.
+
 ### Design effects
 
 1. A JPEG is decoded at 1/2, 1/4 or 1/8 size when the variant is much smaller, which is why JPEG decode is cheap at small edges and memory is low. HEIC, WebP and PNG decode whole.

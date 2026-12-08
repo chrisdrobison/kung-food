@@ -348,10 +348,18 @@ The goal is that an agent can find what it needs without loading everything.
 5. A glossary (`doc/GLOSSARY.md`) fixes the vocabulary: household, eater, food, ingredient line, proposal, cook log.
 6. **Model use rule:** research, bulk reading, drafting from a clear brief and mechanical edits go to cheaper models as sub-agents. The expensive model does architecture, synthesis and review.
 
+## Answered in Phase 0
+
+The three technical checks ran on 2026-12-07 (issue 2). Each has a dated Check results section in its ADR.
+
+1. **Wolverine on .NET 11: pass.** 6.67.1 (net10.0 assets) runs on net11.0 with EF Core 11, the transactional middleware and the durable Postgres outbox: data and follow-up commit together, roll back together, and a scheduled message survives a host restart. Caveats: the Roslyn compiler is a separate package, and the first command in a fresh process pays for compiling handler code. The fallback (Mediator and a jobs table) was not adopted. [ADR 0001](../decisions/0001-wolverine-for-messaging.md).
+2. **Aspire testing with TUnit: pass.** One AppHost is shared per test session in the integration and acceptance tiers, locally and in CI. Start-up to a ready system is a median 12.57 s for the integration session and 12.53 s for the acceptance session on an Apple M1 Max with images already pulled, then about 13 to 17 s of teardown. In CI the integration job's test run is a median 73.7 s over 12 runs and the acceptance job's 62.1 s over 4 runs; the start-up share in CI was not separable from the logs. [ADR 0016](../decisions/0016-aspire-testing-starts-the-system.md).
+3. **Meziantou.Framework.Imaging: pass, on fixtures that are not real iPhone captures.** 1.2.24 decodes HEIC, orients, resizes and encodes AVIF and WebP; four AVIF variants of a 12 MP photo take about 3.2 s on one core, and oversized input is refused from its header before any decode. NetVips stays the fallback and was not needed. [ADR 0002](../decisions/0002-managed-image-processing.md).
+
 ## Open questions
 
-0. Wolverine on .NET 11: checked on 2026-12-07 and it works. 6.67.1 (net10.0 assets) runs on net11.0 with EF Core 11, transactional middleware and the durable Postgres outbox. Remaining work: pre-generated handler code to avoid the Roslyn cost on the first command, and a move to 7.0 once it is stable. See [ADR 0001](../decisions/0001-wolverine-for-messaging.md).
-0. `Aspire.Hosting.Testing` with TUnit works: one AppHost is shared per test session, and it takes about 12 seconds to become healthy on one Apple silicon laptop (measured 2026-12-07). Aspire ships breaking majors often; pin the version and upgrade deliberately.
-2. Meziantou.Framework.Imaging is young (1.2.x, late 2026). The Phase 0 check passed on 2026-12-07 (1.2.24): HEIC decode, orientation, AVIF encode time and header-first resource limits, with NetVips unneeded ([ADR 0002](../decisions/0002-managed-image-processing.md)). The fixtures were Apple-encoded HEIC made from Android JPEGs, not real iPhone captures, so re-run the contract on a real iPhone photo (gain map, Live Photo still, P3) when the owner supplies one. NetVips stays the fallback.
-3. OpenIddict has no built-in Client ID Metadata Document support; we would write it. This is security-critical code against a moving spec. See [05](05-ai-mcp-and-planning.md).
-4. Hosting target (Azure, Fly, a home server) is undecided and affects which Postgres extensions are available.
+1. A genuine iPhone photo (HDR gain map, Live Photo still, Display P3, the camera's own rotation) has not been run through the image processor. It needs a photo from the owner, a new fixture and a re-run of the contract. It closes the last gap in [ADR 0002](../decisions/0002-managed-image-processing.md).
+2. Wolverine 7.0 is a release candidate. Move to it when stable, and try pre-generated handler code (`TypeLoadMode.Static`) to remove the first-command compile cost. Neither is needed to ship. [ADR 0001](../decisions/0001-wolverine-for-messaging.md).
+3. CI start-up of the AppHost is not measured on its own. Writing the existing start-up stopwatch to the job summary would give it; do that if CI time becomes a problem. [ADR 0016](../decisions/0016-aspire-testing-starts-the-system.md).
+4. OpenIddict has no built-in Client ID Metadata Document support; we would write it. This is security-critical code against a moving spec. See [05](05-ai-mcp-and-planning.md).
+5. Hosting target (Azure, Fly, a home server) is undecided and affects which Postgres extensions are available.

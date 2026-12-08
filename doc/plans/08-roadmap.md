@@ -16,7 +16,16 @@ Purpose: remove the two biggest risks before building features.
 
 Exit: a signed-in user sees a hard-coded recipe that scales correctly, on phone and desktop.
 
-Status of the exit check (issue 68): the sample recipe, scale and units controls, offline use and the screen wake lock are built and checked in desktop Chrome with fixtures and a headless browser. Still open until the owner runs [the iPhone check](phase-0-iphone-check.md): offline after reopening the installed app on a real iPhone, and the screen staying on.
+Status of the exit check (issue 68): the sample recipe, scale and units controls, offline use and the screen wake lock are built and checked in desktop Chrome with fixtures and a headless browser. The owner decided on 2026-12-07 to skip [the iPhone check](phase-0-iphone-check.md), so two things are unverified, not passed: offline use after reopening the installed app on a real iPhone, and the screen staying on. The checklist is kept for whenever it is run.
+
+Status of the technical checks (issue 2), recorded 2026-12-07: all three passed and no fallback was adopted. Wolverine ([ADR 0001](../decisions/0001-wolverine-for-messaging.md)), the image library ([ADR 0002](../decisions/0002-managed-image-processing.md)) and Aspire testing with its start-up times ([ADR 0016](../decisions/0016-aspire-testing-starts-the-system.md)). The answers are summarised in [the architecture plan](01-architecture.md#answered-in-phase-0).
+
+Still open at the end of Phase 0, none of them a failed check:
+
+1. Nothing blocks on the real-iPhone check: it was skipped by the owner's decision (issue 68, above), and iPhone behaviour stays unverified until someone runs it.
+2. A genuine iPhone photo for the image check. The fixtures are Apple-encoded HEIC made from Android JPEGs ([ADR 0002](../decisions/0002-managed-image-processing.md)). The owner supplies it.
+3. Real Google credentials for sign-in. Everything so far runs against a stand-in provider; setting up the real client is the owner's one-time step in [the web README](../../src/KungFood.Web/README.md).
+4. How small spoon amounts display in the metric view (issue 83). The golden fixtures are the authority for both Kitchen implementations, so it is cheaper to decide before more is built on them.
 
 ## Phase 1: Get my recipes in (about 6 to 8 weeks)
 
