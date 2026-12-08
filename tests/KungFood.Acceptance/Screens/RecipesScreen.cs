@@ -1,0 +1,35 @@
+using System.Text.RegularExpressions;
+using KungFood.Acceptance.Support;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace KungFood.Acceptance.Screens;
+
+public sealed class RecipesScreen(Device device)
+{
+    private ILocator Main => device.Page.GetByRole(AriaRole.Main);
+
+    public async Task OpenListAsync()
+    {
+        await device.Page.GotoAsync("/recipes");
+        await Expect(Main.GetByText("Loading recipes")).ToHaveCountAsync(0);
+    }
+
+    public Task OpenRecipeAsync(string title) =>
+        Main.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
+
+    public async Task ShouldShowAsync(string ingredient, string step)
+    {
+        await Expect(Main.GetByRole(AriaRole.Listitem).Filter(new() { HasText = ingredient }))
+            .ToBeVisibleAsync();
+        await Expect(Main.GetByRole(AriaRole.Listitem).Filter(new() { HasText = step }))
+            .ToBeVisibleAsync();
+    }
+
+    public async Task ShouldBeEmptyWithAWayToAddAsync()
+    {
+        await Expect(Main).ToContainTextAsync("No recipes yet");
+        await Expect(Main.GetByRole(AriaRole.Link, new() { Name = "Add a recipe" }))
+            .ToBeVisibleAsync();
+    }
+}

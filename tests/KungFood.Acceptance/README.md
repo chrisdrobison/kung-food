@@ -4,6 +4,8 @@ A few journeys, written in Gherkin in the glossary's words and run in a real Chr
 
 Google sign-in has its own feature (`Features/SigningInWithGoogle.feature`): a new visitor continues with Google and lands signed in, and a person with a passkey account links Google, signs out and continues with Google into the same account. The system always starts with Google set up against `StandInGoogle` (`KungFood.StandIns`), a stand-in provider whose authorize page is a small form where the person says which Google account is signing in, so every scenario sees the sign-in screens of a configured server. Real Google is never called.
 
+Reading recipes (`Features/ReadingRecipes.feature`): a member opens a recipe from the list, and a household with no recipes is told so. A recipe is seeded through the API with the person's own session (`Support/RecipeSeeder.cs`). Offline use is not a journey here: the AppHost serves the Vite dev server, which has no service worker, so the browser cannot reload modules offline; it is covered in Vitest against IndexedDB.
+
 The first journey (`Features/SigningIn.feature`): a new person creates an account with a passkey and lands on the signed-in home screen, then signs out and signs back in. The home screen is the recipes page today. The app shows no household name, so the journey proves the session by the display name in the account menu and the app shell around it.
 
 ## References

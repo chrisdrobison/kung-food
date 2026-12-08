@@ -5,6 +5,12 @@ export const routes: RouteRecordRaw[] = [
   { path: '/register', name: 'register', component: () => import('./pages/RegisterPage.vue'), meta: { public: true } },
   { path: '/', redirect: '/recipes' },
   { path: '/recipes', name: 'recipes', component: () => import('./pages/RecipesPage.vue') },
+  {
+    path: '/recipes/new',
+    name: 'recipe-new',
+    component: () => import('./pages/PlaceholderPage.vue'),
+    meta: { title: 'Add a recipe', description: 'Adding a recipe will be built here.' },
+  },
   { path: '/recipes/:recipeId', name: 'recipe', component: () => import('./pages/RecipePage.vue') },
   {
     path: '/plan',

@@ -21,9 +21,15 @@ Every route needs a signed-in session unless it is marked `meta.public` (`src/ro
 
 The Google button is text only. Google's branding guidance asks for its logo, and none is bundled because no copy has been sourced under a licence we can state; add the official asset here when one is.
 
-## Sample recipe
+## Recipes
 
-`src/features/recipe/` holds one hard-coded recipe (`sampleRecipe.ts`), reachable from the recipes list at `/recipes/sample-lentil-soup`. Scale (½×, 1×, 2×, 3×) and units (US, metric) re-render every amount through `src/kitchen/`, and the choice is stored per recipe on the device (`kf-recipe-view:<id>`). The data lives in the bundle, so the service worker precaches it (`check:pwa` fails if it does not). `useWakeLock` keeps the screen on while the recipe is open and does nothing where the browser has no wake lock. Its tests take the expected text from the golden fixtures in `src/fixtures/kitchen/` (`src/test/kitchenFixtures.ts`).
+`src/features/recipe/` reads the household's recipes from the API. `/recipes` (`RecipesPage.vue`) lists titles in the order the API returns them, with loading, error (the problem's `detail`, with Try again) and empty states; the empty state offers **Add a recipe**, which goes to `/recipes/new`, a placeholder page until the editor (issue 114) replaces it. `/recipes/:recipeId` (`RecipePage.vue`) shows `RecipeView.vue`: ingredient groups and step groups in order, a scale (½×, 1×, 2×, 3×) and units (US, metric) that re-render every amount through `src/kitchen/`. The choice is stored per recipe on the device (`kf-recipe-view:<id>`). `recipeFromApi.ts` maps the API's fractions and unit code to a Kitchen quantity with `BigInt` ratios, never floats: a quantity with a `quantityTo` is a range, no unit is a count, and a line with no quantity shows its food and note. A line with no food, or with a quantity the port cannot read (an unknown unit code, a zero denominator), shows its original text with no amount, so the person is never shown a guess. `useWakeLock` keeps the screen on while the recipe is open and does nothing where the browser has no wake lock. Tests take expected amounts from the golden fixtures in `src/fixtures/kitchen/` (`src/test/kitchenFixtures.ts`).
+
+The household is the first one `GET /api/households` returns (`features/household/useHouseholdStore.ts`); there is no household switcher yet.
+
+## Offline data
+
+The service worker still caches no `/api/` response ([ADR 0011](../../doc/decisions/0011-pwa-shell.md)). Instead `features/offline/offlineStore.ts` keeps what the person has read in IndexedDB (`kung-food-offline`): the household id, the recipe list, and each recipe opened. `recipeSource.ts` asks the API first and saves the answer; if the request fails to reach the server or the server answers 5xx, it shows the saved copy with a notice. A 4xx answer (not found, forbidden) is shown as it is, never replaced by a saved copy. The store holds one account's data at a time: `bindOfflineAccount` runs when a session starts and removes everything if the account is not the one that saved it, and `clearOffline` runs on sign-out and when the API answers 401. A request that began before a clear cannot write after it (`offlineEpoch`). Without IndexedDB the app works online only.
 
 ## Where things go
 
@@ -36,6 +42,6 @@ npm ci
 npm run test
 ```
 
-Vitest covers the stores (`useSessionStore`), the Kitchen port, pages, layout and `ui/` components in jsdom. `npm run test` also writes `test-results/vitest.junit.xml`, which CI summarises and uploads. Browser journeys live in [`tests/KungFood.Acceptance`](../../tests/KungFood.Acceptance/README.md), not here.
+Vitest covers the stores (`useSessionStore`), the offline store (against `fake-indexeddb`), the Kitchen port, pages, layout and `ui/` components in jsdom. `npm run test` also writes `test-results/vitest.junit.xml`, which CI summarises and uploads. Browser journeys live in [`tests/KungFood.Acceptance`](../../tests/KungFood.Acceptance/README.md), not here.
 
 The other checks are in [CLAUDE.md](../../CLAUDE.md#commands). Start the app with the AppHost, not `npm run dev` by hand.

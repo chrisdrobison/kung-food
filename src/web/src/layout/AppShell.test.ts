@@ -43,7 +43,7 @@ describe.each([
   })
 
   it('keeps Recipes marked on a recipe page', async () => {
-    const { links } = await mountShell(width, '/recipes/sample-lentil-soup')
+    const { links } = await mountShell(width, '/recipes/any-recipe')
     expect(links()[0]!.getAttribute('aria-current')).toBe('page')
   })
 

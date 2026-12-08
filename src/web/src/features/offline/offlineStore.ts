@@ -1,0 +1,86 @@
+const databaseName = 'kung-food-offline'
+const storeName = 'entries'
+const ownerKey = 'owner'
+
+let epoch = 0
+let queue: Promise<unknown> = Promise.resolve()
+
+const serial = <T>(work: () => Promise<T>) => {
+  const next = queue.then(work, work)
+  queue = next.catch(() => undefined)
+  return next
+}
+
+function open() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB is not available.'))
+    const request = indexedDB.open(databaseName, 1)
+    request.onupgradeneeded = () => request.result.createObjectStore(storeName)
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+async function transact<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<T>) {
+  const database = await open()
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const request = use(database.transaction(storeName, mode).objectStore(storeName))
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+  } finally {
+    database.close()
+  }
+}
+
+/** Changes whenever the stored data is cleared. A write that began before a change is dropped. */
+export const offlineEpoch = () => epoch
+
+export const readOffline = <T>(key: string) =>
+  serial(async () => {
+    try {
+      return (await transact('readonly', (store) => store.get(key))) as T | undefined
+    } catch {
+      return undefined
+    }
+  })
+
+export const writeOffline = (key: string, value: unknown, since = epoch) =>
+  serial(async () => {
+    if (since !== epoch) return
+    try {
+      await transact('readwrite', (store) => store.put(value, key))
+    } catch {
+      // Without storage the app still works online.
+    }
+  })
+
+/** Removes everything kept for offline use. Call on sign-out. */
+export function clearOffline() {
+  epoch++
+  return serial(async () => {
+    try {
+      await transact('readwrite', (store) => store.clear())
+    } catch {
+      // Nothing was stored.
+    }
+  })
+}
+
+/** Keeps one account's data on the device: another account's data is removed first. */
+export function bindOfflineAccount(accountId: string) {
+  return serial(async () => {
+    try {
+      const owner = await transact('readonly', (store) => store.get(ownerKey))
+      if (owner === accountId) return
+      if (owner !== undefined) {
+        epoch++
+        await transact('readwrite', (store) => store.clear())
+      }
+      await transact('readwrite', (store) => store.put(accountId, ownerKey))
+    } catch {
+      // Nothing was stored.
+    }
+  })
+}

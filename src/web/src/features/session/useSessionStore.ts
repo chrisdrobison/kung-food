@@ -12,6 +12,7 @@ import {
   type AccountSummary,
   type JsonElement,
 } from '@/api'
+import { bindOfflineAccount, clearOffline } from '@/features/offline/offlineStore'
 import { createPasskey, getPasskey, PasskeyError, requirePasskeys } from './passkeys'
 
 export type SessionStatus = 'unknown' | 'signedIn' | 'signedOut' | 'unreachable'
@@ -65,6 +66,7 @@ export const useSessionStore = defineStore('session', () => {
     hinted.value = true
     choseToLeave.value = false
     remember(true)
+    void bindOfflineAccount(next.id)
   }
 
   function leave() {
@@ -72,10 +74,11 @@ export const useSessionStore = defineStore('session', () => {
     status.value = 'signedOut'
     hinted.value = false
     remember(false)
+    return clearOffline()
   }
 
   onUnauthorized(() => {
-    if (status.value === 'signedIn') leave()
+    if (status.value === 'signedIn') void leave()
   })
 
   function load() {
@@ -89,7 +92,7 @@ export const useSessionStore = defineStore('session', () => {
     try {
       enter((await getSignedInAccount({ signal: controller.signal })).data)
     } catch (error) {
-      if (error instanceof ApiProblem && error.status === 401) leave()
+      if (error instanceof ApiProblem && error.status === 401) void leave()
       else {
         account.value = null
         status.value = 'unreachable'
@@ -132,8 +135,9 @@ export const useSessionStore = defineStore('session', () => {
     } catch (error) {
       if (!(error instanceof ApiProblem && error.status === 401)) return failureOf(error)
     }
-    leave()
+    const cleared = leave()
     choseToLeave.value = true
+    await cleared
     return null
   }
 
