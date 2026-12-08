@@ -65,8 +65,8 @@ public class RecipesUnderRowLevelSecurity
                 ),
             ],
             [],
-            DateTimeOffset.UtcNow,
-            DateTimeOffset.UtcNow,
+            new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero),
             1
         );
 
@@ -354,8 +354,8 @@ public class RecipesUnderRowLevelSecurity
                     [new Step(Guid.NewGuid(), "Whisk."), new Step(Guid.NewGuid(), "Taste.")]
                 ),
             ],
-            DateTimeOffset.UtcNow,
-            DateTimeOffset.UtcNow,
+            new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero),
             1
         );
 }
