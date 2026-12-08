@@ -7,8 +7,10 @@ import AppField from '@/ui/AppField.vue'
 import AppNavItem from '@/ui/AppNavItem.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
+import AppSelect from '@/ui/AppSelect.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import AppTabs from '@/ui/AppTabs.vue'
+import AppTextarea from '@/ui/AppTextarea.vue'
 
 const name = ref('')
 const email = ref('cook@example.com')
@@ -25,6 +27,13 @@ const tabs = [
   { label: 'Notes', value: 'notes' },
 ]
 const panelItems = tabs.map((t) => ({ ...t }))
+const unit = ref('cup')
+const unitOptions = [
+  { label: 'No unit', value: '' },
+  { label: 'cup', value: 'cup' },
+  { label: 'gram (g)', value: 'g' },
+]
+const step = ref('')
 const sheetOpen = ref(false)
 const clicks = ref(0)
 </script>
@@ -53,6 +62,10 @@ const clicks = ref(0)
       <AppField v-model="email" label="Email" type="email" required hint="We never share it" />
       <AppField model-value="" label="Password" type="password" error="Use at least 12 characters" />
       <AppField model-value="Locked" label="Disabled" disabled />
+      <AppField model-value="1 1/2" label="Compact" compact />
+      <AppSelect v-model="unit" label="Unit" :options="unitOptions" />
+      <AppSelect model-value="" label="Unit with an error" :options="unitOptions" error="Needs a quantity." />
+      <AppTextarea v-model="step" label="Step" hint="Several lines are fine" />
     </section>
 
     <section class="space-y-3" aria-labelledby="g-alert">

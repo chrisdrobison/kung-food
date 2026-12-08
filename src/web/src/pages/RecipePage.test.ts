@@ -71,6 +71,12 @@ describe('opening a recipe', () => {
     expect([...app.root.querySelectorAll('main ol')].map((ol) => ol.getAttribute('start'))).toEqual(['1', '3'])
   })
 
+  it('offers an Edit control that opens the editor', async () => {
+    const app = await openRecipe(1360, 1120)
+    const edit = [...app.root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.trim() === 'Edit')!
+    expect(edit.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
+  })
+
   it('shows 1/3, a range, a count and a line with no quantity', async () => {
     const app = await openRecipe(1360, 1120)
     expect(lines(app).map(([amount]) => amount)).toEqual(['⅓ cup', '4', '½ to 1 tsp', '', '', '1 tbsp'])

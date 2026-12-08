@@ -15,6 +15,7 @@ withDefaults(
     autocomplete?: string
     name?: string
     dataTestid?: string
+    compact?: boolean
   }>(),
   { type: 'text' },
 )
@@ -30,7 +31,7 @@ withDefaults(
       :autocomplete="autocomplete"
       :name="name"
       :data-testid="dataTestid"
-      size="xl"
+      :size="compact ? 'md' : 'xl'"
       class="w-full"
       :ui="{ base: 'min-h-11' }"
     />

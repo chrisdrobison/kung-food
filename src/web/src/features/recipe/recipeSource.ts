@@ -1,4 +1,14 @@
-import { ApiProblem, getRecipe, listRecipes, type RecipeDetail, type RecipeListItem } from '@/api'
+import {
+  ApiProblem,
+  createRecipe,
+  getRecipe,
+  listRecipes,
+  updateRecipe,
+  type NewRecipe,
+  type RecipeDetail,
+  type RecipeListItem,
+  type UpdatedRecipe,
+} from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { offlineEpoch, readOffline, writeOffline } from '@/features/offline/offlineStore'
 
@@ -41,6 +51,33 @@ async function fresh<T>(key: string, fetch: () => Promise<T>): Promise<Loaded<T>
 export async function loadRecipeList() {
   const householdId = await useHouseholdStore().resolve()
   return fresh<RecipeListItem[]>(`recipes:${householdId}`, async () => (await listRecipes({ path: { householdId } })).data)
+}
+
+const byTitle = (a: RecipeListItem, b: RecipeListItem) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
+
+// The offline copy of the recipe and of the list show what was just saved.
+async function keepSaved(householdId: string, detail: RecipeDetail, since: number) {
+  await writeOffline(`recipe:${householdId}:${detail.id}`, detail, since)
+  const list = await readOffline<RecipeListItem[]>(`recipes:${householdId}`)
+  if (!list) return
+  const item: RecipeListItem = { id: detail.id, title: detail.title, createdAt: detail.createdAt }
+  await writeOffline(`recipes:${householdId}`, [...list.filter((r) => r.id !== detail.id), item].sort(byTitle), since)
+}
+
+export async function saveNewRecipe(body: NewRecipe) {
+  const householdId = await useHouseholdStore().resolve()
+  const since = offlineEpoch()
+  const { data } = await createRecipe({ path: { householdId }, body })
+  await keepSaved(householdId, data, since)
+  return data
+}
+
+export async function saveRecipeChanges(recipeId: string, body: UpdatedRecipe) {
+  const householdId = await useHouseholdStore().resolve()
+  const since = offlineEpoch()
+  const { data } = await updateRecipe({ path: { householdId, recipeId }, body })
+  await keepSaved(householdId, data, since)
+  return data
 }
 
 export async function loadRecipe(recipeId: string) {

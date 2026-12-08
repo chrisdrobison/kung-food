@@ -6,6 +6,8 @@ Google sign-in has its own feature (`Features/SigningInWithGoogle.feature`): a n
 
 Reading recipes (`Features/ReadingRecipes.feature`): a member opens a recipe from the list, and a household with no recipes is told so. A recipe is seeded through the API with the person's own session (`Support/RecipeSeeder.cs`). Offline use is not a journey here: the AppHost serves the Vite dev server, which has no service worker, so the browser cannot reload modules offline; it is covered in Vitest against IndexedDB.
 
+Writing recipes (`Features/WritingRecipes.feature`): a member writes a recipe with two ingredient groups, sees a typed line read into quantity, unit, food and note chips, saves, reopens it in the editor, changes the title and sees it in the recipe view; a recipe with no title is not saved. Everything is driven through the UI (`Screens/RecipeEditorScreen.cs`), by role and label.
+
 The first journey (`Features/SigningIn.feature`): a new person creates an account with a passkey and lands on the signed-in home screen, then signs out and signs back in. The home screen is the recipes page today. The app shows no household name, so the journey proves the session by the display name in the account menu and the app shell around it.
 
 ## References

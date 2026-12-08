@@ -40,6 +40,7 @@ export async function mountRoutedApp(path: string, answers: Record<string, Answe
     router,
     requests,
     stop,
+    unmount: () => wrapper.unmount(),
     settle: flushPromises,
     button: (label: string) =>
       [...root.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement,

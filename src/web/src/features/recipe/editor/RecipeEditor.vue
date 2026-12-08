@@ -1,0 +1,99 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import type { RecipeDetail } from '@/api'
+import AppAlert from '@/ui/AppAlert.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppField from '@/ui/AppField.vue'
+import IngredientGroupEditor from './IngredientGroupEditor.vue'
+import StepGroupEditor from './StepGroupEditor.vue'
+import { createRecipeEditor } from './recipeEditor'
+import { focusField, useRecipeSave } from './useRecipeSave'
+
+const props = defineProps<{ recipe?: RecipeDetail }>()
+
+const router = useRouter()
+const form = ref<HTMLElement | null>(null)
+const editor = createRecipeEditor(props.recipe)
+const { working, errors, alert, conflict, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value)
+
+const leaveQuestion = 'Leave without saving? What you changed here will be lost.'
+
+onBeforeRouteLeave(() => !editor.dirty.value || window.confirm(leaveQuestion))
+
+const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+  if (!editor.dirty.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnload))
+
+function addIngredientGroup() {
+  const group = editor.addIngredientGroup()
+  const at = editor.draft.ingredientGroups.indexOf(group)
+  return focusField(form.value, `ingredientGroups[${at}].name`)
+}
+
+function addStepGroup() {
+  const group = editor.addStepGroup()
+  const at = editor.draft.stepGroups.indexOf(group)
+  return focusField(form.value, `stepGroups[${at}].name`)
+}
+</script>
+
+<template>
+  <div class="p-4 md:p-6">
+    <h1 class="text-2xl font-semibold">{{ recipe ? 'Edit recipe' : 'Add a recipe' }}</h1>
+    <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
+
+    <form ref="form" class="space-y-6 sm:max-w-2xl" novalidate @submit.prevent="save">
+      <AppAlert v-if="alert" :title="alert.title">{{ alert.message }}</AppAlert>
+      <AppAlert v-if="conflict" title="Someone else saved this recipe first">
+        <p>Your changes were not saved. They are still on this page, and loading the latest version replaces them.</p>
+        <AppButton class="mt-2" variant="secondary" label="Load the latest version" @click="loadLatest" />
+      </AppAlert>
+
+      <AppField
+        label="Title"
+        name="title"
+        autocomplete="off"
+        required
+        :model-value="editor.draft.title"
+        :error="errors.title"
+        @update:model-value="editor.set(editor.draft, 'title', $event)"
+      />
+
+      <section class="space-y-3" aria-labelledby="editor-ingredients">
+        <h2 id="editor-ingredients" class="text-lg font-semibold">Ingredients</h2>
+        <IngredientGroupEditor
+          v-for="(group, index) in editor.draft.ingredientGroups"
+          :key="group.key"
+          :editor="editor"
+          :group="group"
+          :index="index"
+          :errors="errors"
+        />
+        <AppButton variant="secondary" label="Add an ingredient group" @click="addIngredientGroup" />
+      </section>
+
+      <section class="space-y-3" aria-labelledby="editor-steps">
+        <h2 id="editor-steps" class="text-lg font-semibold">Steps</h2>
+        <StepGroupEditor
+          v-for="(group, index) in editor.draft.stepGroups"
+          :key="group.key"
+          :editor="editor"
+          :group="group"
+          :index="index"
+          :errors="errors"
+        />
+        <AppButton variant="secondary" label="Add a step group" @click="addStepGroup" />
+      </section>
+
+      <div class="flex flex-wrap gap-3">
+        <AppButton type="submit" label="Save recipe" :loading="working" />
+        <AppButton variant="quiet" label="Cancel" :to="recipe ? `/recipes/${recipe.id}` : '/recipes'" />
+      </div>
+    </form>
+  </div>
+</template>
