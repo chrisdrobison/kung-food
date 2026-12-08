@@ -34,7 +34,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Step group | A named section of steps ("Mix", "Cook"), like an ingredient group. A recipe with no sections has one unnamed group. Order is preserved. |
 | Sub-recipe | A recipe used as an ingredient line of another recipe. Its quantities flow into the shopping list. |
 | Verdict | One eater's reaction to a cooked meal: loved, liked, tolerated or refused, plus an optional note. |
-| Version | A saved state of a recipe. Every edit keeps one, so any edit can be reversed. |
+| Version | A saved state of a recipe. Every edit keeps one, so any edit can be reversed. Until history exists, a recipe carries only a counter, `version`, that starts at 1 and rises on each update, so an update made from an out-of-date copy is refused. |
 
 ## Kitchen and quantities
 

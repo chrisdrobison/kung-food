@@ -11,6 +11,8 @@ internal static class RecipeMapping
             recipe.Id,
             recipe.Title,
             recipe.CreatedAt,
+            recipe.UpdatedAt,
+            recipe.Version,
             [
                 .. recipe.IngredientGroups.Select(g => new IngredientGroupDetail(
                     g.Id,
@@ -40,7 +42,38 @@ internal static class RecipeMapping
                     [.. (g.Lines ?? []).Select(ToDraft)]
                 )),
             ],
-            [.. (request.StepGroups ?? []).Select(g => new StepGroupDraft(g.Name, g.Steps ?? []))]
+            [
+                .. (request.StepGroups ?? []).Select(g => new StepGroupDraft(
+                    g.Name,
+                    [.. (g.Steps ?? []).Select(s => new StepDraft(s))]
+                )),
+            ]
+        );
+
+    public static UpdateRecipe ToCommand(
+        this UpdatedRecipe request,
+        Domain.Households.Caller caller,
+        Guid recipeId
+    ) =>
+        new(
+            caller,
+            recipeId,
+            request.Version,
+            request.Title,
+            [
+                .. (request.IngredientGroups ?? []).Select(g => new IngredientGroupDraft(
+                    g.Name,
+                    [.. (g.Lines ?? []).Select(ToDraft)],
+                    g.Id
+                )),
+            ],
+            [
+                .. (request.StepGroups ?? []).Select(g => new StepGroupDraft(
+                    g.Name,
+                    [.. (g.Steps ?? []).Select(s => new StepDraft(s.Text, s.Id))],
+                    g.Id
+                )),
+            ]
         );
 
     private static IngredientLineDetail ToDetail(Domain.Recipes.IngredientLine line) =>
@@ -68,5 +101,18 @@ internal static class RecipeMapping
             line.Note,
             line.QuantityTo?.Numerator,
             line.QuantityTo?.Denominator
+        );
+
+    private static IngredientLineDraft ToDraft(UpdatedIngredientLine line) =>
+        new(
+            line.Text,
+            line.Quantity?.Numerator,
+            line.Quantity?.Denominator,
+            line.Unit,
+            line.Food,
+            line.Note,
+            line.QuantityTo?.Numerator,
+            line.QuantityTo?.Denominator,
+            line.Id
         );
 }

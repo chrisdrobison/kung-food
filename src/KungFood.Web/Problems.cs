@@ -77,6 +77,12 @@ internal static class Problems
         StatusCodes.Status404NotFound
     );
 
+    internal static readonly Problem RecipeChanged = new(
+        "urn:kungfood:problem:recipe-changed",
+        "The recipe changed since it was opened",
+        StatusCodes.Status409Conflict
+    );
+
     internal static readonly Problem OwnerOnly = new(
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",

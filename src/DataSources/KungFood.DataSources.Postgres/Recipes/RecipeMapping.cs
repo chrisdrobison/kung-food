@@ -30,7 +30,9 @@ internal static class RecipeMapping
                         ]
                     )),
             ],
-            row.CreatedAt
+            row.CreatedAt,
+            row.UpdatedAt,
+            row.Version
         );
 
     public static Recipe ToRow(this Domain.Recipes.Recipe recipe, Guid householdId) =>
@@ -40,54 +42,85 @@ internal static class RecipeMapping
             Id = recipe.Id,
             Title = recipe.Title,
             CreatedAt = recipe.CreatedAt,
+            UpdatedAt = recipe.UpdatedAt,
+            Version = recipe.Version,
             IngredientGroups =
             [
                 .. recipe.IngredientGroups.Select(
                     (g, position) =>
-                        new IngredientGroup
-                        {
-                            HouseholdId = householdId,
-                            Id = g.Id,
-                            RecipeId = recipe.Id,
-                            Position = position,
-                            Name = g.Name,
-                            Lines =
-                            [
-                                .. g.Lines.Select(
-                                    (l, linePosition) => l.ToRow(householdId, g.Id, linePosition)
-                                ),
-                            ],
-                        }
+                    {
+                        var row = g.ToRow(householdId, recipe.Id, position);
+                        row.Lines =
+                        [
+                            .. g.Lines.Select(
+                                (l, linePosition) => l.ToRow(householdId, g.Id, linePosition)
+                            ),
+                        ];
+                        return row;
+                    }
                 ),
             ],
             StepGroups =
             [
                 .. recipe.StepGroups.Select(
                     (g, position) =>
-                        new StepGroup
-                        {
-                            HouseholdId = householdId,
-                            Id = g.Id,
-                            RecipeId = recipe.Id,
-                            Position = position,
-                            Name = g.Name,
-                            Steps =
-                            [
-                                .. g.Steps.Select(
-                                    (s, stepPosition) =>
-                                        new Step
-                                        {
-                                            HouseholdId = householdId,
-                                            Id = s.Id,
-                                            GroupId = g.Id,
-                                            Position = stepPosition,
-                                            Text = s.Text,
-                                        }
-                                ),
-                            ],
-                        }
+                    {
+                        var row = g.ToRow(householdId, recipe.Id, position);
+                        row.Steps =
+                        [
+                            .. g.Steps.Select(
+                                (s, stepPosition) => s.ToRow(householdId, g.Id, stepPosition)
+                            ),
+                        ];
+                        return row;
+                    }
                 ),
             ],
+        };
+
+    public static IngredientGroup ToRow(
+        this Domain.Recipes.IngredientGroup group,
+        Guid householdId,
+        Guid recipeId,
+        int position
+    ) =>
+        new()
+        {
+            HouseholdId = householdId,
+            Id = group.Id,
+            RecipeId = recipeId,
+            Position = position,
+            Name = group.Name,
+        };
+
+    public static StepGroup ToRow(
+        this Domain.Recipes.StepGroup group,
+        Guid householdId,
+        Guid recipeId,
+        int position
+    ) =>
+        new()
+        {
+            HouseholdId = householdId,
+            Id = group.Id,
+            RecipeId = recipeId,
+            Position = position,
+            Name = group.Name,
+        };
+
+    public static Step ToRow(
+        this Domain.Recipes.Step step,
+        Guid householdId,
+        Guid groupId,
+        int position
+    ) =>
+        new()
+        {
+            HouseholdId = householdId,
+            Id = step.Id,
+            GroupId = groupId,
+            Position = position,
+            Text = step.Text,
         };
 
     private static Domain.Recipes.IngredientLine ToDomain(IngredientLine row) =>
@@ -109,7 +142,7 @@ internal static class RecipeMapping
             : Quantity.Exact(lo, unit);
     }
 
-    private static IngredientLine ToRow(
+    public static IngredientLine ToRow(
         this Domain.Recipes.IngredientLine line,
         Guid householdId,
         Guid groupId,

@@ -22,8 +22,8 @@ public class CreatingRecipes
                 new IngredientGroupDraft("Topping", [Line("syrup"), Line("butter")]),
             ],
             [
-                new StepGroupDraft("Mix", ["Whisk the eggs.", "Add the milk."]),
-                new StepGroupDraft("Cook", ["Heat the pan.", "Pour and flip."]),
+                new StepGroupDraft("Mix", [new("Whisk the eggs."), new("Add the milk.")]),
+                new StepGroupDraft("Cook", [new("Heat the pan."), new("Pour and flip.")]),
             ]
         );
 
@@ -180,8 +180,8 @@ public class CreatingRecipes
             sam,
             [],
             [
-                new StepGroupDraft(null, ["Fine.", "Fine."]),
-                new StepGroupDraft(null, ["Fine.", null]),
+                new StepGroupDraft(null, [new("Fine."), new("Fine.")]),
+                new StepGroupDraft(null, [new("Fine."), new(null)]),
             ]
         );
         var longTitle = await system.Send<Result<Recipe>>(

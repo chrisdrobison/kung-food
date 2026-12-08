@@ -65,4 +65,117 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
             },
             cancellationToken
         );
+
+    public Task<bool> ReplaceAsync(
+        Guid householdId,
+        Domain.Recipes.Recipe recipe,
+        int expectedVersion,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            async () =>
+            {
+                var claimed = await db
+                    .Recipes.Where(r =>
+                        r.HouseholdId == householdId
+                        && r.Id == recipe.Id
+                        && r.Version == expectedVersion
+                    )
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(r => r.Title, recipe.Title)
+                                .SetProperty(r => r.UpdatedAt, recipe.UpdatedAt)
+                                .SetProperty(r => r.Version, recipe.Version),
+                        cancellationToken
+                    );
+                if (claimed == 0)
+                    return false;
+
+                await ReplaceIngredientsAsync(householdId, recipe, cancellationToken);
+                await ReplaceStepsAsync(householdId, recipe, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+                return true;
+            },
+            cancellationToken
+        );
+
+    private async Task ReplaceIngredientsAsync(
+        Guid householdId,
+        Domain.Recipes.Recipe recipe,
+        CancellationToken cancellationToken
+    )
+    {
+        var groups = await db.Set<IngredientGroup>()
+            .Include(g => g.Lines)
+            .Where(g => g.HouseholdId == householdId && g.RecipeId == recipe.Id)
+            .ToListAsync(cancellationToken);
+        var groupsById = groups.ToDictionary(g => g.Id);
+        var linesById = groups.SelectMany(g => g.Lines).ToDictionary(l => l.Id);
+        var keptGroups = recipe.IngredientGroups.Select(g => g.Id).ToHashSet();
+        var keptLines = recipe
+            .IngredientGroups.SelectMany(g => g.Lines)
+            .Select(l => l.Id)
+            .ToHashSet();
+
+        foreach (var (group, position) in recipe.IngredientGroups.Select((g, p) => (g, p)))
+        {
+            var groupRow = group.ToRow(householdId, recipe.Id, position);
+            if (groupsById.TryGetValue(group.Id, out var kept))
+                db.Entry(kept).CurrentValues.SetValues(groupRow);
+            else
+                db.Add(groupRow);
+
+            foreach (var (line, linePosition) in group.Lines.Select((l, p) => (l, p)))
+            {
+                var lineRow = line.ToRow(householdId, group.Id, linePosition);
+                if (linesById.TryGetValue(line.Id, out var keptLine))
+                    db.Entry(keptLine).CurrentValues.SetValues(lineRow);
+                else
+                    db.Add(lineRow);
+            }
+        }
+
+        db.ChangeTracker.DetectChanges();
+        db.RemoveRange(linesById.Values.Where(l => !keptLines.Contains(l.Id)));
+        db.RemoveRange(groups.Where(g => !keptGroups.Contains(g.Id)));
+    }
+
+    private async Task ReplaceStepsAsync(
+        Guid householdId,
+        Domain.Recipes.Recipe recipe,
+        CancellationToken cancellationToken
+    )
+    {
+        var groups = await db.Set<StepGroup>()
+            .Include(g => g.Steps)
+            .Where(g => g.HouseholdId == householdId && g.RecipeId == recipe.Id)
+            .ToListAsync(cancellationToken);
+        var groupsById = groups.ToDictionary(g => g.Id);
+        var stepsById = groups.SelectMany(g => g.Steps).ToDictionary(s => s.Id);
+        var keptGroups = recipe.StepGroups.Select(g => g.Id).ToHashSet();
+        var keptSteps = recipe.StepGroups.SelectMany(g => g.Steps).Select(s => s.Id).ToHashSet();
+
+        foreach (var (group, position) in recipe.StepGroups.Select((g, p) => (g, p)))
+        {
+            var groupRow = group.ToRow(householdId, recipe.Id, position);
+            if (groupsById.TryGetValue(group.Id, out var kept))
+                db.Entry(kept).CurrentValues.SetValues(groupRow);
+            else
+                db.Add(groupRow);
+
+            foreach (var (step, stepPosition) in group.Steps.Select((s, p) => (s, p)))
+            {
+                var stepRow = step.ToRow(householdId, group.Id, stepPosition);
+                if (stepsById.TryGetValue(step.Id, out var keptStep))
+                    db.Entry(keptStep).CurrentValues.SetValues(stepRow);
+                else
+                    db.Add(stepRow);
+            }
+        }
+
+        db.ChangeTracker.DetectChanges();
+        db.RemoveRange(stepsById.Values.Where(s => !keptSteps.Contains(s.Id)));
+        db.RemoveRange(groups.Where(g => !keptGroups.Contains(g.Id)));
+    }
 }

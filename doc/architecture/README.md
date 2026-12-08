@@ -2,7 +2,7 @@
 
 Living document. Update it in the same change that alters the structure it describes. Rationale is in [../plans/01-architecture.md](../plans/01-architecture.md).
 
-Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey or with Google, and a cookie session, exist, and each new account owns a household that every command and query is scoped to, a household lists its eaters: members plus eaters with no login, an owner invites people to it with an expiring single-use link, and a household keeps recipes (title, ingredient groups and lines, step groups and steps) that the API creates, reads and lists (see Auth, Households, Eaters, Invitations and Recipes in the architecture plan). Everything else in the diagram below is still planned. [projects.md](projects.md) shows what exists.
+Current state: solution skeleton plus a minimal Vue app in `src/web/` started by the AppHost and served by the API host in production. Sign-in with a passkey or with Google, and a cookie session, exist, and each new account owns a household that every command and query is scoped to, a household lists its eaters: members plus eaters with no login, an owner invites people to it with an expiring single-use link, and a household keeps recipes (title, ingredient groups and lines, step groups and steps) that the API creates, updates, reads and lists (see Auth, Households, Eaters, Invitations and Recipes in the architecture plan). Everything else in the diagram below is still planned. [projects.md](projects.md) shows what exists.
 
 ```mermaid
 flowchart LR
