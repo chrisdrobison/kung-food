@@ -25,6 +25,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<Recipe> Recipes => Set<Recipe>();
 
+    public DbSet<RecipeVersion> RecipeVersions => Set<RecipeVersion>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder
@@ -179,6 +181,18 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             step.ToTable("RecipeSteps");
             step.HasKey(s => new { s.HouseholdId, s.Id });
             step.Property(s => s.Text).HasMaxLength(Domain.Recipes.RecipeRules.StepTextMaxLength);
+        });
+
+        modelBuilder.Entity<RecipeVersion>(version =>
+        {
+            version.ToTable("RecipeVersions");
+            version.HasKey(v => new { v.RecipeId, v.Version });
+            version.Property(v => v.Snapshot).HasColumnType("jsonb");
+            version
+                .HasOne<Recipe>()
+                .WithMany()
+                .HasForeignKey(v => new { v.HouseholdId, v.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Invitation>(invitation =>

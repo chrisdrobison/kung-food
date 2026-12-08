@@ -18,18 +18,43 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Adds a new recipe to the household. An ingredient quantity is exact or an exact range.</summary>
-    Task AddAsync(Guid householdId, Recipe recipe, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Adds a new recipe to the household, saved by <paramref name="savedBy"/>, and keeps it as version 1 of its history in the
+    /// same transaction. An ingredient quantity is exact or an exact range.
+    /// </summary>
+    Task AddAsync(
+        Guid householdId,
+        Recipe recipe,
+        Guid savedBy,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>
     /// Replaces the recipe's title, groups, lines and steps with those of <paramref name="recipe"/>, which carries the next version.
     /// Rows whose ids it names are kept, in their new place and order; the others are removed. Nothing changes and false
     /// comes back when the household has no such recipe or its stored version is not <paramref name="expectedVersion"/>.
+    /// The new state is kept as a version of the recipe's history, saved by <paramref name="savedBy"/>, in the same transaction.
     /// </summary>
     Task<bool> ReplaceAsync(
         Guid householdId,
         Recipe recipe,
         int expectedVersion,
+        Guid savedBy,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>The recipe's stored saves, newest first. Empty when it has none, including when the household has no such recipe.</summary>
+    Task<IReadOnlyList<RecipeSave>> ListVersionsAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>The recipe as it was at a saved version, or null when the household has no such recipe or the recipe no such version.</summary>
+    Task<Recipe?> FindVersionAsync(
+        Guid householdId,
+        Guid recipeId,
+        int version,
         CancellationToken cancellationToken = default
     );
 }

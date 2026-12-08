@@ -6,6 +6,7 @@ namespace KungFood.Specs.Recipes;
 public sealed class InMemoryRecipeRepository : IRecipeRepository
 {
     private readonly List<(Guid HouseholdId, Recipe Recipe)> _kept = [];
+    private readonly List<(Guid HouseholdId, Guid SavedBy, Recipe Snapshot)> _versions = [];
 
     public Task<IReadOnlyList<RecipeListing>> ListAsync(
         Guid householdId,
@@ -34,10 +35,12 @@ public sealed class InMemoryRecipeRepository : IRecipeRepository
     public Task AddAsync(
         Guid householdId,
         Recipe recipe,
+        Guid savedBy,
         CancellationToken cancellationToken = default
     )
     {
         _kept.Add((householdId, recipe));
+        _versions.Add((householdId, savedBy, recipe));
         return Task.CompletedTask;
     }
 
@@ -45,6 +48,7 @@ public sealed class InMemoryRecipeRepository : IRecipeRepository
         Guid householdId,
         Recipe recipe,
         int expectedVersion,
+        Guid savedBy,
         CancellationToken cancellationToken = default
     )
     {
@@ -56,6 +60,36 @@ public sealed class InMemoryRecipeRepository : IRecipeRepository
         if (at < 0)
             return Task.FromResult(false);
         _kept[at] = (householdId, recipe);
+        _versions.Add((householdId, savedBy, recipe));
         return Task.FromResult(true);
     }
+
+    public Task<IReadOnlyList<RecipeSave>> ListVersionsAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult<IReadOnlyList<RecipeSave>>([
+            .. _versions
+                .Where(v => v.HouseholdId == householdId && v.Snapshot.Id == recipeId)
+                .Select(v => new RecipeSave(v.Snapshot.Version, v.SavedBy, v.Snapshot.UpdatedAt))
+                .OrderByDescending(v => v.Version),
+        ]);
+
+    public Task<Recipe?> FindVersionAsync(
+        Guid householdId,
+        Guid recipeId,
+        int version,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            _versions
+                .Where(v =>
+                    v.HouseholdId == householdId
+                    && v.Snapshot.Id == recipeId
+                    && v.Snapshot.Version == version
+                )
+                .Select(v => v.Snapshot)
+                .FirstOrDefault()
+        );
 }

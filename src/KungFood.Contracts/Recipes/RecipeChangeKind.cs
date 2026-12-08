@@ -1,0 +1,65 @@
+using System.Text.Json.Serialization;
+
+namespace KungFood.Contracts;
+
+/// <summary>What a change to a recipe did, in recipe terms. It says which members of the change are set.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum RecipeChangeKind
+{
+    /// <summary>The title changed: <c>title</c> and <c>previousTitle</c>.</summary>
+    TitleChanged,
+
+    /// <summary>An ingredient group was added: <c>groupId</c> and <c>groupName</c>.</summary>
+    IngredientGroupAdded,
+
+    /// <summary>An ingredient group was removed: <c>groupId</c> and <c>groupName</c>.</summary>
+    IngredientGroupRemoved,
+
+    /// <summary>An ingredient group was renamed: <c>groupId</c>, <c>groupName</c> and <c>previousGroupName</c>.</summary>
+    IngredientGroupRenamed,
+
+    /// <summary>A line was added: <c>line</c>, and <c>groupId</c> and <c>groupName</c> of the group it is in.</summary>
+    IngredientLineAdded,
+
+    /// <summary>A line was removed: <c>line</c>, and <c>groupId</c> and <c>groupName</c> of the group it was in.</summary>
+    IngredientLineRemoved,
+
+    /// <summary>A line moved to another group: <c>line</c>, <c>groupId</c> and <c>groupName</c> of the new group, and <c>previousGroupName</c>.</summary>
+    IngredientLineMoved,
+
+    /// <summary>A line's quantity or unit changed: <c>line</c> as it is now and <c>previousLine</c>.</summary>
+    IngredientAmountChanged,
+
+    /// <summary>A line's food changed: <c>line</c> as it is now and <c>previousLine</c>.</summary>
+    IngredientFoodChanged,
+
+    /// <summary>A line's note changed: <c>line</c> as it is now and <c>previousLine</c>.</summary>
+    IngredientNoteChanged,
+
+    /// <summary>A line's original text changed: <c>line</c> as it is now and <c>previousLine</c>.</summary>
+    IngredientTextChanged,
+
+    /// <summary>A step group was added: <c>groupId</c> and <c>groupName</c>.</summary>
+    StepGroupAdded,
+
+    /// <summary>A step group was removed: <c>groupId</c> and <c>groupName</c>.</summary>
+    StepGroupRemoved,
+
+    /// <summary>A step group was renamed: <c>groupId</c>, <c>groupName</c> and <c>previousGroupName</c>.</summary>
+    StepGroupRenamed,
+
+    /// <summary>A step was added: <c>step</c>, and <c>groupId</c> and <c>groupName</c> of the group it is in.</summary>
+    StepAdded,
+
+    /// <summary>A step was removed: <c>step</c>, and <c>groupId</c> and <c>groupName</c> of the group it was in.</summary>
+    StepRemoved,
+
+    /// <summary>A step moved to another group: <c>step</c>, <c>groupId</c> and <c>groupName</c> of the new group, and <c>previousGroupName</c>.</summary>
+    StepMoved,
+
+    /// <summary>A step's text changed: <c>step</c> as it is now and <c>previousStep</c>.</summary>
+    StepTextChanged,
+
+    /// <summary>Parts that stayed in the recipe changed their order: <c>part</c>, and for lines and steps the group's <c>groupId</c> and <c>groupName</c>.</summary>
+    PartsReordered,
+}

@@ -1,0 +1,116 @@
+using System.Numerics;
+using System.Text.Json;
+using KungFood.Kitchen;
+
+namespace KungFood.DataSources.Postgres.Recipes;
+
+/// <summary>Writes a recipe's content as the JSON kept with a version and reads it back exactly.</summary>
+internal static class RecipeSnapshots
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+
+    public static RecipeVersion ToVersion(
+        this Domain.Recipes.Recipe recipe,
+        Guid householdId,
+        Guid savedBy
+    ) =>
+        new()
+        {
+            HouseholdId = householdId,
+            RecipeId = recipe.Id,
+            Version = recipe.Version,
+            SavedBy = savedBy,
+            SavedAt = recipe.UpdatedAt,
+            Snapshot = JsonSerializer.Serialize(Snapshot(recipe), Options),
+        };
+
+    public static Domain.Recipes.Recipe ToRecipe(this RecipeVersion version)
+    {
+        var snapshot = JsonSerializer.Deserialize<RecipeSnapshot>(version.Snapshot, Options)
+            ?? throw new InvalidOperationException("A stored recipe snapshot is empty.");
+        return new(
+            version.RecipeId,
+            snapshot.Title,
+            [
+                .. snapshot.IngredientGroups.Select(g => new Domain.Recipes.IngredientGroup(
+                    g.Id,
+                    g.Name,
+                    [.. g.Lines.Select(Line)]
+                )),
+            ],
+            [
+                .. snapshot.StepGroups.Select(g => new Domain.Recipes.StepGroup(
+                    g.Id,
+                    g.Name,
+                    [.. g.Steps.Select(s => new Domain.Recipes.Step(s.Id, s.Text))]
+                )),
+            ],
+            snapshot.CreatedAt,
+            version.SavedAt,
+            version.Version
+        );
+    }
+
+    private static RecipeSnapshot Snapshot(Domain.Recipes.Recipe recipe) =>
+        new(
+            recipe.Title,
+            recipe.CreatedAt,
+            [
+                .. recipe.IngredientGroups.Select(g => new IngredientGroupSnapshot(
+                    g.Id,
+                    g.Name,
+                    [.. g.Lines.Select(Snapshot)]
+                )),
+            ],
+            [
+                .. recipe.StepGroups.Select(g => new StepGroupSnapshot(
+                    g.Id,
+                    g.Name,
+                    [.. g.Steps.Select(s => new StepSnapshot(s.Id, s.Text))]
+                )),
+            ]
+        );
+
+    private static IngredientLineSnapshot Snapshot(Domain.Recipes.IngredientLine line)
+    {
+        if (line.Quantity is { Kind: not (QuantityKind.Exact or QuantityKind.Range) })
+            throw new InvalidOperationException("Only exact amounts and ranges are stored.");
+
+        return new(
+            line.Id,
+            line.Text,
+            line.Quantity?.Lo.Numerator.ToString(),
+            line.Quantity?.Lo.Denominator.ToString(),
+            line.Quantity?.Hi?.Numerator.ToString(),
+            line.Quantity?.Hi?.Denominator.ToString(),
+            line.Quantity?.Unit?.Code,
+            line.Food,
+            line.Note
+        );
+    }
+
+    private static Domain.Recipes.IngredientLine Line(IngredientLineSnapshot line)
+    {
+        Quantity? quantity = null;
+        if (line.Numerator is not null && line.Denominator is not null)
+        {
+            var unit = line.Unit is null ? null : Unit.Find(line.Unit);
+            var lo = new Rational(
+                BigInteger.Parse(line.Numerator),
+                BigInteger.Parse(line.Denominator)
+            );
+            quantity =
+                line.NumeratorTo is not null && line.DenominatorTo is not null
+                    ? Quantity.Range(
+                        lo,
+                        new Rational(
+                            BigInteger.Parse(line.NumeratorTo),
+                            BigInteger.Parse(line.DenominatorTo)
+                        ),
+                        unit
+                    )
+                    : Quantity.Exact(lo, unit);
+        }
+        return new(line.Id, line.Text, quantity, line.Food, line.Note);
+    }
+}

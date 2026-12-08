@@ -8,6 +8,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/recipes/new', name: 'recipe-new', component: () => import('./pages/RecipeNewPage.vue') },
   { path: '/recipes/:recipeId', name: 'recipe', component: () => import('./pages/RecipePage.vue') },
   { path: '/recipes/:recipeId/edit', name: 'recipe-edit', component: () => import('./pages/RecipeEditPage.vue'), props: true },
+  { path: '/recipes/:recipeId/history', name: 'recipe-history', component: () => import('./pages/RecipeHistoryPage.vue'), props: true },
   {
     path: '/plan',
     name: 'plan',

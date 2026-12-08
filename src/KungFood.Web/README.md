@@ -18,7 +18,7 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 
 ## Where things go
 
-`Controllers/EatersController.cs`, `Controllers/RecipesController.cs`, `Controllers/GoogleController.cs` and `Controllers/InvitationsController.cs` for endpoints, `Auth/` for sign-in and policies (`GoogleHosting.cs` configures the Google handler), `EaterMapping.cs` and `RecipeMapping.cs` for Domain to Contracts mapping. `Program.cs` wires everything.
+`Controllers/EatersController.cs`, `Controllers/RecipesController.cs`, `Controllers/GoogleController.cs` and `Controllers/InvitationsController.cs` for endpoints, `Auth/` for sign-in and policies (`GoogleHosting.cs` configures the Google handler), `EaterMapping.cs`, `RecipeMapping.cs` and `RecipeHistoryMapping.cs` for Domain to Contracts mapping. `RecipesController` also serves a recipe's history: its versions, the changes between two of them and a restore. `Program.cs` wires everything.
 
 A refusal on the Google routes is a problem to a script and a redirect to `/sign-in?problem=<slug>` (`/account?problem=<slug>` when linking) to a browser navigation, which sends `Accept: text/html` ([ADR 0015](../../doc/decisions/0015-google-sign-in.md), decision 13).
 

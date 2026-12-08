@@ -2,7 +2,7 @@
 
 Household recipe management, meal planning, pantry and shopping. .NET 11, PostgreSQL, ports and adapters with vertical slices, MCP server for users' own Claude and ChatGPT.
 
-Status: Phase 0, technical checks passed. Built: sign-in with passkeys and Google, households, eaters, invitations, the blob store, the image processor (not called yet) and a web app shell with a recipe list and recipe view (scale, US and metric) that read the household's recipes from the API and open offline once seen. The recipe aggregate can be created, read, updated and listed through the API, and the web app has a structured recipe editor (groups, typed lines with chips, steps, reordering by mouse, touch and keyboard; no paste or history yet). What Phase 0 still lacks is listed in `doc/plans/08-roadmap.md`.
+Status: Phase 0, technical checks passed. Built: sign-in with passkeys and Google, households, eaters, invitations, the blob store, the image processor (not called yet) and a web app shell with a recipe list and recipe view (scale, US and metric) that read the household's recipes from the API and open offline once seen. The recipe aggregate can be created, read, updated and listed through the API, and the web app has a structured recipe editor (groups, typed lines with chips, steps, reordering by mouse, touch and keyboard; no paste yet), and every save is kept as a version with a readable history and a restore (online only). What Phase 0 still lacks is listed in `doc/plans/08-roadmap.md`.
 
 ## Where to look
 

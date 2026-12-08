@@ -34,7 +34,10 @@ const panels = [
   <div class="p-4 md:p-6">
     <div class="flex items-start justify-between gap-3">
       <h1 class="text-2xl font-semibold">{{ recipe.title }}</h1>
-      <AppButton variant="secondary" label="Edit" :to="`/recipes/${recipe.id}/edit`" />
+      <div class="flex gap-2">
+        <AppButton variant="quiet" label="History" :to="`/recipes/${recipe.id}/history`" />
+        <AppButton variant="secondary" label="Edit" :to="`/recipes/${recipe.id}/edit`" />
+      </div>
     </div>
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
     <AppPanels :panels="panels">

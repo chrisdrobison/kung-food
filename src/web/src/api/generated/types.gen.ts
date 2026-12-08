@@ -341,6 +341,47 @@ export type ProblemDetails = {
 };
 
 /**
+ * One difference between two versions of a recipe. Kind says which of the other members are set;
+ * the rest are null. Quantities are exact fractions, never rounded.
+ */
+export type RecipeChangeDetail = {
+    /**
+     * What changed.
+     */
+    kind: RecipeChangeKind;
+    /**
+     * The title now, for a title change.
+     */
+    title: null | string;
+    /**
+     * The title before, for a title change.
+     */
+    previousTitle: null | string;
+    /**
+     * The group the change is about, or for a line or step the group it is in now.
+     */
+    groupId: null | string;
+    /**
+     * That group's name; null for an unnamed group.
+     */
+    groupName: null | string;
+    /**
+     * The group's name before a rename, or the name of the group a line or step moved out of.
+     */
+    previousGroupName: null | string;
+    line: null | IngredientLineDetail;
+    previousLine: null | IngredientLineDetail;
+    step: null | StepDetail;
+    previousStep: null | StepDetail;
+    part: null | RecipePartKind;
+};
+
+/**
+ * What a change to a recipe did, in recipe terms. It says which members of the change are set.
+ */
+export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'PartsReordered';
+
+/**
  * A recipe with its groups, lines and steps in the order they were given.
  */
 export type RecipeDetail = {
@@ -390,6 +431,40 @@ export type RecipeListItem = {
      * When it was created.
      */
     createdAt: string;
+};
+
+export type RecipePartKind = 'IngredientGroups' | 'IngredientLines' | 'StepGroups' | 'Steps';
+
+/**
+ * One save of a recipe in its history.
+ */
+export type RecipeVersionSummary = {
+    /**
+     * The recipe's version after this save. Starts at 1.
+     */
+    version: number | string;
+    /**
+     * The id of the account that saved it.
+     */
+    savedBy: string;
+    /**
+     * That account's display name, or null when the account no longer exists.
+     */
+    savedByName: null | string;
+    /**
+     * When it was saved.
+     */
+    savedAt: string;
+};
+
+/**
+ * Asks for a recipe to be made to match one of its saved versions.
+ */
+export type RestoreRecipe = {
+    /**
+     * The version of the recipe the caller last saw. A recipe changed since then is refused. Required.
+     */
+    version: null | number | string;
 };
 
 /**
@@ -1434,3 +1509,145 @@ export type UpdateRecipeResponses = {
 };
 
 export type UpdateRecipeResponse = UpdateRecipeResponses[keyof UpdateRecipeResponses];
+
+export type ListRecipeVersionsData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}/versions';
+};
+
+export type ListRecipeVersionsErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListRecipeVersionsError = ListRecipeVersionsErrors[keyof ListRecipeVersionsErrors];
+
+export type ListRecipeVersionsResponses = {
+    /**
+     * The saves with who made each and when, newest first.
+     */
+    200: Array<RecipeVersionSummary>;
+};
+
+export type ListRecipeVersionsResponse = ListRecipeVersionsResponses[keyof ListRecipeVersionsResponses];
+
+export type ListRecipeVersionChangesData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+        /**
+         * The version to compare to.
+         */
+        version: number;
+    };
+    query: {
+        /**
+         * The version to compare from.
+         */
+        since: number | string;
+    };
+    url: '/api/households/{householdId}/recipes/{recipeId}/versions/{version}/changes';
+};
+
+export type ListRecipeVersionChangesErrors = {
+    /**
+     * The `since` version is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such recipe in it, or the recipe has no saved version with one of those numbers.
+     */
+    404: ProblemDetails;
+};
+
+export type ListRecipeVersionChangesError = ListRecipeVersionChangesErrors[keyof ListRecipeVersionChangesErrors];
+
+export type ListRecipeVersionChangesResponses = {
+    /**
+     * The changes from `since` to `version`; empty when they match.
+     */
+    200: Array<RecipeChangeDetail>;
+};
+
+export type ListRecipeVersionChangesResponse = ListRecipeVersionChangesResponses[keyof ListRecipeVersionChangesResponses];
+
+export type RestoreRecipeVersionData = {
+    /**
+     * The version the caller last saw.
+     */
+    body: RestoreRecipe;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+        /**
+         * The saved version to restore.
+         */
+        version: number;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}/versions/{version}/restore';
+};
+
+export type RestoreRecipeVersionErrors = {
+    /**
+     * The version the caller last saw is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such recipe in it, or the recipe has no saved version with that number.
+     */
+    404: ProblemDetails;
+    /**
+     * The recipe changed since the version the caller last saw. Read it again and decide again.
+     */
+    409: ProblemDetails;
+};
+
+export type RestoreRecipeVersionError = RestoreRecipeVersionErrors[keyof RestoreRecipeVersionErrors];
+
+export type RestoreRecipeVersionResponses = {
+    /**
+     * The restored recipe, with the next version.
+     */
+    200: RecipeDetail;
+};
+
+export type RestoreRecipeVersionResponse = RestoreRecipeVersionResponses[keyof RestoreRecipeVersionResponses];

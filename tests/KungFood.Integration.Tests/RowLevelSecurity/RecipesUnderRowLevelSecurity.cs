@@ -19,7 +19,7 @@ public class RecipesUnderRowLevelSecurity
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var recipe = Sample("Dressing");
 
-        await recipes.AddAsync(seeded.HouseholdA, recipe);
+        await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
         var read = await recipes.FindAsync(seeded.HouseholdA, recipe.Id);
 
         await Assert.That(read).IsNotNull();
@@ -70,7 +70,7 @@ public class RecipesUnderRowLevelSecurity
             1
         );
 
-        await recipes.AddAsync(seeded.HouseholdA, recipe);
+        await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
         var quantity = (await recipes.FindAsync(seeded.HouseholdA, recipe.Id))!
             .IngredientGroups.Single()
             .Lines.Single()
@@ -101,7 +101,7 @@ public class RecipesUnderRowLevelSecurity
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var recipe = Sample("Chili");
-        await recipes.AddAsync(seeded.HouseholdB, recipe);
+        await recipes.AddAsync(seeded.HouseholdB, recipe, seeded.AccountB);
 
         var asA = await recipes.FindAsync(seeded.HouseholdA, recipe.Id);
         var listedByA = await recipes.ListAsync(seeded.HouseholdA);
@@ -121,7 +121,7 @@ public class RecipesUnderRowLevelSecurity
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var recipe = Sample("Stew");
 
-        await recipes.AddAsync(seeded.HouseholdA, recipe);
+        await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
 
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         foreach (
@@ -164,7 +164,7 @@ public class RecipesUnderRowLevelSecurity
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var recipe = Sample("Dressing");
-        await recipes.AddAsync(seeded.HouseholdA, recipe);
+        await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
         var oil = recipe.IngredientGroups[0];
         var acid = recipe.IngredientGroups[1];
         var lemon = acid.Lines[0];
@@ -187,7 +187,12 @@ public class RecipesUnderRowLevelSecurity
             Version = 2,
         };
 
-        var replaced = await recipes.ReplaceAsync(seeded.HouseholdA, replacement, 1);
+        var replaced = await recipes.ReplaceAsync(
+            seeded.HouseholdA,
+            replacement,
+            1,
+            seeded.AccountA
+        );
 
         var read = (await recipes.FindAsync(seeded.HouseholdA, recipe.Id))!;
         await Assert.That(replaced).IsTrue();
@@ -229,7 +234,7 @@ public class RecipesUnderRowLevelSecurity
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var recipe = Sample("Chili");
-        await recipes.AddAsync(seeded.HouseholdA, recipe);
+        await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
 
         var replaced = await recipes.ReplaceAsync(
             seeded.HouseholdA,
@@ -240,7 +245,8 @@ public class RecipesUnderRowLevelSecurity
                 StepGroups = [],
                 Version = 4,
             },
-            3
+            3,
+            seeded.AccountA
         );
 
         var read = (await recipes.FindAsync(seeded.HouseholdA, recipe.Id))!;
@@ -260,7 +266,7 @@ public class RecipesUnderRowLevelSecurity
         await using (var setup = services.CreateAsyncScope())
             await setup
                 .ServiceProvider.GetRequiredService<IRecipeRepository>()
-                .AddAsync(seeded.HouseholdA, recipe);
+                .AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
 
         var outcomes = await Task.WhenAll(
             Enumerable
@@ -277,7 +283,8 @@ public class RecipesUnderRowLevelSecurity
                                 Title = $"Editor {n}",
                                 Version = 2,
                             },
-                            1
+                            1,
+                            seeded.AccountA
                         );
                 })
         );
@@ -293,7 +300,7 @@ public class RecipesUnderRowLevelSecurity
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var recipe = Sample("Chili");
-        await recipes.AddAsync(seeded.HouseholdB, recipe);
+        await recipes.AddAsync(seeded.HouseholdB, recipe, seeded.AccountB);
 
         var replaced = await recipes.ReplaceAsync(
             seeded.HouseholdA,
@@ -304,7 +311,8 @@ public class RecipesUnderRowLevelSecurity
                 StepGroups = [],
                 Version = 2,
             },
-            1
+            1,
+            seeded.AccountA
         );
 
         var read = (await recipes.FindAsync(seeded.HouseholdB, recipe.Id))!;

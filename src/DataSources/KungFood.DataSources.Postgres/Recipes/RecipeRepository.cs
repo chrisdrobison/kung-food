@@ -54,6 +54,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
     public Task AddAsync(
         Guid householdId,
         Domain.Recipes.Recipe recipe,
+        Guid savedBy,
         CancellationToken cancellationToken = default
     ) =>
         db.InHouseholdAsync(
@@ -61,6 +62,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
             async () =>
             {
                 db.Recipes.Add(recipe.ToRow(householdId));
+                db.RecipeVersions.Add(recipe.ToVersion(householdId, savedBy));
                 return await db.SaveChangesAsync(cancellationToken);
             },
             cancellationToken
@@ -70,6 +72,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
         Guid householdId,
         Domain.Recipes.Recipe recipe,
         int expectedVersion,
+        Guid savedBy,
         CancellationToken cancellationToken = default
     ) =>
         db.InHouseholdAsync(
@@ -94,11 +97,52 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
 
                 await ReplaceIngredientsAsync(householdId, recipe, cancellationToken);
                 await ReplaceStepsAsync(householdId, recipe, cancellationToken);
+                db.RecipeVersions.Add(recipe.ToVersion(householdId, savedBy));
                 await db.SaveChangesAsync(cancellationToken);
                 return true;
             },
             cancellationToken
         );
+
+    public async Task<IReadOnlyList<RecipeSave>> ListVersionsAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync<IReadOnlyList<RecipeSave>>(
+            householdId,
+            async () =>
+                await db
+                    .RecipeVersions.AsNoTracking()
+                    .Where(v => v.HouseholdId == householdId && v.RecipeId == recipeId)
+                    .OrderByDescending(v => v.Version)
+                    .Select(v => new RecipeSave(v.Version, v.SavedBy, v.SavedAt))
+                    .ToListAsync(cancellationToken),
+            cancellationToken
+        );
+
+    public async Task<Domain.Recipes.Recipe?> FindVersionAsync(
+        Guid householdId,
+        Guid recipeId,
+        int version,
+        CancellationToken cancellationToken = default
+    ) =>
+        (
+            await db.InHouseholdAsync(
+                householdId,
+                () =>
+                    db
+                        .RecipeVersions.AsNoTracking()
+                        .FirstOrDefaultAsync(
+                            v =>
+                                v.HouseholdId == householdId
+                                && v.RecipeId == recipeId
+                                && v.Version == version,
+                            cancellationToken
+                        ),
+                cancellationToken
+            )
+        )?.ToRecipe();
 
     private async Task ReplaceIngredientsAsync(
         Guid householdId,
