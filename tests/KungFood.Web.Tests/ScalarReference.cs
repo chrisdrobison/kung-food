@@ -39,10 +39,8 @@ public class ScalarReference
         using var site = new BuiltSite("Production");
         using var client = site.CreateClient();
 
-        var response = await client.GetAsync("/api/ping");
+        var response = await client.GetAsync("/api/auth/providers");
 
-        await Assert
-            .That(await response.Content.ReadAsStringAsync())
-            .IsEqualTo("{\"message\":\"pong\"}");
+        await Assert.That(await response.Content.ReadAsStringAsync()).Contains("\"google\"");
     }
 }

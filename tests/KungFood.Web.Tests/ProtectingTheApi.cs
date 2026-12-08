@@ -49,15 +49,15 @@ public class ProtectingTheApi
     }
 
     [Test]
-    public async Task The_ping_endpoint_and_the_apps_pages_stay_open_to_signed_out_visitors()
+    public async Task The_provider_list_and_the_apps_pages_stay_open_to_signed_out_visitors()
     {
         using var site = new BuiltSite();
         using var client = site.CreateClient();
 
-        var ping = await client.GetAsync("/api/ping");
+        var providers = await client.GetAsync("/api/auth/providers");
         var page = await client.GetAsync("/some/route");
 
-        await Assert.That(ping.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(providers.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(page.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 

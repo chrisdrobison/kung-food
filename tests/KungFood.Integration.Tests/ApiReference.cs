@@ -18,6 +18,6 @@ public class ApiReference
 
         await Assert.That((int)scalar.StatusCode).IsEqualTo(200);
         await Assert.That(scalar.Content.Headers.ContentType?.MediaType).IsEqualTo("text/html");
-        await Assert.That(document).Contains("\"operationId\": \"Ping\"");
+        await Assert.That(document).Contains("\"operationId\": \"GetExternalProviders\"");
     }
 }
