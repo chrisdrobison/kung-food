@@ -6,7 +6,8 @@ namespace KungFood.Acceptance.Support;
 internal sealed class DeviceHooks(Device device, ScenarioContext scenario)
 {
     [BeforeScenario]
-    public Task GiveThePersonADevice() => device.StartAsync();
+    public Task GiveThePersonADevice() =>
+        device.StartAsync(phone: scenario.ScenarioInfo.Tags.Contains("phone"));
 
     [AfterScenario]
     public Task KeepEvidenceOfAFailure() =>

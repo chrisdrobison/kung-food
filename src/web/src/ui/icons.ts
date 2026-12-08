@@ -2,6 +2,7 @@ export const appIcons = [
   'lucide:book-open',
   'lucide:calendar-days',
   'lucide:check',
+  'lucide:grip-vertical',
   'lucide:house',
   'lucide:info',
   'lucide:key-round',

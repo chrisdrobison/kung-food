@@ -302,3 +302,303 @@ describe('editing an existing recipe', () => {
     expect(editor.dirty.value).toBe(false)
   })
 })
+
+const textsOf = (group: { lines: { text: string }[] }) => group.lines.map((l) => l.text)
+const idsOf = (group: { lines: { id?: string }[] }) => group.lines.map((l) => l.id)
+const stepIdsOf = (group: { steps: { id?: string }[] }) => group.steps.map((s) => s.id)
+
+describe('moving an ingredient line', () => {
+  it('moves it within its group and reports where it landed', () => {
+    const editor = createRecipeEditor(soup)
+    const g1 = editor.draft.ingredientGroups[0]!
+    const placed = editor.moveLine(g1.lines[0]!, g1, 2)
+    expect(idsOf(g1)).toEqual(['garlic', 'chilli', 'flour', 'salt', 'loose'])
+    expect(placed).toEqual({ group: g1, index: 2, count: 5 })
+  })
+
+  it('moves it into another group at the given place', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    const placed = editor.moveLine(g1!.lines[1]!, g2!, 0)
+    expect(idsOf(g1!)).toEqual(['flour', 'chilli', 'salt', 'loose'])
+    expect(idsOf(g2!)).toEqual(['garlic', 'oil'])
+    expect(placed).toEqual({ group: g2, index: 0, count: 2 })
+  })
+
+  it('sends the same ids and original text in the new place', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    editor.moveLine(g1!.lines[0]!, g2!, 1)
+    const body = editor.toUpdatedRecipe()
+    expect(body.ingredientGroups!.map((g) => g.lines!.map((l) => l.id))).toEqual([
+      ['garlic', 'chilli', 'salt', 'loose'],
+      ['oil', 'flour'],
+    ])
+    expect(body.ingredientGroups![1]!.lines![1]).toMatchObject({ text: '1/3 cup flour', food: 'flour', note: 'sifted' })
+    expect(editor.dirty.value).toBe(true)
+  })
+
+  it('is no change when it is dropped where it already is', () => {
+    const editor = createRecipeEditor(soup)
+    const g1 = editor.draft.ingredientGroups[0]!
+    editor.moveLine(g1.lines[1]!, g1, 1)
+    expect(idsOf(g1)).toEqual(['flour', 'garlic', 'chilli', 'salt', 'loose'])
+    expect(editor.dirty.value).toBe(false)
+  })
+
+  it('keeps the trailing blank row last, and never moves it', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    editor.addLine(g1!)
+    editor.addLine(g2!)
+    const blank = g2!.lines[1]!
+    expect(editor.moveLine(blank, g1!, 0)).toBeNull()
+    expect(editor.stepLine(blank, -1)).toBeNull()
+    editor.moveLine(g1!.lines[0]!, g2!, 5)
+    expect(textsOf(g2!)).toEqual(['1 tbsp oil', '1/3 cup flour', ''])
+    editor.moveLine(g2!.lines[0]!, g1!, 99)
+    expect(textsOf(g1!).at(-1)).toBe('')
+    expect(textsOf(g1!).at(-2)).toBe('1 tbsp oil')
+  })
+
+  it('counts the places without the trailing blank row', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    editor.addLine(g2!)
+    expect(editor.moveLine(g1!.lines[0]!, g2!, 0)).toMatchObject({ index: 0, count: 2 })
+  })
+
+  it('ignores a line that is in no group', () => {
+    const editor = createRecipeEditor(soup)
+    const stray = createRecipeEditor(soup).draft.ingredientGroups[0]!.lines[0]!
+    expect(editor.moveLine(stray, editor.draft.ingredientGroups[0]!, 0)).toBeNull()
+  })
+})
+
+describe('stepping an ingredient line by one', () => {
+  it('moves it one place up or down inside its group', () => {
+    const editor = createRecipeEditor(soup)
+    const g1 = editor.draft.ingredientGroups[0]!
+    expect(editor.stepLine(g1.lines[1]!, 1)).toEqual({ group: g1, index: 2, count: 5 })
+    expect(idsOf(g1)).toEqual(['flour', 'chilli', 'garlic', 'salt', 'loose'])
+    expect(editor.stepLine(g1.lines[2]!, -1)).toEqual({ group: g1, index: 1, count: 5 })
+    expect(idsOf(g1)).toEqual(['flour', 'garlic', 'chilli', 'salt', 'loose'])
+  })
+
+  it('moves the last line of a group to the start of the next group', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    expect(editor.stepLine(g1!.lines[4]!, 1)).toEqual({ group: g2, index: 0, count: 2 })
+    expect(idsOf(g2!)).toEqual(['loose', 'oil'])
+  })
+
+  it('moves the first line of a group to the end of the previous group, before its blank row', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    editor.addLine(g1!)
+    expect(editor.stepLine(g2!.lines[0]!, -1)).toEqual({ group: g1, index: 5, count: 6 })
+    expect(textsOf(g1!).at(-1)).toBe('')
+    expect(idsOf(g1!).at(-2)).toBe('oil')
+  })
+
+  it('goes nowhere at the very start or very end', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    expect(editor.stepLine(g1!.lines[0]!, -1)).toBeNull()
+    expect(editor.stepLine(g2!.lines[0]!, 1)).toBeNull()
+    expect(editor.dirty.value).toBe(false)
+  })
+
+  it('does not step the last filled line past the blank row', () => {
+    const editor = createRecipeEditor(soup)
+    const g2 = editor.draft.ingredientGroups[1]!
+    editor.addLine(g2)
+    expect(editor.stepLine(g2.lines[0]!, 1)).toBeNull()
+    expect(textsOf(g2)).toEqual(['1 tbsp oil', ''])
+  })
+})
+
+describe('moving an ingredient group', () => {
+  it('moves the whole group with its lines, ids and name', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    expect(editor.moveIngredientGroup(g1!, 1)).toEqual({ index: 1, count: 2 })
+    expect(editor.draft.ingredientGroups).toEqual([g2, g1])
+    const body = editor.toUpdatedRecipe()
+    expect(body.ingredientGroups!.map((g) => g.id)).toEqual(['g2', 'g1'])
+    expect(body.ingredientGroups![1]!.lines!.map((l) => l.id)).toEqual(['flour', 'garlic', 'chilli', 'salt', 'loose'])
+    expect(editor.dirty.value).toBe(true)
+  })
+
+  it('steps one place and stops at the ends', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    expect(editor.stepIngredientGroup(g1!, -1)).toBeNull()
+    expect(editor.stepIngredientGroup(g1!, 1)).toEqual({ index: 1, count: 2 })
+    expect(editor.stepIngredientGroup(g1!, 1)).toBeNull()
+    expect(editor.stepIngredientGroup(g2!, -1)).toBeNull()
+    expect(editor.draft.ingredientGroups).toEqual([g2, g1])
+    expect(editor.stepIngredientGroup(g1!, -1)).toEqual({ index: 0, count: 2 })
+    expect(editor.draft.ingredientGroups).toEqual([g1, g2])
+  })
+
+  it('is no change when it is dropped where it is', () => {
+    const editor = createRecipeEditor(soup)
+    editor.moveIngredientGroup(editor.draft.ingredientGroups[0]!, 0)
+    expect(editor.dirty.value).toBe(false)
+  })
+})
+
+describe('removing an ingredient group', () => {
+  it('moves its lines to the end of the previous group, ahead of its blank row', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    editor.addLine(g1!)
+    editor.addLine(g2!)
+    const result = editor.removeIngredientGroup(g2!)
+    expect(result).toEqual({ into: g1, moved: 1 })
+    expect(editor.draft.ingredientGroups).toEqual([g1])
+    expect(idsOf(g1!)).toEqual(['flour', 'garlic', 'chilli', 'salt', 'loose', 'oil', undefined])
+    expect(textsOf(g1!).at(-1)).toBe('')
+  })
+
+  it('moves the lines of the first group to the start of the next group, in order', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    const result = editor.removeIngredientGroup(g1!)
+    expect(result).toEqual({ into: g2, moved: 5 })
+    expect(idsOf(g2!)).toEqual(['flour', 'garlic', 'chilli', 'salt', 'loose', 'oil'])
+  })
+
+  it('moves the lines of a middle group to the previous one', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    const middle = editor.addIngredientGroup()
+    editor.setLineText(middle.lines[0]!, '2 eggs')
+    editor.addIngredientGroup()
+    expect(editor.removeIngredientGroup(middle)?.into).toBe(g2)
+    expect(editor.draft.ingredientGroups).toHaveLength(3)
+    expect(editor.draft.ingredientGroups).not.toContain(middle)
+    expect(textsOf(g2!)).toContain('2 eggs')
+    expect(editor.draft.ingredientGroups[0]).toBe(g1)
+  })
+
+  it('keeps every moved line with its id and original text, and drops the removed group from the save', () => {
+    const editor = createRecipeEditor(soup)
+    editor.removeIngredientGroup(editor.draft.ingredientGroups[1]!)
+    const body = editor.toUpdatedRecipe()
+    expect(body.ingredientGroups!.map((g) => g.id)).toEqual(['g1'])
+    expect(body.ingredientGroups![0]!.lines!.map((l) => l.id)).toEqual(['flour', 'garlic', 'chilli', 'salt', 'loose', 'oil'])
+    expect(body.ingredientGroups![0]!.lines![5]).toMatchObject({ text: '1 tbsp oil', unit: 'tbsp', food: 'olive oil' })
+  })
+
+  it('discards blank rows rather than moving them', () => {
+    const editor = createRecipeEditor(soup)
+    const [g1, g2] = editor.draft.ingredientGroups
+    editor.addLine(g2!)
+    editor.removeIngredientGroup(g2!)
+    expect(textsOf(g1!)).not.toContain('')
+    expect(g1!.lines).toHaveLength(6)
+  })
+
+  it('removes an empty group without moving anything', () => {
+    const editor = createRecipeEditor(soup)
+    const g2 = editor.draft.ingredientGroups[1]!
+    const empty = editor.addIngredientGroup()
+    expect(editor.removeIngredientGroup(empty)).toEqual({ into: g2, moved: 0 })
+    expect(editor.draft.ingredientGroups).toHaveLength(2)
+  })
+
+  it('refuses to remove the only group, so no line is lost', () => {
+    const editor = createRecipeEditor()
+    const only = editor.draft.ingredientGroups[0]!
+    editor.setLineText(only.lines[0]!, '1 cup rice')
+    expect(editor.removeIngredientGroup(only)).toBeNull()
+    expect(editor.draft.ingredientGroups).toEqual([only])
+    expect(textsOf(only)).toEqual(['1 cup rice'])
+  })
+
+  it('says whether a group can be removed', () => {
+    const editor = createRecipeEditor()
+    expect(editor.canRemoveIngredientGroup.value).toBe(false)
+    editor.addIngredientGroup()
+    expect(editor.canRemoveIngredientGroup.value).toBe(true)
+  })
+})
+
+describe('moving a step', () => {
+  it('moves within a group, between groups and one place at a time', () => {
+    const editor = createRecipeEditor(soup)
+    const [s1, s2] = editor.draft.stepGroups
+    expect(editor.moveStep(s1!.steps[0]!, s1!, 1)).toEqual({ group: s1, index: 1, count: 2 })
+    expect(stepIdsOf(s1!)).toEqual(['b', 'a'])
+    expect(editor.stepStep(s1!.steps[1]!, 1)).toEqual({ group: s2, index: 0, count: 2 })
+    expect(stepIdsOf(s2!)).toEqual(['a', 'c'])
+    expect(editor.stepStep(s2!.steps[0]!, -1)).toEqual({ group: s1, index: 1, count: 2 })
+    expect(stepIdsOf(s1!)).toEqual(['b', 'a'])
+    expect(editor.stepStep(s1!.steps[0]!, -1)).toBeNull()
+    expect(editor.stepStep(s2!.steps[0]!, 1)).toBeNull()
+  })
+
+  it('sends the same ids and text in the new order', () => {
+    const editor = createRecipeEditor(soup)
+    const [s1, s2] = editor.draft.stepGroups
+    editor.moveStep(s1!.steps[1]!, s2!, 0)
+    const body = editor.toUpdatedRecipe()
+    expect(body.stepGroups!.map((g) => g.steps!.map((s) => [s.id, s.text]))).toEqual([
+      [['a', 'Warm the oil.']],
+      [
+        ['b', 'Add the lentils.'],
+        ['c', 'Serve hot.'],
+      ],
+    ])
+  })
+
+  it('keeps the trailing blank step last and unmoved', () => {
+    const editor = createRecipeEditor(soup)
+    const [s1, s2] = editor.draft.stepGroups
+    editor.addStep(s2!)
+    expect(editor.moveStep(s2!.steps[1]!, s1!, 0)).toBeNull()
+    expect(editor.stepStep(s2!.steps[0]!, 1)).toBeNull()
+    editor.moveStep(s1!.steps[0]!, s2!, 9)
+    expect(stepIdsOf(s2!)).toEqual(['c', 'a', undefined])
+  })
+
+  it('moves a step group with its steps', () => {
+    const editor = createRecipeEditor(soup)
+    const [s1, s2] = editor.draft.stepGroups
+    expect(editor.stepStepGroup(s1!, -1)).toBeNull()
+    expect(editor.stepStepGroup(s1!, 1)).toEqual({ index: 1, count: 2 })
+    expect(editor.draft.stepGroups).toEqual([s2, s1])
+    expect(editor.toUpdatedRecipe().stepGroups!.map((g) => g.id)).toEqual(['s2', 's1'])
+    expect(editor.moveStepGroup(s1!, 0)).toEqual({ index: 0, count: 2 })
+    expect(editor.toUpdatedRecipe().stepGroups!.map((g) => g.id)).toEqual(['s1', 's2'])
+  })
+})
+
+describe('removing a step group', () => {
+  it('moves its steps to the previous group, or to the next when it is the first', () => {
+    const editor = createRecipeEditor(soup)
+    const [s1, s2] = editor.draft.stepGroups
+    expect(editor.removeStepGroup(s2!)).toEqual({ into: s1, moved: 1 })
+    expect(stepIdsOf(s1!)).toEqual(['a', 'b', 'c'])
+
+    const again = createRecipeEditor(soup)
+    const [first, second] = again.draft.stepGroups
+    expect(again.removeStepGroup(first!)).toEqual({ into: second, moved: 2 })
+    expect(stepIdsOf(second!)).toEqual(['a', 'b', 'c'])
+    expect(again.toUpdatedRecipe().stepGroups!.map((g) => g.id)).toEqual(['s2'])
+  })
+
+  it('puts them ahead of the blank row, and refuses to remove the only group', () => {
+    const editor = createRecipeEditor(soup)
+    const [s1, s2] = editor.draft.stepGroups
+    editor.addStep(s1!)
+    editor.removeStepGroup(s2!)
+    expect(stepIdsOf(s1!)).toEqual(['a', 'b', 'c', undefined])
+
+    expect(editor.canRemoveStepGroup.value).toBe(false)
+    expect(editor.removeStepGroup(s1!)).toBeNull()
+    expect(editor.draft.stepGroups).toEqual([s1])
+  })
+})

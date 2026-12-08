@@ -8,7 +8,39 @@ public sealed class RecipeSeeder(Device device)
 {
     private static readonly Dictionary<string, string> Headers = new() { ["X-KF-Request"] = "1" };
 
-    public async Task AddAsync(string title, string ingredient, string step)
+    public Task AddAsync(string title, string ingredient, string step) =>
+        PostAsync(
+            title,
+            [
+                new
+                {
+                    name = "Soup",
+                    lines = new[] { new { text = ingredient, food = (string?)ingredient } },
+                },
+            ],
+            step
+        );
+
+    public Task AddAsync(
+        string title,
+        IEnumerable<(string Group, string Ingredient)> ingredients
+    ) =>
+        PostAsync(
+            title,
+            ingredients
+                .GroupBy(i => i.Group)
+                .Select(g => new
+                {
+                    name = g.Key,
+                    lines = g.Select(i => new { text = i.Ingredient, food = (string?)null })
+                        .ToArray(),
+                })
+                .Cast<object>()
+                .ToArray(),
+            "Mix."
+        );
+
+    private async Task PostAsync(string title, object[] ingredientGroups, string step)
     {
         var households = await device.Api.GetAsync(
             "/api/households",
@@ -25,14 +57,7 @@ public sealed class RecipeSeeder(Device device)
                 DataObject = new
                 {
                     title,
-                    ingredientGroups = new[]
-                    {
-                        new
-                        {
-                            name = "Soup",
-                            lines = new[] { new { text = ingredient, food = ingredient } },
-                        },
-                    },
+                    ingredientGroups,
                     stepGroups = new[] { new { name = "Cook", steps = new[] { step } } },
                 },
             }

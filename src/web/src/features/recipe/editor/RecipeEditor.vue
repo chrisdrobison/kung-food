@@ -5,9 +5,11 @@ import type { RecipeDetail } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
+import AppSortable from '@/ui/AppSortable.vue'
 import IngredientGroupEditor from './IngredientGroupEditor.vue'
 import StepGroupEditor from './StepGroupEditor.vue'
 import { createRecipeEditor } from './recipeEditor'
+import { provideEditorMoves } from './useEditorMoves'
 import { focusField, useRecipeSave } from './useRecipeSave'
 
 const props = defineProps<{ recipe?: RecipeDetail }>()
@@ -16,6 +18,7 @@ const router = useRouter()
 const form = ref<HTMLElement | null>(null)
 const editor = createRecipeEditor(props.recipe)
 const { working, errors, alert, conflict, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value)
+const { message: announcement, moves } = provideEditorMoves(editor, () => form.value)
 
 const leaveQuestion = 'Leave without saving? What you changed here will be lost.'
 
@@ -47,6 +50,7 @@ function addStepGroup() {
     <h1 class="text-2xl font-semibold">{{ recipe ? 'Edit recipe' : 'Add a recipe' }}</h1>
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
 
+    <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
     <form ref="form" class="space-y-6 sm:max-w-2xl" novalidate @submit.prevent="save">
       <AppAlert v-if="alert" :title="alert.title">{{ alert.message }}</AppAlert>
       <AppAlert v-if="conflict" title="Someone else saved this recipe first">
@@ -66,27 +70,31 @@ function addStepGroup() {
 
       <section class="space-y-3" aria-labelledby="editor-ingredients">
         <h2 id="editor-ingredients" class="text-lg font-semibold">Ingredients</h2>
-        <IngredientGroupEditor
-          v-for="(group, index) in editor.draft.ingredientGroups"
-          :key="group.key"
-          :editor="editor"
-          :group="group"
-          :index="index"
-          :errors="errors"
-        />
+        <AppSortable kind="ingredient-group" list-id="ingredient-groups" class="space-y-3" @move="moves.ingredients.dropGroup">
+          <IngredientGroupEditor
+            v-for="(group, index) in editor.draft.ingredientGroups"
+            :key="group.key"
+            :editor="editor"
+            :group="group"
+            :index="index"
+            :errors="errors"
+          />
+        </AppSortable>
         <AppButton variant="secondary" label="Add an ingredient group" @click="addIngredientGroup" />
       </section>
 
       <section class="space-y-3" aria-labelledby="editor-steps">
         <h2 id="editor-steps" class="text-lg font-semibold">Steps</h2>
-        <StepGroupEditor
-          v-for="(group, index) in editor.draft.stepGroups"
-          :key="group.key"
-          :editor="editor"
-          :group="group"
-          :index="index"
-          :errors="errors"
-        />
+        <AppSortable kind="step-group" list-id="step-groups" class="space-y-3" @move="moves.steps.dropGroup">
+          <StepGroupEditor
+            v-for="(group, index) in editor.draft.stepGroups"
+            :key="group.key"
+            :editor="editor"
+            :group="group"
+            :index="index"
+            :errors="errors"
+          />
+        </AppSortable>
         <AppButton variant="secondary" label="Add a step group" @click="addStepGroup" />
       </section>
 

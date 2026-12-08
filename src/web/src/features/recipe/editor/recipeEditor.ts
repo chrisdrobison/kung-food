@@ -1,6 +1,7 @@
 import { computed, reactive, ref } from 'vue'
 import type { NewIngredientLine, NewRecipe, RecipeDetail, UpdatedIngredientLine, UpdatedRecipe } from '@/api'
 import { parseIngredientLine } from '@/kitchen'
+import { isTrailingBlank, moveGroup, moveItem, removeGroup, stepGroup, stepItem, type Delta } from './moves'
 import { amountOf, formatAmount, fromFraction, readAmount, toFraction } from './quantityText'
 
 export interface Chips {
@@ -161,6 +162,9 @@ function lineBody(line: LineDraft): NewIngredientLine {
   }
 }
 
+const lineKind = { items: (group: IngredientGroupDraft) => group.lines, isBlank: (line: LineDraft) => isBlank(line.text) }
+const stepKind = { items: (group: StepGroupDraft) => group.steps, isBlank: (step: StepDraft) => isBlank(step.text) }
+
 const withId = <T extends object>(id: string | undefined, body: T) => ({ id: id ?? null, ...body })
 
 export function createRecipeEditor(detail?: RecipeDetail) {
@@ -286,6 +290,9 @@ export function createRecipeEditor(detail?: RecipeDetail) {
     }
   }
 
+  const canRemoveIngredientGroup = computed(() => draft.ingredientGroups.length > 1)
+  const canRemoveStepGroup = computed(() => draft.stepGroups.length > 1)
+
   const markSaved = () => {
     baseline.value = snapshotOf(draft)
   }
@@ -312,6 +319,20 @@ export function createRecipeEditor(detail?: RecipeDetail) {
     addStep,
     removeStep: (group: StepGroupDraft, step: StepDraft) => removeFrom(group.steps, step),
     addStepGroup,
+    moveLine: (line: LineDraft, to: IngredientGroupDraft, index: number) => moveItem(lineKind, draft.ingredientGroups, line, to, index),
+    stepLine: (line: LineDraft, delta: Delta) => stepItem(lineKind, draft.ingredientGroups, line, delta),
+    moveIngredientGroup: (group: IngredientGroupDraft, index: number) => moveGroup(draft.ingredientGroups, group, index),
+    stepIngredientGroup: (group: IngredientGroupDraft, delta: Delta) => stepGroup(draft.ingredientGroups, group, delta),
+    removeIngredientGroup: (group: IngredientGroupDraft) => removeGroup(lineKind, draft.ingredientGroups, group),
+    canRemoveIngredientGroup,
+    isPlaceholderLine: (group: IngredientGroupDraft, line: LineDraft) => isTrailingBlank(lineKind, group, line),
+    isPlaceholderStep: (group: StepGroupDraft, step: StepDraft) => isTrailingBlank(stepKind, group, step),
+    moveStep: (step: StepDraft, to: StepGroupDraft, index: number) => moveItem(stepKind, draft.stepGroups, step, to, index),
+    stepStep: (step: StepDraft, delta: Delta) => stepItem(stepKind, draft.stepGroups, step, delta),
+    moveStepGroup: (group: StepGroupDraft, index: number) => moveGroup(draft.stepGroups, group, index),
+    stepStepGroup: (group: StepGroupDraft, delta: Delta) => stepGroup(draft.stepGroups, group, delta),
+    removeStepGroup: (group: StepGroupDraft) => removeGroup(stepKind, draft.stepGroups, group),
+    canRemoveStepGroup,
     check,
     toNewRecipe,
     toUpdatedRecipe,
