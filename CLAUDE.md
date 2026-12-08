@@ -49,6 +49,7 @@ dotnet test --project tests/KungFood.Architecture.Tests # layout rules
 dotnet test --project tests/KungFood.Kitchen.Tests      # quantity maths, golden tables
 dotnet test --project tests/KungFood.Specs              # use cases, in-memory fakes
 dotnet test --project tests/KungFood.Imaging.Tests      # image processor on real photos, no Docker
+dotnet test --project tests/KungFood.RecipePages.Tests  # recipe page reader on saved pages, no Docker
 dotnet test --project tests/KungFood.Web.Tests          # API host in process
 dotnet test --project tests/KungFood.Integration.Tests  # real Postgres and blob store, Docker
 tests/KungFood.Acceptance/install-browser.sh            # once: Chromium for the acceptance tier

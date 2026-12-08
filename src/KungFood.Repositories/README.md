@@ -14,7 +14,7 @@ The ports: interfaces the handlers use to reach storage and other outside system
 
 ## Where things go
 
-`IEaterRepository.cs`, `IRecipeRepository.cs`, `IInvitationRepository.cs`, `IBlobStore.cs`, `IImageProcessor.cs` (works on bytes, so it is exempt from the household rule in `HouseholdScopeAllowList.cs`). A port with an adapter has one contract in [`tests/KungFood.Testing`](../../tests/KungFood.Testing/README.md), run against an in-memory fake and against the real adapter.
+`IEaterRepository.cs`, `IRecipeRepository.cs`, `IInvitationRepository.cs`, `IBlobStore.cs`, `IImageProcessor.cs` and `IRecipePageReader.cs` (both work on what they are handed, so they are exempt from the household rule in `HouseholdScopeAllowList.cs`). A port with an adapter has one contract in [`tests/KungFood.Testing`](../../tests/KungFood.Testing/README.md), run against an in-memory fake and against the real adapter.
 
 ## Tests
 
