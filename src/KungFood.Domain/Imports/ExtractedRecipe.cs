@@ -1,0 +1,35 @@
+namespace KungFood.Domain.Imports;
+
+/// <summary>
+/// What a page's structured data says about its recipe, with the author's wording kept: only entities, tags and
+/// whitespace are cleaned. Ingredient lines are the page's strings in order; groups are not in structured data.
+/// </summary>
+public sealed record ExtractedRecipe
+{
+    public string? Title { get; init; }
+
+    public IReadOnlyList<string> Ingredients { get; init; } = [];
+
+    public IReadOnlyList<ExtractedStepSection> StepSections { get; init; } = [];
+
+    public string? Yield { get; init; }
+
+    public TimeSpan? PrepTime { get; init; }
+
+    public TimeSpan? CookTime { get; init; }
+
+    public TimeSpan? TotalTime { get; init; }
+
+    public string? ImageUrl { get; init; }
+
+    public string? Author { get; init; }
+
+    /// <summary>The page's canonical link, else the recipe's own url, else the address the page was read from.</summary>
+    public string? SourceUrl { get; init; }
+
+    public string? Description { get; init; }
+
+    public required ExtractedMethod Method { get; init; }
+
+    public IEnumerable<string> Steps => StepSections.SelectMany(section => section.Steps);
+}

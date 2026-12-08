@@ -1,0 +1,27 @@
+# KungFood.DataSources.RecipePages
+
+The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from schema.org JSON-LD first and microdata second, using AngleSharp for the HTML and a hand-written walker over `System.Text.Json` for JSON-LD ([ADR 0021](../../../doc/decisions/0021-recipe-page-reader.md)). Nothing calls it yet; the import slices of Phase 1 will.
+
+## References
+
+`Domain` and `Repositories` only. It never references `Application` (`DependencyRules`). No other project may resolve AngleSharp (`The_HTML_parser_is_reached_only_through_the_port`).
+
+## Rules
+
+1. `AngleSharpRecipePageReader` implements `IRecipePageReader`. It is `internal sealed`, registered by `AddKungFoodRecipePages`, and no AngleSharp type crosses the port.
+2. It does no I/O and never throws: no recipe is `null`, and so is any text it cannot read.
+3. Text is cleaned (entities, tags, whitespace) and never reworded, reordered or merged. A line that is empty after cleaning is dropped.
+4. The first Recipe with a name, an ingredient or a step wins. A block of JSON-LD that does not parse is skipped.
+5. Limits: a page of 16 million characters, a JSON-LD block of 4 million, 64 levels of JSON, and a time limit on every regular expression.
+
+## Where things go
+
+`AngleSharpRecipePageReader.cs` is the adapter. `JsonLdRecipeReader.cs` finds the Recipe node, `JsonLdRecipeMapper.cs` reads its parts and `JsonLdNodes.cs` holds the `@type` and `@id` conventions. `MicrodataRecipeReader.cs` is the microdata walker. `TextCleaner.cs`, `IsoDuration.cs`, `PageUrls.cs` and `StepSectionsBuilder.cs` are the shared helpers. `RecipePagesServices.cs` is the registration.
+
+## Tests
+
+`tests/KungFood.RecipePages.Tests` reads the saved pages in `src/fixtures/recipe-pages`. No Docker.
+
+```
+dotnet test --project tests/KungFood.RecipePages.Tests
+```

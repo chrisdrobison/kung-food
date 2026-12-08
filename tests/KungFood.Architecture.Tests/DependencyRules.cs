@@ -13,6 +13,7 @@ public class DependencyRules
         ["DataSources.Postgres"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.S3"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.Imaging"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.RecipePages"] = ["Domain", "Kitchen", "Repositories"],
         ["ServiceDefaults"] = [],
         ["Migrator"] = ["DataSources.Postgres", "ServiceDefaults"],
         ["Web"] =
@@ -23,6 +24,7 @@ public class DependencyRules
             "ServiceDefaults",
             "DataSources.Postgres",
             "DataSources.S3",
+            "DataSources.RecipePages",
         ],
         ["AppHost"] = [],
     };
@@ -146,6 +148,24 @@ public class DependencyRules
             .IsEmpty()
             .Because(
                 "Only KungFood.DataSources.Imaging may reference the image library. Everything else uses IImageProcessor."
+            );
+    }
+
+    [Test]
+    [Arguments("Domain")]
+    [Arguments("Kitchen")]
+    [Arguments("Application")]
+    [Arguments("Repositories")]
+    [Arguments("Interactors")]
+    public async Task The_HTML_parser_is_reached_only_through_the_port(string project)
+    {
+        var forbidden = SourceTree.ResolvedPackages(project).Where(p => Matches(p, ["AngleSharp"]));
+
+        await Assert
+            .That(forbidden)
+            .IsEmpty()
+            .Because(
+                "Only KungFood.DataSources.RecipePages may reference the HTML parser. Everything else uses IRecipePageReader."
             );
     }
 

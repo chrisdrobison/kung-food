@@ -59,6 +59,8 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Term | Meaning |
 |---|---|
 | Import | Turning a source into a recipe through one pipeline, as a background job with progress and Undo. |
+| Extracted recipe | What a page's schema.org JSON-LD or microdata says about its recipe, with the author's wording kept: title, ingredient lines in order, step sections, yield, times, image URL, author, source and description, and which method found it. Read by `IRecipePageReader`. Type: `ExtractedRecipe`. |
+| Completeness score | Which of four parts an extracted recipe has: a name, at least two ingredients, at least one step, an image. Without a name, ingredients or steps it is poor and the page goes on to the model fallback; a missing image alone does not. Type: `CompletenessScore`. |
 | Import draft | The unsaved result of an import, shown on the review screen beside the original. Type: `RecipeDraft`. |
 | Provenance | What a saved import records: source, method, parser and model versions, and a link to the snapshot. |
 | Snapshot | The raw HTML, file or screenshot kept with its URL, fetch time and hash, so re-extraction is possible. |
