@@ -40,4 +40,22 @@ public sealed class InMemoryRecipeRepository : IRecipeRepository
         _kept.Add((householdId, recipe));
         return Task.CompletedTask;
     }
+
+    public Task<bool> ReplaceAsync(
+        Guid householdId,
+        Recipe recipe,
+        int expectedVersion,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var at = _kept.FindIndex(k =>
+            k.HouseholdId == householdId
+            && k.Recipe.Id == recipe.Id
+            && k.Recipe.Version == expectedVersion
+        );
+        if (at < 0)
+            return Task.FromResult(false);
+        _kept[at] = (householdId, recipe);
+        return Task.FromResult(true);
+    }
 }

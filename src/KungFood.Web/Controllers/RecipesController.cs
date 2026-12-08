@@ -90,6 +90,39 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
             : Refused(created);
     }
 
+    /// <summary>Replaces a recipe's title, ingredient groups, lines and steps, in the order given.</summary>
+    /// <remarks>
+    /// A group, line or step that carries the id of one in this recipe keeps that id and may move to another group or place.
+    /// One without an id is new. One the request leaves out is removed.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <param name="request">The version the edit started from, the title, ingredient groups and step groups.</param>
+    /// <response code="200">The updated recipe, with the next version.</response>
+    /// <response code="400">A part is missing or not valid, or an id is not one of this recipe's or is used twice; the problem's field names it.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such recipe in it.</response>
+    /// <response code="409">The recipe changed since the version the edit started from. Read it again and redo the edit.</response>
+    [HttpPut("{recipeId:guid}", Name = "UpdateRecipe")]
+    [ProducesResponseType<RecipeDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<RecipeDetail>> Update(
+        Guid householdId,
+        Guid recipeId,
+        UpdatedRecipe request,
+        CancellationToken cancellationToken
+    )
+    {
+        var updated = await bus.InvokeAsync<Result<Recipe>>(
+            request.ToCommand(HttpContext.Caller(), recipeId),
+            cancellationToken
+        );
+        return updated.IsSuccess ? Ok(updated.Value.ToDetail()) : Refused(updated);
+    }
+
     private ActionResult Refused(ResultBase result)
     {
         switch (result.Errors[0])
@@ -105,6 +138,13 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
                     Problems.NoSuchRecipe.Status,
                     Problems.NoSuchRecipe.Refusing(
                         "There is no recipe with that id in this household."
+                    )
+                );
+            case RecipeChanged:
+                return StatusCode(
+                    Problems.RecipeChanged.Status,
+                    Problems.RecipeChanged.Refusing(
+                        "The recipe was changed after the version this edit started from."
                     )
                 );
             default:

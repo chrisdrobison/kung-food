@@ -65,7 +65,9 @@ public class RecipesUnderRowLevelSecurity
                 ),
             ],
             [],
-            DateTimeOffset.UtcNow
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow,
+            1
         );
 
         await recipes.AddAsync(seeded.HouseholdA, recipe);
@@ -154,6 +156,164 @@ public class RecipesUnderRowLevelSecurity
         }
     }
 
+    [Test]
+    public async Task An_update_moves_reorders_and_deletes_rows_and_keeps_the_ids_it_names()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
+        var recipe = Sample("Dressing");
+        await recipes.AddAsync(seeded.HouseholdA, recipe);
+        var oil = recipe.IngredientGroups[0];
+        var acid = recipe.IngredientGroups[1];
+        var lemon = acid.Lines[0];
+        var salt = acid.Lines[1];
+        var whisk = recipe.StepGroups[0].Steps[0];
+        var newLine = new IngredientLine(Guid.NewGuid(), "pepper", null, null, null);
+        var replacement = recipe with
+        {
+            Title = "Better dressing",
+            IngredientGroups =
+            [
+                acid with
+                {
+                    Lines = [salt, newLine],
+                },
+                new IngredientGroup(Guid.NewGuid(), "Fresh", [lemon]),
+            ],
+            StepGroups = [new StepGroup(recipe.StepGroups[0].Id, null, [whisk])],
+            UpdatedAt = recipe.UpdatedAt.AddMinutes(5),
+            Version = 2,
+        };
+
+        var replaced = await recipes.ReplaceAsync(seeded.HouseholdA, replacement, 1);
+
+        var read = (await recipes.FindAsync(seeded.HouseholdA, recipe.Id))!;
+        await Assert.That(replaced).IsTrue();
+        await Assert.That(read.Title).IsEqualTo("Better dressing");
+        await Assert.That(read.Version).IsEqualTo(2);
+        await Assert.That(read.CreatedAt).IsEqualTo(recipe.CreatedAt);
+        await Assert
+            .That(string.Join("|", read.IngredientGroups.Select(g => g.Name)))
+            .IsEqualTo("Acid|Fresh");
+        await Assert
+            .That(read.IngredientGroups.Select(g => string.Join(",", g.Lines.Select(l => l.Text))))
+            .IsEquivalentTo(["salt,pepper", "1 1/2 tbsp lemon"]);
+        await Assert.That(read.IngredientGroups[0].Id).IsEqualTo(acid.Id);
+        await Assert.That(read.IngredientGroups[0].Lines[0].Id).IsEqualTo(salt.Id);
+        await Assert.That(read.IngredientGroups[1].Lines[0].Id).IsEqualTo(lemon.Id);
+        await Assert
+            .That(read.IngredientGroups[1].Lines[0].Quantity!.Lo)
+            .IsEqualTo(new Rational(3, 2));
+        await Assert
+            .That(read.StepGroups.Single().Steps.Select(s => s.Id))
+            .IsEquivalentTo([whisk.Id]);
+        await using var admin = await Databases.Open(System, Databases.AdminResource);
+        await Assert
+            .That(
+                await Databases.Scalar<long>(
+                    admin,
+                    "SELECT count(*) FROM \"RecipeIngredientGroups\" WHERE \"Id\" = @id",
+                    ("id", oil.Id)
+                )
+            )
+            .IsEqualTo(0L);
+    }
+
+    [Test]
+    public async Task An_update_from_a_stale_version_changes_nothing()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
+        var recipe = Sample("Chili");
+        await recipes.AddAsync(seeded.HouseholdA, recipe);
+
+        var replaced = await recipes.ReplaceAsync(
+            seeded.HouseholdA,
+            recipe with
+            {
+                Title = "Stale",
+                IngredientGroups = [],
+                StepGroups = [],
+                Version = 4,
+            },
+            3
+        );
+
+        var read = (await recipes.FindAsync(seeded.HouseholdA, recipe.Id))!;
+        await Assert.That(replaced).IsFalse();
+        await Assert.That(read.Title).IsEqualTo("Chili");
+        await Assert.That(read.Version).IsEqualTo(1);
+        await Assert.That(read.IngredientGroups.Count).IsEqualTo(2);
+        await Assert.That(read.StepGroups.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Two_updates_from_the_same_version_let_exactly_one_win()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        var recipe = Sample("Chili");
+        await using (var setup = services.CreateAsyncScope())
+            await setup
+                .ServiceProvider.GetRequiredService<IRecipeRepository>()
+                .AddAsync(seeded.HouseholdA, recipe);
+
+        var outcomes = await Task.WhenAll(
+            Enumerable
+                .Range(0, 6)
+                .Select(async n =>
+                {
+                    await using var scope = services.CreateAsyncScope();
+                    return await scope
+                        .ServiceProvider.GetRequiredService<IRecipeRepository>()
+                        .ReplaceAsync(
+                            seeded.HouseholdA,
+                            recipe with
+                            {
+                                Title = $"Editor {n}",
+                                Version = 2,
+                            },
+                            1
+                        );
+                })
+        );
+
+        await Assert.That(outcomes.Count(won => won)).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task An_update_through_another_household_changes_nothing()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
+        var recipe = Sample("Chili");
+        await recipes.AddAsync(seeded.HouseholdB, recipe);
+
+        var replaced = await recipes.ReplaceAsync(
+            seeded.HouseholdA,
+            recipe with
+            {
+                Title = "Taken",
+                IngredientGroups = [],
+                StepGroups = [],
+                Version = 2,
+            },
+            1
+        );
+
+        var read = (await recipes.FindAsync(seeded.HouseholdB, recipe.Id))!;
+        await Assert.That(replaced).IsFalse();
+        await Assert.That(read.Title).IsEqualTo("Chili");
+        await Assert.That(read.IngredientGroups.Count).IsEqualTo(2);
+        await Assert.That(read.Version).IsEqualTo(1);
+    }
+
     private static Recipe Sample(string title) =>
         new(
             Guid.NewGuid(),
@@ -194,6 +354,8 @@ public class RecipesUnderRowLevelSecurity
                     [new Step(Guid.NewGuid(), "Whisk."), new Step(Guid.NewGuid(), "Taste.")]
                 ),
             ],
-            DateTimeOffset.UtcNow
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow,
+            1
         );
 }
