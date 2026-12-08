@@ -1274,27 +1274,6 @@
         }
       }
     },
-    "/api/ping": {
-      "get": {
-        "tags": [
-          "Ping"
-        ],
-        "summary": "Answers with pong.",
-        "operationId": "Ping",
-        "responses": {
-          "200": {
-            "description": "The API is reachable.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Pong"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/households/{householdId}/recipes": {
       "get": {
         "tags": [
@@ -2203,19 +2182,6 @@
           }
         }
       },
-      "Pong": {
-        "required": [
-          "message"
-        ],
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string",
-            "description": "Always \u0022pong\u0022."
-          }
-        },
-        "description": "The answer to a ping."
-      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -2644,9 +2610,6 @@
     },
     {
       "name": "Invitations"
-    },
-    {
-      "name": "Ping"
     },
     {
       "name": "Recipes"

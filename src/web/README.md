@@ -36,6 +36,6 @@ npm ci
 npm run test
 ```
 
-Vitest covers the stores (`useSessionStore`, `usePingStore`), the Kitchen port, pages, layout and `ui/` components in jsdom. `npm run test` also writes `test-results/vitest.junit.xml`, which CI summarises and uploads. Browser journeys live in [`tests/KungFood.Acceptance`](../../tests/KungFood.Acceptance/README.md), not here.
+Vitest covers the stores (`useSessionStore`), the Kitchen port, pages, layout and `ui/` components in jsdom. `npm run test` also writes `test-results/vitest.junit.xml`, which CI summarises and uploads. Browser journeys live in [`tests/KungFood.Acceptance`](../../tests/KungFood.Acceptance/README.md), not here.
 
 The other checks are in [CLAUDE.md](../../CLAUDE.md#commands). Start the app with the AppHost, not `npm run dev` by hand.

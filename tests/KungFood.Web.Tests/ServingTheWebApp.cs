@@ -67,19 +67,17 @@ public class ServingTheWebApp
     }
 
     [Test]
-    public async Task The_ping_endpoint_answers_with_json()
+    public async Task The_provider_list_answers_with_json()
     {
         using var site = new BuiltSite();
         using var client = site.CreateClient();
 
-        var response = await client.GetAsync("/api/ping");
+        var response = await client.GetAsync("/api/auth/providers");
 
         await Assert.That((int)response.StatusCode).IsEqualTo(200);
         await Assert
             .That(response.Content.Headers.ContentType?.MediaType)
             .IsEqualTo("application/json");
-        await Assert
-            .That(await response.Content.ReadAsStringAsync())
-            .IsEqualTo("{\"message\":\"pong\"}");
+        await Assert.That(await response.Content.ReadAsStringAsync()).Contains("\"google\"");
     }
 }

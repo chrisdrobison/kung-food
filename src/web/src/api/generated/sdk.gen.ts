@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, BeginGoogleLinkData, BeginGoogleLinkErrors, BeginGoogleSignInData, BeginGoogleSignInErrors, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateRecipeData, CreateRecipeErrors, CreateRecipeResponses, FinishGoogleLinkData, FinishGoogleLinkErrors, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetExternalProvidersData, GetExternalProvidersResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetRecipeData, GetRecipeErrors, GetRecipeResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListRecipesData, ListRecipesErrors, ListRecipesResponses, PingData, PingResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses, UpdateRecipeData, UpdateRecipeErrors, UpdateRecipeResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, BeginGoogleLinkData, BeginGoogleLinkErrors, BeginGoogleSignInData, BeginGoogleSignInErrors, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateRecipeData, CreateRecipeErrors, CreateRecipeResponses, FinishGoogleLinkData, FinishGoogleLinkErrors, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetExternalProvidersData, GetExternalProvidersResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetRecipeData, GetRecipeErrors, GetRecipeResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListRecipesData, ListRecipesErrors, ListRecipesResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses, UpdateRecipeData, UpdateRecipeErrors, UpdateRecipeResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -174,11 +174,6 @@ export const acceptInvitation = <ThrowOnError extends boolean = true>(options: O
         ...options.headers
     }
 });
-
-/**
- * Answers with pong.
- */
-export const ping = <ThrowOnError extends boolean = true>(options?: Options<PingData, ThrowOnError>): RequestResult<PingResponses, unknown, ThrowOnError> => (options?.client ?? client).get<PingResponses, unknown, ThrowOnError>({ url: '/api/ping', ...options });
 
 /**
  * Lists the household's recipes.

@@ -26,13 +26,13 @@ public class SystemStartup
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
 
         var page = await client.GetStringAsync("/", timeout.Token);
-        var ping = await client.GetAsync("/api/ping", timeout.Token);
+        var providers = await client.GetAsync("/api/auth/providers", timeout.Token);
 
         await Assert.That(page).Contains("<div id=\"app\">");
-        await Assert.That((int)ping.StatusCode).IsEqualTo(200);
+        await Assert.That((int)providers.StatusCode).IsEqualTo(200);
         await Assert
-            .That(await ping.Content.ReadAsStringAsync(timeout.Token))
-            .IsEqualTo("{\"message\":\"pong\"}");
+            .That(await providers.Content.ReadAsStringAsync(timeout.Token))
+            .Contains("\"google\"");
     }
 
     [Test]

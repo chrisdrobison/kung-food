@@ -332,16 +332,6 @@ export type NewStepGroup = {
     steps: null | Array<string>;
 };
 
-/**
- * The answer to a ping.
- */
-export type Pong = {
-    /**
-     * Always "pong".
-     */
-    message: string;
-};
-
 export type ProblemDetails = {
     type?: null | string;
     title?: null | string;
@@ -1282,22 +1272,6 @@ export type AcceptInvitationResponses = {
 };
 
 export type AcceptInvitationResponse = AcceptInvitationResponses[keyof AcceptInvitationResponses];
-
-export type PingData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/ping';
-};
-
-export type PingResponses = {
-    /**
-     * The API is reachable.
-     */
-    200: Pong;
-};
-
-export type PingResponse = PingResponses[keyof PingResponses];
 
 export type ListRecipesData = {
     body?: never;

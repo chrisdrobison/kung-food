@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiProblem, api, beginSignIn, onUnauthorized, ping } from './index'
+import { ApiProblem, api, beginSignIn, getExternalProviders, onUnauthorized } from './index'
 
 const fetchStub = vi.fn<typeof fetch>()
 
@@ -28,9 +28,9 @@ describe('api client', () => {
   })
 
   it('returns the typed body of a successful call', async () => {
-    respond(200, { message: 'pong' })
-    const { data } = await ping()
-    expect(data.message).toBe('pong')
+    respond(200, { google: true })
+    const { data } = await getExternalProviders()
+    expect(data.google).toBe(true)
   })
 
   it('throws a typed problem when the API refuses', async () => {
@@ -51,16 +51,16 @@ describe('api client', () => {
     const heard = vi.fn()
     const stop = onUnauthorized(heard)
     respond(401, { title: 'Unauthorized', status: 401 }, 'application/problem+json')
-    await ping().catch(() => {})
+    await getExternalProviders().catch(() => {})
     expect(heard).toHaveBeenCalledOnce()
     stop()
-    await ping().catch(() => {})
+    await getExternalProviders().catch(() => {})
     expect(heard).toHaveBeenCalledOnce()
   })
 
   it('throws a problem for a refusal that is not problem details', async () => {
     respond(502, 'Bad gateway', 'text/plain')
-    const problem = (await ping().catch((e: unknown) => e)) as ApiProblem
+    const problem = (await getExternalProviders().catch((e: unknown) => e)) as ApiProblem
     expect(problem).toBeInstanceOf(ApiProblem)
     expect(problem.status).toBe(502)
     expect(problem.type).toBeUndefined()
