@@ -1,7 +1,8 @@
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, shallowRef } from 'vue'
 import type { NewIngredientLine, NewRecipe, RecipeDetail, UpdatedIngredientLine, UpdatedRecipe } from '@/api'
 import { parseIngredientLine } from '@/kitchen'
 import { isTrailingBlank, moveGroup, moveItem, removeGroup, stepGroup, stepItem, type Delta } from './moves'
+import { readPastedBlock } from './pastedBlock'
 import { amountOf, formatAmount, fromFraction, readAmount, toFraction } from './quantityText'
 
 export interface Chips {
@@ -50,6 +51,18 @@ export interface RecipeDraft {
   title: string
   ingredientGroups: IngredientGroupDraft[]
   stepGroups: StepGroupDraft[]
+}
+
+export interface PasteSummary {
+  lines: number
+  groups: number
+}
+
+interface PasteRecord {
+  summary: PasteSummary
+  lineKeys: Set<string>
+  groupKeys: Set<string>
+  reused?: LineDraft
 }
 
 export interface FieldProblem {
@@ -174,7 +187,21 @@ export function createRecipeEditor(detail?: RecipeDetail) {
 
   const dirty = computed(() => snapshotOf(draft) !== baseline.value)
 
+  const pasteRecord = shallowRef<PasteRecord | null>(null)
+  const pasted = computed(() => pasteRecord.value?.summary ?? null)
+  const untouchedSincePaste = ref(false)
+  const pastedIsFresh = computed(() => pasteRecord.value !== null && untouchedSincePaste.value)
+
+  function typedSincePaste() {
+    untouchedSincePaste.value = false
+  }
+
   function setLineText(line: LineDraft, text: string) {
+    typedSincePaste()
+    readText(line, text)
+  }
+
+  function readText(line: LineDraft, text: string) {
     line.text = text
     const read = parsedChips(text)
     if (read === null) {
@@ -191,6 +218,7 @@ export function createRecipeEditor(detail?: RecipeDetail) {
   }
 
   function setChip(line: LineDraft, chip: ChipName, value: string) {
+    typedSincePaste()
     line.chips[chip] = value
     line.corrected = true
     line.replaced = false
@@ -222,6 +250,58 @@ export function createRecipeEditor(detail?: RecipeDetail) {
     return draft.stepGroups[draft.stepGroups.length - 1]!
   }
 
+  function paste(group: IngredientGroupDraft, line: LineDraft, text: string): PasteSummary | null {
+    const block = readPastedBlock(text)
+    const at = group.lines.indexOf(line)
+    if (block.rows < 2 || at < 0) return null
+
+    const record: PasteRecord = { summary: { lines: 0, groups: 0 }, lineKeys: new Set(), groupKeys: new Set() }
+    const made = (text: string) => {
+      const created = blankLine()
+      readText(created, text)
+      record.lineKeys.add(created.key)
+      return created
+    }
+
+    const [first, ...rest] = block.lines
+    if (first !== undefined) {
+      const reuse = isBlank(line.text) && !isTrailingBlank(lineKind, group, line)
+      if (reuse) {
+        readText(line, first)
+        record.reused = line
+        group.lines.splice(at + 1, 0, ...rest.map(made))
+      } else {
+        group.lines.splice(at, 0, ...block.lines.map(made))
+      }
+    }
+
+    const created = block.groups.map(({ name, lines }) => {
+      const key = nextKey()
+      record.groupKeys.add(key)
+      return { key, name, lines: [...lines.map(made), blankLine()] }
+    })
+    draft.ingredientGroups.splice(draft.ingredientGroups.indexOf(group) + 1, 0, ...created)
+
+    record.summary = { lines: block.rows - created.length, groups: created.length }
+    pasteRecord.value = record
+    untouchedSincePaste.value = true
+    return record.summary
+  }
+
+  function undoPaste(): PasteSummary | null {
+    const record = pasteRecord.value
+    if (!record) return null
+    pasteRecord.value = null
+    for (const group of draft.ingredientGroups) group.lines = group.lines.filter((line) => !record.lineKeys.has(line.key))
+    for (const group of draft.ingredientGroups.filter((g) => record.groupKeys.has(g.key)))
+      removeGroup(lineKind, draft.ingredientGroups, group)
+    const reused = record.reused
+    if (reused && draft.ingredientGroups.some((group) => group.lines.includes(reused))) {
+      Object.assign(reused, blankLine(), { key: reused.key, id: reused.id })
+    }
+    return record.summary
+  }
+
   function pruneBlanks() {
     for (const group of draft.ingredientGroups) group.lines = group.lines.filter((line) => !isBlank(line.text))
     for (const group of draft.stepGroups) group.steps = group.steps.filter((step) => !isBlank(step.text))
@@ -239,6 +319,7 @@ export function createRecipeEditor(detail?: RecipeDetail) {
 
   /** Drops what is blank, then names what stops a save. Nothing is sent while this returns a problem. */
   function check(): FieldProblem[] {
+    pasteRecord.value = null
     pruneBlanks()
     const problems: FieldProblem[] = []
     if (isBlank(draft.title)) problems.push({ field: 'title', message: 'Enter a title for the recipe.' })
@@ -294,16 +375,19 @@ export function createRecipeEditor(detail?: RecipeDetail) {
   const canRemoveStepGroup = computed(() => draft.stepGroups.length > 1)
 
   const markSaved = () => {
+    pasteRecord.value = null
     baseline.value = snapshotOf(draft)
   }
 
   function reset(latest: RecipeDetail) {
+    pasteRecord.value = null
     Object.assign(draft, draftOf(latest))
     version = latest.version
     markSaved()
   }
 
   function set<T extends object, K extends keyof T>(target: T, key: K, value: T[K]) {
+    typedSincePaste()
     target[key] = value
   }
 
@@ -314,6 +398,10 @@ export function createRecipeEditor(detail?: RecipeDetail) {
     setLineText,
     setChip,
     addLine,
+    paste,
+    undoPaste,
+    pasted,
+    pastedIsFresh,
     removeLine: (group: IngredientGroupDraft, line: LineDraft) => removeFrom(group.lines, line),
     addIngredientGroup,
     addStep,

@@ -5,13 +5,14 @@ import AppDragHandle from '@/ui/AppDragHandle.vue'
 import AppField from '@/ui/AppField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import { sortItem } from '@/ui/sortable'
-import type { LineDraft, RecipeEditor } from './recipeEditor'
+import type { IngredientGroupDraft, LineDraft, RecipeEditor } from './recipeEditor'
 import { moveDelta, useEditorMoves } from './useEditorMoves'
 import { unitOptions } from './unitOptions'
 
 const props = defineProps<{
   editor: RecipeEditor
   line: LineDraft
+  group: IngredientGroupDraft
   path: string
   label: string
   groupLabel: string
@@ -21,7 +22,8 @@ const props = defineProps<{
 
 defineEmits<{ enter: []; remove: [] }>()
 
-const { ingredients } = useEditorMoves()
+const moves = useEditorMoves()
+const { ingredients } = moves
 
 function keydown(event: KeyboardEvent) {
   const delta = moveDelta(event)
@@ -29,10 +31,17 @@ function keydown(event: KeyboardEvent) {
   event.preventDefault()
   ingredients.stepItem(props.line, delta)
 }
+
+function paste(event: ClipboardEvent) {
+  const field = event.target
+  if (!(field instanceof HTMLInputElement) || !field.name.endsWith('.text')) return
+  const text = event.clipboardData?.getData('text/plain') ?? ''
+  if (moves.pasteIngredients(props.group, props.line, text)) event.preventDefault()
+}
 </script>
 
 <template>
-  <li v-bind="sortItem('ingredient', line.key)" class="space-y-3 rounded-lg border border-line bg-surface p-3" @keydown="keydown">
+  <li v-bind="sortItem('ingredient', line.key)" class="space-y-3 rounded-lg border border-line bg-surface p-3" @keydown="keydown" @paste="paste">
     <div class="flex items-end gap-2">
       <AppDragHandle
         v-if="!placeholder"

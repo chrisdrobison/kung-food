@@ -106,6 +106,49 @@ public sealed class RecipeEditorScreen(Device device)
 
     public Task PressAltDownAsync() => device.Page.Keyboard.PressAsync("Alt+ArrowDown");
 
+    public async Task PasteIntoIngredientAsync(int group, int line, string text)
+    {
+        var box = Textbox(IngredientGroup(group), $"Ingredient {line}");
+        await box.ClickAsync();
+        await box.EvaluateAsync(
+            "(box, text) => { const data = new DataTransfer(); data.setData('text/plain', text); box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }",
+            text
+        );
+    }
+
+    private ILocator Undo => Main.GetByRole(AriaRole.Button, new() { Name = "Undo", Exact = true });
+
+    public Task ShouldSayAsync(string notice) =>
+        Expect(
+                Main.GetByRole(AriaRole.Status)
+                    .Filter(
+                        new()
+                        {
+                            Has = device.Page.GetByRole(
+                                AriaRole.Button,
+                                new() { Name = "Undo", Exact = true }
+                            ),
+                            HasText = notice,
+                        }
+                    )
+            )
+            .ToBeVisibleAsync();
+
+    public Task UndoPasteAsync() => Undo.ClickAsync();
+
+    public Task ShouldHaveIngredientGroupsAsync(int count) =>
+        Expect(
+                Main.GetByRole(
+                    AriaRole.Group,
+                    new() { NameRegex = new Regex(@"^ingredient group \d+$") }
+                )
+            )
+            .ToHaveCountAsync(count);
+
+    public Task ShouldNameGroupAsync(int group, string name) =>
+        Expect(Textbox(IngredientGroup(group), $"Name of ingredient group {group}"))
+            .ToHaveValueAsync(name);
+
     public Task ShouldReadAsync(int group, int line, string text) =>
         Expect(Textbox(IngredientGroup(group), $"Ingredient {line}")).ToHaveValueAsync(text);
 
