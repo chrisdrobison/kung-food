@@ -1473,6 +1473,109 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Replaces a recipe\u0027s title, ingredient groups, lines and steps, in the order given.",
+        "description": "A group, line or step that carries the id of one in this recipe keeps that id and may move to another group or place.\nOne without an id is new. One the request leaves out is removed.",
+        "operationId": "UpdateRecipe",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The version the edit started from, the title, ingredient groups and step groups.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatedRecipe"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatedRecipe"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatedRecipe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated recipe, with the next version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A part is missing or not valid, or an id is not one of this recipe\u0027s or is used twice; the problem\u0027s field names it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The recipe changed since the version the edit started from. Read it again and redo the edit.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -2122,6 +2225,8 @@
           "id",
           "title",
           "createdAt",
+          "updatedAt",
+          "version",
           "ingredientGroups",
           "stepGroups"
         ],
@@ -2140,6 +2245,20 @@
             "type": "string",
             "description": "When it was created.",
             "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When it was last changed; the same as \u0060createdAt\u0060 until the first update.",
+            "format": "date-time"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Starts at 1 and goes up by one on every update. An update sends the version it started from.",
+            "format": "int32"
           },
           "ingredientGroups": {
             "type": "array",
@@ -2253,6 +2372,221 @@
               "$ref": "#/components/schemas/StepDetail"
             },
             "description": "The steps in order."
+          }
+        }
+      },
+      "UpdatedIngredientGroup": {
+        "required": [
+          "id",
+          "name",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of an ingredient group of this recipe, to keep it. Omitted for a new group.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A section name such as Marinade, up to 100 characters. Omitted for an unnamed group."
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/UpdatedIngredientLine"
+            },
+            "description": "The ingredient lines in order. Omitted means none."
+          }
+        }
+      },
+      "UpdatedIngredientLine": {
+        "required": [
+          "id",
+          "text",
+          "quantity",
+          "unit",
+          "food",
+          "note",
+          "quantityTo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a line of this recipe, in any of its groups, to keep it. Omitted for a new line.",
+            "format": "uuid"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The original text, such as \u00221 1/2 cups flour, sifted\u0022. It is kept as given and returned unchanged."
+          },
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The exact amount, or the lower bound of a range. Omitted when the line has none.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A unit code such as cup, tbsp or g. Needs a quantity."
+          },
+          "food": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The food as plain text, such as flour."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A preparation note, such as sifted."
+          },
+          "quantityTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The upper bound when the amount is a range such as 1-2, with \u0060quantity\u0060 as the lower bound. Needs a quantity and may not be below it.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          }
+        }
+      },
+      "UpdatedRecipe": {
+        "required": [
+          "version",
+          "title",
+          "ingredientGroups",
+          "stepGroups"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The version of the recipe this edit started from. A recipe changed since then is refused. Required.",
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe\u0027s name, up to 200 characters."
+          },
+          "ingredientGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/UpdatedIngredientGroup"
+            },
+            "description": "The ingredient groups in order. Omitted means none."
+          },
+          "stepGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/UpdatedStepGroup"
+            },
+            "description": "The step groups in order. Omitted means none."
+          }
+        },
+        "description": "What a recipe becomes: its title, groups, lines and steps in full, in the order given. Whatever is left out is removed."
+      },
+      "UpdatedStep": {
+        "required": [
+          "id",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a step of this recipe, in any of its groups, to keep it. Omitted for a new step.",
+            "format": "uuid"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What to do, up to 5000 characters."
+          }
+        }
+      },
+      "UpdatedStepGroup": {
+        "required": [
+          "id",
+          "name",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a step group of this recipe, to keep it. Omitted for a new group.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A section name such as Sauce, up to 100 characters. Omitted for an unnamed group."
+          },
+          "steps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/UpdatedStep"
+            },
+            "description": "The steps in order. Omitted means none."
           }
         }
       }

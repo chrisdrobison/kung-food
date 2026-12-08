@@ -357,6 +357,14 @@ export type RecipeDetail = {
      */
     createdAt: string;
     /**
+     * When it was last changed; the same as `createdAt` until the first update.
+     */
+    updatedAt: string;
+    /**
+     * Starts at 1 and goes up by one on every update. An update sends the version it started from.
+     */
+    version: number | string;
+    /**
      * The ingredient groups in order.
      */
     ingredientGroups: Array<IngredientGroupDetail>;
@@ -422,6 +430,94 @@ export type StepGroupDetail = {
      * The steps in order.
      */
     steps: Array<StepDetail>;
+};
+
+export type UpdatedIngredientGroup = {
+    /**
+     * The id of an ingredient group of this recipe, to keep it. Omitted for a new group.
+     */
+    id: null | string;
+    /**
+     * A section name such as Marinade, up to 100 characters. Omitted for an unnamed group.
+     */
+    name: null | string;
+    /**
+     * The ingredient lines in order. Omitted means none.
+     */
+    lines: null | Array<UpdatedIngredientLine>;
+};
+
+export type UpdatedIngredientLine = {
+    /**
+     * The id of a line of this recipe, in any of its groups, to keep it. Omitted for a new line.
+     */
+    id: null | string;
+    /**
+     * The original text, such as "1 1/2 cups flour, sifted". It is kept as given and returned unchanged.
+     */
+    text: null | string;
+    quantity: null | Fraction;
+    /**
+     * A unit code such as cup, tbsp or g. Needs a quantity.
+     */
+    unit: null | string;
+    /**
+     * The food as plain text, such as flour.
+     */
+    food: null | string;
+    /**
+     * A preparation note, such as sifted.
+     */
+    note: null | string;
+    quantityTo: null | Fraction;
+};
+
+/**
+ * What a recipe becomes: its title, groups, lines and steps in full, in the order given. Whatever is left out is removed.
+ */
+export type UpdatedRecipe = {
+    /**
+     * The version of the recipe this edit started from. A recipe changed since then is refused. Required.
+     */
+    version: null | number | string;
+    /**
+     * The recipe's name, up to 200 characters.
+     */
+    title: null | string;
+    /**
+     * The ingredient groups in order. Omitted means none.
+     */
+    ingredientGroups: null | Array<UpdatedIngredientGroup>;
+    /**
+     * The step groups in order. Omitted means none.
+     */
+    stepGroups: null | Array<UpdatedStepGroup>;
+};
+
+export type UpdatedStep = {
+    /**
+     * The id of a step of this recipe, in any of its groups, to keep it. Omitted for a new step.
+     */
+    id: null | string;
+    /**
+     * What to do, up to 5000 characters.
+     */
+    text: null | string;
+};
+
+export type UpdatedStepGroup = {
+    /**
+     * The id of a step group of this recipe, to keep it. Omitted for a new group.
+     */
+    id: null | string;
+    /**
+     * A section name such as Sauce, up to 100 characters. Omitted for an unnamed group.
+     */
+    name: null | string;
+    /**
+     * The steps in order. Omitted means none.
+     */
+    steps: null | Array<UpdatedStep>;
 };
 
 export type BeginRegistrationData = {
@@ -1289,3 +1385,52 @@ export type GetRecipeResponses = {
 };
 
 export type GetRecipeResponse = GetRecipeResponses[keyof GetRecipeResponses];
+
+export type UpdateRecipeData = {
+    /**
+     * The version the edit started from, the title, ingredient groups and step groups.
+     */
+    body: UpdatedRecipe;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}';
+};
+
+export type UpdateRecipeErrors = {
+    /**
+     * A part is missing or not valid, or an id is not one of this recipe's or is used twice; the problem's field names it.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The recipe changed since the version the edit started from. Read it again and redo the edit.
+     */
+    409: ProblemDetails;
+};
+
+export type UpdateRecipeError = UpdateRecipeErrors[keyof UpdateRecipeErrors];
+
+export type UpdateRecipeResponses = {
+    /**
+     * The updated recipe, with the next version.
+     */
+    200: RecipeDetail;
+};
+
+export type UpdateRecipeResponse = UpdateRecipeResponses[keyof UpdateRecipeResponses];
