@@ -17,14 +17,14 @@ public class DisplayBoundsPropertyTests
     }
 
     [Test]
-    public void Metric_volumes_and_masses_are_within_half_a_step_of_the_band_the_exact_amount_is_in()
+    public void Metric_volumes_from_a_tablespoon_and_masses_are_within_half_a_step_of_the_band_the_exact_amount_is_in()
     {
         KitchenGenerators
             .Scenarios(u => u?.Dimension is Dimension.Volume or Dimension.Mass, UnitSystem.Metric)
             .Holds(s =>
             {
                 var volume = s.Scaled.Dimension == Dimension.Volume;
-                return CheckEnds(s, (x, d, shown) => Metric(x, d, shown, volume));
+                return CheckEnds(s, (x, d, shown) => Metric(x, d, shown, volume, s.Tolerance));
             });
     }
 
@@ -123,8 +123,21 @@ public class DisplayBoundsPropertyTests
             : "from 1 tbsp up the result is a measure within tolerance or the nearest measure, within 1 1/2 tsp and 1/11 of the amount";
     }
 
-    private static string? Metric(Rational x, Rational d, DisplayAmount shown, bool volume)
+    private static string? Metric(
+        Rational x,
+        Rational d,
+        DisplayAmount shown,
+        bool volume,
+        Rational tolerance
+    )
     {
+        if (volume && x.Sign > 0 && x < Unit.Tablespoon.ToBase)
+        {
+            var teaspoon = Unit.Teaspoon.ToBase;
+            return shown.Terms.All(t => t.Unit == Unit.Teaspoon)
+                ? UsVolume(x / teaspoon, d / teaspoon, shown, tolerance)
+                : "a volume under a tablespoon shows in teaspoons";
+        }
         var small = volume ? Unit.Milliliter : Unit.Gram;
         if (x.Sign == 0)
         {

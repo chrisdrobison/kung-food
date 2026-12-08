@@ -20,7 +20,7 @@ function ends(quantity: Quantity, display: (amount: Ratio) => DisplayAmount): Di
 
 /**
  * Shows a quantity in a unit system view: converts within its dimension, then rounds for display.
- * The tolerance applies to US volumes only. Volume is never converted to weight here.
+ * The tolerance applies to US volumes and to metric volumes under a tablespoon. Volume is never converted to weight here.
  */
 export function displayQuantity(
   quantity: Quantity,
@@ -40,7 +40,7 @@ export function displayQuantity(
   if (dimension === 'volume') {
     return view === 'us'
       ? ends(convertTo(quantity, Teaspoon), (amount) => usVolumeEnd(amount, tolerance))
-      : ends(convertTo(quantity, Milliliter), metricVolumeAmount)
+      : ends(convertTo(quantity, Milliliter), (amount) => metricVolumeAmount(amount, tolerance))
   }
   return view === 'us'
     ? ends(convertTo(quantity, Ounce), usWeightAmount)

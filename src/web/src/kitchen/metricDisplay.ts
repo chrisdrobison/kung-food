@@ -1,6 +1,7 @@
 import { type DisplayAmount, measure, pinch } from './displayTypes'
 import { type Ratio, ZERO, compare, divide, equals, nearestMultiple, ratio, sign } from './rational'
-import { Gram, Kilogram, Liter, Milliliter, type Unit } from './units'
+import { Gram, Kilogram, Liter, Milliliter, Tablespoon, Teaspoon, type Unit } from './units'
+import { teaspoonsOnlyAmount } from './usVolumeDisplay'
 
 interface Band {
   readonly upTo: Ratio
@@ -27,8 +28,11 @@ function roundMetric(amount: Ratio, table: Band[], small: Unit, large: Unit): Di
   return measure(equals(rounded, amount), { amount: divide(rounded, unit.toBase), unit })
 }
 
-/** The amount is in mL. */
-export const metricVolumeAmount = (milliliters: Ratio) => roundMetric(milliliters, volumeBands, Milliliter, Liter)
+/** The amount is in mL. Under a US tablespoon it is shown in teaspoons. */
+export const metricVolumeAmount = (milliliters: Ratio, tolerance: Ratio) =>
+  sign(milliliters) > 0 && compare(milliliters, Tablespoon.toBase) < 0
+    ? teaspoonsOnlyAmount(divide(milliliters, Teaspoon.toBase), tolerance)
+    : roundMetric(milliliters, volumeBands, Milliliter, Liter)
 
 /** The amount is in g. */
 export const metricMassAmount = (grams: Ratio) => roundMetric(grams, massBands, Gram, Kilogram)

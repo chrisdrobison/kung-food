@@ -62,13 +62,25 @@ public static class UsVolumeDisplay
         return new DisplayedQuantity(quantity.Kind, low, high);
     }
 
-    private static DisplayAmount DisplayAmount(Rational teaspoons, Rational tolerance)
+    internal static DisplayAmount Teaspoons(Rational teaspoons, Rational tolerance) =>
+        DisplayAmount(teaspoons, tolerance, teaspoonsOnly: true);
+
+    private static DisplayAmount DisplayAmount(
+        Rational teaspoons,
+        Rational tolerance,
+        bool teaspoonsOnly = false
+    )
     {
         if (teaspoons.Sign == 0)
         {
             return Measure([new DisplayTerm(Rational.Zero, Unit.Teaspoon)], isExact: true);
         }
-        if (Nearest(Singles(teaspoons), teaspoons, tolerance) is { } single)
+        var singles = Singles(teaspoons);
+        if (teaspoonsOnly)
+        {
+            singles.RemoveAll(c => c[0].Unit != Unit.Teaspoon);
+        }
+        if (Nearest(singles, teaspoons, tolerance) is { } single)
         {
             return Measure(single, teaspoons);
         }
@@ -76,7 +88,7 @@ public static class UsVolumeDisplay
         {
             return new DisplayAmount(DisplayForm.Pinch, [], IsExact: false);
         }
-        if (Nearest(Compounds(teaspoons), teaspoons, tolerance) is { } compound)
+        if (!teaspoonsOnly && Nearest(Compounds(teaspoons), teaspoons, tolerance) is { } compound)
         {
             return Measure(compound, teaspoons);
         }
