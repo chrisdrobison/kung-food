@@ -116,11 +116,17 @@ public class DisplayOrderPropertyTests
     }
 
     [Test]
-    public void Showing_a_shown_metric_volume_again_gives_the_same_display()
+    public void Showing_a_shown_metric_volume_again_gives_the_same_display_unless_it_is_a_teaspoon_fallback()
     {
         KitchenGenerators
             .Scenarios(u => u?.Dimension == Dimension.Volume, UnitSystem.Metric)
-            .Holds(s => Reshown(s, _ => true));
+            .Holds(s =>
+                Reshown(s, shown =>
+                    shown.Terms is not [{ Unit: var unit }]
+                    || unit != Unit.Teaspoon
+                    || IsOwnedUsVolumeMeasure(shown.Terms)
+                )
+            );
     }
 
     [Test]

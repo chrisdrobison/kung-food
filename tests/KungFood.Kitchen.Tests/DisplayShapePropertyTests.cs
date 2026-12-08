@@ -115,7 +115,7 @@ public class DisplayShapePropertyTests
         (s.Scaled.Dimension, s.View) switch
         {
             (Dimension.Volume, UnitSystem.Us) => [Unit.Cup, Unit.Tablespoon, Unit.Teaspoon],
-            (Dimension.Volume, _) => [Unit.Liter, Unit.Milliliter],
+            (Dimension.Volume, _) => [Unit.Liter, Unit.Milliliter, Unit.Teaspoon],
             (Dimension.Mass, UnitSystem.Us) => [Unit.Pound, Unit.Ounce],
             (Dimension.Mass, _) => [Unit.Kilogram, Unit.Gram],
             _ => [null],

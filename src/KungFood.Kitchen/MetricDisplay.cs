@@ -1,6 +1,9 @@
 namespace KungFood.Kitchen;
 
-/// <summary>Display rounding for metric volumes and masses. The amount is in mL or g.</summary>
+/// <summary>
+/// Display rounding for metric volumes and masses. The amount is in mL or g.
+/// A volume under one US tablespoon is shown in teaspoons.
+/// </summary>
 internal static class MetricDisplay
 {
     private sealed record Band(Rational UpTo, Rational Step);
@@ -13,8 +16,10 @@ internal static class MetricDisplay
 
     private static readonly Rational LastStep = 25;
 
-    public static DisplayAmount Volume(Rational milliliters) =>
-        Round(milliliters, VolumeBands, Unit.Milliliter, Unit.Liter);
+    public static DisplayAmount Volume(Rational milliliters, Rational tolerance) =>
+        milliliters.Sign > 0 && milliliters < Unit.Tablespoon.ToBase
+            ? UsVolumeDisplay.Teaspoons(milliliters / Unit.Teaspoon.ToBase, tolerance)
+            : Round(milliliters, VolumeBands, Unit.Milliliter, Unit.Liter);
 
     public static DisplayAmount Mass(Rational grams) =>
         Round(grams, MassBands, Unit.Gram, Unit.Kilogram);

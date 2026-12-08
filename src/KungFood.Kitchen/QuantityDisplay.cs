@@ -2,7 +2,7 @@ namespace KungFood.Kitchen;
 
 /// <summary>
 /// Shows a quantity in a unit system view: converts within its dimension, then rounds for display.
-/// The tolerance applies to US volumes only. Volume is never converted to weight here.
+/// The tolerance applies to US volumes and to metric volumes under a tablespoon. Volume is never converted to weight here.
 /// </summary>
 public static class QuantityDisplay
 {
@@ -24,9 +24,8 @@ public static class QuantityDisplay
                 quantity.ConvertTo(Unit.Teaspoon),
                 tolerance
             ),
-            (Dimension.Volume, UnitSystem.Metric) => Ends(
-                quantity.ConvertTo(Unit.Milliliter),
-                MetricDisplay.Volume
+            (Dimension.Volume, UnitSystem.Metric) => Ends(quantity.ConvertTo(Unit.Milliliter), ml =>
+                MetricDisplay.Volume(ml, tolerance)
             ),
             (Dimension.Mass, UnitSystem.Us) => Ends(
                 quantity.ConvertTo(Unit.Ounce),

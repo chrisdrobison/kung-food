@@ -113,18 +113,19 @@ function asAmount(terms: Candidate[], teaspoons: Ratio): DisplayAmount {
   return measure(equals(teaspoonsOf(terms), teaspoons), ...displayTerms)
 }
 
-function usVolumeAmount(teaspoons: Ratio, tolerance: Ratio): DisplayAmount {
+function usVolumeAmount(teaspoons: Ratio, tolerance: Ratio, teaspoonsOnly = false): DisplayAmount {
   if (sign(teaspoons) === 0) {
     return measure(true, { amount: ZERO, unit: Teaspoon })
   }
-  const single = nearest(singles(teaspoons), teaspoons, tolerance)
+  const owned = singles(teaspoons).filter((c) => !teaspoonsOnly || c[0]!.unit === Teaspoon)
+  const single = nearest(owned, teaspoons, tolerance)
   if (single) {
     return asAmount(single, teaspoons)
   }
   if (compare(teaspoons, eighth) < 0) {
     return pinch()
   }
-  const compound = nearest(compounds(teaspoons), teaspoons, tolerance)
+  const compound = teaspoonsOnly ? undefined : nearest(compounds(teaspoons), teaspoons, tolerance)
   if (compound) {
     return asAmount(compound, teaspoons)
   }
@@ -137,3 +138,6 @@ function usVolumeAmount(teaspoons: Ratio, tolerance: Ratio): DisplayAmount {
 
 /** The ends are in teaspoons. */
 export const usVolumeEnd = usVolumeAmount
+
+/** The amount is in teaspoons and under a tablespoon; the result is in teaspoons only. */
+export const teaspoonsOnlyAmount = (teaspoons: Ratio, tolerance: Ratio) => usVolumeAmount(teaspoons, tolerance, true)
