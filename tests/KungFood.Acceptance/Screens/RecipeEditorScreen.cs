@@ -32,6 +32,9 @@ public sealed class RecipeEditorScreen(Device device)
         await box.PressSequentiallyAsync(text);
     }
 
+    public Task ReplaceIngredientAsync(int group, int line, string text) =>
+        Textbox(IngredientGroup(group), $"Ingredient {line}").FillAsync(text);
+
     public async Task ShouldShowPartsAsync(string quantity, string unit, string food, string note)
     {
         var group = IngredientGroup(1);

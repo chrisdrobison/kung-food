@@ -8,6 +8,8 @@ Reading recipes (`Features/ReadingRecipes.feature`): a member opens a recipe fro
 
 Writing recipes (`Features/WritingRecipes.feature`): a member writes a recipe with two ingredient groups, sees a typed line read into quantity, unit, food and note chips, saves, reopens it in the editor, changes the title and sees it in the recipe view; a recipe with no title is not saved. Everything is driven through the UI (`Screens/RecipeEditorScreen.cs`), by role and label.
 
+Recipe history (`Features/RecipeHistory.feature`): a member saves a recipe, changes an amount, opens its history, reads the change as a sentence, restores the first version (the restore is a third version) and sees the original amount on the recipe page (`Screens/RecipeHistoryScreen.cs`).
+
 The first journey (`Features/SigningIn.feature`): a new person creates an account with a passkey and lands on the signed-in home screen, then signs out and signs back in. The home screen is the recipes page today. The app shows no household name, so the journey proves the session by the display name in the account menu and the app shell around it.
 
 ## References

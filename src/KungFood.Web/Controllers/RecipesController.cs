@@ -5,6 +5,7 @@ using KungFood.Domain.Recipes;
 using KungFood.Web.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Wolverine;
 
 namespace KungFood.Web.Controllers;
@@ -123,6 +124,95 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
         return updated.IsSuccess ? Ok(updated.Value.ToDetail()) : Refused(updated);
     }
 
+    /// <summary>Lists the saves of a recipe, newest first.</summary>
+    /// <remarks>Every save is a version. A recipe saved before history was kept has an empty list.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <response code="200">The saves with who made each and when, newest first.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such recipe in it.</response>
+    [HttpGet("{recipeId:guid}/versions", Name = "ListRecipeVersions")]
+    [ProducesResponseType<IReadOnlyList<RecipeVersionSummary>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<IReadOnlyList<RecipeVersionSummary>>> ListVersions(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken
+    )
+    {
+        var listed = await bus.InvokeAsync<Result<IReadOnlyList<RecipeVersionListing>>>(
+            new ListRecipeVersions(HttpContext.Caller(), recipeId),
+            cancellationToken
+        );
+        return listed.IsSuccess
+            ? Ok((IReadOnlyList<RecipeVersionSummary>)[.. listed.Value.Select(v => v.ToSummary())])
+            : Refused(listed);
+    }
+
+    /// <summary>Tells what changed in a recipe from one saved version to another, in recipe terms.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <param name="version">The version to compare to.</param>
+    /// <param name="since">The version to compare from.</param>
+    /// <response code="200">The changes from <c>since</c> to <c>version</c>; empty when they match.</response>
+    /// <response code="400">The <c>since</c> version is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, no such recipe in it, or the recipe has no saved version with one of those numbers.</response>
+    [HttpGet("{recipeId:guid}/versions/{version:int}/changes", Name = "ListRecipeVersionChanges")]
+    [ProducesResponseType<IReadOnlyList<RecipeChangeDetail>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<IReadOnlyList<RecipeChangeDetail>>> ListVersionChanges(
+        Guid householdId,
+        Guid recipeId,
+        int version,
+        [FromQuery] [BindRequired] int since,
+        CancellationToken cancellationToken
+    )
+    {
+        var compared = await bus.InvokeAsync<Result<IReadOnlyList<RecipeChange>>>(
+            new CompareRecipeVersions(HttpContext.Caller(), recipeId, since, version),
+            cancellationToken
+        );
+        return compared.IsSuccess
+            ? Ok((IReadOnlyList<RecipeChangeDetail>)[.. compared.Value.Select(c => c.ToDetail())])
+            : Refused(compared);
+    }
+
+    /// <summary>Makes a recipe match one of its saved versions and saves that as a new version.</summary>
+    /// <remarks>The restored parts keep the ids they had in that version.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <param name="version">The saved version to restore.</param>
+    /// <param name="request">The version the caller last saw.</param>
+    /// <response code="200">The restored recipe, with the next version.</response>
+    /// <response code="400">The version the caller last saw is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, no such recipe in it, or the recipe has no saved version with that number.</response>
+    /// <response code="409">The recipe changed since the version the caller last saw. Read it again and decide again.</response>
+    [HttpPost("{recipeId:guid}/versions/{version:int}/restore", Name = "RestoreRecipeVersion")]
+    [ProducesResponseType<RecipeDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<RecipeDetail>> RestoreVersion(
+        Guid householdId,
+        Guid recipeId,
+        int version,
+        RestoreRecipe request,
+        CancellationToken cancellationToken
+    )
+    {
+        var restored = await bus.InvokeAsync<Result<Recipe>>(
+            new RestoreRecipeVersion(HttpContext.Caller(), recipeId, version, request.Version),
+            cancellationToken
+        );
+        return restored.IsSuccess ? Ok(restored.Value.ToDetail()) : Refused(restored);
+    }
+
     private ActionResult Refused(ResultBase result)
     {
         switch (result.Errors[0])
@@ -138,6 +228,13 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
                     Problems.NoSuchRecipe.Status,
                     Problems.NoSuchRecipe.Refusing(
                         "There is no recipe with that id in this household."
+                    )
+                );
+            case NoSuchRecipeVersion:
+                return StatusCode(
+                    Problems.NoSuchRecipeVersion.Status,
+                    Problems.NoSuchRecipeVersion.Refusing(
+                        "The recipe has no saved version with that number."
                     )
                 );
             case RecipeChanged:

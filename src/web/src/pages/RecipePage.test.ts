@@ -77,6 +77,12 @@ describe('opening a recipe', () => {
     expect(edit.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
   })
 
+  it('offers a History link that opens the versions of the recipe', async () => {
+    const app = await openRecipe(1360, 1120)
+    const history = [...app.root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.trim() === 'History')!
+    expect(history.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
+  })
+
   it('shows 1/3, a range, a count and a line with no quantity', async () => {
     const app = await openRecipe(1360, 1120)
     expect(lines(app).map(([amount]) => amount)).toEqual(['⅓ cup', '4', '½ to 1 tsp', '', '', '1 tbsp'])

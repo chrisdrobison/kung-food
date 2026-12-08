@@ -76,7 +76,7 @@ internal static class RecipeMapping
             ]
         );
 
-    private static IngredientLineDetail ToDetail(Domain.Recipes.IngredientLine line) =>
+    internal static IngredientLineDetail ToDetail(this Domain.Recipes.IngredientLine line) =>
         new(
             line.Id,
             line.Text,

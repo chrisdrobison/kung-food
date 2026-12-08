@@ -416,6 +416,9 @@ public class RecipesOverTheApi
         using var browser = NewBrowser();
 
         var list = await browser.Get($"/api/households/{Guid.NewGuid()}/recipes");
+        var versions = await browser.Get(
+            $"/api/households/{Guid.NewGuid()}/recipes/{Guid.NewGuid()}/versions"
+        );
         var create = await browser.Post(
             $"/api/households/{Guid.NewGuid()}/recipes",
             new { title = "Chili" }
@@ -423,6 +426,172 @@ public class RecipesOverTheApi
 
         await Assert.That(list.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(create.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(versions.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task Every_save_is_a_version_that_lists_explains_and_restores()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var created = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new
+            {
+                title = "Pancakes",
+                ingredientGroups = new object[]
+                {
+                    new
+                    {
+                        name = "Batter",
+                        lines = new object[]
+                        {
+                            new
+                            {
+                                text = "2 cups flour",
+                                quantity = new { numerator = 2, denominator = 1 },
+                                unit = "cup",
+                                food = "flour",
+                            },
+                        },
+                    },
+                },
+            }
+        );
+        var made = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var recipeId = made.GetProperty("id").GetGuid();
+        var group = made.GetProperty("ingredientGroups")[0];
+        var url = $"/api/households/{household}/recipes/{recipeId}";
+        object Batter(string text, int numerator, int denominator) =>
+            new
+            {
+                id = group.GetProperty("id").GetGuid(),
+                name = "Batter",
+                lines = new object[]
+                {
+                    new
+                    {
+                        id = group.GetProperty("lines")[0].GetProperty("id").GetGuid(),
+                        text,
+                        quantity = new { numerator, denominator },
+                        unit = "cup",
+                        food = "flour",
+                    },
+                },
+            };
+        await browser.Put(
+            url,
+            new
+            {
+                version = 1,
+                title = "Pancakes",
+                ingredientGroups = new[] { Batter("2 1/2 cups flour", 5, 2) },
+            }
+        );
+        await browser.Put(
+            url,
+            new
+            {
+                version = 2,
+                title = "Fluffy pancakes",
+                ingredientGroups = new[] { Batter("2 1/2 cups flour", 5, 2) },
+            }
+        );
+
+        var listed = await (
+            await browser.Get($"{url}/versions")
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        var amount = await browser.Get($"{url}/versions/2/changes?since=1");
+        var changes = (await amount.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()
+            .ToList();
+        var restored = await browser.Post($"{url}/versions/1/restore", new { version = 3 });
+        var afterRestore = await restored.Content.ReadFromJsonAsync<JsonElement>();
+        var relisted = await (
+            await browser.Get($"{url}/versions")
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        var back = await (
+            await browser.Get($"{url}/versions/4/changes?since=1")
+        ).Content.ReadFromJsonAsync<JsonElement>();
+
+        await Assert
+            .That(listed.EnumerateArray().Select(v => v.GetProperty("version").GetInt32()))
+            .IsEquivalentTo([3, 2, 1]);
+        await Assert
+            .That(listed.EnumerateArray().Select(v => v.GetProperty("savedByName").GetString()!))
+            .IsEquivalentTo(["Sam", "Sam", "Sam"]);
+        await Assert
+            .That(listed[0].GetProperty("savedAt").GetDateTimeOffset())
+            .IsGreaterThanOrEqualTo(listed[2].GetProperty("savedAt").GetDateTimeOffset());
+        var amountChange = changes.Single(c =>
+            c.GetProperty("kind").GetString() == "IngredientAmountChanged"
+        );
+        await Assert
+            .That(changes.Select(c => c.GetProperty("kind").GetString()!))
+            .IsEquivalentTo(["IngredientAmountChanged", "IngredientTextChanged"]);
+        await Assert
+            .That(Fraction(amountChange.GetProperty("previousLine"), "quantity"))
+            .IsEqualTo("2/1");
+        await Assert.That(Fraction(amountChange.GetProperty("line"), "quantity")).IsEqualTo("5/2");
+        await Assert.That(restored.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(afterRestore.GetProperty("version").GetInt32()).IsEqualTo(4);
+        await Assert.That(afterRestore.GetProperty("title").GetString()).IsEqualTo("Pancakes");
+        await Assert
+            .That(afterRestore.GetProperty("ingredientGroups")[0].GetProperty("id").GetGuid())
+            .IsEqualTo(group.GetProperty("id").GetGuid());
+        await Assert
+            .That(
+                Fraction(
+                    afterRestore.GetProperty("ingredientGroups")[0].GetProperty("lines")[0],
+                    "quantity"
+                )
+            )
+            .IsEqualTo("2/1");
+        await Assert.That(relisted.GetArrayLength()).IsEqualTo(4);
+        await Assert.That(back.GetArrayLength()).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task The_history_endpoints_refuse_a_missing_version_a_stale_restore_and_another_household()
+    {
+        using var samsBrowser = NewBrowser();
+        using var alexsBrowser = NewBrowser();
+        await Register(samsBrowser, "Sam");
+        await Register(alexsBrowser, "Alex");
+        var household = await HouseholdOf(samsBrowser);
+        var alexsHousehold = await HouseholdOf(alexsBrowser);
+        var made = await CreateTwoGroupRecipe(samsBrowser, household);
+        var recipeId = made.GetProperty("id").GetGuid();
+        var url = $"/api/households/{household}/recipes/{recipeId}";
+        await samsBrowser.Put(url, new { version = 1, title = "Second" });
+
+        var unknownChange = await samsBrowser.Get($"{url}/versions/2/changes?since=99");
+        var noSince = await samsBrowser.Get($"{url}/versions/2/changes");
+        var unknownRestore = await samsBrowser.Post(
+            $"{url}/versions/99/restore",
+            new { version = 2 }
+        );
+        var stale = await samsBrowser.Post($"{url}/versions/1/restore", new { version = 1 });
+        var unversioned = await samsBrowser.Post($"{url}/versions/1/restore", new { });
+        var missingRecipe = await samsBrowser.Get(
+            $"/api/households/{household}/recipes/{Guid.NewGuid()}/versions"
+        );
+        var asAlex = await alexsBrowser.Get(
+            $"/api/households/{alexsHousehold}/recipes/{recipeId}/versions"
+        );
+        var intoSams = await alexsBrowser.Post($"{url}/versions/1/restore", new { version = 2 });
+
+        await AssertProblem(unknownChange, HttpStatusCode.NotFound, "no-such-recipe-version");
+        await Assert.That(noSince.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await AssertProblem(unknownRestore, HttpStatusCode.NotFound, "no-such-recipe-version");
+        await AssertProblem(stale, HttpStatusCode.Conflict, "recipe-changed");
+        await AssertProblem(unversioned, HttpStatusCode.BadRequest, "recipe-invalid", "version");
+        await AssertProblem(missingRecipe, HttpStatusCode.NotFound, "no-such-recipe");
+        await AssertProblem(asAlex, HttpStatusCode.NotFound, "no-such-recipe");
+        await AssertProblem(intoSams, HttpStatusCode.NotFound, "no-such-household");
+        var read = await (await samsBrowser.Get(url)).Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(read.GetProperty("version").GetInt32()).IsEqualTo(2);
     }
 
     private static async Task<JsonElement> CreateTwoGroupRecipe(Browser browser, Guid household)

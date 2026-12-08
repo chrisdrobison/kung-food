@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, BeginGoogleLinkData, BeginGoogleLinkErrors, BeginGoogleSignInData, BeginGoogleSignInErrors, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateRecipeData, CreateRecipeErrors, CreateRecipeResponses, FinishGoogleLinkData, FinishGoogleLinkErrors, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetExternalProvidersData, GetExternalProvidersResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetRecipeData, GetRecipeErrors, GetRecipeResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListRecipesData, ListRecipesErrors, ListRecipesResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses, UpdateRecipeData, UpdateRecipeErrors, UpdateRecipeResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, BeginGoogleLinkData, BeginGoogleLinkErrors, BeginGoogleSignInData, BeginGoogleSignInErrors, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateRecipeData, CreateRecipeErrors, CreateRecipeResponses, FinishGoogleLinkData, FinishGoogleLinkErrors, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetExternalProvidersData, GetExternalProvidersResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetRecipeData, GetRecipeErrors, GetRecipeResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListRecipesData, ListRecipesErrors, ListRecipesResponses, ListRecipeVersionChangesData, ListRecipeVersionChangesErrors, ListRecipeVersionChangesResponses, ListRecipeVersionsData, ListRecipeVersionsErrors, ListRecipeVersionsResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RestoreRecipeVersionData, RestoreRecipeVersionErrors, RestoreRecipeVersionResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SignOutData, SignOutErrors, SignOutResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses, UpdateRecipeData, UpdateRecipeErrors, UpdateRecipeResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -205,6 +205,32 @@ export const getRecipe = <ThrowOnError extends boolean = true>(options: Options<
  */
 export const updateRecipe = <ThrowOnError extends boolean = true>(options: Options<UpdateRecipeData, ThrowOnError>): RequestResult<UpdateRecipeResponses, UpdateRecipeErrors, ThrowOnError> => (options.client ?? client).put<UpdateRecipeResponses, UpdateRecipeErrors, ThrowOnError>({
     url: '/api/households/{householdId}/recipes/{recipeId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Lists the saves of a recipe, newest first.
+ *
+ * Every save is a version. A recipe saved before history was kept has an empty list.
+ */
+export const listRecipeVersions = <ThrowOnError extends boolean = true>(options: Options<ListRecipeVersionsData, ThrowOnError>): RequestResult<ListRecipeVersionsResponses, ListRecipeVersionsErrors, ThrowOnError> => (options.client ?? client).get<ListRecipeVersionsResponses, ListRecipeVersionsErrors, ThrowOnError>({ url: '/api/households/{householdId}/recipes/{recipeId}/versions', ...options });
+
+/**
+ * Tells what changed in a recipe from one saved version to another, in recipe terms.
+ */
+export const listRecipeVersionChanges = <ThrowOnError extends boolean = true>(options: Options<ListRecipeVersionChangesData, ThrowOnError>): RequestResult<ListRecipeVersionChangesResponses, ListRecipeVersionChangesErrors, ThrowOnError> => (options.client ?? client).get<ListRecipeVersionChangesResponses, ListRecipeVersionChangesErrors, ThrowOnError>({ url: '/api/households/{householdId}/recipes/{recipeId}/versions/{version}/changes', ...options });
+
+/**
+ * Makes a recipe match one of its saved versions and saves that as a new version.
+ *
+ * The restored parts keep the ids they had in that version.
+ */
+export const restoreRecipeVersion = <ThrowOnError extends boolean = true>(options: Options<RestoreRecipeVersionData, ThrowOnError>): RequestResult<RestoreRecipeVersionResponses, RestoreRecipeVersionErrors, ThrowOnError> => (options.client ?? client).post<RestoreRecipeVersionResponses, RestoreRecipeVersionErrors, ThrowOnError>({
+    url: '/api/households/{householdId}/recipes/{recipeId}/versions/{version}/restore',
     ...options,
     headers: {
         'Content-Type': 'application/json',

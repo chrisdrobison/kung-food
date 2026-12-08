@@ -2,7 +2,10 @@ import {
   ApiProblem,
   createRecipe,
   getRecipe,
+  listRecipeVersionChanges,
+  listRecipeVersions,
   listRecipes,
+  restoreRecipeVersion,
   updateRecipe,
   type NewRecipe,
   type RecipeDetail,
@@ -86,4 +89,23 @@ export async function loadRecipe(recipeId: string) {
     `recipe:${householdId}:${recipeId}`,
     async () => (await getRecipe({ path: { householdId, recipeId } })).data,
   )
+}
+
+// History is read from the server every time: it is not kept for offline use.
+export async function loadVersions(recipeId: string) {
+  const householdId = await useHouseholdStore().resolve()
+  return (await listRecipeVersions({ path: { householdId, recipeId } })).data
+}
+
+export async function loadVersionChanges(recipeId: string, version: number, since: number) {
+  const householdId = await useHouseholdStore().resolve()
+  return (await listRecipeVersionChanges({ path: { householdId, recipeId, version }, query: { since } })).data
+}
+
+export async function restoreVersion(recipeId: string, version: number, currentVersion: number) {
+  const householdId = await useHouseholdStore().resolve()
+  const since = offlineEpoch()
+  const { data } = await restoreRecipeVersion({ path: { householdId, recipeId, version }, body: { version: currentVersion } })
+  await keepSaved(householdId, data, since)
+  return data
 }

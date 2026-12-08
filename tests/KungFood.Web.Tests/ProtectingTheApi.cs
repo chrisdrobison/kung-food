@@ -49,6 +49,28 @@ public class ProtectingTheApi
     }
 
     [Test]
+    [Arguments("GET", "versions")]
+    [Arguments("GET", "versions/2/changes?since=1")]
+    [Arguments("POST", "versions/1/restore")]
+    public async Task The_recipe_history_endpoints_refuse_a_signed_out_request(
+        string method,
+        string path
+    )
+    {
+        using var site = new BuiltSite();
+        using var client = site.CreateClient();
+        var request = new HttpRequestMessage(
+            new HttpMethod(method),
+            $"/api/households/{Guid.NewGuid()}/recipes/{Guid.NewGuid()}/{path}"
+        );
+        request.Headers.Add("X-KF-Request", "1");
+
+        var response = await client.SendAsync(request);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
     public async Task The_provider_list_and_the_apps_pages_stay_open_to_signed_out_visitors()
     {
         using var site = new BuiltSite();

@@ -1577,6 +1577,290 @@
           }
         }
       }
+    },
+    "/api/households/{householdId}/recipes/{recipeId}/versions": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Lists the saves of a recipe, newest first.",
+        "description": "Every save is a version. A recipe saved before history was kept has an empty list.",
+        "operationId": "ListRecipeVersions",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The saves with who made each and when, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeVersionSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/recipes/{recipeId}/versions/{version}/changes": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Tells what changed in a recipe from one saved version to another, in recipe terms.",
+        "operationId": "ListRecipeVersionChanges",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "description": "The version to compare to.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "description": "The version to compare from.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The changes from \u0060since\u0060 to \u0060version\u0060; empty when they match.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeChangeDetail"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The \u0060since\u0060 version is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such recipe in it, or the recipe has no saved version with one of those numbers.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/recipes/{recipeId}/versions/{version}/restore": {
+      "post": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Makes a recipe match one of its saved versions and saves that as a new version.",
+        "description": "The restored parts keep the ids they had in that version.",
+        "operationId": "RestoreRecipeVersion",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "description": "The saved version to restore.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The version the caller last saw.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRecipe"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRecipe"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRecipe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The restored recipe, with the next version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The version the caller last saw is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such recipe in it, or the recipe has no saved version with that number.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The recipe changed since the version the caller last saw. Read it again and decide again.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2220,6 +2504,145 @@
           }
         }
       },
+      "RecipeChangeDetail": {
+        "required": [
+          "kind",
+          "title",
+          "previousTitle",
+          "groupId",
+          "groupName",
+          "previousGroupName",
+          "line",
+          "previousLine",
+          "step",
+          "previousStep",
+          "part"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "What changed.",
+            "$ref": "#/components/schemas/RecipeChangeKind"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The title now, for a title change."
+          },
+          "previousTitle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The title before, for a title change."
+          },
+          "groupId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The group the change is about, or for a line or step the group it is in now.",
+            "format": "uuid"
+          },
+          "groupName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "That group\u0027s name; null for an unnamed group."
+          },
+          "previousGroupName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The group\u0027s name before a rename, or the name of the group a line or step moved out of."
+          },
+          "line": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The ingredient line, as it is now (or as it was, for a removed line).",
+                "$ref": "#/components/schemas/IngredientLineDetail"
+              }
+            ]
+          },
+          "previousLine": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The ingredient line before a change to it.",
+                "$ref": "#/components/schemas/IngredientLineDetail"
+              }
+            ]
+          },
+          "step": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The step, as it is now (or as it was, for a removed step).",
+                "$ref": "#/components/schemas/StepDetail"
+              }
+            ]
+          },
+          "previousStep": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The step before a text change.",
+                "$ref": "#/components/schemas/StepDetail"
+              }
+            ]
+          },
+          "part": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The list that was reordered.",
+                "$ref": "#/components/schemas/RecipePartKind"
+              }
+            ]
+          }
+        },
+        "description": "One difference between two versions of a recipe. Kind says which of the other members are set;\nthe rest are null. Quantities are exact fractions, never rounded."
+      },
+      "RecipeChangeKind": {
+        "enum": [
+          "TitleChanged",
+          "IngredientGroupAdded",
+          "IngredientGroupRemoved",
+          "IngredientGroupRenamed",
+          "IngredientLineAdded",
+          "IngredientLineRemoved",
+          "IngredientLineMoved",
+          "IngredientAmountChanged",
+          "IngredientFoodChanged",
+          "IngredientNoteChanged",
+          "IngredientTextChanged",
+          "StepGroupAdded",
+          "StepGroupRemoved",
+          "StepGroupRenamed",
+          "StepAdded",
+          "StepRemoved",
+          "StepMoved",
+          "StepTextChanged",
+          "PartsReordered"
+        ],
+        "type": "string",
+        "description": "What a change to a recipe did, in recipe terms. It says which members of the change are set."
+      },
       "RecipeDetail": {
         "required": [
           "id",
@@ -2301,6 +2724,72 @@
           }
         },
         "description": "One recipe in a list."
+      },
+      "RecipePartKind": {
+        "enum": [
+          "IngredientGroups",
+          "IngredientLines",
+          "StepGroups",
+          "Steps",
+          null
+        ]
+      },
+      "RecipeVersionSummary": {
+        "required": [
+          "version",
+          "savedBy",
+          "savedByName",
+          "savedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The recipe\u0027s version after this save. Starts at 1.",
+            "format": "int32"
+          },
+          "savedBy": {
+            "type": "string",
+            "description": "The id of the account that saved it.",
+            "format": "uuid"
+          },
+          "savedByName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "That account\u0027s display name, or null when the account no longer exists."
+          },
+          "savedAt": {
+            "type": "string",
+            "description": "When it was saved.",
+            "format": "date-time"
+          }
+        },
+        "description": "One save of a recipe in its history."
+      },
+      "RestoreRecipe": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The version of the recipe the caller last saw. A recipe changed since then is refused. Required.",
+            "format": "int32"
+          }
+        },
+        "description": "Asks for a recipe to be made to match one of its saved versions."
       },
       "SignInMethods": {
         "required": [

@@ -77,6 +77,12 @@ internal static class Problems
         StatusCodes.Status404NotFound
     );
 
+    internal static readonly Problem NoSuchRecipeVersion = new(
+        "urn:kungfood:problem:no-such-recipe-version",
+        "No such recipe version",
+        StatusCodes.Status404NotFound
+    );
+
     internal static readonly Problem RecipeChanged = new(
         "urn:kungfood:problem:recipe-changed",
         "The recipe changed since it was opened",

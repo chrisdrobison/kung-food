@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest'
+import type { RecipeChangeDetail } from '@/api'
+import { frac, line } from '@/test/recipeFakes'
+import { describeChange, describeChanges } from './changeSentences'
+
+const change = (over: Partial<RecipeChangeDetail> & Pick<RecipeChangeDetail, 'kind'>): RecipeChangeDetail => ({
+  title: null,
+  previousTitle: null,
+  groupId: null,
+  groupName: null,
+  previousGroupName: null,
+  line: null,
+  previousLine: null,
+  step: null,
+  previousStep: null,
+  part: null,
+  ...over,
+})
+
+const flour = (over = {}) => line('flour', { text: '2 cups flour', quantity: frac(2), unit: 'cup', food: 'flour', ...over })
+const salt = line('salt', { text: '1 tsp salt', quantity: frac(1), unit: 'tsp', food: 'salt' })
+
+describe('describing a change in recipe terms', () => {
+  it('says an amount changed with the old and the new amount', () => {
+    const sentence = describeChange(
+      change({ kind: 'IngredientAmountChanged', previousLine: flour(), line: flour({ quantity: frac(5, 2) }) }),
+    )
+    expect(sentence).toBe('Flour: 2 cups → 2½ cups')
+  })
+
+  it('keeps an exact third and a range exact', () => {
+    expect(
+      describeChange(
+        change({
+          kind: 'IngredientAmountChanged',
+          previousLine: flour({ quantity: frac(1, 3) }),
+          line: flour({ quantity: frac(1, 2), quantityTo: frac(2, 3) }),
+        }),
+      ),
+    ).toBe('Flour: ⅓ cup → ½ to ⅔ cup')
+  })
+
+  it('reads a unit change with the same number as an amount change', () => {
+    expect(
+      describeChange(change({ kind: 'IngredientAmountChanged', previousLine: flour(), line: flour({ unit: 'tbsp' }) })),
+    ).toBe('Flour: 2 cups → 2 tbsp')
+  })
+
+  it('says so when an amount was added or taken away', () => {
+    const none = flour({ quantity: null, unit: null })
+    expect(describeChange(change({ kind: 'IngredientAmountChanged', previousLine: none, line: flour() }))).toBe(
+      'Flour: no amount → 2 cups',
+    )
+    expect(describeChange(change({ kind: 'IngredientAmountChanged', previousLine: flour(), line: none }))).toBe(
+      'Flour: 2 cups → no amount',
+    )
+  })
+
+  it('shows the exact fractions when the rounded amounts would read the same', () => {
+    const sentence = describeChange(
+      change({ kind: 'IngredientAmountChanged', previousLine: flour({ quantity: frac(200) }), line: flour({ quantity: frac(2001, 10) }) }),
+    )
+    expect(sentence).toBe('Flour: 200 cup → 200 1/10 cup')
+  })
+
+  it('shows metric amounts when the recipe is viewed in metric', () => {
+    const sentence = describeChange(
+      change({ kind: 'IngredientAmountChanged', previousLine: flour(), line: flour({ quantity: frac(3) }) }),
+      'metric',
+    )
+    expect(sentence).toMatch(/^Flour: \d+ mL → \d+ mL$/)
+  })
+
+  it('tells an added line with its group, and without one', () => {
+    expect(describeChange(change({ kind: 'IngredientLineAdded', line: salt, groupName: 'For the sauce' }))).toBe(
+      'Added 1 tsp salt to For the sauce',
+    )
+    expect(describeChange(change({ kind: 'IngredientLineAdded', line: salt }))).toBe('Added 1 tsp salt')
+  })
+
+  it('tells a removed line, using its text when it has no food', () => {
+    expect(describeChange(change({ kind: 'IngredientLineRemoved', line: salt, groupName: 'Topping' }))).toBe(
+      'Removed 1 tsp salt from Topping',
+    )
+    expect(describeChange(change({ kind: 'IngredientLineRemoved', line: line('x', { text: 'a handful of parsley' }) }))).toBe(
+      'Removed a handful of parsley',
+    )
+  })
+
+  it('tells a moved line from one group to another', () => {
+    expect(
+      describeChange(change({ kind: 'IngredientLineMoved', line: salt, previousGroupName: 'Batter', groupName: 'Topping' })),
+    ).toBe('Moved salt from Batter to Topping')
+    expect(describeChange(change({ kind: 'IngredientLineMoved', line: salt, previousGroupName: null, groupName: 'Topping' }))).toBe(
+      'Moved salt from the unnamed group to Topping',
+    )
+  })
+
+  it('tells food, note and text changes', () => {
+    expect(describeChange(change({ kind: 'IngredientFoodChanged', previousLine: flour(), line: flour({ food: 'plain flour' }) }))).toBe(
+      'Food changed from “flour” to “plain flour”',
+    )
+    expect(
+      describeChange(change({ kind: 'IngredientNoteChanged', previousLine: flour({ note: null }), line: flour({ note: 'sifted' }) })),
+    ).toBe('Flour: note nothing → “sifted”')
+    expect(
+      describeChange(change({ kind: 'IngredientTextChanged', previousLine: flour(), line: flour({ text: '2 c flour' }) })),
+    ).toBe('Flour: text “2 cups flour” → “2 c flour”')
+  })
+
+  it('tells title and group changes', () => {
+    expect(describeChange(change({ kind: 'TitleChanged', previousTitle: 'Soup', title: 'Lentil soup' }))).toBe(
+      'Title changed from “Soup” to “Lentil soup”',
+    )
+    expect(describeChange(change({ kind: 'IngredientGroupAdded', groupName: 'Sauce' }))).toBe('Added the ingredient group “Sauce”')
+    expect(describeChange(change({ kind: 'IngredientGroupRemoved', groupName: 'Sauce' }))).toBe('Removed the ingredient group “Sauce”')
+    expect(describeChange(change({ kind: 'IngredientGroupRenamed', previousGroupName: 'Batter', groupName: 'Wet and dry' }))).toBe(
+      'Renamed the ingredient group “Batter” to “Wet and dry”',
+    )
+    expect(describeChange(change({ kind: 'StepGroupAdded', groupName: 'Cook' }))).toBe('Added the step group “Cook”')
+    expect(describeChange(change({ kind: 'StepGroupRemoved', groupName: 'Cook' }))).toBe('Removed the step group “Cook”')
+    expect(describeChange(change({ kind: 'StepGroupRenamed', previousGroupName: 'Cook', groupName: 'Fry' }))).toBe(
+      'Renamed the step group “Cook” to “Fry”',
+    )
+  })
+
+  it('tells step changes', () => {
+    const whisk = { id: 'a', text: 'Whisk.' }
+    expect(describeChange(change({ kind: 'StepAdded', step: whisk, groupName: 'Mix' }))).toBe('Added the step “Whisk.” to Mix')
+    expect(describeChange(change({ kind: 'StepRemoved', step: whisk }))).toBe('Removed the step “Whisk.”')
+    expect(describeChange(change({ kind: 'StepMoved', step: whisk, previousGroupName: 'Mix', groupName: 'Cook' }))).toBe(
+      'Moved the step “Whisk.” from Mix to Cook',
+    )
+    expect(describeChange(change({ kind: 'StepTextChanged', previousStep: whisk, step: { id: 'a', text: 'Whisk well.' } }))).toBe(
+      'Step changed: “Whisk.” → “Whisk well.”',
+    )
+  })
+
+  it('shortens a long step', () => {
+    const long = { id: 'a', text: 'Stir '.repeat(40) }
+    expect(describeChange(change({ kind: 'StepRemoved', step: long }))).toMatch(/^Removed the step “Stir (Stir )*Stir…”$/)
+  })
+
+  it('tells each kind of reordering', () => {
+    expect(describeChange(change({ kind: 'PartsReordered', part: 'IngredientGroups' }))).toBe('Reordered the ingredient groups')
+    expect(describeChange(change({ kind: 'PartsReordered', part: 'IngredientLines', groupName: 'Batter' }))).toBe(
+      'Reordered the ingredients in Batter',
+    )
+    expect(describeChange(change({ kind: 'PartsReordered', part: 'StepGroups' }))).toBe('Reordered the step groups')
+    expect(describeChange(change({ kind: 'PartsReordered', part: 'Steps' }))).toBe('Reordered the steps')
+  })
+})
+
+describe('describing a list of changes', () => {
+  it('leaves out a text change that goes with a change to the amount of the same line', () => {
+    const sentences = describeChanges([
+      change({ kind: 'IngredientAmountChanged', previousLine: flour(), line: flour({ quantity: frac(5, 2), text: '2 1/2 cups flour' }) }),
+      change({ kind: 'IngredientTextChanged', previousLine: flour(), line: flour({ quantity: frac(5, 2), text: '2 1/2 cups flour' }) }),
+    ])
+    expect(sentences).toEqual(['Flour: 2 cups → 2½ cups'])
+  })
+
+  it('keeps a text change that stands alone', () => {
+    const sentences = describeChanges([change({ kind: 'IngredientTextChanged', previousLine: flour(), line: flour({ text: '2 c flour' }) })])
+    expect(sentences).toEqual(['Flour: text “2 cups flour” → “2 c flour”'])
+  })
+})

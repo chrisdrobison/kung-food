@@ -1,0 +1,151 @@
+namespace KungFood.Domain.Recipes;
+
+/// <summary>
+/// What changed between two states of a recipe. Groups, lines and steps are matched by id, so a rename or a move is
+/// not a removal and an addition. Quantities are only compared for equality.
+/// </summary>
+public static class RecipeDiff
+{
+    public static IReadOnlyList<RecipeChange> Between(Recipe from, Recipe to)
+    {
+        var changes = new List<RecipeChange>();
+        if (!string.Equals(from.Title, to.Title, StringComparison.Ordinal))
+            changes.Add(new TitleChanged(from.Title, to.Title));
+
+        IngredientChanges(from, to, changes);
+        StepChanges(from, to, changes);
+        return changes;
+    }
+
+    private static void IngredientChanges(Recipe from, Recipe to, List<RecipeChange> changes)
+    {
+        var oldGroups = from.IngredientGroups.ToDictionary(g => g.Id);
+        var newGroups = to.IngredientGroups.ToDictionary(g => g.Id);
+        var oldLines = from
+            .IngredientGroups.SelectMany(g => g.Lines.Select(l => (Line: l, Group: g)))
+            .ToDictionary(x => x.Line.Id);
+        var newLineIds = to.IngredientGroups.SelectMany(g => g.Lines).Select(l => l.Id).ToHashSet();
+
+        foreach (var group in to.IngredientGroups)
+        {
+            if (!oldGroups.TryGetValue(group.Id, out var before))
+                changes.Add(new IngredientGroupAdded(group.Id, group.Name));
+            else if (!string.Equals(before.Name, group.Name, StringComparison.Ordinal))
+                changes.Add(new IngredientGroupRenamed(group.Id, before.Name, group.Name));
+        }
+        changes.AddRange(
+            from.IngredientGroups.Where(g => !newGroups.ContainsKey(g.Id))
+                .Select(g => new IngredientGroupRemoved(g.Id, g.Name))
+        );
+        if (
+            Reordered(
+                from.IngredientGroups.Select(g => g.Id),
+                to.IngredientGroups.Select(g => g.Id)
+            )
+        )
+            changes.Add(new RecipePartsReordered(RecipePart.IngredientGroups, null, null));
+
+        foreach (var group in to.IngredientGroups)
+        foreach (var line in group.Lines)
+        {
+            if (!oldLines.TryGetValue(line.Id, out var before))
+            {
+                changes.Add(new IngredientLineAdded(line, group.Id, group.Name));
+                continue;
+            }
+            if (before.Group.Id != group.Id)
+                changes.Add(
+                    new IngredientLineMoved(
+                        line,
+                        before.Group.Id,
+                        before.Group.Name,
+                        group.Id,
+                        group.Name
+                    )
+                );
+            if (!Equals(before.Line.Quantity, line.Quantity))
+                changes.Add(new IngredientAmountChanged(before.Line, line));
+            if (!string.Equals(before.Line.Food, line.Food, StringComparison.Ordinal))
+                changes.Add(new IngredientFoodChanged(before.Line, line));
+            if (!string.Equals(before.Line.Note, line.Note, StringComparison.Ordinal))
+                changes.Add(new IngredientNoteChanged(before.Line, line));
+            if (!string.Equals(before.Line.Text, line.Text, StringComparison.Ordinal))
+                changes.Add(new IngredientTextChanged(before.Line, line));
+        }
+        changes.AddRange(
+            from.IngredientGroups.SelectMany(g => g.Lines.Select(l => (Line: l, Group: g)))
+                .Where(x => !newLineIds.Contains(x.Line.Id))
+                .Select(x => new IngredientLineRemoved(x.Line, x.Group.Id, x.Group.Name))
+        );
+
+        foreach (var group in to.IngredientGroups)
+            if (
+                oldGroups.TryGetValue(group.Id, out var before)
+                && Reordered(before.Lines.Select(l => l.Id), group.Lines.Select(l => l.Id))
+            )
+                changes.Add(
+                    new RecipePartsReordered(RecipePart.IngredientLines, group.Id, group.Name)
+                );
+    }
+
+    private static void StepChanges(Recipe from, Recipe to, List<RecipeChange> changes)
+    {
+        var oldGroups = from.StepGroups.ToDictionary(g => g.Id);
+        var newGroups = to.StepGroups.ToDictionary(g => g.Id);
+        var oldSteps = from
+            .StepGroups.SelectMany(g => g.Steps.Select(s => (Step: s, Group: g)))
+            .ToDictionary(x => x.Step.Id);
+        var newStepIds = to.StepGroups.SelectMany(g => g.Steps).Select(s => s.Id).ToHashSet();
+
+        foreach (var group in to.StepGroups)
+        {
+            if (!oldGroups.TryGetValue(group.Id, out var before))
+                changes.Add(new StepGroupAdded(group.Id, group.Name));
+            else if (!string.Equals(before.Name, group.Name, StringComparison.Ordinal))
+                changes.Add(new StepGroupRenamed(group.Id, before.Name, group.Name));
+        }
+        changes.AddRange(
+            from.StepGroups.Where(g => !newGroups.ContainsKey(g.Id))
+                .Select(g => new StepGroupRemoved(g.Id, g.Name))
+        );
+        if (Reordered(from.StepGroups.Select(g => g.Id), to.StepGroups.Select(g => g.Id)))
+            changes.Add(new RecipePartsReordered(RecipePart.StepGroups, null, null));
+
+        foreach (var group in to.StepGroups)
+        foreach (var step in group.Steps)
+        {
+            if (!oldSteps.TryGetValue(step.Id, out var before))
+            {
+                changes.Add(new StepAdded(step, group.Id, group.Name));
+                continue;
+            }
+            if (before.Group.Id != group.Id)
+                changes.Add(
+                    new StepMoved(step, before.Group.Id, before.Group.Name, group.Id, group.Name)
+                );
+            if (!string.Equals(before.Step.Text, step.Text, StringComparison.Ordinal))
+                changes.Add(new StepTextChanged(before.Step, step));
+        }
+        changes.AddRange(
+            from.StepGroups.SelectMany(g => g.Steps.Select(s => (Step: s, Group: g)))
+                .Where(x => !newStepIds.Contains(x.Step.Id))
+                .Select(x => new StepRemoved(x.Step, x.Group.Id, x.Group.Name))
+        );
+
+        foreach (var group in to.StepGroups)
+            if (
+                oldGroups.TryGetValue(group.Id, out var before)
+                && Reordered(before.Steps.Select(s => s.Id), group.Steps.Select(s => s.Id))
+            )
+                changes.Add(new RecipePartsReordered(RecipePart.Steps, group.Id, group.Name));
+    }
+
+    // Only the parts present on both sides count, so an addition or a removal is not also a reorder.
+    private static bool Reordered(IEnumerable<Guid> before, IEnumerable<Guid> after)
+    {
+        var beforeIds = before.ToList();
+        var afterIds = after.ToList();
+        var common = beforeIds.Intersect(afterIds).ToHashSet();
+        return !beforeIds.Where(common.Contains).SequenceEqual(afterIds.Where(common.Contains));
+    }
+}
