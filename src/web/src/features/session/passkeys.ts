@@ -89,14 +89,23 @@ function descriptors(list: unknown) {
 
 function serialise(credential: Credential): unknown {
   const pkc = credential as PublicKeyCredential
-  if (typeof pkc.toJSON === 'function') return pkc.toJSON()
+  const extensions = () => pkc.getClientExtensionResults?.() ?? {}
+  if (typeof pkc.toJSON === 'function') {
+    try {
+      // 1Password's toJSON leaves out clientExtensionResults, which the API requires.
+      const json = pkc.toJSON() as unknown as Json
+      return { ...json, clientExtensionResults: json.clientExtensionResults ?? extensions() }
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error
+    }
+  }
   const response = pkc.response as AuthenticatorAttestationResponse & AuthenticatorAssertionResponse
   const out: Json = {
     id: pkc.id,
     rawId: toBase64Url(pkc.rawId),
     type: pkc.type,
     authenticatorAttachment: pkc.authenticatorAttachment,
-    clientExtensionResults: pkc.getClientExtensionResults(),
+    clientExtensionResults: extensions(),
     response: { clientDataJSON: toBase64Url(response.clientDataJSON) },
   }
   const body = out.response as Json

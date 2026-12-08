@@ -44,7 +44,7 @@ describe('passkeys', () => {
     credentials.create.mockResolvedValue({ toJSON: () => ({ id: 'abc', type: 'public-key' }) })
 
     expect(passkeysSupported()).toBe(true)
-    await expect(createPasskey(creation)).resolves.toEqual({ id: 'abc', type: 'public-key' })
+    await expect(createPasskey(creation)).resolves.toEqual({ id: 'abc', type: 'public-key', clientExtensionResults: {} })
     expect(parse).toHaveBeenCalledWith(creation)
     expect(credentials.create).toHaveBeenCalledWith({ publicKey: parsed })
   })
@@ -86,7 +86,7 @@ describe('passkeys', () => {
     browserWith({ parseRequestOptionsFromJSON: parse })
     credentials.get.mockResolvedValue({ toJSON: () => ({ id: 'abc' }) })
 
-    await expect(getPasskey({ challenge: 'BAUG', rpId: 'localhost' })).resolves.toEqual({ id: 'abc' })
+    await expect(getPasskey({ challenge: 'BAUG', rpId: 'localhost' })).resolves.toEqual({ id: 'abc', clientExtensionResults: {} })
     expect(credentials.get).toHaveBeenCalledWith({ publicKey: { challenge: expect.any(ArrayBuffer) } })
   })
 
@@ -109,6 +109,47 @@ describe('passkeys', () => {
     expect(sent).toMatchObject({
       id: 'abc',
       response: { authenticatorData: 'Ag', signature: 'Aw', userHandle: null },
+    })
+  })
+
+  it('adds the extension results a password manager leaves out of its JSON', async () => {
+    browserWith()
+    credentials.create.mockResolvedValue({
+      toJSON: () => ({ id: 'abc', rawId: 'AQ', type: 'public-key', response: { clientDataJSON: 'AQ' } }),
+    })
+
+    expect(await createPasskey(creation)).toEqual({
+      id: 'abc',
+      rawId: 'AQ',
+      type: 'public-key',
+      response: { clientDataJSON: 'AQ' },
+      clientExtensionResults: {},
+    })
+  })
+
+  it('serialises a new passkey itself when a password manager breaks toJSON', async () => {
+    browserWith()
+    credentials.create.mockResolvedValue({
+      id: 'abc',
+      rawId: new Uint8Array([1]).buffer,
+      type: 'public-key',
+      authenticatorAttachment: 'platform',
+      response: {
+        clientDataJSON: new Uint8Array([1]).buffer,
+        attestationObject: new Uint8Array([2]).buffer,
+        getTransports: () => ['internal'],
+      },
+      getClientExtensionResults: () => ({}),
+      toJSON() {
+        throw new TypeError('Illegal invocation')
+      },
+    })
+
+    expect(await createPasskey(creation)).toMatchObject({
+      id: 'abc',
+      rawId: 'AQ',
+      type: 'public-key',
+      response: { clientDataJSON: 'AQ', attestationObject: 'Ag', transports: ['internal'] },
     })
   })
 

@@ -17,7 +17,8 @@ namespace KungFood.Web.Controllers;
 public sealed class AuthController(
     IMessageBus bus,
     SignInManager<SessionAccount> signIn,
-    ExternalProviders providers
+    ExternalProviders providers,
+    ILogger<AuthController> logger
 ) : ControllerBase
 {
     private const string Json = "application/json";
@@ -78,7 +79,13 @@ public sealed class AuthController(
             attestation is not { Succeeded: true }
             || !Guid.TryParse(attestation.UserEntity.Id, out var id)
         )
+        {
+            logger.LogWarning(
+                "Passkey registration rejected: {Reason}",
+                attestation?.Failure?.Message ?? "no registration was in progress"
+            );
             return PasskeyRejected();
+        }
 
         var registered = await bus.InvokeAsync<Result>(
             new RegisterAccount(
@@ -209,15 +216,16 @@ public sealed class AuthController(
         new(account.Id, account.Email, account.DisplayName);
 
     // Identity throws when the ceremony's state cookie is absent; to the caller that is a refused credential.
-    private static async Task<T?> Ceremony<T>(Func<Task<T>> perform)
+    private async Task<T?> Ceremony<T>(Func<Task<T>> perform)
         where T : class
     {
         try
         {
             return await perform();
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException e)
         {
+            logger.LogWarning(e, "Passkey ceremony failed");
             return null;
         }
     }

@@ -130,7 +130,7 @@ describe('session store', () => {
       await useSessionStore().register('cook@example.com', 'Cook')
       const [begin, finish] = fetchStub.mock.calls.map(([input]) => input as Request)
       expect(await begin!.clone().json()).toEqual({ email: 'cook@example.com', displayName: 'Cook' })
-      expect(await finish!.clone().json()).toEqual({ id: 'new-passkey', type: 'public-key' })
+      expect(await finish!.clone().json()).toEqual({ id: 'new-passkey', type: 'public-key', clientExtensionResults: {} })
     })
 
     it('points at the email field when the email is taken', async () => {
