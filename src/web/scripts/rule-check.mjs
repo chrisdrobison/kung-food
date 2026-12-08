@@ -34,6 +34,18 @@ const cases = [
     expectRule: 'no-restricted-imports',
   },
   {
+    name: 'SortableJS import in features/',
+    filePath: 'src/features/bad/BadSortable.ts',
+    code: "import Sortable from 'sortablejs'\nexport const s = Sortable\n",
+    expectRule: 'no-restricted-imports',
+  },
+  {
+    name: 'SortableJS import inside ui/ is allowed',
+    filePath: 'src/ui/GoodSortable.ts',
+    code: "import Sortable from 'sortablejs'\nexport const s = Sortable\n",
+    expectRule: null,
+  },
+  {
     name: 'Iconify import inside ui/ is allowed',
     filePath: 'src/ui/GoodIconify.ts',
     code: "import { addIcon } from '@iconify/vue/offline'\nexport const i = addIcon\n",

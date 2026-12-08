@@ -27,6 +27,7 @@
     "@iconify/vue": "^5.0.6",
     "@nuxt/ui": "^4.13.1",
     "pinia": "^4.1.0",
+    "sortablejs": "^1.15.7",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.47",
     "vue-router": "^5.6.1"
@@ -35,6 +36,7 @@
     "@hey-api/openapi-ts": "0.99.0",
     "@iconify-json/lucide": "^1.2.164",
     "@types/node": "^26.6.11",
+    "@types/sortablejs": "^1.15.9",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.16.0",

@@ -1,10 +1,11 @@
 using KungFood.Acceptance.Screens;
+using KungFood.Acceptance.Support;
 using Reqnroll;
 
 namespace KungFood.Acceptance.Steps;
 
 [Binding]
-public sealed class WritingRecipesSteps(AppScreens screens)
+public sealed class WritingRecipesSteps(AppScreens screens, RecipeSeeder recipes)
 {
     [When("I start a new recipe titled {string}")]
     public Task WhenIStartANewRecipe(string title) => screens.Editor.StartNewAsync(title);
@@ -48,4 +49,38 @@ public sealed class WritingRecipesSteps(AppScreens screens)
     [Then("the editor says the title is missing")]
     public Task ThenTheEditorSaysTheTitleIsMissing() =>
         screens.Editor.ShouldSayTheTitleIsMissingAsync();
+
+    [Given("my household has a recipe {string} with the ingredients")]
+    public Task GivenMyHouseholdHasARecipeWithIngredients(string title, DataTable table) =>
+        recipes.AddAsync(title, table.Rows.Select(row => (row["group"], row["ingredient"])));
+
+    [When("I focus the move handle of line {int} of ingredient group {int}")]
+    public Task WhenIFocusTheMoveHandle(int line, int group) =>
+        screens.Editor.FocusMoveHandleAsync(group, line);
+
+    [When("I press Alt and the down arrow")]
+    public Task WhenIPressAltAndTheDownArrow() => screens.Editor.PressAltDownAsync();
+
+    [Then("line {int} of ingredient group {int} reads {string}")]
+    public Task ThenTheLineReads(int line, int group, string text) =>
+        screens.Editor.ShouldReadAsync(group, line, text);
+
+    [Then("the move handle of line {int} of ingredient group {int} has focus")]
+    public Task ThenTheMoveHandleHasFocus(int line, int group) =>
+        screens.Editor.ShouldHaveFocusOnMoveHandleAsync(group, line);
+
+    [Then("a screen reader is told {string}")]
+    public Task ThenAScreenReaderIsTold(string announcement) =>
+        screens.Editor.ShouldAnnounceAsync(announcement);
+
+    [When("I drag line {int} of ingredient group {int} to the top of ingredient group {int}")]
+    public Task WhenIDragTheLine(int line, int from, int to) =>
+        screens.Editor.DragLineByTouchAsync(from, line, to);
+
+    [When("I remove ingredient group {int}")]
+    public Task WhenIRemoveTheGroup(int group) => screens.Editor.RemoveIngredientGroupAsync(group);
+
+    [Then("I see the ingredient {string} in the group {string}")]
+    public Task ThenISeeTheIngredientInTheGroup(string ingredient, string group) =>
+        screens.Editor.ShouldShowIngredientInGroupAsync(ingredient, group);
 }

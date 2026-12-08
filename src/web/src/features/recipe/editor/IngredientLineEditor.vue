@@ -1,34 +1,55 @@
 <script setup lang="ts">
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import AppDragHandle from '@/ui/AppDragHandle.vue'
 import AppField from '@/ui/AppField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import { sortItem } from '@/ui/sortable'
 import type { LineDraft, RecipeEditor } from './recipeEditor'
+import { moveDelta, useEditorMoves } from './useEditorMoves'
 import { unitOptions } from './unitOptions'
 
-defineProps<{
+const props = defineProps<{
   editor: RecipeEditor
   line: LineDraft
   path: string
   label: string
   groupLabel: string
+  placeholder: boolean
   errors: Record<string, string>
 }>()
 
 defineEmits<{ enter: []; remove: [] }>()
+
+const { ingredients } = useEditorMoves()
+
+function keydown(event: KeyboardEvent) {
+  const delta = moveDelta(event)
+  if (delta === null || props.placeholder) return
+  event.preventDefault()
+  ingredients.stepItem(props.line, delta)
+}
 </script>
 
 <template>
-  <li class="space-y-3 rounded-lg border border-line bg-surface p-3">
-    <AppField
-      :label="label"
-      :model-value="line.text"
-      :name="`${path}.text`"
-      :error="errors[`${path}.text`]"
-      autocomplete="off"
-      @update:model-value="editor.setLineText(line, $event)"
-      @keydown.enter.prevent="$emit('enter')"
-    />
+  <li v-bind="sortItem('ingredient', line.key)" class="space-y-3 rounded-lg border border-line bg-surface p-3" @keydown="keydown">
+    <div class="flex items-end gap-2">
+      <AppDragHandle
+        v-if="!placeholder"
+        kind="ingredient"
+        :aria-label="`Move ${label} of ${groupLabel}. Press Alt with the up or down arrow to move it.`"
+      />
+      <AppField
+        class="min-w-0 flex-1"
+        :label="label"
+        :model-value="line.text"
+        :name="`${path}.text`"
+        :error="errors[`${path}.text`]"
+        autocomplete="off"
+        @update:model-value="editor.setLineText(line, $event)"
+        @keydown.enter.prevent="$emit('enter')"
+      />
+    </div>
     <div v-if="line.readable" role="group" :aria-label="`Parts of ${label}`" class="grid grid-cols-2 gap-2 sm:grid-cols-4">
       <div data-chip class="rounded-lg bg-sunken p-2">
         <AppField

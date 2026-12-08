@@ -49,7 +49,13 @@ const panels = [
         <p v-if="recipe.groups.every((group) => group.ingredients.length === 0)" class="text-ink-muted">
           This recipe has no ingredients.
         </p>
-        <section v-for="group in recipe.groups" :key="group.id" class="mb-5">
+        <section
+          v-for="group in recipe.groups"
+          :key="group.id"
+          :role="group.title ? 'group' : undefined"
+          :aria-label="group.title || undefined"
+          class="mb-5"
+        >
           <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>
           <ul class="divide-y divide-line">
             <li v-for="ingredient in group.ingredients" :key="ingredient.id" data-ingredient class="flex gap-3 py-2">

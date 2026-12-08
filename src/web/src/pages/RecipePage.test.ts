@@ -50,6 +50,12 @@ afterEach(() => {
 })
 
 describe('opening a recipe', () => {
+  it('names each ingredient group, so a screen reader can tell them apart', async () => {
+    const app = await openRecipe(1360, 1120)
+    const names = [...app.root.querySelectorAll('main [role="group"]')].map((g) => g.getAttribute('aria-label'))
+    expect(names).toEqual(['Soup', 'Finish'])
+  })
+
   it('shows the title, the ingredient groups and the step groups in order', async () => {
     const app = await openRecipe(1360, 1120)
     expect(app.root.querySelector('main h1')?.textContent).toBe('Lentil soup')

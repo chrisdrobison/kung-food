@@ -13,11 +13,20 @@ public sealed class Device
 
     public IAPIRequestContext Api => _context.APIRequest;
 
-    public async Task StartAsync()
+    public async Task StartAsync(bool phone = false)
     {
-        _context = await AcceptanceRun.Browser.NewContextAsync(
-            new BrowserNewContextOptions { BaseURL = AcceptanceRun.WebAddress.ToString() }
-        );
+        var options = new BrowserNewContextOptions
+        {
+            BaseURL = AcceptanceRun.WebAddress.ToString(),
+        };
+        if (phone)
+        {
+            options.ViewportSize = new ViewportSize { Width = 390, Height = 844 };
+            options.DeviceScaleFactor = 3;
+            options.IsMobile = true;
+            options.HasTouch = true;
+        }
+        _context = await AcceptanceRun.Browser.NewContextAsync(options);
         _context.SetDefaultTimeout(PatienceMs);
         await _context.Tracing.StartAsync(
             new TracingStartOptions { Screenshots = true, Snapshots = true }

@@ -25,6 +25,10 @@ export default tseslint.config(
               group: ['@iconify/*', '@iconify-json/*'],
               message: 'Icons come from src/ui/. Use AppIcon, and add the name to src/ui/icons.ts.',
             },
+            {
+              group: ['sortablejs'],
+              message: 'Import SortableJS only from src/ui/. Use AppSortable.',
+            },
           ],
         },
       ],

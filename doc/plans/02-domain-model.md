@@ -6,7 +6,7 @@ Status: draft for review, 2026-12-06. Names here are defined in the glossary.
 
 A recipe is structured data. The original text is always kept beside the structure, so nothing is lost when parsing is imperfect and the user can always see what the source said.
 
-Built so far: creating, reading and listing a recipe with its groups, lines and steps (issue 111, see Recipes in [01-architecture.md](01-architecture.md)). Invariant 1 and 2 hold there; the rest are still plans. Recipe history (issue 118, [ADR 0017](../decisions/0017-recipe-versions-as-snapshots.md)) keeps a snapshot per save and shows a readable diff: see Recipes in [01-architecture.md](01-architecture.md).
+Built so far: creating, reading and listing a recipe with its groups, lines and steps (issue 111, see Recipes in [01-architecture.md](01-architecture.md)). Invariant 1 and 2 hold there. Invariant 3 holds in the web editor (issue 115), which moves the lines before it saves; the server only stores what it is sent. The rest are still plans. Recipe history (issue 118, [ADR 0017](../decisions/0017-recipe-versions-as-snapshots.md)) keeps a snapshot per save and shows a readable diff: see Recipes in [01-architecture.md](01-architecture.md).
 
 ## Aggregates
 
@@ -53,7 +53,7 @@ Terms are defined in the [glossary](../GLOSSARY.md).
 
 The editor edits this structure directly:
 
-1. Groups are draggable containers; lines drag within and between groups.
+1. Groups are draggable containers; lines drag within and between groups, by mouse, touch or Alt with the arrow keys, with each keyboard move announced ([ADR 0018](../decisions/0018-sortablejs-for-drag.md)). Removing a group moves its lines to the adjacent group; the only group cannot be removed.
 2. A line is typed as free text ("1 1/2 cups flour, sifted") and parsed as you type into quantity, unit, food and note chips, each correctable. You never fill four separate boxes unless you want to.
 3. Pasting a block of text into the ingredients area splits it into lines and detects group headings.
 4. In a step, typing `@` links an ingredient; linked ingredients show their scaled amount inline in cook mode.
