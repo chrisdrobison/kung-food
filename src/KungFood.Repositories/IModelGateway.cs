@@ -15,4 +15,16 @@ public interface IModelGateway
         string input,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// As above, with files sent beside the text. A capability or provider that cannot carry a file type answers "unavailable"
+    /// before anything is sent.
+    /// </summary>
+    Task<ModelOutcome<T>> AskAsync<T>(
+        ModelCapability capability,
+        string instructions,
+        string input,
+        IReadOnlyList<ModelAttachment> attachments,
+        CancellationToken cancellationToken = default
+    );
 }

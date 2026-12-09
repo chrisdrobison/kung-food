@@ -20,4 +20,7 @@ public enum ImportDraftMethod
 
     /// <summary>The recipe was in an uploaded PDF or Word file and was read from the headings in its text.</summary>
     DocumentText,
+
+    /// <summary>The recipe was in a scan or a photo and an AI model read it.</summary>
+    ImageRead,
 }

@@ -10,6 +10,7 @@ public sealed class FakeModelGateway : IModelGateway
     private readonly object _gate = new();
     private readonly List<(ModelCapability Capability, string Instructions, string Input)> _asked =
     [];
+    private readonly List<IReadOnlyList<ModelAttachment>> _sent = [];
     private readonly Dictionary<Type, object> _answers = [];
     private Func<Type, object> _fallback = type =>
         throw new InvalidOperationException(
@@ -41,11 +42,31 @@ public sealed class FakeModelGateway : IModelGateway
         string instructions,
         string input,
         CancellationToken cancellationToken = default
+    ) => AskAsync<T>(capability, instructions, input, [], cancellationToken);
+
+    /// <summary>The files sent with each call that sent any, in order.</summary>
+    public IReadOnlyList<IReadOnlyList<ModelAttachment>> Sent
+    {
+        get
+        {
+            lock (_gate)
+                return [.. _sent];
+        }
+    }
+
+    public Task<ModelOutcome<T>> AskAsync<T>(
+        ModelCapability capability,
+        string instructions,
+        string input,
+        IReadOnlyList<ModelAttachment> attachments,
+        CancellationToken cancellationToken = default
     )
     {
         lock (_gate)
         {
             _asked.Add((capability, instructions, input));
+            if (attachments.Count > 0)
+                _sent.Add(attachments);
             return Task.FromResult(
                 (ModelOutcome<T>)(
                     _answers.TryGetValue(typeof(T), out var answer) ? answer : _fallback(typeof(T))

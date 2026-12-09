@@ -5,4 +5,5 @@ public enum ImageVariantFormat
 {
     Avif,
     WebP,
+    Jpeg,
 }

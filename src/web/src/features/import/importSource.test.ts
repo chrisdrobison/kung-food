@@ -14,17 +14,19 @@ const file = (name: string, size: number) => {
 }
 
 describe('which files can be imported', () => {
-  it('allows a PDF or a Word .docx file, whatever the case of its extension', () => {
+  it('allows a PDF, a Word .docx file or a photo, whatever the case of its extension', () => {
     expect(fileRefusal(file('stew.pdf', 10))).toBeUndefined()
     expect(fileRefusal(file('Stew.DOCX', 10))).toBeUndefined()
+    for (const name of ['card.jpg', 'card.JPEG', 'card.png', 'card.HEIC', 'card.heif']) expect(fileRefusal(file(name, 10))).toBeUndefined()
+    expect(fileRefusal(file('card.gif', 10))).toContain('Choose a PDF')
   })
 
   it('asks for a file when there is none', () => {
-    expect(fileRefusal(null)).toBe('Choose a PDF or a Word .docx file.')
+    expect(fileRefusal(null)).toBe('Choose a PDF, a Word .docx file or a photo.')
   })
 
   it.each(['stew.doc', 'stew.txt', 'stew', 'stew.pdf.exe', 'pdf'])('refuses %s as the wrong type', (name) => {
-    expect(fileRefusal(file(name, 10))).toBe('Choose a PDF or a Word .docx file. Save an old .doc file as .docx or PDF first.')
+    expect(fileRefusal(file(name, 10))).toBe('Choose a PDF, a Word .docx file or a photo. Save an old .doc file as .docx or PDF first.')
   })
 
   it('refuses an empty file', () => {

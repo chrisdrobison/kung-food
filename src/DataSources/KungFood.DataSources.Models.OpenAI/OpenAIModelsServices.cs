@@ -20,12 +20,20 @@ public static class OpenAIModelsServices
         if (string.IsNullOrWhiteSpace(options.ApiKey))
             return;
 
-        builder.Services.AddSingleton<IChatClient>(_ => new PerModelChatClient(
-            new OpenAIClient(
-                new ApiKeyCredential(options.ApiKey),
-                new OpenAIClientOptions { RetryPolicy = new ClientRetryPolicy(maxRetries: 0) }
-            )
-        ));
+        builder.Services.AddSingleton<IChatClient>(_ => Create(options.ApiKey, null));
+    }
+
+    internal static IChatClient Create(string apiKey, Uri? endpoint)
+    {
+        var clientOptions = new OpenAIClientOptions
+        {
+            RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
+        };
+        if (endpoint is not null)
+            clientOptions.Endpoint = endpoint;
+        return new PerModelChatClient(
+            new OpenAIClient(new ApiKeyCredential(apiKey), clientOptions)
+        );
     }
 
     /// <summary>Registers a chat client for any OpenAI-compatible service from <c>Models:OpenAICompatible</c>. With no base address it registers nothing, and the gateway reports the model as unavailable.</summary>
@@ -41,17 +49,8 @@ public static class OpenAIModelsServices
         )
             return;
 
-        builder.Services.AddSingleton<IChatClient>(_ => new PerModelChatClient(
-            new OpenAIClient(
-                new ApiKeyCredential(
-                    string.IsNullOrWhiteSpace(options.ApiKey) ? NoKey : options.ApiKey
-                ),
-                new OpenAIClientOptions
-                {
-                    Endpoint = baseAddress,
-                    RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
-                }
-            )
-        ));
+        builder.Services.AddSingleton<IChatClient>(_ =>
+            Create(string.IsNullOrWhiteSpace(options.ApiKey) ? NoKey : options.ApiKey, baseAddress)
+        );
     }
 }

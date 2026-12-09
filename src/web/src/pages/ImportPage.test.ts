@@ -174,7 +174,8 @@ describe('starting an import of a file', () => {
 
     const labels = [...app.root.querySelectorAll('[role="radio"]')].map((r) => r.closest('label')?.textContent?.trim())
     expect(labels).toEqual(['Web address', 'Pasted text', 'File'])
-    expect(app.input('Recipe file').getAttribute('accept')).toBe('.pdf,.docx')
+    expect(app.input('Recipe file').getAttribute('accept')).toBe('.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif')
+    expect(text(app)).toContain('A scan or a photo is read by an AI model, and the file is sent to it.')
     expect(app.button('Import file')).toBeTruthy()
     expect(app.button('Import recipe')).toBeUndefined()
   })
@@ -206,8 +207,8 @@ describe('starting an import of a file', () => {
   })
 
   it.each([
-    ['no file', undefined, 'Choose a PDF or a Word .docx file.'],
-    ['a file of another type', pdf('stew.doc'), 'Choose a PDF or a Word .docx file. Save an old .doc file as .docx or PDF first.'],
+    ['no file', undefined, 'Choose a PDF, a Word .docx file or a photo.'],
+    ['a file of another type', pdf('stew.doc'), 'Choose a PDF, a Word .docx file or a photo. Save an old .doc file as .docx or PDF first.'],
     ['an empty file', pdf('stew.pdf', 0), 'This file is empty. Choose a different one.'],
     ['a file over 10 MB', pdf('stew.pdf', 10 * 1024 * 1024 + 1), 'This file is larger than 10 MB. Choose a smaller one.'],
   ])('refuses %s on the field, moves focus there and sends nothing', async (_name, chosen, message) => {
@@ -268,8 +269,8 @@ describe('an import of a file', () => {
     open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(fileImport(over)) })
 
   it.each([
-    ['Queued', 'Reading the text from the file.'],
-    ['Fetched', "Reading the recipe from the file's text."],
+    ['Queued', 'Reading the file. A scan or a photo is read by an AI model, which takes longer.'],
+    ['Fetched', 'Reading the recipe from the file.'],
   ] as const)('says in words that it is %s', async (state, words) => {
     const app = await view({ state, draft: null })
 
@@ -291,6 +292,38 @@ describe('an import of a file', () => {
     expect(panel.textContent).toContain('No steps were found in the text.')
     expect(text(app)).toContain('From the file')
     expect(app.root.querySelector('[role="status"]')!.textContent).toContain("beside the file's text")
+  })
+
+  it('shows a draft read from a photo with the file name, a line that AI read it and no text pane, and asks for the confirmation', async () => {
+    const app = await view({
+      fileName: 'card.jpg',
+      text: null,
+      draft: draft({ method: 'ImageRead', sourceUrl: null, aiFilled: { title: true, ingredients: true, steps: true }, needsAiReview: true }),
+    })
+
+    const panel = app.root.querySelector('[data-source-panel]')!
+    expect(panel.querySelector('h2')!.textContent).toBe('The file')
+    expect(panel.querySelector('[data-source-file]')!.textContent).toBe('card.jpg')
+    expect(panel.querySelector('[data-source-method]')!.textContent).toBe(
+      'Read from a scan or photo by AI. There is no text to compare it with, so check it against your file.',
+    )
+    expect(panel.querySelector('[data-pasted-text]')).toBeNull()
+    const notice = app.root.querySelector('[data-ai-notice]')!.textContent!
+    expect(notice).toContain('AI read the title, the ingredients and the steps from the scan or photo')
+    expect(app.root.querySelector('[data-ai-mark="steps"]')!.textContent).toContain('Read by AI from the scan or photo')
+    expect(app.root.querySelector('[data-ai-confirm] [role="checkbox"]')).not.toBeNull()
+    expect(app.root.querySelector('[role="status"]')!.textContent).toContain('Check it against your file')
+  })
+
+  it.each([
+    ['NeedsModel', 'A photo or a scan is read by an AI model, and that model is not available right now.'],
+    ['TooManyPages', 'This scan has more than 10 pages.'],
+  ] as const)('shows the plain reason when a file fails as %s', async (code, message) => {
+    const app = await view({ state: 'Failed', draft: null, fileName: 'card.jpg', failure: { code, message } })
+
+    expect(text(app)).toContain(message)
+    expect(text(app)).toContain('card.jpg')
+    expect(app.button('Try again')).toBeUndefined()
   })
 
   it('shows the file name as text, never as markup', async () => {

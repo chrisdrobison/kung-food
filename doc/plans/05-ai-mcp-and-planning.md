@@ -32,6 +32,8 @@ Issue 138, [ADR 0023](../decisions/0023-model-gateway.md): `IModelGateway` over 
 
 Issue 139, [ADR 0025](../decisions/0025-model-fallback-for-imports.md): the first features that call the model, both inside an import and both optional. `ExtractRecipe` fills only the title, ingredients or steps a page's data lacked, from the page's visible text, each quote checked to be on the page; the new `ReadIngredientLines` reads the lines the parser flagged unsure or doubtful (issue 151) in one batched call, and a line is kept only when every number, the unit and the food are in the source line, the Kitchen engine producing the quantity. The results are marks on the import draft, which the member must confirm (`aiReviewed`) before a recipe is saved, so nothing is saved from a model answer without a person (hard rule 3) and the model does no quantity arithmetic. The recipe's provenance records the model.
 
+Issue 165, [ADR 0031](../decisions/0031-reading-scans-and-photos-with-a-model.md): a third capability, `ReadRecipeFromImage`, the first to take attachments (`IModelGateway.AskAsync` with `ModelAttachment`s: a PDF, JPEG or PNG). It reads a file code found no text in, in one call, to the same answer shape as `ExtractRecipe`. Every part of its draft is marked as AI's and needs the member's confirmation, and there is no text to check it against. Defaults: the small Claude model on Bedrock and Anthropic; none on OpenAI and OpenAI-compatible (which are never sent a PDF).
+
 ## MCP server
 
 ### Shape

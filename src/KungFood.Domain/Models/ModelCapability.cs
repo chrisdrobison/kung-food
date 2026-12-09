@@ -5,4 +5,7 @@ public enum ModelCapability
 {
     ExtractRecipe,
     ReadIngredientLines,
+
+    /// <summary>Reads one recipe from the pages of a scanned PDF or from photos. Takes attachments.</summary>
+    ReadRecipeFromImage,
 }

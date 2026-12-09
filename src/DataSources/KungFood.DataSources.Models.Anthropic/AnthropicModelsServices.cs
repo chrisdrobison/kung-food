@@ -21,8 +21,21 @@ public static class AnthropicModelsServices
         if (string.IsNullOrWhiteSpace(options.ApiKey))
             return;
 
-        builder.Services.AddSingleton<IChatClient>(_ =>
-            new AnthropicClient { ApiKey = options.ApiKey, MaxRetries = 0 }.AsIChatClient()
-        );
+        builder.Services.AddSingleton<IChatClient>(_ => Create(options.ApiKey, null));
+    }
+
+    internal static IChatClient Create(string apiKey, string? baseUrl)
+    {
+        var client = new AnthropicClient { ApiKey = apiKey, MaxRetries = 0 };
+        return (
+            baseUrl is null
+                ? client
+                : new AnthropicClient
+                {
+                    ApiKey = apiKey,
+                    MaxRetries = 0,
+                    BaseUrl = baseUrl,
+                }
+        ).AsIChatClient();
     }
 }

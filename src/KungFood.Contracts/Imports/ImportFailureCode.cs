@@ -41,4 +41,13 @@ public enum ImportFailureCode
 
     /// <summary>The uploaded file has more pages or more text than can be imported.</summary>
     TooLong,
+
+    /// <summary>The file is a scan or a photo and no AI model could read it.</summary>
+    NeedsModel,
+
+    /// <summary>A scanned PDF has more pages than can be read.</summary>
+    TooManyPages,
+
+    /// <summary>A Word file with no text holds more pictures than can be read.</summary>
+    TooManyImages,
 }

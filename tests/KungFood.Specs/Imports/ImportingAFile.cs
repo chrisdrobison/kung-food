@@ -138,13 +138,17 @@ public class ImportingAFile
         var (system, sam) = await StartAsync();
         await using var _ = system;
 
+        system.Fake<FakeDocumentPictures>().HasPages(FakeDocumentText.Pdf("bad"), 1);
+
         var import = await UploadedAsync(system, sam, "bad", null, reason);
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Failed);
         await Assert.That(import.Failure).IsEqualTo(reason);
         await Assert.That(import.Snapshot).IsNotNull();
         await Assert.That(system.Fake<InMemoryBlobStore>().Count).IsEqualTo(1);
-        await Assert.That(system.Fake<FakeModelGateway>().Asked).IsEmpty();
+        await Assert
+            .That(system.Fake<FakeModelGateway>().Asked.Count)
+            .IsEqualTo(reason == ImportFailure.NoTextLayer ? 1 : 0);
     }
 
     [Test]

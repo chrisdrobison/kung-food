@@ -1292,8 +1292,8 @@
         "tags": [
           "Imports"
         ],
-        "summary": "Starts an import of an uploaded PDF or Word file. Its text is read in the background.",
-        "description": "Send one \u0060multipart/form-data\u0060 part named \u0060file\u0060: a PDF with a text layer or a Word \u0060.docx\u0060 file, up to 10 MB. The kind is judged from the file\u0027s bytes, never from its name or declared type. The answer is the queued import; read it from the \u0060Location\u0060 address until its state is no longer queued or fetched.",
+        "summary": "Starts an import of an uploaded PDF, Word file or photo. Its text is read in the background; a scan or a photo is read by an AI model.",
+        "description": "Send one \u0060multipart/form-data\u0060 part named \u0060file\u0060: a PDF, a Word \u0060.docx\u0060 file, or a JPEG, PNG or HEIC photo, up to 10 MB. A file with no text (a scanned PDF, a photo, a Word file of pictures) is read by an AI model and the draft needs the member\u0027s confirmation. The kind is judged from the file\u0027s bytes, never from its name or declared type. The answer is the queued import; read it from the \u0060Location\u0060 address until its state is no longer queued or fetched.",
         "operationId": "StartFileImport",
         "parameters": [
           {
@@ -1335,7 +1335,7 @@
             }
           },
           "400": {
-            "description": "The file is missing, empty, not a PDF or a \u0060.docx\u0060 file, or an old \u0060.doc\u0060 file. Or the request header is missing.",
+            "description": "The file is missing, empty, not a PDF, a \u0060.docx\u0060 file, a JPEG, PNG or HEIC photo, or an old \u0060.doc\u0060 file. Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2802,7 +2802,8 @@
           "Microdata",
           "PageText",
           "PastedText",
-          "DocumentText"
+          "DocumentText",
+          "ImageRead"
         ],
         "type": "string",
         "description": "Which structured data of the page a draft was read from."
@@ -2875,7 +2876,10 @@
           "NoTextLayer",
           "Unreadable",
           "PasswordProtected",
-          "TooLong"
+          "TooLong",
+          "NeedsModel",
+          "TooManyPages",
+          "TooManyImages"
         ],
         "type": "string",
         "description": "Why a page was not fetched or read. Clients branch on this, never on the message."

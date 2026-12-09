@@ -38,4 +38,13 @@ public enum ImportFailure
 
     /// <summary>The uploaded file has more pages or more text than can be imported.</summary>
     TooLong,
+
+    /// <summary>The file is a scan or a photo and no AI model could read it: none is set up, it is unavailable, this month's allowance is spent, or its answer was unusable.</summary>
+    NeedsModel,
+
+    /// <summary>A scanned PDF has more pages than a model is asked to read in one call.</summary>
+    TooManyPages,
+
+    /// <summary>A Word file with no text holds more pictures than a model is asked to read in one call.</summary>
+    TooManyImages,
 }

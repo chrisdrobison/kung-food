@@ -36,7 +36,7 @@ internal static class DocxText
             : DocumentTextOutcome.Read(text);
     }
 
-    private static bool FitsWhenUnpacked(byte[] content)
+    internal static bool FitsWhenUnpacked(byte[] content)
     {
         using var zip = new ZipArchive(
             new MemoryStream(content, writable: false),

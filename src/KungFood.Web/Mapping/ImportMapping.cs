@@ -112,7 +112,13 @@ internal static class ImportMapping
         failure switch
         {
             ImportFailure.NoTextLayer =>
-                "This PDF is a scan or a photo. The app cannot read those yet.",
+                "This PDF is a scan or a photo, and the AI model that reads those is not available right now. It may be switched off, or this month's allowance may be used up.",
+            ImportFailure.NeedsModel =>
+                "A photo or a scan is read by an AI model, and that model is not available right now. It may be switched off, or this month's allowance may be used up.",
+            ImportFailure.TooManyPages =>
+                "This scan has more than 10 pages. An AI model reads at most 10 pages at a time, so choose a file with just the recipe in it.",
+            ImportFailure.TooManyImages =>
+                "This Word file holds only pictures, and more than 10 of them. An AI model reads at most 10 at a time, so choose a file with just the recipe in it.",
             ImportFailure.Unreadable =>
                 "The file could not be read. It may be damaged, or it may not be the kind of file its name says.",
             ImportFailure.PasswordProtected =>

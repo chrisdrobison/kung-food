@@ -752,6 +752,90 @@ public class ImportsOverTheApi
         await Assert.That(headerless.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
     }
 
+    [Test]
+    public async Task An_uploaded_photo_is_read_by_the_model_into_a_draft_that_needs_confirming_and_saves_naming_the_model()
+    {
+        System.Model.Answer(
+            "PageGapsAnswer",
+            "The attached pages are one recipe",
+            """{"title":"Photographed Soup","ingredients":["2 cups stock","1 onion, diced"],"steps":["Simmer the stock.","Add the onion."]}"""
+        );
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+
+        var started = await browser.Post(
+            $"/api/households/{household}/imports/files",
+            Upload(ImageFixtures.Read("photo-12mp.jpg"), "card.jpg", "image/jpeg")
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        var settled = await Settled(browser, household, importId);
+
+        await Assert.That(started.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
+        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
+        await Assert
+            .That(settled.GetProperty("snapshot").GetProperty("contentType").GetString())
+            .IsEqualTo("image/jpeg");
+        await Assert.That(settled.GetProperty("text").ValueKind).IsEqualTo(JsonValueKind.Null);
+        var draft = settled.GetProperty("draft");
+        await Assert.That(draft.GetProperty("method").GetString()).IsEqualTo("ImageRead");
+        await Assert.That(draft.GetProperty("needsAiReview").GetBoolean()).IsTrue();
+        await Assert.That(draft.GetProperty("aiFilled").GetProperty("steps").GetBoolean()).IsTrue();
+
+        var unconfirmed = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new { title = "Photographed Soup", importId }
+        );
+        var confirmed = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new
+            {
+                title = "Photographed Soup",
+                importId,
+                aiReviewed = true,
+            }
+        );
+        await AssertProblem(unconfirmed, HttpStatusCode.Conflict, "import-needs-ai-review");
+        await Assert.That(confirmed.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        var recipeId = (await confirmed.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        var provenance = (
+            await (
+                await browser.Get($"/api/households/{household}/recipes/{recipeId}")
+            ).Content.ReadFromJsonAsync<JsonElement>()
+        ).GetProperty("provenance");
+        await Assert.That(provenance.GetProperty("method").GetString()).IsEqualTo("ImageRead");
+        await Assert.That(provenance.GetProperty("fileName").GetString()).IsEqualTo("card.jpg");
+        await Assert.That(provenance.GetProperty("aiModel").GetString()).IsEqualTo("stand-in");
+        await Assert
+            .That(System.Model.Requests.Any(r => r.Body.Contains("data:image/jpeg;base64,")))
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task A_photo_that_is_not_a_picture_is_refused_and_a_heic_is_accepted()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var path = $"/api/households/{household}/imports/files";
+
+        var notAnImage = await browser.Post(
+            path,
+            Upload("GIF89a not a recipe"u8.ToArray(), "card.jpg", "image/jpeg")
+        );
+        var heic = await browser.Post(
+            path,
+            Upload(ImageFixtures.Read("heic-landscape.heic"), "card.heic", "image/heic")
+        );
+
+        await AssertProblem(notAnImage, HttpStatusCode.BadRequest, "import-file-invalid");
+        await Assert.That(heic.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
+    }
+
     private static async Task<Guid> SavedImport(Browser browser, Guid household, Uri page)
     {
         var started = await browser.Post(

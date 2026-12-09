@@ -10,5 +10,6 @@ public static class DocumentsServices
     public static void AddKungFoodDocuments(this IHostApplicationBuilder builder)
     {
         builder.Services.AddSingleton<IDocumentText, DocumentTextReader>();
+        builder.Services.AddSingleton<IDocumentPictures, DocumentPicturesReader>();
     }
 }

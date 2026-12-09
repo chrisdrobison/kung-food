@@ -1,6 +1,6 @@
 # 0030: An uploaded PDF or Word file is an import whose snapshot is the file, read as the text taken out of it
 
-Date: 2026-12-09. Status: accepted.
+Date: 2026-12-09. Status: accepted. Scans and photos, left out here, are read by a vision model in [ADR 0031](0031-reading-scans-and-photos-with-a-model.md).
 
 ## Context
 

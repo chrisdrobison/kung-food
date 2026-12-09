@@ -15,9 +15,11 @@ The uploaded-file adapter. It takes the text out of a PDF with a text layer (Pdf
 5. No letters on any page is `NoTextLayer`; a PDF that wants a password is `PasswordProtected`.
 6. Control characters are dropped and ligatures spelled out, so the text can be kept as `jsonb` and read by the headings reader.
 
+7. `DocumentPicturesReader` implements `IDocumentPictures` for a file with no text ([ADR 0031](../../../doc/decisions/0031-reading-scans-and-photos-with-a-model.md)): the page count of a PDF (`PdfPictures`), and the pictures of a Word file's body in document order, by drawing and VML references, never headers or footers (`DocxPictures`). It applies the same unpacked-size limit, never throws and never loads anything from outside the file. The limits on pages and pictures are applied by the caller, not here.
+
 ## Where things go
 
-`DocumentTextReader.cs` is the adapter and picks the format. `PdfText.cs` reads a PDF into lines, `DocxText.cs` reads a Word file, `PlainText.cs` cleans the result. `DocumentsServices.cs` is the registration.
+`DocumentTextReader.cs` is the adapter and picks the format; `DocumentPicturesReader.cs`, `PdfPictures.cs` and `DocxPictures.cs` find what a model can read. `PdfText.cs` reads a PDF into lines, `DocxText.cs` reads a Word file, `PlainText.cs` cleans the result. `DocumentsServices.cs` is the registration.
 
 ## Tests
 

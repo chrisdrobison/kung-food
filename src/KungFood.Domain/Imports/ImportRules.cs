@@ -10,6 +10,17 @@ public static class ImportRules
 
     public const int FileNameMaxLength = 200;
 
+    /// <summary>The most pages of a scanned PDF a model is asked to read in one call.</summary>
+    public const int ScanMaxPages = 10;
+
+    /// <summary>The most pictures (a photo is one) a model is asked to read in one call.</summary>
+    public const int ScanMaxImages = 10;
+
+    /// <summary>The longest edge of a picture sent to a model. Above the 1,568 px Anthropic reads and within the 2,048 px OpenAI reads at high detail, so print stays legible and no provider shrinks it further than it would anyway.</summary>
+    public const int ScanMaxEdge = 2000;
+
+    public const int ScanJpegQuality = 85;
+
     /// <summary>The pasted text with line endings made <c>\n</c> and otherwise as pasted, or null when it is blank or longer than <see cref="TextMaxLength"/> characters.</summary>
     public static string? ParseText(string? text)
     {

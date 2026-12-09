@@ -14,7 +14,7 @@ The four `KungFood.DataSources.Models*` libraries; the gateway's internals throu
 
 ## Where things go
 
-`AskingTheGateway.cs` (answers, non-conforming, unavailable, routing, price), `OpenAICompatibleOverHttp.cs`, `AskingForTheImportJobs.cs` (the two typed answers of an import and their routes), `ProviderRegistration.cs` (what each provider registers, and when).
+`AskingTheGateway.cs` (answers, non-conforming, unavailable, routing, price), `OpenAICompatibleOverHttp.cs`, `AskingForTheImportJobs.cs` (the two typed answers of an import and their routes), `ProviderRegistration.cs` (what each provider registers, and when), `ReadingPicturesWithEachProvider.cs` (the request each provider's client sends for a PDF and a photo, seen on a loopback stand-in server, `StandInModelApi` for Anthropic and Bedrock, `StandInChatCompletions` for OpenAI; no real call).
 
 ## Run
 

@@ -104,8 +104,8 @@ async function submit() {
         v-model="file"
         label="Recipe file"
         name="file"
-        accept=".pdf,.docx"
-        hint="Choose a PDF with selectable text, or a Word .docx file, up to 10 MB. Nothing is saved until you have reviewed it. Scans and photos cannot be read yet."
+        accept=".pdf,.docx,.jpg,.jpeg,.png,.heic,.heif"
+        hint="Choose a PDF, a Word .docx file or a photo, up to 10 MB. A scan or a photo is read by an AI model, and the file is sent to it. Nothing is saved until you have reviewed it."
         :error="error"
       />
       <AppTextarea

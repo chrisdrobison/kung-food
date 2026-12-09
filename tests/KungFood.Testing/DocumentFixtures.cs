@@ -111,6 +111,72 @@ public static class DocumentFixtures
         return stream.ToArray();
     }
 
+    /// <summary>A Word file whose body is one picture per paragraph, in the order given, with a picture in its header that is not part of the body.</summary>
+    public static byte[] DocxOfPictures(params byte[][] pictures)
+    {
+        using var stream = new MemoryStream();
+        using (
+            var document = WordprocessingDocument.Create(
+                stream,
+                WordprocessingDocumentType.Document
+            )
+        )
+        {
+            var main = document.AddMainDocumentPart();
+            var paragraphs = new List<OpenXmlElement>();
+            foreach (var picture in pictures)
+            {
+                var part = main.AddImagePart(ImagePartType.Png);
+                using (var bytes = new MemoryStream(picture))
+                    part.FeedData(bytes);
+                paragraphs.Add(
+                    new Paragraph(
+                        new Run(
+                            new DocumentFormat.OpenXml.Wordprocessing.Drawing(
+                                new DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline(
+                                    new DocumentFormat.OpenXml.Drawing.Graphic(
+                                        new DocumentFormat.OpenXml.Drawing.GraphicData(
+                                            new DocumentFormat.OpenXml.Drawing.Pictures.Picture(
+                                                new DocumentFormat.OpenXml.Drawing.Pictures.BlipFill(
+                                                    new DocumentFormat.OpenXml.Drawing.Blip
+                                                    {
+                                                        Embed = main.GetIdOfPart(part),
+                                                    }
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                );
+            }
+
+            var header = main.AddNewPart<HeaderPart>();
+            var logo = header.AddImagePart(ImagePartType.Png);
+            using (var bytes = new MemoryStream([0x89, 0x50, 0x4E, 0x47, 0x4C, 0x4F, 0x47, 0x4F]))
+                logo.FeedData(bytes);
+            header.Header = new Header(
+                new Paragraph(
+                    new Run(
+                        new DocumentFormat.OpenXml.Drawing.Blip { Embed = header.GetIdOfPart(logo) }
+                    )
+                )
+            );
+            var section = new SectionProperties(
+                new HeaderReference
+                {
+                    Type = HeaderFooterValues.Default,
+                    Id = main.GetIdOfPart(header),
+                }
+            );
+            main.Document = new Document(new Body([.. paragraphs, section]));
+        }
+
+        return stream.ToArray();
+    }
+
     public static Paragraph Paragraph(string text) => new(new Run(new Text(text)));
 
     public static Paragraph Heading(string text) =>

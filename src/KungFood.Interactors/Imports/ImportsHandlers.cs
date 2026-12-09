@@ -159,6 +159,7 @@ public static class ImportsHandlers
         IImportRepository imports,
         IPageFetcher fetcher,
         IDocumentText documents,
+        IDocumentPictures pictures,
         IBlobStore blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
@@ -177,6 +178,7 @@ public static class ImportsHandlers
                 fileSnapshot,
                 imports,
                 documents,
+                pictures,
                 blobs,
                 cancellationToken
             );
@@ -222,6 +224,7 @@ public static class ImportsHandlers
         PageSnapshot snapshot,
         IImportRepository imports,
         IDocumentText documents,
+        IDocumentPictures pictures,
         IBlobStore blobs,
         CancellationToken cancellationToken
     )
@@ -231,8 +234,26 @@ public static class ImportsHandlers
             ?? throw new InvalidOperationException(
                 $"The file of import {command.ImportId} is missing from the blob store."
             );
+        var kind = ImportFileTypes.KindOf(snapshot.ContentType);
         var outcome = TextOf(documents, file, snapshot);
-        if (outcome.IsFailed)
+        if (
+            outcome.IsFailed
+            && kind is { } scanned
+            && (scanned.IsPicture() || ImportScanReading.NeedsPictures(scanned, outcome.Failure))
+        )
+        {
+            if (ImportScanReading.Check(file.Content, scanned, pictures) is { } over)
+            {
+                await imports.MarkFailedAsync(
+                    householdId,
+                    command.ImportId,
+                    over,
+                    cancellationToken
+                );
+                return [];
+            }
+        }
+        else if (outcome.IsFailed)
         {
             await imports.MarkFailedAsync(
                 householdId,
@@ -258,7 +279,7 @@ public static class ImportsHandlers
         Blob file,
         PageSnapshot snapshot
     ) =>
-        ImportFileTypes.KindOf(snapshot.ContentType) is { } kind
+        ImportFileTypes.KindOf(snapshot.ContentType) is { } kind && !kind.IsPicture()
             ? documents.Read(file.Content, kind)
             : DocumentTextOutcome.Failed(ImportFailure.Unreadable);
 
@@ -270,6 +291,8 @@ public static class ImportsHandlers
         IRecipePageReader reader,
         IReadableText readable,
         IDocumentText documents,
+        IDocumentPictures pictures,
+        IImageProcessor images,
         ModelCaller models,
         CancellationToken cancellationToken
     )
@@ -288,8 +311,9 @@ public static class ImportsHandlers
             ?? throw new InvalidOperationException(
                 $"The snapshot of import {command.ImportId} is missing from the blob store."
             );
-        ExtractedRecipe? recipe;
-        Func<string> readableText;
+        ExtractedRecipe? recipe = null;
+        ImportDraft? draft = null;
+        Func<string> readableText = () => "";
         if (import.Kind == ImportSourceKind.Text)
         {
             var text = Encoding.UTF8.GetString(page.Content);
@@ -299,7 +323,38 @@ public static class ImportsHandlers
         else if (import.Kind == ImportSourceKind.File)
         {
             var outcome = TextOf(documents, page, snapshot);
-            if (outcome.IsFailed)
+            var kind = ImportFileTypes.KindOf(snapshot.ContentType);
+            if (
+                outcome.IsFailed
+                && kind is { } scanned
+                && (
+                    scanned.IsPicture() || ImportScanReading.NeedsPictures(scanned, outcome.Failure)
+                )
+            )
+            {
+                var (read, failure) = await ImportScanReading.ReadAsync(
+                    command.Caller,
+                    page.Content,
+                    scanned,
+                    pictures,
+                    images,
+                    models,
+                    cancellationToken
+                );
+                if (read is null)
+                {
+                    await imports.MarkFailedAsync(
+                        householdId,
+                        command.ImportId,
+                        failure!.Value,
+                        cancellationToken
+                    );
+                    return;
+                }
+
+                draft = read;
+            }
+            else if (outcome.IsFailed)
             {
                 await imports.MarkFailedAsync(
                     householdId,
@@ -309,10 +364,12 @@ public static class ImportsHandlers
                 );
                 return;
             }
-
-            var text = outcome.Text;
-            recipe = PastedTextReader.Read(text) with { Method = ExtractedMethod.DocumentText };
-            readableText = () => ReadableText.Cut(text);
+            else
+            {
+                var text = outcome.Text;
+                recipe = PastedTextReader.Read(text) with { Method = ExtractedMethod.DocumentText };
+                readableText = () => ReadableText.Cut(text);
+            }
         }
         else
         {
@@ -321,7 +378,7 @@ public static class ImportsHandlers
             readableText = () => readable.Of(html);
         }
 
-        var draft = await ImportModelFallback.DraftAsync(
+        draft ??= await ImportModelFallback.DraftAsync(
             command.Caller,
             recipe,
             readableText,

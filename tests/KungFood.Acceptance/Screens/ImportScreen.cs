@@ -48,6 +48,12 @@ public sealed class ImportScreen(Device device)
         await Main.GetByRole(AriaRole.Button, new() { Name = "Import file" }).ClickAsync();
     }
 
+    public async Task ShouldSayScansAreReadByAiAsync() =>
+        await Expect(Main)
+            .ToContainTextAsync(
+                "A scan or a photo is read by an AI model, and the file is sent to it."
+            );
+
     public async Task ShouldShowTheFileTextAsync(string fragment) =>
         await Expect(
                 Main.GetByRole(AriaRole.Region, new() { Name = "The text taken from the file" })

@@ -77,4 +77,68 @@ public class NamingAndRecognisingImportFiles
             .That(ImportFileTypes.CleanName(" ", ImportFileKind.Docx))
             .IsEqualTo("recipe.docx");
     }
+
+    [Test]
+    [Arguments("photo-12mp.jpg", ImportFileKind.Jpeg)]
+    [Arguments("orientation-6.jpg", ImportFileKind.Jpeg)]
+    [Arguments("heic-landscape.heic", ImportFileKind.Heic)]
+    [Arguments("heic-12mp.heic", ImportFileKind.Heic)]
+    public async Task A_photo_is_recognised_by_its_content(string fixture, ImportFileKind kind)
+    {
+        await Assert.That(ImportFileTypes.Detect(ImageFixtures.Read(fixture))).IsEqualTo(kind);
+    }
+
+    [Test]
+    public async Task A_png_is_recognised_and_other_pictures_are_not()
+    {
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0];
+
+        await Assert.That(ImportFileTypes.Detect(png)).IsEqualTo(ImportFileKind.Png);
+        await Assert.That(ImportFileTypes.Detect("GIF89a\0\0"u8.ToArray())).IsNull();
+        await Assert.That(ImportFileTypes.Detect("RIFF\0\0\0\0WEBPVP8 "u8.ToArray())).IsNull();
+    }
+
+    [Test]
+    public async Task A_heif_with_a_heic_brand_is_a_heic_and_an_avif_is_not()
+    {
+        static byte[] Ftyp(string major, params string[] compatible) =>
+            [
+                0,
+                0,
+                0,
+                (byte)(16 + (4 * compatible.Length)),
+                .. "ftyp"u8.ToArray(),
+                .. System.Text.Encoding.ASCII.GetBytes(major),
+                0,
+                0,
+                0,
+                0,
+                .. compatible.SelectMany(brand => System.Text.Encoding.ASCII.GetBytes(brand)),
+            ];
+
+        await Assert.That(ImportFileTypes.Detect(Ftyp("heic"))).IsEqualTo(ImportFileKind.Heic);
+        await Assert
+            .That(ImportFileTypes.Detect(Ftyp("mif1", "miaf", "heic")))
+            .IsEqualTo(ImportFileKind.Heic);
+        await Assert.That(ImportFileTypes.Detect(Ftyp("avif", "mif1", "miaf"))).IsNull();
+        await Assert.That(ImportFileTypes.Detect(Ftyp("mif1", "avif"))).IsNull();
+        await Assert.That(ImportFileTypes.Detect(Ftyp("isom", "mp42"))).IsNull();
+    }
+
+    [Test]
+    [Arguments(ImportFileKind.Jpeg, "recipe.jpg")]
+    [Arguments(ImportFileKind.Png, "recipe.png")]
+    [Arguments(ImportFileKind.Heic, "recipe.heic")]
+    public async Task A_blank_name_takes_a_photos_extension_and_each_kind_has_its_content_type(
+        ImportFileKind kind,
+        string expected
+    )
+    {
+        await Assert.That(ImportFileTypes.CleanName(null, kind)).IsEqualTo(expected);
+        await Assert
+            .That(ImportFileTypes.KindOf(ImportFileTypes.ContentTypeOf(kind)))
+            .IsEqualTo(kind);
+        await Assert.That(kind.IsPicture()).IsTrue();
+        await Assert.That(ImportFileKind.Pdf.IsPicture()).IsFalse();
+    }
 }
