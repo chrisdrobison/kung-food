@@ -24,9 +24,18 @@ Issue 132, step 3 of the import pipeline ([plan 03](../plans/03-import.md)): tur
 
 ## What is left
 
-1. **Ingredient groups** ("For the sauce") are not in JSON-LD. A later HTML pass over known recipe-plugin containers recovers them (issue 137); the extracted recipe carries a flat list of ingredient lines until then.
-2. **Pages with no usable data** go to the model fallback on readable text, only for the gaps (issue 139). The score says when.
-3. **RDFa and OpenGraph** are not read. Nor is the `<title>` or the page text.
+1. **Pages with no usable data** go to the model fallback on readable text, only for the gaps (issue 139). The score says when.
+2. **RDFa and OpenGraph** are not read. Nor is the `<title>` or the page text.
+
+## Ingredient groups from the page (issue 137)
+
+Ingredient groups ("For the sauce") are not in JSON-LD. After JSON-LD or microdata has given the ingredient lines, the reader makes a second pass over the same parsed document. `ExtractedRecipe.Ingredients` stays the flat list and the authority; `IngredientGroups` is the same lines under headings, and without recovered groups it is one unnamed group of every line.
+
+1. **Matching is all or nothing.** The pass reads each WP Recipe Maker or Tasty Recipes card in page order. A card is used only if its lines, flattened, are the structured lines: the same number, the same order, each equal after whitespace is collapsed, entities are decoded and case is ignored (an en dash counts as a hyphen). Then every structured line goes into exactly one group, in order, so identical lines in two groups are assigned by position. The text kept is the structured line's, never the page's. If any line differs, is missing or is extra, or the only group has no heading, the result is the single unnamed group. There is no fuzzy matching and no partial grouping. A page with several cards uses the first whose lines match.
+2. **Group names** are plain text, trimmed, with a trailing colon removed; an empty heading is an unnamed group. Markup in a heading is text.
+3. **Plugins read** are those whose markup was checked against real pages on 2026-12-08. WP Recipe Maker: a `.wprm-recipe-ingredients-container` holds `.wprm-recipe-ingredient-group` blocks, each with an optional `.wprm-recipe-group-name` heading and `li.wprm-recipe-ingredient` lines made of amount, unit, name and notes spans. Its JSON-LD line is those spans joined with spaces, and the notes are either appended bare (Budget Bytes) or wrapped in parentheses (Natasha's Kitchen, RecipeTin Eats), so a card is tried both ways. Tasty Recipes: a `.tasty-recipes-ingredients` card whose body (`.tasty-recipes-ingredients-body`, or a bare `div[data-tasty-recipes-customization]`) is a run of `ul` lists, each optionally preceded by a `p` holding only bold text; its JSON-LD line is the list item's text without the checkbox. Only two of the sampled pages had more than one group (RecipeTin Eats, Pinch of Yum, three each), and both are recovered.
+4. **Not read.** Mediavine Create, whose markup no sampled page used, so it is left out rather than written from memory. King Arthur, 101 Cookbooks and Delish use their own theme markup; King Arthur has three ingredient sections there, and a reader for it would be one site's rule. A WP Recipe Maker card whose JSON-LD drops the notes of some lines but not others (one sampled page) does not match and keeps one group.
+5. **It cannot lose a line.** The pass runs on the same document, throws nothing out of the reader, and any failure leaves the recipe as JSON-LD gave it.
 
 ## Checked against real pages
 

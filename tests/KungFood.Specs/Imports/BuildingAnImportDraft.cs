@@ -112,6 +112,27 @@ public class BuildingAnImportDraft
     }
 
     [Test]
+    public async Task Recovered_groups_become_ingredient_groups_with_their_names_and_each_line_read()
+    {
+        var recipe = Recipe("1 cup milk", "2 eggs", "salt") with
+        {
+            IngredientGroups = [new("Batter", ["1 cup milk", "2 eggs"]), new(null, ["salt"])],
+        };
+
+        var draft = ImportDraft.From(recipe)!;
+
+        await Assert
+            .That(draft.IngredientGroups.Select(g => g.Name))
+            .IsEquivalentTo(["Batter", null], CollectionOrdering.Matching);
+        await Assert
+            .That(draft.IngredientGroups.Select(g => g.Lines.Count))
+            .IsEquivalentTo([2, 1], CollectionOrdering.Matching);
+        await Assert.That(draft.IngredientGroups[0].Lines[0].Food).IsEqualTo("milk");
+        await Assert.That(draft.IngredientGroups[0].Lines[0].Quantity!.Unit).IsEqualTo(Unit.Cup);
+        await Assert.That(draft.IngredientGroups[1].Lines[0].Text).IsEqualTo("salt");
+    }
+
+    [Test]
     public async Task Step_sections_become_step_groups_with_their_names_and_order()
     {
         var recipe = Recipe("2 eggs") with

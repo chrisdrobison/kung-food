@@ -2,13 +2,25 @@ namespace KungFood.Domain.Imports;
 
 /// <summary>
 /// What a page's structured data says about its recipe, with the author's wording kept: only entities, tags and
-/// whitespace are cleaned. Ingredient lines are the page's strings in order; groups are not in structured data.
+/// whitespace are cleaned. Ingredient lines are the page's strings in order; structured data has no groups.
 /// </summary>
 public sealed record ExtractedRecipe
 {
+    private IReadOnlyList<ExtractedIngredientGroup>? ingredientGroups;
+
     public string? Title { get; init; }
 
     public IReadOnlyList<string> Ingredients { get; init; } = [];
+
+    /// <summary>
+    /// The same lines under the headings the page's recipe plugin gives them. Without recovered groups, one unnamed
+    /// group holds every line.
+    /// </summary>
+    public IReadOnlyList<ExtractedIngredientGroup> IngredientGroups
+    {
+        get => ingredientGroups ?? (Ingredients.Count == 0 ? [] : [new(null, Ingredients)]);
+        init => ingredientGroups = value;
+    }
 
     public IReadOnlyList<ExtractedStepSection> StepSections { get; init; } = [];
 

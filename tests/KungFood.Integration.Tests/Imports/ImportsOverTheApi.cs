@@ -5,6 +5,7 @@ using Aspire.Hosting.Testing;
 using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.Passkeys;
 using KungFood.StandIns;
+using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.Imports;
 
@@ -100,6 +101,38 @@ public class ImportsOverTheApi
             .That(draft.GetProperty("completeness").GetProperty("hasSteps").GetBoolean())
             .IsTrue();
         await Assert.That(again.GetProperty("draft").GetRawText()).IsEqualTo(draft.GetRawText());
+    }
+
+    [Test]
+    public async Task A_page_whose_recipe_plugin_groups_the_ingredients_gives_a_draft_with_those_groups()
+    {
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew-wprm") }
+        );
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+
+        var started = await browser.Post(
+            $"/api/households/{household}/imports",
+            new { url = site.UrlOf("/lentil-stew").AbsoluteUri }
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        var settled = await Settled(browser, household, importId);
+
+        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
+        var groups = settled.GetProperty("draft").GetProperty("ingredientGroups");
+        await Assert
+            .That(groups.EnumerateArray().Select(g => g.GetProperty("name").GetString()!))
+            .IsEquivalentTo(["The lentils", "The base", "The broth"], CollectionOrdering.Matching);
+        await Assert
+            .That(groups.EnumerateArray().Select(g => g.GetProperty("lines").GetArrayLength()))
+            .IsEquivalentTo([1, 4, 3], CollectionOrdering.Matching);
+        await Assert
+            .That(groups[0].GetProperty("lines")[0].GetProperty("text").GetString())
+            .IsEqualTo("1½ cups brown lentils (rinsed)");
     }
 
     [Test]
