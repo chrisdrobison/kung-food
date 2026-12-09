@@ -120,4 +120,28 @@ public class ReadingWordFiles
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.Unreadable);
     }
+
+    [Test]
+    public async Task Recipes_written_as_headed_paragraphs_with_blank_paragraphs_between_them_are_found_one_by_one()
+    {
+        var docx = DocumentFixtures.Docx(
+            DocumentFixtures.Heading("Lentil Soup"),
+            DocumentFixtures.Paragraph("Ingredients"),
+            DocumentFixtures.ListItem("1 cup lentils"),
+            DocumentFixtures.Paragraph("Method"),
+            DocumentFixtures.ListItem("Simmer the lentils."),
+            DocumentFixtures.Paragraph(""),
+            DocumentFixtures.Heading("Pear Tart"),
+            DocumentFixtures.Paragraph("Ingredients"),
+            DocumentFixtures.ListItem("3 pears"),
+            DocumentFixtures.Paragraph("Method"),
+            DocumentFixtures.ListItem("Bake the tart.")
+        );
+
+        var outcome = Documents.Read(docx, ImportFileKind.Docx);
+        var found = RecipeSplitter.FindSeveral(outcome.Text);
+
+        await Assert.That(found.Select(f => f.Title)).IsEquivalentTo(["Lentil Soup", "Pear Tart"]);
+        await Assert.That(found.All(f => f.Steps == 1)).IsTrue();
+    }
 }

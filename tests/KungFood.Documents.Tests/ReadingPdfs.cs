@@ -100,4 +100,20 @@ public class ReadingPdfs
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.Unreadable);
     }
+
+    [Test]
+    public async Task Recipes_on_separate_pages_with_no_blank_lines_between_them_are_found_one_by_one()
+    {
+        var pdf = DocumentFixtures.Pdf(
+            ["Lentil Soup", "Ingredients", "1 cup lentils", "Method", "1. Simmer the lentils."],
+            ["Pear Tart", "Ingredients", "3 pears", "1 sheet pastry", "Method", "1. Bake the tart."]
+        );
+
+        var outcome = Documents.Read(pdf, ImportFileKind.Pdf);
+        var found = RecipeSplitter.FindSeveral(outcome.Text);
+
+        await Assert.That(found.Select(f => f.Title)).IsEquivalentTo(["Lentil Soup", "Pear Tart"]);
+        await Assert.That(found.Select(f => f.IngredientLines)).IsEquivalentTo([1, 2]);
+        await Assert.That(found[1].Text).DoesNotContain("lentils");
+    }
 }

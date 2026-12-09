@@ -106,4 +106,65 @@ internal sealed class InMemoryImports : IImportRepository
         };
         return Task.FromResult(true);
     }
+
+    public Task<bool> MarkNeedsChoiceAsync(
+        Guid householdId,
+        Guid importId,
+        PageSnapshot snapshot,
+        CancellationToken cancellationToken = default
+    ) => throw new NotSupportedException();
+
+    public Task<IReadOnlyList<Import>> ListChildrenAsync(
+        Guid householdId,
+        Guid parentId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult<IReadOnlyList<Import>>([
+            .. _kept
+                .Where(k => k.Key.Household == householdId && k.Value.ParentId == parentId)
+                .Select(k => k.Value)
+                .OrderBy(i => i.PartIndex),
+        ]);
+
+    public Task<IReadOnlyList<Import>> ListOpenAsync(
+        Guid householdId,
+        int limit,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult<IReadOnlyList<Import>>([
+            .. _kept
+                .Where(k =>
+                    k.Key.Household == householdId
+                    && k.Value.Status
+                        is not (
+                            ImportStatus.Saved
+                            or ImportStatus.RecipeDeleted
+                            or ImportStatus.Discarded
+                        )
+                )
+                .Select(k => k.Value)
+                .OrderByDescending(i => i.StartedAt)
+                .Take(limit),
+        ]);
+
+    public Task<bool> MarkDiscardedAsync(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (
+            !_kept.TryGetValue((householdId, importId), out var import)
+            || import.Status
+                is not (ImportStatus.NeedsChoice or ImportStatus.Drafted or ImportStatus.Failed)
+        )
+            return Task.FromResult(false);
+        _kept[(householdId, importId)] = import with
+        {
+            Status = ImportStatus.Discarded,
+            Snapshot = null,
+            Draft = null,
+        };
+        return Task.FromResult(true);
+    }
 }

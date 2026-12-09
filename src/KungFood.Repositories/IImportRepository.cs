@@ -55,11 +55,40 @@ public interface IImportRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Marks an import that is queued, fetched or drafted as failed, keeping its snapshot and dropping any draft. False, with nothing changed, when the household has no such import or it has already failed, been saved or had its recipe deleted.</summary>
+    /// <summary>Marks an import that is queued, fetched or drafted as failed, keeping its snapshot and dropping any draft. False, with nothing changed, when the household has no such import or it has already failed, been saved, had its recipe deleted or been discarded.</summary>
     Task<bool> MarkFailedAsync(
         Guid householdId,
         Guid importId,
         ImportFailure failure,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Marks a queued import as waiting for a choice among the recipes found in its text, keeping its snapshot. False, with nothing changed, when the household has no such import or it is no longer queued.</summary>
+    Task<bool> MarkNeedsChoiceAsync(
+        Guid householdId,
+        Guid importId,
+        PageSnapshot snapshot,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>The imports made from the recipes chosen out of one import, oldest first, whatever their state.</summary>
+    Task<IReadOnlyList<Import>> ListChildrenAsync(
+        Guid householdId,
+        Guid parentId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>The household's imports that are not finished (queued, fetched, waiting for a choice, drafted or failed), newest first, at most <paramref name="limit"/>.</summary>
+    Task<IReadOnlyList<Import>> ListOpenAsync(
+        Guid householdId,
+        int limit,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Marks an import that is waiting for a choice, drafted or failed as discarded, dropping its snapshot and draft. False, with nothing changed, when the household has no such import or it is in another state.</summary>
+    Task<bool> MarkDiscardedAsync(
+        Guid householdId,
+        Guid importId,
         CancellationToken cancellationToken = default
     );
 }

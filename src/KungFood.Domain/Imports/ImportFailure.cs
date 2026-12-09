@@ -47,4 +47,7 @@ public enum ImportFailure
 
     /// <summary>A Word file with no text holds more pictures than a model is asked to read in one call.</summary>
     TooManyImages,
+
+    /// <summary>The text holds more recipes than can be offered for a choice at once (<see cref="ImportRules.MaxFoundRecipes"/>).</summary>
+    TooManyRecipes,
 }

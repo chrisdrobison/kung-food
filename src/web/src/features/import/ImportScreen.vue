@@ -7,7 +7,9 @@ import { draftFromImport } from '@/features/recipe/editor/draftFromImport'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import DiscardImport from './DiscardImport.vue'
 import DuplicateNotice from './DuplicateNotice.vue'
+import ImportChoice from './ImportChoice.vue'
 import { duplicateNoticeOf } from './duplicateNotice'
 import { startImportOf } from './importSource'
 import ImportSourcePanel from './ImportSourcePanel.vue'
@@ -19,6 +21,9 @@ const props = defineProps<{ importId: string }>()
 const router = useRouter()
 const root = ref<HTMLElement | null>(null)
 const { detail, failure, phase, retry } = useImport(props.importId)
+const parentLink = computed(() =>
+  detail.value?.parentId ? { name: 'import', params: { importId: detail.value.parentId } } : null,
+)
 const retrying = ref(false)
 const retryProblem = ref<string>()
 
@@ -46,6 +51,10 @@ const announcement = computed(() => {
       return 'The import is taking longer than expected.'
     case 'failed':
       return 'The import did not work.'
+    case 'choose':
+      return `The ${file.value ? 'file' : 'text'} holds ${detail.value?.found?.length ?? 'several'} recipes. Choose which to import.`
+    case 'discarded':
+      return 'This import was discarded.'
     case 'drafted':
       return `The recipe was read. ${duplicates.value ? `${duplicates.value.title}. ` : ''}${scan.value ? 'Check it against your file, then save it.' : `Review it beside the ${file.value ? "file's text" : pasted.value ? 'text' : 'page'} and save it.`}`
     case 'saved':
@@ -104,7 +113,10 @@ async function tryAgain() {
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
 
     <RecipeEditor v-if="phase === 'drafted' && imported" :imported="imported" heading="Review the imported recipe">
-      <template v-if="duplicates || detail!.draft!.unsplit" #notice>
+      <template v-if="duplicates || detail!.draft!.unsplit || parentLink" #notice>
+        <div v-if="parentLink">
+          <AppButton variant="quiet" :label="`Back to the other recipes in this ${file ? 'file' : 'text'}`" :to="parentLink" data-back-to-choice />
+        </div>
         <DuplicateNotice v-if="duplicates" :notice="duplicates" />
         <AppAlert v-if="detail!.draft!.unsplit" tone="caution" title="This text could not be split" data-unsplit-notice>
           No Ingredients or Method heading was found, so all of the text is in the first step, as one block. Cut it into
@@ -125,6 +137,13 @@ async function tryAgain() {
       <template v-if="phase === 'loading'">
         <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Opening the import…</h1>
       </template>
+
+      <ImportChoice
+        v-else-if="phase === 'choose' && detail"
+        :detail="detail"
+        @chosen="retry"
+        @discarded="router.push({ name: 'import-start' })"
+      />
 
       <template v-else-if="phase === 'progress' || phase === 'timedOut'">
         <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Importing a recipe</h1>
@@ -148,8 +167,19 @@ async function tryAgain() {
           <AppAlert v-if="retryProblem" title="The import was not started">{{ retryProblem }}</AppAlert>
           <p v-if="file && fileName" class="break-all text-ink-muted">{{ fileName }}</p>
           <p v-else-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
-          <div v-if="file" class="flex flex-wrap gap-3">
+          <div v-if="parentLink" class="flex flex-wrap gap-3">
+            <AppButton :label="`Back to the other recipes in this ${file ? 'file' : 'text'}`" :to="parentLink" data-back-to-choice />
+          </div>
+          <div v-else-if="file" class="flex flex-wrap gap-3">
             <AppButton label="Choose another file" :to="{ path: '/recipes/import', query: { source: 'file' } }" />
+            <DiscardImport
+              v-if="detail"
+              :import-id="detail.id"
+              state="Failed"
+              kind="File"
+              :name="fileName"
+              @discarded="router.push({ name: 'import-start' })"
+            />
           </div>
           <div v-else-if="pasted" class="flex flex-wrap gap-3">
             <AppButton label="Paste again" :to="{ path: '/recipes/import', query: { source: 'text' } }" />
@@ -193,6 +223,15 @@ async function tryAgain() {
           <AppButton v-if="file" label="Choose the file again" :to="{ path: '/recipes/import', query: { source: 'file' } }" />
           <AppButton v-else-if="pasted" label="Paste again" :to="{ path: '/recipes/import', query: { source: 'text' } }" />
           <AppButton v-else label="Import again" :loading="retrying" @click="tryAgain" />
+        </div>
+      </template>
+
+      <template v-else-if="phase === 'discarded'">
+        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Import discarded</h1>
+        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <div class="space-y-3 sm:max-w-xl">
+          <p data-discarded>This import was discarded and its saved copy was removed.</p>
+          <AppButton variant="secondary" label="Import a recipe" to="/recipes/import" />
         </div>
       </template>
 

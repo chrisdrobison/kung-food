@@ -51,6 +51,27 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     public Task WhenIUploadAScan(string name) =>
         screens.Import.ImportFileAsync(name, RecipeFile.ScannedPdf());
 
+    [When("I upload a PDF of a cookbook with three recipes named {string}")]
+    public Task WhenIUploadACookbook(string name) =>
+        screens.Import.ImportFileAsync(name, RecipeFile.CookbookPdf());
+
+    [Then("I am told the file holds {int} recipes")]
+    public Task ThenTheFileHolds(int count) => screens.Import.ShouldOfferAChoiceOfAsync(count);
+
+    [When("I tick the recipes {string} and {string} and import them")]
+    public Task WhenITickAndImport(string first, string second) =>
+        screens.Import.ChooseRecipesAsync(first, second);
+
+    [When("I open the import screen")]
+    public Task WhenIOpenTheImportScreen() => screens.Import.OpenTheImportScreenAsync();
+
+    [Then("the queue lists {string} and {string} under {string}, each ready to review")]
+    public Task ThenTheQueueLists(string first, string second, string document) =>
+        screens.Import.ShouldQueueUnderAsync(document, first, second);
+
+    [When("I open {string} from the queue")]
+    public Task WhenIOpenFromTheQueue(string name) => screens.Import.OpenFromTheQueueAsync(name);
+
     [Then("I am told that scans and photos are read by an AI model and the file is sent to it")]
     public Task ThenTheFileHintSaysAiReadsScans() =>
         screens.Import.ShouldSayScansAreReadByAiAsync();

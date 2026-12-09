@@ -17,7 +17,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209162942_AddImportFile";
+    public override string LastMigrationId => "20261209175331_AddImportParts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -213,6 +213,16 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("PartIndex")
+                    .HasColumnType("integer");
+
+                b.Property<string>("PartTitle")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
                 b.Property<DateTimeOffset?>("RecipeDeletedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -270,6 +280,10 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)");
 
                 b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "ParentId", "PartIndex")
+                    .IsUnique()
+                    .HasFilter("\"ParentId\" IS NOT NULL AND \"Status\" NOT IN ('Discarded', 'RecipeDeleted')");
 
                 b.ToTable("Imports");
             });

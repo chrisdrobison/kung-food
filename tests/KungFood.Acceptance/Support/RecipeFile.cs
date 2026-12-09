@@ -36,4 +36,33 @@ internal static class RecipeFile
 
         return builder.Build();
     }
+
+    /// <summary>A PDF with a text layer holding three invented recipes one after the other.</summary>
+    public static byte[] CookbookPdf()
+    {
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var page = builder.AddPage(595, 842);
+        var lines = new[] { "Lentil Soup", "Pear Tart", "Beet Salad" }.SelectMany(title =>
+            (string[])
+                [
+                    title,
+                    "Ingredients",
+                    "2 cups flour",
+                    "1 tbsp salt",
+                    "3 eggs",
+                    "Method",
+                    "1. Mix everything together.",
+                    "2. Cook until done.",
+                ]
+        );
+        var y = 800;
+        foreach (var line in lines)
+        {
+            page.AddText(line, 12, new PdfPoint(50, y), font);
+            y -= 20;
+        }
+
+        return builder.Build();
+    }
 }

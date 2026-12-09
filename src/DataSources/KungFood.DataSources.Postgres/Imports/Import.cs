@@ -43,4 +43,10 @@ public sealed class Import
     public DateTimeOffset? RecipeDeletedAt { get; set; }
 
     public Guid? RecipeDeletedBy { get; set; }
+
+    public Guid? ParentId { get; set; }
+
+    public int? PartIndex { get; set; }
+
+    public string? PartTitle { get; set; }
 }

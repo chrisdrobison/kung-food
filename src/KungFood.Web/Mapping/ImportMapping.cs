@@ -44,7 +44,40 @@ internal static class ImportMapping
             import.Status == ImportStatus.RecipeDeleted ? import.RecipeDeletedAt : null,
             Enum.Parse<ImportSourceKind>(import.Kind.ToString()),
             import.Status == ImportStatus.Drafted ? import.Text : null,
-            import.FileName
+            import.FileName,
+            import.ParentId,
+            import.PartIndex,
+            import.Found is { } found
+                ?
+                [
+                    .. found.Select(recipe => new FoundRecipeDetail(
+                        recipe.Index,
+                        recipe.Title,
+                        recipe.IngredientLines,
+                        recipe.Steps,
+                        [.. recipe.Preview]
+                    )),
+                ]
+                : null,
+            import.Children is { } children ? [.. children.Select(ToListItem)] : null
+        );
+
+    public static ImportListItem ToListItem(this Import import) =>
+        new(
+            import.Id,
+            Enum.Parse<ImportSourceKind>(import.Kind.ToString()),
+            Enum.Parse<ImportState>(import.Status.ToString()),
+            import.DisplayName,
+            import.StartedAt,
+            import.Failure is { } failure
+                ? new ImportFailureDetail(
+                    Enum.Parse<ImportFailureCode>(failure.ToString()),
+                    failure.Sentence(import.Kind)
+                )
+                : null,
+            import.ParentId,
+            import.PartIndex,
+            import.Status == ImportStatus.Saved ? import.RecipeId : null
         );
 
     internal static ImportDraftDetail ToDetail(this ImportDraft draft) =>
@@ -127,6 +160,8 @@ internal static class ImportMapping
                 "The file has more pages or more text than can be imported. Choose a file with just the recipe in it.",
             ImportFailure.NothingReadable when kind == Domain.Imports.ImportSourceKind.File =>
                 "The file was read, but no recipe could be found in its text.",
+            ImportFailure.TooManyRecipes =>
+                "This document holds more than 50 recipes, which is more than can be offered at once. Split it into smaller files and import those.",
             ImportFailure.BlockedAddress =>
                 "That address is private, or leads somewhere private, so it was not fetched. Only public web pages on the standard ports can be imported.",
             ImportFailure.NotAllowedByRobots =>

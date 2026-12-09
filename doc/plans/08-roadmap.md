@@ -32,7 +32,7 @@ Still open at the end of Phase 0, none of them a failed check:
 Answers frustrations 1, 6, 9, 10, 11.
 
 1. Recipe model, structured editor with groups, versions.
-2. Import: URL, pasted text, photo, PDF, Word, Google Drive, Paprika. Review screen, delete a recipe (an imported one too), batch queue. Built: URL, pasted text, a text PDF or Word `.docx` file with one recipe ([ADR 0030](../decisions/0030-importing-an-uploaded-file.md)), and a scanned PDF, a photo or a Word file of pictures read by a vision model ([ADR 0031](../decisions/0031-reading-scans-and-photos-with-a-model.md)); several recipes in one file, an image preview beside the draft, Drive and Paprika are not.
+2. Import: URL, pasted text, photo, PDF, Word, Google Drive, Paprika. Review screen, delete a recipe (an imported one too), batch queue. Built: URL, pasted text, a text PDF or Word `.docx` file with one recipe ([ADR 0030](../decisions/0030-importing-an-uploaded-file.md)), and a scanned PDF, a photo or a Word file of pictures read by a vision model ([ADR 0031](../decisions/0031-reading-scans-and-photos-with-a-model.md)); several recipes in one file, found by code and chosen from a list with a queue of unfinished imports ([ADR 0032](../decisions/0032-several-recipes-in-one-document.md)); an image preview beside the draft, Drive and Paprika are not.
 3. Image pipeline and phone capture.
 4. Scaling by servings and factor, US and metric display.
 5. Food master seeded from USDA data.
