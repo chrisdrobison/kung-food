@@ -52,6 +52,7 @@ internal sealed class InMemoryImports : IImportRepository
         Guid householdId,
         Guid importId,
         ImportDraft draft,
+        bool fetchImage = false,
         CancellationToken cancellationToken = default
     ) => throw new NotSupportedException();
 
@@ -167,18 +168,6 @@ internal sealed class InMemoryImports : IImportRepository
         };
         return Task.FromResult(true);
     }
-
-    public Task<bool> MarkImageFetchingAsync(
-        Guid householdId,
-        Guid importId,
-        CancellationToken cancellationToken = default
-    ) =>
-        Change(
-            householdId,
-            importId,
-            import => import is { Status: ImportStatus.Drafted, Image: null },
-            import => import with { Image = ImportImage.Fetching }
-        );
 
     public Task<bool> MarkImageKeptAsync(
         Guid householdId,
