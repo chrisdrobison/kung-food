@@ -101,9 +101,16 @@ describe('account page', () => {
     app.stop()
   })
 
-  it('is reachable from the account menu', async () => {
+  it('is reachable from the account row in the sidebar', async () => {
     const app = await mountRoutedApp('/recipes', signedIn(passkeyOnly), true)
-    expect(link(app.root, 'Your account')?.getAttribute('href')).toBe('/account')
+    expect(link(app.root, 'Cook')?.getAttribute('href')).toBe('/account')
+    app.stop()
+  })
+
+  it('has Appearance and Sign out sections under the page heading, after the sign-in methods', async () => {
+    const app = await mountRoutedApp('/account', signedIn(passkeyOnly), true)
+    const headings = [...app.root.querySelectorAll('main h1, main h2')].map((h) => `${h.tagName} ${h.textContent}`)
+    expect(headings).toEqual(['H1 Your account', 'H2 Ways to sign in', 'H2 Appearance', 'H2 Sign out'])
     app.stop()
   })
 

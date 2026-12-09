@@ -8,7 +8,8 @@ const props = withDefaults(
   defineProps<{
     label: string
     to: RouteLocationRaw
-    icon: AppIconName
+    icon?: AppIconName
+    accessibleName?: string
     layout?: 'stacked' | 'inline'
   }>(),
   { layout: 'inline' },
@@ -27,6 +28,7 @@ const current = computed(() => {
     <a
       :href="href"
       :aria-current="current ? 'page' : undefined"
+      :aria-label="accessibleName"
       class="relative flex min-h-11 min-w-11 items-center rounded-lg text-ink-muted no-underline hover:bg-sunken hover:text-ink"
       :class="[
         layout === 'stacked' ? 'flex-col justify-center gap-0.5 px-2 py-1.5 text-xs' : 'gap-3 px-3 py-2 text-base',
@@ -40,8 +42,8 @@ const current = computed(() => {
         class="absolute rounded-full bg-highlight"
         :class="layout === 'stacked' ? 'inset-x-4 top-0 h-1' : 'inset-y-2 left-0 w-1'"
       />
-      <AppIcon :name="icon" class="size-6 shrink-0" />
-      <span>{{ label }}</span>
+      <slot name="icon"><AppIcon v-if="icon" :name="icon" class="size-6 shrink-0" /></slot>
+      <span class="min-w-0 truncate">{{ label }}</span>
     </a>
   </RouterLink>
 </template>
