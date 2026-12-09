@@ -6,8 +6,18 @@ namespace KungFood.Acceptance.Steps;
 [Binding]
 public sealed class RecipePhotosSteps(AppScreens screens)
 {
-    [When("I add the photo {string} to the recipe")]
-    public Task WhenIAddThePhoto(string name) => screens.Photo.AddAsync(name);
+    [When("I choose the photo {string} for the recipe")]
+    public Task WhenIChooseThePhoto(string name) => screens.Photo.ChooseAsync(name);
+
+    [Then("the editor says the photo is not saved yet")]
+    public Task ThenTheEditorSaysThePhotoIsNotSavedYet() =>
+        screens.Photo.ShouldSayItIsNotSavedYetAsync();
+
+    [When("I leave the editor without saving")]
+    public Task WhenILeaveTheEditorWithoutSaving() => screens.Photo.LeaveWithoutSavingAsync();
+
+    [When("I save the recipe and wait for it to open")]
+    public Task WhenISaveAndWait() => screens.Photo.SaveAndWaitForTheRecipeAsync();
 
     [Then("the recipe shows its photo")]
     public Task ThenTheRecipeShowsItsPhoto() => screens.Photo.ShouldShowItsPhotoAsync();
@@ -16,8 +26,8 @@ public sealed class RecipePhotosSteps(AppScreens screens)
     public Task ThenTheListShowsAThumbnail(string title) =>
         screens.Photo.ShouldShowAThumbnailInTheListAsync(title);
 
-    [When("I remove the photo after confirming")]
-    public Task WhenIRemoveThePhoto() => screens.Photo.RemoveAfterConfirmingAsync();
+    [When("I remove the photo")]
+    public Task WhenIRemoveThePhoto() => screens.Photo.MarkForRemovalAsync();
 
     [Then("the recipe {string} has no photo and no way to add one while reading")]
     public Task ThenTheRecipeHasNoPhoto(string title) =>

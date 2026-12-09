@@ -1,6 +1,6 @@
 # 0033: A recipe has one photo, held beside it, made into sized copies in the background and served only through the API
 
-Date: 2026-12-09. Status: accepted.
+Date: 2026-12-09. Status: accepted. The editor's rule that a photo is sent when it is chosen was replaced by [ADR 0036](0036-photo-saved-with-the-recipe.md).
 
 ## Context
 

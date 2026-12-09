@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import type { RecipeDetail } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -8,6 +8,7 @@ import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppField from '@/ui/AppField.vue'
 import AppSortable from '@/ui/AppSortable.vue'
 import RecipePhotoArea from '../photo/RecipePhotoArea.vue'
+import { useHeldPhoto } from '../photo/useHeldPhoto'
 import AiMark from './AiMark.vue'
 import { aiConfirmLabel, aiMarkText, aiNotice } from './aiReview'
 import IngredientGroupEditor from './IngredientGroupEditor.vue'
@@ -23,15 +24,17 @@ const props = defineProps<{ recipe?: RecipeDetail; imported?: ImportedDraft; hea
 const router = useRouter()
 const form = ref<HTMLElement | null>(null)
 const editor = createRecipeEditor(props.recipe ?? props.imported)
-const { working, errors, alert, conflict, confirmProblem, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value)
+const heldPhoto = useHeldPhoto()
+const unsaved = computed(() => editor.dirty.value || heldPhoto.pending.value)
+const { working, errors, alert, conflict, confirmProblem, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value, heldPhoto)
 const { message: announcement, moves } = provideEditorMoves(editor, () => form.value)
 
 const leaveQuestion = 'Leave without saving? What you changed here will be lost.'
 
-onBeforeRouteLeave(() => !editor.dirty.value || window.confirm(leaveQuestion))
+onBeforeRouteLeave(() => !unsaved.value || window.confirm(leaveQuestion))
 
 const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-  if (!editor.dirty.value) return
+  if (!unsaved.value) return
   event.preventDefault()
   event.returnValue = ''
 }
@@ -64,10 +67,7 @@ function addStepGroup() {
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
 
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
-    <template v-if="recipe">
-      <RecipePhotoArea :recipe-id="recipe.id" :title="recipe.title" :photo="recipe.photo" />
-      <p class="-mt-2 mb-6 text-sm text-ink-muted">A photo is saved as soon as you choose it, apart from the changes below.</p>
-    </template>
+    <RecipePhotoArea v-if="!imported" :recipe-id="recipe?.id" :title="recipe?.title ?? editor.draft.title" :photo="recipe?.photo" :held="heldPhoto" />
     <div :class="$slots.aside ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-8' : ''">
       <form ref="form" class="space-y-6 sm:max-w-2xl" novalidate @submit.prevent="save" @keydown="keydown">
         <AppAlert v-if="alert" :title="alert.title">{{ alert.message }}</AppAlert>

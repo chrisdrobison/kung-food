@@ -13,7 +13,7 @@ public sealed class RecipePhotoScreen(Device device)
 
     private ILocator Area => Main.GetByRole(AriaRole.Region, new() { Name = "Photo" });
 
-    public Task AddAsync(string name) =>
+    public Task ChooseAsync(string name) =>
         Area.GetByLabel("Add a photo")
             .SetInputFilesAsync(
                 new FilePayload
@@ -61,14 +61,36 @@ public sealed class RecipePhotoScreen(Device device)
             )
             .ToBeVisibleAsync(Slow);
 
-    public async Task RemoveAfterConfirmingAsync()
+    public async Task ShouldSayItIsNotSavedYetAsync() =>
+        await Expect(Area.GetByText("New photo, saved when you save the recipe"))
+            .ToBeVisibleAsync();
+
+    public async Task MarkForRemovalAsync()
     {
         await Area.GetByRole(AriaRole.Button, new() { Name = "Remove photo" }).ClickAsync();
-        await device
-            .Page.GetByRole(AriaRole.Dialog)
-            .GetByRole(AriaRole.Button, new() { Name = "Remove photo" })
-            .ClickAsync();
-        await Expect(Area.GetByLabel("Add a photo")).ToBeVisibleAsync();
+        await Expect(Area.GetByText("The photo will be removed when you save the recipe"))
+            .ToBeVisibleAsync();
+    }
+
+    public async Task SaveAndWaitForTheRecipeAsync()
+    {
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Save recipe" }).ClickAsync();
+        await device.Page.WaitForURLAsync(new Regex(@"/recipes/[^/]+$"));
+    }
+
+    public async Task LeaveWithoutSavingAsync()
+    {
+        void Accept(object? sender, IDialog dialog) => _ = dialog.AcceptAsync();
+        device.Page.Dialog += Accept;
+        try
+        {
+            await Main.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
+            await device.Page.WaitForURLAsync(new Regex(@"/recipes/[^/]+$"));
+        }
+        finally
+        {
+            device.Page.Dialog -= Accept;
+        }
     }
 
     public async Task ShouldHaveNoneAndNoWayToAddOneAsync(string title)

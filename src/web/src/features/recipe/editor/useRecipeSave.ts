@@ -2,7 +2,8 @@ import { nextTick, ref } from 'vue'
 import type { Router } from 'vue-router'
 import { ApiProblem } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
-import { failureOf, loadRecipe, saveNewRecipe, saveRecipeChanges } from '../recipeSource'
+import type { HeldPhoto } from '../photo/useHeldPhoto'
+import { failureOf, loadRecipe, saveNewRecipe, saveRecipeChanges, sendRecipePhotoChange } from '../recipeSource'
 import { aiConfirmMissing } from './aiReview'
 import type { FieldProblem, RecipeEditor } from './recipeEditor'
 
@@ -28,7 +29,8 @@ const unreachable = (message: string): SaveAlert => ({
   message: `${message} What you typed is still here.`,
 })
 
-export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined, router: Router, root: () => HTMLElement | null) {
+export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined, router: Router, root: () => HTMLElement | null, photo?: HeldPhoto) {
+  let savedId = recipeId
   const working = ref(false)
   const errors = ref<Record<string, string>>({})
   const alert = ref<SaveAlert | null>(null)
@@ -67,34 +69,59 @@ export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined
         : { title: 'The recipe was not saved', message: failure.message }
   }
 
+  async function sendPhoto(id: string) {
+    if (!photo?.pending.value) return true
+    try {
+      const file = photo.file.value
+      await sendRecipePhotoChange(id, file ? { file } : { remove: true })
+      photo.clear()
+      return true
+    } catch (error) {
+      alert.value = {
+        title: 'The recipe was saved, but the photo was not',
+        message: `${failureOf(error).message} Choose a different photo, or press Save recipe to send this one again.`,
+      }
+      return false
+    }
+  }
+
   async function save() {
     alert.value = null
     errors.value = {}
     conflict.value = false
     confirmProblem.value = undefined
-    if (editor.ai && !editor.aiConfirmed.value) return askForConfirmation()
-    const problems = editor.check()
-    if (problems.length > 0) return show(problems)
+    const photoOnly = savedId !== undefined && photo?.pending.value === true && !editor.dirty.value
+    if (!photoOnly) {
+      if (editor.ai && !editor.aiConfirmed.value) return askForConfirmation()
+      const problems = editor.check()
+      if (problems.length > 0) return show(problems)
+    }
 
     working.value = true
     try {
-      const saved = recipeId
-        ? await saveRecipeChanges(recipeId, editor.toUpdatedRecipe())
-        : await saveNewRecipe(editor.toNewRecipe())
-      editor.markSaved()
-      await router.replace({ name: 'recipe', params: { recipeId: saved.id } })
-    } catch (error) {
-      refused(error)
+      if (!photoOnly) {
+        let saved
+        try {
+          saved = savedId ? await saveRecipeChanges(savedId, editor.toUpdatedRecipe()) : await saveNewRecipe(editor.toNewRecipe())
+        } catch (error) {
+          return refused(error)
+        }
+        savedId = saved.id
+        if (photo?.pending.value) editor.reset(saved)
+        else editor.markSaved()
+      }
+      if (!(await sendPhoto(savedId!))) return
+      await router.replace({ name: 'recipe', params: { recipeId: savedId! } })
     } finally {
       working.value = false
     }
   }
 
   async function loadLatest() {
-    if (!recipeId) return
+    if (!savedId) return
     alert.value = null
     try {
-      const latest = await loadRecipe(recipeId)
+      const latest = await loadRecipe(savedId)
       if (latest.fromCache) {
         alert.value = unreachable('Could not reach Kung Food to load the latest version.')
         return
