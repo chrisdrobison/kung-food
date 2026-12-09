@@ -12,4 +12,11 @@
     <ProjectReference Include="../../src/KungFood.AppHost/KungFood.AppHost.csproj" />
     <ProjectReference Include="../KungFood.StandIns/KungFood.StandIns.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None
+      Include="../../src/fixtures/recipe-pages/*.html"
+      Link="fixtures/recipe-pages/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
 </Project>

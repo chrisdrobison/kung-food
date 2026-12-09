@@ -17,4 +17,7 @@ public enum ImportState
 
     /// <summary>The page could not be fetched or read; the import's failure says why.</summary>
     Failed,
+
+    /// <summary>A recipe was saved from the draft; the import's recipe id says which.</summary>
+    Saved,
 }

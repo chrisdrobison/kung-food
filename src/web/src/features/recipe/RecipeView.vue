@@ -37,7 +37,15 @@ const panels = [
 <template>
   <div class="p-4 md:p-6">
     <div class="flex items-start justify-between gap-3">
-      <h1 class="text-2xl font-semibold">{{ recipe.title }}</h1>
+      <div class="min-w-0">
+        <h1 class="text-2xl font-semibold">{{ recipe.title }}</h1>
+        <p v-if="recipe.source" class="mt-1 text-ink-muted" data-recipe-source>
+          Imported from
+          <a :href="recipe.source.url" target="_blank" rel="noopener noreferrer" class="underline"
+            >{{ recipe.source.host }}<span class="sr-only"> (opens in a new tab)</span></a
+          >
+        </p>
+      </div>
       <div class="flex gap-2">
         <AppButton variant="quiet" label="History" :to="`/recipes/${recipe.id}/history`" />
         <AppButton variant="secondary" label="Edit" :to="`/recipes/${recipe.id}/edit`" />

@@ -123,6 +123,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             recipe.HasKey(r => new { r.HouseholdId, r.Id });
             recipe.Property(r => r.Title).HasMaxLength(Domain.Recipes.RecipeRules.TitleMaxLength);
             recipe
+                .Property(r => r.ProvenanceSourceUrl)
+                .HasMaxLength(Domain.Imports.ImportRules.UrlMaxLength);
+            recipe.Property(r => r.ProvenanceMethod).HasConversion<string>().HasMaxLength(20);
+            recipe
                 .HasOne<Household>()
                 .WithMany()
                 .HasForeignKey(r => r.HouseholdId)

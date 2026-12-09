@@ -1,0 +1,156 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import RecipeEditor from '@/features/recipe/editor/RecipeEditor.vue'
+import { draftFromImport } from '@/features/recipe/editor/draftFromImport'
+import { failureOf } from '@/features/recipe/recipeSource'
+import AppAlert from '@/ui/AppAlert.vue'
+import AppButton from '@/ui/AppButton.vue'
+import { startImportOf } from './importSource'
+import ImportSourcePanel from './ImportSourcePanel.vue'
+import { hostOf, linkable } from './sourceFacts'
+import { useImport } from './useImport'
+
+const props = defineProps<{ importId: string }>()
+
+const router = useRouter()
+const root = ref<HTMLElement | null>(null)
+const { detail, failure, phase, retry } = useImport(props.importId)
+const retrying = ref(false)
+const retryProblem = ref<string>()
+
+const progress = computed(() =>
+  detail.value?.state === 'Fetched'
+    ? 'The page was fetched. Reading the recipe from it.'
+    : 'Waiting for the page to be fetched.',
+)
+
+const announcement = computed(() => {
+  switch (phase.value) {
+    case 'progress':
+      return `Importing. ${progress.value}`
+    case 'timedOut':
+      return 'The import is taking longer than expected.'
+    case 'failed':
+      return 'The import did not work.'
+    case 'drafted':
+      return 'The recipe was read. Review it beside the page and save it.'
+    case 'saved':
+      return 'A recipe was already saved from this import.'
+    case 'notFound':
+      return 'There is no import at this address.'
+    case 'unreachable':
+      return 'Importing needs a connection.'
+    case 'error':
+      return 'The import could not be opened.'
+    default:
+      return ''
+  }
+})
+
+const imported = computed(() =>
+  detail.value?.draft ? { importId: props.importId, draft: draftFromImport(detail.value.draft) } : null,
+)
+const sourceUrl = computed(() => detail.value?.snapshot?.finalUrl ?? detail.value?.url ?? '')
+
+watch(phase, async () => {
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
+})
+
+async function tryAgain() {
+  if (!detail.value) return
+  retrying.value = true
+  retryProblem.value = undefined
+  try {
+    const started = await startImportOf(detail.value.url)
+    await router.push({ name: 'import', params: { importId: started.id } })
+  } catch (problem) {
+    const reason = failureOf(problem)
+    retryProblem.value =
+      reason.kind === 'unreachable' ? 'Importing needs a connection. Try again when you are back online.' : reason.message
+  } finally {
+    retrying.value = false
+  }
+}
+</script>
+
+<template>
+  <div ref="root">
+    <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
+
+    <RecipeEditor v-if="phase === 'drafted' && imported" :imported="imported" heading="Review the imported recipe">
+      <template #aside>
+        <ImportSourcePanel :draft="detail!.draft!" :source-url="sourceUrl" />
+      </template>
+    </RecipeEditor>
+
+    <div v-else class="p-4 md:p-6">
+      <template v-if="phase === 'loading'">
+        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Opening the import…</h1>
+      </template>
+
+      <template v-else-if="phase === 'progress' || phase === 'timedOut'">
+        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Importing a recipe</h1>
+        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <div class="space-y-3 sm:max-w-xl">
+          <p v-if="phase === 'progress'" data-progress>{{ progress }}</p>
+          <AppAlert v-else tone="caution" title="This is taking longer than expected">
+            The import may still finish. Check again in a moment.
+          </AppAlert>
+          <p class="break-all text-ink-muted">{{ detail?.url }}</p>
+          <AppButton v-if="phase === 'timedOut'" variant="secondary" label="Check again" @click="retry" />
+        </div>
+      </template>
+
+      <template v-else-if="phase === 'failed'">
+        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">This import did not work</h1>
+        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <div class="space-y-3 sm:max-w-xl">
+          <AppAlert title="Why it did not work">{{ detail?.failure?.message ?? 'The page could not be imported.' }}</AppAlert>
+          <AppAlert v-if="retryProblem" title="The import was not started">{{ retryProblem }}</AppAlert>
+          <p class="break-all text-ink-muted">{{ detail?.url }}</p>
+          <div class="flex flex-wrap gap-3">
+            <AppButton label="Try again" :loading="retrying" @click="tryAgain" />
+            <AppButton variant="quiet" label="Import another address" to="/recipes/import" />
+          </div>
+        </div>
+      </template>
+
+      <template v-else-if="phase === 'saved'">
+        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Already saved</h1>
+        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <div class="space-y-3 sm:max-w-xl">
+          <p>A recipe was saved from this import.</p>
+          <p v-if="linkable(sourceUrl)">
+            From
+            <a :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="underline"
+              >{{ hostOf(sourceUrl) }}<span class="sr-only"> (opens in a new tab)</span></a
+            >.
+          </p>
+          <AppButton v-if="detail?.recipeId" label="Open the recipe" :to="`/recipes/${detail.recipeId}`" />
+        </div>
+      </template>
+
+      <template v-else-if="phase === 'notFound'">
+        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Import not found</h1>
+        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <p class="text-ink-muted">There is no import at this address.</p>
+        <AppButton class="mt-3" variant="secondary" label="Import a recipe" to="/recipes/import" />
+      </template>
+
+      <template v-else>
+        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">
+          {{ phase === 'unreachable' ? 'Importing needs a connection' : 'Could not open the import' }}
+        </h1>
+        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <div class="space-y-3 sm:max-w-xl">
+          <AppAlert :tone="phase === 'unreachable' ? 'caution' : 'bad'">
+            {{ phase === 'unreachable' ? 'Try again when you are back online.' : failure?.message }}
+          </AppAlert>
+          <AppButton variant="secondary" label="Try again" @click="retry" />
+        </div>
+      </template>
+    </div>
+  </div>
+</template>

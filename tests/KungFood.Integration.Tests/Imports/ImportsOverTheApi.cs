@@ -103,6 +103,74 @@ public class ImportsOverTheApi
     }
 
     [Test]
+    public async Task A_reviewed_draft_is_saved_as_a_recipe_with_provenance_once_and_the_import_says_which()
+    {
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew") }
+        );
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var started = await browser.Post(
+            $"/api/households/{household}/imports",
+            new { url = site.UrlOf("/lentil-stew").AbsoluteUri }
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        var settled = await Settled(browser, household, importId);
+        var body = new
+        {
+            title = "My stew",
+            importId,
+            provenance = new { sourceUrl = "https://evil.example/", parserVersion = 99 },
+            ingredientGroups = new[]
+            {
+                new
+                {
+                    name = (string?)null,
+                    lines = new[] { new { text = "2 onions", food = "onions" } },
+                },
+            },
+            stepGroups = new[]
+            {
+                new { name = (string?)null, steps = new[] { new { text = "Stew." } } },
+            },
+        };
+
+        var created = await browser.Post($"/api/households/{household}/recipes", body);
+        var recipe = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var read = await browser.Get(
+            $"/api/households/{household}/recipes/{recipe.GetProperty("id").GetGuid()}"
+        );
+        var import = await (
+            await browser.Get($"/api/households/{household}/imports/{importId}")
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        var again = await browser.Post($"/api/households/{household}/recipes", body);
+        var unknown = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new { title = "Other", importId = Guid.NewGuid() }
+        );
+
+        await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        var provenance = (await read.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(
+            "provenance"
+        );
+        await Assert
+            .That(provenance.GetProperty("sourceUrl").GetString())
+            .IsEqualTo(settled.GetProperty("snapshot").GetProperty("finalUrl").GetString());
+        await Assert.That(provenance.GetProperty("method").GetString()).IsEqualTo("JsonLd");
+        await Assert.That(provenance.GetProperty("importId").GetGuid()).IsEqualTo(importId);
+        await Assert.That(provenance.GetProperty("parserVersion").GetInt32()).IsEqualTo(1);
+        await Assert.That(import.GetProperty("state").GetString()).IsEqualTo("Saved");
+        await Assert
+            .That(import.GetProperty("recipeId").GetGuid())
+            .IsEqualTo(recipe.GetProperty("id").GetGuid());
+        await AssertProblem(again, HttpStatusCode.Conflict, "import-already-saved");
+        await AssertProblem(unknown, HttpStatusCode.NotFound, "no-such-import");
+    }
+
+    [Test]
     public async Task A_page_with_no_recipe_fails_as_nothing_readable_and_offers_no_draft()
     {
         await using var site = await StandInRecipeSite.StartAsync(

@@ -1,5 +1,5 @@
 import { computed, reactive, ref, shallowRef } from 'vue'
-import type { NewIngredientLine, NewRecipe, RecipeDetail, StepLinkRequest, UpdatedIngredientLine, UpdatedRecipe } from '@/api'
+import type { IngredientLineDetail, NewIngredientLine, NewRecipe, RecipeDetail, StepLinkRequest, UpdatedIngredientLine, UpdatedRecipe } from '@/api'
 import { parseIngredientLine } from '@/kitchen'
 import { relink, replaceMention, type LinkSpan } from './linkSpans'
 import { filterMentionOptions, type Mention, type MentionOption } from '@/ui/mention'
@@ -27,6 +27,8 @@ export interface LineDraft {
   corrected: boolean
   /** Editing the text just replaced the person's corrections. */
   replaced: boolean
+  /** Set on a line read from an imported page: the text as the page gave it, and whether the parser was unsure of it. */
+  imported?: { original: string; unsure: boolean }
 }
 
 export interface IngredientGroupDraft {
@@ -57,6 +59,12 @@ export interface RecipeDraft {
   stepGroups: StepGroupDraft[]
 }
 
+/** What the editor starts from when a recipe is made from an import's reviewed draft. */
+export interface ImportedDraft {
+  importId: string
+  draft: RecipeDraft
+}
+
 export interface PasteSummary {
   lines: number
   groups: number
@@ -75,11 +83,11 @@ export interface FieldProblem {
 }
 
 let counter = 0
-const nextKey = () => `k${++counter}`
+export const nextKey = () => `k${++counter}`
 
-const noChips = (): Chips => ({ quantity: '', unit: '', food: '', note: '' })
+export const noChips = (): Chips => ({ quantity: '', unit: '', food: '', note: '' })
 
-function parsedChips(text: string): Chips | null {
+export function parsedChips(text: string): Chips | null {
   const parsed = parseIngredientLine(text)
   if (parsed.food === undefined) return null
   const amount = amountOf(parsed.quantity)
@@ -91,9 +99,9 @@ function parsedChips(text: string): Chips | null {
   }
 }
 
-const sameChips = (a: Chips, b: Chips) => a.quantity === b.quantity && a.unit === b.unit && a.food === b.food && a.note === b.note
+export const sameChips = (a: Chips, b: Chips) => a.quantity === b.quantity && a.unit === b.unit && a.food === b.food && a.note === b.note
 
-function storedChips(line: RecipeDetail['ingredientGroups'][number]['lines'][number]): Chips {
+export function storedChips(line: Pick<IngredientLineDetail, 'quantity' | 'quantityTo' | 'unit' | 'food' | 'note'>): Chips {
   let quantity = ''
   try {
     if (line.quantity) {
@@ -110,9 +118,9 @@ function blankLine(): LineDraft {
   return { key: nextKey(), text: '', readable: false, chips: noChips(), corrected: false, replaced: false }
 }
 
-const blankIngredientGroup = (): IngredientGroupDraft => ({ key: nextKey(), name: '', lines: [blankLine()] })
-const blankStep = (): StepDraft => ({ key: nextKey(), text: '', links: [] })
-const blankStepGroup = (): StepGroupDraft => ({ key: nextKey(), name: '', steps: [blankStep()] })
+export const blankIngredientGroup = (): IngredientGroupDraft => ({ key: nextKey(), name: '', lines: [blankLine()] })
+export const blankStep = (): StepDraft => ({ key: nextKey(), text: '', links: [] })
+export const blankStepGroup = (): StepGroupDraft => ({ key: nextKey(), name: '', steps: [blankStep()] })
 
 type StepDetail = RecipeDetail['stepGroups'][number]['steps'][number]
 
@@ -209,8 +217,11 @@ const withRef = <T extends object>(body: T, ref: string | null) => (ref === null
 
 const withId = <T extends object>(id: string | undefined, body: T) => ({ id: id ?? null, ...body })
 
-export function createRecipeEditor(detail?: RecipeDetail) {
-  const draft = reactive<RecipeDraft>(detail ? draftOf(detail) : blankDraft())
+export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
+  const imported = source && 'draft' in source ? source : undefined
+  const detail = source && !imported ? (source as RecipeDetail) : undefined
+  const importId = imported?.importId
+  const draft = reactive<RecipeDraft>(imported ? imported.draft : detail ? draftOf(detail) : blankDraft())
   const baseline = ref(snapshotOf(draft))
   let version: RecipeDetail['version'] | null = detail?.version ?? null
 
@@ -448,6 +459,7 @@ export function createRecipeEditor(detail?: RecipeDetail) {
         name,
         steps: steps.map((step) => ({ text: step.text, links: linkBodies(step) })),
       })),
+      ...(importId === undefined ? {} : { importId }),
     }
   }
 

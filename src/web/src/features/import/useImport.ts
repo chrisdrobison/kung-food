@@ -1,0 +1,80 @@
+import { computed, onScopeDispose, ref, shallowRef } from 'vue'
+import type { ImportDetail } from '@/api'
+import { type Failure, failureOf } from '@/features/recipe/recipeSource'
+import { loadImport } from './importSource'
+
+export const pollIntervalMs = 1500
+export const giveUpAfterMs = 60_000
+
+export type ImportPhase =
+  | 'loading'
+  | 'progress'
+  | 'timedOut'
+  | 'drafted'
+  | 'failed'
+  | 'saved'
+  | 'notFound'
+  | 'unreachable'
+  | 'error'
+
+interface Options {
+  load?: (importId: string) => Promise<ImportDetail>
+  intervalMs?: number
+  giveUpMs?: number
+}
+
+const running = (detail: ImportDetail) => detail.state === 'Queued' || detail.state === 'Fetched'
+
+/** One import, read again while it is queued or fetched, until it settles, the page is left or the wait is too long. */
+export function useImport(importId: string, options: Options = {}) {
+  const { load = loadImport, intervalMs = pollIntervalMs, giveUpMs = giveUpAfterMs } = options
+  const detail = shallowRef<ImportDetail | null>(null)
+  const failure = ref<Failure | null>(null)
+  const gaveUp = ref(false)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let startedAt = 0
+  let run = 0
+
+  function stop() {
+    run++
+    clearTimeout(timer)
+  }
+
+  async function read(mine: number) {
+    try {
+      const latest = await load(importId)
+      if (mine !== run) return
+      detail.value = latest
+      failure.value = null
+      if (!running(latest)) return
+      if (Date.now() - startedAt >= giveUpMs) {
+        gaveUp.value = true
+        return
+      }
+      timer = setTimeout(() => void read(mine), intervalMs)
+    } catch (error) {
+      if (mine !== run) return
+      failure.value = failureOf(error)
+    }
+  }
+
+  function start() {
+    stop()
+    gaveUp.value = false
+    failure.value = null
+    startedAt = Date.now()
+    return read(run)
+  }
+
+  const phase = computed<ImportPhase>(() => {
+    if (failure.value) return failure.value.kind === 'problem' ? 'error' : failure.value.kind
+    const current = detail.value
+    if (!current) return 'loading'
+    if (running(current)) return gaveUp.value ? 'timedOut' : 'progress'
+    return current.state.toLowerCase() as 'drafted' | 'failed' | 'saved'
+  })
+
+  onScopeDispose(stop)
+  void start()
+  return { detail, failure, phase, retry: start, stop }
+}

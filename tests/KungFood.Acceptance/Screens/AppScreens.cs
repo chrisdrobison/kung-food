@@ -16,6 +16,8 @@ public sealed class AppScreens(Device device)
 
     public RecipeHistoryScreen History { get; } = new(device);
 
+    public ImportScreen Import { get; } = new(device);
+
     public AccountMenu Account { get; } = new(device);
 
     public YourAccountScreen YourAccount { get; } = new(device);

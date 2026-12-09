@@ -203,6 +203,9 @@ export const listRecipes = <ThrowOnError extends boolean = true>(options: Option
 
 /**
  * Creates a recipe from parts the caller has already structured.
+ *
+ * With an `importId` the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import's provenance.
+ * Provenance is never taken from the request. The import records that it was saved and as which recipe.
  */
 export const createRecipe = <ThrowOnError extends boolean = true>(options: Options<CreateRecipeData, ThrowOnError>): RequestResult<CreateRecipeResponses, CreateRecipeErrors, ThrowOnError> => (options.client ?? client).post<CreateRecipeResponses, CreateRecipeErrors, ThrowOnError>({
     url: '/api/households/{householdId}/recipes',

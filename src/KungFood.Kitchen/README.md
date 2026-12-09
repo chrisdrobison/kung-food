@@ -11,7 +11,7 @@ Nothing: no project and no package. The allow-list in `DependencyRules` (`tests/
 1. Amounts are `Rational` values, so stored quantities stay exact. Rounding happens only in the display types (`QuantityDisplay`, `UsVolumeDisplay`, `MetricDisplay`, `UsWeightDisplay`, `CountDisplay`).
 2. The TypeScript port in [`src/web/src/kitchen/`](../web/src/kitchen/index.ts) must pass the same golden tables as this engine: [`src/fixtures/kitchen/`](../fixtures/kitchen/README.md). Change the fixtures first.
 
-3. `IngredientLineParser.Parse` reads free text into a `ParsedIngredientLine` (quantity, unit, food, note, and the original text). It uses this engine's `Unit` table and `Rational`, and never throws; unreadable text gives no parts. `1-1/2` is a mixed number, `1-2` a range, and `2-inch` a size (no quantity). The rules are in [the plan](../../doc/plans/04-measurement-and-scaling.md) and the golden rows in `src/fixtures/kitchen/parse/`.
+3. `IngredientLineParser.Parse` reads free text into a `ParsedIngredientLine` (quantity, unit, food, note, and the original text). It uses this engine's `Unit` table and `Rational`, and never throws; unreadable text gives no parts. `IngredientLineParser.Version` names the rules a recipe's provenance records; raise it whenever the parsing rules change. `1-1/2` is a mixed number, `1-2` a range, and `2-inch` a size (no quantity). The rules are in [the plan](../../doc/plans/04-measurement-and-scaling.md) and the golden rows in `src/fixtures/kitchen/parse/`.
 
 ## Where things go
 
