@@ -4,6 +4,7 @@ export const appIcons = [
   'lucide:check',
   'lucide:grip-vertical',
   'lucide:house',
+  'lucide:image',
   'lucide:info',
   'lucide:key-round',
   'lucide:list-checks',

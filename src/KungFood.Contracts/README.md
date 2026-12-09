@@ -15,6 +15,8 @@ No project and no package beyond the framework. Only `KungFood.Web` references i
 
 One folder per slice, one type per file: `Eaters/EaterSummary.cs`, `Households/HouseholdSummary.cs`.
 
+The photo of a recipe is `Recipes/RecipePhotoDetail.cs` (with `PhotoState` and `PhotoVariantDetail`), an optional `photo` on `RecipeDetail` and `RecipeListItem` that is left out when there is none ([ADR 0033](../../doc/decisions/0033-recipe-photos.md)).
+
 ## Tests
 
 `OpenApiContract` in `KungFood.Web.Tests` fails when `openapi.json` is out of date:

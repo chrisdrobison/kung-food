@@ -41,6 +41,12 @@ internal sealed class InMemoryRecipes : IRecipeRepository
                 )),
         ]);
 
+    public Task<bool> ExistsAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult(_kept.ContainsKey((householdId, recipeId)));
+
     public Task<Recipe?> FindAsync(
         Guid householdId,
         Guid recipeId,

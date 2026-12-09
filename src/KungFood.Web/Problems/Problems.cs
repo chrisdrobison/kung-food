@@ -113,6 +113,24 @@ internal static class Problems
         StatusCodes.Status400BadRequest
     );
 
+    internal static readonly Problem RecipePhotoInvalid = new(
+        "urn:kungfood:problem:recipe-photo-invalid",
+        "That file is not a photo that can be used",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem RecipePhotoTooLarge = new(
+        "urn:kungfood:problem:recipe-photo-too-large",
+        "That photo is too large",
+        StatusCodes.Status413PayloadTooLarge
+    );
+
+    internal static readonly Problem NoSuchRecipePhoto = new(
+        "urn:kungfood:problem:no-such-recipe-photo",
+        "No such recipe photo",
+        StatusCodes.Status404NotFound
+    );
+
     internal static readonly Problem ImportFileTooLarge = new(
         "urn:kungfood:problem:import-file-too-large",
         "That file is too large to import",

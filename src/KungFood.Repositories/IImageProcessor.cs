@@ -19,6 +19,16 @@ public interface IImageProcessor
     );
 
     /// <summary>
+    /// An upright copy of the image no longer than <paramref name="maxEdge"/> on its longest side, never enlarged, as raw sRGB pixels
+    /// composited on white. For a placeholder, not for display.
+    /// </summary>
+    Task<ImageOutcome<ImagePreview>> ReadPreviewAsync(
+        Stream image,
+        int maxEdge,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
     /// Writes an upright copy of the image to <paramref name="destination"/>, no longer than the request's maximum edge on its
     /// longest side and never enlarged, in sRGB with no metadata. Returns the facts of what was written. Nothing is written
     /// when the image is refused.

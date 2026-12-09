@@ -788,6 +788,29 @@ export type NewStepGroup = {
     steps: null | Array<NewStep>;
 };
 
+/**
+ * Where a recipe's photo stands.
+ */
+export type PhotoState = 'Processing' | 'Ready' | 'Failed';
+
+/**
+ * One size a photo is available at, in both AVIF and WebP.
+ */
+export type PhotoVariantDetail = {
+    /**
+     * The longest edge the size is named by; the image is at `photo/{edge}.avif` and `photo/{edge}.webp`.
+     */
+    edge: number | string;
+    /**
+     * The width of the image in pixels, for a `w` descriptor.
+     */
+    width: number | string;
+    /**
+     * The height of the image in pixels.
+     */
+    height: number | string;
+};
+
 export type ProblemDetails = {
     type?: null | string;
     title?: null | string;
@@ -870,6 +893,7 @@ export type RecipeDetail = {
      */
     stepGroups: Array<StepGroupDetail>;
     provenance?: null | RecipeProvenanceDetail;
+    photo?: null | RecipePhotoDetail;
 };
 
 /**
@@ -888,9 +912,44 @@ export type RecipeListItem = {
      * When it was created.
      */
     createdAt: string;
+    photo?: null | RecipePhotoDetail;
 };
 
 export type RecipePartKind = 'IngredientGroups' | 'IngredientLines' | 'StepGroups' | 'Steps';
+
+/**
+ * A recipe's photo. It is kept beside the recipe and is not part of its versions.
+ */
+export type RecipePhotoDetail = {
+    /**
+     * Processing while the sized copies are made, then ready, or failed.
+     */
+    state: PhotoState;
+    /**
+     * The width in pixels of the upright photo, to reserve its space.
+     */
+    width: number | string;
+    /**
+     * The height in pixels of the upright photo.
+     */
+    height: number | string;
+    /**
+     * A blurhash of the photo; null until the state is ready.
+     */
+    placeholder: null | string;
+    /**
+     * A token that changes when the photo does. Send it as `?v=` when asking for an image so a cached copy is never stale.
+     */
+    version: string;
+    /**
+     * The sizes available, smallest first; empty until the state is ready.
+     */
+    variants: Array<PhotoVariantDetail>;
+    /**
+     * A sentence saying why the photo could not be prepared; null unless the state is failed.
+     */
+    failureReason: null | string;
+};
 
 /**
  * Where a recipe saved from an import came from and how it was read. Set when the recipe is saved; later edits never change it.
@@ -2127,6 +2186,142 @@ export type AcceptInvitationResponses = {
 };
 
 export type AcceptInvitationResponse = AcceptInvitationResponses[keyof AcceptInvitationResponses];
+
+export type DeleteRecipePhotoData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}/photo';
+};
+
+export type DeleteRecipePhotoErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such recipe in it, or the recipe has no photo.
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteRecipePhotoError = DeleteRecipePhotoErrors[keyof DeleteRecipePhotoErrors];
+
+export type DeleteRecipePhotoResponses = {
+    /**
+     * The photo is removed.
+     */
+    204: void;
+};
+
+export type DeleteRecipePhotoResponse = DeleteRecipePhotoResponses[keyof DeleteRecipePhotoResponses];
+
+export type PutRecipePhotoData = {
+    /**
+     * The photo.
+     */
+    body: {
+        file?: IFormFile;
+    };
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}/photo';
+};
+
+export type PutRecipePhotoErrors = {
+    /**
+     * The file is missing, empty, not a photo, or a picture format that is not accepted. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The file is larger than 15 MB, or has more pixels than may be decoded.
+     */
+    413: ProblemDetails;
+};
+
+export type PutRecipePhotoError = PutRecipePhotoErrors[keyof PutRecipePhotoErrors];
+
+export type PutRecipePhotoResponses = {
+    /**
+     * The photo, processing. The recipe's previous photo, if any, is already replaced.
+     */
+    202: RecipePhotoDetail;
+};
+
+export type PutRecipePhotoResponse = PutRecipePhotoResponses[keyof PutRecipePhotoResponses];
+
+export type GetRecipePhotoImageData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+        /**
+         * The size and format, such as `640.avif`.
+         */
+        variant: string;
+    };
+    query?: {
+        /**
+         * The photo's version token. It only varies the address.
+         */
+        v?: string;
+    };
+    url: '/api/households/{householdId}/recipes/{recipeId}/photo/{variant}';
+};
+
+export type GetRecipePhotoImageErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such recipe in it, the recipe has no photo that is ready, or the photo has no such variant.
+     */
+    404: ProblemDetails;
+};
+
+export type GetRecipePhotoImageError = GetRecipePhotoImageErrors[keyof GetRecipePhotoImageErrors];
+
+export type GetRecipePhotoImageResponses = {
+    /**
+     * The image.
+     */
+    200: string;
+};
+
+export type GetRecipePhotoImageResponse = GetRecipePhotoImageResponses[keyof GetRecipePhotoImageResponses];
 
 export type ListRecipesData = {
     body?: never;

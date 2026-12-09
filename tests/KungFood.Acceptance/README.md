@@ -14,6 +14,8 @@ Importing recipes (`Features/ImportingRecipes.feature`): a member pastes the add
 
 The first journey (`Features/SigningIn.feature`): a new person creates an account with a passkey and lands on the signed-in home screen, then signs out and signs back in. The home screen is the recipes page today. The app shows no household name, so the journey proves the session by the display name in the account menu and the app shell around it.
 
+Recipe photos (`Features/RecipePhotos.feature`): a member adds a photo (a fixture JPEG) to a recipe, waits while it is prepared, sees it on the recipe and as a thumbnail in the list, and removes it after confirming (`Screens/RecipePhotoScreen.cs`).
+
 ## References
 
 `AppHost`, to start the system through `Aspire.Hosting.Testing` (hard rule 7), and `KungFood.StandIns`, which holds the stand-in Google and references no project of ours. It references nothing else of ours and never reads the database; `AcceptanceRules` enforces both, and that the stand-ins reference nothing of ours, so sharing them with the integration tests does not open a way into the system.

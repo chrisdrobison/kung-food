@@ -4,6 +4,7 @@ using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
 using KungFood.Domain.Recipes;
 using KungFood.Repositories;
+using KungFood.Testing;
 using KungFood.Web.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -94,6 +95,10 @@ public class DeletingARecipeOverTheApi
             {
                 services.RemoveAll<IRecipeRepository>();
                 services.AddSingleton<IRecipeRepository>(recipes);
+                services.RemoveAll<IRecipePhotoRepository>();
+                services.AddSingleton<IRecipePhotoRepository>(
+                    new InMemoryRecipePhotoRepository(recipes)
+                );
                 services.RemoveAll<IImportRepository>();
                 services.AddSingleton<IImportRepository>(imports);
                 services.RemoveAll<IBlobStore>();

@@ -64,6 +64,23 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
             )),
         ];
 
+    public Task<bool> ExistsAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Recipes.AsNoTracking()
+                    .AnyAsync(
+                        r => r.HouseholdId == householdId && r.Id == recipeId,
+                        cancellationToken
+                    ),
+            cancellationToken
+        );
+
     public async Task<Domain.Recipes.Recipe?> FindAsync(
         Guid householdId,
         Guid recipeId,

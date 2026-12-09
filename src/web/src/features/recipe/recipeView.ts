@@ -1,3 +1,4 @@
+import type { RecipePhotoDetail } from '@/api'
 import { type Quantity, type UnitSystem, DEFAULT_TOLERANCE, displayQuantity, ratio, renderDisplayed, scale } from '@/kitchen'
 
 export interface Ingredient {
@@ -73,6 +74,8 @@ export interface Recipe {
   edits: number
   groups: IngredientGroup[]
   stepGroups: StepGroup[]
+  /** The recipe's photo as the API describes it, when it has one. */
+  photo?: RecipePhotoDetail
 }
 
 export const scaleOptions = [

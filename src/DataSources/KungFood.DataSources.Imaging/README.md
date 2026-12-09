@@ -14,6 +14,7 @@ The image processing adapter. It reads the facts of a photo and writes upright, 
 4. A variant is upright (EXIF or HEIF rotation applied once), no longer than the requested edge on its longest side and never enlarged, in sRGB with no metadata. A colour profile that is not sRGB, or a CICP description that is not, is converted to sRGB. Only the first frame of an animation is used.
 5. A JPEG is decoded at a reduced size when the variant is much smaller than the picture (1/2, 1/4 or 1/8, as the library allows); other formats are decoded whole.
 6. Stage timings are published as the `KungFood.Imaging` meter (`ImagingMetrics`): decode, transform and encode, in milliseconds.
+7. `ReadPreviewAsync` decodes a picture at about the requested edge (32 px for a recipe photo's blurhash), upright, as plain RGB bytes with transparency flattened on white; it is the only way pixels leave the adapter.
 
 ## Settings
 

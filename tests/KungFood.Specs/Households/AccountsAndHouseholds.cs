@@ -4,6 +4,7 @@ using KungFood.Specs.Eaters;
 using KungFood.Specs.Imports;
 using KungFood.Specs.Invitations;
 using KungFood.Specs.Recipes;
+using KungFood.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KungFood.Specs.Households;
@@ -28,6 +29,10 @@ internal static class AccountsAndHouseholds
         services.AddSingleton<InMemoryRecipeRepository>();
         services.AddSingleton<IRecipeRepository>(sp =>
             sp.GetRequiredService<InMemoryRecipeRepository>()
+        );
+        services.AddSingleton<InMemoryRecipePhotoRepository>();
+        services.AddSingleton<IRecipePhotoRepository>(sp =>
+            sp.GetRequiredService<InMemoryRecipePhotoRepository>()
         );
         services.AddSingleton<InMemoryImportRepository>();
         services.AddSingleton<IImportRepository>(sp =>

@@ -4,6 +4,7 @@ using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
 using KungFood.DataSources.Postgres.Models;
+using KungFood.DataSources.Postgres.RecipePhotos;
 using KungFood.DataSources.Postgres.Recipes;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,6 +33,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<Recipe> Recipes => Set<Recipe>();
 
     public DbSet<RecipeVersion> RecipeVersions => Set<RecipeVersion>();
+
+    public DbSet<RecipePhoto> RecipePhotos => Set<RecipePhoto>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -231,6 +234,26 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<Recipe>()
                 .WithMany()
                 .HasForeignKey(v => new { v.HouseholdId, v.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RecipePhoto>(photo =>
+        {
+            photo.ToTable("RecipePhotos");
+            photo.HasKey(p => new { p.HouseholdId, p.RecipeId });
+            photo.HasIndex(p => new { p.HouseholdId, p.Id }).IsUnique();
+            photo.Property(p => p.Format).HasConversion<string>().HasMaxLength(10);
+            photo.Property(p => p.State).HasConversion<string>().HasMaxLength(12);
+            photo.Property(p => p.Failure).HasConversion<string>().HasMaxLength(12);
+            photo.Property(p => p.Placeholder).HasMaxLength(100);
+            photo
+                .Property(p => p.Variants)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'[]'::jsonb");
+            photo
+                .HasOne<Recipe>()
+                .WithOne()
+                .HasForeignKey<RecipePhoto>(p => new { p.HouseholdId, p.RecipeId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

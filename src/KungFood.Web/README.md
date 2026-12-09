@@ -45,6 +45,10 @@ dotnet user-secrets set "Parameters:google-client-secret" "<client secret>" --pr
 
    The AppHost declares `google-client-id` and `google-client-secret` (a secret) only when the first is set, and passes them to the API as `Google__ClientId` and `Google__ClientSecret`. A production host sets those two environment variables, and forwards the scheme and host from its proxy (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`) so the redirect URI the handler builds is the `https` one registered. `Google__Authority` is for tests and is normally left unset.
 
+## Recipe photos
+
+`Controllers/RecipePhotosController.cs` has `PUT`, `DELETE` and `GET .../photo/{variant}` ([ADR 0033](../../doc/decisions/0033-recipe-photos.md)). The upload checks the 15 MB limit before buffering (`RecipePhotos/RecipePhotoSizeLimitAttribute.cs`, 413 `recipe-photo-too-large`); the image action sets `Cache-Control: private, max-age=31536000, immutable` and `X-Content-Type-Options: nosniff` and returns a file, so it declares `[ProducesResponseType(typeof(byte[]), ...)]` and not `ActionResult<T>`. `Mapping/RecipePhotoMapping.cs` shapes the `photo` of a recipe and a list item, with the failure sentences.
+
 ## Tests
 
 ```

@@ -1741,6 +1741,248 @@
         }
       }
     },
+    "/api/households/{householdId}/recipes/{recipeId}/photo": {
+      "put": {
+        "tags": [
+          "RecipePhotos"
+        ],
+        "summary": "Makes a file the recipe\u0027s photo, replacing the one it has.",
+        "description": "Send one \u0060multipart/form-data\u0060 part named \u0060file\u0060: a JPEG, PNG, WebP or HEIC photo up to 15 MB, judged from its bytes and not its name or declared type.\nThe original is kept; the sized copies and a placeholder are made in the background. The answer shows the photo as processing: read the recipe until its photo is ready or failed.\nThe photo is not part of the recipe\u0027s versions, so replacing it makes no version and restoring a version leaves it.",
+        "operationId": "PutRecipePhoto",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The photo.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The photo, processing. The recipe\u0027s previous photo, if any, is already replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipePhotoDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The file is missing, empty, not a photo, or a picture format that is not accepted. Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is larger than 15 MB, or has more pixels than may be decoded.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "RecipePhotos"
+        ],
+        "summary": "Removes the recipe\u0027s photo, its original and every sized copy.",
+        "operationId": "DeleteRecipePhoto",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The photo is removed."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such recipe in it, or the recipe has no photo.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/recipes/{recipeId}/photo/{variant}": {
+      "get": {
+        "tags": [
+          "RecipePhotos"
+        ],
+        "summary": "Reads one sized copy of the recipe\u0027s photo.",
+        "description": "The variant is a fixed token such as \u0060640.avif\u0060 or \u00601280.webp\u0060, from the recipe\u0027s photo \u0060variants\u0060. The original is never served.\nThe answer is private to the browser and may be cached for a year: send the photo\u0027s \u0060version\u0060 as \u0060v\u0060, which changes when the photo does.",
+        "operationId": "GetRecipePhotoImage",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "path",
+            "description": "The size and format, such as \u0060640.avif\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "description": "The photo\u0027s version token. It only varies the address.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image.",
+            "content": {
+              "image/avif": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such recipe in it, the recipe has no photo that is ready, or the photo has no such variant.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/recipes": {
       "get": {
         "tags": [
@@ -3869,6 +4111,53 @@
           }
         }
       },
+      "PhotoState": {
+        "enum": [
+          "Processing",
+          "Ready",
+          "Failed"
+        ],
+        "type": "string",
+        "description": "Where a recipe\u0027s photo stands."
+      },
+      "PhotoVariantDetail": {
+        "required": [
+          "edge",
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "edge": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The longest edge the size is named by; the image is at \u0060photo/{edge}.avif\u0060 and \u0060photo/{edge}.webp\u0060.",
+            "format": "int32"
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The width of the image in pixels, for a \u0060w\u0060 descriptor.",
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The height of the image in pixels.",
+            "format": "int32"
+          }
+        },
+        "description": "One size a photo is available at, in both AVIF and WebP."
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -4111,6 +4400,17 @@
                 "$ref": "#/components/schemas/RecipeProvenanceDetail"
               }
             ]
+          },
+          "photo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The recipe\u0027s photo, kept beside the recipe and not part of its versions. Absent when it has none.",
+                "$ref": "#/components/schemas/RecipePhotoDetail"
+              }
+            ]
           }
         },
         "description": "A recipe with its groups, lines and steps in the order they were given."
@@ -4136,6 +4436,17 @@
             "type": "string",
             "description": "When it was created.",
             "format": "date-time"
+          },
+          "photo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The recipe\u0027s photo. Absent when it has none.",
+                "$ref": "#/components/schemas/RecipePhotoDetail"
+              }
+            ]
           }
         },
         "description": "One recipe in a list."
@@ -4148,6 +4459,68 @@
           "Steps",
           null
         ]
+      },
+      "RecipePhotoDetail": {
+        "required": [
+          "state",
+          "width",
+          "height",
+          "placeholder",
+          "version",
+          "variants",
+          "failureReason"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "Processing while the sized copies are made, then ready, or failed.",
+            "$ref": "#/components/schemas/PhotoState"
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The width in pixels of the upright photo, to reserve its space.",
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The height in pixels of the upright photo.",
+            "format": "int32"
+          },
+          "placeholder": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A blurhash of the photo; null until the state is ready."
+          },
+          "version": {
+            "type": "string",
+            "description": "A token that changes when the photo does. Send it as \u0060?v=\u0060 when asking for an image so a cached copy is never stale."
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhotoVariantDetail"
+            },
+            "description": "The sizes available, smallest first; empty until the state is ready."
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A sentence saying why the photo could not be prepared; null unless the state is failed."
+          }
+        },
+        "description": "A recipe\u0027s photo. It is kept beside the recipe and is not part of its versions."
       },
       "RecipeProvenanceDetail": {
         "required": [
@@ -4651,6 +5024,9 @@
     },
     {
       "name": "Invitations"
+    },
+    {
+      "name": "RecipePhotos"
     },
     {
       "name": "Recipes"

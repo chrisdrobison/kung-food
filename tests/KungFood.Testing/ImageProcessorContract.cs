@@ -309,6 +309,60 @@ public abstract class ImageProcessorContract
     }
 
     [Test]
+    [Arguments("rotated-6-12mp.jpg", "rotated-6-12mp.jpg", ImageOrientation.RightTop)]
+    [Arguments("heic-portrait-rotated.heic", "portrait-1536.jpg", ImageOrientation.TopLeft)]
+    [Arguments("heic-landscape.heic", "photo-12mp.jpg", ImageOrientation.TopLeft)]
+    public async Task A_preview_is_a_small_upright_copy_as_plain_pixels(
+        string fixture,
+        string reference,
+        ImageOrientation referenceOrientation
+    )
+    {
+        var expected = SourceGrid(reference, referenceOrientation);
+
+        var outcome = await CreateProcessor().ReadPreviewAsync(ImageFixtures.Open(fixture), 32);
+
+        await Assert.That(outcome.IsRefused).IsFalse().Because($"{fixture}: {outcome.Refusal}");
+        var preview = outcome.Value!;
+        await Assert.That(Math.Max(preview.Width, preview.Height)).IsEqualTo(32);
+        await Assert.That(preview.Rgb.Length).IsEqualTo(preview.Width * preview.Height * 3);
+        var facts = (await CreateProcessor().ReadFactsAsync(ImageFixtures.Open(fixture))).Value!;
+        await Assert
+            .That(preview.Width < preview.Height)
+            .IsEqualTo(facts.DisplayWidth < facts.DisplayHeight);
+        await Assert
+            .That(
+                Raster.Distance(
+                    expected,
+                    new Raster(preview.Width, preview.Height, preview.Rgb).Grid()
+                )
+            )
+            .IsLessThan(Tolerance)
+            .Because($"the preview of {fixture} is not upright");
+    }
+
+    [Test]
+    public async Task A_preview_of_a_picture_smaller_than_the_edge_is_not_enlarged_and_bytes_that_are_not_a_picture_are_refused()
+    {
+        var processor = CreateProcessor();
+
+        var small = await processor.ReadPreviewAsync(ImageFixtures.Open("orientation-1.jpg"), 4000);
+        var text = await processor.ReadPreviewAsync(
+            new MemoryStream("This is a recipe."u8.ToArray()),
+            32
+        );
+
+        var facts = (
+            await processor.ReadFactsAsync(ImageFixtures.Open("orientation-1.jpg"))
+        ).Value!;
+        await Assert.That(small.IsRefused).IsFalse();
+        await Assert
+            .That(Math.Max(small.Value!.Width, small.Value.Height))
+            .IsLessThanOrEqualTo(Math.Max(facts.DisplayWidth, facts.DisplayHeight));
+        await Assert.That(text.Refusal).IsEqualTo(ImageRefusal.NotAnImage);
+    }
+
+    [Test]
     public async Task Bytes_that_are_not_a_picture_are_refused_and_nothing_is_written()
     {
         var processor = CreateProcessor();

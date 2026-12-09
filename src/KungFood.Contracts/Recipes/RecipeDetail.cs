@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace KungFood.Contracts;
 
 /// <summary>A recipe with its groups, lines and steps in the order they were given.</summary>
@@ -9,6 +11,7 @@ namespace KungFood.Contracts;
 /// <param name="IngredientGroups">The ingredient groups in order.</param>
 /// <param name="StepGroups">The step groups in order.</param>
 /// <param name="Provenance">Where the recipe came from. Null for a recipe written by hand.</param>
+/// <param name="Photo">The recipe's photo, kept beside the recipe and not part of its versions. Absent when it has none.</param>
 public sealed record RecipeDetail(
     Guid Id,
     string Title,
@@ -17,5 +20,7 @@ public sealed record RecipeDetail(
     int Version,
     IReadOnlyList<IngredientGroupDetail> IngredientGroups,
     IReadOnlyList<StepGroupDetail> StepGroups,
-    RecipeProvenanceDetail? Provenance = null
+    RecipeProvenanceDetail? Provenance = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        RecipePhotoDetail? Photo = null
 );

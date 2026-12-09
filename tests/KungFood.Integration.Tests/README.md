@@ -16,6 +16,8 @@ Tests that start the AppHost through `Aspire.Hosting.Testing` and use the real P
 
 A folder per slice: `Eaters/EatersOverTheApi.cs`, `Invitations/InvitationsOverTheApi.cs`, `Blobs/S3BlobStoreContract.cs`. System-level checks are at the top: `DatabaseMigration.cs`, `SystemStartup.cs`.
 
+Recipe photos: `Recipes/RecipePhotosOverTheApi.cs` adds a photo over the real API, waits for the background job, reads a variant (type, cache headers), replaces, removes and deletes the recipe, and checks another household and a signed-out request; `RowLevelSecurity/RecipePhotosUnderRowLevelSecurity.cs` runs the photo repository against Postgres with two households. (Written with issue 169; compiled, not run when written.)
+
 ## Run
 
 Docker must be running. The `web` resource runs `npm`, so install the web packages first (`npm ci` in `src/web`).
