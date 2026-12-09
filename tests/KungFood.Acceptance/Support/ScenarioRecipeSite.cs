@@ -12,13 +12,26 @@ public sealed class ScenarioRecipeSite
             "/recipe"
         );
 
-    public async Task PublishAsync(string fixture)
+    public async Task PublishAsync(string fixture, bool withPhoto = false)
     {
         var html = await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "fixtures", "recipe-pages", $"{fixture}.html")
         );
         _site = await StandInRecipeSite.StartAsync(
-            new Dictionary<string, string> { ["/recipe"] = html }
+            new Dictionary<string, string> { ["/recipe"] = html },
+            withPhoto
+                ? new Dictionary<string, byte[]>
+                {
+                    ["/images/lentil-stew.jpg"] = await File.ReadAllBytesAsync(
+                        Path.Combine(
+                            AppContext.BaseDirectory,
+                            "fixtures",
+                            "images",
+                            "orientation-1.jpg"
+                        )
+                    ),
+                }
+                : null
         );
     }
 

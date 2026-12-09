@@ -176,3 +176,59 @@ describe('reading an import until it settles', () => {
     expect(load).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('reading a drafted import while its page photo is being copied', () => {
+  const drafted = (image: ImportDetail['image']): ImportDetail => ({ ...detail('Drafted'), image })
+  const fetching = { state: 'Fetching', width: 0, height: 0, version: '', failureReason: null } as const
+  const kept = { state: 'Kept', width: 1200, height: 800, version: 'v', failureReason: null } as const
+
+  it('keeps the draft on screen, reads again until the photo settles and then stops', async () => {
+    const { load, phase, detail: read, searching } = watching([drafted(fetching), drafted(fetching), drafted(kept)])
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(phase.value).toBe('drafted')
+    expect(searching.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(phase.value).toBe('drafted')
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(read.value?.image?.state).toBe('Kept')
+    expect(searching.value).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(load).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not read again for a draft with no photo or a failed one', async () => {
+    const none = watching([drafted(undefined)])
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(none.load).toHaveBeenCalledTimes(1)
+    scope?.stop()
+
+    const failed = watching([drafted({ state: 'Failed', width: 0, height: 0, version: '', failureReason: 'x' })])
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(failed.load).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives the wait up after the limit without turning the draft into a timeout', async () => {
+    const { load, phase, searching } = watching([drafted(fetching)], { giveUpMs: 3000 })
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(phase.value).toBe('drafted')
+    expect(searching.value).toBe(false)
+    expect(load.mock.calls.length).toBeLessThanOrEqual(5)
+  })
+
+  it('stops reading when the page is left', async () => {
+    const { load } = watching([drafted(fetching)])
+    await vi.advanceTimersByTimeAsync(0)
+    scope?.stop()
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+})

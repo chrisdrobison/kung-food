@@ -32,7 +32,9 @@ const beingRead = (state: string) => state === 'Queued' || state === 'Fetched'
 const running = (detail: ImportDetail) =>
   beingRead(detail.state) || (detail.state === 'NeedsChoice' && (detail.children ?? []).some((child) => beingRead(child.state)))
 
-/** One import, read again while it is queued or fetched (or, waiting for a choice, while a chosen recipe is), until it settles, the page is left or the wait is too long. */
+const photoFetching = (detail: ImportDetail) => detail.state === 'Drafted' && detail.image?.state === 'Fetching'
+
+/** One import, read again while it is queued or fetched (or, waiting for a choice, while a chosen recipe is, or, drafted, while its page photo is being copied), until it settles, the page is left or the wait is too long. */
 export function useImport(importId: string, options: Options = {}) {
   const { load = loadImport, intervalMs = pollIntervalMs, giveUpMs = giveUpAfterMs } = options
   const detail = shallowRef<ImportDetail | null>(null)
@@ -53,7 +55,7 @@ export function useImport(importId: string, options: Options = {}) {
       if (mine !== run) return
       detail.value = latest
       failure.value = null
-      if (!running(latest)) return
+      if (!running(latest) && !photoFetching(latest)) return
       if (Date.now() - startedAt >= giveUpMs) {
         gaveUp.value = true
         return
@@ -83,7 +85,9 @@ export function useImport(importId: string, options: Options = {}) {
     return current.state.toLowerCase() as 'drafted' | 'failed' | 'saved' | 'discarded'
   })
 
+  const searching = computed(() => !gaveUp.value && detail.value !== null && photoFetching(detail.value))
+
   onScopeDispose(stop)
   void start()
-  return { detail, failure, phase, retry: start, stop }
+  return { detail, failure, phase, searching, retry: start, stop }
 }

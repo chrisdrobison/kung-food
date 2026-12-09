@@ -80,7 +80,7 @@ const facts = computed(() => pageFacts(props.draft))
       </dl>
     </div>
     <p v-if="facts.length > 0 || draft.notes.length > 0" class="text-sm text-ink-muted" data-source-left-out>
-      The yield, times, notes and image are not saved with the recipe yet.
+      The yield, times and notes are not saved with the recipe yet.
     </p>
   </section>
 </template>

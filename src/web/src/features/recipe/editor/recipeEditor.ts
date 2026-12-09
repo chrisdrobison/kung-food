@@ -66,6 +66,8 @@ export interface ImportedDraft {
   draft: RecipeDraft
   /** Set when a model filled in anything: the member must confirm it before the recipe is saved. */
   ai?: AiReview
+  /** What to send as `keepPhoto`: the member's choice for a copied photo they can see, undefined when the import has none. Read when saving. */
+  keepPhoto?: () => boolean | undefined
 }
 
 export interface PasteSummary {
@@ -455,6 +457,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
 
   function toNewRecipe(): NewRecipe {
     const linked = linkedKeys()
+    const keepPhoto = imported?.keepPhoto?.()
     return {
       title: draft.title.trim(),
       ingredientGroups: draft.ingredientGroups.map((group) => ({
@@ -467,6 +470,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
       })),
       ...(importId === undefined ? {} : { importId }),
       ...(ai === undefined ? {} : { aiReviewed: aiConfirmed.value }),
+      ...(keepPhoto === undefined ? {} : { keepPhoto }),
     }
   }
 

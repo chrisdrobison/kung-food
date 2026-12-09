@@ -91,4 +91,34 @@ public interface IImportRepository
         Guid importId,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>Starts the copy of the page's photo: marks a drafted import with no image state as fetching. False, with nothing changed, when the household has no such import, it is not drafted or it already has an image state, so the fetch is started once.</summary>
+    Task<bool> MarkImageFetchingAsync(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Records the kept copy of a photo being fetched. False, with nothing changed, when the household has no such import, it is no longer drafted or its photo is not being fetched, so the caller removes the blobs it made.</summary>
+    Task<bool> MarkImageKeptAsync(
+        Guid householdId,
+        Guid importId,
+        ImportImage image,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Records why the photo being fetched was not kept. False, with nothing changed, under the same conditions as <see cref="MarkImageKeptAsync"/>.</summary>
+    Task<bool> MarkImageFailedAsync(
+        Guid householdId,
+        Guid importId,
+        ImportImageFailure failure,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Clears the import's image state and returns what it held, or null when it held none or the household has no such import. Called once the import has left the drafted state, so no fetch can store a copy afterwards.</summary>
+    Task<ImportImage?> TakeImageAsync(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken = default
+    );
 }

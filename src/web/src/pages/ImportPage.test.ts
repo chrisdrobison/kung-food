@@ -826,3 +826,98 @@ describe('a draft of a recipe the household already has', () => {
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
+
+describe('the photo copied from the page', () => {
+  const keptImage = { state: 'Kept', width: 1200, height: 800, version: 'abc123', failureReason: null } as const
+  const withImage = (image: ImportDetail['image'], over: Partial<ImportDraftDetail> = {}) =>
+    detail({ draft: draft({ imageUrl: 'https://cdn.example/pancakes.jpg', ...over }), image })
+  const openWith = async (image: ImportDetail['image'], extra: Answers = {}) => {
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(withImage(image)), ...extra })
+    if (image) await vi.waitFor(() => expect(app.root.querySelector('[data-import-photo]')).not.toBeNull())
+    return app
+  }
+  const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
+  const saving = (): Answers => ({
+    [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
+    [`GET ${recipes}/new-recipe`]: () => Response.json(created),
+  })
+  const keep = (app: App) => app.root.querySelector<HTMLElement>('[data-import-photo-keep] [role="checkbox"]')!
+  const saved = async (app: App) => {
+    app.button('Save recipe').click()
+    await later(app)
+    return (await posted(app, recipes)[0]!.json()) as NewRecipe
+  }
+
+  it('shows the kept preview from our own address with Keep this photo ticked and says it was copied from the page', async () => {
+    const app = await openWith(keptImage)
+
+    const photo = app.root.querySelector('[data-import-photo]')!
+    expect(photo.getAttribute('data-photo-state')).toBe('kept')
+    const img = photo.querySelector('img')!
+    expect(img.getAttribute('src')).toBe(`/api/households/${householdId}/imports/${importId}/image?v=abc123`)
+    expect(img.getAttribute('width')).toBe('1200')
+    expect(keep(app).getAttribute('aria-checked')).toBe('true')
+    expect(photo.textContent).toContain('Keep this photo')
+    expect(photo.textContent).toContain('Copied from the page')
+  })
+
+  it('never shows or fetches the address the page gave for its image', async () => {
+    const app = await openWith(keptImage)
+
+    expect(app.root.innerHTML).not.toContain('cdn.example/pancakes.jpg')
+    expect([...app.root.querySelectorAll('img')].every((img) => img.getAttribute('src')!.startsWith('/api/'))).toBe(true)
+    expect(app.requests.every((request) => !request.url.includes('cdn.example'))).toBe(true)
+  })
+
+  it('sends keepPhoto true when it is left ticked and false once it is unticked', async () => {
+    const ticked = await openWith(keptImage, saving())
+    expect((await saved(ticked)).keepPhoto).toBe(true)
+
+    const unticked = await openWith(keptImage, saving())
+    keep(unticked).click()
+    await unticked.settle()
+    expect(keep(unticked).getAttribute('aria-checked')).toBe('false')
+    expect((await saved(unticked)).keepPhoto).toBe(false)
+  })
+
+  it('can be reached and changed from the keyboard', async () => {
+    const app = await openWith(keptImage)
+
+    keep(app).focus()
+    expect(document.activeElement).toBe(keep(app))
+    expect(keep(app).tagName).toBe('BUTTON')
+  })
+
+  it('shows a quiet wait while the photo is being copied, sends keepPhoto false and shows no picture', async () => {
+    const app = await openWith({ state: 'Fetching', width: 0, height: 0, version: '', failureReason: null }, saving())
+
+    const photo = app.root.querySelector('[data-import-photo]')!
+    expect(photo.getAttribute('data-photo-state')).toBe('fetching')
+    expect(photo.textContent).toContain("Looking for the page's photo")
+    expect(app.root.querySelector('[data-import-photo] img')).toBeNull()
+    expect((await saved(app)).keepPhoto).toBe(false)
+  })
+
+  it('shows one quiet line when the photo could not be copied, and no picture or box', async () => {
+    const app = await openWith(
+      { state: 'Failed', width: 0, height: 0, version: '', failureReason: 'The page\'s picture is too small to be a photo, so it was not copied.' },
+      saving(),
+    )
+
+    const photo = app.root.querySelector('[data-import-photo]')!
+    expect(photo.getAttribute('data-photo-state')).toBe('failed')
+    expect(photo.textContent).toBe("The page's photo could not be copied.")
+    expect(app.root.querySelector('[data-import-photo] img, [data-import-photo-keep]')).toBeNull()
+    expect((await saved(app)).keepPhoto).toBe(false)
+  })
+
+  it('shows nothing and sends nothing about a photo for an import that has none', async () => {
+    const app = await open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () => Response.json(detail()),
+      ...saving(),
+    })
+
+    expect(app.root.querySelector('[data-import-photo]')).toBeNull()
+    expect('keepPhoto' in (await saved(app))).toBe(false)
+  })
+})

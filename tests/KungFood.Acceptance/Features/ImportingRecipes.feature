@@ -153,3 +153,23 @@ Feature: Importing recipes
     Then a draft appears titled "Pear Tart" with 3 ingredients and 2 steps
     When I save the recipe
     Then I see the recipe "Pear Tart" imported from the file "cookbook.pdf"
+
+  Scenario: A member imports a page with a photo, keeps it and sees it on the recipe
+    Given "Casey Cook" has created an account and is signed in
+    And a recipe site publishes the page "lentil-stew" with a photo
+    When I choose to import a recipe from a web address
+    And I paste the address of the recipe page
+    Then a draft appears titled "Smoky Lentil & Tomato Stew" with 8 ingredients and 4 steps
+    And the photo copied from the page is shown with "Keep this photo" ticked
+    When I save the recipe
+    Then the recipe "Smoky Lentil & Tomato Stew" shows its photo from our own storage
+
+  Scenario: A member declines the page's photo and the recipe has none
+    Given "Casey Cook" has created an account and is signed in
+    And a recipe site publishes the page "lentil-stew" with a photo
+    When I choose to import a recipe from a web address
+    And I paste the address of the recipe page
+    Then the photo copied from the page is shown with "Keep this photo" ticked
+    When I untick "Keep this photo"
+    And I save the recipe
+    Then the recipe "Smoky Lentil & Tomato Stew" has no photo

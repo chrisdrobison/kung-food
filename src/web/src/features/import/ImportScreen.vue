@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import RecipeEditor from '@/features/recipe/editor/RecipeEditor.vue'
 import { aiReviewOf } from '@/features/recipe/editor/aiReview'
 import { draftFromImport } from '@/features/recipe/editor/draftFromImport'
+import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import DiscardImport from './DiscardImport.vue'
 import DuplicateNotice from './DuplicateNotice.vue'
 import ImportChoice from './ImportChoice.vue'
+import ImportPhoto from './ImportPhoto.vue'
+import { importPhotoOf, keepPhotoOf } from './importPhoto'
 import { duplicateNoticeOf } from './duplicateNotice'
 import { startImportOf } from './importSource'
 import ImportSourcePanel from './ImportSourcePanel.vue'
@@ -20,7 +23,13 @@ const props = defineProps<{ importId: string }>()
 
 const router = useRouter()
 const root = ref<HTMLElement | null>(null)
-const { detail, failure, phase, retry } = useImport(props.importId)
+const { detail, failure, phase, searching, retry } = useImport(props.importId)
+const householdId = ref<string | null>(null)
+const keepPhoto = ref(true)
+onMounted(async () => {
+  householdId.value = await useHouseholdStore().resolve().catch(() => null)
+})
+const photo = computed(() => importPhotoOf(detail.value, householdId.value, searching.value))
 const parentLink = computed(() =>
   detail.value?.parentId ? { name: 'import', params: { importId: detail.value.parentId } } : null,
 )
@@ -76,7 +85,7 @@ const duplicates = computed(() => duplicateNoticeOf(detail.value?.duplicates))
 
 const imported = computed(() =>
   detail.value?.draft
-    ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value, file.value), ai: aiReviewOf(detail.value.draft) }
+    ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value, file.value), ai: aiReviewOf(detail.value.draft), keepPhoto: () => keepPhotoOf(detail.value, keepPhoto.value) }
     : null,
 )
 const deletedWhen = computed(() =>
@@ -113,10 +122,11 @@ async function tryAgain() {
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
 
     <RecipeEditor v-if="phase === 'drafted' && imported" :imported="imported" heading="Review the imported recipe">
-      <template v-if="duplicates || detail!.draft!.unsplit || parentLink" #notice>
+      <template v-if="duplicates || detail!.draft!.unsplit || parentLink || photo" #notice>
         <div v-if="parentLink">
           <AppButton variant="quiet" :label="`Back to the other recipes in this ${file ? 'file' : 'text'}`" :to="parentLink" data-back-to-choice />
         </div>
+        <ImportPhoto v-if="photo" v-model:keep="keepPhoto" :photo="photo" :host="hostOf(sourceUrl)" />
         <DuplicateNotice v-if="duplicates" :notice="duplicates" />
         <AppAlert v-if="detail!.draft!.unsplit" tone="caution" title="This text could not be split" data-unsplit-notice>
           No Ingredients or Method heading was found, so all of the text is in the first step, as one block. Cut it into

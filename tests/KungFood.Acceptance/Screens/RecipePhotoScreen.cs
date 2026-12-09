@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using KungFood.Acceptance.Support;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
@@ -37,6 +38,20 @@ public sealed class RecipePhotoScreen(Device device)
         await Expect(Main.GetByRole(AriaRole.Img, new() { Name = "Photo of Lentil soup" }))
             .ToBeVisibleAsync(Slow);
     }
+
+    public async Task ShouldShowItsPhotoFromOurStorageAsync(string title)
+    {
+        await Expect(Area.GetByText("Preparing the photo"))
+            .ToHaveCountAsync(0, new() { Timeout = 90_000 });
+        await Expect(Main.GetByRole(AriaRole.Img, new() { Name = $"Photo of {title}" }))
+            .ToBeVisibleAsync(Slow);
+        await Expect(Main.GetByRole(AriaRole.Img, new() { Name = $"Photo of {title}" }))
+            .ToHaveAttributeAsync("src", new Regex(@"^/api/households/.+/photo/"));
+    }
+
+    public async Task ShouldHaveNoPhotoAsync(string title) =>
+        await Expect(Main.GetByRole(AriaRole.Img, new() { Name = $"Photo of {title}" }))
+            .ToHaveCountAsync(0);
 
     public async Task ShouldShowAThumbnailInTheListAsync(string title) =>
         await Expect(

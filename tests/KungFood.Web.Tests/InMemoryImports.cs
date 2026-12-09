@@ -167,4 +167,69 @@ internal sealed class InMemoryImports : IImportRepository
         };
         return Task.FromResult(true);
     }
+
+    public Task<bool> MarkImageFetchingAsync(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Change(
+            householdId,
+            importId,
+            import => import is { Status: ImportStatus.Drafted, Image: null },
+            import => import with { Image = ImportImage.Fetching }
+        );
+
+    public Task<bool> MarkImageKeptAsync(
+        Guid householdId,
+        Guid importId,
+        ImportImage image,
+        CancellationToken cancellationToken = default
+    ) =>
+        Change(
+            householdId,
+            importId,
+            import =>
+                import is { Status: ImportStatus.Drafted, Image.State: ImportImageState.Fetching },
+            import => import with { Image = image }
+        );
+
+    public Task<bool> MarkImageFailedAsync(
+        Guid householdId,
+        Guid importId,
+        ImportImageFailure failure,
+        CancellationToken cancellationToken = default
+    ) =>
+        Change(
+            householdId,
+            importId,
+            import =>
+                import is { Status: ImportStatus.Drafted, Image.State: ImportImageState.Fetching },
+            import => import with { Image = ImportImage.Failed(failure) }
+        );
+
+    public Task<ImportImage?> TakeImageAsync(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!_kept.TryGetValue((householdId, importId), out var import))
+            return Task.FromResult<ImportImage?>(null);
+        _kept[(householdId, importId)] = import with { Image = null };
+        return Task.FromResult(import.Image);
+    }
+
+    private Task<bool> Change(
+        Guid householdId,
+        Guid importId,
+        Func<Import, bool> when,
+        Func<Import, Import> change
+    )
+    {
+        if (!_kept.TryGetValue((householdId, importId), out var import) || !when(import))
+            return Task.FromResult(false);
+        _kept[(householdId, importId)] = change(import);
+        return Task.FromResult(true);
+    }
 }

@@ -68,6 +68,7 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     /// With an `importId` the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import's provenance.
     /// Provenance is never taken from the request. The import records that it was saved and as which recipe.
     /// When the import's draft has anything a model filled in (`needsAiReview`), the member must confirm it: send `aiReviewed: true`.
+    /// If the import holds a kept copy of its page's photo, the recipe's photo is that copy (processing, then ready) unless `keepPhoto` is false. A photo still being fetched when the recipe is saved is dropped.
     /// </remarks>
     /// <param name="request">The title, ingredient groups and step groups. A step may link ingredient lines by span, naming each line by the `ref` of a line in this request. Optionally the import to save from.</param>
     /// <response code="201">The new recipe.</response>

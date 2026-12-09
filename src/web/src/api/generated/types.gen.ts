@@ -241,6 +241,7 @@ export type ImportDetail = {
      * The imports made from the recipes already chosen, by place in the document, leaving out any that were discarded or whose recipe was deleted. Present only when the state is needs-choice.
      */
     children?: null | Array<ImportListItem>;
+    image?: null | ImportImageDetail;
 };
 
 /**
@@ -457,6 +458,38 @@ export type ImportFailureDetail = {
      */
     message: string;
 };
+
+/**
+ * The copy of the photo a web page gave, kept beside the import. It is shown from the household's own storage, never from the page's address.
+ * Only an import from a web address whose draft names an image has one.
+ */
+export type ImportImageDetail = {
+    /**
+     * Fetching while the photo is fetched in the background, then kept or failed.
+     */
+    state: ImportImageState;
+    /**
+     * The width in pixels of the upright photo; 0 unless the state is kept.
+     */
+    width: number | string;
+    /**
+     * The height in pixels of the upright photo; 0 unless the state is kept.
+     */
+    height: number | string;
+    /**
+     * A token that changes when the copy does. Send it as `?v=` when asking for the preview so a cached copy is never stale.
+     */
+    version: string;
+    /**
+     * A sentence saying why no copy was kept; null unless the state is failed.
+     */
+    failureReason: null | string;
+};
+
+/**
+ * Where the copy of a web page's photo stands.
+ */
+export type ImportImageState = 'Fetching' | 'Kept' | 'Failed';
 
 /**
  * An import as the queue of unfinished imports lists it, or as a document's chosen recipes list it.
@@ -764,6 +797,10 @@ export type NewRecipe = {
      * True when the member confirmed the parts of the import's draft that a model filled in. Needed when the import's draft says `needsAiReview`; without it the save is refused.
      */
     aiReviewed?: null | boolean;
+    /**
+     * With an import id: whether to keep the copy of the page's photo the import holds as the recipe's photo. Omitted means true. When false, or when the import holds no copy yet, the recipe is saved without a photo and the import's copy is removed.
+     */
+    keepPhoto?: null | boolean;
 };
 
 export type NewStep = {
@@ -2101,6 +2138,49 @@ export type GetImportResponses = {
 };
 
 export type GetImportResponse = GetImportResponses[keyof GetImportResponses];
+
+export type GetImportImageData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The import's id.
+         */
+        importId: string;
+    };
+    query?: {
+        /**
+         * The image's version token. It only varies the address.
+         */
+        v?: string;
+    };
+    url: '/api/households/{householdId}/imports/{importId}/image';
+};
+
+export type GetImportImageErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such import in it, or the import holds no kept photo.
+     */
+    404: ProblemDetails;
+};
+
+export type GetImportImageError = GetImportImageErrors[keyof GetImportImageErrors];
+
+export type GetImportImageResponses = {
+    /**
+     * The preview.
+     */
+    200: string;
+};
+
+export type GetImportImageResponse = GetImportImageResponses[keyof GetImportImageResponses];
 
 export type ChooseImportRecipesData = {
     /**

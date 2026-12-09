@@ -75,7 +75,8 @@ internal static class RecipeMapping
                 )),
             ],
             request.ImportId,
-            request.AiReviewed is true
+            request.AiReviewed is true,
+            request.KeepPhoto is not false
         );
 
     public static UpdateRecipe ToCommand(

@@ -1,3 +1,4 @@
+using KungFood.Domain.Images;
 using KungFood.Domain.Imports;
 using KungFood.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -323,4 +324,118 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                     ),
             cancellationToken
         ) > 0;
+
+    public async Task<bool> MarkImageFetchingAsync(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Imports.Where(i =>
+                        i.HouseholdId == householdId
+                        && i.Id == importId
+                        && i.Status == ImportStatus.Drafted
+                        && i.ImageState == null
+                    )
+                    .ExecuteUpdateAsync(
+                        set => set.SetProperty(i => i.ImageState, ImportImageState.Fetching),
+                        cancellationToken
+                    ),
+            cancellationToken
+        ) > 0;
+
+    public async Task<bool> MarkImageKeptAsync(
+        Guid householdId,
+        Guid importId,
+        ImportImage image,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Imports.Where(i =>
+                        i.HouseholdId == householdId
+                        && i.Id == importId
+                        && i.Status == ImportStatus.Drafted
+                        && i.ImageState == ImportImageState.Fetching
+                    )
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(i => i.ImageState, ImportImageState.Kept)
+                                .SetProperty(i => i.ImageFailure, (ImportImageFailure?)null)
+                                .SetProperty(
+                                    i => i.ImageOriginalBlobId,
+                                    image.Original!.Value.Value
+                                )
+                                .SetProperty(i => i.ImagePreviewBlobId, image.Preview!.Value.Value)
+                                .SetProperty(i => i.ImageFormat, image.Format)
+                                .SetProperty(i => i.ImageWidth, image.Width)
+                                .SetProperty(i => i.ImageHeight, image.Height),
+                        cancellationToken
+                    ),
+            cancellationToken
+        ) > 0;
+
+    public async Task<bool> MarkImageFailedAsync(
+        Guid householdId,
+        Guid importId,
+        ImportImageFailure failure,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Imports.Where(i =>
+                        i.HouseholdId == householdId
+                        && i.Id == importId
+                        && i.Status == ImportStatus.Drafted
+                        && i.ImageState == ImportImageState.Fetching
+                    )
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(i => i.ImageState, ImportImageState.Failed)
+                                .SetProperty(i => i.ImageFailure, (ImportImageFailure?)failure),
+                        cancellationToken
+                    ),
+            cancellationToken
+        ) > 0;
+
+    public async Task<ImportImage?> TakeImageAsync(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            async () =>
+            {
+                var row = await db
+                    .Imports.AsNoTracking()
+                    .Where(i => i.HouseholdId == householdId && i.Id == importId)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (row?.ImageState is null)
+                    return null;
+
+                await db
+                    .Imports.Where(i => i.HouseholdId == householdId && i.Id == importId)
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(i => i.ImageState, (ImportImageState?)null)
+                                .SetProperty(i => i.ImageFailure, (ImportImageFailure?)null)
+                                .SetProperty(i => i.ImageOriginalBlobId, (Guid?)null)
+                                .SetProperty(i => i.ImagePreviewBlobId, (Guid?)null)
+                                .SetProperty(i => i.ImageFormat, (ImageFormat?)null)
+                                .SetProperty(i => i.ImageWidth, (int?)null)
+                                .SetProperty(i => i.ImageHeight, (int?)null),
+                        cancellationToken
+                    );
+                return row.ToDomain().Image;
+            },
+            cancellationToken
+        );
 }

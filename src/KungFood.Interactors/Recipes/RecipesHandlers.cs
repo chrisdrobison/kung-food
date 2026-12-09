@@ -57,9 +57,10 @@ public static class RecipesHandlers
             )
             : Result.Fail<Recipe>(new NoSuchRecipe());
 
-    public static async Task<Result<Recipe>> Handle(
+    public static async Task<(Result<Recipe>, OutgoingMessages)> Handle(
         CreateRecipe command,
         IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
         IImportRepository imports,
         TimeProvider clock,
         CancellationToken cancellationToken
@@ -71,13 +72,13 @@ public static class RecipesHandlers
         {
             import = await imports.FindAsync(householdId, importId, cancellationToken);
             if (import is null)
-                return Result.Fail<Recipe>(new NoSuchImport());
+                return (Result.Fail<Recipe>(new NoSuchImport()), []);
             if (import.Status == ImportStatus.Saved)
-                return Result.Fail<Recipe>(new ImportAlreadySaved());
+                return (Result.Fail<Recipe>(new ImportAlreadySaved()), []);
             if (import is not { Status: ImportStatus.Drafted, Draft: not null, Snapshot: not null })
-                return Result.Fail<Recipe>(new ImportHasNoDraft());
+                return (Result.Fail<Recipe>(new ImportHasNoDraft()), []);
             if (import.Draft!.HasAiMarks && !command.AiReviewed)
-                return Result.Fail<Recipe>(new ImportNeedsAiReview());
+                return (Result.Fail<Recipe>(new ImportNeedsAiReview()), []);
         }
 
         var now = clock.GetUtcNow();
@@ -92,9 +93,10 @@ public static class RecipesHandlers
             1
         );
         if (built.IsFailed)
-            return built;
+            return (built, []);
 
         var recipe = built.Value;
+        ImportImage? held = null;
         if (import is not null)
         {
             recipe = recipe with
@@ -112,11 +114,37 @@ public static class RecipesHandlers
                 ),
             };
             if (!await imports.MarkSavedAsync(householdId, import.Id, recipe.Id, cancellationToken))
-                return Result.Fail<Recipe>(new ImportAlreadySaved());
+                return (Result.Fail<Recipe>(new ImportAlreadySaved()), []);
+            held = await imports.TakeImageAsync(householdId, import.Id, cancellationToken);
         }
 
         await recipes.AddAsync(householdId, recipe, command.Caller.AccountId, cancellationToken);
-        return Result.Ok(recipe);
+        if (held is not { State: ImportImageState.Kept } image)
+            return (Result.Ok(recipe), []);
+
+        // The import's original becomes the recipe's photo, so it is removed once, with the photo; the preview is only for review.
+        if (!command.KeepPhoto)
+            return (Result.Ok(recipe), [new RemovePhotoBlobs(command.Caller, image.Blobs)]);
+
+        var photo = new RecipePhoto(
+            Guid.CreateVersion7(),
+            recipe.Id,
+            image.Original!.Value,
+            image.Format!.Value,
+            image.Width,
+            image.Height,
+            RecipePhotoState.Processing,
+            command.Caller.AccountId,
+            now
+        );
+        await photos.ReplaceAsync(householdId, photo, cancellationToken);
+        return (
+            Result.Ok(recipe with { Photo = photo }),
+            [
+                new MakePhotoVariants(command.Caller, recipe.Id, photo.Id),
+                new RemovePhotoBlobs(command.Caller, [image.Preview!.Value]),
+            ]
+        );
     }
 
     public static async Task<Result<Recipe>> Handle(
@@ -217,9 +245,13 @@ public static class RecipesHandlers
             }
         }
 
+        var leftover = marked
+            ? await imports.TakeImageAsync(householdId, import!.Id, cancellationToken)
+            : null;
+        IReadOnlyList<BlobId> blobsToRemove = [.. photo?.Blobs ?? [], .. leftover?.Blobs ?? []];
         return (
             Result.Ok(),
-            photo is not null ? [new RemovePhotoBlobs(command.Caller, photo.Blobs)] : []
+            blobsToRemove.Count > 0 ? [new RemovePhotoBlobs(command.Caller, blobsToRemove)] : []
         );
     }
 

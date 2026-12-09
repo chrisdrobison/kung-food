@@ -144,6 +144,21 @@ public sealed class ImportScreen(Device device)
         await Main.GetByRole(AriaRole.Button, new() { Name = "Import recipe" }).ClickAsync();
     }
 
+    private ILocator PagePhoto => Main.Locator("[data-import-photo][data-photo-state=kept]");
+
+    public async Task ShouldShowThePagePhotoTickedAsync(string label)
+    {
+        await Expect(PagePhoto.GetByRole(AriaRole.Img))
+            .ToBeVisibleAsync(new() { Timeout = 90_000 });
+        await Expect(PagePhoto.GetByRole(AriaRole.Img))
+            .ToHaveAttributeAsync("src", new Regex(@"^/api/households/.+/imports/.+/image\?v="));
+        await Expect(PagePhoto.GetByRole(AriaRole.Checkbox, new() { Name = label }))
+            .ToBeCheckedAsync();
+    }
+
+    public Task UntickPhotoAsync(string label) =>
+        PagePhoto.GetByRole(AriaRole.Checkbox, new() { Name = label }).UncheckAsync();
+
     public async Task ShouldShowDraftAsync(string title, int ingredients, int steps)
     {
         await Expect(
