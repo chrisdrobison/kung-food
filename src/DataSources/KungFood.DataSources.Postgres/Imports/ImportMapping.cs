@@ -32,7 +32,18 @@ internal static class ImportMapping
             FileName: row.FileName,
             ParentId: row.ParentId,
             PartIndex: row.PartIndex,
-            PartTitle: row.PartTitle
+            PartTitle: row.PartTitle,
+            Image: row.ImageState is { } state
+                ? new ImportImage(
+                    state,
+                    row.ImageFailure,
+                    row.ImageOriginalBlobId is { } original ? new BlobId(original) : null,
+                    row.ImagePreviewBlobId is { } preview ? new BlobId(preview) : null,
+                    row.ImageFormat,
+                    row.ImageWidth ?? 0,
+                    row.ImageHeight ?? 0
+                )
+                : null
         );
 
     public static Import ToRow(this Domain.Imports.Import import, Guid householdId) =>
@@ -58,5 +69,14 @@ internal static class ImportMapping
             SnapshotContentType = import.Snapshot?.ContentType,
             SnapshotSize = import.Snapshot?.Size,
             SnapshotCharset = import.Snapshot?.Charset,
+            ImageState = import.Image?.State,
+            ImageFailure = import.Image?.Failure,
+            ImageOriginalBlobId = import.Image?.Original?.Value,
+            ImagePreviewBlobId = import.Image?.Preview?.Value,
+            ImageFormat = import.Image?.Format,
+            ImageWidth = import.Image is { State: ImportImageState.Kept } kept ? kept.Width : null,
+            ImageHeight = import.Image is { State: ImportImageState.Kept } kept2
+                ? kept2.Height
+                : null,
         };
 }

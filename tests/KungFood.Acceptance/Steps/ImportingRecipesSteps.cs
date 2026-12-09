@@ -17,6 +17,25 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     [Given("a recipe site publishes the page {string}")]
     public Task GivenARecipeSitePublishes(string page) => site.PublishAsync(page);
 
+    [Given("a recipe site publishes the page {string} with a photo")]
+    public Task GivenARecipeSitePublishesWithAPhoto(string page) =>
+        site.PublishAsync(page, withPhoto: true);
+
+    [Then("the photo copied from the page is shown with {string} ticked")]
+    public Task ThenThePagePhotoIsShown(string label) =>
+        screens.Import.ShouldShowThePagePhotoTickedAsync(label);
+
+    [When("I untick {string}")]
+    public Task WhenIUntick(string label) => screens.Import.UntickPhotoAsync(label);
+
+    [Then("the recipe {string} shows its photo from our own storage")]
+    public Task ThenTheRecipeShowsItsOwnPhoto(string title) =>
+        screens.Photo.ShouldShowItsPhotoFromOurStorageAsync(title);
+
+    [Then("the recipe {string} has no photo")]
+    public Task ThenTheRecipeHasNoPhoto(string title) =>
+        screens.Photo.ShouldHaveNoPhotoAsync(title);
+
     [When("I choose to import a recipe from a web address")]
     public Task WhenIChooseToImport() => screens.Import.StartAsync();
 

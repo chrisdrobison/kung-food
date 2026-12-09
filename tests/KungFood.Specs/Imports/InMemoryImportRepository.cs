@@ -214,17 +214,96 @@ public sealed class InMemoryImportRepository : IImportRepository
             ImportStatus.Failed
         );
 
-    private Task<bool> Close(
+    public Task<bool> MarkImageFetchingAsync(
         Guid householdId,
         Guid importId,
-        Func<Import, Import> close,
-        params ImportStatus[] from
+        CancellationToken cancellationToken = default
+    ) =>
+        Close(
+            householdId,
+            importId,
+            import => import with { Image = ImportImage.Fetching },
+            import => import.Image is null,
+            ImportStatus.Drafted
+        );
+
+    public Task<bool> MarkImageKeptAsync(
+        Guid householdId,
+        Guid importId,
+        ImportImage image,
+        CancellationToken cancellationToken = default
+    ) =>
+        Close(
+            householdId,
+            importId,
+            import => import with { Image = image },
+            import => import.Image is { State: ImportImageState.Fetching },
+            ImportStatus.Drafted
+        );
+
+    public Task<bool> MarkImageFailedAsync(
+        Guid householdId,
+        Guid importId,
+        ImportImageFailure failure,
+        CancellationToken cancellationToken = default
+    ) =>
+        Close(
+            householdId,
+            importId,
+            import => import with { Image = ImportImage.Failed(failure) },
+            import => import.Image is { State: ImportImageState.Fetching },
+            ImportStatus.Drafted
+        );
+
+    public Task<ImportImage?> TakeImageAsync(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken = default
     )
     {
         lock (_gate)
         {
             var at = _kept.FindIndex(k => k.HouseholdId == householdId && k.Import.Id == importId);
-            if (at < 0 || !from.Contains(_kept[at].Import.Status))
+            if (at < 0)
+                return Task.FromResult<ImportImage?>(null);
+
+            var image = _kept[at].Import.Image;
+            _kept[at] = (householdId, _kept[at].Import with { Image = null });
+            return Task.FromResult(image);
+        }
+    }
+
+    private Task<bool> Close(
+        Guid householdId,
+        Guid importId,
+        Func<Import, Import> close,
+        Func<Import, bool> when,
+        params ImportStatus[] from
+    ) => Close(householdId, importId, close, from, when);
+
+    private Task<bool> Close(
+        Guid householdId,
+        Guid importId,
+        Func<Import, Import> close,
+        params ImportStatus[] from
+    ) => Close(householdId, importId, close, from, null);
+
+    private Task<bool> Close(
+        Guid householdId,
+        Guid importId,
+        Func<Import, Import> close,
+        ImportStatus[] from,
+        Func<Import, bool>? when
+    )
+    {
+        lock (_gate)
+        {
+            var at = _kept.FindIndex(k => k.HouseholdId == householdId && k.Import.Id == importId);
+            if (
+                at < 0
+                || !from.Contains(_kept[at].Import.Status)
+                || when?.Invoke(_kept[at].Import) == false
+            )
                 return Task.FromResult(false);
             _kept[at] = (householdId, close(_kept[at].Import));
             return Task.FromResult(true);

@@ -17,13 +17,36 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
 
     private static readonly string[] HtmlTypes = ["text/html", "application/xhtml+xml"];
 
+    private static readonly string[] OctetTypes =
+    [
+        "application/octet-stream",
+        "binary/octet-stream",
+    ];
+
+    // What one kind of fetch wants: its Accept header, the media types it takes, the failure for any other and its size limit.
+    private sealed record Wanted(
+        string Accept,
+        Func<string?, bool> Accepts,
+        ImportFailure WrongType,
+        long MaxBytes
+    );
+
+    private sealed record Got(byte[] Body, Uri FinalUrl, string? MediaType, string? Charset);
+
     private readonly PageFetcherOptions _options;
     private readonly HttpClient _http;
     private readonly string _productToken;
+    private readonly Wanted _pageKind;
 
     public GuardedPageFetcher(PageFetcherOptions options)
     {
         _options = options;
+        _pageKind = new Wanted(
+            "text/html, application/xhtml+xml",
+            type => type is not null && HtmlTypes.Contains(type),
+            ImportFailure.NotAWebPage,
+            options.MaxBytes
+        );
         _productToken = options.UserAgent.Split('/')[0];
         _http = new HttpClient(
             new SocketsHttpHandler
@@ -53,7 +76,10 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
         deadline.CancelAfter(_options.Timeout);
         try
         {
-            return PageFetchOutcome.Fetched(await GetPageAsync(url, deadline.Token));
+            var got = await GetAsync(url, _pageKind, deadline.Token);
+            return PageFetchOutcome.Fetched(
+                new FetchedPage(got.Body, got.FinalUrl, got.MediaType!, got.Charset)
+            );
         }
         catch (PageFetchException refused)
         {
@@ -65,9 +91,42 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
         }
     }
 
+    public async Task<ImageFetchOutcome> FetchImageAsync(
+        Uri url,
+        CancellationToken cancellationToken = default
+    )
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(_options.ImageTimeout);
+        try
+        {
+            var got = await GetAsync(
+                url,
+                new Wanted(
+                    "image/*",
+                    type => type is null || type.StartsWith("image/") || OctetTypes.Contains(type),
+                    ImportFailure.NotAWebPage,
+                    _options.ImageMaxBytes
+                ),
+                deadline.Token
+            );
+            return ImageFetchOutcome.Fetched(
+                new FetchedImage(got.Body, got.FinalUrl, got.MediaType)
+            );
+        }
+        catch (PageFetchException refused)
+        {
+            return ImageFetchOutcome.Failed(refused.Failure);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return ImageFetchOutcome.Failed(ImportFailure.TimedOut);
+        }
+    }
+
     public void Dispose() => _http.Dispose();
 
-    private async Task<FetchedPage> GetPageAsync(Uri url, CancellationToken cancellationToken)
+    private async Task<Got> GetAsync(Uri url, Wanted wanted, CancellationToken cancellationToken)
     {
         var current = url;
         for (var redirects = 0; ; redirects++)
@@ -75,7 +134,7 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
             CheckFetchable(current);
             await CheckRobotsAsync(current, cancellationToken);
 
-            using var response = await SendAsync(current, cancellationToken);
+            using var response = await SendAsync(current, wanted.Accept, cancellationToken);
             if (IsRedirect(response.StatusCode))
             {
                 if (redirects >= _options.MaxRedirects)
@@ -88,13 +147,13 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
                 throw new PageFetchException(ImportFailure.BadStatus);
 
             var mediaType = response.Content.Headers.ContentType?.MediaType?.ToLowerInvariant();
-            if (mediaType is null || !HtmlTypes.Contains(mediaType))
-                throw new PageFetchException(ImportFailure.NotAWebPage);
+            if (!wanted.Accepts(mediaType))
+                throw new PageFetchException(wanted.WrongType);
 
-            return new FetchedPage(
+            return new Got(
                 await ReadBodyAsync(
                     response,
-                    _options.MaxBytes,
+                    wanted.MaxBytes,
                     ImportFailure.TooLarge,
                     cancellationToken
                 ),
@@ -125,7 +184,11 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
             for (var redirects = 0; ; redirects++)
             {
                 CheckFetchable(current);
-                using var response = await SendAsync(current, shortDeadline.Token);
+                using var response = await SendAsync(
+                    current,
+                    _pageKind.Accept,
+                    shortDeadline.Token
+                );
                 if (IsRedirect(response.StatusCode))
                 {
                     if (redirects >= _options.MaxRedirects)
@@ -151,11 +214,15 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(Uri url, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAsync(
+        Uri url,
+        string accept,
+        CancellationToken cancellationToken
+    )
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.TryAddWithoutValidation("User-Agent", _options.UserAgent);
-        request.Headers.TryAddWithoutValidation("Accept", "text/html, application/xhtml+xml");
+        request.Headers.TryAddWithoutValidation("Accept", accept);
         try
         {
             return await _http.SendAsync(

@@ -2,9 +2,12 @@ using System.Security.Cryptography;
 using System.Text;
 using FluentResults;
 using KungFood.Application.Imports;
+using KungFood.Application.RecipePhotos;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Households;
+using KungFood.Domain.Images;
 using KungFood.Domain.Imports;
+using KungFood.Domain.RecipePhotos;
 using KungFood.Interactors.Models;
 using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
@@ -317,7 +320,7 @@ public static class ImportsHandlers
             ? documents.Read(file.Content, kind)
         : DocumentTextOutcome.Failed(ImportFailure.Unreadable);
 
-    public static async Task Handle(
+    public static async Task<OutgoingMessages> Handle(
         DraftImport command,
         IImportRepository imports,
         IRecipeRepository recipes,
@@ -339,7 +342,7 @@ public static class ImportsHandlers
                 Snapshot: { } snapshot
             } import
         )
-            return;
+            return [];
 
         var page = await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken)
             ?? throw new InvalidOperationException(
@@ -383,7 +386,7 @@ public static class ImportsHandlers
                         failure!.Value,
                         cancellationToken
                     );
-                    return;
+                    return [];
                 }
 
                 draft = read;
@@ -396,7 +399,7 @@ public static class ImportsHandlers
                     outcome.Failure.Value,
                     cancellationToken
                 );
-                return;
+                return [];
             }
             else
             {
@@ -436,14 +439,215 @@ public static class ImportsHandlers
                 ),
             };
             await imports.MarkDraftedAsync(householdId, command.ImportId, draft, cancellationToken);
+            return
+                import is { Kind: ImportSourceKind.Url, Image: null }
+                && draft.ImageUrl is not null
+                && await imports.MarkImageFetchingAsync(
+                    householdId,
+                    command.ImportId,
+                    cancellationToken
+                )
+                ? [new FetchImportImage(command.Caller, command.ImportId)]
+                : [];
         }
-        else
-            await imports.MarkFailedAsync(
+
+        await imports.MarkFailedAsync(
+            householdId,
+            command.ImportId,
+            ImportFailure.NothingReadable,
+            cancellationToken
+        );
+        return [];
+    }
+
+    public static async Task<OutgoingMessages> Handle(
+        FetchImportImage command,
+        IImportRepository imports,
+        IPageFetcher fetcher,
+        IImageProcessor images,
+        IBlobStore blobs,
+        ILoggerFactory logs,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await imports.FindAsync(householdId, command.ImportId, cancellationToken)
+            is not {
+                Status: ImportStatus.Drafted,
+                Image.State: ImportImageState.Fetching,
+                Snapshot.FinalUrl: { } pageUrl,
+                Draft.ImageUrl: { } imageUrl
+            }
+        )
+            return [];
+
+        var made = new List<BlobId>();
+        try
+        {
+            var kept = await CopyImageAsync(
+                imageUrl,
+                pageUrl,
+                fetcher,
+                images,
+                blobs,
                 householdId,
-                command.ImportId,
-                ImportFailure.NothingReadable,
+                made,
                 cancellationToken
             );
+            var recorded = kept.Failure is { } failure
+                ? await imports.MarkImageFailedAsync(
+                    householdId,
+                    command.ImportId,
+                    failure,
+                    cancellationToken
+                )
+                : await imports.MarkImageKeptAsync(
+                    householdId,
+                    command.ImportId,
+                    kept.Image!,
+                    cancellationToken
+                );
+            return recorded ? [] : await DropAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            await DropAsync();
+            throw;
+        }
+        catch (Exception failure)
+        {
+            logs.CreateLogger("KungFood.Imports")
+                .LogError(
+                    failure,
+                    "The photo of import {ImportId} could not be copied.",
+                    command.ImportId
+                );
+            var messages = await DropAsync();
+            await imports.MarkImageFailedAsync(
+                householdId,
+                command.ImportId,
+                ImportImageFailure.Unavailable,
+                CancellationToken.None
+            );
+            return messages;
+        }
+
+        // Blobs made in this attempt are removed now; any the store refuses to remove go to a durable removal so none is lost.
+        async Task<OutgoingMessages> DropAsync()
+        {
+            var left = new List<BlobId>();
+            foreach (var id in made)
+            {
+                try
+                {
+                    await blobs.RemoveAsync(householdId, id, CancellationToken.None);
+                }
+                catch (Exception)
+                {
+                    left.Add(id);
+                }
+            }
+
+            made.Clear();
+            return left.Count == 0 ? [] : [new RemovePhotoBlobs(command.Caller, left)];
+        }
+    }
+
+    private static async Task<(ImportImage? Image, ImportImageFailure? Failure)> CopyImageAsync(
+        string imageUrl,
+        Uri pageUrl,
+        IPageFetcher fetcher,
+        IImageProcessor images,
+        IBlobStore blobs,
+        Guid householdId,
+        List<BlobId> made,
+        CancellationToken cancellationToken
+    )
+    {
+        if (ImportImageRules.AddressOf(imageUrl, pageUrl) is not { } address)
+            return (null, ImportImageFailure.NotAnAddress);
+
+        var fetched = await fetcher.FetchImageAsync(address, cancellationToken);
+        if (fetched.IsFailed)
+            return (null, ImportImageRules.FailureOf(fetched.Failure.Value));
+
+        var content = fetched.Image.Content;
+        var read = await images.ReadFactsAsync(new MemoryStream(content), cancellationToken);
+        if (read.IsRefused)
+            return (null, ImageFailureOf(read.Refusal.Value));
+
+        var facts = read.Value;
+        if (!RecipePhotoRules.IsAcceptedFormat(facts.Format))
+            return (null, ImportImageFailure.Unsupported);
+        if (Math.Max(facts.DisplayWidth, facts.DisplayHeight) < ImportImageRules.MinEdge)
+            return (null, ImportImageFailure.TooSmall);
+
+        using var preview = new MemoryStream();
+        var written = await images.WriteVariantAsync(
+            new MemoryStream(content),
+            preview,
+            new ImageVariantRequest(
+                ImageVariantFormat.WebP,
+                ImportImageRules.PreviewEdge,
+                ImportImageRules.PreviewQuality
+            ),
+            cancellationToken
+        );
+        if (written.IsRefused)
+            return (null, ImageFailureOf(written.Refusal.Value));
+
+        var original = await blobs.StoreAsync(
+            householdId,
+            new Blob(content, RecipePhotoRules.ContentTypeOf(facts.Format)),
+            cancellationToken
+        );
+        made.Add(original);
+        var small = await blobs.StoreAsync(
+            householdId,
+            new Blob(preview.ToArray(), ImportImageRules.PreviewContentType),
+            cancellationToken
+        );
+        made.Add(small);
+        return (
+            ImportImage.Kept(
+                original,
+                small,
+                facts.Format,
+                facts.DisplayWidth,
+                facts.DisplayHeight
+            ),
+            null
+        );
+    }
+
+    private static ImportImageFailure ImageFailureOf(ImageRefusal refusal) =>
+        refusal switch
+        {
+            ImageRefusal.Unsupported => ImportImageFailure.Unsupported,
+            ImageRefusal.TooLarge => ImportImageFailure.TooLarge,
+            _ => ImportImageFailure.NotAnImage,
+        };
+
+    public static async Task<Result<Blob>> Handle(
+        GetImportImage query,
+        IImportRepository imports,
+        IBlobStore blobs,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        if (
+            await imports.FindAsync(householdId, query.ImportId, cancellationToken)
+            is not { } import
+        )
+            return Result.Fail<Blob>(new NoSuchImport());
+
+        return
+            import.Image is { State: ImportImageState.Kept, Preview: { } preview }
+            && await blobs.ReadAsync(householdId, preview, cancellationToken) is { } blob
+            ? Result.Ok(blob)
+            : Result.Fail<Blob>(new NoSuchImportImage());
     }
 
     public static async Task<Result<Import>> Handle(
@@ -672,7 +876,7 @@ public static class ImportsHandlers
             cancellationToken
         );
 
-    public static async Task<Result> Handle(
+    public static async Task<(Result, OutgoingMessages)> Handle(
         DiscardImport command,
         IImportRepository imports,
         IBlobStore blobs,
@@ -685,16 +889,17 @@ public static class ImportsHandlers
             await imports.FindAsync(householdId, command.ImportId, cancellationToken)
             is not { } import
         )
-            return Result.Fail(new NoSuchImport());
+            return (Result.Fail(new NoSuchImport()), []);
         if (import.Status == ImportStatus.Saved)
-            return Result.Fail(new ImportAlreadySaved());
+            return (Result.Fail(new ImportAlreadySaved()), []);
         if (
             import.Status
                 is not (ImportStatus.NeedsChoice or ImportStatus.Drafted or ImportStatus.Failed)
             || !await imports.MarkDiscardedAsync(householdId, import.Id, cancellationToken)
         )
-            return Result.Fail(new ImportNotDiscardable());
+            return (Result.Fail(new ImportNotDiscardable()), []);
 
+        var image = await imports.TakeImageAsync(householdId, import.Id, cancellationToken);
         if (import.Snapshot is { } snapshot)
         {
             try
@@ -713,6 +918,9 @@ public static class ImportsHandlers
             }
         }
 
-        return Result.Ok();
+        return (
+            Result.Ok(),
+            image is { Blobs.Count: > 0 } ? [new RemovePhotoBlobs(command.Caller, image.Blobs)] : []
+        );
     }
 }

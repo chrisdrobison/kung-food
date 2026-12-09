@@ -302,6 +302,9 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             import.Property(i => i.SnapshotSha256).HasMaxLength(64);
             import.Property(i => i.SnapshotContentType).HasMaxLength(100);
             import.Property(i => i.SnapshotCharset).HasMaxLength(100);
+            import.Property(i => i.ImageState).HasConversion<string>().HasMaxLength(10);
+            import.Property(i => i.ImageFailure).HasConversion<string>().HasMaxLength(30);
+            import.Property(i => i.ImageFormat).HasConversion<string>().HasMaxLength(10);
             import.Property(i => i.Draft).HasColumnType("jsonb");
             import
                 .HasOne<Household>()

@@ -1438,7 +1438,7 @@
           "Imports"
         ],
         "summary": "Reads an import: its state, why it failed, the facts of the page that was kept, and the draft read from it.",
-        "description": "The draft is present once the state is drafted, and for pasted text so is the text itself. The page\u0027s bytes and where they are kept are never part of the answer.",
+        "description": "The draft is present once the state is drafted, and for pasted text so is the text itself. The page\u0027s bytes and where they are kept are never part of the answer. An import from a web address whose draft names an image also has an \u0060image\u0060: fetching, kept (read its preview from the image address) or failed; read the import again while it is fetching.",
         "operationId": "GetImport",
         "parameters": [
           {
@@ -1500,7 +1500,7 @@
           "Imports"
         ],
         "summary": "Discards an import that is waiting for a choice, waiting for review or failed.",
-        "description": "Its stored file or text is removed and it leaves the queue; the record stays. Recipes already chosen from a discarded document are not touched. If the stored copy cannot be removed at that moment the import is still discarded and the failure is logged.",
+        "description": "Its stored file or text, and the copy of the page\u0027s photo if it holds one, are removed and it leaves the queue; the record stays. Recipes already chosen from a discarded document are not touched. If the stored copy cannot be removed at that moment the import is still discarded and the failure is logged.",
         "operationId": "DiscardImport",
         "parameters": [
           {
@@ -1550,6 +1550,79 @@
           },
           "409": {
             "description": "A recipe was already saved from the import, or the import is being read, was already discarded or had its recipe deleted.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/imports/{importId}/image": {
+      "get": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Reads the preview of the photo copied from an imported web page.",
+        "description": "Only the small preview (WebP, at most 640 px on its longest side) is served; the copied original never is. It is the household\u0027s own copy, never the page\u0027s address.\nThe answer is private to the browser and may be cached for a year: send the image\u0027s \u0060version\u0060 as \u0060v\u0060, which changes when the copy does.",
+        "operationId": "GetImportImage",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "importId",
+            "in": "path",
+            "description": "The import\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "description": "The image\u0027s version token. It only varies the address.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The preview.",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such import in it, or the import holds no kept photo.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2043,7 +2116,7 @@
           "Recipes"
         ],
         "summary": "Creates a recipe from parts the caller has already structured.",
-        "description": "With an \u0060importId\u0060 the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import\u0027s provenance.\nProvenance is never taken from the request. The import records that it was saved and as which recipe.\nWhen the import\u0027s draft has anything a model filled in (\u0060needsAiReview\u0060), the member must confirm it: send \u0060aiReviewed: true\u0060.",
+        "description": "With an \u0060importId\u0060 the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import\u0027s provenance.\nProvenance is never taken from the request. The import records that it was saved and as which recipe.\nWhen the import\u0027s draft has anything a model filled in (\u0060needsAiReview\u0060), the member must confirm it: send \u0060aiReviewed: true\u0060.\nIf the import holds a kept copy of its page\u0027s photo, the recipe\u0027s photo is that copy (processing, then ready) unless \u0060keepPhoto\u0060 is false. A photo still being fetched when the recipe is saved is dropped.",
         "operationId": "CreateRecipe",
         "parameters": [
           {
@@ -3071,6 +3144,17 @@
               "$ref": "#/components/schemas/ImportListItem"
             },
             "description": "The imports made from the recipes already chosen, by place in the document, leaving out any that were discarded or whose recipe was deleted. Present only when the state is needs-choice."
+          },
+          "image": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The copy of the page\u0027s photo. Present only for an import from a web address whose draft names an image, while it is being fetched, kept or failed; absent once the import is saved or discarded.",
+                "$ref": "#/components/schemas/ImportImageDetail"
+              }
+            ]
           }
         },
         "description": "An import of a web page, of pasted text or of an uploaded file into a household."
@@ -3461,6 +3545,61 @@
           }
         },
         "description": "Why an import failed."
+      },
+      "ImportImageDetail": {
+        "required": [
+          "state",
+          "width",
+          "height",
+          "version",
+          "failureReason"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "Fetching while the photo is fetched in the background, then kept or failed.",
+            "$ref": "#/components/schemas/ImportImageState"
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The width in pixels of the upright photo; 0 unless the state is kept.",
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The height in pixels of the upright photo; 0 unless the state is kept.",
+            "format": "int32"
+          },
+          "version": {
+            "type": "string",
+            "description": "A token that changes when the copy does. Send it as \u0060?v=\u0060 when asking for the preview so a cached copy is never stale."
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A sentence saying why no copy was kept; null unless the state is failed."
+          }
+        },
+        "description": "The copy of the photo a web page gave, kept beside the import. It is shown from the household\u0027s own storage, never from the page\u0027s address.\nOnly an import from a web address whose draft names an image has one."
+      },
+      "ImportImageState": {
+        "enum": [
+          "Fetching",
+          "Kept",
+          "Failed"
+        ],
+        "type": "string",
+        "description": "Where the copy of a web page\u0027s photo stands."
       },
       "ImportListItem": {
         "required": [
@@ -4055,6 +4194,13 @@
               "boolean"
             ],
             "description": "True when the member confirmed the parts of the import\u0027s draft that a model filled in. Needed when the import\u0027s draft says \u0060needsAiReview\u0060; without it the save is refused."
+          },
+          "keepPhoto": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "With an import id: whether to keep the copy of the page\u0027s photo the import holds as the recipe\u0027s photo. Omitted means true. When false, or when the import holds no copy yet, the recipe is saved without a photo and the import\u0027s copy is removed."
           }
         },
         "description": "A recipe to create, already split into its structured parts."

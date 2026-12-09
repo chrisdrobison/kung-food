@@ -143,6 +143,12 @@ internal static class Problems
         StatusCodes.Status404NotFound
     );
 
+    internal static readonly Problem NoSuchImportImage = new(
+        "urn:kungfood:problem:no-such-import-image",
+        "No such import photo",
+        StatusCodes.Status404NotFound
+    );
+
     internal static readonly Problem ImportHasNoDraft = new(
         "urn:kungfood:problem:import-has-no-draft",
         "The import has no draft to save",

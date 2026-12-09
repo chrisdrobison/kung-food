@@ -17,7 +17,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209193639_AddRecipePhotos";
+    public override string LastMigrationId => "20261209203825_AddImportImage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -212,6 +212,30 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("FileName")
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
+
+                b.Property<string>("ImageFailure")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("ImageFormat")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<int?>("ImageHeight")
+                    .HasColumnType("integer");
+
+                b.Property<Guid?>("ImageOriginalBlobId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ImagePreviewBlobId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ImageState")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<int?>("ImageWidth")
+                    .HasColumnType("integer");
 
                 b.Property<Guid?>("ParentId")
                     .HasColumnType("uuid");

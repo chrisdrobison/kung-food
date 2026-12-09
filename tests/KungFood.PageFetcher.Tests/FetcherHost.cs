@@ -11,7 +11,9 @@ internal static class FetcherHost
     public static ServiceProvider Build(
         bool allowLoopback = true,
         long? maxBytes = null,
-        TimeSpan? timeout = null
+        TimeSpan? timeout = null,
+        long? imageMaxBytes = null,
+        TimeSpan? imageTimeout = null
     )
     {
         var builder = Host.CreateApplicationBuilder();
@@ -23,6 +25,12 @@ internal static class FetcherHost
             builder.Configuration[section + nameof(PageFetcherOptions.MaxBytes)] = bytes.ToString();
         if (timeout is { } time)
             builder.Configuration[section + nameof(PageFetcherOptions.Timeout)] = time.ToString();
+        if (imageMaxBytes is { } imageBytes)
+            builder.Configuration[section + nameof(PageFetcherOptions.ImageMaxBytes)] =
+                imageBytes.ToString();
+        if (imageTimeout is { } imageTime)
+            builder.Configuration[section + nameof(PageFetcherOptions.ImageTimeout)] =
+                imageTime.ToString();
         builder.AddKungFoodPageFetcher();
         return builder.Services.BuildServiceProvider();
     }

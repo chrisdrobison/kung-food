@@ -1,3 +1,4 @@
+using KungFood.Domain.Images;
 using KungFood.Domain.Imports;
 
 namespace KungFood.DataSources.Postgres.Imports;
@@ -49,4 +50,18 @@ public sealed class Import
     public int? PartIndex { get; set; }
 
     public string? PartTitle { get; set; }
+
+    public ImportImageState? ImageState { get; set; }
+
+    public ImportImageFailure? ImageFailure { get; set; }
+
+    public Guid? ImageOriginalBlobId { get; set; }
+
+    public Guid? ImagePreviewBlobId { get; set; }
+
+    public ImageFormat? ImageFormat { get; set; }
+
+    public int? ImageWidth { get; set; }
+
+    public int? ImageHeight { get; set; }
 }

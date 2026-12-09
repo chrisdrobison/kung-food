@@ -59,8 +59,32 @@ internal static class ImportMapping
                     )),
                 ]
                 : null,
-            import.Children is { } children ? [.. children.Select(ToListItem)] : null
+            import.Children is { } children ? [.. children.Select(ToListItem)] : null,
+            import.Image?.ToDetail()
         );
+
+    private static ImportImageDetail ToDetail(this ImportImage image) =>
+        new(
+            Enum.Parse<Contracts.ImportImageState>(image.State.ToString()),
+            image.Width,
+            image.Height,
+            (image.Preview ?? image.Original)?.Value.ToString("N") ?? "",
+            image.Failure is { } failure ? ReasonOf(failure) : null
+        );
+
+    internal static string ReasonOf(ImportImageFailure failure) =>
+        failure switch
+        {
+            ImportImageFailure.TooSmall =>
+                "The page's picture is too small to be a photo, so it was not copied.",
+            ImportImageFailure.TooLarge => "The page's photo is too large to copy.",
+            ImportImageFailure.NotAnImage or ImportImageFailure.Unsupported =>
+                "The page's photo is not a picture that can be used.",
+            ImportImageFailure.TimedOut => "The page's photo took too long to fetch.",
+            ImportImageFailure.BlockedAddress or ImportImageFailure.NotAllowedByRobots =>
+                "The page's photo may not be fetched.",
+            _ => "The page's photo could not be copied.",
+        };
 
     public static ImportListItem ToListItem(this Import import) =>
         new(

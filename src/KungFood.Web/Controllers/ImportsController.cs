@@ -1,6 +1,7 @@
 using FluentResults;
 using KungFood.Application.Imports;
 using KungFood.Contracts;
+using KungFood.Domain.Blobs;
 using KungFood.Domain.Imports;
 using KungFood.Web.Auth;
 using KungFood.Web.Imports;
@@ -98,7 +99,7 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
     }
 
     /// <summary>Reads an import: its state, why it failed, the facts of the page that was kept, and the draft read from it.</summary>
-    /// <remarks>The draft is present once the state is drafted, and for pasted text so is the text itself. The page's bytes and where they are kept are never part of the answer.</remarks>
+    /// <remarks>The draft is present once the state is drafted, and for pasted text so is the text itself. The page's bytes and where they are kept are never part of the answer. An import from a web address whose draft names an image also has an `image`: fetching, kept (read its preview from the image address) or failed; read the import again while it is fetching.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="importId">The import's id.</param>
     /// <response code="200">The import.</response>
@@ -119,6 +120,40 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
             cancellationToken
         );
         return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
+    }
+
+    /// <summary>Reads the preview of the photo copied from an imported web page.</summary>
+    /// <remarks>
+    /// Only the small preview (WebP, at most 640 px on its longest side) is served; the copied original never is. It is the household's own copy, never the page's address.
+    /// The answer is private to the browser and may be cached for a year: send the image's `version` as `v`, which changes when the copy does.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="importId">The import's id.</param>
+    /// <param name="v">The image's version token. It only varies the address.</param>
+    /// <response code="200">The preview.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, no such import in it, or the import holds no kept photo.</response>
+    [HttpGet("{importId:guid}/image", Name = "GetImportImage")]
+    [ProducesResponseType(typeof(byte[]), StatusCodes.Status200OK, "image/webp")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> GetImage(
+        Guid householdId,
+        Guid importId,
+        [FromQuery] string? v,
+        CancellationToken cancellationToken
+    )
+    {
+        var read = await bus.InvokeAsync<Result<Blob>>(
+            new GetImportImage(HttpContext.Caller(), importId),
+            cancellationToken
+        );
+        if (read.IsFailed)
+            return Refused(read);
+
+        Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(read.Value.Content, read.Value.ContentType);
     }
 
     /// <summary>Lists the household's imports that are not finished: being read, waiting for a choice, drafted and waiting for review, or failed.</summary>
@@ -179,7 +214,7 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
     }
 
     /// <summary>Discards an import that is waiting for a choice, waiting for review or failed.</summary>
-    /// <remarks>Its stored file or text is removed and it leaves the queue; the record stays. Recipes already chosen from a discarded document are not touched. If the stored copy cannot be removed at that moment the import is still discarded and the failure is logged.</remarks>
+    /// <remarks>Its stored file or text, and the copy of the page's photo if it holds one, are removed and it leaves the queue; the record stays. Recipes already chosen from a discarded document are not touched. If the stored copy cannot be removed at that moment the import is still discarded and the failure is logged.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="importId">The import's id.</param>
     /// <response code="204">The import was discarded.</response>
@@ -279,6 +314,10 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
                 Problems.ImportNotDiscardable.Refusing(
                     "Only an import that is waiting for a choice, waiting for review or failed can be discarded."
                 )
+            ),
+            NoSuchImportImage => StatusCode(
+                Problems.NoSuchImportImage.Status,
+                Problems.NoSuchImportImage.Refusing("The import holds no copied photo.")
             ),
             NoSuchImport => StatusCode(
                 Problems.NoSuchImport.Status,

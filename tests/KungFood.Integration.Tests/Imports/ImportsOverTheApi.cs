@@ -181,6 +181,171 @@ public class ImportsOverTheApi
     }
 
     [Test]
+    public async Task The_photo_of_a_page_is_copied_in_the_background_shown_privately_and_becomes_the_recipes_ready_photo_when_saved()
+    {
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew") },
+            new Dictionary<string, byte[]>
+            {
+                ["/images/lentil-stew.jpg"] = ImageFixtures.Read("portrait-1536.jpg"),
+            }
+        );
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var started = await browser.Post(
+            $"/api/households/{household}/imports",
+            new { url = site.UrlOf("/lentil-stew").AbsoluteUri }
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+
+        var settled = await ImageSettled(browser, household, importId);
+
+        var image = settled.GetProperty("image");
+        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
+        await Assert.That(image.GetProperty("state").GetString()).IsEqualTo("Kept");
+        await Assert.That(image.GetProperty("width").GetInt32()).IsEqualTo(1536);
+        await Assert.That(image.GetProperty("height").GetInt32()).IsEqualTo(2040);
+        var preview = await browser.Get(
+            $"/api/households/{household}/imports/{importId}/image?v={image.GetProperty("version").GetString()}"
+        );
+        await Assert.That(preview.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(preview.Content.Headers.ContentType?.MediaType).IsEqualTo("image/webp");
+        await Assert.That(preview.Headers.CacheControl!.Private).IsTrue();
+        await Assert
+            .That(preview.Headers.GetValues("X-Content-Type-Options").Single())
+            .IsEqualTo("nosniff");
+
+        using var stranger = NewBrowser();
+        await Register(stranger, "Kim");
+        var theirs = await stranger.Get($"/api/households/{household}/imports/{importId}/image");
+        await Assert.That(theirs.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+
+        var created = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new
+            {
+                title = "My stew",
+                importId,
+                keepPhoto = true,
+                ingredientGroups = new[]
+                {
+                    new
+                    {
+                        name = (string?)null,
+                        lines = new[] { new { text = "2 onions", food = "onions" } },
+                    },
+                },
+                stepGroups = new[]
+                {
+                    new { name = (string?)null, steps = new[] { new { text = "Stew." } } },
+                },
+            }
+        );
+        var recipe = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var recipeId = recipe.GetProperty("id").GetGuid();
+        await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        var photo = await PhotoReady(browser, household, recipeId);
+        await Assert.That(photo.GetProperty("state").GetString()).IsEqualTo("Ready");
+        var served = await browser.Get(
+            $"/api/households/{household}/recipes/{recipeId}/photo/640.webp?v={photo.GetProperty("version").GetString()}"
+        );
+        await Assert.That(served.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var after = await (
+            await browser.Get($"/api/households/{household}/imports/{importId}")
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(after.GetProperty("state").GetString()).IsEqualTo("Saved");
+        await Assert.That(after.TryGetProperty("image", out _)).IsFalse();
+        await Assert
+            .That(
+                (
+                    await browser.Get($"/api/households/{household}/imports/{importId}/image")
+                ).StatusCode
+            )
+            .IsEqualTo(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task A_page_whose_image_cannot_be_fetched_still_offers_its_draft_with_a_failed_image()
+    {
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew") }
+        );
+        using var browser = NewBrowser();
+        await Register(browser, "Pat");
+        var household = await HouseholdOf(browser);
+        var started = await browser.Post(
+            $"/api/households/{household}/imports",
+            new { url = site.UrlOf("/lentil-stew").AbsoluteUri }
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+
+        var settled = await ImageSettled(browser, household, importId);
+
+        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
+        await Assert
+            .That(settled.GetProperty("draft").GetProperty("title").GetString())
+            .IsNotEmpty();
+        await Assert
+            .That(settled.GetProperty("image").GetProperty("state").GetString())
+            .IsEqualTo("Failed");
+        await Assert
+            .That(
+                (
+                    await browser.Get($"/api/households/{household}/imports/{importId}/image")
+                ).StatusCode
+            )
+            .IsEqualTo(HttpStatusCode.NotFound);
+    }
+
+    private static async Task<JsonElement> ImageSettled(
+        Browser browser,
+        Guid household,
+        Guid importId
+    )
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (true)
+        {
+            var import = await Settled(browser, household, importId);
+            if (
+                import.GetProperty("state").GetString() != "Drafted"
+                || !import.TryGetProperty("image", out var image)
+                || image.GetProperty("state").GetString() != "Fetching"
+                || DateTime.UtcNow > deadline
+            )
+                return import;
+            await Task.Delay(100);
+        }
+    }
+
+    private static async Task<JsonElement> PhotoReady(
+        Browser browser,
+        Guid household,
+        Guid recipeId
+    )
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (true)
+        {
+            var recipe = await (
+                await browser.Get($"/api/households/{household}/recipes/{recipeId}")
+            ).Content.ReadFromJsonAsync<JsonElement>();
+            var photo = recipe.GetProperty("photo");
+            if (
+                photo.GetProperty("state").GetString() != "Processing"
+                || DateTime.UtcNow > deadline
+            )
+                return photo;
+            await Task.Delay(100);
+        }
+    }
+
+    [Test]
     public async Task Deleting_an_imported_recipe_removes_it_and_its_page_and_leaves_the_import_saying_so()
     {
         await using var site = await StandInRecipeSite.StartAsync(
