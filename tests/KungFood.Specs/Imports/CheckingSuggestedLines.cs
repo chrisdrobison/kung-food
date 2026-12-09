@@ -249,6 +249,45 @@ public class CheckingSuggestedLines
     }
 
     [Test]
+    [Arguments("juice of ½ lemon", "½", "juice of ½ lemon")]
+    [Arguments("Zest of 1 lemon, finely grated", "1", "Zest of 1 lemon")]
+    public async Task An_answer_whose_food_still_holds_its_amount_is_refused(
+        string text,
+        string amount,
+        string food
+    )
+    {
+        var draft = DraftOf([text]);
+        var asked = LineSuggestions.Asked(draft);
+        var answer = new IngredientLinesAnswer([Answer(amount, null, null, food, null, index: 0)]);
+
+        var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
+
+        await Assert.That(applied).IsEqualTo(draft);
+    }
+
+    [Test]
+    [Arguments("2 cups 00 flour, sifted", "2", "cups", "00 flour", "sifted")]
+    [Arguments("1 tsp 7-spice mix", "1", "tsp", "7-spice mix", null)]
+    public async Task An_answer_that_reads_a_doubtful_line_as_the_parser_did_changes_nothing_and_adds_no_AI_mark(
+        string text,
+        string amount,
+        string unit,
+        string food,
+        string? note
+    )
+    {
+        var draft = DraftOf([text]);
+        var asked = LineSuggestions.Asked(draft);
+        var answer = new IngredientLinesAnswer([Answer(amount, null, unit, food, note, index: 0)]);
+
+        var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
+
+        await Assert.That(applied).IsEqualTo(draft);
+        await Assert.That(applied.AiModels).IsEmpty();
+    }
+
+    [Test]
     public async Task Only_the_unsure_lines_are_asked_numbered_by_their_place_among_all_the_lines_across_groups()
     {
         var draft = DraftOf(["2 eggs", "– 2 cups flour"], ["1 cup milk", "– 3 tbsp butter"]);

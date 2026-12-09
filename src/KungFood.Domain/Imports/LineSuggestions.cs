@@ -75,6 +75,7 @@ public static partial class LineSuggestions
                     && (line.Unsure || line.Doubtful)
                     && byIndex.TryGetValue(index, out var suggested)
                     && Check(line.Text, suggested) is { } read
+                    && !SameReading(line, read)
                 )
                 {
                     lines.Add(read);
@@ -95,7 +96,7 @@ public static partial class LineSuggestions
             : draft;
     }
 
-    /// <summary>The read line for one answer, or null when any check fails: the food, the note, the unit and every amount must be in the line, and the amounts and unit must be ones the Kitchen engine reads.</summary>
+    /// <summary>The read line for one answer, or null when any check fails: the food, the note, the unit and every amount must be in the line, the food must not hold an amount the answer gave, and the amounts and unit must be ones the Kitchen engine reads.</summary>
     public static ImportDraftLine? Check(string source, IngredientLineAnswer answer)
     {
         var line = ReadableText.Normalise(source);
@@ -110,11 +111,24 @@ public static partial class LineSuggestions
         if (!TryQuantify(source, line, answer, out var quantity))
             return null;
 
+        var amounts = new[] { answer.Amount, answer.AmountTo }
+            .Select(amount => ReadableText.Normalise(amount ?? ""))
+            .Where(amount => amount.Length > 0);
+        var inFood = AmountToken().Matches(food).Select(match => match.Value).ToHashSet();
+        if (amounts.Any(inFood.Contains))
+            return null;
+
         return new ImportDraftLine(source, quantity, food, note.Length > 0 ? note : null, false)
         {
             SuggestedByAi = true,
         };
     }
+
+    private static bool SameReading(ImportDraftLine parsed, ImportDraftLine read) =>
+        !parsed.Unsure
+        && parsed.Quantity == read.Quantity
+        && parsed.Food == read.Food
+        && parsed.Note == read.Note;
 
     private static bool TryQuantify(
         string source,
