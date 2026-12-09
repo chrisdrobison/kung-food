@@ -147,7 +147,7 @@ export type HouseholdSummary = {
 };
 
 /**
- * An import of a web page into a household.
+ * An import of a web page or of pasted text into a household.
  */
 export type ImportDetail = {
     /**
@@ -155,9 +155,9 @@ export type ImportDetail = {
      */
     id: string;
     /**
-     * The address the member gave.
+     * The address the member gave. Null for pasted text.
      */
-    url: string;
+    url: null | string;
     /**
      * Where the import stands.
      */
@@ -185,6 +185,14 @@ export type ImportDetail = {
      * When the import was undone. Present only when the state is undone.
      */
     undoneAt?: null | string;
+    /**
+     * Whether the import is of a web address or of pasted text.
+     */
+    kind?: ImportSourceKind;
+    /**
+     * The pasted text, as kept. Present only for a pasted-text import whose state is drafted, for the review screen.
+     */
+    text?: null | string;
 };
 
 /**
@@ -291,6 +299,10 @@ export type ImportDraftDetail = {
      * True when anything in the draft, a part or a line, came from a model. Saving it then needs the member's confirmation (`aiReviewed`).
      */
     needsAiReview: boolean;
+    /**
+     * True when pasted text could not be split into ingredients and steps. The text after the title line is then the only step, for the member to sort by hand.
+     */
+    unsplit?: boolean;
 };
 
 export type ImportDraftIngredientGroupDetail = {
@@ -339,7 +351,7 @@ export type ImportDraftLineDetail = {
 /**
  * Which structured data of the page a draft was read from.
  */
-export type ImportDraftMethod = 'JsonLd' | 'Microdata' | 'PageText';
+export type ImportDraftMethod = 'JsonLd' | 'Microdata' | 'PageText' | 'PastedText';
 
 export type ImportDraftStepGroupDetail = {
     /**
@@ -399,9 +411,9 @@ export type ImportFailureDetail = {
  */
 export type ImportSnapshotDetail = {
     /**
-     * The address that answered, after redirects.
+     * The address that answered, after redirects. Null for pasted text.
      */
-    finalUrl: string;
+    finalUrl: null | string;
     /**
      * When the page was fetched.
      */
@@ -419,6 +431,11 @@ export type ImportSnapshotDetail = {
      */
     sizeBytes: number | string;
 };
+
+/**
+ * Where an import's recipe comes from.
+ */
+export type ImportSourceKind = 'Url' | 'Text';
 
 /**
  * Where an import stands.
@@ -579,13 +596,17 @@ export type NewEater = {
 };
 
 /**
- * A web page to import.
+ * A web page or a recipe's text to import. Give exactly one of `url` and `text`.
  */
 export type NewImport = {
     /**
      * The page's address: an absolute `http` or `https` address with no user name or password, up to 2048 characters.
      */
     url: null | string;
+    /**
+     * The recipe as pasted: not blank, up to 100,000 characters. Line endings are made `\n`; the text is otherwise kept as pasted.
+     */
+    text?: null | string;
 };
 
 export type NewIngredientGroup = {
@@ -781,11 +802,11 @@ export type RecipePartKind = 'IngredientGroups' | 'IngredientLines' | 'StepGroup
  */
 export type RecipeProvenanceDetail = {
     /**
-     * The address that answered when the page was fetched, after redirects.
+     * The address that answered when the page was fetched, after redirects. Null for pasted text.
      */
-    sourceUrl: string;
+    sourceUrl: null | string;
     /**
-     * Which structured data of the page the recipe was read from.
+     * Which structured data of the page the recipe was read from, or pasted text.
      */
     method: ImportDraftMethod;
     /**
@@ -804,6 +825,10 @@ export type RecipeProvenanceDetail = {
      * The model, or the models separated by commas, whose answers filled parts of the draft the member confirmed. Null when no model was used.
      */
     aiModel?: null | string;
+    /**
+     * Whether the recipe came from a web address or from pasted text.
+     */
+    kind?: ImportSourceKind;
 };
 
 /**
@@ -1719,7 +1744,7 @@ export type GetHouseholdResponse = GetHouseholdResponses[keyof GetHouseholdRespo
 
 export type StartImportData = {
     /**
-     * The page's address.
+     * The page's address, or the recipe's text.
      */
     body: NewImport;
     path: {
@@ -1734,7 +1759,7 @@ export type StartImportData = {
 
 export type StartImportErrors = {
     /**
-     * The address is missing, too long, or not an absolute http or https address without a user name or password. Or the request header is missing.
+     * The address is missing, too long, or not an absolute http or https address without a user name or password; or the text is blank or over 100,000 characters; or both were given. Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -1751,7 +1776,7 @@ export type StartImportError = StartImportErrors[keyof StartImportErrors];
 
 export type StartImportResponses = {
     /**
-     * The import, queued. The fetch has not run yet.
+     * The import, queued or fetched. The draft has not been read yet.
      */
     202: ImportDetail;
 };

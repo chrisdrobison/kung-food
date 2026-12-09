@@ -14,4 +14,7 @@ public enum ImportDraftMethod
 
     /// <summary>The page had no recipe data; a model copied the missing parts from its readable text.</summary>
     PageText,
+
+    /// <summary>The recipe was pasted as text and read from its headings.</summary>
+    PastedText,
 }

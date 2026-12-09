@@ -29,12 +29,13 @@ internal static class RecipeMapping
             ],
             recipe.Provenance is { } provenance
                 ? new RecipeProvenanceDetail(
-                    provenance.SourceUrl.AbsoluteUri,
+                    provenance.SourceUrl?.AbsoluteUri,
                     Enum.Parse<ImportDraftMethod>(provenance.Method.ToString()),
                     provenance.ImportId,
                     provenance.ImportedAt,
                     provenance.ParserVersion,
-                    provenance.AiModel
+                    provenance.AiModel,
+                    Enum.Parse<ImportSourceKind>(provenance.Kind.ToString())
                 )
                 : null
         );

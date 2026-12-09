@@ -95,6 +95,18 @@ internal static class Problems
         StatusCodes.Status400BadRequest
     );
 
+    internal static readonly Problem ImportTextInvalid = new(
+        "urn:kungfood:problem:import-text-invalid",
+        "That is not text that can be imported",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem ImportSourceAmbiguous = new(
+        "urn:kungfood:problem:import-source-ambiguous",
+        "Give a web address or pasted text, not both",
+        StatusCodes.Status400BadRequest
+    );
+
     internal static readonly Problem NoSuchImport = new(
         "urn:kungfood:problem:no-such-import",
         "No such import",

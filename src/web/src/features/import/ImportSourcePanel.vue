@@ -3,15 +3,44 @@ import { computed } from 'vue'
 import type { ImportDraftDetail } from '@/api'
 import { gapsOf, hostOf, linkable, methodSentence, pageFacts } from './sourceFacts'
 
-const props = defineProps<{ draft: ImportDraftDetail; sourceUrl: string }>()
+const props = defineProps<{ draft: ImportDraftDetail; sourceUrl: string; pastedText?: string | null }>()
 
+const pasted = computed(() => props.pastedText !== undefined)
 const host = computed(() => hostOf(props.sourceUrl))
-const gaps = computed(() => gapsOf(props.draft))
+const gaps = computed(() => gapsOf(props.draft, pasted.value))
 const facts = computed(() => pageFacts(props.draft))
 </script>
 
 <template>
-  <section aria-labelledby="import-source" class="space-y-3 rounded-lg border border-line bg-surface p-4" data-source-panel>
+  <section v-if="pasted" aria-labelledby="import-source" class="space-y-3 rounded-lg border border-line bg-surface p-4" data-source-panel>
+    <h2 id="import-source" class="text-lg font-semibold">The pasted text</h2>
+    <p data-source-method>{{ methodSentence(draft.method, draft.unsplit) }}</p>
+
+    <div v-if="gaps.length > 0" data-source-gaps>
+      <h3 class="font-semibold">What the text did not give</h3>
+      <ul class="list-disc pl-5">
+        <li v-for="gap in gaps" :key="gap">{{ gap }}</li>
+      </ul>
+    </div>
+
+    <div v-if="draft.notes.length > 0" data-source-notes>
+      <h3 class="font-semibold">Notes in the text</h3>
+      <ul class="list-disc space-y-1 pl-5">
+        <li v-for="note in draft.notes" :key="note">{{ note }}</li>
+      </ul>
+      <p class="mt-1 text-sm text-ink-muted" data-source-left-out>Notes are not saved with the recipe yet.</p>
+    </div>
+
+    <div
+      role="region"
+      aria-label="The text you pasted"
+      tabindex="0"
+      class="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md bg-sunken p-3 text-sm"
+      data-pasted-text
+    >{{ pastedText }}</div>
+  </section>
+
+  <section v-else aria-labelledby="import-source" class="space-y-3 rounded-lg border border-line bg-surface p-4" data-source-panel>
     <h2 id="import-source" class="text-lg font-semibold">The page</h2>
     <p>
       <a v-if="linkable(sourceUrl)" :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="font-semibold underline" data-source-link>

@@ -8,6 +8,19 @@ public static class ReadableText
     /// <summary>The most characters of a page's text that go to a model; the rest is cut at a line or word end.</summary>
     public const int MaxCharacters = 24_000;
 
+    /// <summary>The text cut to <see cref="MaxCharacters"/> at a line end when one lies in the last half, else at a word end.</summary>
+    public static string Cut(string text)
+    {
+        if (text.Length <= MaxCharacters)
+            return text;
+
+        var window = text[..MaxCharacters];
+        var cut = window.LastIndexOf('\n');
+        if (cut < MaxCharacters / 2)
+            cut = window.LastIndexOf(' ');
+        return cut > 0 ? window[..cut] : window;
+    }
+
     /// <summary>The text with whitespace collapsed, case ignored and typographic quotes, dashes and the fraction slash made plain.</summary>
     public static string Normalise(string text)
     {

@@ -613,6 +613,73 @@ public class ImportsOverTheApi
             .IsEqualTo("1½ cups brown lentils (rinsed)");
     }
 
+    [Test]
+    public async Task Pasted_text_is_kept_and_read_into_a_draft_with_no_page_fetch_and_saves_with_pasted_text_provenance()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        const string text =
+            "Smoky Lentil Stew\r\n\r\nIngredients\r\n1½ cups brown lentils, rinsed\r\n2 tbsp olive oil\r\n\r\nMethod\r\n1. Heat the oil.\r\n2. Simmer the lentils.";
+
+        var both = await browser.Post(
+            $"/api/households/{household}/imports",
+            new { url = "https://recipes.example/x", text }
+        );
+        var blank = await browser.Post($"/api/households/{household}/imports", new { text = "  " });
+        var started = await browser.Post($"/api/households/{household}/imports", new { text });
+        var queued = await started.Content.ReadFromJsonAsync<JsonElement>();
+        var importId = queued.GetProperty("id").GetGuid();
+        var settled = await Settled(browser, household, importId);
+
+        await AssertProblem(both, HttpStatusCode.BadRequest, "import-source-ambiguous");
+        await AssertProblem(blank, HttpStatusCode.BadRequest, "import-text-invalid");
+        await Assert.That(started.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
+        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
+        await Assert.That(settled.GetProperty("kind").GetString()).IsEqualTo("Text");
+        await Assert
+            .That(settled.GetProperty("text").GetString())
+            .IsEqualTo(text.Replace("\r\n", "\n"));
+        await Assert
+            .That(settled.GetProperty("snapshot").GetProperty("contentType").GetString())
+            .IsEqualTo("text/plain");
+        var draft = settled.GetProperty("draft");
+        await Assert.That(draft.GetProperty("title").GetString()).IsEqualTo("Smoky Lentil Stew");
+        await Assert.That(draft.GetProperty("method").GetString()).IsEqualTo("PastedText");
+        await Assert
+            .That(draft.GetProperty("ingredientGroups")[0].GetProperty("lines").GetArrayLength())
+            .IsEqualTo(2);
+        await Assert
+            .That(draft.GetProperty("stepGroups")[0].GetProperty("steps").GetArrayLength())
+            .IsEqualTo(2);
+
+        var created = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new { title = "Smoky Lentil Stew", importId }
+        );
+        var recipe = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var provenance = (
+            await (
+                await browser.Get(
+                    $"/api/households/{household}/recipes/{recipe.GetProperty("id").GetGuid()}"
+                )
+            ).Content.ReadFromJsonAsync<JsonElement>()
+        ).GetProperty("provenance");
+
+        await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        await Assert.That(provenance.GetProperty("kind").GetString()).IsEqualTo("Text");
+        await Assert.That(provenance.GetProperty("method").GetString()).IsEqualTo("PastedText");
+        await Assert
+            .That(provenance.GetProperty("sourceUrl").ValueKind)
+            .IsEqualTo(JsonValueKind.Null);
+
+        var undone = await browser.Post(
+            $"/api/households/{household}/imports/{importId}/undo",
+            new { confirmLosingEdits = false }
+        );
+        await Assert.That(undone.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
     private static async Task<Guid> SavedImport(Browser browser, Guid household, Uri page)
     {
         var started = await browser.Post(

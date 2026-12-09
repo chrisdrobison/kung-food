@@ -41,6 +41,9 @@ public sealed record ImportDraft
     public bool HasAiMarks =>
         AiFilled.Any || IngredientGroups.Any(group => group.Lines.Any(line => line.SuggestedByAi));
 
+    /// <summary>True when pasted text could not be split into ingredients and steps: its text is one step to be sorted by hand.</summary>
+    public bool Unsplit { get; init; }
+
     public required ExtractedMethod Method { get; init; }
 
     public required CompletenessScore Completeness { get; init; }
@@ -83,6 +86,7 @@ public sealed record ImportDraft
             Author = recipe.Author,
             SourceUrl = recipe.SourceUrl,
             Method = recipe.Method,
+            Unsplit = recipe.Unsplit,
             Completeness = CompletenessScore.Of(recipe),
         };
     }

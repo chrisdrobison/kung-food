@@ -15,6 +15,7 @@ namespace KungFood.Contracts;
 /// <param name="Method">Which structured data the draft was read from.</param>
 /// <param name="Completeness">Which parts the page gave.</param>
 /// <param name="AiFilled">Which parts a model copied from the page's readable text because the page's recipe data lacked them.</param>
+/// <param name="Unsplit">True when pasted text could not be split into ingredients and steps. The text after the title line is then the only step, for the member to sort by hand.</param>
 /// <param name="NeedsAiReview">True when anything in the draft, a part or a line, came from a model. Saving it then needs the member's confirmation (<c>aiReviewed</c>).</param>
 public sealed record ImportDraftDetail(
     string? Title,
@@ -31,5 +32,6 @@ public sealed record ImportDraftDetail(
     ImportDraftMethod Method,
     ImportDraftCompletenessDetail Completeness,
     ImportDraftAiPartsDetail AiFilled,
-    bool NeedsAiReview
+    bool NeedsAiReview,
+    bool Unsplit = false
 );

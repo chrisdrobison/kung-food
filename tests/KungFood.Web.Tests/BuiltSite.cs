@@ -1,6 +1,8 @@
+using KungFood.Repositories;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Wolverine;
 
@@ -27,6 +29,8 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
         {
             services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear());
             services.DisableAllWolverineMessagePersistence();
+            services.RemoveAll<IBlobStore>();
+            services.AddSingleton<IBlobStore>(new RemovedBlobs());
         });
     }
 

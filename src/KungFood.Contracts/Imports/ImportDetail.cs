@@ -1,8 +1,8 @@
 namespace KungFood.Contracts;
 
-/// <summary>An import of a web page into a household.</summary>
+/// <summary>An import of a web page or of pasted text into a household.</summary>
 /// <param name="Id">The import's id.</param>
-/// <param name="Url">The address the member gave.</param>
+/// <param name="Url">The address the member gave. Null for pasted text.</param>
 /// <param name="State">Where the import stands.</param>
 /// <param name="StartedBy">The account that started it.</param>
 /// <param name="StartedAt">When it was started.</param>
@@ -12,9 +12,11 @@ namespace KungFood.Contracts;
 /// <param name="Duplicates">Recipes the household already had that the draft looks like, strongest first, at most five. Empty when there are none or the state is not drafted.</param>
 /// <param name="RecipeId">The recipe saved from the draft. Present only when the state is saved.</param>
 /// <param name="UndoneAt">When the import was undone. Present only when the state is undone.</param>
+/// <param name="Kind">Whether the import is of a web address or of pasted text.</param>
+/// <param name="Text">The pasted text, as kept. Present only for a pasted-text import whose state is drafted, for the review screen.</param>
 public sealed record ImportDetail(
     Guid Id,
-    string Url,
+    string? Url,
     ImportState State,
     Guid StartedBy,
     DateTimeOffset StartedAt,
@@ -23,5 +25,7 @@ public sealed record ImportDetail(
     ImportDraftDetail? Draft,
     IReadOnlyList<ImportDuplicateDetail> Duplicates,
     Guid? RecipeId = null,
-    DateTimeOffset? UndoneAt = null
+    DateTimeOffset? UndoneAt = null,
+    ImportSourceKind Kind = ImportSourceKind.Url,
+    string? Text = null
 );

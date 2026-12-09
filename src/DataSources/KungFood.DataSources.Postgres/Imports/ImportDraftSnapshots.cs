@@ -43,6 +43,7 @@ internal static class ImportDraftSnapshots
                 draft.AiFilled.Ingredients,
                 draft.AiFilled.Steps,
                 [.. draft.AiModels],
+                draft.Unsplit,
                 [
                     .. draft.Duplicates.Select(d => new ImportDuplicateSnapshot(
                         d.RecipeId,
@@ -98,6 +99,7 @@ internal static class ImportDraftSnapshots
                 snapshot.AiSteps ?? false
             ),
             AiModels = [.. snapshot.AiModels ?? []],
+            Unsplit = snapshot.Unsplit ?? false,
             Duplicates =
             [
                 .. (snapshot.Duplicates ?? []).Select(d => new ImportDuplicate(

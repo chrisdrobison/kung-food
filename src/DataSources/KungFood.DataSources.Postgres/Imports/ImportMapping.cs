@@ -8,7 +8,7 @@ internal static class ImportMapping
     public static Domain.Imports.Import ToDomain(this Import row) =>
         new(
             row.Id,
-            new Uri(row.SourceUrl),
+            row.SourceUrl is { } sourceUrl ? new Uri(sourceUrl) : null,
             row.Status,
             row.StartedBy,
             row.StartedAt,
@@ -16,7 +16,7 @@ internal static class ImportMapping
             row.SnapshotBlobId is { } blob
                 ? new PageSnapshot(
                     new BlobId(blob),
-                    new Uri(row.SnapshotFinalUrl!),
+                    row.SnapshotFinalUrl is { } finalUrl ? new Uri(finalUrl) : null,
                     row.SnapshotFetchedAt!.Value,
                     row.SnapshotSha256!,
                     row.SnapshotContentType!,
@@ -27,7 +27,8 @@ internal static class ImportMapping
             row.Draft is { } draft ? ImportDraftSnapshots.Read(draft) : null,
             row.RecipeId,
             row.UndoneAt,
-            row.UndoneBy
+            row.UndoneBy,
+            row.SourceKind
         );
 
     public static Import ToRow(this Domain.Imports.Import import, Guid householdId) =>
@@ -35,11 +36,19 @@ internal static class ImportMapping
         {
             HouseholdId = householdId,
             Id = import.Id,
-            SourceUrl = import.SourceUrl.AbsoluteUri,
+            SourceUrl = import.SourceUrl?.AbsoluteUri,
+            SourceKind = import.Kind,
             Status = import.Status,
             StartedBy = import.StartedBy,
             StartedAt = import.StartedAt,
             Failure = import.Failure,
             RecipeId = import.RecipeId,
+            SnapshotBlobId = import.Snapshot?.Blob.Value,
+            SnapshotFinalUrl = import.Snapshot?.FinalUrl?.AbsoluteUri,
+            SnapshotFetchedAt = import.Snapshot?.FetchedAt,
+            SnapshotSha256 = import.Snapshot?.Sha256,
+            SnapshotContentType = import.Snapshot?.ContentType,
+            SnapshotSize = import.Snapshot?.Size,
+            SnapshotCharset = import.Snapshot?.Charset,
         };
 }

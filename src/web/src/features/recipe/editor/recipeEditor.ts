@@ -29,7 +29,7 @@ export interface LineDraft {
   /** Editing the text just replaced the person's corrections. */
   replaced: boolean
   /** Set on a line read from an imported page: the text as the page gave it, and whether the parser was unsure of it. */
-  imported?: { original: string; unsure: boolean; suggestedByAi?: boolean }
+  imported?: { original: string; unsure: boolean; suggestedByAi?: boolean; pasted?: boolean }
 }
 
 export interface IngredientGroupDraft {

@@ -27,6 +27,34 @@ public sealed class ImportScreen(Device device)
             .ToBeVisibleAsync();
     }
 
+    public Task ChoosePastedTextAsync() =>
+        Main.GetByRole(AriaRole.Radio, new() { Name = "Pasted text" })
+            .CheckAsync(new() { Force = true });
+
+    public async Task ImportTextAsync(string text)
+    {
+        await Main.GetByRole(AriaRole.Textbox, new() { Name = "Recipe text" }).FillAsync(text);
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Import recipe" }).ClickAsync();
+    }
+
+    public async Task ShouldShowThePastedTextAsync(string fragment) =>
+        await Expect(Main.GetByRole(AriaRole.Region, new() { Name = "The text you pasted" }))
+            .ToContainTextAsync(fragment);
+
+    public async Task ShouldShowRecipeFromPastedTextAsync(string title)
+    {
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = title, Level = 1 }))
+            .ToBeVisibleAsync();
+        await Expect(Main).ToContainTextAsync("Imported from pasted text");
+    }
+
+    public async Task ShouldExplainTheTextCouldNotBeSplitAsync() =>
+        await Expect(Main).ToContainTextAsync("This text could not be split");
+
+    public async Task ShouldHaveTitleAsync(string title) =>
+        await Expect(Main.GetByRole(AriaRole.Textbox, new() { Name = "Title" }))
+            .ToHaveValueAsync(title);
+
     public async Task ImportAsync(Uri address)
     {
         await Main.GetByRole(AriaRole.Textbox, new() { Name = "Recipe web address" })

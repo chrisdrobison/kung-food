@@ -139,3 +139,21 @@ describe('cutting a step into pieces', () => {
     expect(pieces.filter((p) => p.lineId).map((p) => p.lineId)).toEqual(['a'])
   })
 })
+
+describe('where a recipe came from', () => {
+  const provenance = { importId: 'i1', importedAt: '2026-12-09T00:00:00Z', parserVersion: 1, method: 'PastedText' as const }
+
+  it('says pasted text, with no link, for a recipe saved from pasted text', () => {
+    const recipe = recipeFromApi({ ...soup, provenance: { ...provenance, sourceUrl: null, kind: 'Text' } })
+
+    expect(recipe.source).toEqual({ kind: 'pasted' })
+    expect(recipe.imported?.pasted).toBe(true)
+  })
+
+  it('links the page for a recipe saved from a web address, and has no kind on an older cached recipe', () => {
+    const page = { ...provenance, method: 'JsonLd' as const, sourceUrl: 'https://recipes.example/stew' }
+
+    expect(recipeFromApi({ ...soup, provenance: page }).source).toEqual({ kind: 'page', url: 'https://recipes.example/stew', host: 'recipes.example' })
+    expect(recipeFromApi({ ...soup, provenance: page }).imported?.pasted).toBeUndefined()
+  })
+})

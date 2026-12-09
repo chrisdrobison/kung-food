@@ -11,18 +11,24 @@ export function hostOf(url: string) {
 /** A web address that is safe to put in a link: only http and https. */
 export const linkable = (url: string | null | undefined): url is string => !!url && /^https?:\/\//i.test(url)
 
-export const methodSentence = (method: ImportDraftMethod) =>
-  method === 'JsonLd'
+export const methodSentence = (method: ImportDraftMethod, unsplit = false) =>
+  unsplit
+    ? 'No Ingredients or Method heading was found in the text you pasted.'
+    : method === 'JsonLd'
     ? "Read from the page's JSON-LD recipe data."
     : method === 'Microdata'
       ? "Read from the page's microdata recipe markup."
-      : "The page has no recipe data, so AI copied the recipe from the page's text."
+      : method === 'PastedText'
+        ? 'Read from the headings in the text you pasted.'
+        : "The page has no recipe data, so AI copied the recipe from the page's text."
 
-export function gapsOf(draft: ImportDraftDetail) {
+/** What the draft lacks, in the words of the source: a page, or the text a member pasted. */
+export function gapsOf(draft: ImportDraftDetail, pasted = false) {
+  const where = pasted ? 'in the text' : 'on the page'
   const gaps: string[] = []
-  if (!draft.completeness.hasName) gaps.push('No title was found on the page.')
-  if (!draft.completeness.hasIngredients) gaps.push('Fewer than two ingredients were found on the page.')
-  if (!draft.completeness.hasSteps) gaps.push('No steps were found on the page.')
+  if (!draft.completeness.hasName) gaps.push(`No title was found ${where}.`)
+  if (!draft.completeness.hasIngredients) gaps.push(`Fewer than two ingredients were found ${where}.`)
+  if (!draft.completeness.hasSteps) gaps.push(`No steps were found ${where}.`)
   return gaps
 }
 

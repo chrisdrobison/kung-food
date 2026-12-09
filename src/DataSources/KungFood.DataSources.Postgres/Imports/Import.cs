@@ -8,7 +8,9 @@ public sealed class Import
 
     public Guid Id { get; set; }
 
-    public string SourceUrl { get; set; } = "";
+    public string? SourceUrl { get; set; }
+
+    public ImportSourceKind SourceKind { get; set; }
 
     public ImportStatus Status { get; set; }
 

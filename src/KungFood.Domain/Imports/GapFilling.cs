@@ -21,7 +21,7 @@ public static class GapFilling
         return new(
             !score.HasName,
             !recipe.Ingredients.Any(line => !string.IsNullOrWhiteSpace(line)),
-            !score.HasSteps
+            recipe.Unsplit || !score.HasSteps
         );
     }
 
@@ -32,7 +32,7 @@ public static class GapFilling
         ExtractedRecipe? recipe,
         PageGapsAnswer answer,
         string readableText,
-        Uri pageUrl
+        Uri? pageUrl
     )
     {
         var missing = Missing(recipe);
@@ -40,7 +40,7 @@ public static class GapFilling
             ?? new ExtractedRecipe
             {
                 Method = ExtractedMethod.PageText,
-                SourceUrl = pageUrl.AbsoluteUri,
+                SourceUrl = pageUrl?.AbsoluteUri,
             };
         var text = ReadableText.Normalise(readableText);
         var title = false;
@@ -71,13 +71,21 @@ public static class GapFilling
             var found = Quotes(answer.Steps, RecipeRules.StepTextMaxLength, MaxSteps, text);
             if (found.Count > 0)
             {
-                filled = filled with { StepSections = [new ExtractedStepSection(null, found)] };
+                filled = filled with
+                {
+                    StepSections = [new ExtractedStepSection(null, found)],
+                    Unsplit = false,
+                };
                 steps = true;
             }
         }
 
         var parts = new AiFilledParts(title, ingredients, steps);
-        if (parts.Any && missing is { Title: true, Ingredients: true, Steps: true })
+        if (
+            parts.Any
+            && missing is { Title: true, Ingredients: true, Steps: true }
+            && filled.Method != ExtractedMethod.PastedText
+        )
             filled = filled with { Method = ExtractedMethod.PageText };
 
         return new GapFill(filled, parts);

@@ -74,6 +74,22 @@ Feature: Importing recipes
     And I confirm removing the recipe
     Then I am told the import was undone and there are no recipes yet
 
+  Scenario: A member pastes a recipe and saves it, and the recipe says it came from pasted text
+    Given "Casey Cook" has created an account and is signed in
+    When I choose to import a recipe from pasted text
+    And I paste the text of a lentil stew recipe
+    Then a draft appears titled "Smoky Lentil Stew" with 3 ingredients and 2 steps
+    And the pasted text is beside the draft
+    When I save the recipe
+    Then I see the recipe "Smoky Lentil Stew" imported from pasted text
+
+  Scenario: A member pastes text the reader cannot split and sorts it by hand
+    Given "Casey Cook" has created an account and is signed in
+    When I choose to import a recipe from pasted text
+    And I paste a recipe with no headings
+    Then I am told the text could not be split and the pasted text is shown beside the editor
+    And the title is "Quick Flatbread"
+
   Scenario: A member importing a page already in the library is told and can open the existing recipe
     Given "Casey Cook" has created an account and is signed in
     And a recipe site publishes the page "lentil-stew"

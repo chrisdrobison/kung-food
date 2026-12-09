@@ -36,9 +36,8 @@ internal static class ImportModelFallback
     public static async Task<ImportDraft?> DraftAsync(
         Caller caller,
         ExtractedRecipe? recipe,
-        string html,
-        Uri pageUrl,
-        IReadableText readable,
+        Func<string> readableText,
+        Uri? pageUrl,
         ModelCaller models,
         CancellationToken cancellationToken
     )
@@ -47,7 +46,7 @@ internal static class ImportModelFallback
         var filled = AiFilledParts.None;
         List<string> used = [];
 
-        if (GapFilling.Missing(recipe).Any && readable.Of(html) is { Length: > 0 } text)
+        if (GapFilling.Missing(recipe).Any && readableText() is { Length: > 0 } text)
         {
             var asked = await models.AskAsync<PageGapsAnswer>(
                 caller,

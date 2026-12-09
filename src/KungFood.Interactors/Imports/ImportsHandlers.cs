@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using FluentResults;
 using KungFood.Application.Imports;
 using KungFood.Domain.Blobs;
@@ -17,10 +18,14 @@ public static class ImportsHandlers
     public static async Task<(Result<Import>, OutgoingMessages)> Handle(
         StartImport command,
         IImportRepository imports,
+        IBlobStore blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
     {
+        if (command.Text is not null)
+            return await StartTextAsync(command, imports, blobs, clock, cancellationToken);
+
         if (ImportRules.ParseSource(command.Url) is not { } url)
             return (Result.Fail<Import>(new ImportUrlInvalid()), []);
 
@@ -37,6 +42,57 @@ public static class ImportsHandlers
         return (Result.Ok(import), [new FetchImport(command.Caller, import.Id)]);
     }
 
+    private static async Task<(Result<Import>, OutgoingMessages)> StartTextAsync(
+        StartImport command,
+        IImportRepository imports,
+        IBlobStore blobs,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!string.IsNullOrWhiteSpace(command.Url))
+            return (Result.Fail<Import>(new ImportSourceAmbiguous()), []);
+        if (ImportRules.ParseText(command.Text) is not { } text)
+            return (Result.Fail<Import>(new ImportTextInvalid()), []);
+
+        var householdId = command.Caller.HouseholdId;
+        var bytes = Encoding.UTF8.GetBytes(text);
+        var now = clock.GetUtcNow();
+        var blob = await blobs.StoreAsync(
+            householdId,
+            new Blob(bytes, "text/plain; charset=utf-8"),
+            cancellationToken
+        );
+        var import = new Import(
+            Guid.CreateVersion7(),
+            null,
+            ImportStatus.Fetched,
+            command.Caller.AccountId,
+            now,
+            null,
+            new PageSnapshot(
+                blob,
+                null,
+                now,
+                Convert.ToHexStringLower(SHA256.HashData(bytes)),
+                "text/plain",
+                bytes.LongLength,
+                "utf-8"
+            ),
+            Kind: ImportSourceKind.Text
+        );
+        try
+        {
+            await imports.AddAsync(householdId, import, cancellationToken);
+        }
+        catch
+        {
+            await blobs.RemoveAsync(householdId, blob, CancellationToken.None);
+            throw;
+        }
+        return (Result.Ok(import), [new DraftImport(command.Caller, import.Id)]);
+    }
+
     public static async Task<OutgoingMessages> Handle(
         FetchImport command,
         IImportRepository imports,
@@ -49,11 +105,11 @@ public static class ImportsHandlers
         var householdId = command.Caller.HouseholdId;
         if (
             await imports.FindAsync(householdId, command.ImportId, cancellationToken)
-            is not { Status: ImportStatus.Queued } import
+            is not { Status: ImportStatus.Queued, SourceUrl: { } sourceUrl } import
         )
             return [];
 
-        var fetched = await fetcher.FetchAsync(import.SourceUrl, cancellationToken);
+        var fetched = await fetcher.FetchAsync(sourceUrl, cancellationToken);
         if (fetched.IsFailed)
         {
             await imports.MarkFailedAsync(
@@ -112,15 +168,26 @@ public static class ImportsHandlers
             ?? throw new InvalidOperationException(
                 $"The snapshot of import {command.ImportId} is missing from the blob store."
             );
-        var html = PageText.Decode(page.Content, snapshot.Charset);
-        var recipe = reader.Read(html, snapshot.FinalUrl);
+        ExtractedRecipe? recipe;
+        Func<string> readableText;
+        if (import.Kind == ImportSourceKind.Text)
+        {
+            var text = Encoding.UTF8.GetString(page.Content);
+            recipe = PastedTextReader.Read(text);
+            readableText = () => ReadableText.Cut(text);
+        }
+        else
+        {
+            var html = PageText.Decode(page.Content, snapshot.Charset);
+            recipe = reader.Read(html, snapshot.FinalUrl!);
+            readableText = () => readable.Of(html);
+        }
 
         var draft = await ImportModelFallback.DraftAsync(
             command.Caller,
             recipe,
-            html,
+            readableText,
             snapshot.FinalUrl,
-            readable,
             models,
             cancellationToken
         );
@@ -135,7 +202,7 @@ public static class ImportsHandlers
             {
                 Duplicates = DuplicateCheck.Find(
                     draft,
-                    [import.SourceUrl, snapshot.FinalUrl],
+                    new[] { import.SourceUrl, snapshot.FinalUrl }.OfType<Uri>(),
                     known
                 ),
             };
@@ -223,10 +290,28 @@ public static class ImportsHandlers
     public static async Task<Result<Import>> Handle(
         GetImport query,
         IImportRepository imports,
+        IBlobStore blobs,
         CancellationToken cancellationToken
-    ) =>
-        await imports.FindAsync(query.Caller.HouseholdId, query.ImportId, cancellationToken)
-            is { } import
-            ? Result.Ok(import)
-            : Result.Fail<Import>(new NoSuchImport());
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        if (
+            await imports.FindAsync(householdId, query.ImportId, cancellationToken)
+            is not { } import
+        )
+            return Result.Fail<Import>(new NoSuchImport());
+
+        if (
+            import
+                is {
+                    Kind: ImportSourceKind.Text,
+                    Status: ImportStatus.Drafted,
+                    Snapshot: { } snapshot
+                }
+            && await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken) is { } stored
+        )
+            return Result.Ok(import with { Text = Encoding.UTF8.GetString(stored.Content) });
+
+        return Result.Ok(import);
+    }
 }

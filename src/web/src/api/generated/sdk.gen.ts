@@ -164,9 +164,9 @@ export const listHouseholds = <ThrowOnError extends boolean = true>(options?: Op
 export const getHousehold = <ThrowOnError extends boolean = true>(options: Options<GetHouseholdData, ThrowOnError>): RequestResult<GetHouseholdResponses, GetHouseholdErrors, ThrowOnError> => (options.client ?? client).get<GetHouseholdResponses, GetHouseholdErrors, ThrowOnError>({ url: '/api/households/{householdId}', ...options });
 
 /**
- * Starts an import of a web page. The page is fetched and read in the background.
+ * Starts an import of a web page or of pasted text. Either is read in the background.
  *
- * The answer is the queued import. Read it from the `Location` address until its state is no longer queued or fetched to see what came of it.
+ * Give exactly one of `url` and `text`. The answer is the queued import (a web page, still to be fetched) or the fetched one (pasted text, kept at once). Read it from the `Location` address until its state is no longer queued or fetched to see what came of it.
  */
 export const startImport = <ThrowOnError extends boolean = true>(options: Options<StartImportData, ThrowOnError>): RequestResult<StartImportResponses, StartImportErrors, ThrowOnError> => (options.client ?? client).post<StartImportResponses, StartImportErrors, ThrowOnError>({
     url: '/api/households/{householdId}/imports',
@@ -180,7 +180,7 @@ export const startImport = <ThrowOnError extends boolean = true>(options: Option
 /**
  * Reads an import: its state, why it failed, the facts of the page that was kept, and the draft read from it.
  *
- * The draft is present once the state is drafted. The page's bytes and where they are kept are never part of the answer.
+ * The draft is present once the state is drafted, and for pasted text so is the text itself. The page's bytes and where they are kept are never part of the answer.
  */
 export const getImport = <ThrowOnError extends boolean = true>(options: Options<GetImportData, ThrowOnError>): RequestResult<GetImportResponses, GetImportErrors, ThrowOnError> => (options.client ?? client).get<GetImportResponses, GetImportErrors, ThrowOnError>({ url: '/api/households/{householdId}/imports/{importId}', ...options });
 

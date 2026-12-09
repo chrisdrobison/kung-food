@@ -53,15 +53,14 @@ export interface StepGroup {
 }
 
 /** Where an imported recipe came from. */
-export interface RecipeSource {
-  url: string
-  host: string
-}
+export type RecipeSource = { kind: 'page'; url: string; host: string } | { kind: 'pasted' }
 
 /** The import an imported recipe was saved from, and how many times it was saved again after that. */
 export interface RecipeImport {
   importId: string
   edits: number
+  /** True when the recipe was imported from pasted text, so there is no saved page. */
+  pasted?: boolean
 }
 
 export interface Recipe {
