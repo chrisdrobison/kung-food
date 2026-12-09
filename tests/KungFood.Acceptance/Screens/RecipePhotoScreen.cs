@@ -71,10 +71,12 @@ public sealed class RecipePhotoScreen(Device device)
         await Expect(Area.GetByLabel("Add a photo")).ToBeVisibleAsync();
     }
 
-    public async Task ShouldHaveNoneAndOfferToAddOneAsync()
+    public async Task ShouldHaveNoneAndNoWayToAddOneAsync(string title)
     {
-        await Expect(Main.GetByRole(AriaRole.Img, new() { Name = "Photo of Lentil soup" }))
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = title, Level = 1 }))
+            .ToBeVisibleAsync();
+        await Expect(Main.GetByRole(AriaRole.Img, new() { Name = $"Photo of {title}" }))
             .ToHaveCountAsync(0);
-        await Expect(Area.GetByLabel("Add a photo")).ToBeVisibleAsync();
+        await Expect(Main.GetByLabel("Add a photo")).ToHaveCountAsync(0);
     }
 }

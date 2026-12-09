@@ -84,13 +84,16 @@ afterEach(() => {
 })
 
 describe('the photo on a recipe', () => {
-  it('offers a quiet way to add one when the recipe has none', async () => {
+  it('shows no photo area on the view when the recipe has none, and none for a failed photo', async () => {
     const app = await openRecipe()
 
-    expect(state(app)).toBe('none')
-    expect(area(app).querySelector('label')!.textContent).toContain('Add a photo')
-    expect(area(app).querySelector('img')).toBeNull()
-    expect(area(app).textContent).not.toContain('Remove photo')
+    expect(area(app)).toBeNull()
+    expect(app.root.querySelector('input[type="file"]')).toBeNull()
+
+    detail = withPhoto(failed)
+    const other = await openRecipe()
+
+    expect(area(other)).toBeNull()
   })
 
   it('shows a ready photo above the title with sources built from the real widths and the placeholder behind', async () => {
@@ -153,10 +156,10 @@ describe('the photo on a recipe', () => {
     expect(area(app).querySelector('[data-photo-box]')!.className).toContain('aspect-4/3')
   })
 
-  it('says why a photo failed and offers another', async () => {
+  it('says why a photo failed and offers another in the editor', async () => {
     detail = withPhoto(failed)
 
-    const app = await openRecipe()
+    const app = await openEditor()
 
     expect(state(app)).toBe('failed')
     expect(area(app).querySelector('[data-photo-failed]')!.textContent).toContain('The photo could not be read. Try another one.')
@@ -164,7 +167,7 @@ describe('the photo on a recipe', () => {
   })
 
   it('sends a chosen photo with the request header, then shows it as being prepared', async () => {
-    const app = await openRecipe({
+    const app = await openEditor({
       [`PUT ${photoPath}`]: () => {
         detail = withPhoto(processing)
         return Response.json(processing, { status: 202 })
@@ -198,7 +201,7 @@ describe('the photo on a recipe', () => {
   })
 
   it('refuses a photo over 15 MB before sending anything', async () => {
-    const app = await openRecipe()
+    const app = await openEditor()
     const big = new File(['x'], 'big.jpg', { type: 'image/jpeg' })
     Object.defineProperty(big, 'size', { value: 16 * 1024 * 1024 })
 
@@ -209,7 +212,7 @@ describe('the photo on a recipe', () => {
   })
 
   it('shows the server reason when the photo is refused', async () => {
-    const app = await openRecipe({
+    const app = await openEditor({
       [`PUT ${photoPath}`]: () =>
         Response.json(
           { type: 'urn:kung-food:problem:recipe-photo-invalid', title: 'Not a photo', status: 400, detail: 'That file is not a photo.' },
@@ -255,7 +258,7 @@ describe('the photo on a recipe', () => {
     expect(requests(app, 'DELETE')[0]!.headers.get('X-KF-Request')).toBe('1')
   })
 
-  it('can add a photo from the editor too', async () => {
+  it('offers a quiet way to add one in the editor when the recipe has none', async () => {
     const app = await openEditor()
 
     expect(state(app)).toBe('none')

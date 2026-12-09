@@ -6,7 +6,12 @@ Feature: Recipe photos
     And my household has a recipe "Lentil soup" with the ingredient "red lentils" and the step "Simmer until soft."
     When I open my recipes
     And I open the recipe "Lentil soup"
+    Then the recipe "Lentil soup" has no photo and no way to add one while reading
+    When I edit the recipe
     And I add the photo "soup.jpg" to the recipe
+    Then the recipe shows its photo
+    When I open my recipes
+    And I open the recipe "Lentil soup"
     Then the recipe shows its photo
     When I open my recipes
     Then the recipe "Lentil soup" shows a thumbnail in the list
@@ -15,4 +20,4 @@ Feature: Recipe photos
     And I remove the photo after confirming
     And I open my recipes
     And I open the recipe "Lentil soup"
-    Then the recipe has no photo and offers to add one
+    Then the recipe "Lentil soup" has no photo and no way to add one while reading
