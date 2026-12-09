@@ -21,6 +21,7 @@ describe('what an import says about its source', () => {
 
   it('says file text was read from its headings, and says where the headings were missing', () => {
     expect(methodSentence('DocumentText')).toBe('Read from the headings in the text taken from the file.')
+    expect(methodSentence('ImageRead')).toBe('Read from a scan or photo by AI. There is no text to compare it with, so check it against your file.')
     expect(methodSentence('DocumentText', true)).toBe('No Ingredients or Method heading was found in the text taken from the file.')
   })
 })

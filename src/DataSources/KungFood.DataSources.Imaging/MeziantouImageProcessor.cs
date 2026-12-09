@@ -113,9 +113,12 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
 
             return ImageOutcome<ImageFacts>.Succeeded(
                 new ImageFacts(
-                    request.Format == ImageVariantFormat.Avif
-                        ? Domain.Images.ImageFormat.Avif
-                        : Domain.Images.ImageFormat.WebP,
+                    request.Format switch
+                    {
+                        ImageVariantFormat.Avif => Domain.Images.ImageFormat.Avif,
+                        ImageVariantFormat.Jpeg => Domain.Images.ImageFormat.Jpeg,
+                        _ => Domain.Images.ImageFormat.WebP,
+                    },
                     picture.Width,
                     picture.Height,
                     ImageOrientation.TopLeft
@@ -234,6 +237,11 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
                 Quality = request.Quality,
                 Effort = _options.AvifEffort,
                 AllowBitDepthReduction = true,
+                MetadataHandling = MetadataHandling.Strip,
+            },
+            ImageVariantFormat.Jpeg => new JpegEncoder
+            {
+                Quality = request.Quality,
                 MetadataHandling = MetadataHandling.Strip,
             },
             _ => new WebPEncoder

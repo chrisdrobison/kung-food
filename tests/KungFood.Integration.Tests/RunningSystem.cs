@@ -56,7 +56,14 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
                 )
             );
         // The AppHost forwards no routes; the stand-in needs one per job, and they are free so a call never nears the cap.
-        foreach (var capability in new[] { "ExtractRecipe", "ReadIngredientLines" })
+        foreach (
+            var capability in new[]
+            {
+                "ExtractRecipe",
+                "ReadIngredientLines",
+                "ReadRecipeFromImage",
+            }
+        )
         foreach (
             var (key, value) in new[]
             {

@@ -17,7 +17,7 @@ public sealed record RecipeProvenance(
         Method switch
         {
             ExtractedMethod.PastedText => ImportSourceKind.Text,
-            ExtractedMethod.DocumentText => ImportSourceKind.File,
+            ExtractedMethod.DocumentText or ExtractedMethod.ImageRead => ImportSourceKind.File,
             _ => ImportSourceKind.Url,
         };
 }

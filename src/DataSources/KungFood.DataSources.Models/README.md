@@ -25,9 +25,9 @@ Section `Models` (environment variables use `__`, for example `Models__Provider`
 | `RequestTimeout` | Default `00:01:30`. |
 | `Routing:<Capability>:<Provider>:Model`, `InputPerMillionUsd`, `OutputPerMillionUsd` | The model and its prices. Replaces the built-in route as a whole. |
 
-Capabilities: `ExtractRecipe` (the page text, for the parts a page's recipe data lacks) and `ReadIngredientLines` (the lines the parser was unsure of); both are used by an import ([ADR 0025](../../../doc/decisions/0025-model-fallback-for-imports.md)).
+Capabilities: `ExtractRecipe` (the page text, for the parts a page's recipe data lacks) and `ReadIngredientLines` (the lines the parser was unsure of); both are used by an import ([ADR 0025](../../../doc/decisions/0025-model-fallback-for-imports.md)). `ReadRecipeFromImage` reads a scanned PDF, a photo or the pictures of a Word file, and is the one capability called with attachments (`AskAsync` with `ModelAttachment`s: `application/pdf`, `image/jpeg`, `image/png` only; a PDF is never sent to an OpenAI-compatible service) ([ADR 0031](../../../doc/decisions/0031-reading-scans-and-photos-with-a-model.md)).
 
-Built-in routes: each capability on Bedrock (`global.anthropic.claude-haiku-5-5`) and Anthropic (`claude-haiku-5-5`), $0.10 input and $0.50 output per million tokens. Check them against the provider's current price list. OpenAI and OpenAI-compatible have none; configure one per capability, for example:
+Built-in routes: each capability, `ReadRecipeFromImage` included, on Bedrock (`global.anthropic.claude-haiku-5-5`) and Anthropic (`claude-haiku-5-5`), $0.10 input and $0.50 output per million tokens. Check them against the provider's current price list. OpenAI and OpenAI-compatible have none; configure one per capability, for example:
 
 ```
 Models__Routing__ExtractRecipe__OpenAICompatible__Model=some/model-id

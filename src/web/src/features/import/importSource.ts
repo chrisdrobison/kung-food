@@ -16,12 +16,12 @@ export async function startTextImportOf(text: string): Promise<ImportDetail> {
 
 export const fileMaxBytes = 10 * 1024 * 1024
 
-const fileTypeAsked = 'Choose a PDF or a Word .docx file.'
+const fileTypeAsked = 'Choose a PDF, a Word .docx file or a photo.'
 
 /** Why a file cannot be imported, judged before anything is uploaded; undefined when it can. */
 export function fileRefusal(file: File | null): string | undefined {
   if (!file) return fileTypeAsked
-  if (!/\.(pdf|docx)$/i.test(file.name)) return `${fileTypeAsked} Save an old .doc file as .docx or PDF first.`
+  if (!/\.(pdf|docx|jpe?g|png|heic|heif)$/i.test(file.name)) return `${fileTypeAsked} Save an old .doc file as .docx or PDF first.`
   if (file.size === 0) return 'This file is empty. Choose a different one.'
   return file.size > fileMaxBytes ? 'This file is larger than 10 MB. Choose a smaller one.' : undefined
 }

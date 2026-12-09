@@ -40,10 +40,18 @@ internal sealed class ChatClientModelGateway(
 
     private static readonly ConcurrentDictionary<Type, JsonElement> Schemas = new();
 
+    public Task<ModelOutcome<T>> AskAsync<T>(
+        ModelCapability capability,
+        string instructions,
+        string input,
+        CancellationToken cancellationToken = default
+    ) => AskAsync<T>(capability, instructions, input, [], cancellationToken);
+
     public async Task<ModelOutcome<T>> AskAsync<T>(
         ModelCapability capability,
         string instructions,
         string input,
+        IReadOnlyList<ModelAttachment> attachments,
         CancellationToken cancellationToken = default
     )
     {
@@ -53,6 +61,8 @@ internal sealed class ChatClientModelGateway(
             return ModelOutcome<T>.Unavailable(
                 $"the {options.Provider} provider is not set up (a key or region is missing)"
             );
+        if (Carries(options.Provider, attachments) is { } cannot)
+            return ModelOutcome<T>.Unavailable(cannot);
         if (
             ModelRouting.Find(options, capability, options.Provider, out var problem)
             is not { } route
@@ -85,7 +95,7 @@ internal sealed class ChatClientModelGateway(
             response = await client.GetResponseAsync(
                 [
                     new ChatMessage(ChatRole.System, instructions),
-                    new ChatMessage(ChatRole.User, input),
+                    new ChatMessage(ChatRole.User, UserContents(input, attachments)),
                 ],
                 chatOptions,
                 timeout.Token
@@ -126,6 +136,31 @@ internal sealed class ChatClientModelGateway(
             return ModelOutcome<T>.NonConforming(Brief(exception.Message), usage);
         }
     }
+
+    // OpenAI-compatible services are mostly not OpenAI: a PDF part is not part of their shared API, so a PDF is never sent to one.
+    private string? Carries(ModelProvider provider, IReadOnlyList<ModelAttachment> attachments)
+    {
+        foreach (var attachment in attachments)
+        {
+            if (attachment.MediaType is not (Pdf or "image/jpeg" or "image/png"))
+                return $"the {provider} provider is not sent {attachment.MediaType} files";
+            if (attachment.MediaType == Pdf && provider == ModelProvider.OpenAICompatible)
+                return "an OpenAI-compatible service is not sent PDF files";
+        }
+
+        return null;
+    }
+
+    private const string Pdf = "application/pdf";
+
+    private static List<AIContent> UserContents(
+        string input,
+        IReadOnlyList<ModelAttachment> attachments
+    ) =>
+        [
+            .. attachments.Select(a => new DataContent(a.Content, a.MediaType)),
+            new TextContent(input),
+        ];
 
     private static string SchemaName(Type type) =>
         new([.. type.Name.Where(char.IsAsciiLetterOrDigit)]);

@@ -14,11 +14,19 @@ internal static class Documents
     public static DocumentTextOutcome Read(byte[] content, ImportFileKind kind) =>
         Reader.Read(content, kind);
 
-    private static IDocumentText Create()
+    private static readonly IDocumentPictures PictureReader = Services()
+        .GetRequiredService<IDocumentPictures>();
+
+    public static DocumentPicturesOutcome PicturesOf(byte[] content, ImportFileKind kind) =>
+        PictureReader.Of(content, kind);
+
+    private static IDocumentText Create() => Services().GetRequiredService<IDocumentText>();
+
+    private static IServiceProvider Services()
     {
         var builder = Host.CreateApplicationBuilder();
         builder.AddKungFoodDocuments();
 
-        return builder.Build().Services.GetRequiredService<IDocumentText>();
+        return builder.Build().Services;
     }
 }

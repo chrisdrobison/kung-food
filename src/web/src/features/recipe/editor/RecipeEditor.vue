@@ -8,7 +8,7 @@ import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppField from '@/ui/AppField.vue'
 import AppSortable from '@/ui/AppSortable.vue'
 import AiMark from './AiMark.vue'
-import { aiConfirmLabel, aiNotice } from './aiReview'
+import { aiConfirmLabel, aiMarkText, aiNotice } from './aiReview'
 import IngredientGroupEditor from './IngredientGroupEditor.vue'
 import StepGroupEditor from './StepGroupEditor.vue'
 import { createRecipeEditor, type ImportedDraft } from './recipeEditor'
@@ -85,12 +85,12 @@ function addStepGroup() {
             :error="errors.title"
             @update:model-value="editor.set(editor.draft, 'title', $event)"
           />
-          <AiMark v-if="editor.ai?.title" part="title" text="Filled in by AI from the page's text. Check it." />
+          <AiMark v-if="editor.ai?.title" part="title" :text="aiMarkText(editor.ai, 'title')" />
         </div>
 
         <section class="space-y-3" aria-labelledby="editor-ingredients">
           <h2 id="editor-ingredients" class="text-lg font-semibold">Ingredients</h2>
-          <AiMark v-if="editor.ai?.ingredients" part="ingredients" text="Filled in by AI from the page's text. Check every line." />
+          <AiMark v-if="editor.ai?.ingredients" part="ingredients" :text="aiMarkText(editor.ai, 'ingredients')" />
           <AppAlert v-if="editor.pasted.value" tone="good">
             <div class="flex flex-wrap items-center gap-2">
               <span>{{ describePaste(editor.pasted.value) }}</span>
@@ -112,7 +112,7 @@ function addStepGroup() {
 
         <section class="space-y-3" aria-labelledby="editor-steps">
           <h2 id="editor-steps" class="text-lg font-semibold">Steps</h2>
-          <AiMark v-if="editor.ai?.steps" part="steps" text="Filled in by AI from the page's text. Check every step." />
+          <AiMark v-if="editor.ai?.steps" part="steps" :text="aiMarkText(editor.ai, 'steps')" />
           <AppSortable kind="step-group" list-id="step-groups" class="space-y-3" @move="moves.steps.dropGroup">
             <StepGroupEditor
               v-for="(group, index) in editor.draft.stepGroups"

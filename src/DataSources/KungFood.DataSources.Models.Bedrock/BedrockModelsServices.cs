@@ -1,5 +1,6 @@
 using Amazon;
 using Amazon.BedrockRuntime;
+using Amazon.Runtime;
 using Amazon.Runtime.CredentialManagement;
 using AWS.Bedrock.MEAI;
 using Microsoft.Extensions.AI;
@@ -26,6 +27,17 @@ public static class BedrockModelsServices
             new DeferredChatClient(() => Create(options.Region, options.Profile))
         );
     }
+
+    internal static IChatClient CreateAt(Uri serviceUrl, AWSCredentials credentials) =>
+        new AmazonBedrockRuntimeClient(
+            credentials,
+            new AmazonBedrockRuntimeConfig
+            {
+                ServiceURL = serviceUrl.ToString(),
+                AuthenticationRegion = "us-east-1",
+                MaxErrorRetry = 0,
+            }
+        ).AsIChatClient();
 
     private static IChatClient Create(string region, string? profile)
     {

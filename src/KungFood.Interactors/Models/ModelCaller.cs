@@ -18,11 +18,20 @@ public sealed class ModelCaller(
     TimeProvider clock
 )
 {
+    public Task<Result<ModelAnswer<T>>> AskAsync<T>(
+        Caller caller,
+        ModelCapability capability,
+        string instructions,
+        string input,
+        CancellationToken cancellationToken = default
+    ) => AskAsync<T>(caller, capability, instructions, input, [], cancellationToken);
+
     public async Task<Result<ModelAnswer<T>>> AskAsync<T>(
         Caller caller,
         ModelCapability capability,
         string instructions,
         string input,
+        IReadOnlyList<ModelAttachment> attachments,
         CancellationToken cancellationToken = default
     )
     {
@@ -33,7 +42,16 @@ public sealed class ModelCaller(
                 new ModelBudgetSpent(spent.CostUsd, budget.MonthlyCapUsd)
             );
 
-        var outcome = await gateway.AskAsync<T>(capability, instructions, input, cancellationToken);
+        var outcome =
+            attachments.Count == 0
+                ? await gateway.AskAsync<T>(capability, instructions, input, cancellationToken)
+                : await gateway.AskAsync<T>(
+                    capability,
+                    instructions,
+                    input,
+                    attachments,
+                    cancellationToken
+                );
         if (outcome.Usage is { } used)
             await usage.AddAsync(
                 caller.HouseholdId,

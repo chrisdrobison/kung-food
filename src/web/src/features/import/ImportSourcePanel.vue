@@ -7,6 +7,7 @@ const props = defineProps<{ draft: ImportDraftDetail; sourceUrl: string; pastedT
 
 const pasted = computed(() => props.pastedText !== undefined)
 const file = computed(() => pasted.value && props.fileName !== undefined)
+const scan = computed(() => props.draft.method === 'ImageRead')
 const host = computed(() => hostOf(props.sourceUrl))
 const gaps = computed(() => gapsOf(props.draft, pasted.value))
 const facts = computed(() => pageFacts(props.draft))
@@ -14,12 +15,12 @@ const facts = computed(() => pageFacts(props.draft))
 
 <template>
   <section v-if="pasted" aria-labelledby="import-source" class="space-y-3 rounded-lg border border-line bg-surface p-4" data-source-panel>
-    <h2 id="import-source" class="text-lg font-semibold">{{ file ? "The file's text" : 'The pasted text' }}</h2>
+    <h2 id="import-source" class="text-lg font-semibold">{{ scan ? 'The file' : file ? "The file's text" : 'The pasted text' }}</h2>
     <p v-if="file && fileName" class="break-all font-semibold" data-source-file>{{ fileName }}</p>
     <p data-source-method>{{ methodSentence(draft.method, draft.unsplit) }}</p>
 
     <div v-if="gaps.length > 0" data-source-gaps>
-      <h3 class="font-semibold">What the text did not give</h3>
+      <h3 class="font-semibold">{{ scan ? 'What the file did not give' : 'What the text did not give' }}</h3>
       <ul class="list-disc pl-5">
         <li v-for="gap in gaps" :key="gap">{{ gap }}</li>
       </ul>
@@ -34,6 +35,7 @@ const facts = computed(() => pageFacts(props.draft))
     </div>
 
     <div
+      v-if="!scan"
       role="region"
       :aria-label="file ? 'The text taken from the file' : 'The text you pasted'"
       tabindex="0"

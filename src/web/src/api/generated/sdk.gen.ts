@@ -178,9 +178,9 @@ export const startImport = <ThrowOnError extends boolean = true>(options: Option
 });
 
 /**
- * Starts an import of an uploaded PDF or Word file. Its text is read in the background.
+ * Starts an import of an uploaded PDF, Word file or photo. Its text is read in the background; a scan or a photo is read by an AI model.
  *
- * Send one `multipart/form-data` part named `file`: a PDF with a text layer or a Word `.docx` file, up to 10 MB. The kind is judged from the file's bytes, never from its name or declared type. The answer is the queued import; read it from the `Location` address until its state is no longer queued or fetched.
+ * Send one `multipart/form-data` part named `file`: a PDF, a Word `.docx` file, or a JPEG, PNG or HEIC photo, up to 10 MB. A file with no text (a scanned PDF, a photo, a Word file of pictures) is read by an AI model and the draft needs the member's confirmation. The kind is judged from the file's bytes, never from its name or declared type. The answer is the queued import; read it from the `Location` address until its state is no longer queued or fetched.
  */
 export const startFileImport = <ThrowOnError extends boolean = true>(options: Options<StartFileImportData, ThrowOnError>): RequestResult<StartFileImportResponses, StartFileImportErrors, ThrowOnError> => (options.client ?? client).post<StartFileImportResponses, StartFileImportErrors, ThrowOnError>({
     ...formDataBodySerializer,

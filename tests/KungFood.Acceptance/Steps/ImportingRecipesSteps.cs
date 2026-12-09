@@ -47,6 +47,14 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     public Task WhenIUploadAPdf(string name) =>
         screens.Import.ImportFileAsync(name, RecipeFile.LentilStewPdf());
 
+    [When("I upload a scanned PDF named {string}")]
+    public Task WhenIUploadAScan(string name) =>
+        screens.Import.ImportFileAsync(name, RecipeFile.ScannedPdf());
+
+    [Then("I am told that scans and photos are read by an AI model and the file is sent to it")]
+    public Task ThenTheFileHintSaysAiReadsScans() =>
+        screens.Import.ShouldSayScansAreReadByAiAsync();
+
     [Then("the text from the file is beside the draft")]
     public Task ThenTheFileTextIsBeside() =>
         screens.Import.ShouldShowTheFileTextAsync("Smoky Lentil Stew");

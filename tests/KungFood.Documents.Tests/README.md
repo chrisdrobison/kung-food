@@ -10,7 +10,8 @@ Tests of the PDF and Word text reader. No Docker, no network. The files are inve
 
 1. A well-formed file is compared with the whole expected text, line by line, so a difference in order or wording fails.
 2. A hostile or damaged file is built at run time: a scan with no letters, a truncated PDF, a PDF whose security handler wants a password, a zip that unpacks to 120 MB from a few kilobytes, a zip with too many entries, an old `.doc` header and a plain zip. Each must come back as its typed failure, never an exception.
-3. Type detection and file names are tested with the other domain tests, in `KungFood.Specs/Imports`.
+3. `FindingPicturesInFiles` covers `IDocumentPictures`: the page count of a PDF, the pictures of a Word file in order (not those in its header), and the hostile cases.
+4. Type detection and file names are tested with the other domain tests, in `KungFood.Specs/Imports`.
 
 ## Run
 

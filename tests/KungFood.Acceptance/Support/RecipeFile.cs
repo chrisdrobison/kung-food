@@ -18,6 +18,14 @@ internal static class RecipeFile
         "2. Add the lentils and simmer for 25 minutes.",
     ];
 
+    /// <summary>A PDF with a page and nothing printed on it, as a scan with no text layer would be.</summary>
+    public static byte[] ScannedPdf()
+    {
+        var builder = new PdfDocumentBuilder();
+        builder.AddPage(595, 842);
+        return builder.Build();
+    }
+
     public static byte[] LentilStewPdf()
     {
         var builder = new PdfDocumentBuilder();

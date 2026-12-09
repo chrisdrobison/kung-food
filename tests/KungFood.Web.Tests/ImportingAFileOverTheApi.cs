@@ -66,6 +66,86 @@ public class ImportingAFileOverTheApi
     }
 
     [Test]
+    [Arguments("photo-12mp.jpg", "image/jpeg")]
+    [Arguments("heic-landscape.heic", "image/heic")]
+    public async Task A_photo_is_accepted_by_its_content_whatever_its_name_says(
+        string fixture,
+        string contentType
+    )
+    {
+        var imports = new InMemoryImports();
+        using var site = SiteWith(imports);
+
+        var started = await Imports(site)
+            .StartFile(
+                Household,
+                Upload(ImageFixtures.Read(fixture), "card.pdf"),
+                CancellationToken.None
+            );
+
+        var detail = (ImportDetail)((AcceptedAtRouteResult)started.Result!).Value!;
+        await Assert.That(detail.Snapshot!.ContentType).IsEqualTo(contentType);
+        await Assert.That(detail.Kind).IsEqualTo(Contracts.ImportSourceKind.File);
+        await Assert.That(imports.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_png_is_accepted_and_a_gif_is_not()
+    {
+        using var site = SiteWith(new InMemoryImports());
+        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 };
+
+        var accepted = await Imports(site)
+            .StartFile(Household, Upload(png, "card.png"), CancellationToken.None);
+        var gif = await Imports(site)
+            .StartFile(
+                Household,
+                Upload("GIF89a...."u8.ToArray(), "card.gif"),
+                CancellationToken.None
+            );
+
+        await Assert.That(accepted.Result).IsTypeOf<AcceptedAtRouteResult>();
+        var response = (ObjectResult)gif.Result!;
+        await Assert.That(((ProblemDetails)response.Value!).Detail).Contains("photo");
+    }
+
+    [Test]
+    public async Task A_draft_read_from_a_picture_is_an_image_read_marked_as_from_the_model()
+    {
+        var draft = ImportDraft.From(
+            new ExtractedRecipe
+            {
+                Title = "Soup",
+                Ingredients = ["1 onion"],
+                StepSections = [new(null, ["Chop."])],
+                Method = ExtractedMethod.ImageRead,
+            }
+        )!;
+        var read = new Import(
+            Guid.NewGuid(),
+            null,
+            ImportStatus.Drafted,
+            Account,
+            DateTimeOffset.UnixEpoch,
+            null,
+            null,
+            draft with
+            {
+                AiFilled = new AiFilledParts(true, true, true),
+                AiModels = ["a-model"],
+            },
+            Kind: Domain.Imports.ImportSourceKind.File,
+            FileName: "card.jpg"
+        );
+
+        var detail = read.ToDetail();
+
+        await Assert.That(detail.Draft!.Method).IsEqualTo(ImportDraftMethod.ImageRead);
+        await Assert.That(detail.Draft.NeedsAiReview).IsTrue();
+        await Assert.That(detail.Text).IsNull();
+    }
+
+    [Test]
     public async Task A_missing_empty_or_unsupported_file_is_a_400_import_file_invalid_and_records_nothing()
     {
         var imports = new InMemoryImports();
@@ -205,6 +285,10 @@ public class ImportingAFileOverTheApi
     [Arguments(ImportFailure.Unreadable, ImportFailureCode.Unreadable, "could not be read")]
     [Arguments(ImportFailure.PasswordProtected, ImportFailureCode.PasswordProtected, "password")]
     [Arguments(ImportFailure.TooLong, ImportFailureCode.TooLong, "more pages or more text")]
+    [Arguments(ImportFailure.NoTextLayer, ImportFailureCode.NoTextLayer, "AI model")]
+    [Arguments(ImportFailure.NeedsModel, ImportFailureCode.NeedsModel, "A photo or a scan")]
+    [Arguments(ImportFailure.TooManyPages, ImportFailureCode.TooManyPages, "more than 10 pages")]
+    [Arguments(ImportFailure.TooManyImages, ImportFailureCode.TooManyImages, "more than 10")]
     public async Task A_failed_file_import_says_why_in_plain_words(
         ImportFailure failure,
         ImportFailureCode code,

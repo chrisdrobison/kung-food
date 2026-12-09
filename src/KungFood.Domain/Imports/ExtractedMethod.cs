@@ -14,4 +14,7 @@ public enum ExtractedMethod
 
     /// <summary>The recipe was in an uploaded PDF or Word file, whose text was read from its headings.</summary>
     DocumentText,
+
+    /// <summary>The recipe was in a scanned PDF, a photo or the pictures of a Word file, and a model read it.</summary>
+    ImageRead,
 }

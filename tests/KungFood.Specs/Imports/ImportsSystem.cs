@@ -35,6 +35,14 @@ internal static class ImportsSystem
                 services.AddSingleton<IDocumentText>(sp =>
                     sp.GetRequiredService<FakeDocumentText>()
                 );
+                services.AddSingleton<FakeDocumentPictures>();
+                services.AddSingleton<IDocumentPictures>(sp =>
+                    sp.GetRequiredService<FakeDocumentPictures>()
+                );
+                services.AddSingleton<FakeImageProcessor>();
+                services.AddSingleton<IImageProcessor>(sp =>
+                    sp.GetRequiredService<FakeImageProcessor>()
+                );
                 services.AddSingleton<FakeReadableText>();
                 services.AddSingleton<IReadableText>(sp =>
                     sp.GetRequiredService<FakeReadableText>()

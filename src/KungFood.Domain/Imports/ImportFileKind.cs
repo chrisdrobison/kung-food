@@ -5,4 +5,11 @@ public enum ImportFileKind
 {
     Pdf,
     Docx,
+
+    /// <summary>A photo or a scan saved as a picture: read by a model, never by code.</summary>
+    Jpeg,
+    Png,
+
+    /// <summary>HEIC or HEIF, the format of an iPhone photo.</summary>
+    Heic,
 }

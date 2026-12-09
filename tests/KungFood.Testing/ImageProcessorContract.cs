@@ -292,6 +292,7 @@ public abstract class ImageProcessorContract
         {
             (ImageVariantFormat.Avif, ImageFormat.Avif),
             (ImageVariantFormat.WebP, ImageFormat.WebP),
+            (ImageVariantFormat.Jpeg, ImageFormat.Jpeg),
         };
 
         foreach (var (variant, format) in expectations)

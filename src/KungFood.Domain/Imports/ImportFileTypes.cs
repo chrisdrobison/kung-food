@@ -10,6 +10,14 @@ public static class ImportFileTypes
     public const string DocxContentType =
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
+    public const string JpegContentType = "image/jpeg";
+
+    public const string PngContentType = "image/png";
+
+    public const string HeicContentType = "image/heic";
+
+    private static readonly string[] HeicBrands = ["heic", "heix", "heim", "heis", "hevc", "hevx"];
+
     /// <summary>A Word file has a few dozen parts; a zip with more is not read.</summary>
     public const int DocxMaxEntries = 1000;
 
@@ -30,6 +38,16 @@ public static class ImportFileTypes
     {
         if (content.AsSpan().StartsWith("%PDF-"u8))
             return ImportFileKind.Pdf;
+        if (content.AsSpan().StartsWith(new byte[] { 0xFF, 0xD8, 0xFF }))
+            return ImportFileKind.Jpeg;
+        if (
+            content
+                .AsSpan()
+                .StartsWith(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })
+        )
+            return ImportFileKind.Png;
+        if (IsHeic(content))
+            return ImportFileKind.Heic;
 
         return IsDocx(content) ? ImportFileKind.Docx : null;
     }
@@ -39,20 +57,41 @@ public static class ImportFileTypes
         content.AsSpan().StartsWith(LegacyOfficeHeader);
 
     public static string ContentTypeOf(ImportFileKind kind) =>
-        kind == ImportFileKind.Pdf ? PdfContentType : DocxContentType;
+        kind switch
+        {
+            ImportFileKind.Pdf => PdfContentType,
+            ImportFileKind.Jpeg => JpegContentType,
+            ImportFileKind.Png => PngContentType,
+            ImportFileKind.Heic => HeicContentType,
+            _ => DocxContentType,
+        };
+
+    /// <summary>True for a photo or a picture of a page: a file only a model can read.</summary>
+    public static bool IsPicture(this ImportFileKind kind) =>
+        kind is ImportFileKind.Jpeg or ImportFileKind.Png or ImportFileKind.Heic;
 
     public static ImportFileKind? KindOf(string contentType) =>
         contentType switch
         {
             PdfContentType => ImportFileKind.Pdf,
             DocxContentType => ImportFileKind.Docx,
+            JpegContentType => ImportFileKind.Jpeg,
+            PngContentType => ImportFileKind.Png,
+            HeicContentType => ImportFileKind.Heic,
             _ => null,
         };
 
     /// <summary>The name the member's file arrived with, made safe to keep and show: no folders, no control characters, trimmed, at most <see cref="ImportRules.FileNameMaxLength"/> characters with its extension kept. A blank name becomes <c>recipe</c> with the kind's extension.</summary>
     public static string CleanName(string? name, ImportFileKind kind)
     {
-        var extension = kind == ImportFileKind.Pdf ? ".pdf" : ".docx";
+        var extension = kind switch
+        {
+            ImportFileKind.Pdf => ".pdf",
+            ImportFileKind.Jpeg => ".jpg",
+            ImportFileKind.Png => ".png",
+            ImportFileKind.Heic => ".heic",
+            _ => ".docx",
+        };
         var last = (name ?? "").Split('/', '\\')[^1];
         var clean = string.Concat(last.Where(c => !char.IsControl(c))).Trim();
         if (clean.Length == 0 || clean is "." or "..")
@@ -63,6 +102,26 @@ public static class ImportFileTypes
         var dot = clean.LastIndexOf('.');
         var tail = dot > 0 && clean.Length - dot <= 10 ? clean[dot..] : "";
         return clean[..(ImportRules.FileNameMaxLength - tail.Length)].TrimEnd() + tail;
+    }
+
+    // An ISO base media file: a size, "ftyp", a major brand, then compatible brands. AVIF shares the box and is not HEIC.
+    private static bool IsHeic(byte[] content)
+    {
+        if (content.Length < 16 || !content.AsSpan(4, 4).SequenceEqual("ftyp"u8))
+            return false;
+
+        var size = (content[0] << 24) | (content[1] << 16) | (content[2] << 8) | content[3];
+        var end = size >= 16 && size <= content.Length ? size : Math.Min(content.Length, 64);
+        var major = System.Text.Encoding.ASCII.GetString(content, 8, 4);
+        if (HeicBrands.Contains(major))
+            return true;
+        if (major is not ("mif1" or "msf1"))
+            return false;
+
+        for (var at = 16; at + 4 <= end; at += 4)
+            if (HeicBrands.Contains(System.Text.Encoding.ASCII.GetString(content, at, 4)))
+                return true;
+        return false;
     }
 
     private static bool IsDocx(byte[] content)

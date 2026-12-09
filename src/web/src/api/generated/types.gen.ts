@@ -361,7 +361,7 @@ export type ImportDraftLineDetail = {
 /**
  * Which structured data of the page a draft was read from.
  */
-export type ImportDraftMethod = 'JsonLd' | 'Microdata' | 'PageText' | 'PastedText' | 'DocumentText';
+export type ImportDraftMethod = 'JsonLd' | 'Microdata' | 'PageText' | 'PastedText' | 'DocumentText' | 'ImageRead';
 
 export type ImportDraftStepGroupDetail = {
     /**
@@ -400,7 +400,7 @@ export type ImportDuplicateReason = 'SameSource' | 'SimilarContent';
 /**
  * Why a page was not fetched or read. Clients branch on this, never on the message.
  */
-export type ImportFailureCode = 'BlockedAddress' | 'NotAllowedByRobots' | 'TooLarge' | 'NotAWebPage' | 'TimedOut' | 'Unreachable' | 'BadStatus' | 'NothingReadable' | 'NoTextLayer' | 'Unreadable' | 'PasswordProtected' | 'TooLong';
+export type ImportFailureCode = 'BlockedAddress' | 'NotAllowedByRobots' | 'TooLarge' | 'NotAWebPage' | 'TimedOut' | 'Unreachable' | 'BadStatus' | 'NothingReadable' | 'NoTextLayer' | 'Unreadable' | 'PasswordProtected' | 'TooLong' | 'NeedsModel' | 'TooManyPages' | 'TooManyImages';
 
 /**
  * Why an import failed.
@@ -1806,7 +1806,7 @@ export type StartFileImportData = {
 
 export type StartFileImportErrors = {
     /**
-     * The file is missing, empty, not a PDF or a `.docx` file, or an old `.doc` file. Or the request header is missing.
+     * The file is missing, empty, not a PDF, a `.docx` file, a JPEG, PNG or HEIC photo, or an old `.doc` file. Or the request header is missing.
      */
     400: ProblemDetails;
     /**

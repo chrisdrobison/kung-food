@@ -22,11 +22,13 @@ export const methodSentence = (method: ImportDraftMethod, unsplit = false) =>
         ? 'Read from the headings in the text you pasted.'
         : method === 'DocumentText'
           ? 'Read from the headings in the text taken from the file.'
-          : "The page has no recipe data, so AI copied the recipe from the page's text."
+          : method === 'ImageRead'
+            ? 'Read from a scan or photo by AI. There is no text to compare it with, so check it against your file.'
+            : "The page has no recipe data, so AI copied the recipe from the page's text."
 
 /** What the draft lacks, in the words of the source: a page, or the text a member pasted or a file gave. */
 export function gapsOf(draft: ImportDraftDetail, pasted = false) {
-  const where = pasted ? 'in the text' : 'on the page'
+  const where = draft.method === 'ImageRead' ? 'in the file' : pasted ? 'in the text' : 'on the page'
   const gaps: string[] = []
   if (!draft.completeness.hasName) gaps.push(`No title was found ${where}.`)
   if (!draft.completeness.hasIngredients) gaps.push(`Fewer than two ingredients were found ${where}.`)

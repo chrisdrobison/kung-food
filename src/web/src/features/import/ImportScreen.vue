@@ -24,12 +24,13 @@ const retryProblem = ref<string>()
 
 const file = computed(() => detail.value?.kind === 'File')
 const pasted = computed(() => detail.value?.kind === 'Text' || file.value)
+const scan = computed(() => detail.value?.draft?.method === 'ImageRead')
 const fileName = computed(() => detail.value?.fileName ?? '')
 const progress = computed(() =>
   file.value
     ? detail.value?.state === 'Fetched'
-      ? "Reading the recipe from the file's text."
-      : 'Reading the text from the file.'
+      ? 'Reading the recipe from the file.'
+      : 'Reading the file. A scan or a photo is read by an AI model, which takes longer.'
     : pasted.value
     ? 'Reading the recipe from the text.'
     : detail.value?.state === 'Fetched'
@@ -46,7 +47,7 @@ const announcement = computed(() => {
     case 'failed':
       return 'The import did not work.'
     case 'drafted':
-      return `The recipe was read. ${duplicates.value ? `${duplicates.value.title}. ` : ''}Review it beside the ${file.value ? "file's text" : pasted.value ? 'text' : 'page'} and save it.`
+      return `The recipe was read. ${duplicates.value ? `${duplicates.value.title}. ` : ''}${scan.value ? 'Check it against your file, then save it.' : `Review it beside the ${file.value ? "file's text" : pasted.value ? 'text' : 'page'} and save it.`}`
     case 'saved':
       return 'A recipe was already saved from this import.'
     case 'recipeDeleted':
