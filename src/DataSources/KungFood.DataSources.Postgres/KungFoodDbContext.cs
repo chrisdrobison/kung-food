@@ -248,6 +248,11 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             import.ToTable("Imports");
             import.HasKey(i => new { i.HouseholdId, i.Id });
             import.Property(i => i.SourceUrl).HasMaxLength(Domain.Imports.ImportRules.UrlMaxLength);
+            import
+                .Property(i => i.SourceKind)
+                .HasConversion<string>()
+                .HasMaxLength(10)
+                .HasDefaultValue(Domain.Imports.ImportSourceKind.Url);
             import.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
             import.Property(i => i.Failure).HasConversion<string>().HasMaxLength(30);
             import.Property(i => i.SnapshotFinalUrl).HasMaxLength(2048);

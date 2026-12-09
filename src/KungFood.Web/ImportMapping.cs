@@ -1,6 +1,7 @@
 using KungFood.Contracts;
 using KungFood.Domain.Imports;
 using KungFood.Kitchen;
+using ImportSourceKind = KungFood.Contracts.ImportSourceKind;
 
 namespace KungFood.Web;
 
@@ -9,7 +10,7 @@ internal static class ImportMapping
     public static ImportDetail ToDetail(this Import import) =>
         new(
             import.Id,
-            import.SourceUrl.AbsoluteUri,
+            import.SourceUrl?.AbsoluteUri,
             Enum.Parse<ImportState>(import.Status.ToString()),
             import.StartedBy,
             import.StartedAt,
@@ -21,7 +22,7 @@ internal static class ImportMapping
                 : null,
             import.Snapshot is { } snapshot
                 ? new ImportSnapshotDetail(
-                    snapshot.FinalUrl.AbsoluteUri,
+                    snapshot.FinalUrl?.AbsoluteUri,
                     snapshot.FetchedAt,
                     snapshot.Sha256,
                     snapshot.ContentType,
@@ -30,7 +31,9 @@ internal static class ImportMapping
                 : null,
             import.Status == ImportStatus.Drafted ? import.Draft?.ToDetail() : null,
             import.Status == ImportStatus.Saved ? import.RecipeId : null,
-            import.Status == ImportStatus.Undone ? import.UndoneAt : null
+            import.Status == ImportStatus.Undone ? import.UndoneAt : null,
+            Enum.Parse<ImportSourceKind>(import.Kind.ToString()),
+            import.Status == ImportStatus.Drafted ? import.Text : null
         );
 
     internal static ImportDraftDetail ToDetail(this ImportDraft draft) =>
@@ -68,7 +71,8 @@ internal static class ImportMapping
                 draft.AiFilled.Ingredients,
                 draft.AiFilled.Steps
             ),
-            draft.HasAiMarks
+            draft.HasAiMarks,
+            draft.Unsplit
         );
 
     private static ImportDraftLineDetail ToDetail(ImportDraftLine line) =>

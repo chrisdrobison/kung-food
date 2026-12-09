@@ -42,7 +42,8 @@ internal static class ImportDraftSnapshots
                 draft.AiFilled.Title,
                 draft.AiFilled.Ingredients,
                 draft.AiFilled.Steps,
-                [.. draft.AiModels]
+                [.. draft.AiModels],
+                draft.Unsplit
             ),
             Options
         );
@@ -91,6 +92,7 @@ internal static class ImportDraftSnapshots
                 snapshot.AiSteps ?? false
             ),
             AiModels = [.. snapshot.AiModels ?? []],
+            Unsplit = snapshot.Unsplit ?? false,
         };
     }
 

@@ -28,6 +28,7 @@ const moves = useEditorMoves()
 const { ingredients } = moves
 
 // The flag stays until the reviewer has named a food for the line.
+const originalLabel = computed(() => (props.line.imported?.pasted ? 'As pasted' : 'As written on the page'))
 const stillUnsure = computed(() => props.line.imported?.unsure === true && props.line.chips.food.trim() === '')
 
 function keydown(event: KeyboardEvent) {
@@ -116,17 +117,17 @@ function paste(event: ClipboardEvent) {
           <AppIcon name="lucide:sparkles" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>Suggested by AI. Check its quantity, unit and food against the original.</span>
         </p>
-        <p data-original class="text-ink-muted">As written on the page: {{ line.imported.original }}</p>
+        <p data-original class="text-ink-muted">{{ originalLabel }}: {{ line.imported.original }}</p>
       </template>
       <template v-else-if="stillUnsure">
         <p data-unsure class="flex items-start gap-2 font-medium text-ink">
           <AppIcon name="lucide:triangle-alert" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>Not sure about this line. Check its quantity, unit and food against the original.</span>
         </p>
-        <p data-original class="text-ink-muted">As written on the page: {{ line.imported.original }}</p>
+        <p data-original class="text-ink-muted">{{ originalLabel }}: {{ line.imported.original }}</p>
       </template>
       <details v-else>
-        <summary class="min-h-11 cursor-pointer py-2 text-ink-muted">As written on the page</summary>
+        <summary class="min-h-11 cursor-pointer py-2 text-ink-muted">{{ originalLabel }}</summary>
         <p data-original class="pb-2 text-ink-muted">{{ line.imported.original }}</p>
       </details>
     </div>

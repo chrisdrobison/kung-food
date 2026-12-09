@@ -40,7 +40,8 @@ const panels = [
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
         <h1 class="text-2xl font-semibold">{{ recipe.title }}</h1>
-        <p v-if="recipe.source" class="mt-1 text-ink-muted" data-recipe-source>
+        <p v-if="recipe.source?.kind === 'pasted'" class="mt-1 text-ink-muted" data-recipe-source>Imported from pasted text</p>
+        <p v-else-if="recipe.source" class="mt-1 text-ink-muted" data-recipe-source>
           Imported from
           <a :href="recipe.source.url" target="_blank" rel="noopener noreferrer" class="underline"
             >{{ recipe.source.host }}<span class="sr-only"> (opens in a new tab)</span></a
@@ -52,6 +53,7 @@ const panels = [
           :recipe-id="recipe.id"
           :title="recipe.title"
           :edits="recipe.imported.edits"
+          :pasted="recipe.imported.pasted"
           :offline="offline"
         />
       </div>

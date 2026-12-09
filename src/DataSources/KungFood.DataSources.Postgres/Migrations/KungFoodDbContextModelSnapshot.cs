@@ -17,7 +17,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209031144_AddRecipeProvenanceAiModel";
+    public override string LastMigrationId => "20261209131658_AddImportSourceKind";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -237,8 +237,14 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("SnapshotSize")
                     .HasColumnType("bigint");
 
-                b.Property<string>("SourceUrl")
+                b.Property<string>("SourceKind")
                     .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasDefaultValue("Url");
+
+                b.Property<string>("SourceUrl")
                     .HasMaxLength(2048)
                     .HasColumnType("character varying(2048)");
 

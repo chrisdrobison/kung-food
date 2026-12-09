@@ -1207,8 +1207,8 @@
         "tags": [
           "Imports"
         ],
-        "summary": "Starts an import of a web page. The page is fetched and read in the background.",
-        "description": "The answer is the queued import. Read it from the \u0060Location\u0060 address until its state is no longer queued or fetched to see what came of it.",
+        "summary": "Starts an import of a web page or of pasted text. Either is read in the background.",
+        "description": "Give exactly one of \u0060url\u0060 and \u0060text\u0060. The answer is the queued import (a web page, still to be fetched) or the fetched one (pasted text, kept at once). Read it from the \u0060Location\u0060 address until its state is no longer queued or fetched to see what came of it.",
         "operationId": "StartImport",
         "parameters": [
           {
@@ -1223,7 +1223,7 @@
           }
         ],
         "requestBody": {
-          "description": "The page\u0027s address.",
+          "description": "The page\u0027s address, or the recipe\u0027s text.",
           "content": {
             "application/json": {
               "schema": {
@@ -1245,7 +1245,7 @@
         },
         "responses": {
           "202": {
-            "description": "The import, queued. The fetch has not run yet.",
+            "description": "The import, queued or fetched. The draft has not been read yet.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1255,7 +1255,7 @@
             }
           },
           "400": {
-            "description": "The address is missing, too long, or not an absolute http or https address without a user name or password. Or the request header is missing.",
+            "description": "The address is missing, too long, or not an absolute http or https address without a user name or password; or the text is blank or over 100,000 characters; or both were given. Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -1293,7 +1293,7 @@
           "Imports"
         ],
         "summary": "Reads an import: its state, why it failed, the facts of the page that was kept, and the draft read from it.",
-        "description": "The draft is present once the state is drafted. The page\u0027s bytes and where they are kept are never part of the answer.",
+        "description": "The draft is present once the state is drafted, and for pasted text so is the text itself. The page\u0027s bytes and where they are kept are never part of the answer.",
         "operationId": "GetImport",
         "parameters": [
           {
@@ -2364,8 +2364,11 @@
             "format": "uuid"
           },
           "url": {
-            "type": "string",
-            "description": "The address the member gave."
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address the member gave. Null for pasted text."
           },
           "state": {
             "description": "Where the import stands.",
@@ -2429,9 +2432,20 @@
             ],
             "description": "When the import was undone. Present only when the state is undone.",
             "format": "date-time"
+          },
+          "kind": {
+            "description": "Whether the import is of a web address or of pasted text.",
+            "$ref": "#/components/schemas/ImportSourceKind"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The pasted text, as kept. Present only for a pasted-text import whose state is drafted, for the review screen."
           }
         },
-        "description": "An import of a web page into a household."
+        "description": "An import of a web page or of pasted text into a household."
       },
       "ImportDraftAiPartsDetail": {
         "required": [
@@ -2605,6 +2619,11 @@
           "needsAiReview": {
             "type": "boolean",
             "description": "True when anything in the draft, a part or a line, came from a model. Saving it then needs the member\u0027s confirmation (\u0060aiReviewed\u0060)."
+          },
+          "unsplit": {
+            "type": "boolean",
+            "description": "True when pasted text could not be split into ingredients and steps. The text after the title line is then the only step, for the member to sort by hand.",
+            "default": false
           }
         },
         "description": "The recipe an import read from its page, for a person to review. Whatever the page did not give is null or empty."
@@ -2707,7 +2726,8 @@
         "enum": [
           "JsonLd",
           "Microdata",
-          "PageText"
+          "PageText",
+          "PastedText"
         ],
         "type": "string",
         "description": "Which structured data of the page a draft was read from."
@@ -2778,8 +2798,11 @@
         "type": "object",
         "properties": {
           "finalUrl": {
-            "type": "string",
-            "description": "The address that answered, after redirects."
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address that answered, after redirects. Null for pasted text."
           },
           "fetchedAt": {
             "type": "string",
@@ -2805,6 +2828,15 @@
           }
         },
         "description": "The raw page kept for an import. Its bytes are never served."
+      },
+      "ImportSourceKind": {
+        "enum": [
+          "Url",
+          "Text"
+        ],
+        "type": "string",
+        "description": "Where an import\u0027s recipe comes from.",
+        "default": "Url"
       },
       "ImportState": {
         "enum": [
@@ -3100,9 +3132,16 @@
               "string"
             ],
             "description": "The page\u0027s address: an absolute \u0060http\u0060 or \u0060https\u0060 address with no user name or password, up to 2048 characters."
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe as pasted: not blank, up to 100,000 characters. Line endings are made \u0060\\n\u0060; the text is otherwise kept as pasted."
           }
         },
-        "description": "A web page to import."
+        "description": "A web page or a recipe\u0027s text to import. Give exactly one of \u0060url\u0060 and \u0060text\u0060."
       },
       "NewIngredientGroup": {
         "required": [
@@ -3596,11 +3635,14 @@
         "type": "object",
         "properties": {
           "sourceUrl": {
-            "type": "string",
-            "description": "The address that answered when the page was fetched, after redirects."
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address that answered when the page was fetched, after redirects. Null for pasted text."
           },
           "method": {
-            "description": "Which structured data of the page the recipe was read from.",
+            "description": "Which structured data of the page the recipe was read from, or pasted text.",
             "$ref": "#/components/schemas/ImportDraftMethod"
           },
           "importId": {
@@ -3628,6 +3670,10 @@
               "string"
             ],
             "description": "The model, or the models separated by commas, whose answers filled parts of the draft the member confirmed. Null when no model was used."
+          },
+          "kind": {
+            "description": "Whether the recipe came from a web address or from pasted text.",
+            "$ref": "#/components/schemas/ImportSourceKind"
           }
         },
         "description": "Where a recipe saved from an import came from and how it was read. Set when the recipe is saved; later edits never change it."

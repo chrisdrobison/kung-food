@@ -8,4 +8,7 @@ public enum ExtractedMethod
 
     /// <summary>The page had no structured recipe; its readable text was read by a model.</summary>
     PageText,
+
+    /// <summary>The recipe was pasted as text and read from its headings.</summary>
+    PastedText,
 }

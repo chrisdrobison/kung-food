@@ -6,7 +6,7 @@ public enum ImportStatus
     /// <summary>Recorded and waiting for the page to be fetched.</summary>
     Queued,
 
-    /// <summary>The page was fetched and its snapshot is kept; the draft has not been built yet.</summary>
+    /// <summary>The page was fetched, or the pasted text kept, and the snapshot is kept; the draft has not been built yet.</summary>
     Fetched,
 
     /// <summary>A draft was read from the snapshot and is kept.</summary>

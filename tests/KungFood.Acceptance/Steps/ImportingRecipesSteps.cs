@@ -7,6 +7,13 @@ namespace KungFood.Acceptance.Steps;
 [Binding]
 public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite site)
 {
+    private const string LentilStew =
+        "Smoky Lentil Stew\n\nIngredients\n1½ cups brown lentils, rinsed\n2 tbsp olive oil\n1 onion, diced\n\n"
+        + "Method\n1. Heat the oil in a pot.\n2. Add the onion and the lentils, cover with water and simmer for 25 minutes.";
+
+    private const string NoHeadings =
+        "Quick Flatbread\nMix two cups of flour with a cup of yogurt and a pinch of salt. Rest it, roll it out and fry it.";
+
     [Given("a recipe site publishes the page {string}")]
     public Task GivenARecipeSitePublishes(string page) => site.PublishAsync(page);
 
@@ -15,6 +22,37 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
 
     [When("I paste the address of the recipe page")]
     public Task WhenIPasteTheAddress() => screens.Import.ImportAsync(site.Recipe);
+
+    [When("I choose to import a recipe from pasted text")]
+    public async Task WhenIChooseToImportPastedText()
+    {
+        await screens.Import.StartAsync();
+        await screens.Import.ChoosePastedTextAsync();
+    }
+
+    [When("I paste the text of a lentil stew recipe")]
+    public Task WhenIPasteTheStew() => screens.Import.ImportTextAsync(LentilStew);
+
+    [When("I paste a recipe with no headings")]
+    public Task WhenIPasteNoHeadings() => screens.Import.ImportTextAsync(NoHeadings);
+
+    [Then("the pasted text is beside the draft")]
+    public Task ThenThePastedTextIsBeside() =>
+        screens.Import.ShouldShowThePastedTextAsync("Smoky Lentil Stew");
+
+    [Then("I see the recipe {string} imported from pasted text")]
+    public Task ThenISeeTheRecipeFromPastedText(string title) =>
+        screens.Import.ShouldShowRecipeFromPastedTextAsync(title);
+
+    [Then("I am told the text could not be split and the pasted text is shown beside the editor")]
+    public async Task ThenTheTextCouldNotBeSplit()
+    {
+        await screens.Import.ShouldExplainTheTextCouldNotBeSplitAsync();
+        await screens.Import.ShouldShowThePastedTextAsync("Mix two cups of flour");
+    }
+
+    [Then("the title is {string}")]
+    public Task ThenTheTitleIs(string title) => screens.Import.ShouldHaveTitleAsync(title);
 
     [Then("a draft appears titled {string} with {int} ingredients and {int} steps")]
     public Task ThenADraftAppears(string title, int ingredients, int steps) =>

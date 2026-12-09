@@ -160,4 +160,12 @@ describe('what a model filled in', () => {
 
     expect(editor.dirty.value).toBe(false)
   })
+
+  it('marks the lines of pasted text as pasted so the editor says "As pasted"', () => {
+    const lines = draftFromImport(imported({ method: 'PastedText' }), true).ingredientGroups[0]!.lines
+    const page = draftFromImport(imported()).ingredientGroups[0]!.lines
+
+    expect(lines.every((line) => line.imported?.pasted === true)).toBe(true)
+    expect(page.every((line) => line.imported?.pasted === undefined)).toBe(true)
+  })
 })

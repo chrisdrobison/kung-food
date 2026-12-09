@@ -38,12 +38,20 @@ const stepOf = (step: StepDetail): Step => ({
 
 // A recipe cached before provenance existed has no provenance member.
 const sourceOf = (detail: RecipeDetail): RecipeSource | null =>
-  detail.provenance && linkable(detail.provenance.sourceUrl)
-    ? { url: detail.provenance.sourceUrl, host: hostOf(detail.provenance.sourceUrl) }
-    : null
+  detail.provenance?.kind === 'Text'
+    ? { kind: 'pasted' }
+    : detail.provenance && linkable(detail.provenance.sourceUrl)
+      ? { kind: 'page', url: detail.provenance.sourceUrl, host: hostOf(detail.provenance.sourceUrl) }
+      : null
 
 const importOf = (detail: RecipeDetail): RecipeImport | null =>
-  detail.provenance ? { importId: detail.provenance.importId, edits: Math.max(0, Number(detail.version) - 1) } : null
+  detail.provenance
+    ? {
+        importId: detail.provenance.importId,
+        edits: Math.max(0, Number(detail.version) - 1),
+        ...(detail.provenance.kind === 'Text' ? { pasted: true } : {}),
+      }
+    : null
 
 export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   id: detail.id,

@@ -69,6 +69,8 @@ function addStepGroup() {
           <AppButton class="mt-2" variant="secondary" label="Load the latest version" @click="loadLatest" />
         </AppAlert>
 
+        <slot name="notice" />
+
         <AppAlert v-if="editor.ai" tone="caution" title="AI filled in part of this recipe" data-ai-notice>
           {{ aiNotice(editor.ai) }}
         </AppAlert>

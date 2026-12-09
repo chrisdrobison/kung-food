@@ -9,20 +9,20 @@ using Wolverine;
 
 namespace KungFood.Web.Controllers;
 
-/// <summary>A household's imports of web pages.</summary>
+/// <summary>A household's imports of web pages and pasted text.</summary>
 [ApiController]
 [Route("/api/households/{householdId:guid}/imports")]
 [Authorize(Policy = HouseholdMemberPolicy.Name)]
 public sealed class ImportsController(IMessageBus bus) : ControllerBase
 {
-    /// <summary>Starts an import of a web page. The page is fetched and read in the background.</summary>
+    /// <summary>Starts an import of a web page or of pasted text. Either is read in the background.</summary>
     /// <remarks>
-    /// The answer is the queued import. Read it from the `Location` address until its state is no longer queued or fetched to see what came of it.
+    /// Give exactly one of `url` and `text`. The answer is the queued import (a web page, still to be fetched) or the fetched one (pasted text, kept at once). Read it from the `Location` address until its state is no longer queued or fetched to see what came of it.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
-    /// <param name="request">The page's address.</param>
-    /// <response code="202">The import, queued. The fetch has not run yet.</response>
-    /// <response code="400">The address is missing, too long, or not an absolute http or https address without a user name or password. Or the request header is missing.</response>
+    /// <param name="request">The page's address, or the recipe's text.</param>
+    /// <response code="202">The import, queued or fetched. The draft has not been read yet.</response>
+    /// <response code="400">The address is missing, too long, or not an absolute http or https address without a user name or password; or the text is blank or over 100,000 characters; or both were given. Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
     [HttpPost(Name = "StartImport")]
@@ -37,7 +37,7 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
     )
     {
         var started = await bus.InvokeAsync<Result<Import>>(
-            new StartImport(HttpContext.Caller(), request.Url),
+            new StartImport(HttpContext.Caller(), request.Url, request.Text),
             cancellationToken
         );
         return started.IsSuccess
@@ -50,7 +50,7 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
     }
 
     /// <summary>Reads an import: its state, why it failed, the facts of the page that was kept, and the draft read from it.</summary>
-    /// <remarks>The draft is present once the state is drafted. The page's bytes and where they are kept are never part of the answer.</remarks>
+    /// <remarks>The draft is present once the state is drafted, and for pasted text so is the text itself. The page's bytes and where they are kept are never part of the answer.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="importId">The import's id.</param>
     /// <response code="200">The import.</response>
@@ -120,6 +120,18 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
                 Problems.ImportUrlInvalid.Status,
                 Problems.ImportUrlInvalid.Refusing(
                     "Give the full address of a web page, starting with http:// or https://, with no user name or password."
+                )
+            ),
+            ImportTextInvalid => StatusCode(
+                Problems.ImportTextInvalid.Status,
+                Problems.ImportTextInvalid.Refusing(
+                    "Paste the recipe's text: it cannot be blank or longer than 100,000 characters."
+                )
+            ),
+            ImportSourceAmbiguous => StatusCode(
+                Problems.ImportSourceAmbiguous.Status,
+                Problems.ImportSourceAmbiguous.Refusing(
+                    "Give a web address or pasted text to import, not both."
                 )
             ),
             NoSuchImport => StatusCode(

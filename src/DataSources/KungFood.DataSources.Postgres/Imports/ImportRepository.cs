@@ -57,7 +57,10 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                         set =>
                             set.SetProperty(i => i.Status, ImportStatus.Fetched)
                                 .SetProperty(i => i.SnapshotBlobId, snapshot.Blob.Value)
-                                .SetProperty(i => i.SnapshotFinalUrl, snapshot.FinalUrl.AbsoluteUri)
+                                .SetProperty(
+                                    i => i.SnapshotFinalUrl,
+                                    snapshot.FinalUrl?.AbsoluteUri
+                                )
                                 .SetProperty(i => i.SnapshotFetchedAt, snapshot.FetchedAt)
                                 .SetProperty(i => i.SnapshotSha256, snapshot.Sha256)
                                 .SetProperty(i => i.SnapshotContentType, snapshot.ContentType)

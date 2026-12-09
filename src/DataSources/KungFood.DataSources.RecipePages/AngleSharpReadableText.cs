@@ -149,15 +149,5 @@ internal sealed class AngleSharpReadableText : IReadableText
         );
     }
 
-    private static string Capped(string text)
-    {
-        if (text.Length <= ReadableText.MaxCharacters)
-            return text;
-
-        var window = text[..ReadableText.MaxCharacters];
-        var cut = window.LastIndexOf('\n');
-        if (cut < ReadableText.MaxCharacters / 2)
-            cut = window.LastIndexOf(' ');
-        return cut > 0 ? window[..cut] : window;
-    }
+    private static string Capped(string text) => ReadableText.Cut(text);
 }

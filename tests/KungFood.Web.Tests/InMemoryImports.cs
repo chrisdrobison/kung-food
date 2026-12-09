@@ -7,6 +7,8 @@ internal sealed class InMemoryImports : IImportRepository
 {
     private readonly Dictionary<(Guid Household, Guid Import), Import> _kept = [];
 
+    public int Count => _kept.Count;
+
     public Task AddAsync(
         Guid householdId,
         Import import,

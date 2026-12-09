@@ -8,6 +8,8 @@ export interface UndoTarget {
   recipeId: string
   /** The saves after the first that the client knows of. */
   edits: number
+  /** True when the import was of pasted text: what is removed is the saved text, not a page. */
+  pasted?: boolean
 }
 
 interface Deps {
@@ -27,10 +29,11 @@ export function useUndoImport(target: UndoTarget, { undo = undoImportOf, forget 
   const edits = ref(target.edits)
 
   const edited = computed(() => edits.value > 0)
+  const saved = target.pasted ? 'the pasted text' : 'the saved copy of the page'
   const warning = computed(() =>
     edited.value
-      ? `This recipe was edited ${times(edits.value)} after it was imported. Undoing the import removes the recipe, those edits and the saved copy of the page.`
-      : 'This removes the recipe and the saved copy of the page.',
+      ? `This recipe was edited ${times(edits.value)} after it was imported. Undoing the import removes the recipe, those edits and ${saved}.`
+      : `This removes the recipe and ${saved}.`,
   )
   const confirmLabel = computed(() =>
     edited.value ? `Remove the recipe and lose ${edits.value === 1 ? 'the edit' : `${edits.value} edits`}` : 'Undo import',

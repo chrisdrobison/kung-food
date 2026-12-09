@@ -1,36 +1,52 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiProblem } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
-import { startImportOf } from './importSource'
+import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
+import AppTextarea from '@/ui/AppTextarea.vue'
+import { startImportOf, startTextImportOf, textMaxLength } from './importSource'
 
 const router = useRouter()
+const route = useRoute()
 const form = ref<HTMLElement | null>(null)
+const source = ref(route.query.source === 'text' ? 'text' : 'url')
 const url = ref('')
+const text = ref('')
 const error = ref<string>()
 const alert = ref<string>()
 const working = ref(false)
 
+const sources = [
+  { label: 'Web address', value: 'url' },
+  { label: 'Pasted text', value: 'text' },
+]
+
+function refusal() {
+  if (source.value === 'url') return url.value.trim() === '' ? 'Paste the address of a recipe page.' : undefined
+  if (text.value.trim() === '') return 'Paste the text of a recipe.'
+  return text.value.length > textMaxLength ? 'This text is longer than 100,000 characters. Paste a shorter one.' : undefined
+}
+
 async function submit() {
   error.value = undefined
   alert.value = undefined
-  if (url.value.trim() === '') {
-    error.value = 'Paste the address of a recipe page.'
-    return focusFirstError(form.value)
-  }
+  error.value = refusal()
+  if (error.value) return focusFirstError(form.value)
 
   working.value = true
   try {
-    const started = await startImportOf(url.value.trim())
+    const started = source.value === 'url' ? await startImportOf(url.value.trim()) : await startTextImportOf(text.value)
     await router.push({ name: 'import', params: { importId: started.id } })
   } catch (failure) {
     if (failure instanceof ApiProblem && failure.type === 'urn:kungfood:problem:import-url-invalid') {
       error.value = failure.detail ?? 'This is not an address that can be imported.'
+    } else if (failure instanceof ApiProblem && failure.type === 'urn:kungfood:problem:import-text-invalid') {
+      error.value = failure.detail ?? 'This is not text that can be imported.'
     } else {
       const reason = failureOf(failure)
       alert.value =
@@ -49,7 +65,9 @@ async function submit() {
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
     <form ref="form" class="space-y-6 sm:max-w-xl" novalidate @submit.prevent="submit">
       <AppAlert v-if="alert" title="The import was not started">{{ alert }}</AppAlert>
+      <AppSegmentedControl v-model="source" label="What to import from" :options="sources" />
       <AppField
+        v-if="source === 'url'"
         v-model="url"
         label="Recipe web address"
         name="url"
@@ -57,6 +75,15 @@ async function submit() {
         hint="Paste the address of a page with a recipe on it. Nothing is saved until you have reviewed it."
         autocomplete="off"
         required
+        :error="error"
+      />
+      <AppTextarea
+        v-else
+        v-model="text"
+        label="Recipe text"
+        name="text"
+        :rows="12"
+        hint="Paste the recipe with its title, an Ingredients heading and a Method heading. Nothing is saved until you have reviewed it."
         :error="error"
       />
       <div class="flex flex-wrap gap-3">

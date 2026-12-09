@@ -45,9 +45,9 @@ internal static class RecipeMapping
             row.CreatedAt,
             row.UpdatedAt,
             row.Version,
-            row.ProvenanceSourceUrl is { } sourceUrl
+            row.ProvenanceImportId is not null
                 ? new Domain.Recipes.RecipeProvenance(
-                    new Uri(sourceUrl),
+                    row.ProvenanceSourceUrl is { } sourceUrl ? new Uri(sourceUrl) : null,
                     row.ProvenanceMethod!.Value,
                     row.ProvenanceImportId!.Value,
                     row.ProvenanceImportedAt!.Value,
@@ -66,7 +66,7 @@ internal static class RecipeMapping
             CreatedAt = recipe.CreatedAt,
             UpdatedAt = recipe.UpdatedAt,
             Version = recipe.Version,
-            ProvenanceSourceUrl = recipe.Provenance?.SourceUrl.AbsoluteUri,
+            ProvenanceSourceUrl = recipe.Provenance?.SourceUrl?.AbsoluteUri,
             ProvenanceMethod = recipe.Provenance?.Method,
             ProvenanceImportId = recipe.Provenance?.ImportId,
             ProvenanceImportedAt = recipe.Provenance?.ImportedAt,

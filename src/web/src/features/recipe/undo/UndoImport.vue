@@ -6,18 +6,19 @@ import AppDialog from '@/ui/AppDialog.vue'
 import { leaveListNotice } from '../listNotice'
 import { useUndoImport } from './useUndoImport'
 
-const props = defineProps<{ importId: string; recipeId: string; title: string; edits: number; offline?: boolean }>()
+const props = defineProps<{ importId: string; recipeId: string; title: string; edits: number; pasted?: boolean; offline?: boolean }>()
 
 const router = useRouter()
 const { open, working, problem, warning, confirmLabel, ask, cancel, confirm } = useUndoImport({
   importId: props.importId,
   recipeId: props.recipeId,
   edits: props.edits,
+  pasted: props.pasted,
 })
 
 async function undo() {
   if (!(await confirm())) return
-  leaveListNotice(`The import was undone. “${props.title}” and the saved copy of the page were removed.`)
+  leaveListNotice(`The import was undone. “${props.title}” and ${props.pasted ? 'the pasted text' : 'the saved copy of the page'} were removed.`)
   await router.replace({ name: 'recipes' })
 }
 </script>
