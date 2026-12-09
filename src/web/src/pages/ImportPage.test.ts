@@ -831,8 +831,11 @@ describe('the photo copied from the page', () => {
   const keptImage = { state: 'Kept', width: 1200, height: 800, version: 'abc123', failureReason: null } as const
   const withImage = (image: ImportDetail['image'], over: Partial<ImportDraftDetail> = {}) =>
     detail({ draft: draft({ imageUrl: 'https://cdn.example/pancakes.jpg', ...over }), image })
-  const openWith = (image: ImportDetail['image'], extra: Answers = {}) =>
-    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(withImage(image)), ...extra })
+  const openWith = async (image: ImportDetail['image'], extra: Answers = {}) => {
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(withImage(image)), ...extra })
+    if (image) await vi.waitFor(() => expect(app.root.querySelector('[data-import-photo]')).not.toBeNull())
+    return app
+  }
   const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
   const saving = (): Answers => ({
     [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
