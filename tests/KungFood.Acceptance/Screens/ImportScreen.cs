@@ -232,6 +232,39 @@ public sealed class ImportScreen(Device device)
         await Expect(link).ToHaveAttributeAsync("href", address.AbsoluteUri);
     }
 
+    public async Task ShouldPrefillTheFactsAsync(
+        string amount,
+        string unit,
+        int prep,
+        int cook,
+        int total
+    )
+    {
+        await Expect(Main.GetByLabel("Amount", new() { Exact = true })).ToHaveValueAsync(amount);
+        await Expect(Main.GetByLabel("What it makes")).ToHaveValueAsync(unit);
+        await Expect(Main.GetByLabel("Prep time (minutes)")).ToHaveValueAsync($"{prep}");
+        await Expect(Main.GetByLabel("Cook time (minutes)")).ToHaveValueAsync($"{cook}");
+        await Expect(Main.GetByLabel("Total time (minutes)")).ToHaveValueAsync($"{total}");
+    }
+
+    public Task ShouldShowTheFactAsync(string fact, string text) =>
+        Expect(Main.Locator($"[data-recipe-facts] [data-fact='{fact}'] dd")).ToHaveTextAsync(text);
+
+    public Task ShouldShowTheAmountOfAsync(string food, string amount) =>
+        Expect(
+                Main.Locator("[data-ingredient]")
+                    .Filter(new() { HasText = food })
+                    .Locator("[data-amount]")
+            )
+            .ToHaveTextAsync(amount);
+
+    public async Task SetTheServingsAsync(int servings)
+    {
+        var field = Main.GetByRole(AriaRole.Spinbutton, new() { Name = "Servings" });
+        await field.FillAsync($"{servings}");
+        await field.PressAsync("Tab");
+    }
+
     public Task LeaveWithoutSavingAsync() => device.Page.GotoAsync("/recipes");
 
     public async Task ShouldSayItDidNotWorkAsync(string reason) =>

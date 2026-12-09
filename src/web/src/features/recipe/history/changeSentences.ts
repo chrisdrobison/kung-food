@@ -1,6 +1,7 @@
-import type { IngredientLineDetail, RecipeChangeDetail } from '@/api'
-import { type Quantity, type UnitSystem, STRICT_TOLERANCE, displayQuantity, exact, findUnit, range, renderDisplayed } from '@/kitchen'
+import type { IngredientLineDetail, RecipeChangeDetail, YieldDetail } from '@/api'
+import { type Quantity, type UnitSystem, STRICT_TOLERANCE, displayQuantity, exact, findUnit, range, ratio, renderDisplayed, scaleYield, yieldText } from '@/kitchen'
 import { formatAmount, fromFraction } from '../editor/quantityText'
+import { formatMinutes } from '../servings'
 
 const quote = (text: string | null) => (text ? `“${text}”` : 'nothing')
 
@@ -40,6 +41,39 @@ const labelOf = (line: IngredientLineDetail) => capitalised(foodOf(line))
 const lineText = (line: IngredientLineDetail, units: UnitSystem) => {
   const amount = amountOf(line, units)
   return amount && line.food ? `${amount} ${line.food}` : line.text
+}
+
+/** A yield in words: "6 servings", "4 to 6 servings", "one 9-inch pie". The exact fractions are shown when the display would round them. */
+function yieldWords(value: YieldDetail, exactly = false) {
+  if (!value.amount) return value.unit ?? ''
+  const lo = fromFraction(value.amount)
+  const hi = value.amountTo ? fromFraction(value.amountTo) : undefined
+  const amount = exactly ? formatAmount({ lo, hi }) : yieldText(scaleYield(lo, hi, ratio(1n)))
+  return value.unit ? `${amount} ${value.unit}` : amount
+}
+
+function yieldChange(change: RecipeChangeDetail) {
+  const before = change.previousYield
+  const after = change.yield
+  if (!before && after) return `Yield added: ${yieldWords(after)}`
+  if (before && !after) return `Yield removed (was ${yieldWords(before)})`
+  let from = yieldWords(before!)
+  let to = yieldWords(after!)
+  if (from === to) {
+    from = yieldWords(before!, true)
+    to = yieldWords(after!, true)
+  }
+  return `Yield changed from ${from} to ${to}`
+}
+
+const timeLabels = { PrepTimeChanged: 'Prep time', CookTimeChanged: 'Cook time', TotalTimeChanged: 'Total time' } as const
+
+function timeChange(change: RecipeChangeDetail, label: string) {
+  const before = change.previousMinutes === null || change.previousMinutes === undefined ? null : Number(change.previousMinutes)
+  const after = change.minutes === null || change.minutes === undefined ? null : Number(change.minutes)
+  if (before === null && after !== null) return `${label} added: ${formatMinutes(after)}`
+  if (before !== null && after === null) return `${label} removed (was ${formatMinutes(before)})`
+  return `${label} changed from ${formatMinutes(before!)} to ${formatMinutes(after!)}`
 }
 
 const within = (preposition: string, name: string | null) => (name ? ` ${preposition} ${name}` : '')
@@ -101,8 +135,22 @@ export function describeChange(change: RecipeChangeDetail, units: UnitSystem = '
       return `Step changed: ${quote(shorten(change.previousStep!.text))} → ${quote(shorten(step!.text))}`
     case 'StepLinksChanged':
       return `Changed the linked ingredients in the step ${quote(shorten(step!.text))}`
+    case 'YieldChanged':
+      return yieldChange(change)
+    case 'PrepTimeChanged':
+    case 'CookTimeChanged':
+    case 'TotalTimeChanged':
+      return timeChange(change, timeLabels[change.kind])
+    case 'NoteAdded':
+      return `Note added: ${quote(shorten(change.note!))}`
+    case 'NoteRemoved':
+      return `Note removed: ${quote(shorten(change.note!))}`
+    case 'NoteChanged':
+      return `Note changed: ${quote(shorten(change.previousNote!))} → ${quote(shorten(change.note!))}`
     case 'PartsReordered':
       switch (change.part) {
+        case 'Notes':
+          return 'Reordered the notes'
         case 'IngredientGroups':
           return 'Reordered the ingredient groups'
         case 'IngredientLines':

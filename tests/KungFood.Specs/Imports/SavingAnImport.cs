@@ -66,6 +66,50 @@ public class SavingAnImport
     }
 
     [Test]
+    public async Task The_yield_times_and_notes_the_member_reviewed_are_saved_onto_the_recipe()
+    {
+        var (system, sam, import) = await DraftedAsync();
+        await using var _ = system;
+
+        var saved = await system.Send<Result<Recipe>>(
+            Reviewed(sam, import.Id) with
+            {
+                Facts = new RecipeFactsDraft(
+                    new YieldDraft(6, 1, null, null, "servings"),
+                    10,
+                    30,
+                    null,
+                    ["Serve warm."]
+                ),
+            }
+        );
+
+        var recipe = (
+            await system.Send<Result<Recipe>>(new GetRecipe(sam.Caller, saved.Value.Id))
+        ).Value;
+        await Assert
+            .That(recipe.Yield)
+            .IsEqualTo(new RecipeYield(new Rational(6), null, "servings"));
+        await Assert.That(recipe.PrepMinutes).IsEqualTo(10);
+        await Assert.That(recipe.CookMinutes).IsEqualTo(30);
+        await Assert.That(recipe.TotalMinutes).IsNull();
+        await Assert.That(recipe.Notes).IsEquivalentTo(["Serve warm."]);
+    }
+
+    [Test]
+    public async Task An_import_saved_without_them_makes_a_recipe_without_them()
+    {
+        var (system, sam, import) = await DraftedAsync();
+        await using var _ = system;
+
+        var saved = await system.Send<Result<Recipe>>(Reviewed(sam, import.Id));
+
+        await Assert.That(saved.Value.Yield).IsNull();
+        await Assert.That(saved.Value.PrepMinutes).IsNull();
+        await Assert.That(saved.Value.Notes).IsEmpty();
+    }
+
+    [Test]
     public async Task The_recipe_carries_provenance_stamped_from_the_import_its_final_address_method_snapshot_time_and_the_parser_version()
     {
         var final = new Uri("https://www.recipes.example/pancakes-final");

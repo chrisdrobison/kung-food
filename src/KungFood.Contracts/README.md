@@ -24,3 +24,5 @@ The photo of a recipe is `Recipes/RecipePhotoDetail.cs` (with `PhotoState` and `
 ```
 dotnet test --project tests/KungFood.Web.Tests
 ```
+
+`Recipes/YieldDetail.cs` is a recipe's yield; `RecipeDetail`, `NewRecipe` and `UpdatedRecipe` carry an optional `yield`, `prepMinutes`, `cookMinutes`, `totalMinutes` and `notes`, and `ImportDraftDetail` a structured `parsedYield` and its times in minutes ([ADR 0035](../../doc/decisions/0035-yield-times-and-notes.md)).

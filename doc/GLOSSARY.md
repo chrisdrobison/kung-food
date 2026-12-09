@@ -31,6 +31,8 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Ingredient link | A span of a step's text that points at one ingredient line of the same recipe: line id, start and length in UTF-16 code units. The text stays plain; deleting the line drops the link and keeps the text. Type: `IngredientLink`. |
 | Recipe history | The versions of one recipe, newest first, each with who saved it and when and the changes since the version before. A member can restore an earlier version; the restore is itself a new version. |
 | Recipe | Title, description, yield, times, photos, source, ingredient groups, step groups, tags and notes, with the original text kept beside the structure. Every save is a version. |
+| Yield | What a recipe makes: an exact amount (optional, with an optional higher end of a range) and unit words such as "servings" or "cookies", at least one of the two. A yield of words only cannot drive servings scaling. Read from a page's words by `YieldReader`, never by a model. Type: `RecipeYield`. |
+| Servings scaling | Choosing how many a recipe should make. The factor is the exact wanted amount over the yield's amount (the low end of a range), found by the Kitchen engine's `ServingsScale`; it scales every ingredient like any other factor and the yield with it. Needs a yield with an amount. |
 | Share link | A public read-only link to a recipe or cookbook, using an unguessable, revocable token that may expire. |
 | Step | Text, its ingredient links, detected timers, and an optional photo. Steps are grouped the way ingredients are. |
 | Step group | A named section of steps ("Mix", "Cook"), like an ingredient group. A recipe with no sections has one unnamed group. Order is preserved. |

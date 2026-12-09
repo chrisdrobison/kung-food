@@ -19,6 +19,7 @@ public sealed class RecipePhotosSteps(AppScreens screens)
     [When("I remove the photo after confirming")]
     public Task WhenIRemoveThePhoto() => screens.Photo.RemoveAfterConfirmingAsync();
 
-    [Then("the recipe has no photo and offers to add one")]
-    public Task ThenTheRecipeHasNoPhoto() => screens.Photo.ShouldHaveNoneAndOfferToAddOneAsync();
+    [Then("the recipe {string} has no photo and no way to add one while reading")]
+    public Task ThenTheRecipeHasNoPhoto(string title) =>
+        screens.Photo.ShouldHaveNoneAndNoWayToAddOneAsync(title);
 }

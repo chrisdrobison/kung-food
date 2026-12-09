@@ -23,6 +23,19 @@ Feature: Importing recipes
     When I save the recipe
     Then I see the ingredient "fennel seed" and the step "Warm the olive oil in a large pot over medium heat."
 
+  Scenario: A member imports a page that says how many it serves, saves it and scales it by servings
+    Given "Casey Cook" has created an account and is signed in
+    And a recipe site publishes the page "lentil-stew"
+    When I choose to import a recipe from a web address
+    And I paste the address of the recipe page
+    Then the draft's yield is "6" "servings" with prep 15, cook 40 and total 55 minutes
+    When I save the recipe
+    Then the recipe shows the yield "6 servings" and the times "15 min", "40 min" and "55 min"
+    And the amount of "brown lentils" is "1½ cups"
+    When I set the servings to 9
+    Then the amount of "brown lentils" is "2¼ cups"
+    And the recipe shows the yield "9 servings"
+
   Scenario: Leaving a draft without saving makes no recipe
     Given "Casey Cook" has created an account and is signed in
     And a recipe site publishes the page "lentil-stew"

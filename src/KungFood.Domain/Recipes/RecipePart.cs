@@ -7,4 +7,5 @@ public enum RecipePart
     IngredientLines,
     StepGroups,
     Steps,
+    Notes,
 }

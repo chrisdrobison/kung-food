@@ -28,12 +28,12 @@ async function remove() {
 }
 
 const sizes = computed(() => (reading.value ? '(min-width: 48rem) 48rem, 100vw' : '16rem'))
-// A ready photo is only looked at while reading; replacing and removing it are for the editor.
-const changing = computed(() => !reading.value || facts.value?.state !== 'ready')
+// Reading shows a photo that exists; adding, replacing and removing are for the editor.
+const shown = computed(() => !reading.value || facts.value?.state === 'ready' || facts.value?.state === 'processing')
 </script>
 
 <template>
-  <section aria-label="Photo" class="mb-4 space-y-3" :class="reading ? 'max-w-3xl' : 'sm:max-w-xl'" data-recipe-photo :data-photo-state="facts?.state ?? 'none'">
+  <section v-if="shown" aria-label="Photo" class="mb-4 space-y-3" :class="reading ? 'max-w-3xl' : 'sm:max-w-xl'" data-recipe-photo :data-photo-state="facts?.state ?? 'none'">
     <AppPhoto
       v-if="facts && facts.state !== 'failed'"
       class="rounded-lg"
@@ -54,8 +54,8 @@ const changing = computed(() => !reading.value || facts.value?.state !== 'ready'
     </AppAlert>
     <AppAlert v-if="problem" data-photo-problem>{{ problem }}</AppAlert>
 
-    <p v-if="offline && changing" class="text-sm text-ink-muted" data-photo-offline>Adding or changing a photo needs a connection.</p>
-    <div v-else-if="changing" class="flex flex-wrap items-end gap-3">
+    <p v-if="offline && !reading" class="text-sm text-ink-muted" data-photo-offline>Adding or changing a photo needs a connection.</p>
+    <div v-else-if="!reading" class="flex flex-wrap items-end gap-3">
       <div class="min-w-0 flex-1 basis-60">
         <AppFileInput
           v-model="chosen"
@@ -65,7 +65,7 @@ const changing = computed(() => !reading.value || facts.value?.state !== 'ready'
           name="photo"
         />
       </div>
-      <AppButton v-if="facts && !reading" variant="quiet" label="Remove photo" :disabled="working" @click="confirming = true" />
+      <AppButton v-if="facts" variant="quiet" label="Remove photo" :disabled="working" @click="confirming = true" />
     </div>
     <p v-if="working" role="status" class="text-sm text-ink-muted">Sending the photo…</p>
 

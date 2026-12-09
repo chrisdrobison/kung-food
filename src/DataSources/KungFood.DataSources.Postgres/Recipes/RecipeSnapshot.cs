@@ -1,8 +1,14 @@
 namespace KungFood.DataSources.Postgres.Recipes;
 
+// The yield, times and notes are absent from versions saved before they existed, and read back as none.
 internal sealed record RecipeSnapshot(
     string Title,
     DateTimeOffset CreatedAt,
     List<IngredientGroupSnapshot> IngredientGroups,
-    List<StepGroupSnapshot> StepGroups
+    List<StepGroupSnapshot> StepGroups,
+    YieldSnapshot? Yield = null,
+    int? PrepMinutes = null,
+    int? CookMinutes = null,
+    int? TotalMinutes = null,
+    List<string>? Notes = null
 );

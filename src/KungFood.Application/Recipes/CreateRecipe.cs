@@ -10,5 +10,6 @@ public sealed record CreateRecipe(
     IReadOnlyList<StepGroupDraft> StepGroups,
     Guid? ImportId = null,
     bool AiReviewed = false,
-    bool KeepPhoto = true
+    bool KeepPhoto = true,
+    RecipeFactsDraft? Facts = null
 ) : IHouseholdScoped;

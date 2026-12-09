@@ -1,5 +1,6 @@
 using KungFood.Contracts;
 using KungFood.Domain.Imports;
+using KungFood.Domain.Recipes;
 using KungFood.Kitchen;
 using ImportSourceKind = KungFood.Contracts.ImportSourceKind;
 
@@ -140,7 +141,11 @@ internal static class ImportMapping
                 draft.AiFilled.Steps
             ),
             draft.HasAiMarks,
-            draft.Unsplit
+            draft.Unsplit,
+            YieldReader.Read(draft.Yield)?.ToDetail(),
+            RecipeRules.MinutesFromSeconds(Seconds(draft.PrepTime)),
+            RecipeRules.MinutesFromSeconds(Seconds(draft.CookTime)),
+            RecipeRules.MinutesFromSeconds(Seconds(draft.TotalTime))
         );
 
     private static ImportDraftLineDetail ToDetail(ImportDraftLine line) =>

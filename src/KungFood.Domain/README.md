@@ -2,6 +2,9 @@
 
 The domain types and the rules that belong to them: `Account`, `ExternalLogin`, `Household`, `Member`, `Eater`, `Invitation`, `Import` with its `PageSnapshot`, `ImportFailure` and the `PageFetchOutcome` a page fetcher returns, `ImportDuplicate` with `DuplicateCheck`, `SourceUrls` and `ContentSimilarity` (the pure check of an import against a household's `RecipeFingerprint`s), `Recipe` with its groups, lines and steps, `RecipeDiff` and the `RecipeChange` types it returns (what changed between two versions of a recipe, in recipe terms), `Blob`, the facts and refusals of an image (`ImageFacts`, `ImageRefusal`, `ImageOutcome<T>`), the model types (`ModelCapability`, `ModelPrice` with its exact cost, `ModelUsage`, `ModelOutcome<T>` a gateway returns, `ModelBudget`, `UsageMonth`, `ModelCall`), and who is asking (`Caller`). Terms follow [the glossary](../../doc/GLOSSARY.md).
 
+
+A recipe's `RecipeYield`, times and notes are validated by `RecipeRules`; `YieldReader` reads a page's yield words (plain code, [ADR 0035](../../doc/decisions/0035-yield-times-and-notes.md)).
+
 ## References
 
 `KungFood.Kitchen` only. It resolves no Wolverine, EF Core, Npgsql, ASP.NET Core or Aspire package (`The_core_resolves_no_messaging_database_or_web_packages` in `DependencyRules`).

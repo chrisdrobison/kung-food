@@ -352,6 +352,19 @@ export type ImportDraftDetail = {
      * True when pasted text could not be split into ingredients and steps. The text after the title line is then the only step, for the member to sort by hand.
      */
     unsplit?: boolean;
+    parsedYield?: null | YieldDetail;
+    /**
+     * The prep time in whole minutes, rounded up from the seconds. Absent when none or more than a week.
+     */
+    prepMinutes?: null | number | string;
+    /**
+     * The cook time in whole minutes, rounded up from the seconds. Absent when none or more than a week.
+     */
+    cookMinutes?: null | number | string;
+    /**
+     * The total time in whole minutes, rounded up from the seconds. Absent when none or more than a week.
+     */
+    totalMinutes?: null | number | string;
 };
 
 export type ImportDraftIngredientGroupDetail = {
@@ -801,6 +814,23 @@ export type NewRecipe = {
      * With an import id: whether to keep the copy of the page's photo the import holds as the recipe's photo. Omitted means true. When false, or when the import holds no copy yet, the recipe is saved without a photo and the import's copy is removed.
      */
     keepPhoto?: null | boolean;
+    yield?: null | YieldDetail;
+    /**
+     * Preparation time, a whole number of minutes from 1 to 10080. Omitted means none.
+     */
+    prepMinutes?: null | number | string;
+    /**
+     * Cooking time, a whole number of minutes from 1 to 10080. Omitted means none.
+     */
+    cookMinutes?: null | number | string;
+    /**
+     * Total time, a whole number of minutes from 1 to 10080. Omitted means none.
+     */
+    totalMinutes?: null | number | string;
+    /**
+     * Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none.
+     */
+    notes?: null | Array<string>;
 };
 
 export type NewStep = {
@@ -890,12 +920,30 @@ export type RecipeChangeDetail = {
     step: null | StepDetail;
     previousStep: null | StepDetail;
     part: null | RecipePartKind;
+    yield?: null | YieldDetail;
+    previousYield?: null | YieldDetail;
+    /**
+     * The time as it is now, for a time change; absent when it was removed.
+     */
+    minutes?: null | number | string;
+    /**
+     * The time before, for a time change; absent when it was added.
+     */
+    previousMinutes?: null | number | string;
+    /**
+     * The note, as it is now (or as it was, for a removed note).
+     */
+    note?: null | string;
+    /**
+     * The note before a text change.
+     */
+    previousNote?: null | string;
 };
 
 /**
  * What a change to a recipe did, in recipe terms. It says which members of the change are set.
  */
-export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'StepLinksChanged' | 'PartsReordered';
+export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'StepLinksChanged' | 'PartsReordered' | 'YieldChanged' | 'PrepTimeChanged' | 'CookTimeChanged' | 'TotalTimeChanged' | 'NoteAdded' | 'NoteRemoved' | 'NoteChanged';
 
 /**
  * A recipe with its groups, lines and steps in the order they were given.
@@ -931,6 +979,23 @@ export type RecipeDetail = {
     stepGroups: Array<StepGroupDetail>;
     provenance?: null | RecipeProvenanceDetail;
     photo?: null | RecipePhotoDetail;
+    yield?: null | YieldDetail;
+    /**
+     * Preparation time in whole minutes. Absent when none.
+     */
+    prepMinutes?: null | number | string;
+    /**
+     * Cooking time in whole minutes. Absent when none.
+     */
+    cookMinutes?: null | number | string;
+    /**
+     * Total time in whole minutes. Absent when none; a view may show prep plus cook instead, but that sum is never stored.
+     */
+    totalMinutes?: null | number | string;
+    /**
+     * Plain-text notes in order. Absent when none.
+     */
+    notes?: null | Array<string>;
 };
 
 /**
@@ -952,7 +1017,7 @@ export type RecipeListItem = {
     photo?: null | RecipePhotoDetail;
 };
 
-export type RecipePartKind = 'IngredientGroups' | 'IngredientLines' | 'StepGroups' | 'Steps';
+export type RecipePartKind = 'IngredientGroups' | 'IngredientLines' | 'StepGroups' | 'Steps' | 'Notes';
 
 /**
  * A recipe's photo. It is kept beside the recipe and is not part of its versions.
@@ -1169,7 +1234,7 @@ export type UpdatedIngredientLine = {
 };
 
 /**
- * What a recipe becomes: its title, groups, lines and steps in full, in the order given. Whatever is left out is removed.
+ * What a recipe becomes: its title, groups, lines and steps in full, in the order given. Whatever is left out is removed, the yield, times and notes included.
  */
 export type UpdatedRecipe = {
     /**
@@ -1188,6 +1253,23 @@ export type UpdatedRecipe = {
      * The step groups in order. Omitted means none.
      */
     stepGroups: null | Array<UpdatedStepGroup>;
+    yield?: null | YieldDetail;
+    /**
+     * Preparation time, a whole number of minutes from 1 to 10080. Omitted means none.
+     */
+    prepMinutes?: null | number | string;
+    /**
+     * Cooking time, a whole number of minutes from 1 to 10080. Omitted means none.
+     */
+    cookMinutes?: null | number | string;
+    /**
+     * Total time, a whole number of minutes from 1 to 10080. Omitted means none.
+     */
+    totalMinutes?: null | number | string;
+    /**
+     * Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none.
+     */
+    notes?: null | Array<string>;
 };
 
 export type UpdatedStep = {
@@ -1218,6 +1300,18 @@ export type UpdatedStepGroup = {
      * The steps in order. Omitted means none.
      */
     steps: null | Array<UpdatedStep>;
+};
+
+/**
+ * What a recipe makes. With no amount it is words only and cannot drive scaling by servings.
+ */
+export type YieldDetail = {
+    amount: null | Fraction;
+    amountTo: null | Fraction;
+    /**
+     * What is counted, in words, up to 60 characters: "servings", "cookies", "9-inch pie". Without an amount it is the whole yield.
+     */
+    unit: null | string;
 };
 
 export type BeginRegistrationData = {

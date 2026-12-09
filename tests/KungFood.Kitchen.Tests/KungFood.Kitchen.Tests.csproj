@@ -16,6 +16,11 @@
       CopyToOutputDirectory="PreserveNewest"
     />
     <None
+      Include="../../src/fixtures/kitchen/servings/*.json"
+      Link="fixtures/servings/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
       Include="../../src/fixtures/kitchen/parse/*.json"
       Link="fixtures/parse/%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"

@@ -60,8 +60,38 @@ internal static class RecipeSnapshots
             snapshot.CreatedAt,
             version.SavedAt,
             version.Version
-        );
+        )
+        {
+            Yield = snapshot.Yield is { } yield ? Yield(yield) : null,
+            PrepMinutes = snapshot.PrepMinutes,
+            CookMinutes = snapshot.CookMinutes,
+            TotalMinutes = snapshot.TotalMinutes,
+            Notes = [.. snapshot.Notes ?? []],
+        };
     }
+
+    private static Domain.Recipes.RecipeYield Yield(YieldSnapshot yield) =>
+        new(
+            Fraction(yield.Numerator, yield.Denominator),
+            Fraction(yield.NumeratorTo, yield.DenominatorTo),
+            yield.Unit
+        );
+
+    private static Rational? Fraction(string? numerator, string? denominator) =>
+        numerator is not null && denominator is not null
+            ? new Rational(BigInteger.Parse(numerator), BigInteger.Parse(denominator))
+            : null;
+
+    private static YieldSnapshot? Snapshot(Domain.Recipes.RecipeYield? yield) =>
+        yield is null
+            ? null
+            : new(
+                yield.Amount?.Numerator.ToString(),
+                yield.Amount?.Denominator.ToString(),
+                yield.AmountTo?.Numerator.ToString(),
+                yield.AmountTo?.Denominator.ToString(),
+                yield.Unit
+            );
 
     private static RecipeSnapshot Snapshot(Domain.Recipes.Recipe recipe) =>
         new(
@@ -92,7 +122,12 @@ internal static class RecipeSnapshots
                         )),
                     ]
                 )),
-            ]
+            ],
+            Snapshot(recipe.Yield),
+            recipe.PrepMinutes,
+            recipe.CookMinutes,
+            recipe.TotalMinutes,
+            [.. recipe.Notes]
         );
 
     private static IngredientLineSnapshot Snapshot(Domain.Recipes.IngredientLine line)

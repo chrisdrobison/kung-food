@@ -11,7 +11,9 @@ import RecipePhotoArea from '../photo/RecipePhotoArea.vue'
 import AiMark from './AiMark.vue'
 import { aiConfirmLabel, aiMarkText, aiNotice } from './aiReview'
 import IngredientGroupEditor from './IngredientGroupEditor.vue'
+import NotesEditor from './NotesEditor.vue'
 import StepGroupEditor from './StepGroupEditor.vue'
+import YieldAndTimesEditor from './YieldAndTimesEditor.vue'
 import { createRecipeEditor, type ImportedDraft } from './recipeEditor'
 import { describePaste, provideEditorMoves } from './useEditorMoves'
 import { focusField, useRecipeSave } from './useRecipeSave'
@@ -93,6 +95,8 @@ function addStepGroup() {
           <AiMark v-if="editor.ai?.title" part="title" :text="aiMarkText(editor.ai, 'title')" />
         </div>
 
+        <YieldAndTimesEditor :editor="editor" :errors="errors" />
+
         <section class="space-y-3" aria-labelledby="editor-ingredients">
           <h2 id="editor-ingredients" class="text-lg font-semibold">Ingredients</h2>
           <AiMark v-if="editor.ai?.ingredients" part="ingredients" :text="aiMarkText(editor.ai, 'ingredients')" />
@@ -130,6 +134,8 @@ function addStepGroup() {
           </AppSortable>
           <AppButton variant="secondary" label="Add a step group" @click="addStepGroup" />
         </section>
+
+        <NotesEditor :editor="editor" :errors="errors" />
 
         <AppCheckbox
           v-if="editor.ai"

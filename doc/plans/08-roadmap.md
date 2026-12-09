@@ -18,6 +18,8 @@ Exit: a signed-in user sees a hard-coded recipe that scales correctly, on phone 
 
 Status of the exit check (issue 68): the sample recipe, scale and units controls, offline use and the screen wake lock are built and checked in desktop Chrome with fixtures and a headless browser. Issue 113 later replaced the sample recipe with recipes read from the API. The owner decided on 2026-12-07 to skip [the iPhone check](phase-0-iphone-check.md), so two things are unverified, not passed: offline use after reopening the installed app on a real iPhone, and the screen staying on. The checklist is kept for whenever it is run.
 
+Issue 172 added a recipe's yield, times and notes (kept from an import, edited by hand, versioned) and scaling by servings ([ADR 0035](../decisions/0035-yield-times-and-notes.md)).
+
 Status of the technical checks (issue 2), recorded 2026-12-07: all three passed and no fallback was adopted. Wolverine ([ADR 0001](../decisions/0001-wolverine-for-messaging.md)), the image library ([ADR 0002](../decisions/0002-managed-image-processing.md)) and Aspire testing with its start-up times ([ADR 0016](../decisions/0016-aspire-testing-starts-the-system.md)). The answers are summarised in [the architecture plan](01-architecture.md#answered-in-phase-0).
 
 Still open at the end of Phase 0, none of them a failed check:

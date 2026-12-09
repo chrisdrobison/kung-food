@@ -65,4 +65,25 @@ public enum RecipeChangeKind
 
     /// <summary>Parts that stayed in the recipe changed their order: <c>part</c>, and for lines and steps the group's <c>groupId</c> and <c>groupName</c>.</summary>
     PartsReordered,
+
+    /// <summary>The yield was added, removed or changed: <c>yield</c> as it is now and <c>previousYield</c>; either may be absent.</summary>
+    YieldChanged,
+
+    /// <summary>The prep time was added, removed or changed: <c>minutes</c> now and <c>previousMinutes</c>; either may be absent.</summary>
+    PrepTimeChanged,
+
+    /// <summary>The cook time was added, removed or changed: <c>minutes</c> now and <c>previousMinutes</c>; either may be absent.</summary>
+    CookTimeChanged,
+
+    /// <summary>The total time was added, removed or changed: <c>minutes</c> now and <c>previousMinutes</c>; either may be absent.</summary>
+    TotalTimeChanged,
+
+    /// <summary>A note was added: <c>note</c>.</summary>
+    NoteAdded,
+
+    /// <summary>A note was removed: <c>note</c>.</summary>
+    NoteRemoved,
+
+    /// <summary>A note's text changed: <c>note</c> as it is now and <c>previousNote</c>.</summary>
+    NoteChanged,
 }

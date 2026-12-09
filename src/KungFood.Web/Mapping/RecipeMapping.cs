@@ -39,7 +39,45 @@ internal static class RecipeMapping
                     provenance.FileName
                 )
                 : null,
-            recipe.Photo?.ToDetail()
+            recipe.Photo?.ToDetail(),
+            recipe.Yield?.ToDetail(),
+            recipe.PrepMinutes,
+            recipe.CookMinutes,
+            recipe.TotalMinutes,
+            recipe.Notes.Count > 0 ? recipe.Notes : null
+        );
+
+    internal static YieldDetail ToDetail(this Domain.Recipes.RecipeYield yield) =>
+        new(
+            yield.Amount is { } amount ? ToFraction(amount) : null,
+            yield.AmountTo is { } amountTo ? ToFraction(amountTo) : null,
+            yield.Unit
+        );
+
+    private static Fraction ToFraction(Rational amount) =>
+        new((long)amount.Numerator, (long)amount.Denominator);
+
+    private static RecipeFactsDraft ToFacts(
+        YieldDetail? yield,
+        int? prepMinutes,
+        int? cookMinutes,
+        int? totalMinutes,
+        IReadOnlyList<string>? notes
+    ) =>
+        new(
+            yield is null
+                ? null
+                : new YieldDraft(
+                    yield.Amount?.Numerator,
+                    yield.Amount?.Denominator,
+                    yield.AmountTo?.Numerator,
+                    yield.AmountTo?.Denominator,
+                    yield.Unit
+                ),
+            prepMinutes,
+            cookMinutes,
+            totalMinutes,
+            notes
         );
 
     internal static StepDetail ToDetail(this Domain.Recipes.Step step) =>
@@ -76,7 +114,14 @@ internal static class RecipeMapping
             ],
             request.ImportId,
             request.AiReviewed is true,
-            request.KeepPhoto is not false
+            request.KeepPhoto is not false,
+            ToFacts(
+                request.Yield,
+                request.PrepMinutes,
+                request.CookMinutes,
+                request.TotalMinutes,
+                request.Notes
+            )
         );
 
     public static UpdateRecipe ToCommand(
@@ -108,7 +153,14 @@ internal static class RecipeMapping
                     ],
                     g.Id
                 )),
-            ]
+            ],
+            ToFacts(
+                request.Yield,
+                request.PrepMinutes,
+                request.CookMinutes,
+                request.TotalMinutes,
+                request.Notes
+            )
         );
 
     internal static IngredientLineDetail ToDetail(this Domain.Recipes.IngredientLine line) =>

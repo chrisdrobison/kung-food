@@ -12,9 +12,42 @@ public static class RecipeDiff
         if (!string.Equals(from.Title, to.Title, StringComparison.Ordinal))
             changes.Add(new TitleChanged(from.Title, to.Title));
 
+        if (from.Yield != to.Yield)
+            changes.Add(new YieldChanged(from.Yield, to.Yield));
+        if (from.PrepMinutes != to.PrepMinutes)
+            changes.Add(new TimeChanged(RecipeTime.Prep, from.PrepMinutes, to.PrepMinutes));
+        if (from.CookMinutes != to.CookMinutes)
+            changes.Add(new TimeChanged(RecipeTime.Cook, from.CookMinutes, to.CookMinutes));
+        if (from.TotalMinutes != to.TotalMinutes)
+            changes.Add(new TimeChanged(RecipeTime.Total, from.TotalMinutes, to.TotalMinutes));
+
         IngredientChanges(from, to, changes);
         StepChanges(from, to, changes);
+        NoteChanges(from.Notes, to.Notes, changes);
         return changes;
+    }
+
+    // Notes have no ids: identical text matches first, then what is left pairs up in order as edits.
+    private static void NoteChanges(
+        IReadOnlyList<string> from,
+        IReadOnlyList<string> to,
+        List<RecipeChange> changes
+    )
+    {
+        var gone = from.ToList();
+        var fresh = new List<string>();
+        foreach (var note in to)
+            if (!gone.Remove(note))
+                fresh.Add(note);
+
+        var edits = Math.Min(gone.Count, fresh.Count);
+        for (var i = 0; i < edits; i++)
+            changes.Add(new NoteChanged(gone[i], fresh[i]));
+        changes.AddRange(fresh.Skip(edits).Select(n => new NoteAdded(n)));
+        changes.AddRange(gone.Skip(edits).Select(n => new NoteRemoved(n)));
+
+        if (gone.Count == 0 && fresh.Count == 0 && !from.SequenceEqual(to))
+            changes.Add(new RecipePartsReordered(RecipePart.Notes, null, null));
     }
 
     private static void IngredientChanges(Recipe from, Recipe to, List<RecipeChange> changes)

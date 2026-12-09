@@ -1,7 +1,7 @@
-import type { Fraction, IngredientLineDetail, RecipeDetail, StepDetail } from '@/api'
+import type { Fraction, IngredientLineDetail, RecipeDetail, StepDetail, YieldDetail } from '@/api'
 import { type Quantity, exact, findUnit, range, ratio } from '@/kitchen'
 import { hostOf, linkable } from '@/features/import/sourceFacts'
-import type { Ingredient, Recipe, RecipeImport, RecipeSource, Step } from './recipeView'
+import type { Ingredient, Recipe, RecipeImport, RecipeSource, RecipeYield, Step } from './recipeView'
 
 const fraction = (value: Fraction) => ratio(BigInt(value.numerator), BigInt(value.denominator))
 
@@ -55,6 +55,33 @@ const importOf = (detail: RecipeDetail): RecipeImport | null =>
       }
     : null
 
+const yieldOf = (detail: YieldDetail | null | undefined): RecipeYield | undefined => {
+  if (!detail) return undefined
+  try {
+    const amount = detail.amount ? fraction(detail.amount) : undefined
+    return {
+      ...(amount ? { amount } : {}),
+      ...(amount && detail.amountTo ? { amountTo: fraction(detail.amountTo) } : {}),
+      ...(detail.unit ? { unit: detail.unit } : {}),
+    }
+  } catch {
+    return detail.unit ? { unit: detail.unit } : undefined
+  }
+}
+
+const minutesOf = (value: number | string | null | undefined) => (value === null || value === undefined ? undefined : Number(value))
+
+// A recipe cached before yield, times and notes existed has none of those members.
+const optionalFacts = (detail: RecipeDetail) => {
+  const recipeYield = yieldOf(detail.yield)
+  return {
+    ...(recipeYield ? { yield: recipeYield } : {}),
+    ...(minutesOf(detail.prepMinutes) !== undefined ? { prepMinutes: minutesOf(detail.prepMinutes) } : {}),
+    ...(minutesOf(detail.cookMinutes) !== undefined ? { cookMinutes: minutesOf(detail.cookMinutes) } : {}),
+    ...(minutesOf(detail.totalMinutes) !== undefined ? { totalMinutes: minutesOf(detail.totalMinutes) } : {}),
+  }
+}
+
 export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   id: detail.id,
   title: detail.title,
@@ -68,4 +95,6 @@ export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   })),
   stepGroups: detail.stepGroups.map((group) => ({ id: group.id, title: group.name, steps: group.steps.map(stepOf) })),
   ...(detail.photo ? { photo: detail.photo } : {}),
+  ...optionalFacts(detail),
+  notes: detail.notes ?? [],
 })

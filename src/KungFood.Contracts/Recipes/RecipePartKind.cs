@@ -17,4 +17,7 @@ public enum RecipePartKind
 
     /// <summary>The steps of one step group.</summary>
     Steps,
+
+    /// <summary>The notes of the recipe.</summary>
+    Notes,
 }

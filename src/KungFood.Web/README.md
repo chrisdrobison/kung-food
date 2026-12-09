@@ -55,3 +55,5 @@ dotnet user-secrets set "Parameters:google-client-secret" "<client secret>" --pr
 dotnet test --project tests/KungFood.Web.Tests
 dotnet test --project tests/KungFood.Architecture.Tests
 ```
+
+`Mapping/RecipeMapping.cs` carries a recipe's yield, times and notes both ways and `Mapping/RecipeHistoryMapping.cs` the history kinds for them; a bad value is a problem naming the field ([ADR 0035](../../doc/decisions/0035-yield-times-and-notes.md)).

@@ -8,6 +8,9 @@ A recipe is structured data. The original text is always kept beside the structu
 
 Built so far: creating, reading and listing a recipe with its groups, lines and steps (issue 111, see Recipes in [01-architecture.md](01-architecture.md)). Invariant 1 and 2 hold there. Invariant 3 holds in the web editor (issue 115), which moves the lines before it saves, and the editor splits a pasted block into lines and groups (issue 116); the server only stores what it is sent. Invariant 4 holds in the domain, the API and the editor (issue 117, [ADR 0019](../decisions/0019-step-ingredient-links.md)). The rest are still plans. A recipe saved from an import also holds its `RecipeProvenance` (issue 134, [ADR 0024](../decisions/0024-saving-an-import-with-provenance.md)): where it came from and how it was read, null for one written by hand, never changed by an edit or a restore and not part of a version snapshot or a diff. A recipe is removed only by undoing the import it came from, with its versions and links (issue 135, [ADR 0026](../decisions/0026-undoing-an-import.md)); there is no general delete yet. Recipe history (issue 118, [ADR 0017](../decisions/0017-recipe-versions-as-snapshots.md)) keeps a snapshot per save and shows a readable diff: see Recipes in [01-architecture.md](01-architecture.md).
 
+
+Yield, times and notes (issue 172, [ADR 0035](../decisions/0035-yield-times-and-notes.md)) are recipe content: a yield (an exact amount, an optional higher end and unit words), prep, cook and total minutes (1 to 10080, a shown total of prep plus cook is never stored) and up to 20 plain-text notes of at most 2000 characters. The aggregate checks them with typed errors; each is in every version, in the readable history and in restore.
+
 ## Aggregates
 
 ```mermaid

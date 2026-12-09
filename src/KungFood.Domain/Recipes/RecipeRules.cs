@@ -1,3 +1,5 @@
+using KungFood.Kitchen;
+
 namespace KungFood.Domain.Recipes;
 
 public static class RecipeRules
@@ -9,8 +11,29 @@ public static class RecipeRules
     public const int NoteMaxLength = 500;
     public const int StepTextMaxLength = 5000;
     public const int LineRefMaxLength = 100;
+    public const int YieldUnitMaxLength = 60;
+    public const int MinutesMax = 10_080;
+    public const int NotesMax = 20;
+    public const int NoteTextMaxLength = 2000;
+
+    public static readonly Rational YieldAmountMax = 100_000;
 
     public static string CleanTitle(string? title) => (title ?? "").Trim();
+
+    /// <summary>
+    /// Whole minutes for a time given in seconds, rounded up. Null when there is no time, or when it is more than a week and so cannot be kept.
+    /// </summary>
+    public static int? MinutesFromSeconds(long? seconds)
+    {
+        if (seconds is not > 0)
+            return null;
+        var minutes = (seconds.Value + 59) / 60;
+        return minutes > MinutesMax ? null : (int)minutes;
+    }
+
+    /// <summary>The notes with their edges trimmed and the empty ones dropped.</summary>
+    public static IReadOnlyList<string> CleanNotes(IEnumerable<string?>? notes) =>
+        [.. (notes ?? []).Select(CleanOptional).OfType<string>()];
 
     /// <summary>A name, food or note with its edges trimmed; null when nothing is left.</summary>
     public static string? CleanOptional(string? text) =>

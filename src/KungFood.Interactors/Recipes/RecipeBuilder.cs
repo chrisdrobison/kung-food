@@ -16,7 +16,8 @@ internal static class RecipeBuilder
         RecipeIdentities identities,
         DateTimeOffset createdAt,
         DateTimeOffset updatedAt,
-        int version
+        int version,
+        RecipeFactsDraft? facts = null
     )
     {
         var cleanTitle = RecipeRules.CleanTitle(title);
@@ -46,8 +47,9 @@ internal static class RecipeBuilder
             stepGroups.Add(built.Value);
         }
 
-        return Result.Ok(
-            new Recipe(id, cleanTitle, ingredientGroups, stepGroups, createdAt, updatedAt, version)
+        return RecipeFactsBuilder.Apply(
+            new Recipe(id, cleanTitle, ingredientGroups, stepGroups, createdAt, updatedAt, version),
+            facts
         );
     }
 

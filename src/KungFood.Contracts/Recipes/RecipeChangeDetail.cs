@@ -15,6 +15,12 @@ namespace KungFood.Contracts;
 /// <param name="Step">The step, as it is now (or as it was, for a removed step).</param>
 /// <param name="PreviousStep">The step before a text change.</param>
 /// <param name="Part">The list that was reordered.</param>
+/// <param name="Yield">The yield as it is now, for a yield change; absent when it was removed.</param>
+/// <param name="PreviousYield">The yield before, for a yield change; absent when it was added.</param>
+/// <param name="Minutes">The time as it is now, for a time change; absent when it was removed.</param>
+/// <param name="PreviousMinutes">The time before, for a time change; absent when it was added.</param>
+/// <param name="Note">The note, as it is now (or as it was, for a removed note).</param>
+/// <param name="PreviousNote">The note before a text change.</param>
 public sealed record RecipeChangeDetail(
     RecipeChangeKind Kind,
     string? Title,
@@ -26,5 +32,11 @@ public sealed record RecipeChangeDetail(
     IngredientLineDetail? PreviousLine,
     StepDetail? Step,
     StepDetail? PreviousStep,
-    RecipePartKind? Part
+    RecipePartKind? Part,
+    YieldDetail? Yield = null,
+    YieldDetail? PreviousYield = null,
+    int? Minutes = null,
+    int? PreviousMinutes = null,
+    string? Note = null,
+    string? PreviousNote = null
 );

@@ -1,4 +1,4 @@
-export { type Ratio, ratio, ratioToString } from './rational'
+export { type Ratio, compare, equals, floor, isInteger, multiply, ratio, ratioToString, sign } from './rational'
 export { type Dimension, type Unit, type UnitSystem, allUnits, findUnit } from './units'
 export * as Units from './units'
 export {
@@ -14,4 +14,5 @@ export {
 export type { CountNames, DisplayAmount, DisplayForm, DisplayTerm, DisplayedQuantity } from './displayTypes'
 export { DEFAULT_TOLERANCE, STRICT_TOLERANCE, displayQuantity } from './quantityDisplay'
 export { renderDisplayed } from './displayText'
+export { type ScaledYield, scaleYield, servingsFactor, yieldText } from './servings'
 export { type ParsedIngredientLine, parseIngredientLine } from './ingredientLine'

@@ -12,6 +12,11 @@ namespace KungFood.Contracts;
 /// <param name="StepGroups">The step groups in order.</param>
 /// <param name="Provenance">Where the recipe came from. Null for a recipe written by hand.</param>
 /// <param name="Photo">The recipe's photo, kept beside the recipe and not part of its versions. Absent when it has none.</param>
+/// <param name="Yield">What the recipe makes. Absent when it has no yield.</param>
+/// <param name="PrepMinutes">Preparation time in whole minutes. Absent when none.</param>
+/// <param name="CookMinutes">Cooking time in whole minutes. Absent when none.</param>
+/// <param name="TotalMinutes">Total time in whole minutes. Absent when none; a view may show prep plus cook instead, but that sum is never stored.</param>
+/// <param name="Notes">Plain-text notes in order. Absent when none.</param>
 public sealed record RecipeDetail(
     Guid Id,
     string Title,
@@ -22,5 +27,13 @@ public sealed record RecipeDetail(
     IReadOnlyList<StepGroupDetail> StepGroups,
     RecipeProvenanceDetail? Provenance = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        RecipePhotoDetail? Photo = null
+        RecipePhotoDetail? Photo = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        YieldDetail? Yield = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PrepMinutes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CookMinutes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        int? TotalMinutes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyList<string>? Notes = null
 );
