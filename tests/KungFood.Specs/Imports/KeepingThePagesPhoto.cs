@@ -376,6 +376,7 @@ public class KeepingThePagesPhoto
         await Assert.That(after.Status).IsEqualTo(ImportStatus.Saved);
         await Assert.That(after.Image).IsNull();
         var blobs = system.Fake<InMemoryBlobStore>();
+        await WaitForAsync(() => blobs.Count == 1 + photo.Blobs.Count);
         await Assert.That(blobs.Count).IsEqualTo(1 + photo.Blobs.Count);
         await Assert
             .That(await blobs.ReadAsync(sam.Caller.HouseholdId, import.Image.Preview!.Value))
