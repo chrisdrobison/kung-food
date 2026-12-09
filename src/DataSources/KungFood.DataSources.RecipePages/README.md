@@ -1,6 +1,6 @@
 # KungFood.DataSources.RecipePages
 
-The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from schema.org JSON-LD first and microdata second, using AngleSharp for the HTML and a hand-written walker over `System.Text.Json` for JSON-LD ([ADR 0021](../../../doc/decisions/0021-recipe-page-reader.md)). `DraftImport` in the `Imports` slice calls it on the decoded snapshot of a fetched page.
+The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from schema.org JSON-LD first and microdata second, then gives its ingredient lines the headings of a WP Recipe Maker or Tasty Recipes card when the card's lines match exactly, using AngleSharp for the HTML and a hand-written walker over `System.Text.Json` for JSON-LD ([ADR 0021](../../../doc/decisions/0021-recipe-page-reader.md)). `DraftImport` in the `Imports` slice calls it on the decoded snapshot of a fetched page.
 
 ## References
 
@@ -12,11 +12,12 @@ The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from s
 2. It does no I/O and never throws: no recipe is `null`, and so is any text it cannot read.
 3. Text is cleaned (entities, tags, whitespace) and never reworded, reordered or merged. A line that is empty after cleaning is dropped.
 4. The first Recipe with a name, an ingredient or a step wins. A block of JSON-LD that does not parse is skipped.
-5. Limits: a page of 16 million characters, a JSON-LD block of 4 million, 64 levels of JSON, and a time limit on every regular expression.
+5. Ingredient groups are all or nothing: the structured lines are the authority and are never changed, dropped or reordered; a card that does not match line for line gives one unnamed group.
+6. Limits: a page of 16 million characters, a JSON-LD block of 4 million, 64 levels of JSON, and a time limit on every regular expression.
 
 ## Where things go
 
-`AngleSharpRecipePageReader.cs` is the adapter. `JsonLdRecipeReader.cs` finds the Recipe node, `JsonLdRecipeMapper.cs` reads its parts and `JsonLdNodes.cs` holds the `@type` and `@id` conventions. `MicrodataRecipeReader.cs` is the microdata walker. `TextCleaner.cs`, `IsoDuration.cs`, `PageUrls.cs` and `StepSectionsBuilder.cs` are the shared helpers. `RecipePagesServices.cs` is the registration.
+`AngleSharpRecipePageReader.cs` is the adapter. `JsonLdRecipeReader.cs` finds the Recipe node, `JsonLdRecipeMapper.cs` reads its parts and `JsonLdNodes.cs` holds the `@type` and `@id` conventions. `MicrodataRecipeReader.cs` is the microdata walker. `IngredientGroupRecovery.cs` matches a plugin card with the structured lines; `WprmIngredientGroups.cs` and `TastyIngredientGroups.cs` read the two plugins' markup into `PageIngredientGroup`s. `TextCleaner.cs`, `IsoDuration.cs`, `PageUrls.cs` and `StepSectionsBuilder.cs` are the shared helpers. `RecipePagesServices.cs` is the registration.
 
 ## Tests
 
