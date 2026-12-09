@@ -6,6 +6,7 @@ using KungFood.Repositories;
 using KungFood.Testing;
 using KungFood.Web.Auth;
 using KungFood.Web.Imports;
+using KungFood.Web.Mapping;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
