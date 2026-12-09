@@ -223,6 +223,19 @@ describe('starting an import of a file', () => {
     expect(app.requests.some((r) => r.method === 'POST')).toBe(false)
   })
 
+  it('drops the refusal once another file is chosen', async () => {
+    const app = await open('/recipes/import?source=file')
+    choose(app, pdf('stew.pdf', 10 * 1024 * 1024 + 1))
+    app.button('Import file').click()
+    await later(app)
+
+    choose(app, pdf())
+    await later(app)
+
+    expect(text(app)).not.toContain('This file is larger than 10 MB.')
+    expect(app.input('Recipe file').getAttribute('aria-invalid')).toBeNull()
+  })
+
   it('shows what the server says about a file it refuses on the field', async () => {
     const app = await open('/recipes/import?source=file', {
       [`POST ${files}`]: () => refusal(413, 'import-file-too-large', 'The file is larger than 10 MB.'),

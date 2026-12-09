@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiProblem } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
@@ -22,6 +22,14 @@ const file = ref<File | null>(null)
 const error = ref<string>()
 const alert = ref<string>()
 const working = ref(false)
+
+watch(
+  [file, source],
+  () => {
+    error.value = undefined
+  },
+  { flush: 'sync' },
+)
 
 const sources = [
   { label: 'Web address', value: 'url' },
