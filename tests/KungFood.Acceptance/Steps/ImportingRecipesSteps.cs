@@ -92,31 +92,33 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     [Then("I am told again that the import did not work")]
     public Task ThenTheImportFailsAgain() => screens.Import.ShouldSayTheImportDidNotWorkAsync();
 
-    [When("I choose to undo the import")]
-    public Task WhenIChooseToUndo() => screens.Import.ChooseUndoAsync();
+    [When("I choose to delete the recipe")]
+    public Task WhenIChooseToDelete() => screens.Import.ChooseDeleteAsync();
 
-    [Then("I am told this removes the recipe and the saved copy of the page")]
-    public Task ThenIAmToldItRemovesTheRecipe() =>
-        screens.Import.ShouldWarnAsync("This removes the recipe and the saved copy of the page.");
+    [Then("I am told this deletes the recipe, its history and the saved copy of the page")]
+    public Task ThenIAmToldWhatIsDeleted() =>
+        screens.Import.ShouldWarnAsync(
+            "This deletes the recipe, its history and the saved copy of the page."
+        );
 
-    [Then("I am told the recipe was edited once and the edit will be lost")]
-    public Task ThenIAmToldTheEditWillBeLost() =>
-        screens.Import.ShouldWarnAsync("edited once after it was imported");
+    [Then("I am told the recipe was edited once")]
+    public Task ThenIAmToldTheRecipeWasEdited() =>
+        screens.Import.ShouldWarnAsync("edited once after it was first saved");
 
-    [When("I confirm removing the recipe")]
-    public Task WhenIConfirmRemoving() => screens.Import.ConfirmRemovingAsync();
+    [When("I confirm deleting the recipe")]
+    public Task WhenIConfirmDeleting() => screens.Import.ConfirmDeletingAsync();
 
-    [When("I cancel undoing the import")]
-    public Task WhenICancelUndoing() => screens.Import.CancelUndoAsync();
+    [When("I cancel deleting the recipe")]
+    public Task WhenICancelDeleting() => screens.Import.CancelDeletingAsync();
 
-    [Then("I am told the import was undone and there are no recipes yet")]
-    public Task ThenTheImportWasUndone() => screens.Import.ShouldShowUndoneNoticeAsync();
+    [Then("I am told the recipe was deleted and there are no recipes yet")]
+    public Task ThenTheRecipeWasDeleted() => screens.Import.ShouldShowDeletedNoticeAsync();
 
     [When("I reopen the import")]
     public Task WhenIReopenTheImport() => screens.Import.ReopenAsync();
 
-    [Then("the import says it was undone and offers to import again")]
-    public Task ThenTheImportSaysUndone() => screens.Import.ShouldSayItWasUndoneAsync();
+    [Then("the import says the recipe was deleted and offers to import again")]
+    public Task ThenTheImportSaysRecipeDeleted() => screens.Import.ShouldSayRecipeDeletedAsync();
 
     [When("I paste the address of the recipe page with a tracking parameter")]
     public Task WhenIPasteTheAddressWithTracking() =>

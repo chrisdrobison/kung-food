@@ -52,7 +52,8 @@ public class ProtectingTheApi
     [Arguments("GET", "versions")]
     [Arguments("GET", "versions/2/changes?since=1")]
     [Arguments("POST", "versions/1/restore")]
-    public async Task The_recipe_history_endpoints_refuse_a_signed_out_request(
+    [Arguments("DELETE", "")]
+    public async Task The_recipe_history_and_delete_endpoints_refuse_a_signed_out_request(
         string method,
         string path
     )

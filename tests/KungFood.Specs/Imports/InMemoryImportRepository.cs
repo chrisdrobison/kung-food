@@ -43,6 +43,25 @@ public sealed class InMemoryImportRepository : IImportRepository
             );
     }
 
+    public Task<Import?> FindByRecipeAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        lock (_gate)
+            return Task.FromResult(
+                _kept
+                    .Where(k =>
+                        k.HouseholdId == householdId
+                        && k.Import is { Status: ImportStatus.Saved } saved
+                        && saved.RecipeId == recipeId
+                    )
+                    .Select(k => k.Import)
+                    .FirstOrDefault()
+            );
+    }
+
     public Task<bool> MarkFetchedAsync(
         Guid householdId,
         Guid importId,
@@ -98,11 +117,11 @@ public sealed class InMemoryImportRepository : IImportRepository
             ImportStatus.Drafted
         );
 
-    public Task<bool> MarkUndoneAsync(
+    public Task<bool> MarkRecipeDeletedAsync(
         Guid householdId,
         Guid importId,
-        Guid undoneBy,
-        DateTimeOffset undoneAt,
+        Guid recipeDeletedBy,
+        DateTimeOffset recipeDeletedAt,
         CancellationToken cancellationToken = default
     ) =>
         Close(
@@ -111,12 +130,12 @@ public sealed class InMemoryImportRepository : IImportRepository
             import =>
                 import with
                 {
-                    Status = ImportStatus.Undone,
+                    Status = ImportStatus.RecipeDeleted,
                     Snapshot = null,
                     Draft = null,
                     RecipeId = null,
-                    UndoneAt = undoneAt,
-                    UndoneBy = undoneBy,
+                    RecipeDeletedAt = recipeDeletedAt,
+                    RecipeDeletedBy = recipeDeletedBy,
                 },
             ImportStatus.Saved
         );

@@ -52,7 +52,7 @@ public interface IRecipeRepository
 
     /// <summary>
     /// Removes the recipe with its groups, lines, steps, links and saved versions in one transaction. False, with nothing changed,
-    /// when the household has no such recipe. Only an undone import removes a recipe.
+    /// when the household has no such recipe. Deleting a recipe removes it.
     /// </summary>
     Task<bool> RemoveAsync(
         Guid householdId,

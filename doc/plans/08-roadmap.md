@@ -32,7 +32,7 @@ Still open at the end of Phase 0, none of them a failed check:
 Answers frustrations 1, 6, 9, 10, 11.
 
 1. Recipe model, structured editor with groups, versions.
-2. Import: URL, pasted text, photo, PDF, Word, Google Drive, Paprika. Review screen, undo, batch queue.
+2. Import: URL, pasted text, photo, PDF, Word, Google Drive, Paprika. Review screen, delete a recipe (an imported one too), batch queue.
 3. Image pipeline and phone capture.
 4. Scaling by servings and factor, US and metric display.
 5. Food master seeded from USDA data.

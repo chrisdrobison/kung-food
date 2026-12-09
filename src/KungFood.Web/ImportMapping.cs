@@ -41,7 +41,7 @@ internal static class ImportMapping
                 ]
                 : [],
             import.Status == ImportStatus.Saved ? import.RecipeId : null,
-            import.Status == ImportStatus.Undone ? import.UndoneAt : null,
+            import.Status == ImportStatus.RecipeDeleted ? import.RecipeDeletedAt : null,
             Enum.Parse<ImportSourceKind>(import.Kind.ToString()),
             import.Status == ImportStatus.Drafted ? import.Text : null
         );

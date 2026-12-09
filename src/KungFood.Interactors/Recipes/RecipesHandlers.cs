@@ -1,10 +1,12 @@
 using FluentResults;
 using KungFood.Application.Imports;
 using KungFood.Application.Recipes;
+using KungFood.Domain.Blobs;
 using KungFood.Domain.Imports;
 using KungFood.Domain.Recipes;
 using KungFood.Kitchen;
 using KungFood.Repositories;
+using Microsoft.Extensions.Logging;
 using Wolverine.Attributes;
 
 namespace KungFood.Interactors.Recipes;
@@ -130,6 +132,56 @@ public static class RecipesHandlers
         )
             ? Result.Ok(updated)
             : Result.Fail<Recipe>(new RecipeChanged());
+    }
+
+    public static async Task<Result> Handle(
+        DeleteRecipe command,
+        IRecipeRepository recipes,
+        IImportRepository imports,
+        IBlobStore blobs,
+        TimeProvider clock,
+        ILoggerFactory logs,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        var import = await imports.FindByRecipeAsync(
+            householdId,
+            command.RecipeId,
+            cancellationToken
+        );
+        var removed = await recipes.RemoveAsync(householdId, command.RecipeId, cancellationToken);
+        var marked =
+            import is not null
+            && await imports.MarkRecipeDeletedAsync(
+                householdId,
+                import.Id,
+                command.Caller.AccountId,
+                clock.GetUtcNow(),
+                cancellationToken
+            );
+        if (!removed && !marked)
+            return Result.Fail(new NoSuchRecipe());
+
+        if (marked && import!.Snapshot is { } snapshot)
+        {
+            try
+            {
+                await blobs.RemoveAsync(householdId, snapshot.Blob, cancellationToken);
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                logs.CreateLogger("KungFood.Recipes")
+                    .LogError(
+                        failure,
+                        "The snapshot {Blob} of import {ImportId} was not removed after its recipe was deleted.",
+                        snapshot.Blob.Value,
+                        import.Id
+                    );
+            }
+        }
+
+        return Result.Ok();
     }
 
     public static async Task<Result<IReadOnlyList<RecipeVersionListing>>> Handle(
