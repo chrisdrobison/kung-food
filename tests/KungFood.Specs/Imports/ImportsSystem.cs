@@ -17,7 +17,10 @@ internal static class ImportsSystem
 {
     public static readonly Uri Page = new("https://recipes.example/pancakes");
 
-    public static Task<SpecSystem> StartAsync(decimal? monthlyCapUsd = null) =>
+    public static Task<SpecSystem> StartAsync(
+        decimal? monthlyCapUsd = null,
+        Action<IServiceCollection>? replace = null
+    ) =>
         SpecSystem.StartAsync(
             services =>
             {
@@ -50,6 +53,7 @@ internal static class ImportsSystem
                 );
                 services.AddSingleton<InMemoryBlobStore>();
                 services.AddSingleton<IBlobStore>(sp => sp.GetRequiredService<InMemoryBlobStore>());
+                replace?.Invoke(services);
             },
             DurabilityMode.Solo
         );

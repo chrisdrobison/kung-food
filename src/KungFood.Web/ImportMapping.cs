@@ -29,7 +29,8 @@ internal static class ImportMapping
                 )
                 : null,
             import.Status == ImportStatus.Drafted ? import.Draft?.ToDetail() : null,
-            import.Status == ImportStatus.Saved ? import.RecipeId : null
+            import.Status == ImportStatus.Saved ? import.RecipeId : null,
+            import.Status == ImportStatus.Undone ? import.UndoneAt : null
         );
 
     internal static ImportDraftDetail ToDetail(this ImportDraft draft) =>

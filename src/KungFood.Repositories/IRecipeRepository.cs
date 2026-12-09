@@ -43,6 +43,16 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>
+    /// Removes the recipe with its groups, lines, steps, links and saved versions in one transaction. False, with nothing changed,
+    /// when the household has no such recipe. Only an undone import removes a recipe.
+    /// </summary>
+    Task<bool> RemoveAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>The recipe's stored saves, newest first. Empty when it has none, including when the household has no such recipe.</summary>
     Task<IReadOnlyList<RecipeSave>> ListVersionsAsync(
         Guid householdId,

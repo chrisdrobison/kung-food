@@ -53,4 +53,30 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
 
     [Then("I am told again that the import did not work")]
     public Task ThenTheImportFailsAgain() => screens.Import.ShouldSayTheImportDidNotWorkAsync();
+
+    [When("I choose to undo the import")]
+    public Task WhenIChooseToUndo() => screens.Import.ChooseUndoAsync();
+
+    [Then("I am told this removes the recipe and the saved copy of the page")]
+    public Task ThenIAmToldItRemovesTheRecipe() =>
+        screens.Import.ShouldWarnAsync("This removes the recipe and the saved copy of the page.");
+
+    [Then("I am told the recipe was edited once and the edit will be lost")]
+    public Task ThenIAmToldTheEditWillBeLost() =>
+        screens.Import.ShouldWarnAsync("edited once after it was imported");
+
+    [When("I confirm removing the recipe")]
+    public Task WhenIConfirmRemoving() => screens.Import.ConfirmRemovingAsync();
+
+    [When("I cancel undoing the import")]
+    public Task WhenICancelUndoing() => screens.Import.CancelUndoAsync();
+
+    [Then("I am told the import was undone and there are no recipes yet")]
+    public Task ThenTheImportWasUndone() => screens.Import.ShouldShowUndoneNoticeAsync();
+
+    [When("I reopen the import")]
+    public Task WhenIReopenTheImport() => screens.Import.ReopenAsync();
+
+    [Then("the import says it was undone and offers to import again")]
+    public Task ThenTheImportSaysUndone() => screens.Import.ShouldSayItWasUndoneAsync();
 }

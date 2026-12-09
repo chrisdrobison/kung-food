@@ -253,6 +253,12 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
 
+                b.Property<DateTimeOffset?>("UndoneAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("UndoneBy")
+                    .HasColumnType("uuid");
+
                 b.HasKey("HouseholdId", "Id");
 
                 b.ToTable("Imports");

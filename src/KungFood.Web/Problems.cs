@@ -119,6 +119,18 @@ internal static class Problems
         StatusCodes.Status409Conflict
     );
 
+    internal static readonly Problem ImportNotSaved = new(
+        "urn:kungfood:problem:import-not-saved",
+        "The import has no saved recipe to undo",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem ImportHasEdits = new(
+        "urn:kungfood:problem:import-has-edits",
+        "The recipe was edited after the import",
+        StatusCodes.Status409Conflict
+    );
+
     internal static readonly Problem OwnerOnly = new(
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",

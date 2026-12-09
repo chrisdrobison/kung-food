@@ -3,11 +3,12 @@ import { computed } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
+import UndoImport from './undo/UndoImport.vue'
 import { ingredientAmount, ingredientLabel, parseScale, scaleOptions, stepPieces, unitOptions, type Ingredient, type Recipe } from './recipeView'
 import { useRecipeView } from './useRecipeView'
 import { useWakeLock } from './useWakeLock'
 
-const props = defineProps<{ recipe: Recipe }>()
+const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
 
 const { scale, units } = useRecipeView(props.recipe.id)
 useWakeLock()
@@ -45,6 +46,14 @@ const panels = [
             >{{ recipe.source.host }}<span class="sr-only"> (opens in a new tab)</span></a
           >
         </p>
+        <UndoImport
+          v-if="recipe.imported"
+          :import-id="recipe.imported.importId"
+          :recipe-id="recipe.id"
+          :title="recipe.title"
+          :edits="recipe.imported.edits"
+          :offline="offline"
+        />
       </div>
       <div class="flex gap-2">
         <AppButton variant="quiet" label="History" :to="`/recipes/${recipe.id}/history`" />

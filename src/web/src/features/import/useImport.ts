@@ -13,6 +13,7 @@ export type ImportPhase =
   | 'drafted'
   | 'failed'
   | 'saved'
+  | 'undone'
   | 'notFound'
   | 'unreachable'
   | 'error'
@@ -71,7 +72,7 @@ export function useImport(importId: string, options: Options = {}) {
     const current = detail.value
     if (!current) return 'loading'
     if (running(current)) return gaveUp.value ? 'timedOut' : 'progress'
-    return current.state.toLowerCase() as 'drafted' | 'failed' | 'saved'
+    return current.state.toLowerCase() as 'drafted' | 'failed' | 'saved' | 'undone'
   })
 
   onScopeDispose(stop)

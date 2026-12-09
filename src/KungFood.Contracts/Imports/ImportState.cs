@@ -20,4 +20,7 @@ public enum ImportState
 
     /// <summary>A recipe was saved from the draft; the import's recipe id says which.</summary>
     Saved,
+
+    /// <summary>The import was undone: the recipe and the saved page were removed, and the import's undone time says when.</summary>
+    Undone,
 }

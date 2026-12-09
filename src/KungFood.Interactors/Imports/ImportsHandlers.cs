@@ -5,6 +5,7 @@ using KungFood.Domain.Blobs;
 using KungFood.Domain.Imports;
 using KungFood.Interactors.Models;
 using KungFood.Repositories;
+using Microsoft.Extensions.Logging;
 using Wolverine;
 using Wolverine.Attributes;
 
@@ -130,6 +131,76 @@ public static class ImportsHandlers
                 ImportFailure.NothingReadable,
                 cancellationToken
             );
+    }
+
+    public static async Task<Result<Import>> Handle(
+        UndoImport command,
+        IImportRepository imports,
+        IRecipeRepository recipes,
+        IBlobStore blobs,
+        TimeProvider clock,
+        ILoggerFactory logs,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await imports.FindAsync(householdId, command.ImportId, cancellationToken)
+            is not { } import
+        )
+            return Result.Fail<Import>(new NoSuchImport());
+        if (import is not { Status: ImportStatus.Saved })
+            return Result.Fail<Import>(new ImportNotSaved());
+
+        var recipe = import.RecipeId is { } recipeId
+            ? await recipes.FindAsync(householdId, recipeId, cancellationToken)
+            : null;
+        if (recipe is { Version: > 1 } && !command.ConfirmLosingEdits)
+            return Result.Fail<Import>(new ImportHasEdits(recipe.Version - 1));
+
+        if (recipe is not null)
+            await recipes.RemoveAsync(householdId, recipe.Id, cancellationToken);
+        var undoneAt = clock.GetUtcNow();
+        if (
+            !await imports.MarkUndoneAsync(
+                householdId,
+                import.Id,
+                command.Caller.AccountId,
+                undoneAt,
+                cancellationToken
+            )
+        )
+            return Result.Fail<Import>(new ImportNotSaved());
+
+        if (import.Snapshot is { } snapshot)
+        {
+            try
+            {
+                await blobs.RemoveAsync(householdId, snapshot.Blob, cancellationToken);
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                logs.CreateLogger("KungFood.Imports")
+                    .LogError(
+                        failure,
+                        "The snapshot {Blob} of undone import {ImportId} was not removed.",
+                        snapshot.Blob.Value,
+                        import.Id
+                    );
+            }
+        }
+
+        return Result.Ok(
+            import with
+            {
+                Status = ImportStatus.Undone,
+                Snapshot = null,
+                Draft = null,
+                RecipeId = null,
+                UndoneAt = undoneAt,
+                UndoneBy = command.Caller.AccountId,
+            }
+        );
     }
 
     public static async Task<Result<Import>> Handle(

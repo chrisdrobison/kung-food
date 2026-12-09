@@ -177,6 +177,10 @@ export type ImportDetail = {
      * The recipe saved from the draft. Present only when the state is saved.
      */
     recipeId?: null | string;
+    /**
+     * When the import was undone. Present only when the state is undone.
+     */
+    undoneAt?: null | string;
 };
 
 /**
@@ -392,7 +396,17 @@ export type ImportSnapshotDetail = {
 /**
  * Where an import stands.
  */
-export type ImportState = 'Queued' | 'Fetched' | 'Drafted' | 'Failed' | 'Saved';
+export type ImportState = 'Queued' | 'Fetched' | 'Drafted' | 'Failed' | 'Saved' | 'Undone';
+
+/**
+ * What a member asks when undoing an import.
+ */
+export type ImportUndo = {
+    /**
+     * True when the member has been told that edits made to the recipe since the import will be lost. A recipe edited since the import is not removed without it.
+     */
+    confirmLosingEdits: boolean;
+};
 
 export type IngredientGroupDetail = {
     /**
@@ -1754,6 +1768,51 @@ export type GetImportResponses = {
 };
 
 export type GetImportResponse = GetImportResponses[keyof GetImportResponses];
+
+export type UndoImportData = {
+    /**
+     * Whether the member confirmed losing edits made since the import.
+     */
+    body: ImportUndo;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The import's id.
+         */
+        importId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/imports/{importId}/undo';
+};
+
+export type UndoImportErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such import in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The import is not saved (it is not finished, failed, or was already undone), or the recipe was edited after the import and the undo was not confirmed. The problem's `edits` member counts the edits in the second case.
+     */
+    409: ProblemDetails;
+};
+
+export type UndoImportError = UndoImportErrors[keyof UndoImportErrors];
+
+export type UndoImportResponses = {
+    /**
+     * The import, now undone.
+     */
+    200: ImportDetail;
+};
+
+export type UndoImportResponse = UndoImportResponses[keyof UndoImportResponses];
 
 export type AcceptInvitationData = {
     /**
