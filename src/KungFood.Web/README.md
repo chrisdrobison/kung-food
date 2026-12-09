@@ -15,10 +15,13 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
    The Google routes are GET navigations, so the `X-KF-Request` rule never applies to them; the handler's state and correlation cookie are their forgery defence. Any other write route needs the header.
 5. Each refusal from `KungFood.Application` becomes a problem listed in [doc/problems.md](../../doc/problems.md) (`ProblemRules`).
 6. The committed OpenAPI document `src/web/openapi.json` matches what this project serves (`OpenApiContract`).
+7. The root holds `Program.cs` and `AssemblyInfo.cs` only. Every other file goes in a folder named for what it holds (`WebLayoutRules`, hard rule 17).
 
 ## Where things go
 
-`Controllers/EatersController.cs`, `Controllers/RecipesController.cs`, `Controllers/ImportsController.cs`, `Controllers/GoogleController.cs` and `Controllers/InvitationsController.cs` for endpoints, `Auth/` for sign-in and policies (`GoogleHosting.cs` configures the Google handler), `EaterMapping.cs`, `RecipeMapping.cs` and `RecipeHistoryMapping.cs` and `ImportMapping.cs` (which also writes the sentence for each import failure) for Domain to Contracts mapping. `RecipesController` also serves a recipe's history: its versions, the changes between two of them and a restore. `Program.cs` wires everything.
+`Controllers/` for endpoints (`EatersController.cs`, `RecipesController.cs`, `ImportsController.cs`, `GoogleController.cs`, `InvitationsController.cs`), `Auth/` for sign-in and policies (`GoogleHosting.cs` configures the Google handler), `Mapping/` for Domain to Contracts mapping (`EaterMapping.cs`, `RecipeMapping.cs`, `RecipeHistoryMapping.cs` and `ImportMapping.cs`, which also writes the sentence for each import failure), `Problems/` for the problem types and the refusals that become them, and `Hosting/` for the API and web app wiring that `Program.cs` calls. `RecipesController` also serves a recipe's history: its versions, the changes between two of them and a restore. `Program.cs` wires everything.
+
+A folder's namespace follows its name (`KungFood.Web.Auth`, `.Controllers`, `.Mapping`, `.Hosting`); `Problems/` stays in `KungFood.Web`, because a namespace `KungFood.Web.Problems` would hide the static class `Problems`.
 
 A refusal on the Google routes is a problem to a script and a redirect to `/sign-in?problem=<slug>` (`/account?problem=<slug>` when linking) to a browser navigation, which sends `Accept: text/html` ([ADR 0015](../../doc/decisions/0015-google-sign-in.md), decision 13).
 

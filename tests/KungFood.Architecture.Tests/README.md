@@ -15,6 +15,7 @@ The rules of the layout, as tests. They read the `.csproj` files, the restored p
 | `HandlerRules` | One `[WolverineHandler]` class per slice, named `<Slice>Handlers`, only in Interactors |
 | `RepositoryRules` | Repositories declares only interfaces, Application none |
 | `TransportRules` | Controllers only, declared responses, a policy on every action |
+| `WebLayoutRules` | The root of `src/KungFood.Web` holds `Program.cs` and `AssemblyInfo.cs` only |
 | `IdentityBoundaryRules` | Identity stays in `KungFood.Web/Auth`, and only `Program.cs` names a data source |
 | `HouseholdScopeRules` | Every message and port method is household-scoped or listed in `HouseholdScopeAllowList.cs` |
 | `ProblemRules` | Every problem type and refusal is listed and mapped |

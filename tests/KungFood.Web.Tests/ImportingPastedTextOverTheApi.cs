@@ -4,6 +4,7 @@ using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
 using KungFood.Repositories;
 using KungFood.Web.Auth;
+using KungFood.Web.Mapping;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;

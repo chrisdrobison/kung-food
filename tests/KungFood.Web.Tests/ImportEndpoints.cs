@@ -2,6 +2,7 @@ using System.Net;
 using KungFood.Contracts;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Imports;
+using KungFood.Web.Mapping;
 
 namespace KungFood.Web.Tests;
 

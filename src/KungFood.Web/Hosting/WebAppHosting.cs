@@ -1,4 +1,4 @@
-namespace KungFood.Web;
+namespace KungFood.Web.Hosting;
 
 internal static class WebAppHosting
 {

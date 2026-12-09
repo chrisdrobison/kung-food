@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
-namespace KungFood.Web;
+namespace KungFood.Web.Hosting;
 
 internal static class ApiHosting
 {

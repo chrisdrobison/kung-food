@@ -1,6 +1,6 @@
 using KungFood.Contracts;
 
-namespace KungFood.Web;
+namespace KungFood.Web.Mapping;
 
 internal static class EaterMapping
 {

@@ -3,7 +3,7 @@ using KungFood.Domain.Imports;
 using KungFood.Kitchen;
 using ImportSourceKind = KungFood.Contracts.ImportSourceKind;
 
-namespace KungFood.Web;
+namespace KungFood.Web.Mapping;
 
 internal static class ImportMapping
 {
