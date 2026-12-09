@@ -4,6 +4,7 @@ using KungFood.Application.Recipes;
 using KungFood.Contracts;
 using KungFood.Domain.Recipes;
 using KungFood.Web.Auth;
+using KungFood.Web.Mapping;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;

@@ -1,7 +1,7 @@
 using KungFood.Contracts;
 using KungFood.Domain.Recipes;
 
-namespace KungFood.Web;
+namespace KungFood.Web.Mapping;
 
 internal static class RecipeHistoryMapping
 {

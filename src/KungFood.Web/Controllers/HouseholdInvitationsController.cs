@@ -4,6 +4,7 @@ using KungFood.Application.Invitations;
 using KungFood.Contracts;
 using KungFood.Domain.Invitations;
 using KungFood.Web.Auth;
+using KungFood.Web.Mapping;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;

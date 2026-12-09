@@ -11,6 +11,7 @@ using KungFood.Interactors;
 using KungFood.ServiceDefaults;
 using KungFood.Web;
 using KungFood.Web.Auth;
+using KungFood.Web.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
 

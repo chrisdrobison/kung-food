@@ -2,7 +2,7 @@ using KungFood.Application.Recipes;
 using KungFood.Contracts;
 using KungFood.Kitchen;
 
-namespace KungFood.Web;
+namespace KungFood.Web.Mapping;
 
 internal static class RecipeMapping
 {
