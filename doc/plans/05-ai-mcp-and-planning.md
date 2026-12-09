@@ -24,7 +24,11 @@ One useful consequence of the MCP design: write tools accept structured JSON. Wh
 3. Every job uses structured output with a schema, and its result becomes a proposal.
 4. Cost is small: about $0.0005 to $0.003 per import or photo on small models, and roughly $0.05 a month for a heavy household. Model choice is therefore made on reliability, measured by the evaluation set described in [01](01-architecture.md).
 5. Per-household budget cap, usage visible in settings, graceful behaviour with no key: deterministic import still works, AI buttons explain what is missing.
-6. Providers: Anthropic by default, OpenAI and any OpenAI-compatible endpoint (Ollama, OpenRouter) as alternatives.
+6. Providers: Amazon Bedrock, Anthropic, OpenAI and any OpenAI-compatible endpoint (OpenRouter, Ollama), chosen by configuration. Bedrock is the development default because the owner has AWS access and no Anthropic key.
+
+### Built so far
+
+Issue 138, [ADR 0023](../decisions/0023-model-gateway.md): `IModelGateway` over `Microsoft.Extensions.AI` with all four providers, the capability routing table with prices, the monthly cap per household (dollars, calendar month in UTC, default $1.00), usage recorded per call in `ModelCalls`, and `ModelCaller`, which a handler takes to ask a model on a household's behalf. A household's own key, a usage screen and any feature that calls the model are still to come; nothing is saved from a model answer yet.
 
 ## MCP server
 

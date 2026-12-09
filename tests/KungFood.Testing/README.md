@@ -9,7 +9,7 @@ A library of in-memory fakes and port contracts, shared by Specs, Imaging and In
 ## Rules
 
 1. A contract is an abstract class holding the tests every implementation of a port must pass (`BlobStoreContract`). The fake passes it in Specs and the real adapter passes it in Integration. `ImageProcessorContract` has no fake: its adapter needs no infrastructure, so it runs in `KungFood.Imaging.Tests`. It cannot name a decoder, so the subclass supplies one (`Decode`) and the contract compares pictures through `Raster`.
-2. A fake is a small working implementation of one port, in memory (`InMemoryBlobStore`). Do not assert how it was called.
+2. A fake is a small working implementation of one port, in memory (`InMemoryBlobStore`, `InMemoryModelUsageRepository`, whose contract `ModelUsageRepositoryContract` the Postgres adapter also passes in Integration). Do not assert how it was called.
 
 ## Where things go
 

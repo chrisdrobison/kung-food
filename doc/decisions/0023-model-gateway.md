@@ -1,0 +1,40 @@
+# 0023: One model gateway, many providers by configuration, a monthly cap per household
+
+Date: 2026-12-09. Status: accepted.
+
+## Context
+
+Server-side AI jobs (import extraction first, photos and plan explanations later) need a port that gives back a typed answer, costs a known amount, and degrades to "no model" without breaking the feature that asked. The plan left open which provider and model, and whose key pays ([plan 05](../plans/05-ai-mcp-and-planning.md), [plan 00](../plans/00-vision-and-scope.md)). The owner has AWS access and no Anthropic API key, so the development system must be able to use Bedrock, while the hosted product will use an operator key and others will want OpenAI, OpenRouter or a local Ollama.
+
+## Decision
+
+1. **One port, `IModelGateway`** (`KungFood.Repositories`): a capability, instructions and input text in, a typed `ModelOutcome<T>` out. The outcome is an answer with its usage, "unavailable" (nothing was used), or "non-conforming" (the model answered, in the wrong shape; tokens were used). The gateway knows no household and no budget, so it is exempt from the household rule. A caller names a capability (`ExtractRecipe` for now), never a model.
+2. **Every provider is built now and chosen by configuration** (`Models:Provider`): `Bedrock` (the development default), `Anthropic`, `OpenAI` and `OpenAICompatible` with a base address, which covers OpenRouter (`https://openrouter.ai/api/v1`) and Ollama (`http://localhost:11434/v1`). `None`, or no setting, means no model.
+3. **One implementation, thin provider libraries.** `KungFood.DataSources.Models` holds the only `IModelGateway`: routing, the schema, strict checking of the answer, usage and the "unavailable" mapping, over Microsoft.Extensions.AI's `IChatClient`. It holds no vendor SDK. One library per SDK family builds an `IChatClient` and nothing else: `...Models.Bedrock`, `...Models.Anthropic`, `...Models.OpenAI` (OpenAI and OpenAI-compatible). They cannot reference the gateway library (a data source references only `Domain`, `Kitchen` and `Repositories`), so they register the `IChatClient` in the container and the gateway picks it up; the web host calls the one the configuration names. Architecture tests keep every model SDK out of the core and each vendor out of the other libraries.
+4. **Routing is a configuration table**: `Models:Routing:<Capability>:<Provider>` gives the model id and the price in US dollars per million input and output tokens. Bedrock and Anthropic have built-in routes for `ExtractRecipe` (Claude Haiku 5.5, $0.10 and $0.50); the others have none until configured, and a capability with no route, or a route with no price, is "unavailable" rather than free.
+5. **The cap is dollars per household per calendar month (UTC)**, `Models:MonthlyCapUsd`, default $1.00. `ModelBudget` is pure domain code: at or over the cap, a call is refused before anything is sent, nothing is queued, and a cap of zero refuses everything. Spending is read from what was recorded; two calls racing at the edge can overshoot by one call, which is accepted for a cap this size.
+6. **Each call that used tokens is recorded** in the household's `ModelCalls` table (row-level security, [ADR 0013](0013-row-level-security.md)): capability, model, tokens in and out, cost and time. Cost is `decimal`, computed from the configured prices (`ModelPrice.CostOf`), stored as `numeric`, never rounded. An unavailable model and a refused call record nothing. A non-conforming answer is recorded, because the tokens were spent. Cache-read and cache-write token discounts are not modelled: the call is priced on input and output tokens only, so the figure can run slightly high.
+7. **The orchestration is `ModelCaller`** (`KungFood.Interactors/Models`), a service a later slice's handler takes as a parameter: check the cap, ask the gateway, record usage, and return a `Result` that carries a typed answer or one of three refusals (`ModelBudgetSpent`, `ModelUnavailable`, `ModelAnswerNotUsable`). The web project maps them to problem types now (`model-budget-spent` 429, `model-unavailable` 503, `model-answer-not-usable` 502) for the first endpoint that uses a model. `GetModelUsage` reads a household's spend this month against its cap. No endpoint and no screen in this slice.
+8. **The answer is checked against the schema of the requested type.** The gateway asks for JSON by the schema of `T` (additional properties off, every property required) and reads the text with strict deserialization: a missing property, an extra one, a wrong type, a null where none is allowed or an unknown enum value is non-conforming, as is text that is not JSON. This is not a general JSON Schema validator (it does not check ranges or patterns). One call, no retry: the SDKs' own retries are switched off.
+9. **"Unavailable" is a result.** No provider, a provider that is named but has no key or region, a failed credential lookup, an unreachable or erroring provider, a timeout (90 s) and a refused key all give "unavailable" with a reason that names the provider and no provider message. The caller's own cancellation is not unavailable and is rethrown.
+10. **Starting the API reads no credentials.** The Bedrock client is built on first use (`DeferredChatClient`), so a machine with no AWS credentials, such as CI, starts and runs every test; a failed lookup at call time is "unavailable" and is tried again on the next call. The test hosts of the integration and acceptance tiers run with `Models:Provider=None`.
+11. **Operator configuration only.** A household's own key is a later slice; it needs encrypted storage and a settings screen. Nothing here forbids it: the gateway takes its client from the container, so a per-household client is a change inside the gateway library.
+12. **Secrets come from AppHost parameters marked secret, declared only when set**, as Google sign-in does. The AppHost passes `Models__Provider` (default `Bedrock`), the region (default `us-east-1`) and an optional profile.
+
+## Not done, on purpose
+
+1. No model call is made by any feature yet, and nothing is saved from a model answer. The next slice turns an extraction into a proposal for a person to accept (hard rule 3). No quantity arithmetic is done with model output.
+2. No automatic retry, fallback model or streaming.
+3. No per-household key, no usage screen, no endpoint for usage.
+4. No default route for OpenAI or OpenAI-compatible providers: model ids and prices there change often and were not verified, so they are configured.
+
+## Costs accepted
+
+1. The development AppHost gives the API stand-in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for the S3 emulator, and the default AWS credential chain reads those first. So the AppHost names a profile for Bedrock, `default` unless `Models:Bedrock:Profile` says otherwise; a machine without that profile gets "unavailable".
+2. Four libraries instead of one for model providers, and a check in the web host's `Program.cs` that wires the one named.
+3. The Bedrock default model id is the global inference profile of the small Claude model on `bedrock-runtime` (`global.anthropic.claude-haiku-5-5`), and its price is Anthropic's list price; Bedrock bills by its own price list, so correct the route if they differ.
+4. Strict deserialization stands in for full JSON Schema validation. A provider that wraps JSON in a code fence gives a non-conforming answer rather than a repaired one.
+
+## Checked against Bedrock
+
+On 2026-12-08 one extract-recipe call was made through the gateway to `global.anthropic.claude-haiku-5-5` from `us-west-2` with a named profile. The typed answer conformed, the token counts came back (689 in, 160 out) and the recorded cost was $0.0001489. `AWS.Bedrock.MEAI` 1.1.3 worked with `Microsoft.Extensions.AI.Abstractions` 11.1.0 and a JSON-schema response format. Not checked: the Anthropic, OpenAI, OpenRouter and Ollama routes against the real services; Bedrock's own price list (the route uses Anthropic's list price); the higher price of prompts over 100,000 tokens, which the cost does not model.

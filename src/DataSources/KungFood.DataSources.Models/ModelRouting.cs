@@ -1,0 +1,66 @@
+using KungFood.Domain.Models;
+
+namespace KungFood.DataSources.Models;
+
+/// <summary>Finds the model and price for a capability on a provider: the configured route, else the built-in one.</summary>
+internal static class ModelRouting
+{
+    private static readonly Dictionary<
+        (ModelCapability, ModelProvider),
+        (string, ModelPrice)
+    > BuiltIn = new()
+    {
+        [(ModelCapability.ExtractRecipe, ModelProvider.Bedrock)] = (
+            "global.anthropic.claude-haiku-5-5",
+            new ModelPrice(0.10m, 0.50m)
+        ),
+        [(ModelCapability.ExtractRecipe, ModelProvider.Anthropic)] = (
+            "claude-haiku-5-5",
+            new ModelPrice(0.10m, 0.50m)
+        ),
+    };
+
+    /// <summary>The route, or null with the reason there is none.</summary>
+    public static (string Model, ModelPrice Price)? Find(
+        ModelsOptions options,
+        ModelCapability capability,
+        ModelProvider provider,
+        out string? problem
+    )
+    {
+        problem = null;
+        var configured = options
+            .Routing.Where(c =>
+                string.Equals(c.Key, capability.ToString(), StringComparison.OrdinalIgnoreCase)
+            )
+            .SelectMany(c => c.Value)
+            .Where(p =>
+                string.Equals(p.Key, provider.ToString(), StringComparison.OrdinalIgnoreCase)
+            )
+            .Select(p => p.Value)
+            .FirstOrDefault();
+
+        if (configured is null)
+        {
+            if (BuiltIn.TryGetValue((capability, provider), out var builtIn))
+                return builtIn;
+            problem = $"no model is routed for {capability} on {provider}";
+            return null;
+        }
+
+        if (
+            configured is not { Model: { Length: > 0 } model }
+            || configured.InputPerMillionUsd is not { } input
+            || configured.OutputPerMillionUsd is not { } output
+            || input < 0
+            || output < 0
+        )
+        {
+            problem =
+                $"the route for {capability} on {provider} needs a model and non-negative input and output prices";
+            return null;
+        }
+
+        return (model, new ModelPrice(input, output));
+    }
+}

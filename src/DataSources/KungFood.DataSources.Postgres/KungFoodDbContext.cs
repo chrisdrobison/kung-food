@@ -3,6 +3,7 @@ using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
+using KungFood.DataSources.Postgres.Models;
 using KungFood.DataSources.Postgres.Recipes;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +26,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
     public DbSet<Import> Imports => Set<Import>();
+
+    public DbSet<ModelCall> ModelCalls => Set<ModelCall>();
 
     public DbSet<Recipe> Recipes => Set<Recipe>();
 
@@ -251,6 +254,20 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<Household>()
                 .WithMany()
                 .HasForeignKey(i => i.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ModelCall>(call =>
+        {
+            call.ToTable("ModelCalls");
+            call.HasKey(c => new { c.HouseholdId, c.Id });
+            call.HasIndex(c => new { c.HouseholdId, c.At });
+            call.Property(c => c.Capability).HasConversion<string>().HasMaxLength(30);
+            call.Property(c => c.Model).HasMaxLength(200);
+            call.Property(c => c.CostUsd).HasColumnType("numeric");
+            call.HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(c => c.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

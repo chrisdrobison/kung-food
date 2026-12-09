@@ -13,6 +13,10 @@ public class DependencyRules
         ["DataSources.Postgres"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.S3"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.Imaging"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.Models"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.Models.Anthropic"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.Models.Bedrock"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.Models.OpenAI"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.PageFetcher"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.RecipePages"] = ["Domain", "Kitchen", "Repositories"],
         ["ServiceDefaults"] = [],
@@ -25,6 +29,10 @@ public class DependencyRules
             "ServiceDefaults",
             "DataSources.Postgres",
             "DataSources.S3",
+            "DataSources.Models",
+            "DataSources.Models.Anthropic",
+            "DataSources.Models.Bedrock",
+            "DataSources.Models.OpenAI",
             "DataSources.PageFetcher",
             "DataSources.RecipePages",
         ],
@@ -40,6 +48,14 @@ public class DependencyRules
         "Microsoft.AspNetCore",
         "Aspire",
     ];
+
+    private static readonly Dictionary<string, string[]> ModelPackages = new()
+    {
+        ["DataSources.Models"] = [],
+        ["DataSources.Models.Anthropic"] = ["Anthropic"],
+        ["DataSources.Models.Bedrock"] = ["AWS.Bedrock.MEAI", "AWSSDK.BedrockRuntime"],
+        ["DataSources.Models.OpenAI"] = ["OpenAI", "Microsoft.Extensions.AI.OpenAI"],
+    };
 
     private static readonly string[] InteractorForbiddenPackages =
     [
@@ -168,6 +184,48 @@ public class DependencyRules
             .IsEmpty()
             .Because(
                 "Only KungFood.DataSources.RecipePages may reference the HTML parser. Everything else uses IRecipePageReader."
+            );
+    }
+
+    [Test]
+    [Arguments("Domain")]
+    [Arguments("Kitchen")]
+    [Arguments("Application")]
+    [Arguments("Repositories")]
+    [Arguments("Interactors")]
+    public async Task The_model_SDKs_are_reached_only_through_the_port(string project)
+    {
+        var forbidden = SourceTree
+            .ResolvedPackages(project)
+            .Where(p => Matches(p, ModelPackages.SelectMany(v => v.Value)));
+
+        await Assert
+            .That(forbidden)
+            .IsEmpty()
+            .Because(
+                "Only the KungFood.DataSources.Models libraries may reference a model SDK. Everything else uses IModelGateway."
+            );
+    }
+
+    [Test]
+    [Arguments("DataSources.Models")]
+    [Arguments("DataSources.Models.Anthropic")]
+    [Arguments("DataSources.Models.Bedrock")]
+    [Arguments("DataSources.Models.OpenAI")]
+    public async Task A_model_library_carries_only_its_own_vendors_packages(string project)
+    {
+        var others = ModelPackages
+            .Where(v => v.Key != project)
+            .SelectMany(v => v.Value)
+            .Except(ModelPackages[project]);
+
+        var forbidden = SourceTree.ResolvedPackages(project).Where(p => Matches(p, others));
+
+        await Assert
+            .That(forbidden)
+            .IsEmpty()
+            .Because(
+                "One library per SDK family: the gateway library holds no vendor SDK, and a provider library holds only its own."
             );
     }
 

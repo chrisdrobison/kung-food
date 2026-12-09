@@ -38,6 +38,7 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
                 $"--Parameters:google-client-id={StandInGoogle.ClientId}",
                 $"--Parameters:google-client-secret={StandInGoogle.ClientSecret}",
                 $"--Google:Authority={Google.Authority}",
+                "--Models:Provider=None",
             ],
             cts.Token
         );

@@ -1,3 +1,4 @@
+using KungFood.Interactors.Models;
 using KungFood.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -16,6 +17,8 @@ public static class InteractorServices
         // A host that registered a clock first, such as a spec with a fake one, keeps it.
         builder.Services.TryAddSingleton(TimeProvider.System);
 
+        builder.Services.TryAddTransient<ModelCaller>();
+
         builder.Services.AddWolverine(options =>
         {
             options.Discovery.IncludeAssembly(typeof(InteractorServices).Assembly);
@@ -28,6 +31,9 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IRecipeRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IImportRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IPageFetcher>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IModelGateway>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IModelUsageRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<ModelCaller>();
 
             configure?.Invoke(options);
         });

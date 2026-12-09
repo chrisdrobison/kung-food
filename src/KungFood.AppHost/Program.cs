@@ -92,4 +92,55 @@ if (builder.Configuration["Parameters:google-client-id"] is { Length: > 0 })
         api.WithEnvironment("Google__Authority", authority);
 }
 
+// The dev system answers model calls through Bedrock with the machine's own AWS credentials; nothing is probed until a call is made.
+var modelProvider = builder.Configuration["Models:Provider"] is { Length: > 0 } named
+    ? named
+    : "Bedrock";
+api.WithEnvironment("Models__Provider", modelProvider);
+
+if (builder.Configuration["Models:MonthlyCapUsd"] is { Length: > 0 } cap)
+    api.WithEnvironment("Models__MonthlyCapUsd", cap);
+
+switch (modelProvider)
+{
+    case "Bedrock":
+        api.WithEnvironment(
+            "Models__Bedrock__Region",
+            builder.Configuration["Models:Bedrock:Region"] is { Length: > 0 } region
+                ? region
+                : "us-east-1"
+        );
+        // Named so the emulator's stand-in AWS keys above do not shadow the real ones.
+        api.WithEnvironment(
+            "Models__Bedrock__Profile",
+            builder.Configuration["Models:Bedrock:Profile"] is { Length: > 0 } profile
+                ? profile
+                : "default"
+        );
+        break;
+    case "Anthropic"
+        when builder.Configuration["Parameters:models-anthropic-api-key"] is { Length: > 0 }:
+        api.WithEnvironment(
+            "Models__Anthropic__ApiKey",
+            builder.AddParameter("models-anthropic-api-key", secret: true)
+        );
+        break;
+    case "OpenAI" when builder.Configuration["Parameters:models-openai-api-key"] is { Length: > 0 }:
+        api.WithEnvironment(
+            "Models__OpenAI__ApiKey",
+            builder.AddParameter("models-openai-api-key", secret: true)
+        );
+        break;
+    case "OpenAICompatible"
+        when builder.Configuration["Models:OpenAICompatible:BaseAddress"]
+            is { Length: > 0 } address:
+        api.WithEnvironment("Models__OpenAICompatible__BaseAddress", address);
+        if (builder.Configuration["Parameters:models-openai-compatible-api-key"] is { Length: > 0 })
+            api.WithEnvironment(
+                "Models__OpenAICompatible__ApiKey",
+                builder.AddParameter("models-openai-compatible-api-key", secret: true)
+            );
+        break;
+}
+
 builder.Build().Run();
