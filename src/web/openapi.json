@@ -3336,6 +3336,47 @@
             "type": "boolean",
             "description": "True when pasted text could not be split into ingredients and steps. The text after the title line is then the only step, for the member to sort by hand.",
             "default": false
+          },
+          "parsedYield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The page\u0027s yield read by code into an amount and words, for the review editor to start from. Absent when the page gave none, or the text was too long to keep. Without an amount it is the page\u0027s words only.",
+                "$ref": "#/components/schemas/YieldDetail"
+              }
+            ]
+          },
+          "prepMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The prep time in whole minutes, rounded up from the seconds. Absent when none or more than a week.",
+            "format": "int32"
+          },
+          "cookMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The cook time in whole minutes, rounded up from the seconds. Absent when none or more than a week.",
+            "format": "int32"
+          },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The total time in whole minutes, rounded up from the seconds. Absent when none or more than a week.",
+            "format": "int32"
           }
         },
         "description": "The recipe an import read from its page, for a person to review. Whatever the page did not give is null or empty."
@@ -4201,6 +4242,57 @@
               "boolean"
             ],
             "description": "With an import id: whether to keep the copy of the page\u0027s photo the import holds as the recipe\u0027s photo. Omitted means true. When false, or when the import holds no copy yet, the recipe is saved without a photo and the import\u0027s copy is removed."
+          },
+          "yield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the recipe makes. Omitted means none. A yield with neither amount nor unit is none.",
+                "$ref": "#/components/schemas/YieldDetail"
+              }
+            ]
+          },
+          "prepMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Preparation time, a whole number of minutes from 1 to 10080. Omitted means none.",
+            "format": "int32"
+          },
+          "cookMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Cooking time, a whole number of minutes from 1 to 10080. Omitted means none.",
+            "format": "int32"
+          },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Total time, a whole number of minutes from 1 to 10080. Omitted means none.",
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none."
           }
         },
         "description": "A recipe to create, already split into its structured parts."
@@ -4452,6 +4544,62 @@
                 "$ref": "#/components/schemas/RecipePartKind"
               }
             ]
+          },
+          "yield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The yield as it is now, for a yield change; absent when it was removed.",
+                "$ref": "#/components/schemas/YieldDetail"
+              }
+            ]
+          },
+          "previousYield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The yield before, for a yield change; absent when it was added.",
+                "$ref": "#/components/schemas/YieldDetail"
+              }
+            ]
+          },
+          "minutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The time as it is now, for a time change; absent when it was removed.",
+            "format": "int32"
+          },
+          "previousMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The time before, for a time change; absent when it was added.",
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The note, as it is now (or as it was, for a removed note)."
+          },
+          "previousNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The note before a text change."
           }
         },
         "description": "One difference between two versions of a recipe. Kind says which of the other members are set;\nthe rest are null. Quantities are exact fractions, never rounded."
@@ -4477,7 +4625,14 @@
           "StepMoved",
           "StepTextChanged",
           "StepLinksChanged",
-          "PartsReordered"
+          "PartsReordered",
+          "YieldChanged",
+          "PrepTimeChanged",
+          "CookTimeChanged",
+          "TotalTimeChanged",
+          "NoteAdded",
+          "NoteRemoved",
+          "NoteChanged"
         ],
         "type": "string",
         "description": "What a change to a recipe did, in recipe terms. It says which members of the change are set."
@@ -4557,6 +4712,57 @@
                 "$ref": "#/components/schemas/RecipePhotoDetail"
               }
             ]
+          },
+          "yield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the recipe makes. Absent when it has no yield.",
+                "$ref": "#/components/schemas/YieldDetail"
+              }
+            ]
+          },
+          "prepMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Preparation time in whole minutes. Absent when none.",
+            "format": "int32"
+          },
+          "cookMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Cooking time in whole minutes. Absent when none.",
+            "format": "int32"
+          },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Total time in whole minutes. Absent when none; a view may show prep plus cook instead, but that sum is never stored.",
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Plain-text notes in order. Absent when none."
           }
         },
         "description": "A recipe with its groups, lines and steps in the order they were given."
@@ -4603,6 +4809,7 @@
           "IngredientLines",
           "StepGroups",
           "Steps",
+          "Notes",
           null
         ]
       },
@@ -5073,9 +5280,60 @@
               "$ref": "#/components/schemas/UpdatedStepGroup"
             },
             "description": "The step groups in order. Omitted means none."
+          },
+          "yield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the recipe makes. Omitted means none. A yield with neither amount nor unit is none.",
+                "$ref": "#/components/schemas/YieldDetail"
+              }
+            ]
+          },
+          "prepMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Preparation time, a whole number of minutes from 1 to 10080. Omitted means none.",
+            "format": "int32"
+          },
+          "cookMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Cooking time, a whole number of minutes from 1 to 10080. Omitted means none.",
+            "format": "int32"
+          },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Total time, a whole number of minutes from 1 to 10080. Omitted means none.",
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none."
           }
         },
-        "description": "What a recipe becomes: its title, groups, lines and steps in full, in the order given. Whatever is left out is removed."
+        "description": "What a recipe becomes: its title, groups, lines and steps in full, in the order given. Whatever is left out is removed, the yield, times and notes included."
       },
       "UpdatedStep": {
         "required": [
@@ -5146,6 +5404,46 @@
             "description": "The steps in order. Omitted means none."
           }
         }
+      },
+      "YieldDetail": {
+        "required": [
+          "amount",
+          "amountTo",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The exact amount. Omitted for a yield in words only.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "amountTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The high end of a range such as 4 to 6. Needs an amount and must be above it.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What is counted, in words, up to 60 characters: \u0022servings\u0022, \u0022cookies\u0022, \u00229-inch pie\u0022. Without an amount it is the whole yield."
+          }
+        },
+        "description": "What a recipe makes. With no amount it is words only and cannot drive scaling by servings."
       }
     }
   },

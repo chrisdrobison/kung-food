@@ -16,6 +16,10 @@ withDefaults(
     name?: string
     dataTestid?: string
     compact?: boolean
+    min?: number
+    max?: number
+    step?: number
+    inputmode?: 'numeric' | 'decimal'
   }>(),
   { type: 'text' },
 )
@@ -31,6 +35,10 @@ withDefaults(
       :autocomplete="autocomplete"
       :name="name"
       :data-testid="dataTestid"
+      :min="min"
+      :max="max"
+      :step="step"
+      :inputmode="inputmode"
       :size="compact ? 'md' : 'xl'"
       class="w-full"
       :ui="{ base: 'min-h-11' }"

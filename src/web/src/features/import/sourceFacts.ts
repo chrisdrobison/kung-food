@@ -45,7 +45,7 @@ export function durationText(seconds: number | string | null) {
   return [hours > 0 ? `${hours} h` : '', rest > 0 ? `${rest} min` : ''].filter(Boolean).join(' ')
 }
 
-/** What the page says about yield and times, which the recipe has no place for yet. */
+/** What the page says about yield and times, as it said them. The review editor starts from them. */
 export function pageFacts(draft: ImportDraftDetail) {
   const facts: { label: string; value: string }[] = []
   if (draft.yield) facts.push({ label: 'Yield', value: draft.yield })

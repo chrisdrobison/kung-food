@@ -28,3 +28,5 @@ dotnet test --project tests/KungFood.Integration.Tests
 ```
 
 It needs Docker.
+
+`Recipes/` also holds a recipe's yield, minutes and notes as columns of `Recipes` and as optional members of `RecipeSnapshot` (`YieldSnapshot`), so a version saved before them reads as having none ([ADR 0035](../../../doc/decisions/0035-yield-times-and-notes.md)).

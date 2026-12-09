@@ -1,0 +1,23 @@
+{
+  "rows": [
+    {"id": "six-to-nine", "note": "Issue 172 acceptance: 6 servings set to 9 is one and a half times everything.", "base": {"amount": {"n": "6", "d": "1"}}, "wanted": {"n": "9", "d": "1"}, "expect": {"factor": {"n": "3", "d": "2"}, "amount": {"n": "9", "d": "1"}, "text": "9"}},
+    {"id": "six-to-six-is-one", "base": {"amount": {"n": "6", "d": "1"}}, "wanted": {"n": "6", "d": "1"}, "expect": {"factor": {"n": "1", "d": "1"}, "amount": {"n": "6", "d": "1"}, "text": "6"}},
+    {"id": "six-to-three-is-half", "base": {"amount": {"n": "6", "d": "1"}}, "wanted": {"n": "3", "d": "1"}, "expect": {"factor": {"n": "1", "d": "2"}, "amount": {"n": "3", "d": "1"}, "text": "3"}},
+    {"id": "six-to-one", "base": {"amount": {"n": "6", "d": "1"}}, "wanted": {"n": "1", "d": "1"}, "expect": {"factor": {"n": "1", "d": "6"}, "amount": {"n": "1", "d": "1"}, "text": "1"}},
+    {"id": "seven-to-ten-is-not-a-short-fraction", "note": "The factor stays an exact 10/7; nothing is rounded before display.", "base": {"amount": {"n": "7", "d": "1"}}, "wanted": {"n": "10", "d": "1"}, "expect": {"factor": {"n": "10", "d": "7"}, "amount": {"n": "10", "d": "1"}, "text": "10"}},
+    {"id": "range-by-its-low-end", "note": "4 to 6 servings scales by the low end: wanting 8 doubles both ends.", "base": {"amount": {"n": "4", "d": "1"}, "to": {"n": "6", "d": "1"}}, "wanted": {"n": "8", "d": "1"}, "expect": {"factor": {"n": "2", "d": "1"}, "amount": {"n": "8", "d": "1"}, "to": {"n": "12", "d": "1"}, "text": "8 to 12"}},
+    {"id": "range-by-a-factor", "base": {"amount": {"n": "4", "d": "1"}, "to": {"n": "6", "d": "1"}}, "factor": {"n": "3", "d": "2"}, "expect": {"amount": {"n": "6", "d": "1"}, "to": {"n": "9", "d": "1"}, "text": "6 to 9"}},
+    {"id": "one-and-a-half-dozen-to-three", "note": "A non-integer base: 1 1/2 dozen is 3/2, not 18.", "base": {"amount": {"n": "3", "d": "2"}}, "wanted": {"n": "3", "d": "1"}, "expect": {"factor": {"n": "2", "d": "1"}, "amount": {"n": "3", "d": "1"}, "text": "3"}},
+    {"id": "one-and-a-half-dozen-to-two", "base": {"amount": {"n": "3", "d": "2"}}, "wanted": {"n": "2", "d": "1"}, "expect": {"factor": {"n": "4", "d": "3"}, "amount": {"n": "2", "d": "1"}, "text": "2"}},
+    {"id": "six-by-a-third-is-two", "note": "6 servings times 1/3 shows 2.", "base": {"amount": {"n": "6", "d": "1"}}, "factor": {"n": "1", "d": "3"}, "expect": {"amount": {"n": "2", "d": "1"}, "text": "2"}},
+    {"id": "four-by-a-third-rounds-to-a-half", "note": "Counts round to the nearest half, so 4/3 shows 1½ and is stored exactly.", "base": {"amount": {"n": "4", "d": "1"}}, "factor": {"n": "1", "d": "3"}, "expect": {"amount": {"n": "4", "d": "3"}, "text": "1½"}},
+    {"id": "one-by-a-third-is-never-zero", "base": {"amount": {"n": "1", "d": "1"}}, "factor": {"n": "1", "d": "3"}, "expect": {"amount": {"n": "1", "d": "3"}, "text": "½"}},
+    {"id": "five-halved", "base": {"amount": {"n": "5", "d": "1"}}, "factor": {"n": "1", "d": "2"}, "expect": {"amount": {"n": "5", "d": "2"}, "text": "2½"}},
+    {"id": "six-doubled", "base": {"amount": {"n": "6", "d": "1"}}, "factor": {"n": "2", "d": "1"}, "expect": {"amount": {"n": "12", "d": "1"}, "text": "12"}},
+    {"id": "refuses-zero-servings", "base": {"amount": {"n": "6", "d": "1"}}, "wanted": {"n": "0", "d": "1"}, "expect": {"refused": true}},
+    {"id": "refuses-negative-servings", "base": {"amount": {"n": "6", "d": "1"}}, "wanted": {"n": "-2", "d": "1"}, "expect": {"refused": true}},
+    {"id": "refuses-a-zero-base", "base": {"amount": {"n": "0", "d": "1"}}, "wanted": {"n": "4", "d": "1"}, "expect": {"refused": true}},
+    {"id": "refuses-a-zero-factor", "base": {"amount": {"n": "6", "d": "1"}}, "factor": {"n": "0", "d": "1"}, "expect": {"refused": true}},
+    {"id": "refuses-a-negative-factor", "base": {"amount": {"n": "6", "d": "1"}}, "factor": {"n": "-1", "d": "2"}, "expect": {"refused": true}}
+  ]
+}

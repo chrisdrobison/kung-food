@@ -1,3 +1,4 @@
+using System.Numerics;
 using KungFood.Domain.Imports;
 
 namespace KungFood.DataSources.Postgres.Recipes;
@@ -29,6 +30,24 @@ public sealed class Recipe
     public string? ProvenanceAiModel { get; set; }
 
     public string? ProvenanceFileName { get; set; }
+
+    public BigInteger? YieldNumerator { get; set; }
+
+    public BigInteger? YieldDenominator { get; set; }
+
+    public BigInteger? YieldNumeratorTo { get; set; }
+
+    public BigInteger? YieldDenominatorTo { get; set; }
+
+    public string? YieldUnit { get; set; }
+
+    public int? PrepMinutes { get; set; }
+
+    public int? CookMinutes { get; set; }
+
+    public int? TotalMinutes { get; set; }
+
+    public List<string> Notes { get; set; } = [];
 
     public List<IngredientGroup> IngredientGroups { get; set; } = [];
 

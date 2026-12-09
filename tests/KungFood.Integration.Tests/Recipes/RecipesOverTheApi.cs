@@ -561,6 +561,85 @@ public class RecipesOverTheApi
     }
 
     [Test]
+    public async Task A_yield_times_and_notes_round_trip_through_versions_and_restore()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var created = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new
+            {
+                title = "Pancakes",
+                yield = new
+                {
+                    amount = new { numerator = 3, denominator = 2 },
+                    amountTo = new { numerator = 2, denominator = 1 },
+                    unit = "dozen",
+                },
+                prepMinutes = 10,
+                cookMinutes = 20,
+                notes = new[] { "Rest the batter.", "Keeps two days." },
+            }
+        );
+        var made = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var url = $"/api/households/{household}/recipes/{made.GetProperty("id").GetGuid()}";
+        var read = await (await browser.Get(url)).Content.ReadFromJsonAsync<JsonElement>();
+        await browser.Put(
+            url,
+            new
+            {
+                version = 1,
+                title = "Pancakes",
+                totalMinutes = 45,
+                notes = new[] { "Keeps two days." },
+            }
+        );
+        var changes = (
+            await (
+                await browser.Get($"{url}/versions/2/changes?since=1")
+            ).Content.ReadFromJsonAsync<JsonElement>()
+        )
+            .EnumerateArray()
+            .Select(c => c.GetProperty("kind").GetString()!)
+            .ToList();
+        var restored = await (
+            await browser.Post($"{url}/versions/1/restore", new { version = 2 })
+        ).Content.ReadFromJsonAsync<JsonElement>();
+
+        await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        await Assert.That(Fraction(read.GetProperty("yield"), "amount")).IsEqualTo("3/2");
+        await Assert.That(Fraction(read.GetProperty("yield"), "amountTo")).IsEqualTo("2/1");
+        await Assert
+            .That(read.GetProperty("yield").GetProperty("unit").GetString())
+            .IsEqualTo("dozen");
+        await Assert.That(read.GetProperty("prepMinutes").GetInt32()).IsEqualTo(10);
+        await Assert.That(read.GetProperty("cookMinutes").GetInt32()).IsEqualTo(20);
+        await Assert
+            .That(read.GetProperty("notes").EnumerateArray().Select(n => n.GetString()!))
+            .IsEquivalentTo(["Rest the batter.", "Keeps two days."]);
+        await Assert
+            .That(changes)
+            .IsEquivalentTo([
+                "YieldChanged",
+                "PrepTimeChanged",
+                "CookTimeChanged",
+                "TotalTimeChanged",
+                "NoteRemoved",
+            ]);
+        await Assert.That(restored.GetProperty("version").GetInt32()).IsEqualTo(3);
+        await Assert.That(Fraction(restored.GetProperty("yield"), "amount")).IsEqualTo("3/2");
+        await Assert.That(restored.GetProperty("prepMinutes").GetInt32()).IsEqualTo(10);
+        await Assert
+            .That(
+                restored.TryGetProperty("totalMinutes", out var total)
+                    && total.ValueKind != JsonValueKind.Null
+            )
+            .IsFalse();
+        await Assert.That(restored.GetProperty("notes").GetArrayLength()).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task The_history_endpoints_refuse_a_missing_version_a_stale_restore_and_another_household()
     {
         using var samsBrowser = NewBrowser();

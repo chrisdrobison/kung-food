@@ -1,5 +1,5 @@
 import type { RecipePhotoDetail } from '@/api'
-import { type Quantity, type UnitSystem, DEFAULT_TOLERANCE, displayQuantity, ratio, renderDisplayed, scale } from '@/kitchen'
+import { type Quantity, type Ratio, type UnitSystem, DEFAULT_TOLERANCE, displayQuantity, ratio, renderDisplayed, scale } from '@/kitchen'
 
 export interface Ingredient {
   id: string
@@ -65,6 +65,14 @@ export interface RecipeImport {
   file?: boolean
 }
 
+/** What the recipe makes. With no amount it is words only and cannot drive scaling by servings. */
+export interface RecipeYield {
+  amount?: Ratio
+  /** The high end of a range such as 4 to 6. */
+  amountTo?: Ratio
+  unit?: string
+}
+
 export interface Recipe {
   id: string
   title: string
@@ -76,6 +84,11 @@ export interface Recipe {
   stepGroups: StepGroup[]
   /** The recipe's photo as the API describes it, when it has one. */
   photo?: RecipePhotoDetail
+  yield?: RecipeYield
+  prepMinutes?: number
+  cookMinutes?: number
+  totalMinutes?: number
+  notes: string[]
 }
 
 export const scaleOptions = [
@@ -89,6 +102,9 @@ export const unitOptions: { label: string; value: UnitSystem }[] = [
   { label: 'US', value: 'us' },
   { label: 'Metric', value: 'metric' },
 ]
+
+/** A factor kept as text: a whole number or a fraction, above zero. */
+export const isScale = (value: unknown): value is string => typeof value === 'string' && /^[1-9]\d{0,8}(\/[1-9]\d{0,8})?$/.test(value)
 
 export function parseScale(value: string) {
   const [numerator, denominator = '1'] = value.split('/')

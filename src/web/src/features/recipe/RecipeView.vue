@@ -3,9 +3,13 @@ import { computed } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
+import { equals, ratioToString, servingsFactor, type Ratio } from '@/kitchen'
 import DeleteRecipe from './delete/DeleteRecipe.vue'
 import RecipePhotoArea from './photo/RecipePhotoArea.vue'
+import RecipeFactsRow from './RecipeFactsRow.vue'
+import ServingsStepper from './ServingsStepper.vue'
 import { ingredientAmount, ingredientLabel, parseScale, scaleOptions, stepPieces, unitOptions, type Ingredient, type Recipe } from './recipeView'
+import { factorWords, servingsAt, servingsBase, servingsLabel } from './servings'
 import { useRecipeView } from './useRecipeView'
 import { useWakeLock } from './useWakeLock'
 
@@ -15,6 +19,22 @@ const { scale, units } = useRecipeView(props.recipe.id)
 useWakeLock()
 
 const factor = computed(() => parseScale(scale.value))
+
+const base = computed(() => servingsBase(props.recipe.yield))
+const servings = computed(() => (base.value ? servingsAt(base.value, factor.value) : null))
+
+// A factor that none of the choices stands for leaves them all unselected and is told in words instead.
+const choice = computed({
+  get: () => scaleOptions.find((option) => equals(parseScale(option.value), factor.value))?.value,
+  set: (value) => {
+    if (value) scale.value = value
+  },
+})
+const factorInWords = computed(() => (choice.value === undefined ? factorWords(factor.value) : null))
+
+function setServings(wanted: Ratio) {
+  scale.value = ratioToString(servingsFactor(base.value!, wanted))
+}
 
 const stepGroups = computed(() => {
   let before = 0
@@ -65,11 +85,19 @@ const panels = [
         />
       </div>
     </div>
+    <RecipeFactsRow :recipe="recipe" :factor="factor" />
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
     <AppPanels :panels="panels">
       <template #ingredients>
         <div class="mb-5 grid gap-3 sm:max-w-md">
-          <AppSegmentedControl v-model="scale" label="Scale" :options="scaleOptions" />
+          <ServingsStepper
+            v-if="recipe.yield && servings"
+            :label="servingsLabel(recipe.yield)"
+            :servings="servings"
+            @set="setServings"
+          />
+          <AppSegmentedControl v-model="choice" label="Scale" :options="scaleOptions" />
+          <p v-if="factorInWords" class="text-sm text-ink-muted" data-scale-words>Scaled by {{ factorInWords }}</p>
           <AppSegmentedControl v-model="units" label="Units" :options="unitOptions" />
         </div>
         <p v-if="recipe.groups.every((group) => group.ingredients.length === 0)" class="text-ink-muted">
@@ -125,7 +153,10 @@ const panels = [
         </section>
       </template>
       <template #notes>
-        <p class="text-ink-muted">No notes yet.</p>
+        <ol v-if="recipe.notes.length > 0" class="list-decimal space-y-3 pl-5" data-notes>
+          <li v-for="(note, at) in recipe.notes" :key="at" class="whitespace-pre-line">{{ note }}</li>
+        </ol>
+        <p v-else class="text-ink-muted">No notes yet.</p>
       </template>
     </AppPanels>
   </div>

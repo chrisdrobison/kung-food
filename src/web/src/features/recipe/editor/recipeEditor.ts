@@ -7,6 +7,7 @@ import type { AiReview } from './aiReview'
 import { isTrailingBlank, moveGroup, moveItem, removeGroup, stepGroup, stepItem, type Delta } from './moves'
 import { readPastedBlock } from './pastedBlock'
 import { amountOf, formatAmount, fromFraction, readAmount, toFraction } from './quantityText'
+import { blankFacts, checkFacts, factsBody, factsOfRecipe, filledNotes, nextNoteKey, type FactsDraft, type NoteDraft } from './recipeFacts'
 
 export interface Chips {
   quantity: string
@@ -54,7 +55,7 @@ export interface StepGroupDraft {
   steps: StepDraft[]
 }
 
-export interface RecipeDraft {
+export interface RecipeDraft extends FactsDraft {
   title: string
   ingredientGroups: IngredientGroupDraft[]
   stepGroups: StepGroupDraft[]
@@ -173,6 +174,7 @@ function draftOf(detail: RecipeDetail): RecipeDraft {
         links: linksOf(step, lineKeys),
       })),
     })),
+    ...factsOfRecipe(detail),
   }
 }
 
@@ -180,6 +182,7 @@ const blankDraft = (): RecipeDraft => ({
   title: '',
   ingredientGroups: [blankIngredientGroup()],
   stepGroups: [blankStepGroup()],
+  ...blankFacts(),
 })
 
 const isBlank = (text: string) => text.trim() === ''
@@ -190,6 +193,7 @@ const snapshotOf = (draft: RecipeDraft) =>
       ...draft,
       ingredientGroups: draft.ingredientGroups.map((g) => ({ ...g, lines: g.lines.filter((l) => !isBlank(l.text)) })),
       stepGroups: draft.stepGroups.map((g) => ({ ...g, steps: g.steps.filter((x) => !isBlank(x.text)) })),
+      notes: filledNotes(draft.notes),
     },
     (name, value: unknown) => (name === 'key' || name === 'replaced' ? undefined : value),
   )
@@ -403,6 +407,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
   function pruneBlanks() {
     for (const group of draft.ingredientGroups) group.lines = group.lines.filter((line) => !isBlank(line.text))
     for (const group of draft.stepGroups) group.steps = group.steps.filter((step) => !isBlank(step.text))
+    draft.notes = filledNotes(draft.notes)
     const emptyNew = <G extends { id?: string; name: string }>(group: G, count: number) =>
       group.id === undefined && isBlank(group.name) && count === 0
     const keep = <G extends { id?: string; name: string }>(groups: G[], count: (group: G) => number) => {
@@ -431,7 +436,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
           })
       }),
     )
-    return problems
+    return [...problems, ...checkFacts(draft)]
   }
 
   const stepGroupsBody = () =>
@@ -468,6 +473,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
         name,
         steps: steps.map((step) => ({ text: step.text, links: linkBodies(step) })),
       })),
+      ...factsBody(draft),
       ...(importId === undefined ? {} : { importId }),
       ...(ai === undefined ? {} : { aiReviewed: aiConfirmed.value }),
       ...(keepPhoto === undefined ? {} : { keepPhoto }),
@@ -488,7 +494,28 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
       stepGroups: stepGroupsBody().map(({ group, name, steps }) =>
         withId(group.id, { name, steps: steps.map((step) => withId(step.id, { text: step.text, links: linkBodies(step) })) }),
       ),
+      ...factsBody(draft),
     }
+  }
+
+  function addNote() {
+    const note: NoteDraft = { key: nextNoteKey(), text: '' }
+    draft.notes.push(note)
+    return draft.notes[draft.notes.length - 1]!
+  }
+
+  function removeNote(note: NoteDraft) {
+    removeFrom(draft.notes, note)
+  }
+
+  /** Moves a note one place; returns where it is now, or null when it cannot move that way. */
+  function stepNote(note: NoteDraft, delta: Delta) {
+    const at = draft.notes.indexOf(note)
+    const to = at + delta
+    if (at < 0 || to < 0 || to >= draft.notes.length) return null
+    draft.notes.splice(at, 1)
+    draft.notes.splice(to, 0, note)
+    return to
   }
 
   const canRemoveIngredientGroup = computed(() => draft.ingredientGroups.length > 1)
@@ -547,6 +574,9 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     stepStep: (step: StepDraft, delta: Delta) => stepItem(stepKind, draft.stepGroups, step, delta),
     moveStepGroup: (group: StepGroupDraft, index: number) => moveGroup(draft.stepGroups, group, index),
     stepStepGroup: (group: StepGroupDraft, delta: Delta) => stepGroup(draft.stepGroups, group, delta),
+    addNote,
+    removeNote,
+    stepNote,
     removeStepGroup: (group: StepGroupDraft) => removeGroup(stepKind, draft.stepGroups, group),
     canRemoveStepGroup,
     check,

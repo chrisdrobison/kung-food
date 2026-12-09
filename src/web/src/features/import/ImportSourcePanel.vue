@@ -31,7 +31,6 @@ const facts = computed(() => pageFacts(props.draft))
       <ul class="list-disc space-y-1 pl-5">
         <li v-for="note in draft.notes" :key="note">{{ note }}</li>
       </ul>
-      <p class="mt-1 text-sm text-ink-muted" data-source-left-out>Notes are not saved with the recipe yet.</p>
     </div>
 
     <div
@@ -79,8 +78,5 @@ const facts = computed(() => pageFacts(props.draft))
         </template>
       </dl>
     </div>
-    <p v-if="facts.length > 0 || draft.notes.length > 0" class="text-sm text-ink-muted" data-source-left-out>
-      The yield, times and notes are not saved with the recipe yet.
-    </p>
   </section>
 </template>

@@ -134,6 +134,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
             householdId,
             async () =>
             {
+                var row = recipe.ToRow(householdId);
                 var claimed = await db
                     .Recipes.Where(r =>
                         r.HouseholdId == householdId
@@ -144,7 +145,16 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                         set =>
                             set.SetProperty(r => r.Title, recipe.Title)
                                 .SetProperty(r => r.UpdatedAt, recipe.UpdatedAt)
-                                .SetProperty(r => r.Version, recipe.Version),
+                                .SetProperty(r => r.Version, recipe.Version)
+                                .SetProperty(r => r.YieldNumerator, row.YieldNumerator)
+                                .SetProperty(r => r.YieldDenominator, row.YieldDenominator)
+                                .SetProperty(r => r.YieldNumeratorTo, row.YieldNumeratorTo)
+                                .SetProperty(r => r.YieldDenominatorTo, row.YieldDenominatorTo)
+                                .SetProperty(r => r.YieldUnit, row.YieldUnit)
+                                .SetProperty(r => r.PrepMinutes, row.PrepMinutes)
+                                .SetProperty(r => r.CookMinutes, row.CookMinutes)
+                                .SetProperty(r => r.TotalMinutes, row.TotalMinutes)
+                                .SetProperty(r => r.Notes, row.Notes),
                         cancellationToken
                     );
                 if (claimed == 0)

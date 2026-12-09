@@ -17,6 +17,10 @@ namespace KungFood.Contracts;
 /// <param name="AiFilled">Which parts a model copied from the page's readable text because the page's recipe data lacked them.</param>
 /// <param name="Unsplit">True when pasted text could not be split into ingredients and steps. The text after the title line is then the only step, for the member to sort by hand.</param>
 /// <param name="NeedsAiReview">True when anything in the draft, a part or a line, came from a model. Saving it then needs the member's confirmation (<c>aiReviewed</c>).</param>
+/// <param name="ParsedYield">The page's yield read by code into an amount and words, for the review editor to start from. Absent when the page gave none, or the text was too long to keep. Without an amount it is the page's words only.</param>
+/// <param name="PrepMinutes">The prep time in whole minutes, rounded up from the seconds. Absent when none or more than a week.</param>
+/// <param name="CookMinutes">The cook time in whole minutes, rounded up from the seconds. Absent when none or more than a week.</param>
+/// <param name="TotalMinutes">The total time in whole minutes, rounded up from the seconds. Absent when none or more than a week.</param>
 public sealed record ImportDraftDetail(
     string? Title,
     IReadOnlyList<ImportDraftIngredientGroupDetail> IngredientGroups,
@@ -33,5 +37,9 @@ public sealed record ImportDraftDetail(
     ImportDraftCompletenessDetail Completeness,
     ImportDraftAiPartsDetail AiFilled,
     bool NeedsAiReview,
-    bool Unsplit = false
+    bool Unsplit = false,
+    YieldDetail? ParsedYield = null,
+    int? PrepMinutes = null,
+    int? CookMinutes = null,
+    int? TotalMinutes = null
 );

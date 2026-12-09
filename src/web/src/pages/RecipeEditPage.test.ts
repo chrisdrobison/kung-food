@@ -421,3 +421,111 @@ describe('linking an ingredient in a step', () => {
     expect(app.input('Step 1').getAttribute('aria-invalid')).toBe('true')
   })
 })
+
+describe('yield, times and notes', () => {
+  const created = () => ({ [`POST ${recipes}`]: () => Response.json(saved(), { status: 201 }), [`GET ${recipes}/new-recipe`]: () => Response.json(saved()) })
+
+  it('offers a Yield and times group and a Notes list, labelled', async () => {
+    const app = await open('/recipes/new')
+
+    expect(app.root.querySelector('[data-yield-and-times] h2')!.textContent).toBe('Yield and times')
+    for (const label of ['Amount', 'To (optional)', 'What it makes', 'Prep time (minutes)', 'Cook time (minutes)', 'Total time (minutes)'])
+      expect(app.input(label), label).toBeTruthy()
+    expect(app.root.querySelector('[data-notes-editor] h2')!.textContent).toBe('Notes')
+    expect(app.button('Add a note')).toBeTruthy()
+  })
+
+  it('sends the yield, times and notes it was given', async () => {
+    const app = await open('/recipes/new', created())
+    app.type(app.input('Title'), 'Flatbread')
+    app.type(app.input('Ingredient 1'), '2 cups flour')
+    app.type(app.input('Amount'), '1 1/2')
+    app.type(app.input('What it makes'), 'dozen')
+    app.type(app.input('Prep time'), '15')
+    app.type(app.input('Cook time'), '30')
+    app.button('Add a note').click()
+    await app.settle()
+    app.type(app.input('Note 1'), 'Keeps two days.')
+    await save(app)
+
+    expect(await bodyOf<NewRecipe>(app, 'POST')).toMatchObject({
+      yield: { amount: { numerator: 3, denominator: 2 }, amountTo: null, unit: 'dozen' },
+      prepMinutes: 15,
+      cookMinutes: 30,
+      notes: ['Keeps two days.'],
+    })
+  })
+
+  it('sends none of them when they are left empty', async () => {
+    const app = await open('/recipes/new', created())
+    app.type(app.input('Title'), 'Flatbread')
+    app.type(app.input('Ingredient 1'), '2 cups flour')
+    await save(app)
+
+    const body = (await bodyOf<NewRecipe>(app, 'POST'))!
+    expect(Object.keys(body)).not.toContain('yield')
+    expect(Object.keys(body)).not.toContain('prepMinutes')
+    expect(Object.keys(body)).not.toContain('notes')
+  })
+
+  it('shows the typed error at the field, sends nothing and focuses the first one', async () => {
+    const app = await open('/recipes/new', created())
+    app.type(app.input('Title'), 'Flatbread')
+    app.type(app.input('Ingredient 1'), '2 cups flour')
+    app.type(app.input('Amount'), 'lots')
+    app.type(app.input('Prep time'), '0')
+    await save(app)
+
+    expect(await bodyOf<NewRecipe>(app, 'POST')).toBeUndefined()
+    expect(app.root.textContent).toContain('Enter an amount such as 6 or 1 1/2, or leave it empty.')
+    expect(app.root.textContent).toContain('Enter the prep time as whole minutes from 1 to 10080, or leave it empty.')
+    expect(document.activeElement).toBe(app.input('Amount'))
+  })
+
+  it('fills the form from the saved recipe, and clears what is emptied', async () => {
+    const withFacts = { ...soup, yield: { amount: { numerator: 6, denominator: 1 }, amountTo: null, unit: 'servings' }, prepMinutes: 10, notes: ['A', 'B'] }
+    const app = await open(`/recipes/${soupId}/edit`, {
+      [`GET ${recipes}/${soupId}`]: () => Response.json(withFacts),
+      [`PUT ${recipes}/${soupId}`]: () => Response.json(withFacts),
+    })
+    expect(app.input('Amount').value).toBe('6')
+    expect(app.input('What it makes').value).toBe('servings')
+    expect(app.input('Prep time').value).toBe('10')
+    expect([app.input('Note 1').value, app.input('Note 2').value]).toEqual(['A', 'B'])
+
+    app.type(app.input('Amount'), '')
+    app.type(app.input('What it makes'), '')
+    app.type(app.input('Prep time'), '')
+    await app.settle()
+    await save(app)
+
+    const body = (await bodyOf<UpdatedRecipe>(app, 'PUT'))!
+    expect(Object.keys(body)).not.toContain('yield')
+    expect(Object.keys(body)).not.toContain('prepMinutes')
+    expect(body.notes).toEqual(['A', 'B'])
+  })
+
+  it('moves a note up and down by buttons and removes it', async () => {
+    const withNotes = { ...soup, notes: ['A', 'B', 'C'] }
+    const app = await open(`/recipes/${soupId}/edit`, { [`GET ${recipes}/${soupId}`]: () => Response.json(withNotes) })
+    const notes = () => [...app.root.querySelectorAll<HTMLTextAreaElement>('[data-note] textarea')].map((t) => t.value)
+
+    app.root.querySelector<HTMLButtonElement>('[aria-label="Move note 3 up"]')!.click()
+    await app.settle()
+    expect(notes()).toEqual(['A', 'C', 'B'])
+    app.root.querySelector<HTMLButtonElement>('[aria-label="Move note 1 down"]')!.click()
+    await app.settle()
+    expect(notes()).toEqual(['C', 'A', 'B'])
+    expect(app.root.querySelector<HTMLButtonElement>('[aria-label="Move note 1 up"]')!.disabled).toBe(true)
+    app.root.querySelector<HTMLButtonElement>('[aria-label="Remove note 2"]')!.click()
+    await app.settle()
+    expect(notes()).toEqual(['C', 'B'])
+  })
+
+  it('stops adding at 20 notes', async () => {
+    const full = { ...soup, notes: Array.from({ length: 20 }, (_, i) => `n${i}`) }
+    const app = await open(`/recipes/${soupId}/edit`, { [`GET ${recipes}/${soupId}`]: () => Response.json(full) })
+
+    expect(app.button('Add a note').disabled).toBe(true)
+  })
+})

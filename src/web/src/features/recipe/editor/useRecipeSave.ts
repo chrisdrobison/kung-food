@@ -12,7 +12,7 @@ export interface SaveAlert {
 }
 
 const fieldPattern =
-  /^(title|(ingredientGroups|stepGroups)\[\d+\]\.name|ingredientGroups\[\d+\]\.lines\[\d+\]\.(text|quantity|unit|food|note)|stepGroups\[\d+\]\.steps\[\d+\])$/
+  /^(title|(ingredientGroups|stepGroups)\[\d+\]\.name|ingredientGroups\[\d+\]\.lines\[\d+\]\.(text|quantity|unit|food|note)|stepGroups\[\d+\]\.steps\[\d+\]|yield\.(amount|amountTo|unit)|(prep|cook|total)Minutes|notes(\[\d+\])?)$/
 
 // The quantity chip holds the whole amount, so an error on its high end belongs there.
 // A refused link belongs to the step's text, which it points into.

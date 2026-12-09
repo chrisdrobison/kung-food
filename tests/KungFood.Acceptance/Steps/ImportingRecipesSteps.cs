@@ -194,6 +194,37 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     [Then("I am not told that I already have the recipe")]
     public Task ThenIAmNotToldIHaveIt() => screens.Import.ShouldNotWarnOfADuplicateAsync();
 
+    [Then(
+        "the draft's yield is {string} {string} with prep {int}, cook {int} and total {int} minutes"
+    )]
+    public Task ThenTheDraftHasFacts(string amount, string unit, int prep, int cook, int total) =>
+        screens.Import.ShouldPrefillTheFactsAsync(amount, unit, prep, cook, total);
+
+    [Then("the recipe shows the yield {string} and the times {string}, {string} and {string}")]
+    public async Task ThenTheRecipeShowsTheFacts(
+        string yield,
+        string prep,
+        string cook,
+        string total
+    )
+    {
+        await screens.Import.ShouldShowTheFactAsync("yield", yield);
+        await screens.Import.ShouldShowTheFactAsync("prep", prep);
+        await screens.Import.ShouldShowTheFactAsync("cook", cook);
+        await screens.Import.ShouldShowTheFactAsync("total", total);
+    }
+
+    [Then("the recipe shows the yield {string}")]
+    public Task ThenTheRecipeShowsTheYield(string yield) =>
+        screens.Import.ShouldShowTheFactAsync("yield", yield);
+
+    [Then("the amount of {string} is {string}")]
+    public Task ThenTheAmountOfIs(string food, string amount) =>
+        screens.Import.ShouldShowTheAmountOfAsync(food, amount);
+
+    [When("I set the servings to {int}")]
+    public Task WhenISetTheServings(int servings) => screens.Import.SetTheServingsAsync(servings);
+
     [Then("I am told that I already have this recipe from the same page")]
     public Task ThenIAmToldIHaveIt() => screens.Import.ShouldWarnOfADuplicateAsync();
 

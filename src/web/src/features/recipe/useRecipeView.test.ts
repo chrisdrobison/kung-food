@@ -34,10 +34,21 @@ describe('the chosen scale and units of a recipe', () => {
     expect(open('stew').view.scale.value).toBe('1')
   })
 
-  it('fall back to the defaults when the stored value is not one we offer', () => {
-    localStorage.setItem('kf-recipe-view:soup', JSON.stringify({ scale: '7/9', units: 'imperial' }))
+  it('keep a factor that came from setting servings, whatever fraction it is', () => {
+    localStorage.setItem('kf-recipe-view:soup', JSON.stringify({ scale: '7/9', units: 'metric' }))
     const { view } = open('soup')
-    expect([view.scale.value, view.units.value]).toEqual(['1', 'us'])
+    expect([view.scale.value, view.units.value]).toEqual(['7/9', 'metric'])
+  })
+
+  it.each(['0', '3/0', '-2', '1.5', 'two', '1/2/3'])('fall back to the defaults when the stored scale %s is not a factor above zero', (stored) => {
+    localStorage.setItem('kf-recipe-view:soup', JSON.stringify({ scale: stored }))
+    expect(open('soup').view.scale.value).toBe('1')
+  })
+
+  it('fall back to the defaults when the stored units are not ones we offer', () => {
+    localStorage.setItem('kf-recipe-view:soup', JSON.stringify({ scale: '2', units: 'imperial' }))
+    const { view } = open('soup')
+    expect([view.scale.value, view.units.value]).toEqual(['2', 'us'])
   })
 
   it('fall back to the defaults when the stored value is not readable', () => {

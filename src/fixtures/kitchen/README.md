@@ -16,6 +16,10 @@ The files cover display rounding: US customary volume (`us-volume-*.json`, issue
 
 `quantity` is left out when the line has none; a `range` adds `to`; `unit` is left out for a count; `note` is left out when there is none. `{"parsed": false}` means no structured parts. The parsed result's original text must equal `input`. Behaviour is described in [the plan](../../../doc/plans/04-measurement-and-scaling.md).
 
+## Servings rows
+
+`servings/servings.json` holds the servings rows, in a subfolder for the same reason. Each has an `id`, a `base` (`amount`, and `to` for a range) and either `wanted` servings or a `factor`. `expect` gives the exact `factor` (for `wanted`), the scaled `amount`, `to` for a range and the `text` shown as a count, or `{"refused": true}` for a zero or negative amount, servings or factor.
+
 ## Row
 
 ```json

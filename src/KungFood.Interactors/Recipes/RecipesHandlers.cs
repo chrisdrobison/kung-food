@@ -90,7 +90,8 @@ public static class RecipesHandlers
             RecipeIdentities.ForNew(),
             now,
             now,
-            1
+            1,
+            command.Facts
         );
         if (built.IsFailed)
             return (built, []);
@@ -174,7 +175,8 @@ public static class RecipesHandlers
             RecipeIdentities.Of(current),
             current.CreatedAt,
             clock.GetUtcNow(),
-            current.Version + 1
+            current.Version + 1,
+            command.Facts
         );
         if (built.IsFailed)
             return built;

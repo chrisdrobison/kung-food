@@ -790,7 +790,7 @@ describe('a draft of a recipe the household already has', () => {
 
     const body = (await posted(app, recipes)[0]!.json()) as NewRecipe
     expect(body.importId).toBe(importId)
-    expect(Object.keys(body).sort()).toEqual(['importId', 'ingredientGroups', 'stepGroups', 'title'].sort())
+    expect(Object.keys(body).sort()).toEqual(['importId', 'ingredientGroups', 'notes', 'stepGroups', 'title'].sort())
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes/new-recipe'))
   })
 
@@ -919,5 +919,55 @@ describe('the photo copied from the page', () => {
 
     expect(app.root.querySelector('[data-import-photo]')).toBeNull()
     expect('keepPhoto' in (await saved(app))).toBe(false)
+  })
+})
+
+describe('the yield, times and notes of a draft', () => {
+  const withFacts = () =>
+    open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () =>
+        Response.json(
+          detail({
+            draft: draft({
+              yield: 'Serves 4 to 6',
+              parsedYield: { amount: { numerator: 4, denominator: 1 }, amountTo: { numerator: 6, denominator: 1 }, unit: 'servings' },
+              prepMinutes: 10,
+              cookMinutes: 45,
+            }),
+          }),
+        ),
+    })
+
+  it('prefills the review editor with the yield, times and notes', async () => {
+    const app = await withFacts()
+
+    expect(app.input('Amount').value).toBe('4')
+    expect(app.input('To (optional)').value).toBe('6')
+    expect(app.input('What it makes').value).toBe('servings')
+    expect(app.input('Prep time').value).toBe('10')
+    expect(app.input('Cook time').value).toBe('45')
+    expect(app.input('Total time').value).toBe('')
+    expect(app.input('Note 1').value).toBe('Keeps two days.')
+  })
+
+  it('no longer says they are not saved', async () => {
+    const app = await withFacts()
+
+    expect(app.root.textContent).not.toContain('not saved with the recipe yet')
+    expect(app.root.querySelector('[data-source-left-out]')).toBeNull()
+  })
+
+  it('sends them when the recipe is saved', async () => {
+    const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
+    const app = await open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () => Response.json(detail({ draft: draft({ parsedYield: { amount: { numerator: 4, denominator: 1 }, amountTo: null, unit: 'servings' }, prepMinutes: 10 }) })),
+      [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
+      [`GET ${recipes}/new-recipe`]: () => Response.json(created),
+    })
+    app.button('Save recipe').click()
+    await later(app)
+
+    const body = (await posted(app, recipes)[0]!.json()) as NewRecipe
+    expect(body).toMatchObject({ yield: { amount: { numerator: 4, denominator: 1 }, unit: 'servings' }, prepMinutes: 10, notes: ['Keeps two days.'] })
   })
 })

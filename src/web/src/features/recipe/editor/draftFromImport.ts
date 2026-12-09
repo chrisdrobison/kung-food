@@ -12,6 +12,7 @@ import {
   type RecipeDraft,
   type StepGroupDraft,
 } from './recipeEditor'
+import { factsOfImport } from './recipeFacts'
 
 function lineOf(line: ImportDraftLineDetail, pasted: boolean, file: boolean): LineDraft {
   const chips = line.unsure ? noChips() : storedChips(line)
@@ -30,7 +31,7 @@ function lineOf(line: ImportDraftLineDetail, pasted: boolean, file: boolean): Li
 
 /**
  * The editor's draft for an import's draft: the same parts in the same order, each quantity as the exact fraction or range the
- * import holds. The yield, times, notes, image and author have no place in the editor and are not carried across.
+ * import holds. The yield (as code read it), times and notes come across for the member to change; the image and author do not.
  */
 export function draftFromImport(draft: ImportDraftDetail, pasted = false, file = false): RecipeDraft {
   const ingredientGroups: IngredientGroupDraft[] = draft.ingredientGroups.map((group) => ({
@@ -47,5 +48,6 @@ export function draftFromImport(draft: ImportDraftDetail, pasted = false, file =
     title: draft.title ?? '',
     ingredientGroups: ingredientGroups.length > 0 ? ingredientGroups : [blankIngredientGroup()],
     stepGroups: stepGroups.length > 0 ? stepGroups : [blankStepGroup()],
+    ...factsOfImport(draft),
   }
 }

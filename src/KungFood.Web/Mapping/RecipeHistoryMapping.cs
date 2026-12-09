@@ -119,8 +119,33 @@ internal static class RecipeHistoryMapping
                     RecipePart.IngredientGroups => RecipePartKind.IngredientGroups,
                     RecipePart.IngredientLines => RecipePartKind.IngredientLines,
                     RecipePart.StepGroups => RecipePartKind.StepGroups,
+                    RecipePart.Notes => RecipePartKind.Notes,
                     _ => RecipePartKind.Steps,
                 },
+            },
+            YieldChanged c => Of(RecipeChangeKind.YieldChanged) with
+            {
+                Yield = c.To?.ToDetail(),
+                PreviousYield = c.From?.ToDetail(),
+            },
+            TimeChanged c => Of(
+                c.Time switch
+                {
+                    RecipeTime.Prep => RecipeChangeKind.PrepTimeChanged,
+                    RecipeTime.Cook => RecipeChangeKind.CookTimeChanged,
+                    _ => RecipeChangeKind.TotalTimeChanged,
+                }
+            ) with
+            {
+                Minutes = c.ToMinutes,
+                PreviousMinutes = c.FromMinutes,
+            },
+            NoteAdded c => Of(RecipeChangeKind.NoteAdded) with { Note = c.Text },
+            NoteRemoved c => Of(RecipeChangeKind.NoteRemoved) with { Note = c.Text },
+            NoteChanged c => Of(RecipeChangeKind.NoteChanged) with
+            {
+                Note = c.To,
+                PreviousNote = c.From,
             },
             _ => throw new InvalidOperationException($"No contract for {change.GetType().Name}."),
         };

@@ -10,6 +10,7 @@ Tests of the Kitchen engine: the golden tables, and property tests over scaling,
 
 1. The golden tables are shared with the TypeScript port. Change a row there first, with a reason ([hard rule 8](../../CLAUDE.md#hard-rules)).
 2. A fixture file is read as a whole: `KitchenFixtures` runs every row of every `*.json` file in the folder.
+3a. `ServingsFixtures` reads `fixtures/servings/`; `ServingsScaleTests` runs its rows and refusals.
 3. `ParserFixtures` reads the parser rows in `fixtures/parse/`; `IngredientLineParserTests` runs them, and `IngredientLineParserPropertyTests` checks that arbitrary text never throws.
 
 ## Where things go

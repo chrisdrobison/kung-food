@@ -1,3 +1,4 @@
+using System.Numerics;
 using KungFood.Kitchen;
 
 namespace KungFood.DataSources.Postgres.Recipes;
@@ -56,7 +57,23 @@ internal static class RecipeMapping
                     row.ProvenanceFileName
                 )
                 : null
-        );
+        )
+        {
+            Yield = row is { YieldNumerator: not null } or { YieldUnit: not null }
+                ? new Domain.Recipes.RecipeYield(
+                    Fraction(row.YieldNumerator, row.YieldDenominator),
+                    Fraction(row.YieldNumeratorTo, row.YieldDenominatorTo),
+                    row.YieldUnit
+                )
+                : null,
+            PrepMinutes = row.PrepMinutes,
+            CookMinutes = row.CookMinutes,
+            TotalMinutes = row.TotalMinutes,
+            Notes = [.. row.Notes],
+        };
+
+    private static Rational? Fraction(BigInteger? numerator, BigInteger? denominator) =>
+        numerator is { } n && denominator is { } d ? new Rational(n, d) : null;
 
     public static Recipe ToRow(this Domain.Recipes.Recipe recipe, Guid householdId) =>
         new()
@@ -74,6 +91,15 @@ internal static class RecipeMapping
             ProvenanceParserVersion = recipe.Provenance?.ParserVersion,
             ProvenanceAiModel = recipe.Provenance?.AiModel,
             ProvenanceFileName = recipe.Provenance?.FileName,
+            YieldNumerator = recipe.Yield?.Amount?.Numerator,
+            YieldDenominator = recipe.Yield?.Amount?.Denominator,
+            YieldNumeratorTo = recipe.Yield?.AmountTo?.Numerator,
+            YieldDenominatorTo = recipe.Yield?.AmountTo?.Denominator,
+            YieldUnit = recipe.Yield?.Unit,
+            PrepMinutes = recipe.PrepMinutes,
+            CookMinutes = recipe.CookMinutes,
+            TotalMinutes = recipe.TotalMinutes,
+            Notes = [.. recipe.Notes],
             IngredientGroups =
             [
                 .. recipe.IngredientGroups.Select(

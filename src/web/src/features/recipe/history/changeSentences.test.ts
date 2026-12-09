@@ -172,3 +172,36 @@ describe('describing a list of changes', () => {
     expect(sentences).toEqual(['Flour: text “2 cups flour” → “2 c flour”'])
   })
 })
+
+describe('describing yield, times and notes', () => {
+  it('says a yield was added, changed and removed', () => {
+    const six = { amount: frac(6), amountTo: null, unit: 'servings' }
+    const eight = { amount: frac(8), amountTo: null, unit: 'servings' }
+    expect(describeChange(change({ kind: 'YieldChanged', yield: six }))).toBe('Yield added: 6 servings')
+    expect(describeChange(change({ kind: 'YieldChanged', previousYield: six, yield: eight }))).toBe('Yield changed from 6 servings to 8 servings')
+    expect(describeChange(change({ kind: 'YieldChanged', previousYield: six }))).toBe('Yield removed (was 6 servings)')
+  })
+
+  it('says a range and a yield in words', () => {
+    const range = { amount: frac(4), amountTo: frac(6), unit: 'servings' }
+    const words = { amount: null, amountTo: null, unit: 'one 9-inch pie' }
+    expect(describeChange(change({ kind: 'YieldChanged', previousYield: words, yield: range }))).toBe(
+      'Yield changed from one 9-inch pie to 4 to 6 servings',
+    )
+  })
+
+  it('says a time was added, changed and removed in hours and minutes', () => {
+    expect(describeChange(change({ kind: 'PrepTimeChanged', minutes: 45 }))).toBe('Prep time added: 45 min')
+    expect(describeChange(change({ kind: 'CookTimeChanged', previousMinutes: 45, minutes: 90 }))).toBe('Cook time changed from 45 min to 1 hr 30 min')
+    expect(describeChange(change({ kind: 'TotalTimeChanged', previousMinutes: 120 }))).toBe('Total time removed (was 2 hr)')
+  })
+
+  it('says a note was added, changed, removed and reordered', () => {
+    expect(describeChange(change({ kind: 'NoteAdded', note: 'Keeps two days.' }))).toBe('Note added: “Keeps two days.”')
+    expect(describeChange(change({ kind: 'NoteRemoved', note: 'Keeps two days.' }))).toBe('Note removed: “Keeps two days.”')
+    expect(describeChange(change({ kind: 'NoteChanged', previousNote: 'Keeps two days.', note: 'Keeps a week.' }))).toBe(
+      'Note changed: “Keeps two days.” → “Keeps a week.”',
+    )
+    expect(describeChange(change({ kind: 'PartsReordered', part: 'Notes' }))).toBe('Reordered the notes')
+  })
+})
