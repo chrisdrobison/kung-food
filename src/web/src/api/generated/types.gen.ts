@@ -88,6 +88,32 @@ export type ExternalProviders = {
 };
 
 /**
+ * A recipe found in a document that holds several.
+ */
+export type FoundRecipeDetail = {
+    /**
+     * The recipe's place in the document, from 0. Choose it by this number.
+     */
+    index: number | string;
+    /**
+     * The recipe's title as the document gives it.
+     */
+    title: string;
+    /**
+     * How many ingredient lines it has.
+     */
+    ingredientLines: number | string;
+    /**
+     * How many steps it has.
+     */
+    steps: number | string;
+    /**
+     * Its first three ingredient lines.
+     */
+    preview: Array<string>;
+};
+
+/**
  * An exact amount as a fraction, so 1/3 stays 1/3.
  */
 export type Fraction = {
@@ -199,6 +225,22 @@ export type ImportDetail = {
      * The uploaded file's name as kept: no folders, at most 200 characters. Null unless the import is of a file.
      */
     fileName?: null | string;
+    /**
+     * The import of the document this recipe was chosen from. Absent unless the import is a chosen recipe.
+     */
+    parentId?: null | string;
+    /**
+     * The recipe's place in the document it was chosen from. Absent unless the import is a chosen recipe.
+     */
+    partIndex?: null | number | string;
+    /**
+     * The recipes found in the document, in order. Present only when the state is needs-choice.
+     */
+    found?: null | Array<FoundRecipeDetail>;
+    /**
+     * The imports made from the recipes already chosen, by place in the document, leaving out any that were discarded or whose recipe was deleted. Present only when the state is needs-choice.
+     */
+    children?: null | Array<ImportListItem>;
 };
 
 /**
@@ -400,7 +442,7 @@ export type ImportDuplicateReason = 'SameSource' | 'SimilarContent';
 /**
  * Why a page was not fetched or read. Clients branch on this, never on the message.
  */
-export type ImportFailureCode = 'BlockedAddress' | 'NotAllowedByRobots' | 'TooLarge' | 'NotAWebPage' | 'TimedOut' | 'Unreachable' | 'BadStatus' | 'NothingReadable' | 'NoTextLayer' | 'Unreadable' | 'PasswordProtected' | 'TooLong' | 'NeedsModel' | 'TooManyPages' | 'TooManyImages';
+export type ImportFailureCode = 'BlockedAddress' | 'NotAllowedByRobots' | 'TooLarge' | 'NotAWebPage' | 'TimedOut' | 'Unreachable' | 'BadStatus' | 'NothingReadable' | 'NoTextLayer' | 'Unreadable' | 'PasswordProtected' | 'TooLong' | 'NeedsModel' | 'TooManyPages' | 'TooManyImages' | 'TooManyRecipes';
 
 /**
  * Why an import failed.
@@ -414,6 +456,45 @@ export type ImportFailureDetail = {
      * A sentence a person can read.
      */
     message: string;
+};
+
+/**
+ * An import as the queue of unfinished imports lists it, or as a document's chosen recipes list it.
+ */
+export type ImportListItem = {
+    /**
+     * The import's id.
+     */
+    id: string;
+    /**
+     * Whether the import is of a web address, of pasted text or of an uploaded file.
+     */
+    kind: ImportSourceKind;
+    /**
+     * Where the import stands.
+     */
+    state: ImportState;
+    /**
+     * What to call it: the draft's title, else the title found in the document, else the file name, else the address, else "Pasted text".
+     */
+    name: string;
+    /**
+     * When it was started.
+     */
+    startedAt: string;
+    failure: null | ImportFailureDetail;
+    /**
+     * The import of the document this recipe was chosen from. Null unless the import is a chosen recipe.
+     */
+    parentId: null | string;
+    /**
+     * The recipe's place in the document it was chosen from. Null unless the import is a chosen recipe.
+     */
+    partIndex: null | number | string;
+    /**
+     * The recipe saved from the import. Present only when the state is saved.
+     */
+    recipeId: null | string;
 };
 
 /**
@@ -450,7 +531,7 @@ export type ImportSourceKind = 'Url' | 'Text' | 'File';
 /**
  * Where an import stands.
  */
-export type ImportState = 'Queued' | 'Fetched' | 'Drafted' | 'Failed' | 'Saved' | 'RecipeDeleted';
+export type ImportState = 'Queued' | 'Fetched' | 'Drafted' | 'Failed' | 'NeedsChoice' | 'Saved' | 'RecipeDeleted' | 'Discarded';
 
 export type IngredientGroupDetail = {
     /**
@@ -607,6 +688,20 @@ export type NewImport = {
      * The recipe as pasted: not blank, up to 100,000 characters. Line endings are made `\n`; the text is otherwise kept as pasted.
      */
     text?: null | string;
+};
+
+/**
+ * The recipes to import from a document that holds several.
+ */
+export type NewImportChoice = {
+    /**
+     * The places (from 0) of the recipes to import, as the import's found recipes number them: at least one, each one of them, none twice, unless Whole is set.
+     */
+    indexes?: null | Array<number | string>;
+    /**
+     * Import the whole text as one recipe, as it was read before it was split. Then no indexes are given. Asking again answers the same import.
+     */
+    whole?: boolean;
 };
 
 export type NewIngredientGroup = {
@@ -1746,6 +1841,40 @@ export type GetHouseholdResponses = {
 
 export type GetHouseholdResponse = GetHouseholdResponses[keyof GetHouseholdResponses];
 
+export type ListImportsData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/imports';
+};
+
+export type ListImportsErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListImportsError = ListImportsErrors[keyof ListImportsErrors];
+
+export type ListImportsResponses = {
+    /**
+     * The unfinished imports.
+     */
+    200: Array<ImportListItem>;
+};
+
+export type ListImportsResponse = ListImportsResponses[keyof ListImportsResponses];
+
 export type StartImportData = {
     /**
      * The page's address, or the recipe's text.
@@ -1834,6 +1963,48 @@ export type StartFileImportResponses = {
 
 export type StartFileImportResponse = StartFileImportResponses[keyof StartFileImportResponses];
 
+export type DiscardImportData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The import's id.
+         */
+        importId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/imports/{importId}';
+};
+
+export type DiscardImportErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such import in it.
+     */
+    404: ProblemDetails;
+    /**
+     * A recipe was already saved from the import, or the import is being read, was already discarded or had its recipe deleted.
+     */
+    409: ProblemDetails;
+};
+
+export type DiscardImportError = DiscardImportErrors[keyof DiscardImportErrors];
+
+export type DiscardImportResponses = {
+    /**
+     * The import was discarded.
+     */
+    204: void;
+};
+
+export type DiscardImportResponse = DiscardImportResponses[keyof DiscardImportResponses];
+
 export type GetImportData = {
     body?: never;
     path: {
@@ -1871,6 +2042,55 @@ export type GetImportResponses = {
 };
 
 export type GetImportResponse = GetImportResponses[keyof GetImportResponses];
+
+export type ChooseImportRecipesData = {
+    /**
+     * The places of the recipes to import.
+     */
+    body: NewImportChoice;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The id of the import that is waiting for a choice.
+         */
+        importId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/imports/{importId}/choices';
+};
+
+export type ChooseImportRecipesErrors = {
+    /**
+     * No place was given, one was given twice, or one is not among the recipes found. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such import in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The import is not waiting for a choice.
+     */
+    409: ProblemDetails;
+};
+
+export type ChooseImportRecipesError = ChooseImportRecipesErrors[keyof ChooseImportRecipesErrors];
+
+export type ChooseImportRecipesResponses = {
+    /**
+     * The imports of the chosen recipes, queued to be read.
+     */
+    202: Array<ImportDetail>;
+};
+
+export type ChooseImportRecipesResponse = ChooseImportRecipesResponses[keyof ChooseImportRecipesResponses];
 
 export type AcceptInvitationData = {
     /**

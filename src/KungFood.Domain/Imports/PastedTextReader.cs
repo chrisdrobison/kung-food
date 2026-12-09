@@ -116,6 +116,16 @@ public static partial class PastedTextReader
         };
     }
 
+    /// <summary>True when the line is an ingredients heading such as "Ingredients", "INGREDIENTS:" or "## Ingredients".</summary>
+    public static bool IsIngredientsHeading(string line) =>
+        Heading(line.Trim()) == Part.Ingredients;
+
+    /// <summary>True when the line is any heading this reader knows: ingredients, method or notes.</summary>
+    public static bool IsHeading(string line) => Heading(line.Trim()) is not null;
+
+    /// <summary>The line without markdown heading marks, bold marks and trailing colons.</summary>
+    public static string PlainOf(string line) => Plain(line).Text;
+
     private static Part? Heading(string line)
     {
         var name = Plain(line).Text;

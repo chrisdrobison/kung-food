@@ -638,6 +638,76 @@ public class ImportsOverTheApi
         await Assert.That(deleted.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
 
+    [Test]
+    public async Task Pasted_text_with_several_recipes_waits_for_a_choice_makes_an_import_for_each_chosen_one_lists_them_and_can_be_discarded()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var imports = $"/api/households/{household}/imports";
+        static string Recipe(string title) =>
+            $"{title}\nIngredients\n2 cups flour\n1 tbsp salt\n3 eggs\nMethod\n1. Mix.\n2. Bake.";
+        var text = $"{Recipe("Lentil Soup")}\n{Recipe("Pear Tart")}\n{Recipe("Beet Salad")}";
+
+        var started = await browser.Post(imports, new { text });
+        var waiting = await started.Content.ReadFromJsonAsync<JsonElement>();
+        var parentId = waiting.GetProperty("id").GetGuid();
+        var read = await (
+            await browser.Get($"{imports}/{parentId}")
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        var none = await browser.Post(
+            $"{imports}/{parentId}/choices",
+            new { indexes = Array.Empty<int>() }
+        );
+        var chosen = await browser.Post(
+            $"{imports}/{parentId}/choices",
+            new { indexes = new[] { 1, 2 } }
+        );
+        var again = await browser.Post(
+            $"{imports}/{parentId}/choices",
+            new { indexes = new[] { 1 } }
+        );
+        var children = (await chosen.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()
+            .ToList();
+        var repeated = (await again.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()
+            .Single();
+        var drafted = await Settled(browser, household, children[0].GetProperty("id").GetGuid());
+        await Settled(browser, household, children[1].GetProperty("id").GetGuid());
+        var queue = await (await browser.Get(imports)).Content.ReadFromJsonAsync<JsonElement>();
+
+        await Assert.That(started.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
+        await Assert.That(waiting.GetProperty("state").GetString()).IsEqualTo("NeedsChoice");
+        await Assert.That(read.GetProperty("found").GetArrayLength()).IsEqualTo(3);
+        await AssertProblem(none, HttpStatusCode.BadRequest, "import-choice-invalid");
+        await Assert.That(chosen.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
+        await Assert
+            .That(repeated.GetProperty("id").GetGuid())
+            .IsEqualTo(children[0].GetProperty("id").GetGuid());
+        await Assert.That(drafted.GetProperty("state").GetString()).IsEqualTo("Drafted");
+        await Assert
+            .That(drafted.GetProperty("draft").GetProperty("title").GetString())
+            .IsEqualTo("Pear Tart");
+        await Assert.That(drafted.GetProperty("parentId").GetGuid()).IsEqualTo(parentId);
+        await Assert.That(queue.GetArrayLength()).IsEqualTo(3);
+
+        var saved = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new { title = "Pear Tart", importId = children[0].GetProperty("id").GetGuid() }
+        );
+        var discardSaved = await browser.Delete(
+            $"{imports}/{children[0].GetProperty("id").GetGuid()}"
+        );
+        var discarded = await browser.Delete($"{imports}/{parentId}");
+        var after = await (await browser.Get(imports)).Content.ReadFromJsonAsync<JsonElement>();
+
+        await Assert.That(saved.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        await AssertProblem(discardSaved, HttpStatusCode.Conflict, "import-already-saved");
+        await Assert.That(discarded.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert.That(after.GetArrayLength()).IsEqualTo(1);
+    }
+
     private static MultipartFormDataContent Upload(byte[] content, string name, string type)
     {
         var file = new ByteArrayContent(content);

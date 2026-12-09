@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace KungFood.Contracts;
 
 /// <summary>An import of a web page, of pasted text or of an uploaded file into a household.</summary>
@@ -15,6 +17,10 @@ namespace KungFood.Contracts;
 /// <param name="Kind">Whether the import is of a web address, of pasted text or of an uploaded file.</param>
 /// <param name="Text">The pasted text, or the text taken out of the uploaded file. Present only for a pasted-text or file import whose state is drafted, for the review screen.</param>
 /// <param name="FileName">The uploaded file's name as kept: no folders, at most 200 characters. Null unless the import is of a file.</param>
+/// <param name="ParentId">The import of the document this recipe was chosen from. Absent unless the import is a chosen recipe.</param>
+/// <param name="PartIndex">The recipe's place in the document it was chosen from. Absent unless the import is a chosen recipe.</param>
+/// <param name="Found">The recipes found in the document, in order. Present only when the state is needs-choice.</param>
+/// <param name="Children">The imports made from the recipes already chosen, by place in the document, leaving out any that were discarded or whose recipe was deleted. Present only when the state is needs-choice.</param>
 public sealed record ImportDetail(
     Guid Id,
     string? Url,
@@ -29,5 +35,11 @@ public sealed record ImportDetail(
     DateTimeOffset? RecipeDeletedAt = null,
     ImportSourceKind Kind = ImportSourceKind.Url,
     string? Text = null,
-    string? FileName = null
+    string? FileName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ParentId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PartIndex = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyList<FoundRecipeDetail>? Found = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyList<ImportListItem>? Children = null
 );

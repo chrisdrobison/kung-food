@@ -1285,6 +1285,61 @@
             }
           }
         }
+      },
+      "get": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Lists the household\u0027s imports that are not finished: being read, waiting for a choice, drafted and waiting for review, or failed.",
+        "description": "Newest first, at most 50. Imports that were saved, discarded or whose recipe was deleted are not listed. A recipe chosen from a document names that document\u0027s import in \u0060parentId\u0060.",
+        "operationId": "ListImports",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The unfinished imports.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportListItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/households/{householdId}/imports/files": {
@@ -1430,6 +1485,179 @@
           },
           "404": {
             "description": "There is no such household, or no such import in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Discards an import that is waiting for a choice, waiting for review or failed.",
+        "description": "Its stored file or text is removed and it leaves the queue; the record stays. Recipes already chosen from a discarded document are not touched. If the stored copy cannot be removed at that moment the import is still discarded and the failure is logged.",
+        "operationId": "DiscardImport",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "importId",
+            "in": "path",
+            "description": "The import\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The import was discarded."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such import in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A recipe was already saved from the import, or the import is being read, was already discarded or had its recipe deleted.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/imports/{importId}/choices": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Starts an import of each chosen recipe of a document that holds several.",
+        "description": "Each chosen recipe becomes an import of its own, kept with its own part of the text, and is read in the background. The answer lists them in the order asked. A recipe chosen before is answered with the import already made for it, and no second one is made. The document\u0027s import stays waiting, so more can be chosen later.",
+        "operationId": "ChooseImportRecipes",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "importId",
+            "in": "path",
+            "description": "The id of the import that is waiting for a choice.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The places of the recipes to import.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImportChoice"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImportChoice"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImportChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The imports of the chosen recipes, queued to be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportDetail"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No place was given, one was given twice, or one is not among the recipes found. Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such import in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The import is not waiting for a choice.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2303,6 +2531,57 @@
         },
         "description": "Which outside sign-in providers this server has been set up for."
       },
+      "FoundRecipeDetail": {
+        "required": [
+          "index",
+          "title",
+          "ingredientLines",
+          "steps",
+          "preview"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The recipe\u0027s place in the document, from 0. Choose it by this number.",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string",
+            "description": "The recipe\u0027s title as the document gives it."
+          },
+          "ingredientLines": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many ingredient lines it has.",
+            "format": "int32"
+          },
+          "steps": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many steps it has.",
+            "format": "int32"
+          },
+          "preview": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its first three ingredient lines."
+          }
+        },
+        "description": "A recipe found in a document that holds several."
+      },
       "Fraction": {
         "required": [
           "numerator",
@@ -2512,6 +2791,44 @@
               "string"
             ],
             "description": "The uploaded file\u0027s name as kept: no folders, at most 200 characters. Null unless the import is of a file."
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The import of the document this recipe was chosen from. Absent unless the import is a chosen recipe.",
+            "format": "uuid"
+          },
+          "partIndex": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The recipe\u0027s place in the document it was chosen from. Absent unless the import is a chosen recipe.",
+            "format": "int32"
+          },
+          "found": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FoundRecipeDetail"
+            },
+            "description": "The recipes found in the document, in order. Present only when the state is needs-choice."
+          },
+          "children": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ImportListItem"
+            },
+            "description": "The imports made from the recipes already chosen, by place in the document, leaving out any that were discarded or whose recipe was deleted. Present only when the state is needs-choice."
           }
         },
         "description": "An import of a web page, of pasted text or of an uploaded file into a household."
@@ -2879,7 +3196,8 @@
           "TooLong",
           "NeedsModel",
           "TooManyPages",
-          "TooManyImages"
+          "TooManyImages",
+          "TooManyRecipes"
         ],
         "type": "string",
         "description": "Why a page was not fetched or read. Clients branch on this, never on the message."
@@ -2901,6 +3219,82 @@
           }
         },
         "description": "Why an import failed."
+      },
+      "ImportListItem": {
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "name",
+          "startedAt",
+          "failure",
+          "parentId",
+          "partIndex",
+          "recipeId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The import\u0027s id.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "Whether the import is of a web address, of pasted text or of an uploaded file.",
+            "$ref": "#/components/schemas/ImportSourceKind"
+          },
+          "state": {
+            "description": "Where the import stands.",
+            "$ref": "#/components/schemas/ImportState"
+          },
+          "name": {
+            "type": "string",
+            "description": "What to call it: the draft\u0027s title, else the title found in the document, else the file name, else the address, else \u0022Pasted text\u0022."
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "When it was started.",
+            "format": "date-time"
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why it failed. Present only when the state is failed.",
+                "$ref": "#/components/schemas/ImportFailureDetail"
+              }
+            ]
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The import of the document this recipe was chosen from. Null unless the import is a chosen recipe.",
+            "format": "uuid"
+          },
+          "partIndex": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The recipe\u0027s place in the document it was chosen from. Null unless the import is a chosen recipe.",
+            "format": "int32"
+          },
+          "recipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe saved from the import. Present only when the state is saved.",
+            "format": "uuid"
+          }
+        },
+        "description": "An import as the queue of unfinished imports lists it, or as a document\u0027s chosen recipes list it."
       },
       "ImportSnapshotDetail": {
         "required": [
@@ -2960,8 +3354,10 @@
           "Fetched",
           "Drafted",
           "Failed",
+          "NeedsChoice",
           "Saved",
-          "RecipeDeleted"
+          "RecipeDeleted",
+          "Discarded"
         ],
         "type": "string",
         "description": "Where an import stands."
@@ -3245,6 +3641,32 @@
           }
         },
         "description": "A web page or a recipe\u0027s text to import. Give exactly one of \u0060url\u0060 and \u0060text\u0060."
+      },
+      "NewImportChoice": {
+        "type": "object",
+        "properties": {
+          "indexes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "The places (from 0) of the recipes to import, as the import\u0027s found recipes number them: at least one, each one of them, none twice, unless Whole is set."
+          },
+          "whole": {
+            "type": "boolean",
+            "description": "Import the whole text as one recipe, as it was read before it was split. Then no indexes are given. Asking again answers the same import.",
+            "default": false
+          }
+        },
+        "description": "The recipes to import from a document that holds several."
       },
       "NewIngredientGroup": {
         "required": [

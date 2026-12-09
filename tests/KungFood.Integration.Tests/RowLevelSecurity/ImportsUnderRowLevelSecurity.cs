@@ -341,6 +341,112 @@ public class ImportsUnderRowLevelSecurity
             .IsEqualTo(ImportStatus.Queued);
     }
 
+    [Test]
+    public async Task A_chosen_recipe_keeps_its_parent_and_place_and_only_one_live_import_exists_for_a_place()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
+        var parent = Queued(seeded.AccountA);
+        await imports.AddAsync(seeded.HouseholdA, parent);
+        await imports.MarkNeedsChoiceAsync(seeded.HouseholdA, parent.Id, Snapshot(null));
+        var child = Child(seeded.AccountA, parent.Id, 2, "Pear Tart");
+
+        await imports.AddAsync(seeded.HouseholdA, child);
+        var twin = async () =>
+            await imports.AddAsync(
+                seeded.HouseholdA,
+                Child(seeded.AccountA, parent.Id, 2, "Pear Tart")
+            );
+        var read = await imports.FindAsync(seeded.HouseholdA, child.Id);
+        var children = await imports.ListChildrenAsync(seeded.HouseholdA, parent.Id);
+        await imports.MarkFailedAsync(seeded.HouseholdA, child.Id, ImportFailure.Unreadable);
+        await imports.MarkDiscardedAsync(seeded.HouseholdA, child.Id);
+        await imports.AddAsync(
+            seeded.HouseholdA,
+            Child(seeded.AccountA, parent.Id, 2, "Pear Tart")
+        );
+
+        await Assert.That(read!.ParentId).IsEqualTo(parent.Id);
+        await Assert.That(read.PartIndex).IsEqualTo(2);
+        await Assert.That(read.PartTitle).IsEqualTo("Pear Tart");
+        await Assert.That(children.Select(c => c.Id)).IsEquivalentTo([child.Id]);
+        await Assert.That(twin).Throws<Exception>();
+        await Assert
+            .That((await imports.ListChildrenAsync(seeded.HouseholdA, parent.Id)).Count)
+            .IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task The_queue_lists_unfinished_imports_newest_first_and_only_of_the_household()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
+        var older = Queued(seeded.AccountA);
+        var newer = Queued(seeded.AccountA) with { StartedAt = Started.AddMinutes(5) };
+        var discarded = Queued(seeded.AccountA) with { StartedAt = Started.AddMinutes(6) };
+        var other = Queued(seeded.AccountB);
+        foreach (var import in new[] { older, newer, discarded })
+            await imports.AddAsync(seeded.HouseholdA, import);
+        await imports.AddAsync(seeded.HouseholdB, other);
+        await imports.MarkFailedAsync(seeded.HouseholdA, discarded.Id, ImportFailure.TimedOut);
+        await imports.MarkDiscardedAsync(seeded.HouseholdA, discarded.Id);
+
+        var listed = await imports.ListOpenAsync(seeded.HouseholdA, 50);
+        var capped = await imports.ListOpenAsync(seeded.HouseholdA, 1);
+
+        await Assert.That(listed.Select(i => i.Id).SequenceEqual([newer.Id, older.Id])).IsTrue();
+        await Assert.That(capped.Select(i => i.Id)).IsEquivalentTo([newer.Id]);
+    }
+
+    [Test]
+    public async Task Discarding_drops_the_snapshot_and_draft_only_from_a_waiting_drafted_or_failed_import_of_the_household()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
+        var waiting = Queued(seeded.AccountA);
+        var queued = Queued(seeded.AccountA);
+        await imports.AddAsync(seeded.HouseholdA, waiting);
+        await imports.AddAsync(seeded.HouseholdA, queued);
+        await imports.MarkNeedsChoiceAsync(seeded.HouseholdA, waiting.Id, Snapshot(null));
+
+        var byOther = await imports.MarkDiscardedAsync(seeded.HouseholdB, waiting.Id);
+        var whileQueued = await imports.MarkDiscardedAsync(seeded.HouseholdA, queued.Id);
+        var discarded = await imports.MarkDiscardedAsync(seeded.HouseholdA, waiting.Id);
+        var twice = await imports.MarkDiscardedAsync(seeded.HouseholdA, waiting.Id);
+        var failedAfter = await imports.MarkFailedAsync(
+            seeded.HouseholdA,
+            waiting.Id,
+            ImportFailure.TimedOut
+        );
+
+        var read = await imports.FindAsync(seeded.HouseholdA, waiting.Id);
+        await Assert.That(byOther).IsFalse();
+        await Assert.That(whileQueued).IsFalse();
+        await Assert.That(discarded).IsTrue();
+        await Assert.That(twice).IsFalse();
+        await Assert.That(failedAfter).IsFalse();
+        await Assert.That(read!.Status).IsEqualTo(ImportStatus.Discarded);
+        await Assert.That(read.Snapshot).IsNull();
+    }
+
+    private static Import Child(Guid startedBy, Guid parent, int index, string title) =>
+        Queued(startedBy) with
+        {
+            SourceUrl = null,
+            Status = ImportStatus.Fetched,
+            Kind = ImportSourceKind.Text,
+            ParentId = parent,
+            PartIndex = index,
+            PartTitle = title,
+            Snapshot = Snapshot(null) with { FinalUrl = null, ContentType = "text/plain" },
+        };
+
     private static PageSnapshot Snapshot(string? charset) =>
         new(
             new BlobId(Guid.NewGuid()),

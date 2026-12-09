@@ -143,6 +143,24 @@ internal static class Problems
         StatusCodes.Status409Conflict
     );
 
+    internal static readonly Problem ImportChoiceInvalid = new(
+        "urn:kungfood:problem:import-choice-invalid",
+        "That is not a choice among the recipes found",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem ImportHasNoChoice = new(
+        "urn:kungfood:problem:import-has-no-choice",
+        "The import is not waiting for a choice of recipes",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem ImportNotDiscardable = new(
+        "urn:kungfood:problem:import-not-discardable",
+        "The import cannot be discarded",
+        StatusCodes.Status409Conflict
+    );
+
     internal static readonly Problem OwnerOnly = new(
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",

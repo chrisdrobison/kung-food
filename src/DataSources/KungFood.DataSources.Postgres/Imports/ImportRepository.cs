@@ -197,12 +197,128 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                         && i.Status != ImportStatus.Failed
                         && i.Status != ImportStatus.Saved
                         && i.Status != ImportStatus.RecipeDeleted
+                        && i.Status != ImportStatus.Discarded
                     )
                     .ExecuteUpdateAsync(
                         set =>
                             set.SetProperty(i => i.Status, ImportStatus.Failed)
                                 .SetProperty(i => i.Failure, failure)
                                 .SetProperty(i => i.Draft, (string?)null),
+                        cancellationToken
+                    ),
+            cancellationToken
+        ) > 0;
+
+    public async Task<bool> MarkNeedsChoiceAsync(
+        Guid householdId,
+        Guid importId,
+        PageSnapshot snapshot,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Imports.Where(i =>
+                        i.HouseholdId == householdId
+                        && i.Id == importId
+                        && i.Status == ImportStatus.Queued
+                    )
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(i => i.Status, ImportStatus.NeedsChoice)
+                                .SetProperty(i => i.SnapshotBlobId, snapshot.Blob.Value)
+                                .SetProperty(
+                                    i => i.SnapshotFinalUrl,
+                                    snapshot.FinalUrl?.AbsoluteUri
+                                )
+                                .SetProperty(i => i.SnapshotFetchedAt, snapshot.FetchedAt)
+                                .SetProperty(i => i.SnapshotSha256, snapshot.Sha256)
+                                .SetProperty(i => i.SnapshotContentType, snapshot.ContentType)
+                                .SetProperty(i => i.SnapshotSize, snapshot.Size)
+                                .SetProperty(i => i.SnapshotCharset, snapshot.Charset),
+                        cancellationToken
+                    ),
+            cancellationToken
+        ) > 0;
+
+    public async Task<IReadOnlyList<Domain.Imports.Import>> ListChildrenAsync(
+        Guid householdId,
+        Guid parentId,
+        CancellationToken cancellationToken = default
+    ) =>
+        [
+            .. (
+                await db.InHouseholdAsync(
+                    householdId,
+                    () =>
+                        db
+                            .Imports.AsNoTracking()
+                            .Where(i => i.HouseholdId == householdId && i.ParentId == parentId)
+                            .OrderBy(i => i.PartIndex)
+                            .ThenBy(i => i.StartedAt)
+                            .ToListAsync(cancellationToken),
+                    cancellationToken
+                )
+            ).Select(row => row.ToDomain()),
+        ];
+
+    public async Task<IReadOnlyList<Domain.Imports.Import>> ListOpenAsync(
+        Guid householdId,
+        int limit,
+        CancellationToken cancellationToken = default
+    ) =>
+        [
+            .. (
+                await db.InHouseholdAsync(
+                    householdId,
+                    () =>
+                        db
+                            .Imports.AsNoTracking()
+                            .Where(i =>
+                                i.HouseholdId == householdId
+                                && i.Status != ImportStatus.Saved
+                                && i.Status != ImportStatus.RecipeDeleted
+                                && i.Status != ImportStatus.Discarded
+                            )
+                            .OrderByDescending(i => i.StartedAt)
+                            .ThenByDescending(i => i.Id)
+                            .Take(limit)
+                            .ToListAsync(cancellationToken),
+                    cancellationToken
+                )
+            ).Select(row => row.ToDomain()),
+        ];
+
+    public async Task<bool> MarkDiscardedAsync(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Imports.Where(i =>
+                        i.HouseholdId == householdId
+                        && i.Id == importId
+                        && (
+                            i.Status == ImportStatus.NeedsChoice
+                            || i.Status == ImportStatus.Drafted
+                            || i.Status == ImportStatus.Failed
+                        )
+                    )
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(i => i.Status, ImportStatus.Discarded)
+                                .SetProperty(i => i.Draft, (string?)null)
+                                .SetProperty(i => i.SnapshotBlobId, (Guid?)null)
+                                .SetProperty(i => i.SnapshotFinalUrl, (string?)null)
+                                .SetProperty(i => i.SnapshotFetchedAt, (DateTimeOffset?)null)
+                                .SetProperty(i => i.SnapshotSha256, (string?)null)
+                                .SetProperty(i => i.SnapshotContentType, (string?)null)
+                                .SetProperty(i => i.SnapshotSize, (long?)null)
+                                .SetProperty(i => i.SnapshotCharset, (string?)null),
                         cancellationToken
                     ),
             cancellationToken

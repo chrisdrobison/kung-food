@@ -10,10 +10,12 @@ export type ImportPhase =
   | 'loading'
   | 'progress'
   | 'timedOut'
+  | 'choose'
   | 'drafted'
   | 'failed'
   | 'saved'
   | 'recipeDeleted'
+  | 'discarded'
   | 'notFound'
   | 'unreachable'
   | 'error'
@@ -24,9 +26,13 @@ interface Options {
   giveUpMs?: number
 }
 
-const running = (detail: ImportDetail) => detail.state === 'Queued' || detail.state === 'Fetched'
+const beingRead = (state: string) => state === 'Queued' || state === 'Fetched'
 
-/** One import, read again while it is queued or fetched, until it settles, the page is left or the wait is too long. */
+// A document waiting for a choice is read again while any recipe chosen from it is still being read.
+const running = (detail: ImportDetail) =>
+  beingRead(detail.state) || (detail.state === 'NeedsChoice' && (detail.children ?? []).some((child) => beingRead(child.state)))
+
+/** One import, read again while it is queued or fetched (or, waiting for a choice, while a chosen recipe is), until it settles, the page is left or the wait is too long. */
 export function useImport(importId: string, options: Options = {}) {
   const { load = loadImport, intervalMs = pollIntervalMs, giveUpMs = giveUpAfterMs } = options
   const detail = shallowRef<ImportDetail | null>(null)
@@ -71,8 +77,10 @@ export function useImport(importId: string, options: Options = {}) {
     if (failure.value) return failure.value.kind === 'problem' ? 'error' : failure.value.kind
     const current = detail.value
     if (!current) return 'loading'
+    if (current.state === 'NeedsChoice') return 'choose'
     if (running(current)) return gaveUp.value ? 'timedOut' : 'progress'
-    return current.state === 'RecipeDeleted' ? 'recipeDeleted' : (current.state.toLowerCase() as 'drafted' | 'failed' | 'saved')
+    if (current.state === 'RecipeDeleted') return 'recipeDeleted'
+    return current.state.toLowerCase() as 'drafted' | 'failed' | 'saved' | 'discarded'
   })
 
   onScopeDispose(stop)

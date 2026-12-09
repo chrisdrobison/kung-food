@@ -140,3 +140,16 @@ Feature: Importing recipes
     Then I see the recipe "Smoky Lentil & Tomato Stew" imported from the recipe site
     When I open my recipes
     Then the list has 2 recipes titled "Smoky Lentil & Tomato Stew"
+
+  Scenario: A member uploads a PDF of several recipes, ticks two, sees them in the queue, opens one and saves it
+    Given "Casey Cook" has created an account and is signed in
+    When I choose to import a recipe from a file
+    And I upload a PDF of a cookbook with three recipes named "cookbook.pdf"
+    Then I am told the file holds 3 recipes
+    When I tick the recipes "Pear Tart" and "Beet Salad" and import them
+    And I open the import screen
+    Then the queue lists "Pear Tart" and "Beet Salad" under "cookbook.pdf", each ready to review
+    When I open "Pear Tart" from the queue
+    Then a draft appears titled "Pear Tart" with 3 ingredients and 2 steps
+    When I save the recipe
+    Then I see the recipe "Pear Tart" imported from the file "cookbook.pdf"

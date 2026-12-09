@@ -48,6 +48,52 @@ public sealed class ImportScreen(Device device)
         await Main.GetByRole(AriaRole.Button, new() { Name = "Import file" }).ClickAsync();
     }
 
+    private ILocator Queue => Main.Locator("[data-import-queue]");
+
+    public async Task ShouldOfferAChoiceOfAsync(int count) =>
+        await Expect(
+                Main.GetByRole(
+                    AriaRole.Heading,
+                    new() { Name = $"This file holds {count} recipes" }
+                )
+            )
+            .ToBeVisibleAsync();
+
+    public async Task ChooseRecipesAsync(params string[] titles)
+    {
+        foreach (var title in titles)
+            await Main.GetByRole(AriaRole.Checkbox, new() { Name = title }).CheckAsync();
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Import the selected recipes" })
+            .ClickAsync();
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Already chosen" }))
+            .ToBeVisibleAsync();
+    }
+
+    public async Task OpenTheImportScreenAsync()
+    {
+        await device.Page.GotoAsync("/recipes/import");
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Import a recipe" }))
+            .ToBeVisibleAsync();
+    }
+
+    public async Task ShouldQueueUnderAsync(string document, params string[] titles)
+    {
+        await Expect(Queue.GetByRole(AriaRole.Heading, new() { Name = "Imports in progress" }))
+            .ToBeVisibleAsync();
+        await Expect(Queue.Locator("[data-import-item]").Filter(new() { HasText = document }).First)
+            .ToContainTextAsync("Waiting for you to choose recipes");
+        foreach (var title in titles)
+            await Expect(
+                    Queue
+                        .Locator("[data-import-children] [data-import-item]")
+                        .Filter(new() { HasText = title })
+                )
+                .ToContainTextAsync("Ready to review");
+    }
+
+    public Task OpenFromTheQueueAsync(string name) =>
+        Queue.GetByRole(AriaRole.Link, new() { Name = name }).ClickAsync();
+
     public async Task ShouldSayScansAreReadByAiAsync() =>
         await Expect(Main)
             .ToContainTextAsync(

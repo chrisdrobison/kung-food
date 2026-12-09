@@ -3,9 +3,11 @@ using System.Text;
 using FluentResults;
 using KungFood.Application.Imports;
 using KungFood.Domain.Blobs;
+using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
 using KungFood.Interactors.Models;
 using KungFood.Repositories;
+using Microsoft.Extensions.Logging;
 using Wolverine;
 using Wolverine.Attributes;
 
@@ -62,13 +64,19 @@ public static class ImportsHandlers
             new Blob(bytes, "text/plain; charset=utf-8"),
             cancellationToken
         );
+        var several = RecipeSplitter.FindSeveral(text).Count;
         var import = new Import(
             Guid.CreateVersion7(),
             null,
-            ImportStatus.Fetched,
+            several switch
+            {
+                0 => ImportStatus.Fetched,
+                <= ImportRules.MaxFoundRecipes => ImportStatus.NeedsChoice,
+                _ => ImportStatus.Failed,
+            },
             command.Caller.AccountId,
             now,
-            null,
+            several > ImportRules.MaxFoundRecipes ? ImportFailure.TooManyRecipes : null,
             new PageSnapshot(
                 blob,
                 null,
@@ -89,7 +97,12 @@ public static class ImportsHandlers
             await blobs.RemoveAsync(householdId, blob, CancellationToken.None);
             throw;
         }
-        return (Result.Ok(import), [new DraftImport(command.Caller, import.Id)]);
+        return (
+            Result.Ok(import),
+            import.Status == ImportStatus.Fetched
+                ? [new DraftImport(command.Caller, import.Id)]
+                : []
+        );
     }
 
     public static async Task<(Result<Import>, OutgoingMessages)> Handle(
@@ -264,6 +277,25 @@ public static class ImportsHandlers
             return [];
         }
 
+        if (!outcome.IsFailed && RecipeSplitter.FindSeveral(outcome.Text) is { Count: > 1 } found)
+        {
+            if (found.Count > ImportRules.MaxFoundRecipes)
+                await imports.MarkFailedAsync(
+                    householdId,
+                    command.ImportId,
+                    ImportFailure.TooManyRecipes,
+                    cancellationToken
+                );
+            else
+                await imports.MarkNeedsChoiceAsync(
+                    householdId,
+                    command.ImportId,
+                    snapshot,
+                    cancellationToken
+                );
+            return [];
+        }
+
         return await imports.MarkFetchedAsync(
             householdId,
             command.ImportId,
@@ -279,9 +311,11 @@ public static class ImportsHandlers
         Blob file,
         PageSnapshot snapshot
     ) =>
-        ImportFileTypes.KindOf(snapshot.ContentType) is { } kind && !kind.IsPicture()
+        snapshot.ContentType == "text/plain"
+            ? DocumentTextOutcome.Read(Encoding.UTF8.GetString(file.Content))
+        : ImportFileTypes.KindOf(snapshot.ContentType) is { } kind && !kind.IsPicture()
             ? documents.Read(file.Content, kind)
-            : DocumentTextOutcome.Failed(ImportFailure.Unreadable);
+        : DocumentTextOutcome.Failed(ImportFailure.Unreadable);
 
     public static async Task Handle(
         DraftImport command,
@@ -450,6 +484,235 @@ public static class ImportsHandlers
         )
             return Result.Ok(import with { Text = outcome.Text });
 
+        if (import is { Status: ImportStatus.NeedsChoice, Snapshot: { } waiting })
+        {
+            var children = await imports.ListChildrenAsync(
+                householdId,
+                import.Id,
+                cancellationToken
+            );
+            return Result.Ok(
+                import with
+                {
+                    Found = await FoundAsync(
+                        householdId,
+                        waiting,
+                        blobs,
+                        documents,
+                        cancellationToken
+                    ),
+                    Children = [.. children.Where(Chosen)],
+                }
+            );
+        }
+
         return Result.Ok(import);
+    }
+
+    private static bool Chosen(Import child) =>
+        child.Status is not (ImportStatus.Discarded or ImportStatus.RecipeDeleted);
+
+    private static async Task<IReadOnlyList<FoundRecipe>?> FoundAsync(
+        Guid householdId,
+        PageSnapshot snapshot,
+        IBlobStore blobs,
+        IDocumentText documents,
+        CancellationToken cancellationToken
+    ) =>
+        await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken) is { } stored
+        && TextOf(documents, stored, snapshot) is { IsFailed: false } outcome
+            ? RecipeSplitter.FindSeveral(outcome.Text)
+            : null;
+
+    public static async Task<(Result<IReadOnlyList<Import>>, OutgoingMessages)> Handle(
+        ChooseRecipes command,
+        IImportRepository imports,
+        IBlobStore blobs,
+        IDocumentText documents,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await imports.FindAsync(householdId, command.ImportId, cancellationToken)
+            is not { } parent
+        )
+            return (Result.Fail<IReadOnlyList<Import>>(new NoSuchImport()), []);
+        if (parent is not { Status: ImportStatus.NeedsChoice, Snapshot: { } snapshot })
+            return (Result.Fail<IReadOnlyList<Import>>(new ImportHasNoChoice()), []);
+        if (
+            command.Whole
+                ? command.Indexes.Count != 0
+                : command.Indexes.Count == 0
+                    || command.Indexes.Distinct().Count() != command.Indexes.Count
+        )
+            return (Result.Fail<IReadOnlyList<Import>>(new ImportChoiceInvalid()), []);
+
+        var found = await FoundAsync(householdId, snapshot, blobs, documents, cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"The text of import {parent.Id} could not be read again."
+            );
+        if (!command.Whole && command.Indexes.Any(index => index < 0 || index >= found.Count))
+            return (Result.Fail<IReadOnlyList<Import>>(new ImportChoiceInvalid()), []);
+
+        var wanted = command.Whole
+            ? [await WholeAsync(parent, householdId, snapshot, blobs, documents, cancellationToken)]
+            : command.Indexes.Select(index => found[index]).ToList();
+
+        var existing = (await imports.ListChildrenAsync(householdId, parent.Id, cancellationToken))
+            .Where(Chosen)
+            .ToDictionary(child => child.PartIndex!.Value);
+        var answered = new List<Import>();
+        var messages = new OutgoingMessages();
+        foreach (var recipe in wanted)
+        {
+            if (existing.TryGetValue(recipe.Index, out var child))
+            {
+                if (child.Status == ImportStatus.Fetched)
+                    messages.Add(new DraftImport(command.Caller, child.Id));
+            }
+            else
+            {
+                child = await AddChildAsync(
+                    command.Caller,
+                    parent,
+                    recipe,
+                    imports,
+                    blobs,
+                    clock,
+                    cancellationToken
+                );
+                messages.Add(new DraftImport(command.Caller, child.Id));
+            }
+            answered.Add(child);
+        }
+        return (Result.Ok<IReadOnlyList<Import>>(answered), messages);
+    }
+
+    private static async Task<FoundRecipe> WholeAsync(
+        Import parent,
+        Guid householdId,
+        PageSnapshot snapshot,
+        IBlobStore blobs,
+        IDocumentText documents,
+        CancellationToken cancellationToken
+    )
+    {
+        var stored = await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken)
+            ?? throw new InvalidOperationException($"The text of import {parent.Id} is gone.");
+        var text = TextOf(documents, stored, snapshot).Text ?? "";
+        const string suffix = ", as one recipe";
+        var name = parent.DisplayName;
+        var room = ImportRules.FileNameMaxLength - suffix.Length;
+        var title = (name.Length > room ? name[..room] : name) + suffix;
+        return new FoundRecipe(ImportRules.WholeIndex, title, 0, 0, [], text);
+    }
+
+    private static async Task<Import> AddChildAsync(
+        Caller caller,
+        Import parent,
+        FoundRecipe recipe,
+        IImportRepository imports,
+        IBlobStore blobs,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = caller.HouseholdId;
+        var bytes = Encoding.UTF8.GetBytes(recipe.Text);
+        var now = clock.GetUtcNow();
+        var blob = await blobs.StoreAsync(
+            householdId,
+            new Blob(bytes, "text/plain; charset=utf-8"),
+            cancellationToken
+        );
+        var child = new Import(
+            Guid.CreateVersion7(),
+            null,
+            ImportStatus.Fetched,
+            caller.AccountId,
+            now,
+            null,
+            new PageSnapshot(
+                blob,
+                null,
+                now,
+                Convert.ToHexStringLower(SHA256.HashData(bytes)),
+                "text/plain",
+                bytes.LongLength,
+                "utf-8"
+            ),
+            Kind: parent.Kind,
+            FileName: parent.FileName,
+            ParentId: parent.Id,
+            PartIndex: recipe.Index,
+            PartTitle: recipe.Title
+        );
+        try
+        {
+            await imports.AddAsync(householdId, child, cancellationToken);
+        }
+        catch
+        {
+            await blobs.RemoveAsync(householdId, blob, CancellationToken.None);
+            throw;
+        }
+        return child;
+    }
+
+    public static Task<IReadOnlyList<Import>> Handle(
+        ListImports query,
+        IImportRepository imports,
+        CancellationToken cancellationToken
+    ) =>
+        imports.ListOpenAsync(
+            query.Caller.HouseholdId,
+            ImportRules.QueueMaxItems,
+            cancellationToken
+        );
+
+    public static async Task<Result> Handle(
+        DiscardImport command,
+        IImportRepository imports,
+        IBlobStore blobs,
+        ILoggerFactory logs,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await imports.FindAsync(householdId, command.ImportId, cancellationToken)
+            is not { } import
+        )
+            return Result.Fail(new NoSuchImport());
+        if (import.Status == ImportStatus.Saved)
+            return Result.Fail(new ImportAlreadySaved());
+        if (
+            import.Status
+                is not (ImportStatus.NeedsChoice or ImportStatus.Drafted or ImportStatus.Failed)
+            || !await imports.MarkDiscardedAsync(householdId, import.Id, cancellationToken)
+        )
+            return Result.Fail(new ImportNotDiscardable());
+
+        if (import.Snapshot is { } snapshot)
+        {
+            try
+            {
+                await blobs.RemoveAsync(householdId, snapshot.Blob, cancellationToken);
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                logs.CreateLogger("KungFood.Imports")
+                    .LogError(
+                        failure,
+                        "The snapshot {Blob} of import {ImportId} was not removed after it was discarded.",
+                        snapshot.Blob.Value,
+                        import.Id
+                    );
+            }
+        }
+
+        return Result.Ok();
     }
 }

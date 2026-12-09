@@ -259,6 +259,20 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             import
                 .Property(i => i.FileName)
                 .HasMaxLength(Domain.Imports.ImportRules.FileNameMaxLength);
+            import
+                .Property(i => i.PartTitle)
+                .HasMaxLength(Domain.Recipes.RecipeRules.TitleMaxLength);
+            import
+                .HasIndex(i => new
+                {
+                    i.HouseholdId,
+                    i.ParentId,
+                    i.PartIndex,
+                })
+                .IsUnique()
+                .HasFilter(
+                    "\"ParentId\" IS NOT NULL AND \"Status\" NOT IN ('Discarded', 'RecipeDeleted')"
+                );
             import.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
             import.Property(i => i.Failure).HasConversion<string>().HasMaxLength(30);
             import.Property(i => i.SnapshotFinalUrl).HasMaxLength(2048);

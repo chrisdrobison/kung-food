@@ -121,6 +121,89 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
         return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
     }
 
+    /// <summary>Lists the household's imports that are not finished: being read, waiting for a choice, drafted and waiting for review, or failed.</summary>
+    /// <remarks>Newest first, at most 50. Imports that were saved, discarded or whose recipe was deleted are not listed. A recipe chosen from a document names that document's import in `parentId`.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <response code="200">The unfinished imports.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    [HttpGet(Name = "ListImports")]
+    [ProducesResponseType<IReadOnlyList<ImportListItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<IReadOnlyList<ImportListItem>>> List(
+        Guid householdId,
+        CancellationToken cancellationToken
+    ) =>
+        Ok(
+            (
+                await bus.InvokeAsync<IReadOnlyList<Import>>(
+                    new ListImports(HttpContext.Caller()),
+                    cancellationToken
+                )
+            )
+                .Select(import => import.ToListItem())
+                .ToList()
+        );
+
+    /// <summary>Starts an import of each chosen recipe of a document that holds several.</summary>
+    /// <remarks>Each chosen recipe becomes an import of its own, kept with its own part of the text, and is read in the background. The answer lists them in the order asked. A recipe chosen before is answered with the import already made for it, and no second one is made. The document's import stays waiting, so more can be chosen later.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="importId">The id of the import that is waiting for a choice.</param>
+    /// <param name="request">The places of the recipes to import.</param>
+    /// <response code="202">The imports of the chosen recipes, queued to be read.</response>
+    /// <response code="400">No place was given, one was given twice, or one is not among the recipes found. Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such import in it.</response>
+    /// <response code="409">The import is not waiting for a choice.</response>
+    [HttpPost("{importId:guid}/choices", Name = "ChooseImportRecipes")]
+    [ProducesResponseType<IReadOnlyList<ImportDetail>>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<IReadOnlyList<ImportDetail>>> Choose(
+        Guid householdId,
+        Guid importId,
+        NewImportChoice request,
+        CancellationToken cancellationToken
+    )
+    {
+        var chosen = await bus.InvokeAsync<Result<IReadOnlyList<Import>>>(
+            new ChooseRecipes(HttpContext.Caller(), importId, request.Indexes ?? [], request.Whole),
+            cancellationToken
+        );
+        return chosen.IsSuccess
+            ? Accepted(chosen.Value.Select(import => import.ToDetail()).ToList())
+            : Refused(chosen);
+    }
+
+    /// <summary>Discards an import that is waiting for a choice, waiting for review or failed.</summary>
+    /// <remarks>Its stored file or text is removed and it leaves the queue; the record stays. Recipes already chosen from a discarded document are not touched. If the stored copy cannot be removed at that moment the import is still discarded and the failure is logged.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="importId">The import's id.</param>
+    /// <response code="204">The import was discarded.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such import in it.</response>
+    /// <response code="409">A recipe was already saved from the import, or the import is being read, was already discarded or had its recipe deleted.</response>
+    [HttpDelete("{importId:guid}", Name = "DiscardImport")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> Discard(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken
+    )
+    {
+        var discarded = await bus.InvokeAsync<Result>(
+            new DiscardImport(HttpContext.Caller(), importId),
+            cancellationToken
+        );
+        return discarded.IsSuccess ? NoContent() : Refused(discarded);
+    }
+
     private static async Task<byte[]> ReadAsync(
         IFormFile? file,
         CancellationToken cancellationToken
@@ -172,6 +255,30 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
             ImportFileTooLarge => StatusCode(
                 Problems.ImportFileTooLarge.Status,
                 Problems.ImportFileTooLarge.Refusing(ImportFileSizeLimitAttribute.TooLargeDetail)
+            ),
+            ImportChoiceInvalid => StatusCode(
+                Problems.ImportChoiceInvalid.Status,
+                Problems.ImportChoiceInvalid.Refusing(
+                    "Choose at least one of the recipes found, each at most once."
+                )
+            ),
+            ImportHasNoChoice => StatusCode(
+                Problems.ImportHasNoChoice.Status,
+                Problems.ImportHasNoChoice.Refusing(
+                    "This import is not waiting for a choice of recipes."
+                )
+            ),
+            ImportAlreadySaved => StatusCode(
+                Problems.ImportAlreadySaved.Status,
+                Problems.ImportAlreadySaved.Refusing(
+                    "A recipe was already saved from this import, so it cannot be discarded. Delete the recipe instead."
+                )
+            ),
+            ImportNotDiscardable => StatusCode(
+                Problems.ImportNotDiscardable.Status,
+                Problems.ImportNotDiscardable.Refusing(
+                    "Only an import that is waiting for a choice, waiting for review or failed can be discarded."
+                )
             ),
             NoSuchImport => StatusCode(
                 Problems.NoSuchImport.Status,

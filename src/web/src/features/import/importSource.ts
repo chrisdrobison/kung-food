@@ -1,4 +1,13 @@
-import { getImport, startFileImport, startImport, type ImportDetail } from '@/api'
+import {
+  chooseImportRecipes,
+  discardImport,
+  getImport,
+  listImports,
+  startFileImport,
+  startImport,
+  type ImportDetail,
+  type ImportListItem,
+} from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 
 // An import is read from the server every time: it is not kept for offline use.
@@ -34,4 +43,24 @@ export async function startFileImportOf(file: File): Promise<ImportDetail> {
 export async function loadImport(importId: string): Promise<ImportDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await getImport({ path: { householdId, importId } })).data
+}
+
+export async function loadImportQueue(): Promise<ImportListItem[]> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await listImports({ path: { householdId } })).data
+}
+
+export async function chooseRecipesOf(importId: string, indexes: number[]): Promise<ImportDetail[]> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await chooseImportRecipes({ path: { householdId, importId }, body: { indexes } })).data
+}
+
+export async function chooseWholeOf(importId: string): Promise<ImportDetail[]> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await chooseImportRecipes({ path: { householdId, importId }, body: { whole: true } })).data
+}
+
+export async function discardImportOf(importId: string): Promise<void> {
+  const householdId = await useHouseholdStore().resolve()
+  await discardImport({ path: { householdId, importId } })
 }

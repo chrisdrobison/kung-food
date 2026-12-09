@@ -73,9 +73,11 @@ public class ImportEndpoints
                 ImportState.Queued,
                 ImportState.Fetched,
                 ImportState.Drafted,
+                ImportState.NeedsChoice,
                 ImportState.Failed,
                 ImportState.Saved,
                 ImportState.RecipeDeleted,
+                ImportState.Discarded,
             ]);
         await Assert
             .That(details.Single(d => d.State == ImportState.Saved).RecipeId)

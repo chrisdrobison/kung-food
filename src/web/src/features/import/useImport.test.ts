@@ -132,4 +132,47 @@ describe('reading an import until it settles', () => {
 
     expect(phase.value).toBe('drafted')
   })
+
+  it('shows the choice for a document that waits and reads again only while a chosen recipe is being read', async () => {
+    const child = (state: ImportState) => ({
+      id: 'child-1',
+      kind: 'File' as const,
+      state,
+      name: 'Pear Tart',
+      startedAt: '2026-12-08T10:00:00Z',
+      failure: null,
+      parentId: 'import-1',
+      partIndex: 1,
+      recipeId: null,
+    })
+    const waiting = (state: ImportState) => ({ ...detail('NeedsChoice'), children: [child(state)] })
+    const { load, phase } = watching([waiting('Queued'), waiting('Drafted')])
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(phase.value).toBe('choose')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(phase.value).toBe('choose')
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not read again a document that waits with nothing chosen', async () => {
+    const { load, phase } = watching([{ ...detail('NeedsChoice'), children: [] }])
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(phase.value).toBe('choose')
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('says an import was discarded and does not read again', async () => {
+    const { load, phase } = watching([detail('Discarded')])
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(phase.value).toBe('discarded')
+    expect(load).toHaveBeenCalledTimes(1)
+  })
 })

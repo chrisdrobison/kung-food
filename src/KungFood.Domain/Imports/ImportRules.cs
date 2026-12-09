@@ -21,6 +21,15 @@ public static class ImportRules
 
     public const int ScanJpegQuality = 85;
 
+    /// <summary>The most recipes found in one document that are offered for a choice; more fails the import.</summary>
+    public const int MaxFoundRecipes = 50;
+
+    /// <summary>The place of the child import that holds the whole document as one recipe.</summary>
+    public const int WholeIndex = -1;
+
+    /// <summary>The most imports the queue of unfinished imports lists.</summary>
+    public const int QueueMaxItems = 50;
+
     /// <summary>The pasted text with line endings made <c>\n</c> and otherwise as pasted, or null when it is blank or longer than <see cref="TextMaxLength"/> characters.</summary>
     public static string? ParseText(string? text)
     {

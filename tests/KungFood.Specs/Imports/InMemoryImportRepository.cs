@@ -101,6 +101,7 @@ public sealed class InMemoryImportRepository : IImportRepository
             import => import with { Status = ImportStatus.Failed, Failure = failure, Draft = null },
             ImportStatus.Queued,
             ImportStatus.Fetched,
+            ImportStatus.NeedsChoice,
             ImportStatus.Drafted
         );
 
@@ -138,6 +139,79 @@ public sealed class InMemoryImportRepository : IImportRepository
                     RecipeDeletedBy = recipeDeletedBy,
                 },
             ImportStatus.Saved
+        );
+
+    public Task<bool> MarkNeedsChoiceAsync(
+        Guid householdId,
+        Guid importId,
+        PageSnapshot snapshot,
+        CancellationToken cancellationToken = default
+    ) =>
+        Close(
+            householdId,
+            importId,
+            import => import with { Status = ImportStatus.NeedsChoice, Snapshot = snapshot },
+            ImportStatus.Queued
+        );
+
+    public Task<IReadOnlyList<Import>> ListChildrenAsync(
+        Guid householdId,
+        Guid parentId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        lock (_gate)
+            return Task.FromResult<IReadOnlyList<Import>>([
+                .. _kept
+                    .Where(k => k.HouseholdId == householdId && k.Import.ParentId == parentId)
+                    .Select(k => k.Import)
+                    .OrderBy(i => i.PartIndex),
+            ]);
+    }
+
+    public Task<IReadOnlyList<Import>> ListOpenAsync(
+        Guid householdId,
+        int limit,
+        CancellationToken cancellationToken = default
+    )
+    {
+        lock (_gate)
+            return Task.FromResult<IReadOnlyList<Import>>([
+                .. _kept
+                    .Where(k =>
+                        k.HouseholdId == householdId
+                        && k.Import.Status
+                            is not (
+                                ImportStatus.Saved
+                                or ImportStatus.RecipeDeleted
+                                or ImportStatus.Discarded
+                            )
+                    )
+                    .Select(k => k.Import)
+                    .OrderByDescending(i => i.StartedAt)
+                    .ThenByDescending(i => i.Id)
+                    .Take(limit),
+            ]);
+    }
+
+    public Task<bool> MarkDiscardedAsync(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Close(
+            householdId,
+            importId,
+            import =>
+                import with
+                {
+                    Status = ImportStatus.Discarded,
+                    Snapshot = null,
+                    Draft = null,
+                },
+            ImportStatus.NeedsChoice,
+            ImportStatus.Drafted,
+            ImportStatus.Failed
         );
 
     private Task<bool> Close(

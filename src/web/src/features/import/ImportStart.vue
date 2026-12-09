@@ -10,6 +10,7 @@ import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import ImportQueue from './ImportQueue.vue'
 import { fileRefusal, startFileImportOf, startImportOf, startTextImportOf, textMaxLength } from './importSource'
 
 const router = useRouter()
@@ -122,5 +123,6 @@ async function submit() {
         <AppButton variant="quiet" label="Cancel" to="/recipes" />
       </div>
     </form>
+    <ImportQueue />
   </div>
 </template>
