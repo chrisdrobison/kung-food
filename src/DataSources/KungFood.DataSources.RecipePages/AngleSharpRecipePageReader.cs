@@ -23,12 +23,31 @@ internal sealed class AngleSharpRecipePageReader : IRecipePageReader
                 .Where(IsJsonLd)
                 .Select(script => script.TextContent);
 
-            return JsonLdRecipeReader.Read(blocks, pageUrl, canonical)
+            var recipe = JsonLdRecipeReader.Read(blocks, pageUrl, canonical)
                 ?? MicrodataRecipeReader.Read(document, pageUrl, canonical);
+
+            return recipe is null ? null : WithGroups(recipe, document);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return null;
+        }
+    }
+
+    private static ExtractedRecipe WithGroups(ExtractedRecipe recipe, IDocument document)
+    {
+        try
+        {
+            return IngredientGroupRecovery.Recover(document, recipe.Ingredients) is { } groups
+                ? recipe with
+                {
+                    IngredientGroups = groups,
+                }
+                : recipe;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return recipe;
         }
     }
 

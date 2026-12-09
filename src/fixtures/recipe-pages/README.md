@@ -1,6 +1,6 @@
 # Recipe pages
 
-Saved pages for `KungFood.RecipePages.Tests`. Every page publishes an invented recipe; no text, image or address from a real site is kept. Each `lentil-stew-*` page publishes the same Smoky Lentil & Tomato Stew in a different shape, so each must read back as `lentil-stew.html` does.
+Saved pages for `KungFood.RecipePages.Tests`. Every page publishes an invented recipe; no text, image or address from a real site is kept. Each `lentil-stew-*` page publishes the same Smoky Lentil & Tomato Stew in a different shape, so each must read back as `lentil-stew.html` does. The two plugin pages are hand-written from the markup of real pages checked on 2026-12-08, every value invented; the other group cases are built inline in `ReadingIngredientGroups`.
 
 | Page | Shape it proves |
 |---|---|
@@ -15,6 +15,8 @@ Saved pages for `KungFood.RecipePages.Tests`. Every page publishes an invented r
 | `lentil-stew-microdata` | Microdata only: `meta`, `time`, `img` and a nested author item |
 | `lentil-stew-microdata-sections` | Microdata `HowToSection` and `HowToStep` items, `link` and `a` values |
 | `lentil-stew-unreadable-line` | The clean JSON-LD stew with a ninth ingredient line that holds no word or number, so the parser cannot read it |
+| `lentil-stew-wprm` | WP Recipe Maker card (written 2026-12-08): JSON-LD lines with notes in parentheses, and three named groups of amount, unit, name and notes spans, one heading with a trailing colon |
+| `lentil-stew-tasty` | Tasty Recipes card (written 2026-12-08): two groups, each a bold-only paragraph then a list, the first heading with a trailing colon; list items with checkbox spans |
 | `malformed-json-ld-beside-good` | A broken block and an empty one beside a good one |
 | `malformed-json-ld` | Only a broken block: nothing found |
 | `no-recipe` | JSON-LD and microdata with no Recipe: nothing found |

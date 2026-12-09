@@ -56,9 +56,14 @@ public sealed record ImportDraft
         {
             Title = recipe.Title,
             IngredientGroups =
-                recipe.Ingredients.Count == 0
-                    ? []
-                    : [new(null, [.. recipe.Ingredients.Select(ImportDraftLine.From)])],
+            [
+                .. recipe
+                    .IngredientGroups.Where(group => group.Lines.Count > 0)
+                    .Select(group => new ImportDraftIngredientGroup(
+                        group.Name,
+                        [.. group.Lines.Select(ImportDraftLine.From)]
+                    )),
+            ],
             StepGroups =
             [
                 .. recipe.StepSections.Select(section => new ImportDraftStepGroup(
