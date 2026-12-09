@@ -21,6 +21,7 @@ internal static class RunHooks
         AcceptanceRun.Browser = await _playwright.Chromium.LaunchAsync(
             new BrowserTypeLaunchOptions { Headless = !Headed() }
         );
+        await WarmUp.SignInScreenAsync(AcceptanceRun.Browser, AcceptanceRun.WebAddress);
     }
 
     [AfterTestRun]
