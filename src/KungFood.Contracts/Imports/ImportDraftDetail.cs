@@ -1,0 +1,31 @@
+namespace KungFood.Contracts;
+
+/// <summary>The recipe an import read from its page, for a person to review. Whatever the page did not give is null or empty.</summary>
+/// <param name="Title">The recipe's name.</param>
+/// <param name="IngredientGroups">The ingredient groups in order.</param>
+/// <param name="StepGroups">The step groups in order.</param>
+/// <param name="Notes">Tips the page gives beside its steps.</param>
+/// <param name="Yield">What the recipe makes, as the page wrote it, such as "6 servings".</param>
+/// <param name="PrepTimeSeconds">Preparation time in seconds.</param>
+/// <param name="CookTimeSeconds">Cooking time in seconds.</param>
+/// <param name="TotalTimeSeconds">Total time in seconds.</param>
+/// <param name="ImageUrl">The page's image address. The image is not fetched.</param>
+/// <param name="Author">Who the page says wrote the recipe.</param>
+/// <param name="SourceUrl">The page's own address for the recipe: its canonical link, else the address it was read from.</param>
+/// <param name="Method">Which structured data the draft was read from.</param>
+/// <param name="Completeness">Which parts the page gave.</param>
+public sealed record ImportDraftDetail(
+    string? Title,
+    IReadOnlyList<ImportDraftIngredientGroupDetail> IngredientGroups,
+    IReadOnlyList<ImportDraftStepGroupDetail> StepGroups,
+    IReadOnlyList<string> Notes,
+    string? Yield,
+    long? PrepTimeSeconds,
+    long? CookTimeSeconds,
+    long? TotalTimeSeconds,
+    string? ImageUrl,
+    string? Author,
+    string? SourceUrl,
+    ImportDraftMethod Method,
+    ImportDraftCompletenessDetail Completeness
+);

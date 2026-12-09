@@ -1,5 +1,6 @@
 using KungFood.Contracts;
 using KungFood.Domain.Imports;
+using KungFood.Kitchen;
 
 namespace KungFood.Web;
 
@@ -26,8 +27,58 @@ internal static class ImportMapping
                     snapshot.ContentType,
                     snapshot.Size
                 )
-                : null
+                : null,
+            import.Status == ImportStatus.Drafted ? import.Draft?.ToDetail() : null
         );
+
+    internal static ImportDraftDetail ToDetail(this ImportDraft draft) =>
+        new(
+            draft.Title,
+            [
+                .. draft.IngredientGroups.Select(group => new ImportDraftIngredientGroupDetail(
+                    group.Name,
+                    [.. group.Lines.Select(ToDetail)]
+                )),
+            ],
+            [
+                .. draft.StepGroups.Select(group => new ImportDraftStepGroupDetail(
+                    group.Name,
+                    [.. group.Steps]
+                )),
+            ],
+            [.. draft.Notes],
+            draft.Yield,
+            Seconds(draft.PrepTime),
+            Seconds(draft.CookTime),
+            Seconds(draft.TotalTime),
+            draft.ImageUrl,
+            draft.Author,
+            draft.SourceUrl,
+            Enum.Parse<ImportDraftMethod>(draft.Method.ToString()),
+            new ImportDraftCompletenessDetail(
+                draft.Completeness.HasName,
+                draft.Completeness.HasIngredients,
+                draft.Completeness.HasSteps,
+                draft.Completeness.HasImage
+            )
+        );
+
+    private static ImportDraftLineDetail ToDetail(ImportDraftLine line) =>
+        new(
+            line.Text,
+            line.Quantity is { } quantity ? ToFraction(quantity.Lo) : null,
+            line.Quantity?.Unit?.Code,
+            line.Food,
+            line.Note,
+            line.Quantity is { Kind: QuantityKind.Range, Hi: { } hi } ? ToFraction(hi) : null,
+            line.Unsure
+        );
+
+    private static Fraction ToFraction(Rational amount) =>
+        new((long)amount.Numerator, (long)amount.Denominator);
+
+    private static long? Seconds(TimeSpan? time) =>
+        time is { } span ? (long)Math.Round(span.TotalSeconds) : null;
 
     internal static string Sentence(this ImportFailure failure) =>
         failure switch
@@ -42,6 +93,8 @@ internal static class ImportMapping
             ImportFailure.Unreachable =>
                 "The site could not be reached, or sent the fetcher around in circles.",
             ImportFailure.BadStatus => "The site answered with an error instead of the page.",
+            ImportFailure.NothingReadable =>
+                "The page was fetched, but no recipe could be read from it. It does not publish one in a form this reader understands.",
             _ => "The page could not be fetched.",
         };
 }

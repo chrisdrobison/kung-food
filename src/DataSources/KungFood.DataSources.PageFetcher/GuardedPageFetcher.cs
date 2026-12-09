@@ -99,7 +99,8 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
                     cancellationToken
                 ),
                 current,
-                mediaType
+                mediaType,
+                response.Content.Headers.ContentType?.CharSet?.Trim('"')
             );
         }
     }

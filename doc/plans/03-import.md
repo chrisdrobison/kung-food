@@ -4,6 +4,10 @@
 
 Getting a recipe into Kung Food should take one action from wherever it lives: a website, an Instagram post, a PDF, a Word file, a Drive folder, a photo of a card. Today the owner's recipes are scattered across ReciMe, Google Drive and Skylight, and importing from sites, Instagram, PDF, Word and Drive is painful. This plan replaces that with one pipeline that every source feeds, plus export that guarantees the data can always leave. It also explains JSON-LD, since that is the main thing import depends on.
 
+## Built so far
+
+Steps 1 to 4 and the deterministic half of step 6, for web pages (issues 131 to 133). `POST /api/households/{id}/imports` records an import and answers 202. In the background the page is fetched behind the guards of [ADR 0020](../decisions/0020-guarded-page-fetch.md) and kept in the household's blob store with its final URL, fetch time, SHA-256, type, charset and size (`FetchImport`). The snapshot is then decoded to text, read by `IRecipePageReader` (JSON-LD, then microdata; [ADR 0021](../decisions/0021-recipe-page-reader.md)) into an `ExtractedRecipe`, and turned into an `ImportDraft`: the title, one unnamed ingredient group whose every line keeps its original text beside the Kitchen parser's exact quantity, unit, food and note (a line the parser cannot read is kept as written and flagged `unsure`), the step sections as step groups, notes, yield, times, image URL, author, source URL and the completeness parts (`DraftImport`). A page that gives a title, ingredients or steps gives a draft even when it lacks the rest; a page that gives none of the three fails the import as `NothingReadable`, offers no draft and keeps its snapshot. Running `DraftImport` again reads the same snapshot and replaces the draft with the one it gives. `GET .../imports/{importId}` returns the status, the failure code with a sentence, the snapshot's facts and, once drafted, the draft, with lines shaped like the recipe endpoints' lines. There is no screen, no model, no Playwright tier. Not built: RDFa, OpenGraph, the plugin HTML pass for ingredient groups (issue 137), the model fallback and its batched line parsing (issue 139), dedupe, the review screen (issue 134), saving with provenance, and documents.
+
 ## What recipe sites actually publish
 
 Almost every food blog embeds a machine-readable copy of its recipe so Google can show rich results. The format is schema.org/Recipe, usually as JSON-LD: a `<script type="application/ld+json">` block in the page. Older sites use microdata attributes in the HTML, and RDFa is rare. A realistic, abridged example in the common `@graph` style:
@@ -40,10 +44,6 @@ Messy, and the reader must tolerate all of it:
 - Durations are ISO 8601 but also `"30 minutes"` or empty. Yield can be a number, a string, or an array. Images can be a URL, an object, or a mixed array of crops.
 
 Ingredient groups ("For the sauce") are not in JSON-LD. `recipeIngredient` is a flat list; only instructions can have sections. The groups exist only in the page HTML, in the recipe plugin's own markup. That is why URL import needs a second HTML pass.
-
-## Built so far
-
-Steps 1 and 2 of the pipeline for a web address (issue 131): `POST /api/households/{id}/imports` records an import and answers 202, the fetch runs in the background through the message bus behind the guards of [ADR 0020](../decisions/0020-guarded-page-fetch.md), and `GET .../imports/{importId}` gives the status, a failure code with a readable sentence, or the snapshot's facts (final URL, fetch time, SHA-256, type, size). The raw page is kept private in the household's blob store. There is no extraction, no screen and no Playwright tier yet.
 
 ## Decisions
 
@@ -86,10 +86,6 @@ flowchart TD
 7. Dedupe check: canonical and source URL, title plus ingredient-set similarity, image perceptual hash.
 8. Review screen: source and draft side by side, per-field confidence flags, "inferred by AI" markers, editable.
 9. Save with provenance: source, method, parser and model versions, snapshot link.
-
-### Built so far
-
-Steps 3 and 4 for web pages, in part (issue 132, [ADR 0021](../decisions/0021-recipe-page-reader.md)): `IRecipePageReader` (`KungFood.DataSources.RecipePages`) reads JSON-LD, then microdata, into an `ExtractedRecipe`, and `CompletenessScore` says whether it has a name, two ingredients, a step and an image. It is proven on saved pages in `KungFood.RecipePages.Tests` and called by nothing yet. Not built: RDFa, OpenGraph, the plugin HTML pass for ingredient groups (issue 137), the model fallback (issue 139), and documents.
 
 ## Sources
 

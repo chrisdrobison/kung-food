@@ -9,9 +9,12 @@ public enum ImportState
     /// <summary>Recorded and waiting for the page to be fetched.</summary>
     Queued,
 
-    /// <summary>The page was fetched and a snapshot of it is kept.</summary>
+    /// <summary>The page was fetched and a snapshot of it is kept; the draft is not built yet.</summary>
     Fetched,
 
-    /// <summary>The page could not be fetched; the import's failure says why.</summary>
+    /// <summary>A draft was read from the page and is in the import's draft.</summary>
+    Drafted,
+
+    /// <summary>The page could not be fetched or read; the import's failure says why.</summary>
     Failed,
 }

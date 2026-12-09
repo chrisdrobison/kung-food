@@ -4,7 +4,7 @@ Date: 2026-12-08. Status: accepted.
 
 ## Context
 
-Issue 132, step 3 of the import pipeline ([plan 03](../plans/03-import.md)): turn a page's HTML into an extracted recipe from schema.org JSON-LD first and microdata second, and say how complete it is. Almost every recipe site publishes a Recipe, but in many shapes: inside an `@graph` among SEO nodes, typed as an array, instructions as a string, an array of steps or sections, images as a string, an object or an array, entities and tags inside text. The reader sits behind a port and is not wired into any use case yet.
+Issue 132, step 3 of the import pipeline ([plan 03](../plans/03-import.md)): turn a page's HTML into an extracted recipe from schema.org JSON-LD first and microdata second, and say how complete it is. Almost every recipe site publishes a Recipe, but in many shapes: inside an `@graph` among SEO nodes, typed as an array, instructions as a string, an array of steps or sections, images as a string, an object or an array, entities and tags inside text. The reader sits behind a port; `DraftImport` calls it ([ADR 0022](0022-import-draft.md)).
 
 ## Decision
 

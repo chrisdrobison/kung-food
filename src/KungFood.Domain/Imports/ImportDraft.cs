@@ -1,0 +1,71 @@
+namespace KungFood.Domain.Imports;
+
+/// <summary>
+/// The recipe an import read from its page, kept for a person to review. It is a pure function of the extracted recipe:
+/// the page's lines, steps and notes are carried in their order and never reworded, merged or dropped.
+/// </summary>
+public sealed record ImportDraft
+{
+    public string? Title { get; init; }
+
+    public IReadOnlyList<ImportDraftIngredientGroup> IngredientGroups { get; init; } = [];
+
+    public IReadOnlyList<ImportDraftStepGroup> StepGroups { get; init; } = [];
+
+    public IReadOnlyList<string> Notes { get; init; } = [];
+
+    public string? Yield { get; init; }
+
+    public TimeSpan? PrepTime { get; init; }
+
+    public TimeSpan? CookTime { get; init; }
+
+    public TimeSpan? TotalTime { get; init; }
+
+    public string? ImageUrl { get; init; }
+
+    public string? Author { get; init; }
+
+    public string? SourceUrl { get; init; }
+
+    public required ExtractedMethod Method { get; init; }
+
+    public required CompletenessScore Completeness { get; init; }
+
+    /// <summary>The draft of an extracted recipe, or null when it has no title, no ingredient and no step: nothing to review.</summary>
+    public static ImportDraft? From(ExtractedRecipe recipe)
+    {
+        if (
+            string.IsNullOrWhiteSpace(recipe.Title)
+            && recipe.Ingredients.Count == 0
+            && !recipe.Steps.Any()
+        )
+            return null;
+
+        return new ImportDraft
+        {
+            Title = recipe.Title,
+            IngredientGroups =
+                recipe.Ingredients.Count == 0
+                    ? []
+                    : [new(null, [.. recipe.Ingredients.Select(ImportDraftLine.From)])],
+            StepGroups =
+            [
+                .. recipe.StepSections.Select(section => new ImportDraftStepGroup(
+                    section.Name,
+                    [.. section.Steps]
+                )),
+            ],
+            Notes = [.. recipe.Notes],
+            Yield = recipe.Yield,
+            PrepTime = recipe.PrepTime,
+            CookTime = recipe.CookTime,
+            TotalTime = recipe.TotalTime,
+            ImageUrl = recipe.ImageUrl,
+            Author = recipe.Author,
+            SourceUrl = recipe.SourceUrl,
+            Method = recipe.Method,
+            Completeness = CompletenessScore.Of(recipe),
+        };
+    }
+}

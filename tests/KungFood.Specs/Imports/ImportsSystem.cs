@@ -26,6 +26,10 @@ internal static class ImportsSystem
                 );
                 services.AddSingleton<FakePageFetcher>();
                 services.AddSingleton<IPageFetcher>(sp => sp.GetRequiredService<FakePageFetcher>());
+                services.AddSingleton<FakeRecipePageReader>();
+                services.AddSingleton<IRecipePageReader>(sp =>
+                    sp.GetRequiredService<FakeRecipePageReader>()
+                );
                 services.AddSingleton<InMemoryBlobStore>();
                 services.AddSingleton<IBlobStore>(sp => sp.GetRequiredService<InMemoryBlobStore>());
             },
@@ -34,6 +38,16 @@ internal static class ImportsSystem
 
     public static FetchedPage PageOf(string html, Uri? finalUrl = null) =>
         new(System.Text.Encoding.UTF8.GetBytes(html), finalUrl ?? Page, "text/html");
+
+    public static ExtractedRecipe Pancakes() =>
+        new()
+        {
+            Title = "Buttermilk Pancakes",
+            Ingredients = ["1 1/2 cups flour, sifted", "2 eggs"],
+            StepSections = [new(null, ["Whisk.", "Fry."])],
+            ImageUrl = "https://recipes.example/p.jpg",
+            Method = ExtractedMethod.JsonLd,
+        };
 
     public static async Task<Import> StartedAsync(SpecSystem system, Caller caller, Uri url) =>
         (await system.Send<Result<Import>>(new StartImport(caller, url.AbsoluteUri))).Value;
@@ -44,7 +58,10 @@ internal static class ImportsSystem
         while (true)
         {
             var read = await system.Send<Result<Import>>(new GetImport(caller, importId));
-            if (read.Value.Status != ImportStatus.Queued || DateTime.UtcNow > deadline)
+            if (
+                read.Value.Status is not (ImportStatus.Queued or ImportStatus.Fetched)
+                || DateTime.UtcNow > deadline
+            )
                 return read.Value;
             await Task.Delay(20);
         }

@@ -6,8 +6,9 @@ namespace KungFood.Contracts;
 /// <param name="State">Where the import stands.</param>
 /// <param name="StartedBy">The account that started it.</param>
 /// <param name="StartedAt">When it was started.</param>
-/// <param name="Failure">Why the page was not fetched. Present only when the state is failed.</param>
-/// <param name="Snapshot">The page that was kept. Present only when the state is fetched.</param>
+/// <param name="Failure">Why the page was not fetched or read. Present only when the state is failed.</param>
+/// <param name="Snapshot">The page that was kept. Present once the page is fetched, also when it then failed to give a draft.</param>
+/// <param name="Draft">What was read from the page. Present only when the state is drafted.</param>
 public sealed record ImportDetail(
     Guid Id,
     string Url,
@@ -15,5 +16,6 @@ public sealed record ImportDetail(
     Guid StartedBy,
     DateTimeOffset StartedAt,
     ImportFailureDetail? Failure,
-    ImportSnapshotDetail? Snapshot
+    ImportSnapshotDetail? Snapshot,
+    ImportDraftDetail? Draft
 );

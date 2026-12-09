@@ -1,6 +1,6 @@
 namespace KungFood.Domain.Imports;
 
-/// <summary>Why a page was not fetched. The sentence a person reads is made at the edge.</summary>
+/// <summary>Why a page was not fetched or read. The sentence a person reads is made at the edge.</summary>
 public enum ImportFailure
 {
     /// <summary>The address, or one it redirects to, is private, loopback, link-local or otherwise not public.</summary>
@@ -23,4 +23,7 @@ public enum ImportFailure
 
     /// <summary>The site answered with a status other than success.</summary>
     BadStatus,
+
+    /// <summary>The page was fetched but its structured data holds no recipe the reader can use.</summary>
+    NothingReadable,
 }

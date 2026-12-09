@@ -15,9 +15,9 @@ namespace KungFood.Web.Controllers;
 [Authorize(Policy = HouseholdMemberPolicy.Name)]
 public sealed class ImportsController(IMessageBus bus) : ControllerBase
 {
-    /// <summary>Starts an import of a web page. The page is fetched in the background.</summary>
+    /// <summary>Starts an import of a web page. The page is fetched and read in the background.</summary>
     /// <remarks>
-    /// The answer is the queued import. Read it from the `Location` address to see when the fetch has finished and what came of it.
+    /// The answer is the queued import. Read it from the `Location` address until its state is no longer queued or fetched to see what came of it.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="request">The page's address.</param>
@@ -49,8 +49,8 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
             : Refused(started);
     }
 
-    /// <summary>Reads an import: its state, why it failed, or the facts of the page that was kept.</summary>
-    /// <remarks>The page's bytes and where they are kept are never part of the answer.</remarks>
+    /// <summary>Reads an import: its state, why it failed, the facts of the page that was kept, and the draft read from it.</summary>
+    /// <remarks>The draft is present once the state is drafted. The page's bytes and where they are kept are never part of the answer.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="importId">The import's id.</param>
     /// <response code="200">The import.</response>

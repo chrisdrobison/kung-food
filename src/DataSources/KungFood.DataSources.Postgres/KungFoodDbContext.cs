@@ -245,6 +245,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             import.Property(i => i.SnapshotFinalUrl).HasMaxLength(2048);
             import.Property(i => i.SnapshotSha256).HasMaxLength(64);
             import.Property(i => i.SnapshotContentType).HasMaxLength(100);
+            import.Property(i => i.SnapshotCharset).HasMaxLength(100);
+            import.Property(i => i.Draft).HasColumnType("jsonb");
             import
                 .HasOne<Household>()
                 .WithMany()

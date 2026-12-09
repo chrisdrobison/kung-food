@@ -1,0 +1,32 @@
+using KungFood.Kitchen;
+
+namespace KungFood.Domain.Imports;
+
+/// <summary>
+/// One ingredient line of a draft. <paramref name="Text"/> is the page's line exactly as written; the quantity, food and
+/// note are what the Kitchen parser found. A line it could not read keeps only its text and is marked unsure.
+/// </summary>
+/// <param name="Quantity">An exact amount or an exact range, with its unit; null when the line has none or is unsure.</param>
+public sealed record ImportDraftLine(
+    string Text,
+    Quantity? Quantity,
+    string? Food,
+    string? Note,
+    bool Unsure
+)
+{
+    public static ImportDraftLine From(string text)
+    {
+        var parsed = IngredientLineParser.Parse(text);
+        return parsed.IsParsed && Fits(parsed.Quantity)
+            ? new(text, parsed.Quantity, parsed.Food, parsed.Note, false)
+            : new(text, null, null, null, true);
+    }
+
+    // An amount beyond the recipe API's 64-bit fractions cannot be handed on, so the line counts as unread.
+    private static bool Fits(Quantity? quantity) =>
+        quantity is null || (FitsLong(quantity.Lo) && (quantity.Hi is not { } hi || FitsLong(hi)));
+
+    private static bool FitsLong(Rational amount) =>
+        amount.Numerator <= long.MaxValue && amount.Denominator <= long.MaxValue;
+}

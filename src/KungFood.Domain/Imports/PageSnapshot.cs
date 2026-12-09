@@ -9,11 +9,13 @@ namespace KungFood.Domain.Imports;
 /// <param name="Sha256">The lowercase hex SHA-256 of the bytes.</param>
 /// <param name="ContentType">The media type the site gave, without parameters.</param>
 /// <param name="Size">The number of bytes.</param>
+/// <param name="Charset">The charset the site named in its content type, or null when it named none (every snapshot kept before this was recorded).</param>
 public sealed record PageSnapshot(
     BlobId Blob,
     Uri FinalUrl,
     DateTimeOffset FetchedAt,
     string Sha256,
     string ContentType,
-    long Size
+    long Size,
+    string? Charset = null
 );

@@ -17,7 +17,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208231757_AddImports";
+    public override string LastMigrationId => "20261208235458_AddImportDrafts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -202,12 +202,19 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
+                b.Property<string>("Draft")
+                    .HasColumnType("jsonb");
+
                 b.Property<string>("Failure")
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)");
 
                 b.Property<Guid?>("SnapshotBlobId")
                     .HasColumnType("uuid");
+
+                b.Property<string>("SnapshotCharset")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<string>("SnapshotContentType")
                     .HasMaxLength(100)
