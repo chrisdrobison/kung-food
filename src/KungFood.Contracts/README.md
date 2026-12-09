@@ -8,7 +8,7 @@ No project and no package beyond the framework. Only `KungFood.Web` references i
 
 ## Rules
 
-1. A contract type is not a Domain type. The controllers map between the two (`src/KungFood.Web/EaterMapping.cs`).
+1. A contract type is not a Domain type. The controllers map between the two (`src/KungFood.Web/Mapping/EaterMapping.cs`).
 2. A change here changes the API, so update `src/web/openapi.json` and the generated client in the same change ([hard rule 15](../../CLAUDE.md#hard-rules)). The commands are in [CLAUDE.md](../../CLAUDE.md#commands).
 
 ## Where things go

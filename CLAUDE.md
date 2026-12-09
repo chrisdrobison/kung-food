@@ -37,6 +37,7 @@ Read only what the task needs.
 14. One library per data source type under `src/DataSources/KungFood.DataSources.<Type>` (Postgres, a blob store, a model provider). It registers itself with an `AddKungFood<Type>(this IHostApplicationBuilder ...)` method.
 15. HTTP endpoints are controllers; every action declares its responses with `ActionResult<T>` and `[ProducesResponseType<T>]`; the OpenAPI golden file (`src/web/openapi.json`) is updated in the same change.
 16. Access checks at the HTTP edge are ASP.NET Core authorization policies, named by a constant and applied with `[Authorize(Policy = ...)]`. A policy's handler asks through the message bus; the decision stays in an interactor. Every action names a policy or `[AllowAnonymous]`. No hand-written access checks in controller actions.
+17. The root of `src/KungFood.Web` holds `Program.cs` and `AssemblyInfo.cs` only. Every other file goes in a folder named for what it holds (`Mapping/`, `Problems/`, `Hosting/`, `Auth/`, `Controllers/`).
 
 ## Commands
 

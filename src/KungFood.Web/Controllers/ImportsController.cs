@@ -3,6 +3,7 @@ using KungFood.Application.Imports;
 using KungFood.Contracts;
 using KungFood.Domain.Imports;
 using KungFood.Web.Auth;
+using KungFood.Web.Mapping;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
