@@ -1,0 +1,24 @@
+using FluentResults;
+using KungFood.Application.Models;
+using Microsoft.AspNetCore.Mvc;
+
+namespace KungFood.Web;
+
+/// <summary>Turns what a model call refused with into the problem an endpoint answers, or null for any other error.</summary>
+internal static class ModelRefusals
+{
+    public static ProblemDetails? ToProblem(IError error) =>
+        error switch
+        {
+            ModelBudgetSpent spent => Problems.ModelBudgetSpent.Refusing(
+                $"This household has used ${spent.SpentUsd} of its ${spent.CapUsd} model budget for the month. It starts again next month."
+            ),
+            ModelUnavailable => Problems.ModelUnavailable.Refusing(
+                "No model is available right now. Everything that does not need one still works."
+            ),
+            ModelAnswerNotUsable => Problems.ModelAnswerNotUsable.Refusing(
+                "The model answered, but not in the form that was asked for, so nothing was kept."
+            ),
+            _ => null,
+        };
+}

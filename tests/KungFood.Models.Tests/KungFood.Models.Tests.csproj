@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/DataSources/KungFood.DataSources.Models/KungFood.DataSources.Models.csproj" />
+    <ProjectReference Include="../../src/DataSources/KungFood.DataSources.Models.Anthropic/KungFood.DataSources.Models.Anthropic.csproj" />
+    <ProjectReference Include="../../src/DataSources/KungFood.DataSources.Models.Bedrock/KungFood.DataSources.Models.Bedrock.csproj" />
+    <ProjectReference Include="../../src/DataSources/KungFood.DataSources.Models.OpenAI/KungFood.DataSources.Models.OpenAI.csproj" />
+  </ItemGroup>
+</Project>

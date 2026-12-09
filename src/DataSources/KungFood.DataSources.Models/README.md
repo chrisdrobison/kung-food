@@ -1,0 +1,48 @@
+# KungFood.DataSources.Models
+
+The one `IModelGateway` ([ADR 0023](../../../doc/decisions/0023-model-gateway.md)), built over `Microsoft.Extensions.AI`'s `IChatClient`. It holds routing, the schema request, strict checking of the answer, usage and the "unavailable" mapping. It holds no vendor SDK; the provider libraries next to it register an `IChatClient`.
+
+## References
+
+`Domain`, `Repositories`. Never `Application` or `Interactors`, and never a sibling model library.
+
+## Rules
+
+1. A provider failure of any kind, or no provider, is `ModelOutcome.Unavailable`, never an exception. The caller's own cancellation is rethrown.
+2. One call, no retry. A non-conforming answer is an error that still reports its tokens.
+3. A route with no model or no price is unavailable, so a call is never free by mistake.
+4. Starting the host reads no credentials and makes no call.
+
+## Configuration
+
+Section `Models` (environment variables use `__`, for example `Models__Provider`).
+
+| Key | Meaning |
+|---|---|
+| `Provider` | `Bedrock`, `Anthropic`, `OpenAI`, `OpenAICompatible`, or `None` (also unset). |
+| `MonthlyCapUsd` | Dollars per household per calendar month (UTC). Default `1.00`. |
+| `MaxOutputTokens` | Default `4096`. |
+| `RequestTimeout` | Default `00:01:30`. |
+| `Routing:<Capability>:<Provider>:Model`, `InputPerMillionUsd`, `OutputPerMillionUsd` | The model and its prices. Replaces the built-in route as a whole. |
+
+Built-in routes: `ExtractRecipe` on Bedrock (`global.anthropic.claude-haiku-5-5`) and Anthropic (`claude-haiku-5-5`), $0.10 input and $0.50 output per million tokens. Check them against the provider's current price list. OpenAI and OpenAI-compatible have none; configure one, for example:
+
+```
+Models__Routing__ExtractRecipe__OpenAICompatible__Model=some/model-id
+Models__Routing__ExtractRecipe__OpenAICompatible__InputPerMillionUsd=0.15
+Models__Routing__ExtractRecipe__OpenAICompatible__OutputPerMillionUsd=0.60
+```
+
+## How to configure each provider
+
+The web host wires only the provider `Models:Provider` names. Secrets are AppHost parameters, declared only when set (`Parameters:models-<name>-api-key`, user secrets or environment).
+
+1. **Bedrock** (development default): `Models:Provider=Bedrock`, `Models:Bedrock:Region` (default `us-east-1` in the AppHost). Credentials come from the AWS default chain on first use. The AppHost gives the API stand-in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for the S3 emulator and they shadow your own, so the AppHost names a profile, `default` unless `Models:Bedrock:Profile` says otherwise. The model needs access enabled in the Bedrock console.
+2. **Anthropic**: `Models:Provider=Anthropic`, key in `Parameters:models-anthropic-api-key` (`Models:Anthropic:ApiKey`).
+3. **OpenAI**: `Models:Provider=OpenAI`, key in `Parameters:models-openai-api-key` (`Models:OpenAI:ApiKey`), and a route.
+4. **OpenRouter**: `Models:Provider=OpenAICompatible`, `Models:OpenAICompatible:BaseAddress=https://openrouter.ai/api/v1`, key in `Parameters:models-openai-compatible-api-key`, and a route with an OpenRouter model id.
+5. **Ollama**: `Models:Provider=OpenAICompatible`, `Models:OpenAICompatible:BaseAddress=http://localhost:11434/v1`, no key, and a route with the local model name and prices of `0`. Use a model that supports structured output.
+
+## Where things go
+
+`ChatClientModelGateway.cs` (the gateway), `ModelsOptions.cs`, `ModelRouting.cs`, `ModelRoute.cs`, `ModelProvider.cs`, and `ModelsServices.cs` (`AddKungFoodModels`). Tests: [`KungFood.Models.Tests`](../../../tests/KungFood.Models.Tests/README.md).

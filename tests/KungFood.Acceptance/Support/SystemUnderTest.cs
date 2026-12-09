@@ -25,6 +25,7 @@ internal sealed class SystemUnderTest : IAsyncDisposable
                 $"--Parameters:google-client-id={StandInGoogle.ClientId}",
                 $"--Parameters:google-client-secret={StandInGoogle.ClientSecret}",
                 $"--Google:Authority={_google.Authority}",
+                "--Models:Provider=None",
             ],
             cts.Token
         );

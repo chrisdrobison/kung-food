@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
+    <PackageReference Include="OpenAI" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../KungFood.Domain/KungFood.Domain.csproj" />
+    <ProjectReference Include="../../KungFood.Kitchen/KungFood.Kitchen.csproj" />
+    <ProjectReference Include="../../KungFood.Repositories/KungFood.Repositories.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="KungFood.Models.Tests" />
+  </ItemGroup>
+</Project>

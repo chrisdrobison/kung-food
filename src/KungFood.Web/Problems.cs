@@ -166,4 +166,22 @@ internal static class Problems
         "The request header is missing",
         StatusCodes.Status400BadRequest
     );
+
+    internal static readonly Problem ModelBudgetSpent = new(
+        "urn:kungfood:problem:model-budget-spent",
+        "The household's model budget for this month is spent",
+        StatusCodes.Status429TooManyRequests
+    );
+
+    internal static readonly Problem ModelUnavailable = new(
+        "urn:kungfood:problem:model-unavailable",
+        "The model is not available",
+        StatusCodes.Status503ServiceUnavailable
+    );
+
+    internal static readonly Problem ModelAnswerNotUsable = new(
+        "urn:kungfood:problem:model-answer-not-usable",
+        "The model's answer could not be used",
+        StatusCodes.Status502BadGateway
+    );
 }

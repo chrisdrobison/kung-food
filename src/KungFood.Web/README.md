@@ -4,7 +4,7 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 
 ## References
 
-`Application`, `Interactors`, `Contracts`, `ServiceDefaults` and the three data sources it wires in: Postgres, S3 and PageFetcher (`DependencyRules`). Not `Repositories` (`The_web_project_has_no_project_reference_to_Repositories`).
+`Application`, `Interactors`, `Contracts`, `ServiceDefaults` and the data sources it wires in: Postgres, S3, PageFetcher and the model libraries (`DependencyRules`; `Program.cs` wires the one provider library `Models:Provider` names). Not `Repositories` (`The_web_project_has_no_project_reference_to_Repositories`).
 
 ## Rules
 

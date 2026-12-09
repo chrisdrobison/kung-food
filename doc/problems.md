@@ -32,6 +32,9 @@ A test fails when `src/KungFood.Web` names a type that is not listed here, and w
 | `urn:kungfood:problem:external-email-in-use` | 409 | A new visitor's verified Google email is already an account's email. Nothing is merged: the person signs in the way they did before and links Google from their account. |
 | `urn:kungfood:problem:external-login-taken` | 409 | The Google identity is already linked to another account. |
 | `urn:kungfood:problem:missing-request-header` | 400 | A write under `/api` did not send `X-KF-Request: 1`. |
+| `urn:kungfood:problem:model-budget-spent` | 429 | The household has spent its model budget for the calendar month (UTC); the model was not asked. It starts again on the first of the next month. |
+| `urn:kungfood:problem:model-unavailable` | 503 | No model provider is configured, or the provider could not be reached or would not answer. Features that do not need a model still work. |
+| `urn:kungfood:problem:model-answer-not-usable` | 502 | The model answered but not in the shape the feature asked for. Nothing was kept; the call still counts against the budget. |
 
 The five `external-` problems above are answered as JSON to a script. To a browser navigation (a request that accepts `text/html`) the Google routes redirect instead to `/sign-in?problem=<slug>`, or `/account?problem=<slug>` when linking, and the web app shows its own message for the slug ([ADR 0015](decisions/0015-google-sign-in.md), decision 13).
 
