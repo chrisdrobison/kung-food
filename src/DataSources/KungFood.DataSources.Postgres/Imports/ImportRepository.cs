@@ -38,6 +38,27 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
             )
         )?.ToDomain();
 
+    public async Task<Domain.Imports.Import?> FindByRecipeAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    ) =>
+        (
+            await db.InHouseholdAsync(
+                householdId,
+                () =>
+                    db
+                        .Imports.AsNoTracking()
+                        .Where(i =>
+                            i.HouseholdId == householdId
+                            && i.RecipeId == recipeId
+                            && i.Status == ImportStatus.Saved
+                        )
+                        .FirstOrDefaultAsync(cancellationToken),
+                cancellationToken
+            )
+        )?.ToDomain();
+
     public async Task<bool> MarkFetchedAsync(
         Guid householdId,
         Guid importId,
@@ -125,11 +146,11 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
             cancellationToken
         ) > 0;
 
-    public async Task<bool> MarkUndoneAsync(
+    public async Task<bool> MarkRecipeDeletedAsync(
         Guid householdId,
         Guid importId,
-        Guid undoneBy,
-        DateTimeOffset undoneAt,
+        Guid recipeDeletedBy,
+        DateTimeOffset recipeDeletedAt,
         CancellationToken cancellationToken = default
     ) =>
         await db.InHouseholdAsync(
@@ -143,7 +164,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                     )
                     .ExecuteUpdateAsync(
                         set =>
-                            set.SetProperty(i => i.Status, ImportStatus.Undone)
+                            set.SetProperty(i => i.Status, ImportStatus.RecipeDeleted)
                                 .SetProperty(i => i.RecipeId, (Guid?)null)
                                 .SetProperty(i => i.Draft, (string?)null)
                                 .SetProperty(i => i.SnapshotBlobId, (Guid?)null)
@@ -153,8 +174,8 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                                 .SetProperty(i => i.SnapshotContentType, (string?)null)
                                 .SetProperty(i => i.SnapshotSize, (long?)null)
                                 .SetProperty(i => i.SnapshotCharset, (string?)null)
-                                .SetProperty(i => i.UndoneAt, undoneAt)
-                                .SetProperty(i => i.UndoneBy, undoneBy),
+                                .SetProperty(i => i.RecipeDeletedAt, recipeDeletedAt)
+                                .SetProperty(i => i.RecipeDeletedBy, recipeDeletedBy),
                         cancellationToken
                     ),
             cancellationToken
@@ -175,7 +196,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                         && i.Id == importId
                         && i.Status != ImportStatus.Failed
                         && i.Status != ImportStatus.Saved
-                        && i.Status != ImportStatus.Undone
+                        && i.Status != ImportStatus.RecipeDeleted
                     )
                     .ExecuteUpdateAsync(
                         set =>

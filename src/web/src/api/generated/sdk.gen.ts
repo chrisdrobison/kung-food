@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, BeginGoogleLinkData, BeginGoogleLinkErrors, BeginGoogleSignInData, BeginGoogleSignInErrors, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateRecipeData, CreateRecipeErrors, CreateRecipeResponses, FinishGoogleLinkData, FinishGoogleLinkErrors, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetExternalProvidersData, GetExternalProvidersResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetImportData, GetImportErrors, GetImportResponses, GetRecipeData, GetRecipeErrors, GetRecipeResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListRecipesData, ListRecipesErrors, ListRecipesResponses, ListRecipeVersionChangesData, ListRecipeVersionChangesErrors, ListRecipeVersionChangesResponses, ListRecipeVersionsData, ListRecipeVersionsErrors, ListRecipeVersionsResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RestoreRecipeVersionData, RestoreRecipeVersionErrors, RestoreRecipeVersionResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SignOutData, SignOutErrors, SignOutResponses, StartImportData, StartImportErrors, StartImportResponses, UndoImportData, UndoImportErrors, UndoImportResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses, UpdateRecipeData, UpdateRecipeErrors, UpdateRecipeResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, BeginGoogleLinkData, BeginGoogleLinkErrors, BeginGoogleSignInData, BeginGoogleSignInErrors, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateRecipeData, CreateRecipeErrors, CreateRecipeResponses, DeleteRecipeData, DeleteRecipeErrors, DeleteRecipeResponses, FinishGoogleLinkData, FinishGoogleLinkErrors, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetExternalProvidersData, GetExternalProvidersResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetImportData, GetImportErrors, GetImportResponses, GetRecipeData, GetRecipeErrors, GetRecipeResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListRecipesData, ListRecipesErrors, ListRecipesResponses, ListRecipeVersionChangesData, ListRecipeVersionChangesErrors, ListRecipeVersionChangesResponses, ListRecipeVersionsData, ListRecipeVersionsErrors, ListRecipeVersionsResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RestoreRecipeVersionData, RestoreRecipeVersionErrors, RestoreRecipeVersionResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SignOutData, SignOutErrors, SignOutResponses, StartImportData, StartImportErrors, StartImportResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses, UpdateRecipeData, UpdateRecipeErrors, UpdateRecipeResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -185,21 +185,6 @@ export const startImport = <ThrowOnError extends boolean = true>(options: Option
 export const getImport = <ThrowOnError extends boolean = true>(options: Options<GetImportData, ThrowOnError>): RequestResult<GetImportResponses, GetImportErrors, ThrowOnError> => (options.client ?? client).get<GetImportResponses, GetImportErrors, ThrowOnError>({ url: '/api/households/{householdId}/imports/{importId}', ...options });
 
 /**
- * Undoes a saved import: removes the recipe it made and the copy of the page it kept.
- *
- * The import stays as a record in the state undone, with no page, draft or recipe. A recipe that was edited after the import is removed
- * only when the request confirms losing the edits; without it the answer is a 409 that says how many edits there were.
- */
-export const undoImport = <ThrowOnError extends boolean = true>(options: Options<UndoImportData, ThrowOnError>): RequestResult<UndoImportResponses, UndoImportErrors, ThrowOnError> => (options.client ?? client).post<UndoImportResponses, UndoImportErrors, ThrowOnError>({
-    url: '/api/households/{householdId}/imports/{importId}/undo',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * Joins the household the token invites the signed-in account to, as a member.
  */
 export const acceptInvitation = <ThrowOnError extends boolean = true>(options: Options<AcceptInvitationData, ThrowOnError>): RequestResult<AcceptInvitationResponses, AcceptInvitationErrors, ThrowOnError> => (options.client ?? client).post<AcceptInvitationResponses, AcceptInvitationErrors, ThrowOnError>({
@@ -231,6 +216,14 @@ export const createRecipe = <ThrowOnError extends boolean = true>(options: Optio
         ...options.headers
     }
 });
+
+/**
+ * Deletes a recipe with its history.
+ *
+ * The recipe's groups, lines, steps, links and saved versions go with it. A recipe saved from an import also takes the page that import kept;
+ * the import stays as a record in the state recipe deleted, with who deleted the recipe and when. Nothing asks for confirmation here: the caller does.
+ */
+export const deleteRecipe = <ThrowOnError extends boolean = true>(options: Options<DeleteRecipeData, ThrowOnError>): RequestResult<DeleteRecipeResponses, DeleteRecipeErrors, ThrowOnError> => (options.client ?? client).delete<DeleteRecipeResponses, DeleteRecipeErrors, ThrowOnError>({ url: '/api/households/{householdId}/recipes/{recipeId}', ...options });
 
 /**
  * Reads one recipe with its groups, lines and steps.

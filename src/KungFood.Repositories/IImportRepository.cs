@@ -39,16 +39,23 @@ public interface IImportRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Marks a saved import undone by the account at the time, dropping its snapshot, draft and recipe id. False, with nothing changed, when the household has no such import or it is not saved, so one import is undone once.</summary>
-    Task<bool> MarkUndoneAsync(
+    /// <summary>The saved import whose recipe is the given one, or null when the household has none. A saved import's recipe may already be gone from a half-done delete.</summary>
+    Task<Import?> FindByRecipeAsync(
         Guid householdId,
-        Guid importId,
-        Guid undoneBy,
-        DateTimeOffset undoneAt,
+        Guid recipeId,
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Marks an import that is queued, fetched or drafted as failed, keeping its snapshot and dropping any draft. False, with nothing changed, when the household has no such import or it has already failed, been saved or been undone.</summary>
+    /// <summary>Marks a saved import as having had its recipe deleted by the account at the time, dropping its snapshot, draft and recipe id. False, with nothing changed, when the household has no such import or it is not saved, so one import is marked once.</summary>
+    Task<bool> MarkRecipeDeletedAsync(
+        Guid householdId,
+        Guid importId,
+        Guid recipeDeletedBy,
+        DateTimeOffset recipeDeletedAt,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Marks an import that is queued, fetched or drafted as failed, keeping its snapshot and dropping any draft. False, with nothing changed, when the household has no such import or it has already failed, been saved or had its recipe deleted.</summary>
     Task<bool> MarkFailedAsync(
         Guid householdId,
         Guid importId,

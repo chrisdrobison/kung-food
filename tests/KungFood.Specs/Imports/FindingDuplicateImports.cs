@@ -273,13 +273,13 @@ public class FindingDuplicateImports
     }
 
     [Test]
-    public async Task A_recipe_that_was_undone_is_not_reported_by_a_later_import()
+    public async Task A_recipe_that_was_deleted_is_not_reported_by_a_later_import()
     {
         await using var system = await ImportsSystem.StartAsync();
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
         var first = await ImportAsync(system, sam, Pancakes);
-        await SaveAsync(system, sam, "Pancakes", PancakeFoods, first.Id);
-        await system.Send<Result<Import>>(new UndoImport(sam.Caller, first.Id, false));
+        var saved = await SaveAsync(system, sam, "Pancakes", PancakeFoods, first.Id);
+        await system.Send<Result>(new DeleteRecipe(sam.Caller, saved.Id));
 
         var again = await ImportAsync(system, sam, Pancakes);
 
@@ -294,7 +294,7 @@ public class FindingDuplicateImports
         var first = await ImportAsync(system, sam, Pancakes);
         var saved = await SaveAsync(system, sam, "Pancakes", PancakeFoods, first.Id);
         var again = await ImportAsync(system, sam, Pancakes);
-        await system.Send<Result<Import>>(new UndoImport(sam.Caller, first.Id, false));
+        await system.Send<Result>(new DeleteRecipe(sam.Caller, saved.Id));
 
         var read = await ReadAsync(system, sam, again.Id);
         await Assert.That(read.Draft!.Duplicates.Single().RecipeId).IsEqualTo(saved.Id);

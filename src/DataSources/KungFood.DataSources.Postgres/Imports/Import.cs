@@ -38,7 +38,7 @@ public sealed class Import
 
     public Guid? RecipeId { get; set; }
 
-    public DateTimeOffset? UndoneAt { get; set; }
+    public DateTimeOffset? RecipeDeletedAt { get; set; }
 
-    public Guid? UndoneBy { get; set; }
+    public Guid? RecipeDeletedBy { get; set; }
 }

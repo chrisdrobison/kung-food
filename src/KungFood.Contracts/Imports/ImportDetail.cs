@@ -11,7 +11,7 @@ namespace KungFood.Contracts;
 /// <param name="Draft">What was read from the page. Present only when the state is drafted.</param>
 /// <param name="Duplicates">Recipes the household already had that the draft looks like, strongest first, at most five. Empty when there are none or the state is not drafted.</param>
 /// <param name="RecipeId">The recipe saved from the draft. Present only when the state is saved.</param>
-/// <param name="UndoneAt">When the import was undone. Present only when the state is undone.</param>
+/// <param name="RecipeDeletedAt">When the recipe saved from the import was deleted. Present only when the state is recipe deleted.</param>
 /// <param name="Kind">Whether the import is of a web address or of pasted text.</param>
 /// <param name="Text">The pasted text, as kept. Present only for a pasted-text import whose state is drafted, for the review screen.</param>
 public sealed record ImportDetail(
@@ -25,7 +25,7 @@ public sealed record ImportDetail(
     ImportDraftDetail? Draft,
     IReadOnlyList<ImportDuplicateDetail> Duplicates,
     Guid? RecipeId = null,
-    DateTimeOffset? UndoneAt = null,
+    DateTimeOffset? RecipeDeletedAt = null,
     ImportSourceKind Kind = ImportSourceKind.Url,
     string? Text = null
 );

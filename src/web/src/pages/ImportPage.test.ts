@@ -336,15 +336,15 @@ describe('an import that was saved', () => {
   })
 })
 
-describe('an import that was undone', () => {
-  const undone = detail({ state: 'Undone', draft: null, snapshot: null, undoneAt: '2026-12-08T11:00:00Z' })
+describe('an import whose recipe was deleted', () => {
+  const undone = detail({ state: 'RecipeDeleted', draft: null, snapshot: null, recipeDeletedAt: '2026-12-08T11:00:00Z' })
 
-  it('says what was undone and when, and shows the address and no editor', async () => {
+  it('says the recipe was deleted and when, and shows the address and no editor', async () => {
     const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(undone) })
 
-    expect(app.root.querySelector('h1')!.textContent).toBe('Import undone')
+    expect(app.root.querySelector('h1')!.textContent).toBe('Recipe deleted')
     expect(app.root.querySelector('form')).toBeNull()
-    expect(app.root.querySelector('[data-undone]')!.textContent).toContain('The recipe saved from this import and the saved copy of the page were removed on')
+    expect(app.root.querySelector('[data-recipe-deleted]')!.textContent).toContain('The recipe saved from this import was deleted on')
     expect(app.root.querySelector('time')!.getAttribute('datetime')).toBe('2026-12-08T11:00:00Z')
     expect(text(app)).toContain('https://recipes.example/pancakes')
   })
@@ -362,6 +362,15 @@ describe('an import that was undone', () => {
 
     expect(await posted(app, imports)[0]!.json()).toEqual({ url: 'https://recipes.example/pancakes' })
     expect(app.where().fullPath).toBe(`/recipes/import/${next}`)
+  })
+
+  it('offers Paste again for pasted text, with no address', async () => {
+    const pasted = detail({ state: 'RecipeDeleted', url: null, kind: 'Text', draft: null, snapshot: null, recipeDeletedAt: '2026-12-08T11:00:00Z' })
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(pasted) })
+
+    expect(app.root.querySelector('[data-recipe-deleted]')!.textContent).toContain('was deleted on')
+    expect([...app.root.querySelectorAll('a')].some((a) => a.textContent?.includes('Paste again'))).toBe(true)
+    expect(app.button('Import again')).toBeUndefined()
   })
 })
 

@@ -16,14 +16,14 @@ Issue 136, the "pasted text" source of [plan 03](../plans/03-import.md). A membe
 6. **Model fallback reuses the gap-filling job.** The reader's result goes to `ImportModelFallback` unchanged, with the pasted text as the readable text, so the same prompt, the found-in-the-text check, the AI marks and the save confirmation apply. Unsplit text counts as lacking ingredients and steps; a model that supplies steps replaces the block and clears `unsplit`. The method stays `PastedText`, never `PageText`.
 7. **Provenance.** `RecipeProvenance.SourceUrl` is nullable; for pasted text it is null and the method is `PastedText`. The source kind is derived from the method (`RecipeProvenance.Kind`) and returned as `kind` on the wire rather than stored again, so the two cannot disagree. The `Recipes` row is read as provenance when `ProvenanceImportId` is set, not `ProvenanceSourceUrl`. The recipe view says "Imported from pasted text", with no link.
 8. **Web.** `/recipes/import` offers "Web address" or "Pasted text" (`AppSegmentedControl`, `AppTextarea`; `?source=text` preselects the second). The source panel shows the pasted text as plain text with its line breaks, scrollable and focusable, never as HTML. Line originals read "As pasted".
-9. **Undo.** The existing undo works unchanged: it removes the recipe and the stored text and leaves the import undone. The UI says "the pasted text" instead of "the saved copy of the page" and offers "Paste again" instead of "Import again" (the text is gone with the snapshot). A general delete is planned (issue 152).
+9. **Undo.** The existing undo works unchanged: it removes the recipe and the stored text and leaves the import undone. The UI says "the pasted text" instead of "the saved copy of the page" and offers "Paste again" instead of "Import again" (the text is gone with the snapshot). It was replaced by a general delete of a recipe ([ADR 0029](0029-deleting-a-recipe.md)), which the pasted-text import uses unchanged.
 
 ## Costs accepted
 
 1. A pasted recipe with no headings arrives as one step, and one over 5,000 characters cannot be saved until it is cut.
 2. A recipe whose headings are in another language, or whose ingredients are not under a heading, is unsplit or mis-split; the member reviews every draft.
 3. Intro text between the title and the first heading is kept as the description, which the draft does not carry; it stays visible in the pasted text beside the editor.
-4. The text is kept in the blob store like a page, so it is household-private and removed with the import's undo; a failed removal can orphan it, as in [ADR 0026](0026-undoing-an-import.md).
+4. The text is kept in the blob store like a page, so it is household-private and removed when its recipe is deleted; a failed removal can orphan it, as in [ADR 0026](0026-undoing-an-import.md).
 
 ## Not chosen
 

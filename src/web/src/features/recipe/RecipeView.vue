@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
-import UndoImport from './undo/UndoImport.vue'
+import DeleteRecipe from './delete/DeleteRecipe.vue'
 import { ingredientAmount, ingredientLabel, parseScale, scaleOptions, stepPieces, unitOptions, type Ingredient, type Recipe } from './recipeView'
 import { useRecipeView } from './useRecipeView'
 import { useWakeLock } from './useWakeLock'
@@ -47,19 +47,17 @@ const panels = [
             >{{ recipe.source.host }}<span class="sr-only"> (opens in a new tab)</span></a
           >
         </p>
-        <UndoImport
-          v-if="recipe.imported"
-          :import-id="recipe.imported.importId"
-          :recipe-id="recipe.id"
-          :title="recipe.title"
-          :edits="recipe.imported.edits"
-          :pasted="recipe.imported.pasted"
-          :offline="offline"
-        />
       </div>
-      <div class="flex gap-2">
+      <div class="flex items-start gap-2">
         <AppButton variant="quiet" label="History" :to="`/recipes/${recipe.id}/history`" />
         <AppButton variant="secondary" label="Edit" :to="`/recipes/${recipe.id}/edit`" />
+        <DeleteRecipe
+          :recipe-id="recipe.id"
+          :title="recipe.title"
+          :edits="recipe.edits"
+          :kept="recipe.imported ? (recipe.imported.pasted ? 'text' : 'page') : undefined"
+          :offline="offline"
+        />
       </div>
     </div>
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />

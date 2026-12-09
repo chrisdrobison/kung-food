@@ -12,7 +12,7 @@ public sealed class ImportScreen(Device device)
     private ILocator Main => device.Page.GetByRole(AriaRole.Main);
 
     private ILocator Dialog =>
-        device.Page.GetByRole(AriaRole.Dialog, new() { Name = "Undo this import?" });
+        device.Page.GetByRole(AriaRole.Dialog, new() { Name = "Delete this recipe?" });
 
     private ILocator SourcePanel => Main.GetByRole(AriaRole.Region, new() { Name = "The page" });
 
@@ -151,40 +151,36 @@ public sealed class ImportScreen(Device device)
         await Expect(device.Page).Not.ToHaveURLAsync(before);
     }
 
-    public Task ChooseUndoAsync() =>
-        Main.GetByRole(AriaRole.Button, new() { Name = "Undo import" }).ClickAsync();
+    public Task ChooseDeleteAsync() =>
+        Main.GetByRole(AriaRole.Button, new() { Name = "Delete", Exact = true }).ClickAsync();
 
     public async Task ShouldWarnAsync(string sentence) =>
         await Expect(Dialog).ToContainTextAsync(sentence);
 
-    public Task ConfirmRemovingAsync() =>
-        Dialog
-            .GetByRole(
-                AriaRole.Button,
-                new() { NameRegex = new Regex("^(Undo import|Remove the recipe)") }
-            )
-            .ClickAsync();
+    public Task ConfirmDeletingAsync() =>
+        Dialog.GetByRole(AriaRole.Button, new() { Name = "Delete recipe" }).ClickAsync();
 
-    public async Task CancelUndoAsync()
+    public async Task CancelDeletingAsync()
     {
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
         await Expect(Dialog).ToHaveCountAsync(0);
     }
 
-    public async Task ShouldShowUndoneNoticeAsync()
+    public async Task ShouldShowDeletedNoticeAsync()
     {
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Recipes", Level = 1 }))
             .ToBeVisibleAsync();
-        await Expect(Main).ToContainTextAsync("The import was undone.");
+        await Expect(Main).ToContainTextAsync("was deleted.");
         await Expect(Main).ToContainTextAsync("No recipes yet");
     }
 
     public Task ReopenAsync() => device.Page.GotoAsync(_importPage!);
 
-    public async Task ShouldSayItWasUndoneAsync()
+    public async Task ShouldSayRecipeDeletedAsync()
     {
-        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Import undone" }))
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Recipe deleted" }))
             .ToBeVisibleAsync();
+        await Expect(Main).ToContainTextAsync("The recipe saved from this import was deleted on");
         await Expect(Main.GetByRole(AriaRole.Button, new() { Name = "Import again" }))
             .ToBeVisibleAsync();
     }

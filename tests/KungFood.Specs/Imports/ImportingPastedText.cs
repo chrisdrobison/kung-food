@@ -281,28 +281,4 @@ public class ImportingPastedText
         await Assert.That(provenance.ImportedAt).IsEqualTo(import.Snapshot!.FetchedAt);
         await Assert.That(provenance.AiModel).IsNull();
     }
-
-    [Test]
-    public async Task Undoing_a_saved_pasted_text_import_removes_the_recipe_and_the_text_and_leaves_the_import_undone()
-    {
-        var (system, sam) = await StartAsync();
-        await using var _ = system;
-        var import = await PastedAsync(system, sam, Stew);
-        var saved = await system.Send<Result<Recipe>>(Reviewed(sam, import.Id));
-
-        var undone = await system.Send<Result<Import>>(
-            new UndoImport(sam.Caller, import.Id, false)
-        );
-
-        await Assert.That(undone.IsSuccess).IsTrue();
-        await Assert.That(undone.Value.Status).IsEqualTo(ImportStatus.Undone);
-        await Assert.That(undone.Value.Kind).IsEqualTo(ImportSourceKind.Text);
-        await Assert.That(undone.Value.Snapshot).IsNull();
-        await Assert.That(system.Fake<InMemoryBlobStore>().Count).IsEqualTo(0);
-        var recipe = await system.Send<Result<Recipe>>(new GetRecipe(sam.Caller, saved.Value.Id));
-        await Assert.That(recipe.HasError<NoSuchRecipe>()).IsTrue();
-        var read = await system.Send<Result<Import>>(new GetImport(sam.Caller, import.Id));
-        await Assert.That(read.Value.Status).IsEqualTo(ImportStatus.Undone);
-        await Assert.That(read.Value.Text).IsNull();
-    }
 }

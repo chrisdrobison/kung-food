@@ -41,7 +41,7 @@ Feature: Importing recipes
     When I try the import again
     Then I am told again that the import did not work
 
-  Scenario: A member undoes an import and the library is as before
+  Scenario: A member deletes an imported recipe and the library is as before
     Given "Casey Cook" has created an account and is signed in
     And a recipe site publishes the page "lentil-stew"
     When I choose to import a recipe from a web address
@@ -49,14 +49,14 @@ Feature: Importing recipes
     Then a draft appears titled "Smoky Lentil & Tomato Stew" with 8 ingredients and 4 steps
     When I save the recipe
     Then I see the recipe "Smoky Lentil & Tomato Stew" imported from the recipe site
-    When I choose to undo the import
-    Then I am told this removes the recipe and the saved copy of the page
-    When I confirm removing the recipe
-    Then I am told the import was undone and there are no recipes yet
+    When I choose to delete the recipe
+    Then I am told this deletes the recipe, its history and the saved copy of the page
+    When I confirm deleting the recipe
+    Then I am told the recipe was deleted and there are no recipes yet
     When I reopen the import
-    Then the import says it was undone and offers to import again
+    Then the import says the recipe was deleted and offers to import again
 
-  Scenario: Undoing an import of an edited recipe asks before the edits are lost
+  Scenario: Deleting an edited recipe says how often it was edited and can be cancelled
     Given "Casey Cook" has created an account and is signed in
     And a recipe site publishes the page "lentil-stew"
     When I choose to import a recipe from a web address
@@ -66,13 +66,13 @@ Feature: Importing recipes
     And I edit the recipe
     And I change the title to "My lentil stew"
     And I save the recipe
-    And I choose to undo the import
-    Then I am told the recipe was edited once and the edit will be lost
-    When I cancel undoing the import
+    And I choose to delete the recipe
+    Then I am told the recipe was edited once
+    When I cancel deleting the recipe
     Then I see the recipe "My lentil stew" imported from the recipe site
-    When I choose to undo the import
-    And I confirm removing the recipe
-    Then I am told the import was undone and there are no recipes yet
+    When I choose to delete the recipe
+    And I confirm deleting the recipe
+    Then I am told the recipe was deleted and there are no recipes yet
 
   Scenario: A member pastes a recipe and saves it, and the recipe says it came from pasted text
     Given "Casey Cook" has created an account and is signed in

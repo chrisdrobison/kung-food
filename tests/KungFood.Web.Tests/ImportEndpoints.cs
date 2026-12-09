@@ -10,7 +10,6 @@ public class ImportEndpoints
     [Test]
     [Arguments("POST", "")]
     [Arguments("GET", "/9d8f0a58-0b4e-4a37-9c5b-2a3f6a1c7e10")]
-    [Arguments("POST", "/9d8f0a58-0b4e-4a37-9c5b-2a3f6a1c7e10/undo")]
     public async Task The_import_endpoints_refuse_a_signed_out_request(string method, string path)
     {
         using var site = new BuiltSite();
@@ -75,7 +74,7 @@ public class ImportEndpoints
                 ImportState.Drafted,
                 ImportState.Failed,
                 ImportState.Saved,
-                ImportState.Undone,
+                ImportState.RecipeDeleted,
             ]);
         await Assert
             .That(details.Single(d => d.State == ImportState.Saved).RecipeId)

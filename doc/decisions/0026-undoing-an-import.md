@@ -1,6 +1,6 @@
 # 0026: Undoing an import removes the recipe and the page and leaves a record
 
-Date: 2026-12-09. Status: accepted.
+Date: 2026-12-09. Status: superseded by [0029](0029-deleting-a-recipe.md).
 
 ## Context
 

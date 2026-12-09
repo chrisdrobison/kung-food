@@ -26,8 +26,8 @@ internal static class ImportMapping
                 : null,
             row.Draft is { } draft ? ImportDraftSnapshots.Read(draft) : null,
             row.RecipeId,
-            row.UndoneAt,
-            row.UndoneBy,
+            row.RecipeDeletedAt,
+            row.RecipeDeletedBy,
             row.SourceKind
         );
 
