@@ -20,9 +20,11 @@ internal static class ImportMapping
                     row.SnapshotFetchedAt!.Value,
                     row.SnapshotSha256!,
                     row.SnapshotContentType!,
-                    row.SnapshotSize!.Value
+                    row.SnapshotSize!.Value,
+                    row.SnapshotCharset
                 )
-                : null
+                : null,
+            row.Draft is { } draft ? ImportDraftSnapshots.Read(draft) : null
         );
 
     public static Import ToRow(this Domain.Imports.Import import, Guid householdId) =>

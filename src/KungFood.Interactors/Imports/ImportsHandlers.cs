@@ -35,7 +35,7 @@ public static class ImportsHandlers
         return (Result.Ok(import), [new FetchImport(command.Caller, import.Id)]);
     }
 
-    public static async Task Handle(
+    public static async Task<OutgoingMessages> Handle(
         FetchImport command,
         IImportRepository imports,
         IPageFetcher fetcher,
@@ -49,7 +49,7 @@ public static class ImportsHandlers
             await imports.FindAsync(householdId, command.ImportId, cancellationToken)
             is not { Status: ImportStatus.Queued } import
         )
-            return;
+            return [];
 
         var fetched = await fetcher.FetchAsync(import.SourceUrl, cancellationToken);
         if (fetched.IsFailed)
@@ -60,7 +60,7 @@ public static class ImportsHandlers
                 fetched.Failure.Value,
                 cancellationToken
             );
-            return;
+            return [];
         }
 
         var page = fetched.Page;
@@ -75,10 +75,49 @@ public static class ImportsHandlers
             clock.GetUtcNow(),
             Convert.ToHexStringLower(SHA256.HashData(page.Content)),
             page.ContentType,
-            page.Content.LongLength
+            page.Content.LongLength,
+            page.Charset
         );
-        if (!await imports.MarkFetchedAsync(householdId, import.Id, snapshot, cancellationToken))
-            await blobs.RemoveAsync(householdId, blob, cancellationToken);
+        if (await imports.MarkFetchedAsync(householdId, import.Id, snapshot, cancellationToken))
+            return [new DraftImport(command.Caller, import.Id)];
+
+        await blobs.RemoveAsync(householdId, blob, cancellationToken);
+        return [];
+    }
+
+    public static async Task Handle(
+        DraftImport command,
+        IImportRepository imports,
+        IBlobStore blobs,
+        IRecipePageReader reader,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await imports.FindAsync(householdId, command.ImportId, cancellationToken)
+            is not { Status: ImportStatus.Fetched or ImportStatus.Drafted, Snapshot: { } snapshot }
+        )
+            return;
+
+        var page = await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"The snapshot of import {command.ImportId} is missing from the blob store."
+            );
+        var recipe = reader.Read(
+            PageText.Decode(page.Content, snapshot.Charset),
+            snapshot.FinalUrl
+        );
+
+        if (recipe is not null && ImportDraft.From(recipe) is { } draft)
+            await imports.MarkDraftedAsync(householdId, command.ImportId, draft, cancellationToken);
+        else
+            await imports.MarkFailedAsync(
+                householdId,
+                command.ImportId,
+                ImportFailure.NothingReadable,
+                cancellationToken
+            );
     }
 
     public static async Task<Result<Import>> Handle(

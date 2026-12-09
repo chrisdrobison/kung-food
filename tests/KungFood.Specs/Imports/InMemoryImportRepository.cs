@@ -49,12 +49,25 @@ public sealed class InMemoryImportRepository : IImportRepository
         PageSnapshot snapshot,
         CancellationToken cancellationToken = default
     ) =>
-        Close(householdId, importId, import =>
-            import with
-            {
-                Status = ImportStatus.Fetched,
-                Snapshot = snapshot,
-            }
+        Close(
+            householdId,
+            importId,
+            import => import with { Status = ImportStatus.Fetched, Snapshot = snapshot },
+            ImportStatus.Queued
+        );
+
+    public Task<bool> MarkDraftedAsync(
+        Guid householdId,
+        Guid importId,
+        ImportDraft draft,
+        CancellationToken cancellationToken = default
+    ) =>
+        Close(
+            householdId,
+            importId,
+            import => import with { Status = ImportStatus.Drafted, Failure = null, Draft = draft },
+            ImportStatus.Fetched,
+            ImportStatus.Drafted
         );
 
     public Task<bool> MarkFailedAsync(
@@ -63,20 +76,26 @@ public sealed class InMemoryImportRepository : IImportRepository
         ImportFailure failure,
         CancellationToken cancellationToken = default
     ) =>
-        Close(householdId, importId, import =>
-            import with
-            {
-                Status = ImportStatus.Failed,
-                Failure = failure,
-            }
+        Close(
+            householdId,
+            importId,
+            import => import with { Status = ImportStatus.Failed, Failure = failure, Draft = null },
+            ImportStatus.Queued,
+            ImportStatus.Fetched,
+            ImportStatus.Drafted
         );
 
-    private Task<bool> Close(Guid householdId, Guid importId, Func<Import, Import> close)
+    private Task<bool> Close(
+        Guid householdId,
+        Guid importId,
+        Func<Import, Import> close,
+        params ImportStatus[] from
+    )
     {
         lock (_gate)
         {
             var at = _kept.FindIndex(k => k.HouseholdId == householdId && k.Import.Id == importId);
-            if (at < 0 || _kept[at].Import.Status != ImportStatus.Queued)
+            if (at < 0 || !from.Contains(_kept[at].Import.Status))
                 return Task.FromResult(false);
             _kept[at] = (householdId, close(_kept[at].Import));
             return Task.FromResult(true);

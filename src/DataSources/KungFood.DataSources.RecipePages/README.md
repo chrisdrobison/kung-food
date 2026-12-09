@@ -1,6 +1,6 @@
 # KungFood.DataSources.RecipePages
 
-The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from schema.org JSON-LD first and microdata second, using AngleSharp for the HTML and a hand-written walker over `System.Text.Json` for JSON-LD ([ADR 0021](../../../doc/decisions/0021-recipe-page-reader.md)). Nothing calls it yet; the import slices of Phase 1 will.
+The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from schema.org JSON-LD first and microdata second, using AngleSharp for the HTML and a hand-written walker over `System.Text.Json` for JSON-LD ([ADR 0021](../../../doc/decisions/0021-recipe-page-reader.md)). `DraftImport` in the `Imports` slice calls it on the decoded snapshot of a fetched page.
 
 ## References
 

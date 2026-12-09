@@ -28,6 +28,28 @@ public class FetchingAPage
     }
 
     [Test]
+    [Arguments("text/html; charset=windows-1252", "windows-1252")]
+    [Arguments("text/html; charset=\"ISO-8859-1\"", "ISO-8859-1")]
+    [Arguments("text/html", null)]
+    public async Task The_charset_the_site_named_is_kept_beside_the_content_type(
+        string contentType,
+        string? charset
+    )
+    {
+        await using var site = await LocalSite.StartAsync(async context =>
+        {
+            context.Response.Headers.ContentType = contentType;
+            await context.Response.WriteAsync(Html);
+        });
+        await using var services = FetcherHost.Build();
+
+        var outcome = await services.Fetcher().FetchAsync(site.Url("/pancakes"));
+
+        await Assert.That(outcome.Page!.ContentType).IsEqualTo("text/html");
+        await Assert.That(outcome.Page.Charset).IsEqualTo(charset);
+    }
+
+    [Test]
     public async Task An_xhtml_page_is_accepted()
     {
         await using var site = await LocalSite.StartAsync(async context =>

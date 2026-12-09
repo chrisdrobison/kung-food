@@ -4,6 +4,7 @@ using System.Text.Json;
 using Aspire.Hosting.Testing;
 using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.Passkeys;
+using KungFood.StandIns;
 
 namespace KungFood.Integration.Tests.Imports;
 
@@ -13,7 +14,7 @@ public class ImportsOverTheApi
     public required RunningSystem System { get; init; }
 
     [Test]
-    public async Task An_import_is_queued_then_fetched_in_the_background_and_a_loopback_address_fails_with_a_readable_reason()
+    public async Task An_import_is_queued_then_fetched_in_the_background_and_a_link_local_address_fails_with_a_readable_reason()
     {
         using var browser = NewBrowser();
         await Register(browser, "Sam");
@@ -21,7 +22,7 @@ public class ImportsOverTheApi
 
         var started = await browser.Post(
             $"/api/households/{household}/imports",
-            new { url = "http://127.0.0.1/recipe" }
+            new { url = "http://169.254.169.254/recipe" }
         );
 
         await Assert.That(started.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
@@ -32,7 +33,7 @@ public class ImportsOverTheApi
             .IsEqualTo($"/api/households/{household}/imports/{importId}");
         await Assert
             .That(queued.GetProperty("url").GetString())
-            .IsEqualTo("http://127.0.0.1/recipe");
+            .IsEqualTo("http://169.254.169.254/recipe");
 
         var settled = await Settled(browser, household, importId);
 
@@ -44,6 +45,93 @@ public class ImportsOverTheApi
             .That(
                 settled.TryGetProperty("snapshot", out var snapshot)
                     && snapshot.ValueKind != JsonValueKind.Null
+            )
+            .IsFalse();
+    }
+
+    [Test]
+    public async Task A_page_with_json_ld_is_fetched_from_a_site_and_read_into_a_draft_that_reads_the_same_again()
+    {
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew") }
+        );
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+
+        var started = await browser.Post(
+            $"/api/households/{household}/imports",
+            new { url = site.UrlOf("/lentil-stew").AbsoluteUri }
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        var settled = await Settled(browser, household, importId);
+        var again = await Settled(browser, household, importId);
+
+        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
+        await Assert
+            .That(settled.GetProperty("snapshot").GetProperty("contentType").GetString())
+            .IsEqualTo("text/html");
+        var draft = settled.GetProperty("draft");
+        await Assert
+            .That(draft.GetProperty("title").GetString())
+            .IsEqualTo("Smoky Lentil & Tomato Stew");
+        var lines = draft.GetProperty("ingredientGroups")[0].GetProperty("lines");
+        await Assert.That(lines.GetArrayLength()).IsEqualTo(8);
+        await Assert
+            .That(lines[0].GetProperty("text").GetString())
+            .IsEqualTo("1½ cups (300 g) brown lentils, rinsed");
+        await Assert
+            .That(lines[0].GetProperty("quantity").GetProperty("numerator").GetInt64())
+            .IsEqualTo(3);
+        await Assert
+            .That(lines[0].GetProperty("quantity").GetProperty("denominator").GetInt64())
+            .IsEqualTo(2);
+        await Assert.That(lines[0].GetProperty("unit").GetString()).IsEqualTo("cup");
+        await Assert.That(lines[0].GetProperty("food").GetString()).IsEqualTo("brown lentils");
+        await Assert.That(lines[0].GetProperty("unsure").GetBoolean()).IsFalse();
+        await Assert
+            .That(draft.GetProperty("stepGroups")[0].GetProperty("steps").GetArrayLength())
+            .IsEqualTo(4);
+        await Assert.That(draft.GetProperty("method").GetString()).IsEqualTo("JsonLd");
+        await Assert.That(draft.GetProperty("totalTimeSeconds").GetInt64()).IsEqualTo(55 * 60);
+        await Assert
+            .That(draft.GetProperty("completeness").GetProperty("hasSteps").GetBoolean())
+            .IsTrue();
+        await Assert.That(again.GetProperty("draft").GetRawText()).IsEqualTo(draft.GetRawText());
+    }
+
+    [Test]
+    public async Task A_page_with_no_recipe_fails_as_nothing_readable_and_offers_no_draft()
+    {
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string> { ["/blog"] = Page("no-recipe") }
+        );
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+
+        var started = await browser.Post(
+            $"/api/households/{household}/imports",
+            new { url = site.UrlOf("/blog").AbsoluteUri }
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        var settled = await Settled(browser, household, importId);
+
+        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Failed");
+        var failure = settled.GetProperty("failure");
+        await Assert.That(failure.GetProperty("code").GetString()).IsEqualTo("NothingReadable");
+        await Assert.That(failure.GetProperty("message").GetString()).IsNotEmpty();
+        await Assert
+            .That(settled.GetProperty("snapshot").ValueKind)
+            .IsEqualTo(JsonValueKind.Object);
+        await Assert
+            .That(
+                settled.TryGetProperty("draft", out var draft)
+                    && draft.ValueKind != JsonValueKind.Null
             )
             .IsFalse();
     }
@@ -74,7 +162,7 @@ public class ImportsOverTheApi
         var alexsHousehold = await HouseholdOf(alexsBrowser);
         var started = await samsBrowser.Post(
             $"/api/households/{samsHousehold}/imports",
-            new { url = "http://127.0.0.1/recipe" }
+            new { url = "http://169.254.169.254/recipe" }
         );
         var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("id")
@@ -106,6 +194,11 @@ public class ImportsOverTheApi
         await Assert.That(read.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
     }
 
+    private static string Page(string name) =>
+        File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "fixtures", "recipe-pages", $"{name}.html")
+        );
+
     private static async Task<JsonElement> Settled(Browser browser, Guid household, Guid importId)
     {
         var deadline = DateTime.UtcNow.AddSeconds(60);
@@ -114,7 +207,10 @@ public class ImportsOverTheApi
             var response = await browser.Get($"/api/households/{household}/imports/{importId}");
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
             var import = await response.Content.ReadFromJsonAsync<JsonElement>();
-            if (import.GetProperty("state").GetString() != "Queued" || DateTime.UtcNow > deadline)
+            if (
+                import.GetProperty("state").GetString() is not ("Queued" or "Fetched")
+                || DateTime.UtcNow > deadline
+            )
                 return import;
             await Task.Delay(100);
         }

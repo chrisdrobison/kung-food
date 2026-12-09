@@ -1207,8 +1207,8 @@
         "tags": [
           "Imports"
         ],
-        "summary": "Starts an import of a web page. The page is fetched in the background.",
-        "description": "The answer is the queued import. Read it from the \u0060Location\u0060 address to see when the fetch has finished and what came of it.",
+        "summary": "Starts an import of a web page. The page is fetched and read in the background.",
+        "description": "The answer is the queued import. Read it from the \u0060Location\u0060 address until its state is no longer queued or fetched to see what came of it.",
         "operationId": "StartImport",
         "parameters": [
           {
@@ -1292,8 +1292,8 @@
         "tags": [
           "Imports"
         ],
-        "summary": "Reads an import: its state, why it failed, or the facts of the page that was kept.",
-        "description": "The page\u0027s bytes and where they are kept are never part of the answer.",
+        "summary": "Reads an import: its state, why it failed, the facts of the page that was kept, and the draft read from it.",
+        "description": "The draft is present once the state is drafted. The page\u0027s bytes and where they are kept are never part of the answer.",
         "operationId": "GetImport",
         "parameters": [
           {
@@ -2247,7 +2247,8 @@
           "startedBy",
           "startedAt",
           "failure",
-          "snapshot"
+          "snapshot",
+          "draft"
         ],
         "type": "object",
         "properties": {
@@ -2280,7 +2281,7 @@
                 "type": "null"
               },
               {
-                "description": "Why the page was not fetched. Present only when the state is failed.",
+                "description": "Why the page was not fetched or read. Present only when the state is failed.",
                 "$ref": "#/components/schemas/ImportFailureDetail"
               }
             ]
@@ -2291,13 +2292,287 @@
                 "type": "null"
               },
               {
-                "description": "The page that was kept. Present only when the state is fetched.",
+                "description": "The page that was kept. Present once the page is fetched, also when it then failed to give a draft.",
                 "$ref": "#/components/schemas/ImportSnapshotDetail"
+              }
+            ]
+          },
+          "draft": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What was read from the page. Present only when the state is drafted.",
+                "$ref": "#/components/schemas/ImportDraftDetail"
               }
             ]
           }
         },
         "description": "An import of a web page into a household."
+      },
+      "ImportDraftCompletenessDetail": {
+        "required": [
+          "hasName",
+          "hasIngredients",
+          "hasSteps",
+          "hasImage"
+        ],
+        "type": "object",
+        "properties": {
+          "hasName": {
+            "type": "boolean",
+            "description": "The page gave a title."
+          },
+          "hasIngredients": {
+            "type": "boolean",
+            "description": "The page gave at least two ingredient lines."
+          },
+          "hasSteps": {
+            "type": "boolean",
+            "description": "The page gave at least one step."
+          },
+          "hasImage": {
+            "type": "boolean",
+            "description": "The page gave an image."
+          }
+        },
+        "description": "Which parts of a recipe the page\u0027s data gave."
+      },
+      "ImportDraftDetail": {
+        "required": [
+          "title",
+          "ingredientGroups",
+          "stepGroups",
+          "notes",
+          "yield",
+          "prepTimeSeconds",
+          "cookTimeSeconds",
+          "totalTimeSeconds",
+          "imageUrl",
+          "author",
+          "sourceUrl",
+          "method",
+          "completeness"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe\u0027s name."
+          },
+          "ingredientGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportDraftIngredientGroupDetail"
+            },
+            "description": "The ingredient groups in order."
+          },
+          "stepGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportDraftStepGroupDetail"
+            },
+            "description": "The step groups in order."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tips the page gives beside its steps."
+          },
+          "yield": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the recipe makes, as the page wrote it, such as \u00226 servings\u0022."
+          },
+          "prepTimeSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Preparation time in seconds.",
+            "format": "int64"
+          },
+          "cookTimeSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Cooking time in seconds.",
+            "format": "int64"
+          },
+          "totalTimeSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Total time in seconds.",
+            "format": "int64"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page\u0027s image address. The image is not fetched."
+          },
+          "author": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who the page says wrote the recipe."
+          },
+          "sourceUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page\u0027s own address for the recipe: its canonical link, else the address it was read from."
+          },
+          "method": {
+            "description": "Which structured data the draft was read from.",
+            "$ref": "#/components/schemas/ImportDraftMethod"
+          },
+          "completeness": {
+            "description": "Which parts the page gave.",
+            "$ref": "#/components/schemas/ImportDraftCompletenessDetail"
+          }
+        },
+        "description": "The recipe an import read from its page, for a person to review. Whatever the page did not give is null or empty."
+      },
+      "ImportDraftIngredientGroupDetail": {
+        "required": [
+          "name",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The group\u0027s heading, or null for an unnamed group. Structured data has no groups, so today there is one unnamed group."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportDraftLineDetail"
+            },
+            "description": "The lines in the page\u0027s order."
+          }
+        }
+      },
+      "ImportDraftLineDetail": {
+        "required": [
+          "text",
+          "quantity",
+          "unit",
+          "food",
+          "note",
+          "quantityTo",
+          "unsure"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The page\u0027s line exactly as written."
+          },
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The exact amount, or the lower bound of a range. Null when the line has none or could not be read.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A unit code such as cup, tbsp or g. Null when there is no quantity or no unit."
+          },
+          "food": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The food as plain text. Null when the line could not be read."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A preparation note, or null."
+          },
+          "quantityTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The upper bound when the amount is a range, otherwise null.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "unsure": {
+            "type": "boolean",
+            "description": "True when the parser could not read the line. Then only \u0060text\u0060 is set."
+          }
+        },
+        "description": "An ingredient line of a draft, shaped like NewIngredientLine so a reviewed line can be sent to the recipe endpoints unchanged."
+      },
+      "ImportDraftMethod": {
+        "enum": [
+          "JsonLd",
+          "Microdata"
+        ],
+        "type": "string",
+        "description": "Which structured data of the page a draft was read from."
+      },
+      "ImportDraftStepGroupDetail": {
+        "required": [
+          "name",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The section\u0027s heading, or null for steps outside any section."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The steps\u0027 text in the page\u0027s order."
+          }
+        }
       },
       "ImportFailureCode": {
         "enum": [
@@ -2307,10 +2582,11 @@
           "NotAWebPage",
           "TimedOut",
           "Unreachable",
-          "BadStatus"
+          "BadStatus",
+          "NothingReadable"
         ],
         "type": "string",
-        "description": "Why a page was not fetched. Clients branch on this, never on the message."
+        "description": "Why a page was not fetched or read. Clients branch on this, never on the message."
       },
       "ImportFailureDetail": {
         "required": [
@@ -2373,6 +2649,7 @@
         "enum": [
           "Queued",
           "Fetched",
+          "Drafted",
           "Failed"
         ],
         "type": "string",

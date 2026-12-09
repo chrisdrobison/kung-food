@@ -61,11 +61,42 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                                 .SetProperty(i => i.SnapshotFetchedAt, snapshot.FetchedAt)
                                 .SetProperty(i => i.SnapshotSha256, snapshot.Sha256)
                                 .SetProperty(i => i.SnapshotContentType, snapshot.ContentType)
-                                .SetProperty(i => i.SnapshotSize, snapshot.Size),
+                                .SetProperty(i => i.SnapshotSize, snapshot.Size)
+                                .SetProperty(i => i.SnapshotCharset, snapshot.Charset),
                         cancellationToken
                     ),
             cancellationToken
         ) > 0;
+
+    public async Task<bool> MarkDraftedAsync(
+        Guid householdId,
+        Guid importId,
+        ImportDraft draft,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var json = ImportDraftSnapshots.Write(draft);
+        return await db.InHouseholdAsync(
+                householdId,
+                () =>
+                    db
+                        .Imports.Where(i =>
+                            i.HouseholdId == householdId
+                            && i.Id == importId
+                            && (
+                                i.Status == ImportStatus.Fetched || i.Status == ImportStatus.Drafted
+                            )
+                        )
+                        .ExecuteUpdateAsync(
+                            set =>
+                                set.SetProperty(i => i.Status, ImportStatus.Drafted)
+                                    .SetProperty(i => i.Failure, (ImportFailure?)null)
+                                    .SetProperty(i => i.Draft, json),
+                            cancellationToken
+                        ),
+                cancellationToken
+            ) > 0;
+    }
 
     public async Task<bool> MarkFailedAsync(
         Guid householdId,
@@ -80,12 +111,13 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                     .Imports.Where(i =>
                         i.HouseholdId == householdId
                         && i.Id == importId
-                        && i.Status == ImportStatus.Queued
+                        && i.Status != ImportStatus.Failed
                     )
                     .ExecuteUpdateAsync(
                         set =>
                             set.SetProperty(i => i.Status, ImportStatus.Failed)
-                                .SetProperty(i => i.Failure, failure),
+                                .SetProperty(i => i.Failure, failure)
+                                .SetProperty(i => i.Draft, (string?)null),
                         cancellationToken
                     ),
             cancellationToken

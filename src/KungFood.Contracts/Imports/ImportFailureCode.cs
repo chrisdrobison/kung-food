@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace KungFood.Contracts;
 
-/// <summary>Why a page was not fetched. Clients branch on this, never on the message.</summary>
+/// <summary>Why a page was not fetched or read. Clients branch on this, never on the message.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ImportFailureCode
 {
@@ -26,4 +26,7 @@ public enum ImportFailureCode
 
     /// <summary>The site answered with a status other than success.</summary>
     BadStatus,
+
+    /// <summary>The page was fetched but publishes no recipe in structured data that could be read. Its snapshot is kept.</summary>
+    NothingReadable,
 }

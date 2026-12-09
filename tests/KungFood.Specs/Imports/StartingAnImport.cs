@@ -38,6 +38,7 @@ public class StartingAnImport
         var final = new Uri("https://www.recipes.example/pancakes");
         var page = ImportsSystem.PageOf("<html><body>Pancakes</body></html>", final);
         system.Fake<FakePageFetcher>().Serve(ImportsSystem.Page, page);
+        system.Fake<FakeRecipePageReader>().Serve(final, ImportsSystem.Pancakes());
         var release = system.Fake<FakePageFetcher>().Hold();
 
         var started = await ImportsSystem.StartedAsync(system, sam.Caller, ImportsSystem.Page);
@@ -47,7 +48,7 @@ public class StartingAnImport
         var settled = await ImportsSystem.SettledAsync(system, sam.Caller, started.Id);
 
         await Assert.That(whileWaiting.Value.Status).IsEqualTo(ImportStatus.Queued);
-        await Assert.That(settled.Status).IsEqualTo(ImportStatus.Fetched);
+        await Assert.That(settled.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(settled.Failure).IsNull();
         var snapshot = settled.Snapshot!;
         await Assert.That(snapshot.FinalUrl).IsEqualTo(final);

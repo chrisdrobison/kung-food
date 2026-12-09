@@ -1,0 +1,19 @@
+namespace KungFood.Contracts;
+
+/// <summary>An ingredient line of a draft, shaped like <see cref="NewIngredientLine"/> so a reviewed line can be sent to the recipe endpoints unchanged.</summary>
+/// <param name="Text">The page's line exactly as written.</param>
+/// <param name="Quantity">The exact amount, or the lower bound of a range. Null when the line has none or could not be read.</param>
+/// <param name="Unit">A unit code such as cup, tbsp or g. Null when there is no quantity or no unit.</param>
+/// <param name="Food">The food as plain text. Null when the line could not be read.</param>
+/// <param name="Note">A preparation note, or null.</param>
+/// <param name="QuantityTo">The upper bound when the amount is a range, otherwise null.</param>
+/// <param name="Unsure">True when the parser could not read the line. Then only <c>text</c> is set.</param>
+public sealed record ImportDraftLineDetail(
+    string Text,
+    Fraction? Quantity,
+    string? Unit,
+    string? Food,
+    string? Note,
+    Fraction? QuantityTo,
+    bool Unsure
+);

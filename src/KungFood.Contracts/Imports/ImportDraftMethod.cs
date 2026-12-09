@@ -1,0 +1,14 @@
+using System.Text.Json.Serialization;
+
+namespace KungFood.Contracts;
+
+/// <summary>Which structured data of the page a draft was read from.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ImportDraftMethod
+{
+    /// <summary>A schema.org Recipe in a JSON-LD script.</summary>
+    JsonLd,
+
+    /// <summary>A schema.org Recipe in microdata attributes.</summary>
+    Microdata,
+}

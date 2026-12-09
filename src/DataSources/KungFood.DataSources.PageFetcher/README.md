@@ -13,7 +13,7 @@ The page fetcher behind `IPageFetcher`: it fetches the web page of an import and
 3. One time limit covers robots.txt, redirects and body. The body is counted while it is read, after decompression. The content type must be HTML.
 4. robots.txt is honoured for `KungFoodImporter` and `*` (`RobotsRules`). A missing or unreadable file allows the fetch.
 5. No cookies, credentials or proxy. The `User-Agent` carries a product name and no contact details.
-6. `PageFetcher:AllowLoopbackForTests` is for tests only. It defaults to off and the AppHost never sets it. Do not set it on a running system.
+6. `PageFetcher:AllowLoopbackForTests` is for tests only. It defaults to off and the AppHost project never sets it; only test fixtures do (the integration tests' `RunningSystem` adds it to the API resource they build). Do not set it on a running system.
 
 ## Settings
 

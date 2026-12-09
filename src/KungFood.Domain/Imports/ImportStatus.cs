@@ -1,14 +1,17 @@
 namespace KungFood.Domain.Imports;
 
-/// <summary>Where an import stands. Fetched and failed are final.</summary>
+/// <summary>Where an import stands. Drafted and failed are final, except that a snapshot can be read again and the draft replaced.</summary>
 public enum ImportStatus
 {
     /// <summary>Recorded and waiting for the page to be fetched.</summary>
     Queued,
 
-    /// <summary>The page was fetched and its snapshot is kept.</summary>
+    /// <summary>The page was fetched and its snapshot is kept; the draft has not been built yet.</summary>
     Fetched,
 
-    /// <summary>The page could not be fetched; <see cref="Import.Failure"/> says why.</summary>
+    /// <summary>A draft was read from the snapshot and is kept.</summary>
+    Drafted,
+
+    /// <summary>The page could not be fetched or read; <see cref="Import.Failure"/> says why. The snapshot, if there is one, is kept.</summary>
     Failed,
 }

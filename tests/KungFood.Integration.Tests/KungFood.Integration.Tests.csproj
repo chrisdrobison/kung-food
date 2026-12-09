@@ -17,4 +17,11 @@
     <ProjectReference Include="../KungFood.Testing/KungFood.Testing.csproj" />
     <ProjectReference Include="../KungFood.StandIns/KungFood.StandIns.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None
+      Include="../../src/fixtures/recipe-pages/*.html"
+      Link="fixtures/recipe-pages/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
 </Project>

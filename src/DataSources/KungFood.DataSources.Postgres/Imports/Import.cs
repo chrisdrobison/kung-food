@@ -29,4 +29,8 @@ public sealed class Import
     public string? SnapshotContentType { get; set; }
 
     public long? SnapshotSize { get; set; }
+
+    public string? SnapshotCharset { get; set; }
+
+    public string? Draft { get; set; }
 }

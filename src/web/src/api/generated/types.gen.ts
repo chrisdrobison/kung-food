@@ -172,12 +172,148 @@ export type ImportDetail = {
     startedAt: string;
     failure: null | ImportFailureDetail;
     snapshot: null | ImportSnapshotDetail;
+    draft: null | ImportDraftDetail;
 };
 
 /**
- * Why a page was not fetched. Clients branch on this, never on the message.
+ * Which parts of a recipe the page's data gave.
  */
-export type ImportFailureCode = 'BlockedAddress' | 'NotAllowedByRobots' | 'TooLarge' | 'NotAWebPage' | 'TimedOut' | 'Unreachable' | 'BadStatus';
+export type ImportDraftCompletenessDetail = {
+    /**
+     * The page gave a title.
+     */
+    hasName: boolean;
+    /**
+     * The page gave at least two ingredient lines.
+     */
+    hasIngredients: boolean;
+    /**
+     * The page gave at least one step.
+     */
+    hasSteps: boolean;
+    /**
+     * The page gave an image.
+     */
+    hasImage: boolean;
+};
+
+/**
+ * The recipe an import read from its page, for a person to review. Whatever the page did not give is null or empty.
+ */
+export type ImportDraftDetail = {
+    /**
+     * The recipe's name.
+     */
+    title: null | string;
+    /**
+     * The ingredient groups in order.
+     */
+    ingredientGroups: Array<ImportDraftIngredientGroupDetail>;
+    /**
+     * The step groups in order.
+     */
+    stepGroups: Array<ImportDraftStepGroupDetail>;
+    /**
+     * Tips the page gives beside its steps.
+     */
+    notes: Array<string>;
+    /**
+     * What the recipe makes, as the page wrote it, such as "6 servings".
+     */
+    yield: null | string;
+    /**
+     * Preparation time in seconds.
+     */
+    prepTimeSeconds: null | number | string;
+    /**
+     * Cooking time in seconds.
+     */
+    cookTimeSeconds: null | number | string;
+    /**
+     * Total time in seconds.
+     */
+    totalTimeSeconds: null | number | string;
+    /**
+     * The page's image address. The image is not fetched.
+     */
+    imageUrl: null | string;
+    /**
+     * Who the page says wrote the recipe.
+     */
+    author: null | string;
+    /**
+     * The page's own address for the recipe: its canonical link, else the address it was read from.
+     */
+    sourceUrl: null | string;
+    /**
+     * Which structured data the draft was read from.
+     */
+    method: ImportDraftMethod;
+    /**
+     * Which parts the page gave.
+     */
+    completeness: ImportDraftCompletenessDetail;
+};
+
+export type ImportDraftIngredientGroupDetail = {
+    /**
+     * The group's heading, or null for an unnamed group. Structured data has no groups, so today there is one unnamed group.
+     */
+    name: null | string;
+    /**
+     * The lines in the page's order.
+     */
+    lines: Array<ImportDraftLineDetail>;
+};
+
+/**
+ * An ingredient line of a draft, shaped like NewIngredientLine so a reviewed line can be sent to the recipe endpoints unchanged.
+ */
+export type ImportDraftLineDetail = {
+    /**
+     * The page's line exactly as written.
+     */
+    text: string;
+    quantity: null | Fraction;
+    /**
+     * A unit code such as cup, tbsp or g. Null when there is no quantity or no unit.
+     */
+    unit: null | string;
+    /**
+     * The food as plain text. Null when the line could not be read.
+     */
+    food: null | string;
+    /**
+     * A preparation note, or null.
+     */
+    note: null | string;
+    quantityTo: null | Fraction;
+    /**
+     * True when the parser could not read the line. Then only `text` is set.
+     */
+    unsure: boolean;
+};
+
+/**
+ * Which structured data of the page a draft was read from.
+ */
+export type ImportDraftMethod = 'JsonLd' | 'Microdata';
+
+export type ImportDraftStepGroupDetail = {
+    /**
+     * The section's heading, or null for steps outside any section.
+     */
+    name: null | string;
+    /**
+     * The steps' text in the page's order.
+     */
+    steps: Array<string>;
+};
+
+/**
+ * Why a page was not fetched or read. Clients branch on this, never on the message.
+ */
+export type ImportFailureCode = 'BlockedAddress' | 'NotAllowedByRobots' | 'TooLarge' | 'NotAWebPage' | 'TimedOut' | 'Unreachable' | 'BadStatus' | 'NothingReadable';
 
 /**
  * Why an import failed.
@@ -222,7 +358,7 @@ export type ImportSnapshotDetail = {
 /**
  * Where an import stands.
  */
-export type ImportState = 'Queued' | 'Fetched' | 'Failed';
+export type ImportState = 'Queued' | 'Fetched' | 'Drafted' | 'Failed';
 
 export type IngredientGroupDetail = {
     /**

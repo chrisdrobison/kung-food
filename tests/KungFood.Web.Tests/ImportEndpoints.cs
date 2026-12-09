@@ -47,7 +47,8 @@ public class ImportEndpoints
                     Guid.NewGuid(),
                     DateTimeOffset.UnixEpoch,
                     status == ImportStatus.Failed ? ImportFailure.TooLarge : null,
-                    status == ImportStatus.Fetched ? snapshot : null
+                    status is ImportStatus.Fetched or ImportStatus.Drafted ? snapshot : null,
+                    status == ImportStatus.Drafted ? ImportDraft.From(Pie) : null
                 ).ToDetail()
             )
             .ToList();
@@ -62,10 +63,64 @@ public class ImportEndpoints
             .IsNotEmpty();
         await Assert
             .That(details.Select(d => d.State))
-            .IsEquivalentTo([ImportState.Queued, ImportState.Fetched, ImportState.Failed]);
+            .IsEquivalentTo([
+                ImportState.Queued,
+                ImportState.Fetched,
+                ImportState.Drafted,
+                ImportState.Failed,
+            ]);
         await Assert.That(details.Single(d => d.State == ImportState.Fetched).Snapshot).IsNotNull();
+        await Assert.That(details.Single(d => d.State == ImportState.Fetched).Draft).IsNull();
+        await Assert.That(details.Single(d => d.State == ImportState.Drafted).Draft).IsNotNull();
         await Assert
             .That(details.Single(d => d.State == ImportState.Failed).Failure!.Code)
             .IsEqualTo(ImportFailureCode.TooLarge);
     }
+
+    [Test]
+    public async Task A_draft_is_shaped_like_the_recipe_endpoints_lines_with_exact_fractions_a_range_and_the_unsure_flag()
+    {
+        var import = new Import(
+            Guid.NewGuid(),
+            new Uri("https://recipes.example/pie"),
+            ImportStatus.Drafted,
+            Guid.NewGuid(),
+            DateTimeOffset.UnixEpoch,
+            null,
+            null,
+            ImportDraft.From(Pie)
+        );
+
+        var draft = import.ToDetail().Draft!;
+
+        await Assert.That(draft.Title).IsEqualTo("Apple Pie");
+        var lines = draft.IngredientGroups.Single().Lines;
+        await Assert.That(lines[0].Text).IsEqualTo("1 1/3 cups flour, sifted");
+        await Assert.That(lines[0].Quantity).IsEqualTo(new Fraction(4, 3));
+        await Assert.That(lines[0].QuantityTo).IsNull();
+        await Assert.That(lines[0].Unit).IsEqualTo("cup");
+        await Assert.That(lines[0].Food).IsEqualTo("flour");
+        await Assert.That(lines[0].Note).IsEqualTo("sifted");
+        await Assert.That(lines[0].Unsure).IsFalse();
+        await Assert.That(lines[1].Quantity).IsEqualTo(new Fraction(2, 1));
+        await Assert.That(lines[1].QuantityTo).IsEqualTo(new Fraction(3, 1));
+        await Assert.That(lines[2].Text).IsEqualTo("???");
+        await Assert.That(lines[2].Unsure).IsTrue();
+        await Assert.That(lines[2].Quantity).IsNull();
+        await Assert.That(draft.StepGroups.Single().Steps).IsEquivalentTo(["Bake."]);
+        await Assert.That(draft.PrepTimeSeconds).IsEqualTo(900);
+        await Assert.That(draft.CookTimeSeconds).IsNull();
+        await Assert.That(draft.Method).IsEqualTo(ImportDraftMethod.JsonLd);
+        await Assert.That(draft.Completeness.HasSteps).IsTrue();
+        await Assert.That(draft.Completeness.HasImage).IsFalse();
+    }
+
+    private static readonly ExtractedRecipe Pie = new()
+    {
+        Title = "Apple Pie",
+        Ingredients = ["1 1/3 cups flour, sifted", "2-3 apples", "???"],
+        StepSections = [new(null, ["Bake."])],
+        PrepTime = TimeSpan.FromMinutes(15),
+        Method = ExtractedMethod.JsonLd,
+    };
 }

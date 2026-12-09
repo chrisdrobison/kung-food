@@ -8,5 +8,6 @@ public sealed record Import(
     Guid StartedBy,
     DateTimeOffset StartedAt,
     ImportFailure? Failure,
-    PageSnapshot? Snapshot
+    PageSnapshot? Snapshot,
+    ImportDraft? Draft = null
 );
