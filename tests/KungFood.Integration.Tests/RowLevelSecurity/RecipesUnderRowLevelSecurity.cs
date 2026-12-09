@@ -370,6 +370,42 @@ public class RecipesUnderRowLevelSecurity
         await Assert.That(read.Version).IsEqualTo(1);
     }
 
+    [Test]
+    public async Task The_duplicate_check_reads_only_the_households_own_recipes_with_their_foods_and_source_and_honours_the_limit()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
+        var source = new Uri("https://www.recipes.example/dressing?x=1");
+        var mine = Sample("Dressing") with
+        {
+            Provenance = new RecipeProvenance(
+                source,
+                ExtractedMethod.JsonLd,
+                Guid.NewGuid(),
+                new DateTimeOffset(2026, 12, 8, 9, 30, 0, TimeSpan.Zero),
+                1
+            ),
+        };
+        var older = Sample("Older") with { CreatedAt = mine.CreatedAt.AddDays(-1) };
+        await recipes.AddAsync(seeded.HouseholdA, mine, seeded.AccountA);
+        await recipes.AddAsync(seeded.HouseholdA, older, seeded.AccountA);
+        await recipes.AddAsync(seeded.HouseholdB, Sample("Theirs"), seeded.AccountB);
+
+        var all = await recipes.ListFingerprintsAsync(seeded.HouseholdA, 100);
+        var newest = await recipes.ListFingerprintsAsync(seeded.HouseholdA, 1);
+        var other = await recipes.ListFingerprintsAsync(seeded.HouseholdB, 100);
+
+        await Assert.That(all.Select(f => f.Title)).IsEquivalentTo(["Dressing", "Older"]);
+        var read = all.Single(f => f.Id == mine.Id);
+        await Assert.That(read.SourceUrl).IsEqualTo(source);
+        await Assert.That(read.Foods).IsEquivalentTo(["olive oil", "lemon"]);
+        await Assert.That(all.Single(f => f.Id == older.Id).SourceUrl).IsNull();
+        await Assert.That(newest.Select(f => f.Title)).IsEquivalentTo(["Dressing"]);
+        await Assert.That(other.Select(f => f.Title)).IsEquivalentTo(["Theirs"]);
+    }
+
     private static Recipe Sample(string title) =>
         new(
             Guid.NewGuid(),

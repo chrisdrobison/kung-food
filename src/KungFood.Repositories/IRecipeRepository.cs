@@ -11,6 +11,13 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>What each of the household's recipes is compared by for duplicates, without loading the recipes. Newest first, at most <paramref name="limit"/> of them.</summary>
+    Task<IReadOnlyList<RecipeFingerprint>> ListFingerprintsAsync(
+        Guid householdId,
+        int limit,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>The recipe with its groups, lines and steps in order, or null when the household has none with that id.</summary>
     Task<Recipe?> FindAsync(
         Guid householdId,

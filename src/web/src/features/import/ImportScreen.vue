@@ -7,6 +7,8 @@ import { draftFromImport } from '@/features/recipe/editor/draftFromImport'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import DuplicateNotice from './DuplicateNotice.vue'
+import { duplicateNoticeOf } from './duplicateNotice'
 import { startImportOf } from './importSource'
 import ImportSourcePanel from './ImportSourcePanel.vue'
 import { hostOf, linkable } from './sourceFacts'
@@ -35,7 +37,7 @@ const announcement = computed(() => {
     case 'failed':
       return 'The import did not work.'
     case 'drafted':
-      return 'The recipe was read. Review it beside the page and save it.'
+      return `The recipe was read. ${duplicates.value ? `${duplicates.value.title}. ` : ''}Review it beside the page and save it.`
     case 'saved':
       return 'A recipe was already saved from this import.'
     case 'undone':
@@ -50,6 +52,8 @@ const announcement = computed(() => {
       return ''
   }
 })
+
+const duplicates = computed(() => duplicateNoticeOf(detail.value?.duplicates))
 
 const imported = computed(() =>
   detail.value?.draft
@@ -90,6 +94,9 @@ async function tryAgain() {
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
 
     <RecipeEditor v-if="phase === 'drafted' && imported" :imported="imported" heading="Review the imported recipe">
+      <template v-if="duplicates" #notice>
+        <DuplicateNotice :notice="duplicates" />
+      </template>
       <template #aside>
         <ImportSourcePanel :draft="detail!.draft!" :source-url="sourceUrl" />
       </template>

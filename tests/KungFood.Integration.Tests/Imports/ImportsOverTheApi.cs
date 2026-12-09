@@ -453,6 +453,120 @@ public class ImportsOverTheApi
     }
 
     [Test]
+    public async Task Importing_a_page_again_reports_the_recipe_saved_from_it_whatever_the_tracking_and_only_to_its_own_household()
+    {
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew") }
+        );
+        using var browser = NewBrowser();
+        using var otherBrowser = NewBrowser();
+        await Register(browser, "Sam");
+        await Register(otherBrowser, "Alex");
+        var household = await HouseholdOf(browser);
+        var otherHousehold = await HouseholdOf(otherBrowser);
+        var first = await Imported(browser, household, site.UrlOf("/lentil-stew").AbsoluteUri);
+        await Assert.That(first.GetProperty("duplicates").GetArrayLength()).IsEqualTo(0);
+        var saved = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new
+            {
+                title = "My stew",
+                importId = first.GetProperty("id").GetGuid(),
+                ingredientGroups = new[]
+                {
+                    new
+                    {
+                        name = (string?)null,
+                        lines = new[] { new { text = "2 onions", food = "onions" } },
+                    },
+                },
+                stepGroups = new[]
+                {
+                    new { name = (string?)null, steps = new[] { new { text = "Stew." } } },
+                },
+            }
+        );
+        var recipeId = (await saved.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+
+        var again = await Imported(
+            browser,
+            household,
+            site.UrlOf("/lentil-stew").AbsoluteUri + "?utm_source=news&fbclid=abc#top"
+        );
+        var elsewhere = await Imported(
+            otherBrowser,
+            otherHousehold,
+            site.UrlOf("/lentil-stew").AbsoluteUri
+        );
+
+        await Assert.That(again.GetProperty("state").GetString()).IsEqualTo("Drafted");
+        var duplicate = again.GetProperty("duplicates").EnumerateArray().Single();
+        await Assert.That(duplicate.GetProperty("recipeId").GetGuid()).IsEqualTo(recipeId);
+        await Assert.That(duplicate.GetProperty("title").GetString()).IsEqualTo("My stew");
+        await Assert.That(duplicate.GetProperty("reason").GetString()).IsEqualTo("SameSource");
+        await Assert.That(elsewhere.GetProperty("duplicates").GetArrayLength()).IsEqualTo(0);
+        var anyway = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new { title = "My stew again", importId = again.GetProperty("id").GetGuid() }
+        );
+        await Assert.That(anyway.StatusCode).IsEqualTo(HttpStatusCode.Created);
+    }
+
+    [Test]
+    public async Task A_recipe_with_the_same_title_and_foods_but_no_common_page_is_reported_as_similar_content()
+    {
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew") }
+        );
+        using var browser = NewBrowser();
+        using var otherBrowser = NewBrowser();
+        await Register(browser, "Sam");
+        await Register(otherBrowser, "Alex");
+        var household = await HouseholdOf(browser);
+        var otherHousehold = await HouseholdOf(otherBrowser);
+        var first = await Imported(browser, household, site.UrlOf("/lentil-stew").AbsoluteUri);
+        var foods = first
+            .GetProperty("draft")
+            .GetProperty("ingredientGroups")
+            .EnumerateArray()
+            .SelectMany(group => group.GetProperty("lines").EnumerateArray())
+            .Select(line => line.GetProperty("food").GetString()!)
+            .ToList();
+        var own = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new
+            {
+                title = "Smoky lentil and tomato stew",
+                ingredientGroups = new[]
+                {
+                    new
+                    {
+                        name = (string?)null,
+                        lines = foods.Select(food => new { text = food, food }).ToArray(),
+                    },
+                },
+            }
+        );
+        var recipeId = (await own.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+
+        var again = await Imported(browser, household, site.UrlOf("/lentil-stew").AbsoluteUri);
+        var elsewhere = await Imported(
+            otherBrowser,
+            otherHousehold,
+            site.UrlOf("/lentil-stew").AbsoluteUri
+        );
+
+        var duplicate = again.GetProperty("duplicates").EnumerateArray().Single();
+        await Assert.That(duplicate.GetProperty("recipeId").GetGuid()).IsEqualTo(recipeId);
+        await Assert.That(duplicate.GetProperty("reason").GetString()).IsEqualTo("SimilarContent");
+        await Assert.That(elsewhere.GetProperty("duplicates").GetArrayLength()).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task A_signed_out_request_for_imports_is_refused()
     {
         using var browser = NewBrowser();
@@ -533,6 +647,15 @@ public class ImportsOverTheApi
         File.ReadAllText(
             Path.Combine(AppContext.BaseDirectory, "fixtures", "recipe-pages", $"{name}.html")
         );
+
+    private static async Task<JsonElement> Imported(Browser browser, Guid household, string url)
+    {
+        var started = await browser.Post($"/api/households/{household}/imports", new { url });
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        return await Settled(browser, household, importId);
+    }
 
     private static async Task<JsonElement> Settled(Browser browser, Guid household, Guid importId)
     {

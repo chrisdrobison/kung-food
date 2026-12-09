@@ -42,7 +42,14 @@ internal static class ImportDraftSnapshots
                 draft.AiFilled.Title,
                 draft.AiFilled.Ingredients,
                 draft.AiFilled.Steps,
-                [.. draft.AiModels]
+                [.. draft.AiModels],
+                [
+                    .. draft.Duplicates.Select(d => new ImportDuplicateSnapshot(
+                        d.RecipeId,
+                        d.Title,
+                        d.Reason.ToString()
+                    )),
+                ]
             ),
             Options
         );
@@ -91,6 +98,14 @@ internal static class ImportDraftSnapshots
                 snapshot.AiSteps ?? false
             ),
             AiModels = [.. snapshot.AiModels ?? []],
+            Duplicates =
+            [
+                .. (snapshot.Duplicates ?? []).Select(d => new ImportDuplicate(
+                    d.RecipeId,
+                    d.Title,
+                    Enum.Parse<DuplicateReason>(d.Reason)
+                )),
+            ],
         };
     }
 

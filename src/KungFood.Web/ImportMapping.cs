@@ -29,6 +29,16 @@ internal static class ImportMapping
                 )
                 : null,
             import.Status == ImportStatus.Drafted ? import.Draft?.ToDetail() : null,
+            import.Status == ImportStatus.Drafted && import.Draft is { } drafted
+                ?
+                [
+                    .. drafted.Duplicates.Select(d => new ImportDuplicateDetail(
+                        d.RecipeId,
+                        d.Title,
+                        Enum.Parse<ImportDuplicateReason>(d.Reason.ToString())
+                    )),
+                ]
+                : [],
             import.Status == ImportStatus.Saved ? import.RecipeId : null,
             import.Status == ImportStatus.Undone ? import.UndoneAt : null
         );

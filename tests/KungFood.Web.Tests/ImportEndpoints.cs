@@ -130,6 +130,55 @@ public class ImportEndpoints
         await Assert.That(draft.Completeness.HasImage).IsFalse();
     }
 
+    [Test]
+    public async Task The_duplicates_of_a_drafted_import_are_listed_by_recipe_title_and_reason_and_are_empty_in_every_other_state()
+    {
+        var existing = Guid.NewGuid();
+        var draft = ImportDraft.From(Pie)! with
+        {
+            Duplicates =
+            [
+                new ImportDuplicate(existing, "Apple Pie", DuplicateReason.SameSource),
+                new ImportDuplicate(Guid.NewGuid(), "Apple Tart", DuplicateReason.SimilarContent),
+            ],
+        };
+        Import Make(ImportStatus status) =>
+            new(
+                Guid.NewGuid(),
+                new Uri("https://recipes.example/pie"),
+                status,
+                Guid.NewGuid(),
+                DateTimeOffset.UnixEpoch,
+                null,
+                null,
+                draft
+            );
+
+        var drafted = Make(ImportStatus.Drafted).ToDetail();
+        var saved = Make(ImportStatus.Saved).ToDetail();
+
+        await Assert.That(drafted.Duplicates.Count).IsEqualTo(2);
+        await Assert.That(drafted.Duplicates[0].RecipeId).IsEqualTo(existing);
+        await Assert.That(drafted.Duplicates[0].Title).IsEqualTo("Apple Pie");
+        await Assert.That(drafted.Duplicates[0].Reason).IsEqualTo(ImportDuplicateReason.SameSource);
+        await Assert
+            .That(drafted.Duplicates[1].Reason)
+            .IsEqualTo(ImportDuplicateReason.SimilarContent);
+        await Assert.That(saved.Duplicates).IsEmpty();
+        await Assert
+            .That(
+                System.Text.Json.JsonSerializer.Serialize(
+                    drafted.Duplicates[0],
+                    new System.Text.Json.JsonSerializerOptions(
+                        System.Text.Json.JsonSerializerDefaults.Web
+                    )
+                )
+            )
+            .IsEqualTo(
+                $$"""{"recipeId":"{{existing}}","title":"Apple Pie","reason":"SameSource"}"""
+            );
+    }
+
     private static readonly Guid SavedAs = Guid.NewGuid();
 
     private static readonly ExtractedRecipe Pie = new()
