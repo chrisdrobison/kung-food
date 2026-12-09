@@ -1,4 +1,5 @@
 using FluentResults;
+using KungFood.Application.Imports;
 using KungFood.Application.Recipes;
 using KungFood.Contracts;
 using KungFood.Domain.Recipes;
@@ -62,16 +63,22 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
 
     /// <summary>Creates a recipe from parts the caller has already structured.</summary>
     /// <param name="householdId">The household's id.</param>
-    /// <param name="request">The title, ingredient groups and step groups. A step may link ingredient lines by span, naming each line by the `ref` of a line in this request.</param>
+    /// <remarks>
+    /// With an `importId` the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import's provenance.
+    /// Provenance is never taken from the request. The import records that it was saved and as which recipe.
+    /// </remarks>
+    /// <param name="request">The title, ingredient groups and step groups. A step may link ingredient lines by span, naming each line by the `ref` of a line in this request. Optionally the import to save from.</param>
     /// <response code="201">The new recipe.</response>
     /// <response code="400">A part is missing or not valid; the problem's field names it. Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
-    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    /// <response code="404">There is no such household or the signed-in account is not a member of it, or the household has no import with the given id.</response>
+    /// <response code="409">The import has no draft, or a recipe was already saved from it. Nothing was saved.</response>
     [HttpPost(Name = "CreateRecipe")]
     [ProducesResponseType<RecipeDetail>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult<RecipeDetail>> Create(
         Guid householdId,
         NewRecipe request,
@@ -228,6 +235,27 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
                     Problems.NoSuchRecipe.Status,
                     Problems.NoSuchRecipe.Refusing(
                         "There is no recipe with that id in this household."
+                    )
+                );
+            case NoSuchImport:
+                return StatusCode(
+                    Problems.NoSuchImport.Status,
+                    Problems.NoSuchImport.Refusing(
+                        "There is no import with that id in this household."
+                    )
+                );
+            case ImportHasNoDraft:
+                return StatusCode(
+                    Problems.ImportHasNoDraft.Status,
+                    Problems.ImportHasNoDraft.Refusing(
+                        "The import has no draft to save a recipe from."
+                    )
+                );
+            case ImportAlreadySaved:
+                return StatusCode(
+                    Problems.ImportAlreadySaved.Status,
+                    Problems.ImportAlreadySaved.Refusing(
+                        "A recipe was already saved from that import."
                     )
                 );
             case NoSuchRecipeVersion:

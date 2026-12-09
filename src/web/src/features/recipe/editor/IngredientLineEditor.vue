@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDragHandle from '@/ui/AppDragHandle.vue'
 import AppField from '@/ui/AppField.vue'
+import AppIcon from '@/ui/AppIcon.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import { sortItem } from '@/ui/sortable'
 import type { IngredientGroupDraft, LineDraft, RecipeEditor } from './recipeEditor'
@@ -24,6 +26,9 @@ defineEmits<{ enter: []; remove: [] }>()
 
 const moves = useEditorMoves()
 const { ingredients } = moves
+
+// The flag stays until the reviewer has named a food for the line.
+const stillUnsure = computed(() => props.line.imported?.unsure === true && props.line.chips.food.trim() === '')
 
 function keydown(event: KeyboardEvent) {
   const delta = moveDelta(event)
@@ -105,6 +110,19 @@ function paste(event: ClipboardEvent) {
       </div>
     </div>
     <p v-else-if="line.text.trim()" class="text-ink-muted">This line was not read as an ingredient. It is saved as typed.</p>
+    <div v-if="line.imported" class="space-y-1 text-sm" data-imported-line>
+      <template v-if="stillUnsure">
+        <p data-unsure class="flex items-start gap-2 font-medium text-ink">
+          <AppIcon name="lucide:triangle-alert" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>Not sure about this line. Check its quantity, unit and food against the original.</span>
+        </p>
+        <p data-original class="text-ink-muted">As written on the page: {{ line.imported.original }}</p>
+      </template>
+      <details v-else>
+        <summary class="min-h-11 cursor-pointer py-2 text-ink-muted">As written on the page</summary>
+        <p data-original class="pb-2 text-ink-muted">{{ line.imported.original }}</p>
+      </details>
+    </div>
     <AppAlert v-if="line.replaced" tone="caution">
       You changed the text, so its parts were read again and your corrections were replaced.
     </AppAlert>

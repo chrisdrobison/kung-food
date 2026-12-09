@@ -1,3 +1,4 @@
+using KungFood.Domain.Imports;
 using KungFood.Domain.Recipes;
 using KungFood.Kitchen;
 using KungFood.Repositories;
@@ -37,6 +38,53 @@ public class RecipesUnderRowLevelSecurity
         await Assert
             .That(string.Join("|", read.StepGroups.SelectMany(g => g.Steps.Select(s => s.Text))))
             .IsEqualTo("Whisk.|Taste.");
+    }
+
+    [Test]
+    public async Task A_recipes_provenance_round_trips_survives_an_update_and_is_not_seen_by_another_household()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
+        var provenance = new RecipeProvenance(
+            new Uri("https://www.recipes.example/dressing?x=1"),
+            ExtractedMethod.Microdata,
+            Guid.NewGuid(),
+            new DateTimeOffset(2026, 12, 8, 9, 30, 0, TimeSpan.Zero),
+            3
+        );
+        var recipe = Sample("Dressing") with { Provenance = provenance };
+        var byHand = Sample("By hand");
+
+        await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
+        await recipes.AddAsync(seeded.HouseholdA, byHand, seeded.AccountA);
+        var replaced = await recipes.ReplaceAsync(
+            seeded.HouseholdA,
+            recipe with
+            {
+                Title = "Better dressing",
+                Version = 2,
+                Provenance = null,
+            },
+            1,
+            seeded.AccountA
+        );
+
+        var read = await recipes.FindAsync(seeded.HouseholdA, recipe.Id);
+        await Assert.That(replaced).IsTrue();
+        await Assert.That(read!.Title).IsEqualTo("Better dressing");
+        await Assert.That(read.Provenance!.SourceUrl).IsEqualTo(provenance.SourceUrl);
+        await Assert.That(read.Provenance.Method).IsEqualTo(ExtractedMethod.Microdata);
+        await Assert.That(read.Provenance.ImportId).IsEqualTo(provenance.ImportId);
+        await Assert
+            .That(read.Provenance.ImportedAt.ToUnixTimeSeconds())
+            .IsEqualTo(provenance.ImportedAt.ToUnixTimeSeconds());
+        await Assert.That(read.Provenance.ParserVersion).IsEqualTo(3);
+        await Assert
+            .That((await recipes.FindAsync(seeded.HouseholdA, byHand.Id))!.Provenance)
+            .IsNull();
+        await Assert.That(await recipes.FindAsync(seeded.HouseholdB, recipe.Id)).IsNull();
     }
 
     [Test]

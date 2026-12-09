@@ -1483,6 +1483,7 @@
           "Recipes"
         ],
         "summary": "Creates a recipe from parts the caller has already structured.",
+        "description": "With an \u0060importId\u0060 the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import\u0027s provenance.\nProvenance is never taken from the request. The import records that it was saved and as which recipe.",
         "operationId": "CreateRecipe",
         "parameters": [
           {
@@ -1497,7 +1498,7 @@
           }
         ],
         "requestBody": {
-          "description": "The title, ingredient groups and step groups. A step may link ingredient lines by span, naming each line by the \u0060ref\u0060 of a line in this request.",
+          "description": "The title, ingredient groups and step groups. A step may link ingredient lines by span, naming each line by the \u0060ref\u0060 of a line in this request. Optionally the import to save from.",
           "content": {
             "application/json": {
               "schema": {
@@ -1549,7 +1550,17 @@
             }
           },
           "404": {
-            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "description": "There is no such household or the signed-in account is not a member of it, or the household has no import with the given id.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The import has no draft, or a recipe was already saved from it. Nothing was saved.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2307,6 +2318,14 @@
                 "$ref": "#/components/schemas/ImportDraftDetail"
               }
             ]
+          },
+          "recipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe saved from the draft. Present only when the state is saved.",
+            "format": "uuid"
           }
         },
         "description": "An import of a web page into a household."
@@ -2650,7 +2669,8 @@
           "Queued",
           "Fetched",
           "Drafted",
-          "Failed"
+          "Failed",
+          "Saved"
         ],
         "type": "string",
         "description": "Where an import stands."
@@ -3058,6 +3078,14 @@
               "$ref": "#/components/schemas/NewStepGroup"
             },
             "description": "The step groups in order. Omitted means none."
+          },
+          "importId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The import this recipe is saved from. The recipe is made from the parts sent, not from the import\u0027s stored draft, and carries the import\u0027s provenance. The import must be the household\u0027s, drafted and not yet saved.",
+            "format": "uuid"
           }
         },
         "description": "A recipe to create, already split into its structured parts."
@@ -3345,6 +3373,17 @@
               "$ref": "#/components/schemas/StepGroupDetail"
             },
             "description": "The step groups in order."
+          },
+          "provenance": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Where the recipe came from. Null for a recipe written by hand.",
+                "$ref": "#/components/schemas/RecipeProvenanceDetail"
+              }
+            ]
           }
         },
         "description": "A recipe with its groups, lines and steps in the order they were given."
@@ -3382,6 +3421,46 @@
           "Steps",
           null
         ]
+      },
+      "RecipeProvenanceDetail": {
+        "required": [
+          "sourceUrl",
+          "method",
+          "importId",
+          "importedAt",
+          "parserVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceUrl": {
+            "type": "string",
+            "description": "The address that answered when the page was fetched, after redirects."
+          },
+          "method": {
+            "description": "Which structured data of the page the recipe was read from.",
+            "$ref": "#/components/schemas/ImportDraftMethod"
+          },
+          "importId": {
+            "type": "string",
+            "description": "The import it came from; that import holds the page\u0027s snapshot.",
+            "format": "uuid"
+          },
+          "importedAt": {
+            "type": "string",
+            "description": "When the page was fetched.",
+            "format": "date-time"
+          },
+          "parserVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The version of the ingredient line parser\u0027s rules that read the lines.",
+            "format": "int32"
+          }
+        },
+        "description": "Where a recipe saved from an import came from and how it was read. Set when the recipe is saved; later edits never change it."
       },
       "RecipeVersionSummary": {
         "required": [

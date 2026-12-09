@@ -104,15 +104,14 @@ public class ImportsOverTheApi
     }
 
     [Test]
-    public async Task A_page_whose_recipe_plugin_groups_the_ingredients_gives_a_draft_with_those_groups()
+    public async Task A_reviewed_draft_is_saved_as_a_recipe_with_provenance_once_and_the_import_says_which()
     {
         await using var site = await StandInRecipeSite.StartAsync(
-            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew-wprm") }
+            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew") }
         );
         using var browser = NewBrowser();
         await Register(browser, "Sam");
         var household = await HouseholdOf(browser);
-
         var started = await browser.Post(
             $"/api/households/{household}/imports",
             new { url = site.UrlOf("/lentil-stew").AbsoluteUri }
@@ -121,18 +120,55 @@ public class ImportsOverTheApi
             .GetProperty("id")
             .GetGuid();
         var settled = await Settled(browser, household, importId);
+        var body = new
+        {
+            title = "My stew",
+            importId,
+            provenance = new { sourceUrl = "https://evil.example/", parserVersion = 99 },
+            ingredientGroups = new[]
+            {
+                new
+                {
+                    name = (string?)null,
+                    lines = new[] { new { text = "2 onions", food = "onions" } },
+                },
+            },
+            stepGroups = new[]
+            {
+                new { name = (string?)null, steps = new[] { new { text = "Stew." } } },
+            },
+        };
 
-        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
-        var groups = settled.GetProperty("draft").GetProperty("ingredientGroups");
+        var created = await browser.Post($"/api/households/{household}/recipes", body);
+        var recipe = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var read = await browser.Get(
+            $"/api/households/{household}/recipes/{recipe.GetProperty("id").GetGuid()}"
+        );
+        var import = await (
+            await browser.Get($"/api/households/{household}/imports/{importId}")
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        var again = await browser.Post($"/api/households/{household}/recipes", body);
+        var unknown = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new { title = "Other", importId = Guid.NewGuid() }
+        );
+
+        await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        var provenance = (await read.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(
+            "provenance"
+        );
         await Assert
-            .That(groups.EnumerateArray().Select(g => g.GetProperty("name").GetString()!))
-            .IsEquivalentTo(["The lentils", "The base", "The broth"], CollectionOrdering.Matching);
+            .That(provenance.GetProperty("sourceUrl").GetString())
+            .IsEqualTo(settled.GetProperty("snapshot").GetProperty("finalUrl").GetString());
+        await Assert.That(provenance.GetProperty("method").GetString()).IsEqualTo("JsonLd");
+        await Assert.That(provenance.GetProperty("importId").GetGuid()).IsEqualTo(importId);
+        await Assert.That(provenance.GetProperty("parserVersion").GetInt32()).IsEqualTo(1);
+        await Assert.That(import.GetProperty("state").GetString()).IsEqualTo("Saved");
         await Assert
-            .That(groups.EnumerateArray().Select(g => g.GetProperty("lines").GetArrayLength()))
-            .IsEquivalentTo([1, 4, 3], CollectionOrdering.Matching);
-        await Assert
-            .That(groups[0].GetProperty("lines")[0].GetProperty("text").GetString())
-            .IsEqualTo("1½ cups brown lentils (rinsed)");
+            .That(import.GetProperty("recipeId").GetGuid())
+            .IsEqualTo(recipe.GetProperty("id").GetGuid());
+        await AssertProblem(again, HttpStatusCode.Conflict, "import-already-saved");
+        await AssertProblem(unknown, HttpStatusCode.NotFound, "no-such-import");
     }
 
     [Test]
@@ -225,6 +261,38 @@ public class ImportsOverTheApi
 
         await Assert.That(start.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(read.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task A_page_whose_recipe_plugin_groups_the_ingredients_gives_a_draft_with_those_groups()
+    {
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew-wprm") }
+        );
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+
+        var started = await browser.Post(
+            $"/api/households/{household}/imports",
+            new { url = site.UrlOf("/lentil-stew").AbsoluteUri }
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        var settled = await Settled(browser, household, importId);
+
+        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
+        var groups = settled.GetProperty("draft").GetProperty("ingredientGroups");
+        await Assert
+            .That(groups.EnumerateArray().Select(g => g.GetProperty("name").GetString()!))
+            .IsEquivalentTo(["The lentils", "The base", "The broth"], CollectionOrdering.Matching);
+        await Assert
+            .That(groups.EnumerateArray().Select(g => g.GetProperty("lines").GetArrayLength()))
+            .IsEquivalentTo([1, 4, 3], CollectionOrdering.Matching);
+        await Assert
+            .That(groups[0].GetProperty("lines")[0].GetProperty("text").GetString())
+            .IsEqualTo("1½ cups brown lentils (rinsed)");
     }
 
     private static string Page(string name) =>

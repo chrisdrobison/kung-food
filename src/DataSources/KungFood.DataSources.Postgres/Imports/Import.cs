@@ -33,4 +33,6 @@ public sealed class Import
     public string? SnapshotCharset { get; set; }
 
     public string? Draft { get; set; }
+
+    public Guid? RecipeId { get; set; }
 }

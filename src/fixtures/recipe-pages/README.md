@@ -14,6 +14,7 @@ Saved pages for `KungFood.RecipePages.Tests`. Every page publishes an invented r
 | `lentil-stew-entities` | Entities, double-encoded entities, tags and extra space inside text |
 | `lentil-stew-microdata` | Microdata only: `meta`, `time`, `img` and a nested author item |
 | `lentil-stew-microdata-sections` | Microdata `HowToSection` and `HowToStep` items, `link` and `a` values |
+| `lentil-stew-unreadable-line` | The clean JSON-LD stew with a ninth ingredient line that holds no word or number, so the parser cannot read it |
 | `lentil-stew-wprm` | WP Recipe Maker card (written 2026-12-08): JSON-LD lines with notes in parentheses, and three named groups of amount, unit, name and notes spans, one heading with a trailing colon |
 | `lentil-stew-tasty` | Tasty Recipes card (written 2026-12-08): two groups, each a bold-only paragraph then a list, the first heading with a trailing colon; list items with checkbox spans |
 | `malformed-json-ld-beside-good` | A broken block and an empty one beside a good one |

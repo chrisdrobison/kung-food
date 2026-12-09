@@ -1,0 +1,53 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { ImportDraftDetail } from '@/api'
+import { gapsOf, hostOf, linkable, methodSentence, pageFacts } from './sourceFacts'
+
+const props = defineProps<{ draft: ImportDraftDetail; sourceUrl: string }>()
+
+const host = computed(() => hostOf(props.sourceUrl))
+const gaps = computed(() => gapsOf(props.draft))
+const facts = computed(() => pageFacts(props.draft))
+</script>
+
+<template>
+  <section aria-labelledby="import-source" class="space-y-3 rounded-lg border border-line bg-surface p-4" data-source-panel>
+    <h2 id="import-source" class="text-lg font-semibold">The page</h2>
+    <p>
+      <a v-if="linkable(sourceUrl)" :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="font-semibold underline" data-source-link>
+        {{ draft.title || host }}<span class="sr-only"> (opens in a new tab)</span>
+      </a>
+      <span v-else class="font-semibold">{{ draft.title || host }}</span>
+    </p>
+    <p class="text-ink-muted" data-source-host>{{ host }}</p>
+    <p data-source-method>{{ methodSentence(draft.method) }}</p>
+    <p v-if="draft.author" data-source-author>Author: {{ draft.author }}</p>
+
+    <div v-if="gaps.length > 0" data-source-gaps>
+      <h3 class="font-semibold">What the page did not give</h3>
+      <ul class="list-disc pl-5">
+        <li v-for="gap in gaps" :key="gap">{{ gap }}</li>
+      </ul>
+    </div>
+
+    <div v-if="draft.notes.length > 0" data-source-notes>
+      <h3 class="font-semibold">Notes on the page</h3>
+      <ul class="list-disc space-y-1 pl-5">
+        <li v-for="note in draft.notes" :key="note">{{ note }}</li>
+      </ul>
+    </div>
+
+    <div v-if="facts.length > 0" data-source-facts>
+      <h3 class="font-semibold">Also on the page</h3>
+      <dl class="grid grid-cols-[auto_1fr] gap-x-3">
+        <template v-for="fact in facts" :key="fact.label">
+          <dt class="text-ink-muted">{{ fact.label }}</dt>
+          <dd>{{ fact.value }}</dd>
+        </template>
+      </dl>
+    </div>
+    <p v-if="facts.length > 0 || draft.notes.length > 0" class="text-sm text-ink-muted" data-source-left-out>
+      The yield, times, notes and image are not saved with the recipe yet.
+    </p>
+  </section>
+</template>

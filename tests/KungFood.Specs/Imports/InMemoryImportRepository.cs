@@ -85,6 +85,19 @@ public sealed class InMemoryImportRepository : IImportRepository
             ImportStatus.Drafted
         );
 
+    public Task<bool> MarkSavedAsync(
+        Guid householdId,
+        Guid importId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Close(
+            householdId,
+            importId,
+            import => import with { Status = ImportStatus.Saved, RecipeId = recipeId },
+            ImportStatus.Drafted
+        );
+
     private Task<bool> Close(
         Guid householdId,
         Guid importId,

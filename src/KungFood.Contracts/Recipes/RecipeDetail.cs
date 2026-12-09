@@ -8,6 +8,7 @@ namespace KungFood.Contracts;
 /// <param name="Version">Starts at 1 and goes up by one on every update. An update sends the version it started from.</param>
 /// <param name="IngredientGroups">The ingredient groups in order.</param>
 /// <param name="StepGroups">The step groups in order.</param>
+/// <param name="Provenance">Where the recipe came from. Null for a recipe written by hand.</param>
 public sealed record RecipeDetail(
     Guid Id,
     string Title,
@@ -15,5 +16,6 @@ public sealed record RecipeDetail(
     DateTimeOffset UpdatedAt,
     int Version,
     IReadOnlyList<IngredientGroupDetail> IngredientGroups,
-    IReadOnlyList<StepGroupDetail> StepGroups
+    IReadOnlyList<StepGroupDetail> StepGroups,
+    RecipeProvenanceDetail? Provenance = null
 );

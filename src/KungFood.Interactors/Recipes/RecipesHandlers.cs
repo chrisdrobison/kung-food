@@ -1,6 +1,9 @@
 using FluentResults;
+using KungFood.Application.Imports;
 using KungFood.Application.Recipes;
+using KungFood.Domain.Imports;
 using KungFood.Domain.Recipes;
+using KungFood.Kitchen;
 using KungFood.Repositories;
 using Wolverine.Attributes;
 
@@ -28,10 +31,24 @@ public static class RecipesHandlers
     public static async Task<Result<Recipe>> Handle(
         CreateRecipe command,
         IRecipeRepository recipes,
+        IImportRepository imports,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
     {
+        var householdId = command.Caller.HouseholdId;
+        Import? import = null;
+        if (command.ImportId is { } importId)
+        {
+            import = await imports.FindAsync(householdId, importId, cancellationToken);
+            if (import is null)
+                return Result.Fail<Recipe>(new NoSuchImport());
+            if (import.Status == ImportStatus.Saved)
+                return Result.Fail<Recipe>(new ImportAlreadySaved());
+            if (import is not { Status: ImportStatus.Drafted, Draft: not null, Snapshot: not null })
+                return Result.Fail<Recipe>(new ImportHasNoDraft());
+        }
+
         var now = clock.GetUtcNow();
         var built = RecipeBuilder.Build(
             Guid.CreateVersion7(),
@@ -46,13 +63,25 @@ public static class RecipesHandlers
         if (built.IsFailed)
             return built;
 
-        await recipes.AddAsync(
-            command.Caller.HouseholdId,
-            built.Value,
-            command.Caller.AccountId,
-            cancellationToken
-        );
-        return built;
+        var recipe = built.Value;
+        if (import is not null)
+        {
+            recipe = recipe with
+            {
+                Provenance = new RecipeProvenance(
+                    import.Snapshot!.FinalUrl,
+                    import.Draft!.Method,
+                    import.Id,
+                    import.Snapshot.FetchedAt,
+                    IngredientLineParser.Version
+                ),
+            };
+            if (!await imports.MarkSavedAsync(householdId, import.Id, recipe.Id, cancellationToken))
+                return Result.Fail<Recipe>(new ImportAlreadySaved());
+        }
+
+        await recipes.AddAsync(householdId, recipe, command.Caller.AccountId, cancellationToken);
+        return Result.Ok(recipe);
     }
 
     public static async Task<Result<Recipe>> Handle(
@@ -86,14 +115,15 @@ public static class RecipesHandlers
         if (built.IsFailed)
             return built;
 
+        var updated = built.Value with { Provenance = current.Provenance };
         return await recipes.ReplaceAsync(
             householdId,
-            built.Value,
+            updated,
             current.Version,
             command.Caller.AccountId,
             cancellationToken
         )
-            ? built
+            ? Result.Ok(updated)
             : Result.Fail<Recipe>(new RecipeChanged());
     }
 
@@ -183,6 +213,7 @@ public static class RecipesHandlers
             CreatedAt = current.CreatedAt,
             UpdatedAt = clock.GetUtcNow(),
             Version = current.Version + 1,
+            Provenance = current.Provenance,
         };
         return await recipes.ReplaceAsync(
             householdId,

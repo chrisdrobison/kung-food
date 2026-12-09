@@ -6,6 +6,8 @@ namespace KungFood.Kitchen;
 /// <summary>Reads one free-text ingredient line into an exact quantity, unit, food and note. Never throws.</summary>
 public static class IngredientLineParser
 {
+    public const int Version = 1;
+
     private static readonly Regex Whitespace = new(@"[\s﻿]+", RegexOptions.Compiled);
     private static readonly Regex Substance = new(@"[\p{L}\p{N}]", RegexOptions.Compiled);
 

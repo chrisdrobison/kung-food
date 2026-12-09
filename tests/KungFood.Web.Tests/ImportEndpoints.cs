@@ -47,8 +47,13 @@ public class ImportEndpoints
                     Guid.NewGuid(),
                     DateTimeOffset.UnixEpoch,
                     status == ImportStatus.Failed ? ImportFailure.TooLarge : null,
-                    status is ImportStatus.Fetched or ImportStatus.Drafted ? snapshot : null,
-                    status == ImportStatus.Drafted ? ImportDraft.From(Pie) : null
+                    status is ImportStatus.Fetched or ImportStatus.Drafted or ImportStatus.Saved
+                        ? snapshot
+                        : null,
+                    status is ImportStatus.Drafted or ImportStatus.Saved
+                        ? ImportDraft.From(Pie)
+                        : null,
+                    status == ImportStatus.Saved ? SavedAs : null
                 ).ToDetail()
             )
             .ToList();
@@ -68,7 +73,15 @@ public class ImportEndpoints
                 ImportState.Fetched,
                 ImportState.Drafted,
                 ImportState.Failed,
+                ImportState.Saved,
             ]);
+        await Assert
+            .That(details.Single(d => d.State == ImportState.Saved).RecipeId)
+            .IsEqualTo(SavedAs);
+        await Assert.That(details.Single(d => d.State == ImportState.Saved).Draft).IsNull();
+        await Assert
+            .That(details.Where(d => d.State != ImportState.Saved).All(d => d.RecipeId is null))
+            .IsTrue();
         await Assert.That(details.Single(d => d.State == ImportState.Fetched).Snapshot).IsNotNull();
         await Assert.That(details.Single(d => d.State == ImportState.Fetched).Draft).IsNull();
         await Assert.That(details.Single(d => d.State == ImportState.Drafted).Draft).IsNotNull();
@@ -114,6 +127,8 @@ public class ImportEndpoints
         await Assert.That(draft.Completeness.HasSteps).IsTrue();
         await Assert.That(draft.Completeness.HasImage).IsFalse();
     }
+
+    private static readonly Guid SavedAs = Guid.NewGuid();
 
     private static readonly ExtractedRecipe Pie = new()
     {

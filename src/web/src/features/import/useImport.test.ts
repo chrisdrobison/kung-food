@@ -1,0 +1,134 @@
+import { effectScope, type EffectScope } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiProblem, type ImportDetail, type ImportState } from '@/api'
+import { useImport } from './useImport'
+
+const detail = (state: ImportState): ImportDetail => ({
+  id: 'import-1',
+  url: 'https://recipes.example/pie',
+  state,
+  startedBy: 'account',
+  startedAt: '2026-12-08T10:00:00Z',
+  failure: null,
+  snapshot: null,
+  draft: null,
+})
+
+let scope: EffectScope | undefined
+
+function watching(answers: Array<ImportDetail | Error>, options: { intervalMs?: number; giveUpMs?: number } = {}) {
+  const load = vi.fn(async () => {
+    const next = answers.length > 1 ? answers.shift()! : answers[0]!
+    if (next instanceof Error) throw next
+    return next
+  })
+  scope = effectScope()
+  const watched = scope.run(() => useImport('import-1', { load, intervalMs: 1000, giveUpMs: 5000, ...options }))!
+  return { ...watched, load }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  scope?.stop()
+  scope = undefined
+  vi.useRealTimers()
+})
+
+describe('reading an import until it settles', () => {
+  it('reads again after the interval while the import is queued or fetched, and stops once it is drafted', async () => {
+    const { load, phase } = watching([detail('Queued'), detail('Fetched'), detail('Drafted')])
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(phase.value).toBe('progress')
+    expect(load).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(phase.value).toBe('progress')
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(phase.value).toBe('drafted')
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(load).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([
+    ['Failed', 'failed'],
+    ['Saved', 'saved'],
+    ['Drafted', 'drafted'],
+  ] as const)('does not read again once the state is %s', async (state, phase) => {
+    const watched = watching([detail(state)])
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(watched.phase.value).toBe(phase)
+    expect(watched.load).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops reading when the page is left', async () => {
+    const { load } = watching([detail('Queued')])
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(load).toHaveBeenCalledTimes(2)
+
+    scope!.stop()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up after a bounded time with the import still running, and reads again when asked', async () => {
+    const { load, phase, retry } = watching([detail('Queued')])
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(phase.value).toBe('timedOut')
+    const reads = load.mock.calls.length
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(load).toHaveBeenCalledTimes(reads)
+
+    void retry()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(phase.value).toBe('progress')
+    expect(load).toHaveBeenCalledTimes(reads + 1)
+  })
+
+  it('says the import is not there when the server does not know it, and does not keep reading', async () => {
+    const { load, phase } = watching([new ApiProblem(404, { title: 'No such import', detail: 'There is no import with that id in this household.' })])
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(phase.value).toBe('notFound')
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('says the server is out of reach when the request cannot be made', async () => {
+    const { phase } = watching([new TypeError('Failed to fetch')])
+
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(phase.value).toBe('unreachable')
+  })
+
+  it('shows the problem the server gave for any other refusal', async () => {
+    const { phase, failure } = watching([new ApiProblem(500, { title: 'Broken', detail: 'Something went wrong. Try again.' })])
+
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(phase.value).toBe('error')
+    expect(failure.value?.message).toBe('Something went wrong. Try again.')
+  })
+
+  it('carries on from a failed read when asked to try again', async () => {
+    const { phase, retry } = watching([new TypeError('Failed to fetch'), detail('Drafted')])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(phase.value).toBe('unreachable')
+
+    void retry()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(phase.value).toBe('drafted')
+  })
+})
