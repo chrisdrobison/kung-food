@@ -1,6 +1,7 @@
 import type { Fraction, IngredientLineDetail, RecipeDetail, StepDetail } from '@/api'
 import { type Quantity, exact, findUnit, range, ratio } from '@/kitchen'
-import type { Ingredient, Recipe, Step } from './recipeView'
+import { hostOf, linkable } from '@/features/import/sourceFacts'
+import type { Ingredient, Recipe, RecipeSource, Step } from './recipeView'
 
 const fraction = (value: Fraction) => ratio(BigInt(value.numerator), BigInt(value.denominator))
 
@@ -35,9 +36,16 @@ const stepOf = (step: StepDetail): Step => ({
   })),
 })
 
+// A recipe cached before provenance existed has no provenance member.
+const sourceOf = (detail: RecipeDetail): RecipeSource | null =>
+  detail.provenance && linkable(detail.provenance.sourceUrl)
+    ? { url: detail.provenance.sourceUrl, host: hostOf(detail.provenance.sourceUrl) }
+    : null
+
 export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   id: detail.id,
   title: detail.title,
+  source: sourceOf(detail),
   groups: detail.ingredientGroups.map((group) => ({
     id: group.id,
     title: group.name,

@@ -28,6 +28,14 @@ internal sealed class SystemUnderTest : IAsyncDisposable
             ],
             cts.Token
         );
+        // Lets the API fetch the stand-in recipe site on loopback. Only the system the tests build sets it; the AppHost never does.
+        builder
+            .Resources.Single(resource => resource.Name == "api")
+            .Annotations.Add(
+                new EnvironmentCallbackAnnotation("PageFetcher__AllowLoopbackForTests", () =>
+                    "true"
+                )
+            );
         _app = await builder.BuildAsync(cts.Token);
         await _app.StartAsync(cts.Token);
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("api", cts.Token);

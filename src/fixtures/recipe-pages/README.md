@@ -14,6 +14,7 @@ Saved pages for `KungFood.RecipePages.Tests`. Every page publishes an invented r
 | `lentil-stew-entities` | Entities, double-encoded entities, tags and extra space inside text |
 | `lentil-stew-microdata` | Microdata only: `meta`, `time`, `img` and a nested author item |
 | `lentil-stew-microdata-sections` | Microdata `HowToSection` and `HowToStep` items, `link` and `a` values |
+| `lentil-stew-unreadable-line` | The clean JSON-LD stew with a ninth ingredient line that holds no word or number, so the parser cannot read it |
 | `malformed-json-ld-beside-good` | A broken block and an empty one beside a good one |
 | `malformed-json-ld` | Only a broken block: nothing found |
 | `no-recipe` | JSON-LD and microdata with no Recipe: nothing found |

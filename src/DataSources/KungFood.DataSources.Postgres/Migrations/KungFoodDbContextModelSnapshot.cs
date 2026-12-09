@@ -17,7 +17,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208235458_AddImportDrafts";
+    public override string LastMigrationId => "20261209023012_AddRecipeProvenance";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -209,6 +209,9 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)");
 
+                b.Property<Guid?>("RecipeId")
+                    .HasColumnType("uuid");
+
                 b.Property<Guid?>("SnapshotBlobId")
                     .HasColumnType("uuid");
 
@@ -381,6 +384,23 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("ProvenanceImportId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("ProvenanceImportedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ProvenanceMethod")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<int?>("ProvenanceParserVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("ProvenanceSourceUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
 
                 b.Property<string>("Title")
                     .IsRequired()

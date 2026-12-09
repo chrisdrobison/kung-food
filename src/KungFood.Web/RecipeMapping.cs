@@ -26,7 +26,16 @@ internal static class RecipeMapping
                     g.Name,
                     [.. g.Steps.Select(ToDetail)]
                 )),
-            ]
+            ],
+            recipe.Provenance is { } provenance
+                ? new RecipeProvenanceDetail(
+                    provenance.SourceUrl.AbsoluteUri,
+                    Enum.Parse<ImportDraftMethod>(provenance.Method.ToString()),
+                    provenance.ImportId,
+                    provenance.ImportedAt,
+                    provenance.ParserVersion
+                )
+                : null
         );
 
     internal static StepDetail ToDetail(this Domain.Recipes.Step step) =>
@@ -60,7 +69,8 @@ internal static class RecipeMapping
                     g.Name,
                     [.. (g.Steps ?? []).Select(s => new StepDraft(s.Text, null, ToDrafts(s.Links)))]
                 )),
-            ]
+            ],
+            request.ImportId
         );
 
     public static UpdateRecipe ToCommand(

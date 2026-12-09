@@ -52,9 +52,16 @@ export interface StepGroup {
   steps: Step[]
 }
 
+/** Where an imported recipe came from. */
+export interface RecipeSource {
+  url: string
+  host: string
+}
+
 export interface Recipe {
   id: string
   title: string
+  source: RecipeSource | null
   groups: IngredientGroup[]
   stepGroups: StepGroup[]
 }

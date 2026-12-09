@@ -28,7 +28,8 @@ internal static class ImportMapping
                     snapshot.Size
                 )
                 : null,
-            import.Status == ImportStatus.Drafted ? import.Draft?.ToDetail() : null
+            import.Status == ImportStatus.Drafted ? import.Draft?.ToDetail() : null,
+            import.Status == ImportStatus.Saved ? import.RecipeId : null
         );
 
     internal static ImportDraftDetail ToDetail(this ImportDraft draft) =>

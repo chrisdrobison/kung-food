@@ -101,6 +101,18 @@ internal static class Problems
         StatusCodes.Status404NotFound
     );
 
+    internal static readonly Problem ImportHasNoDraft = new(
+        "urn:kungfood:problem:import-has-no-draft",
+        "The import has no draft to save",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem ImportAlreadySaved = new(
+        "urn:kungfood:problem:import-already-saved",
+        "The import was already saved",
+        StatusCodes.Status409Conflict
+    );
+
     internal static readonly Problem OwnerOnly = new(
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",

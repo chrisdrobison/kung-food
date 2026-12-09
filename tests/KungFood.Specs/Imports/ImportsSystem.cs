@@ -20,10 +20,6 @@ internal static class ImportsSystem
             services =>
             {
                 AccountsAndHouseholds.Register(services);
-                services.AddSingleton<InMemoryImportRepository>();
-                services.AddSingleton<IImportRepository>(sp =>
-                    sp.GetRequiredService<InMemoryImportRepository>()
-                );
                 services.AddSingleton<FakePageFetcher>();
                 services.AddSingleton<IPageFetcher>(sp => sp.GetRequiredService<FakePageFetcher>());
                 services.AddSingleton<FakeRecipePageReader>();

@@ -24,7 +24,8 @@ internal static class ImportMapping
                     row.SnapshotCharset
                 )
                 : null,
-            row.Draft is { } draft ? ImportDraftSnapshots.Read(draft) : null
+            row.Draft is { } draft ? ImportDraftSnapshots.Read(draft) : null,
+            row.RecipeId
         );
 
     public static Import ToRow(this Domain.Imports.Import import, Guid householdId) =>
@@ -37,5 +38,6 @@ internal static class ImportMapping
             StartedBy = import.StartedBy,
             StartedAt = import.StartedAt,
             Failure = import.Failure,
+            RecipeId = import.RecipeId,
         };
 }

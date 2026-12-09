@@ -21,12 +21,18 @@ const { status, data: recipes, failure, fromCache, retry } = useRecipeList()
 
     <div v-else-if="recipes?.length === 0" class="mt-4 space-y-3 sm:max-w-xl">
       <p class="text-ink-muted">No recipes yet. Add the first one for your household.</p>
-      <AppButton label="Add a recipe" to="/recipes/new" />
+      <div class="flex flex-wrap gap-3">
+        <AppButton label="Add a recipe" to="/recipes/new" />
+        <AppButton variant="secondary" label="Import from a web address" to="/recipes/import" />
+      </div>
     </div>
 
     <div v-else class="mt-4 space-y-3 sm:max-w-xl">
       <AppAlert v-if="fromCache" tone="caution">Showing the recipes saved on this device. You may be offline.</AppAlert>
-      <AppButton variant="secondary" label="Add a recipe" to="/recipes/new" />
+      <div class="flex flex-wrap gap-3">
+        <AppButton variant="secondary" label="Add a recipe" to="/recipes/new" />
+        <AppButton variant="secondary" label="Import from a web address" to="/recipes/import" />
+      </div>
       <ul class="grid gap-3">
         <li v-for="recipe in recipes" :key="recipe.id">
           <RouterLink

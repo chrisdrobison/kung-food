@@ -16,6 +16,17 @@ public class ReadingJsonLdRecipes
     }
 
     [Test]
+    public async Task A_line_with_no_word_or_number_is_still_an_ingredient_kept_as_written_after_the_others()
+    {
+        var recipe = SavedPages.Read("lentil-stew-unreadable-line");
+
+        await Assert
+            .That(recipe!.Ingredients)
+            .IsEquivalentTo([.. LentilStew.Ingredients, "~~ ??? ~~"]);
+        await Assert.That(recipe.Ingredients[^1]).IsEqualTo("~~ ??? ~~");
+    }
+
+    [Test]
     public async Task Steps_outside_any_section_form_one_unnamed_section()
     {
         var recipe = SavedPages.Read("lentil-stew");

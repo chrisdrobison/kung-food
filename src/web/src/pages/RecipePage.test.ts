@@ -49,6 +49,42 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe('the source of an imported recipe', () => {
+  const imported = {
+    ...soup,
+    provenance: {
+      sourceUrl: 'https://www.recipes.example/lentil-soup',
+      method: 'JsonLd' as const,
+      importId: 'import-1',
+      importedAt: '2026-12-08T10:00:01Z',
+      parserVersion: 1,
+    },
+  }
+
+  it('is a link to the page, by its host, beside the title, and opens in a new tab', async () => {
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(imported) })
+
+    const link = app.root.querySelector<HTMLAnchorElement>('[data-recipe-source] a')!
+    expect(app.root.querySelector('[data-recipe-source]')!.textContent).toContain('Imported from recipes.example')
+    expect(link.getAttribute('href')).toBe('https://www.recipes.example/lentil-soup')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+
+  it('is not shown for a recipe written by hand', async () => {
+    const app = await openRecipe(1360, 1120)
+
+    expect(app.root.querySelector('[data-recipe-source]')).toBeNull()
+  })
+
+  it('is not made a link when the address is not a web address', async () => {
+    const hostile = { ...imported, provenance: { ...imported.provenance, sourceUrl: 'javascript:alert(1)' } }
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(hostile) })
+
+    expect(app.root.querySelector('[data-recipe-source]')).toBeNull()
+  })
+})
+
 describe('opening a recipe', () => {
   it('names each ingredient group, so a screen reader can tell them apart', async () => {
     const app = await openRecipe(1360, 1120)

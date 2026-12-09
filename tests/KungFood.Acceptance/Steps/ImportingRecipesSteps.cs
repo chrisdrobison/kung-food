@@ -1,0 +1,56 @@
+using KungFood.Acceptance.Screens;
+using KungFood.Acceptance.Support;
+using Reqnroll;
+
+namespace KungFood.Acceptance.Steps;
+
+[Binding]
+public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite site)
+{
+    [Given("a recipe site publishes the page {string}")]
+    public Task GivenARecipeSitePublishes(string page) => site.PublishAsync(page);
+
+    [When("I choose to import a recipe from a web address")]
+    public Task WhenIChooseToImport() => screens.Import.StartAsync();
+
+    [When("I paste the address of the recipe page")]
+    public Task WhenIPasteTheAddress() => screens.Import.ImportAsync(site.Recipe);
+
+    [Then("a draft appears titled {string} with {int} ingredients and {int} steps")]
+    public Task ThenADraftAppears(string title, int ingredients, int steps) =>
+        screens.Import.ShouldShowDraftAsync(title, ingredients, steps);
+
+    [Then("the link to the recipe page is beside the draft")]
+    public Task ThenTheSourceLinkIsBeside() =>
+        screens.Import.ShouldLinkToTheSourceBesideTheDraftAsync(site.Recipe);
+
+    [Then("the ingredient line {string} is flagged and its original text is shown")]
+    public Task ThenTheLineIsFlagged(string text) => screens.Import.ShouldFlagTheLineAsync(text);
+
+    [When("I give the flagged line the quantity {string} and the food {string}")]
+    public Task WhenIFillTheFlaggedLine(string quantity, string food) =>
+        screens.Import.FillTheFlaggedLineAsync(quantity, food);
+
+    [Then("no ingredient line is flagged")]
+    public Task ThenNoLineIsFlagged() => screens.Import.ShouldNotFlagAnyLineAsync();
+
+    [Then("I see the recipe {string} imported from the recipe site")]
+    public Task ThenISeeTheImportedRecipe(string title) =>
+        screens.Import.ShouldShowRecipeImportedFromAsync(title, site.Recipe);
+
+    [When("I leave the import without saving")]
+    public Task WhenILeaveWithoutSaving() => screens.Import.LeaveWithoutSavingAsync();
+
+    [Then("I am told the import did not work because {string}")]
+    public async Task ThenTheImportDidNotWork(string reason)
+    {
+        await screens.Import.ShouldSayTheImportDidNotWorkAsync();
+        await screens.Import.ShouldSayItDidNotWorkAsync(reason);
+    }
+
+    [When("I try the import again")]
+    public Task WhenITryAgain() => screens.Import.TryAgainAsync();
+
+    [Then("I am told again that the import did not work")]
+    public Task ThenTheImportFailsAgain() => screens.Import.ShouldSayTheImportDidNotWorkAsync();
+}

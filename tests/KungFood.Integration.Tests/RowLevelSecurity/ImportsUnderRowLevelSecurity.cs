@@ -285,6 +285,62 @@ public class ImportsUnderRowLevelSecurity
         await Assert.That(read.Draft).IsNull();
     }
 
+    [Test]
+    public async Task A_drafted_import_is_saved_once_as_a_recipe_and_nothing_changes_it_after()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
+        var import = Queued(seeded.AccountA);
+        await imports.AddAsync(seeded.HouseholdA, import);
+        await imports.MarkFetchedAsync(seeded.HouseholdA, import.Id, Snapshot(null));
+        await imports.MarkDraftedAsync(seeded.HouseholdA, import.Id, Draft("Apple Pie", "Bake."));
+        var recipeId = Guid.NewGuid();
+
+        var savedByOther = await imports.MarkSavedAsync(seeded.HouseholdB, import.Id, recipeId);
+        var saved = await imports.MarkSavedAsync(seeded.HouseholdA, import.Id, recipeId);
+        var savedAgain = await imports.MarkSavedAsync(seeded.HouseholdA, import.Id, Guid.NewGuid());
+        var failedAfter = await imports.MarkFailedAsync(
+            seeded.HouseholdA,
+            import.Id,
+            ImportFailure.NothingReadable
+        );
+        var draftedAfter = await imports.MarkDraftedAsync(
+            seeded.HouseholdA,
+            import.Id,
+            Draft("Late", "Late.")
+        );
+
+        var read = await imports.FindAsync(seeded.HouseholdA, import.Id);
+        await Assert.That(savedByOther).IsFalse();
+        await Assert.That(saved).IsTrue();
+        await Assert.That(savedAgain).IsFalse();
+        await Assert.That(failedAfter).IsFalse();
+        await Assert.That(draftedAfter).IsFalse();
+        await Assert.That(read!.Status).IsEqualTo(ImportStatus.Saved);
+        await Assert.That(read.RecipeId).IsEqualTo(recipeId);
+        await Assert.That(read.Draft!.Title).IsEqualTo("Apple Pie");
+    }
+
+    [Test]
+    public async Task An_import_that_is_not_drafted_cannot_be_saved()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
+        var queued = Queued(seeded.AccountA);
+        await imports.AddAsync(seeded.HouseholdA, queued);
+
+        var saved = await imports.MarkSavedAsync(seeded.HouseholdA, queued.Id, Guid.NewGuid());
+
+        await Assert.That(saved).IsFalse();
+        await Assert
+            .That((await imports.FindAsync(seeded.HouseholdA, queued.Id))!.Status)
+            .IsEqualTo(ImportStatus.Queued);
+    }
+
     private static PageSnapshot Snapshot(string? charset) =>
         new(
             new BlobId(Guid.NewGuid()),

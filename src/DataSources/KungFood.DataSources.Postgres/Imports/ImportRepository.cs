@@ -98,6 +98,30 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
             ) > 0;
     }
 
+    public async Task<bool> MarkSavedAsync(
+        Guid householdId,
+        Guid importId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Imports.Where(i =>
+                        i.HouseholdId == householdId
+                        && i.Id == importId
+                        && i.Status == ImportStatus.Drafted
+                    )
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(i => i.Status, ImportStatus.Saved)
+                                .SetProperty(i => i.RecipeId, recipeId),
+                        cancellationToken
+                    ),
+            cancellationToken
+        ) > 0;
+
     public async Task<bool> MarkFailedAsync(
         Guid householdId,
         Guid importId,
@@ -112,6 +136,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                         i.HouseholdId == householdId
                         && i.Id == importId
                         && i.Status != ImportStatus.Failed
+                        && i.Status != ImportStatus.Saved
                     )
                     .ExecuteUpdateAsync(
                         set =>

@@ -1,3 +1,5 @@
+using KungFood.Domain.Imports;
+
 namespace KungFood.DataSources.Postgres.Recipes;
 
 public sealed class Recipe
@@ -13,6 +15,16 @@ public sealed class Recipe
     public DateTimeOffset UpdatedAt { get; set; }
 
     public int Version { get; set; }
+
+    public string? ProvenanceSourceUrl { get; set; }
+
+    public ExtractedMethod? ProvenanceMethod { get; set; }
+
+    public Guid? ProvenanceImportId { get; set; }
+
+    public DateTimeOffset? ProvenanceImportedAt { get; set; }
+
+    public int? ProvenanceParserVersion { get; set; }
 
     public List<IngredientGroup> IngredientGroups { get; set; } = [];
 

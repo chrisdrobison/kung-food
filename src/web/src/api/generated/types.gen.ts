@@ -173,6 +173,10 @@ export type ImportDetail = {
     failure: null | ImportFailureDetail;
     snapshot: null | ImportSnapshotDetail;
     draft: null | ImportDraftDetail;
+    /**
+     * The recipe saved from the draft. Present only when the state is saved.
+     */
+    recipeId?: null | string;
 };
 
 /**
@@ -358,7 +362,7 @@ export type ImportSnapshotDetail = {
 /**
  * Where an import stands.
  */
-export type ImportState = 'Queued' | 'Fetched' | 'Drafted' | 'Failed';
+export type ImportState = 'Queued' | 'Fetched' | 'Drafted' | 'Failed' | 'Saved';
 
 export type IngredientGroupDetail = {
     /**
@@ -565,6 +569,10 @@ export type NewRecipe = {
      * The step groups in order. Omitted means none.
      */
     stepGroups: null | Array<NewStepGroup>;
+    /**
+     * The import this recipe is saved from. The recipe is made from the parts sent, not from the import's stored draft, and carries the import's provenance. The import must be the household's, drafted and not yet saved.
+     */
+    importId?: null | string;
 };
 
 export type NewStep = {
@@ -670,6 +678,7 @@ export type RecipeDetail = {
      * The step groups in order.
      */
     stepGroups: Array<StepGroupDetail>;
+    provenance?: null | RecipeProvenanceDetail;
 };
 
 /**
@@ -691,6 +700,32 @@ export type RecipeListItem = {
 };
 
 export type RecipePartKind = 'IngredientGroups' | 'IngredientLines' | 'StepGroups' | 'Steps';
+
+/**
+ * Where a recipe saved from an import came from and how it was read. Set when the recipe is saved; later edits never change it.
+ */
+export type RecipeProvenanceDetail = {
+    /**
+     * The address that answered when the page was fetched, after redirects.
+     */
+    sourceUrl: string;
+    /**
+     * Which structured data of the page the recipe was read from.
+     */
+    method: ImportDraftMethod;
+    /**
+     * The import it came from; that import holds the page's snapshot.
+     */
+    importId: string;
+    /**
+     * When the page was fetched.
+     */
+    importedAt: string;
+    /**
+     * The version of the ingredient line parser's rules that read the lines.
+     */
+    parserVersion: number | string;
+};
 
 /**
  * One save of a recipe in its history.
@@ -1754,7 +1789,7 @@ export type ListRecipesResponse = ListRecipesResponses[keyof ListRecipesResponse
 
 export type CreateRecipeData = {
     /**
-     * The title, ingredient groups and step groups. A step may link ingredient lines by span, naming each line by the `ref` of a line in this request.
+     * The title, ingredient groups and step groups. A step may link ingredient lines by span, naming each line by the `ref` of a line in this request. Optionally the import to save from.
      */
     body: NewRecipe;
     path: {
@@ -1777,9 +1812,13 @@ export type CreateRecipeErrors = {
      */
     401: ProblemDetails;
     /**
-     * There is no such household, or the signed-in account is not a member of it.
+     * There is no such household or the signed-in account is not a member of it, or the household has no import with the given id.
      */
     404: ProblemDetails;
+    /**
+     * The import has no draft, or a recipe was already saved from it. Nothing was saved.
+     */
+    409: ProblemDetails;
 };
 
 export type CreateRecipeError = CreateRecipeErrors[keyof CreateRecipeErrors];
