@@ -8,16 +8,25 @@ import { useSignInMethodsStore } from '@/features/session/useSignInMethodsStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
+import AppThemeToggle from '@/ui/AppThemeToggle.vue'
 
 const session = useSessionStore()
 const providers = useProvidersStore()
 const methods = useSignInMethodsStore()
 const route = useRoute()
 const notice = ref<HTMLElement | null>(null)
+const signOutFailure = ref<string | null>(null)
+const signingOut = ref(false)
 
 const refused = computed(() => googleProblemIn(route))
 const linked = computed(() => route.query.linked === 'google' && methods.googleLinked)
 const passkeys = computed(() => Number(methods.methods?.passkeys ?? 0))
+
+async function signOut() {
+  signingOut.value = true
+  signOutFailure.value = (await session.signOut())?.message ?? null
+  signingOut.value = false
+}
 
 onMounted(async () => {
   void providers.load()
@@ -75,6 +84,24 @@ onMounted(async () => {
             <AppChip v-else label="Not set up on this server" />
           </li>
         </ul>
+      </section>
+
+      <section aria-labelledby="appearance" class="rounded-lg border border-line bg-surface p-4 sm:p-6">
+        <h2 id="appearance" class="text-lg font-semibold">Appearance</h2>
+        <AppThemeToggle class="mt-4" />
+      </section>
+
+      <section aria-labelledby="sign-out" class="rounded-lg border border-line bg-surface p-4 sm:p-6">
+        <h2 id="sign-out" class="text-lg font-semibold">Sign out</h2>
+        <AppAlert v-if="signOutFailure" class="mt-4">{{ signOutFailure }}</AppAlert>
+        <AppButton
+          class="mt-4"
+          variant="secondary"
+          label="Sign out"
+          icon="lucide:log-out"
+          :loading="signingOut"
+          @click="signOut"
+        />
       </section>
     </div>
   </div>

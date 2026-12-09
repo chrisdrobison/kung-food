@@ -2,8 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppNavItem from '@/ui/AppNavItem.vue'
-import AppThemeToggle from '@/ui/AppThemeToggle.vue'
-import AccountMenu from './AccountMenu.vue'
+import AccountLink from './AccountLink.vue'
 import { navItems } from './navItems'
 import { useMediaQuery } from './useMediaQuery'
 
@@ -30,10 +29,7 @@ const chrome = computed(() => !route.meta.public)
     >
       <p class="px-3 pt-3 pb-4 font-heading text-xl font-semibold">Kung Food</p>
       <AppNavItem v-for="item in navItems" :key="item.to" v-bind="item" layout="inline" />
-      <div class="mt-auto space-y-3">
-        <AccountMenu />
-        <AppThemeToggle />
-      </div>
+      <div class="mt-auto"><AccountLink layout="row" /></div>
     </nav>
 
     <main
@@ -50,18 +46,15 @@ const chrome = computed(() => !route.meta.public)
       "
     >
       <RouterView />
-      <div v-if="!desktop && chrome" class="mx-4 mb-4 max-w-sm space-y-3">
-        <AccountMenu />
-        <AppThemeToggle />
-      </div>
     </main>
 
     <nav
       v-if="!desktop && chrome"
       aria-label="Main"
-      class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 gap-1 border-t border-line bg-surface px-[max(0.5rem,env(safe-area-inset-left))] pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col gap-1 border-t border-line bg-surface px-[max(0.5rem,env(safe-area-inset-left))] pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
       <AppNavItem v-for="item in navItems" :key="item.to" v-bind="item" layout="stacked" />
+      <AccountLink layout="tab" />
     </nav>
   </div>
 </template>
