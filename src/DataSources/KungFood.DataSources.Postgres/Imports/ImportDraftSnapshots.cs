@@ -126,7 +126,8 @@ internal static class ImportDraftSnapshots
             line.Food,
             line.Note,
             line.Unsure,
-            line.SuggestedByAi
+            line.SuggestedByAi,
+            line.Doubtful
         );
     }
 
@@ -155,6 +156,7 @@ internal static class ImportDraftSnapshots
         return new(line.Text, quantity, line.Food, line.Note, line.Unsure)
         {
             SuggestedByAi = line.SuggestedByAi ?? false,
+            Doubtful = line.Doubtful ?? false,
         };
     }
 }

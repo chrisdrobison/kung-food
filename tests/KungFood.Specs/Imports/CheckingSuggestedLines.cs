@@ -205,6 +205,50 @@ public class CheckingSuggestedLines
         draft.IngredientGroups.SelectMany(group => group.Lines);
 
     [Test]
+    public async Task A_doubtful_line_is_asked_beside_the_unsure_ones_and_a_plain_one_is_not()
+    {
+        var draft = DraftOf(["juice of ½ lemon", "a good handful of parsley", "– 2 cups flour"]);
+
+        var asked = LineSuggestions.Asked(draft);
+
+        await Assert.That(asked.Select(line => line.Index)).IsEquivalentTo([0, 2]);
+    }
+
+    [Test]
+    public async Task A_passing_answer_replaces_a_doubtful_line_which_is_then_suggested_and_no_longer_doubtful()
+    {
+        var draft = DraftOf(["juice of ½ lemon"]);
+        var asked = LineSuggestions.Asked(draft);
+        var answer = new IngredientLinesAnswer([
+            Answer("½", null, null, "lemon", "juice of", index: 0),
+        ]);
+
+        var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
+
+        var line = Lines(applied).Single();
+        await Assert.That(line.SuggestedByAi).IsTrue();
+        await Assert.That(line.Doubtful).IsFalse();
+        await Assert.That(line.Quantity).IsEqualTo(Quantity.Exact(new Rational(1, 2)));
+        await Assert.That(line.Food).IsEqualTo("lemon");
+        await Assert.That(applied.AiModels).IsEquivalentTo(["a-model"]);
+    }
+
+    [Test]
+    public async Task A_failing_answer_leaves_a_doubtful_line_as_the_parser_read_it_and_still_doubtful()
+    {
+        var draft = DraftOf(["juice of ½ lemon"]);
+        var asked = LineSuggestions.Asked(draft);
+        var answer = new IngredientLinesAnswer([
+            Answer("1", null, null, "lemon", "juice of", index: 0),
+        ]);
+
+        var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
+
+        await Assert.That(applied).IsEqualTo(draft);
+        await Assert.That(Lines(applied).Single().Doubtful).IsTrue();
+    }
+
+    [Test]
     public async Task Only_the_unsure_lines_are_asked_numbered_by_their_place_among_all_the_lines_across_groups()
     {
         var draft = DraftOf(["2 eggs", "– 2 cups flour"], ["1 cup milk", "– 3 tbsp butter"]);

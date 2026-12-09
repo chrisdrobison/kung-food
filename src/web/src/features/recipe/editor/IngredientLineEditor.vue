@@ -29,6 +29,7 @@ const { ingredients } = moves
 
 // The flag stays until the reviewer has named a food for the line.
 const originalLabel = computed(() => (props.line.imported?.pasted ? 'As pasted' : 'As written on the page'))
+const doubtful = computed(() => props.line.imported?.doubtful === true)
 const stillUnsure = computed(() => props.line.imported?.unsure === true && props.line.chips.food.trim() === '')
 
 function keydown(event: KeyboardEvent) {
@@ -123,6 +124,13 @@ function paste(event: ClipboardEvent) {
         <p data-unsure class="flex items-start gap-2 font-medium text-ink">
           <AppIcon name="lucide:triangle-alert" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>Not sure about this line. Check its quantity, unit and food against the original.</span>
+        </p>
+        <p data-original class="text-ink-muted">{{ originalLabel }}: {{ line.imported.original }}</p>
+      </template>
+      <template v-else-if="doubtful">
+        <p data-doubtful class="flex items-start gap-2 font-medium text-ink">
+          <AppIcon name="lucide:triangle-alert" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>Check this line: the app may have read it wrongly.</span>
         </p>
         <p data-original class="text-ink-muted">{{ originalLabel }}: {{ line.imported.original }}</p>
       </template>

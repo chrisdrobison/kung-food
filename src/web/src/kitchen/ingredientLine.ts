@@ -191,6 +191,24 @@ function splitFoodAndNote(text: string): { food: string; note?: string } {
   return { food, note: join(inner, after) }
 }
 
+// "x 400g tins chickpeas" after a count: the pack is a note, as "(400 g) tins" is, and is never multiplied.
+function readPack(rest: string): { note: string; rest: string } | null {
+  if (rest.length < 3 || !'xX×'.includes(rest.charAt(0))) return null
+  const start = rest[1] === ' ' ? 2 : 1
+  const size = readNumber(rest, start)
+  if (!size?.valid) return null
+  const { unit, end } = readUnit(rest, size.end)
+  if (!unit) return null
+  let note = rest.slice(start, end)
+  let after = rest.slice(end).trim()
+  const word = leadingWord(after)
+  if (PACKAGE_WORDS.has(word.toLowerCase())) {
+    note = `${note} ${word}`
+    after = stripOf(after.slice(word.length).trim())
+  }
+  return { note, rest: after }
+}
+
 const SUBSTANCE = /[\p{L}\p{N}]/u
 const WHITESPACE = /[\s﻿]+/g
 
@@ -220,7 +238,11 @@ function parseLine(line: string): { quantity?: Quantity; food: string; note?: st
 
   let rest = stripOf(line.slice(end).trim())
   let leadingNote: string | undefined
-  if (rest.startsWith('(')) {
+  const pack = quantity && !quantity.unit ? readPack(rest) : null
+  if (pack) {
+    leadingNote = pack.note
+    rest = pack.rest
+  } else if (rest.startsWith('(')) {
     const close = rest.indexOf(')')
     leadingNote = rest.slice(1, close < 0 ? rest.length : close).trim()
     rest = close < 0 ? '' : rest.slice(close + 1).trim()

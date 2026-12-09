@@ -13,6 +13,7 @@ const importLine = (over: Partial<ImportDraftLineDetail> = {}): ImportDraftLineD
   note: 'sifted',
   unsure: false,
   suggestedByAi: false,
+  doubtful: false,
   ...over,
 })
 
@@ -68,8 +69,8 @@ describe('the editor draft read from an import draft', () => {
 
     const lines = draftFromImport(imported({ ingredientGroups: [{ name: null, lines: [importLine(), unsure] }] })).ingredientGroups[0]!.lines
 
-    expect(lines[0]!.imported).toEqual({ original: '1 1/2 cups flour, sifted', unsure: false, suggestedByAi: false })
-    expect(lines[1]!.imported).toEqual({ original: '~~ a pinch of ??? ~~', unsure: true, suggestedByAi: false })
+    expect(lines[0]!.imported).toEqual({ original: '1 1/2 cups flour, sifted', unsure: false, doubtful: false, suggestedByAi: false })
+    expect(lines[1]!.imported).toEqual({ original: '~~ a pinch of ??? ~~', unsure: true, doubtful: false, suggestedByAi: false })
   })
 
   it('shows empty quantity, unit and food boxes on an unsure line so they can be filled', () => {

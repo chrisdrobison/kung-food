@@ -4,7 +4,7 @@ using KungFood.Kitchen;
 namespace KungFood.Domain.Imports;
 
 /// <summary>
-/// Turns a model's reading of lines the parser was unsure of into read lines, or leaves them alone. The model never gives a number
+/// Turns a model's reading of lines the parser was unsure of or doubtful about into read lines, or leaves them alone. The model never gives a number
 /// that is kept: each amount is text it must have copied from the line, and the Kitchen engine reads it. A line whose answer fails
 /// any check, or whose index was answered twice or not asked, stays exactly as it was.
 /// </summary>
@@ -22,14 +22,15 @@ public static partial class LineSuggestions
     )]
     private static partial Regex AmountToken();
 
-    /// <summary>The unsure lines of the draft, numbered by their place among all its lines, the first <see cref="MaxLines"/> of them.</summary>
+    /// <summary>The unsure and doubtful lines of the draft, numbered by their place among all its lines, the first <see cref="MaxLines"/> of them.</summary>
     public static IReadOnlyList<AskedLine> Asked(ImportDraft draft) =>
         [
             .. draft
                 .IngredientGroups.SelectMany(group => group.Lines)
                 .Select((line, index) => (line, index))
                 .Where(entry =>
-                    entry.line is { Unsure: true, Text.Length: > 0 and <= MaxLineLength }
+                    entry.line is { Text.Length: > 0 and <= MaxLineLength }
+                    && (entry.line.Unsure || entry.line.Doubtful)
                 )
                 .Take(MaxLines)
                 .Select(entry =>
@@ -71,7 +72,7 @@ public static partial class LineSuggestions
                 if (
                     sources.TryGetValue(index, out var source)
                     && source == line.Text
-                    && line.Unsure
+                    && (line.Unsure || line.Doubtful)
                     && byIndex.TryGetValue(index, out var suggested)
                     && Check(line.Text, suggested) is { } read
                 )

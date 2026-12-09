@@ -12,6 +12,8 @@ The files cover display rounding: US customary volume (`us-volume-*.json`, issue
 {"id": "mixed-issue-ac1", "input": "1 1/2 cups flour, sifted", "expect": {"parsed": true, "quantity": {"kind": "exact", "amount": {"n": "3", "d": "2"}, "unit": "cup"}, "food": "flour", "note": "sifted"}}
 ```
 
+`pack-*` rows: after a count with no unit, an `x`, `X` or `×` followed by a size with a unit is a multiplied pack, read like the parenthesised pack (`2 (400 g) tins`): the count is the quantity, with no unit, the note is the size and container as written, then any other note. The app does not multiply 2 × 400 g, which would be arithmetic on a guess about drained weight. A size with no unit and an `x` with no size read as before. Parser version 2 ([ADR 0025](../../../doc/decisions/0025-model-fallback-for-imports.md), addendum).
+
 `quantity` is left out when the line has none; a `range` adds `to`; `unit` is left out for a count; `note` is left out when there is none. `{"parsed": false}` means no structured parts. The parsed result's original text must equal `input`. Behaviour is described in [the plan](../../../doc/plans/04-measurement-and-scaling.md).
 
 ## Row

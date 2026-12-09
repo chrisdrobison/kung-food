@@ -2668,7 +2668,8 @@
           "note",
           "quantityTo",
           "unsure",
-          "suggestedByAi"
+          "suggestedByAi",
+          "doubtful"
         ],
         "type": "object",
         "properties": {
@@ -2726,6 +2727,10 @@
           "suggestedByAi": {
             "type": "boolean",
             "description": "True when the parser could not read the line and a model did, and its answer passed the checks (every number and the food are in the text). The member must confirm it."
+          },
+          "doubtful": {
+            "type": "boolean",
+            "description": "True when the parser read the line but it still looks read wrongly: a number in the food, a leading x or \u00D7, or a number in the line and no quantity. The line is saved as it stands; the member is asked to check it."
           }
         },
         "description": "An ingredient line of a draft, shaped like NewIngredientLine so a reviewed line can be sent to the recipe endpoints unchanged."

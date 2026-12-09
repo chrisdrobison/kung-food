@@ -6,7 +6,7 @@ namespace KungFood.Kitchen;
 /// <summary>Reads one free-text ingredient line into an exact quantity, unit, food and note. Never throws.</summary>
 public static class IngredientLineParser
 {
-    public const int Version = 1;
+    public const int Version = 2;
 
     private static readonly Regex Whitespace = new(@"[\s﻿]+", RegexOptions.Compiled);
     private static readonly Regex Substance = new(@"[\p{L}\p{N}]", RegexOptions.Compiled);
@@ -128,7 +128,11 @@ public static class IngredientLineParser
 
         var rest = StripOf(line[end..].Trim());
         string? leadingNote = null;
-        if (rest.StartsWith('('))
+        if (quantity is { Unit: null } && ReadPack(rest) is { } pack)
+        {
+            (leadingNote, rest) = pack;
+        }
+        else if (rest.StartsWith('('))
         {
             var close = rest.IndexOf(')');
             leadingNote = rest[1..(close < 0 ? rest.Length : close)].Trim();
@@ -152,6 +156,34 @@ public static class IngredientLineParser
             return null;
         }
         return (quantity, food, Join(leadingNote, trailingNote));
+    }
+
+    // "x 400g tins chickpeas" after a count: the pack is a note, as "(400 g) tins" is, and is never multiplied.
+    private static (string Note, string Remainder)? ReadPack(string rest)
+    {
+        if (rest.Length < 3 || rest[0] is not ('x' or 'X' or '×'))
+        {
+            return null;
+        }
+        var start = rest[1] == ' ' ? 2 : 1;
+        if (ReadNumber(rest, start) is not { Valid: true } size)
+        {
+            return null;
+        }
+        var (unit, end) = ReadUnit(rest, size.End);
+        if (unit is null)
+        {
+            return null;
+        }
+        var note = rest[start..end];
+        var after = rest[end..].Trim();
+        var word = LeadingWord(after);
+        if (PackageWords.Contains(word))
+        {
+            note = $"{note} {word}";
+            after = StripOf(after[word.Length..].Trim());
+        }
+        return (note, after);
     }
 
     private static (string Food, string? Note) SplitFoodAndNote(string text)
