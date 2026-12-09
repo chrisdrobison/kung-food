@@ -1,0 +1,109 @@
+using System.IO.Compression;
+
+namespace KungFood.Domain.Imports;
+
+/// <summary>What an uploaded file is, judged by its bytes and never by its name or the type the browser gave.</summary>
+public static class ImportFileTypes
+{
+    public const string PdfContentType = "application/pdf";
+
+    public const string DocxContentType =
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    /// <summary>A Word file has a few dozen parts; a zip with more is not read.</summary>
+    public const int DocxMaxEntries = 1000;
+
+    private static readonly byte[] LegacyOfficeHeader =
+    [
+        0xD0,
+        0xCF,
+        0x11,
+        0xE0,
+        0xA1,
+        0xB1,
+        0x1A,
+        0xE1,
+    ];
+
+    /// <summary>A PDF starts with <c>%PDF-</c>; a Word file is a zip with a content-types part and <c>word/document.xml</c>. Null for anything else.</summary>
+    public static ImportFileKind? Detect(byte[] content)
+    {
+        if (content.AsSpan().StartsWith("%PDF-"u8))
+            return ImportFileKind.Pdf;
+
+        return IsDocx(content) ? ImportFileKind.Docx : null;
+    }
+
+    /// <summary>True for the binary header of a Word 97-2003 <c>.doc</c> file (and other old Office files).</summary>
+    public static bool IsLegacyOffice(byte[] content) =>
+        content.AsSpan().StartsWith(LegacyOfficeHeader);
+
+    public static string ContentTypeOf(ImportFileKind kind) =>
+        kind == ImportFileKind.Pdf ? PdfContentType : DocxContentType;
+
+    public static ImportFileKind? KindOf(string contentType) =>
+        contentType switch
+        {
+            PdfContentType => ImportFileKind.Pdf,
+            DocxContentType => ImportFileKind.Docx,
+            _ => null,
+        };
+
+    /// <summary>The name the member's file arrived with, made safe to keep and show: no folders, no control characters, trimmed, at most <see cref="ImportRules.FileNameMaxLength"/> characters with its extension kept. A blank name becomes <c>recipe</c> with the kind's extension.</summary>
+    public static string CleanName(string? name, ImportFileKind kind)
+    {
+        var extension = kind == ImportFileKind.Pdf ? ".pdf" : ".docx";
+        var last = (name ?? "").Split('/', '\\')[^1];
+        var clean = string.Concat(last.Where(c => !char.IsControl(c))).Trim();
+        if (clean.Length == 0 || clean is "." or "..")
+            return "recipe" + extension;
+        if (clean.Length <= ImportRules.FileNameMaxLength)
+            return clean;
+
+        var dot = clean.LastIndexOf('.');
+        var tail = dot > 0 && clean.Length - dot <= 10 ? clean[dot..] : "";
+        return clean[..(ImportRules.FileNameMaxLength - tail.Length)].TrimEnd() + tail;
+    }
+
+    private static bool IsDocx(byte[] content)
+    {
+        if (!content.AsSpan().StartsWith("PK\u0003\u0004"u8))
+            return false;
+        if (EntryCount(content) is not { } count || count > DocxMaxEntries)
+            return false;
+
+        try
+        {
+            using var zip = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);
+            var names = zip
+                .Entries.Select(entry => entry.FullName)
+                .ToHashSet(StringComparer.Ordinal);
+            return names.Contains("[Content_Types].xml") && names.Contains("word/document.xml");
+        }
+        catch (Exception failure) when (failure is InvalidDataException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    // Read before the zip is opened, so that a zip of a million tiny entries is never listed. Null for a zip64 file or one with no end record.
+    private static int? EntryCount(byte[] content)
+    {
+        var floor = Math.Max(0, content.Length - 22 - ushort.MaxValue);
+        for (var at = content.Length - 22; at >= floor; at--)
+        {
+            if (
+                content[at] == 0x50
+                && content[at + 1] == 0x4B
+                && content[at + 2] == 5
+                && content[at + 3] == 6
+            )
+            {
+                var count = content[at + 10] | (content[at + 11] << 8);
+                return count == ushort.MaxValue ? null : count;
+            }
+        }
+
+        return null;
+    }
+}

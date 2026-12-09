@@ -3,9 +3,10 @@ import { computed } from 'vue'
 import type { ImportDraftDetail } from '@/api'
 import { gapsOf, hostOf, linkable, methodSentence, pageFacts } from './sourceFacts'
 
-const props = defineProps<{ draft: ImportDraftDetail; sourceUrl: string; pastedText?: string | null }>()
+const props = defineProps<{ draft: ImportDraftDetail; sourceUrl: string; pastedText?: string | null; fileName?: string | null }>()
 
 const pasted = computed(() => props.pastedText !== undefined)
+const file = computed(() => pasted.value && props.fileName !== undefined)
 const host = computed(() => hostOf(props.sourceUrl))
 const gaps = computed(() => gapsOf(props.draft, pasted.value))
 const facts = computed(() => pageFacts(props.draft))
@@ -13,7 +14,8 @@ const facts = computed(() => pageFacts(props.draft))
 
 <template>
   <section v-if="pasted" aria-labelledby="import-source" class="space-y-3 rounded-lg border border-line bg-surface p-4" data-source-panel>
-    <h2 id="import-source" class="text-lg font-semibold">The pasted text</h2>
+    <h2 id="import-source" class="text-lg font-semibold">{{ file ? "The file's text" : 'The pasted text' }}</h2>
+    <p v-if="file && fileName" class="break-all font-semibold" data-source-file>{{ fileName }}</p>
     <p data-source-method>{{ methodSentence(draft.method, draft.unsplit) }}</p>
 
     <div v-if="gaps.length > 0" data-source-gaps>
@@ -33,7 +35,7 @@ const facts = computed(() => pageFacts(props.draft))
 
     <div
       role="region"
-      aria-label="The text you pasted"
+      :aria-label="file ? 'The text taken from the file' : 'The text you pasted'"
       tabindex="0"
       class="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md bg-sunken p-3 text-sm"
       data-pasted-text

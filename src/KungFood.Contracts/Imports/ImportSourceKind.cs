@@ -11,4 +11,7 @@ public enum ImportSourceKind
 
     /// <summary>Text a member pasted.</summary>
     Text,
+
+    /// <summary>A PDF or Word file a member uploaded.</summary>
+    File,
 }

@@ -13,7 +13,7 @@ import {
   type StepGroupDraft,
 } from './recipeEditor'
 
-function lineOf(line: ImportDraftLineDetail, pasted: boolean): LineDraft {
+function lineOf(line: ImportDraftLineDetail, pasted: boolean, file: boolean): LineDraft {
   const chips = line.unsure ? noChips() : storedChips(line)
   const read = parsedChips(line.text)
   return {
@@ -24,7 +24,7 @@ function lineOf(line: ImportDraftLineDetail, pasted: boolean): LineDraft {
     chips,
     corrected: !read || !sameChips(chips, read),
     replaced: false,
-    imported: { original: line.text, unsure: line.unsure, doubtful: line.doubtful, suggestedByAi: line.suggestedByAi, ...(pasted ? { pasted } : {}) },
+    imported: { original: line.text, unsure: line.unsure, doubtful: line.doubtful, suggestedByAi: line.suggestedByAi, ...(pasted ? { pasted } : {}), ...(file ? { file } : {}) },
   }
 }
 
@@ -32,11 +32,11 @@ function lineOf(line: ImportDraftLineDetail, pasted: boolean): LineDraft {
  * The editor's draft for an import's draft: the same parts in the same order, each quantity as the exact fraction or range the
  * import holds. The yield, times, notes, image and author have no place in the editor and are not carried across.
  */
-export function draftFromImport(draft: ImportDraftDetail, pasted = false): RecipeDraft {
+export function draftFromImport(draft: ImportDraftDetail, pasted = false, file = false): RecipeDraft {
   const ingredientGroups: IngredientGroupDraft[] = draft.ingredientGroups.map((group) => ({
     key: nextKey(),
     name: group.name ?? '',
-    lines: group.lines.map((line) => lineOf(line, pasted)),
+    lines: group.lines.map((line) => lineOf(line, pasted, file)),
   }))
   const stepGroups: StepGroupDraft[] = draft.stepGroups.map((group) => ({
     key: nextKey(),

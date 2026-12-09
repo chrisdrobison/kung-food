@@ -71,6 +71,18 @@ describe('the source of an imported recipe', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   })
 
+  it('names the file, as text and not a link, for a recipe imported from a file', async () => {
+    const fromFile = {
+      ...imported,
+      provenance: { ...imported.provenance, sourceUrl: null, method: 'DocumentText' as const, kind: 'File' as const, fileName: '<b>stew</b>.pdf' },
+    }
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(fromFile) })
+
+    const source = app.root.querySelector('[data-recipe-source]')!
+    expect(source.textContent?.trim()).toBe('Imported from the file <b>stew</b>.pdf')
+    expect(source.querySelector('a, b')).toBeNull()
+  })
+
   it('is not shown for a recipe written by hand', async () => {
     const app = await openRecipe(1360, 1120)
 

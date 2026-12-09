@@ -1,3 +1,4 @@
+using KungFood.DataSources.Documents;
 using KungFood.DataSources.Models;
 using KungFood.DataSources.Models.Anthropic;
 using KungFood.DataSources.Models.Bedrock;
@@ -18,6 +19,7 @@ builder.AddKungFoodPostgres();
 builder.AddKungFoodS3();
 builder.AddKungFoodPageFetcher();
 builder.AddKungFoodRecipePages();
+builder.AddKungFoodDocuments();
 builder.AddKungFoodModels();
 switch (ModelsOptions.From(builder.Configuration).Provider)
 {

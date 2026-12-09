@@ -12,6 +12,8 @@ public sealed class Import
 
     public ImportSourceKind SourceKind { get; set; }
 
+    public string? FileName { get; set; }
+
     public ImportStatus Status { get; set; }
 
     public Guid StartedBy { get; set; }

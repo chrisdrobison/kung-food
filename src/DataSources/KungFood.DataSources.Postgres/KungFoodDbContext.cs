@@ -128,6 +128,9 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             recipe.Property(r => r.ProvenanceMethod).HasConversion<string>().HasMaxLength(20);
             recipe.Property(r => r.ProvenanceAiModel).HasMaxLength(300);
             recipe
+                .Property(r => r.ProvenanceFileName)
+                .HasMaxLength(Domain.Imports.ImportRules.FileNameMaxLength);
+            recipe
                 .HasOne<Household>()
                 .WithMany()
                 .HasForeignKey(r => r.HouseholdId)
@@ -253,6 +256,9 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasConversion<string>()
                 .HasMaxLength(10)
                 .HasDefaultValue(Domain.Imports.ImportSourceKind.Url);
+            import
+                .Property(i => i.FileName)
+                .HasMaxLength(Domain.Imports.ImportRules.FileNameMaxLength);
             import.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
             import.Property(i => i.Failure).HasConversion<string>().HasMaxLength(30);
             import.Property(i => i.SnapshotFinalUrl).HasMaxLength(2048);

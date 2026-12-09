@@ -40,7 +40,9 @@ const stepOf = (step: StepDetail): Step => ({
 const sourceOf = (detail: RecipeDetail): RecipeSource | null =>
   detail.provenance?.kind === 'Text'
     ? { kind: 'pasted' }
-    : detail.provenance && linkable(detail.provenance.sourceUrl)
+    : detail.provenance?.kind === 'File'
+      ? { kind: 'file', fileName: detail.provenance.fileName ?? '' }
+      : detail.provenance && linkable(detail.provenance.sourceUrl)
       ? { kind: 'page', url: detail.provenance.sourceUrl, host: hostOf(detail.provenance.sourceUrl) }
       : null
 
@@ -49,6 +51,7 @@ const importOf = (detail: RecipeDetail): RecipeImport | null =>
     ? {
         importId: detail.provenance.importId,
         ...(detail.provenance.kind === 'Text' ? { pasted: true } : {}),
+        ...(detail.provenance.kind === 'File' ? { file: true } : {}),
       }
     : null
 

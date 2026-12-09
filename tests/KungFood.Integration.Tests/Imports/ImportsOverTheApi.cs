@@ -10,6 +10,7 @@ using KungFood.Integration.Tests.RowLevelSecurity;
 using KungFood.Kitchen;
 using KungFood.Repositories;
 using KungFood.StandIns;
+using KungFood.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using TUnit.Assertions.Enums;
 
@@ -635,6 +636,120 @@ public class ImportsOverTheApi
             $"/api/households/{household}/recipes/{recipe.GetProperty("id").GetGuid()}"
         );
         await Assert.That(deleted.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+    }
+
+    private static MultipartFormDataContent Upload(byte[] content, string name, string type)
+    {
+        var file = new ByteArrayContent(content);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(type);
+        return new MultipartFormDataContent { { file, "file", name } };
+    }
+
+    [Test]
+    public async Task An_uploaded_pdf_is_kept_read_into_a_draft_and_saves_with_file_provenance_and_deleting_the_recipe_removes_it()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var path = $"/api/households/{household}/imports/files";
+
+        var wrongType = await browser.Post(
+            path,
+            Upload("not a recipe file"u8.ToArray(), "stew.pdf", "application/pdf")
+        );
+        var oldDoc = await browser.Post(
+            path,
+            Upload(DocumentFixtures.LegacyDoc(), "stew.doc", "application/msword")
+        );
+        var tooLarge = await browser.Post(
+            path,
+            Upload(
+                [
+                    .. "%PDF-"u8.ToArray(),
+                    .. new byte[KungFood.Domain.Imports.ImportRules.FileMaxBytes],
+                ],
+                "big.pdf",
+                "application/pdf"
+            )
+        );
+        var started = await browser.Post(
+            path,
+            Upload(DocumentFixtures.StewPdf(), "docs/Stew.pdf", "application/octet-stream")
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        var settled = await Settled(browser, household, importId);
+
+        await AssertProblem(wrongType, HttpStatusCode.BadRequest, "import-file-invalid");
+        await AssertProblem(oldDoc, HttpStatusCode.BadRequest, "import-file-invalid");
+        await AssertProblem(
+            tooLarge,
+            HttpStatusCode.RequestEntityTooLarge,
+            "import-file-too-large"
+        );
+        await Assert.That(started.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
+        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
+        await Assert.That(settled.GetProperty("kind").GetString()).IsEqualTo("File");
+        await Assert.That(settled.GetProperty("fileName").GetString()).IsEqualTo("Stew.pdf");
+        await Assert
+            .That(settled.GetProperty("snapshot").GetProperty("contentType").GetString())
+            .IsEqualTo("application/pdf");
+        await Assert.That(settled.GetProperty("text").GetString()).Contains("Smoky Lentil Stew");
+        var draft = settled.GetProperty("draft");
+        await Assert.That(draft.GetProperty("method").GetString()).IsEqualTo("DocumentText");
+        await Assert.That(draft.GetProperty("title").GetString()).IsEqualTo("Smoky Lentil Stew");
+
+        var created = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new { title = "Smoky Lentil Stew", importId }
+        );
+        var recipeId = (await created.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        var provenance = (
+            await (
+                await browser.Get($"/api/households/{household}/recipes/{recipeId}")
+            ).Content.ReadFromJsonAsync<JsonElement>()
+        ).GetProperty("provenance");
+
+        await Assert.That(provenance.GetProperty("kind").GetString()).IsEqualTo("File");
+        await Assert.That(provenance.GetProperty("fileName").GetString()).IsEqualTo("Stew.pdf");
+        await Assert
+            .That(provenance.GetProperty("sourceUrl").ValueKind)
+            .IsEqualTo(JsonValueKind.Null);
+
+        var deleted = await browser.Delete($"/api/households/{household}/recipes/{recipeId}");
+        await Assert.That(deleted.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+    }
+
+    [Test]
+    public async Task An_uploaded_scan_fails_with_no_text_layer_and_a_file_needs_the_request_header()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var path = $"/api/households/{household}/imports/files";
+
+        var started = await browser.Post(
+            path,
+            Upload(DocumentFixtures.ScannedPdf(), "scan.pdf", "application/pdf")
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        var settled = await Settled(browser, household, importId);
+        var headerless = await browser.Post(
+            path,
+            Upload(DocumentFixtures.StewPdf(), "stew.pdf", "application/pdf"),
+            withRequestHeader: false
+        );
+
+        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Failed");
+        await Assert
+            .That(settled.GetProperty("failure").GetProperty("code").GetString())
+            .IsEqualTo("NoTextLayer");
+        await Assert.That(headerless.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
     }
 
     private static async Task<Guid> SavedImport(Browser browser, Guid household, Uri page)

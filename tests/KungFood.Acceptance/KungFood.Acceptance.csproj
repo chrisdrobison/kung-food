@@ -7,6 +7,7 @@
     <PackageReference Include="Reqnroll.TUnit" />
     <PackageReference Include="Microsoft.Playwright" />
     <PackageReference Include="Aspire.Hosting.Testing" />
+    <PackageReference Include="PdfPig" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/KungFood.AppHost/KungFood.AppHost.csproj" />

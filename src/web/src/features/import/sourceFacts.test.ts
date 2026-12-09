@@ -18,4 +18,9 @@ describe('what an import says about its source', () => {
     expect(methodSentence('PastedText')).toBe('Read from the headings in the text you pasted.')
     expect(methodSentence('PastedText', true)).toBe('No Ingredients or Method heading was found in the text you pasted.')
   })
+
+  it('says file text was read from its headings, and says where the headings were missing', () => {
+    expect(methodSentence('DocumentText')).toBe('Read from the headings in the text taken from the file.')
+    expect(methodSentence('DocumentText', true)).toBe('No Ingredients or Method heading was found in the text taken from the file.')
+  })
 })

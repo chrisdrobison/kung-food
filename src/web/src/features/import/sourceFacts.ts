@@ -13,16 +13,18 @@ export const linkable = (url: string | null | undefined): url is string => !!url
 
 export const methodSentence = (method: ImportDraftMethod, unsplit = false) =>
   unsplit
-    ? 'No Ingredients or Method heading was found in the text you pasted.'
+    ? `No Ingredients or Method heading was found in the text ${method === 'DocumentText' ? 'taken from the file' : 'you pasted'}.`
     : method === 'JsonLd'
     ? "Read from the page's JSON-LD recipe data."
     : method === 'Microdata'
       ? "Read from the page's microdata recipe markup."
       : method === 'PastedText'
         ? 'Read from the headings in the text you pasted.'
-        : "The page has no recipe data, so AI copied the recipe from the page's text."
+        : method === 'DocumentText'
+          ? 'Read from the headings in the text taken from the file.'
+          : "The page has no recipe data, so AI copied the recipe from the page's text."
 
-/** What the draft lacks, in the words of the source: a page, or the text a member pasted. */
+/** What the draft lacks, in the words of the source: a page, or the text a member pasted or a file gave. */
 export function gapsOf(draft: ImportDraftDetail, pasted = false) {
   const where = pasted ? 'in the text' : 'on the page'
   const gaps: string[] = []

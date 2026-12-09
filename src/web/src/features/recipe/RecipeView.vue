@@ -41,6 +41,9 @@ const panels = [
       <div class="min-w-0">
         <h1 class="text-2xl font-semibold">{{ recipe.title }}</h1>
         <p v-if="recipe.source?.kind === 'pasted'" class="mt-1 text-ink-muted" data-recipe-source>Imported from pasted text</p>
+        <p v-else-if="recipe.source?.kind === 'file'" class="mt-1 break-all text-ink-muted" data-recipe-source>
+          Imported from {{ recipe.source.fileName ? `the file ${recipe.source.fileName}` : 'a file' }}
+        </p>
         <p v-else-if="recipe.source" class="mt-1 text-ink-muted" data-recipe-source>
           Imported from
           <a :href="recipe.source.url" target="_blank" rel="noopener noreferrer" class="underline"
@@ -55,7 +58,7 @@ const panels = [
           :recipe-id="recipe.id"
           :title="recipe.title"
           :edits="recipe.edits"
-          :kept="recipe.imported ? (recipe.imported.pasted ? 'text' : 'page') : undefined"
+          :kept="recipe.imported ? (recipe.imported.file ? 'file' : recipe.imported.pasted ? 'text' : 'page') : undefined"
           :offline="offline"
         />
       </div>

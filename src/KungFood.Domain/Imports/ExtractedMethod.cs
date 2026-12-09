@@ -11,4 +11,7 @@ public enum ExtractedMethod
 
     /// <summary>The recipe was pasted as text and read from its headings.</summary>
     PastedText,
+
+    /// <summary>The recipe was in an uploaded PDF or Word file, whose text was read from its headings.</summary>
+    DocumentText,
 }

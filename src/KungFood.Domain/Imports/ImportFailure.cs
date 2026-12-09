@@ -26,4 +26,16 @@ public enum ImportFailure
 
     /// <summary>The page was fetched but its structured data holds no recipe the reader can use.</summary>
     NothingReadable,
+
+    /// <summary>The uploaded PDF has no text layer: it is a scan or a photo.</summary>
+    NoTextLayer,
+
+    /// <summary>The uploaded file is damaged or is not the kind of file it says.</summary>
+    Unreadable,
+
+    /// <summary>The uploaded file needs a password to open.</summary>
+    PasswordProtected,
+
+    /// <summary>The uploaded file has more pages or more text than can be imported.</summary>
+    TooLong,
 }

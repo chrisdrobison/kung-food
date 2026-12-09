@@ -84,7 +84,7 @@ public static class GapFilling
         if (
             parts.Any
             && missing is { Title: true, Ingredients: true, Steps: true }
-            && filled.Method != ExtractedMethod.PastedText
+            && filled.Method is not (ExtractedMethod.PastedText or ExtractedMethod.DocumentText)
         )
             filled = filled with { Method = ExtractedMethod.PageText };
 

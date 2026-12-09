@@ -28,7 +28,9 @@ const moves = useEditorMoves()
 const { ingredients } = moves
 
 // The flag stays until the reviewer has named a food for the line.
-const originalLabel = computed(() => (props.line.imported?.pasted ? 'As pasted' : 'As written on the page'))
+const originalLabel = computed(() =>
+  props.line.imported?.file ? 'From the file' : props.line.imported?.pasted ? 'As pasted' : 'As written on the page',
+)
 const doubtful = computed(() => props.line.imported?.doubtful === true)
 const stillUnsure = computed(() => props.line.imported?.unsure === true && props.line.chips.food.trim() === '')
 

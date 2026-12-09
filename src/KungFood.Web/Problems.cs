@@ -107,6 +107,18 @@ internal static class Problems
         StatusCodes.Status400BadRequest
     );
 
+    internal static readonly Problem ImportFileInvalid = new(
+        "urn:kungfood:problem:import-file-invalid",
+        "That is not a file that can be imported",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem ImportFileTooLarge = new(
+        "urn:kungfood:problem:import-file-too-large",
+        "That file is too large to import",
+        StatusCodes.Status413PayloadTooLarge
+    );
+
     internal static readonly Problem NoSuchImport = new(
         "urn:kungfood:problem:no-such-import",
         "No such import",

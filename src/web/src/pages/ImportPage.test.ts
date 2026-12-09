@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import { File as NodeFile } from 'node:buffer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImportDetail, ImportDraftDetail, ImportDraftLineDetail, NewRecipe } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
@@ -151,6 +152,174 @@ describe('starting an import', () => {
 
     expect(text(app)).toContain('Importing needs a connection')
     expect(app.where().fullPath).toBe('/recipes/import')
+  })
+})
+
+describe('starting an import of a file', () => {
+  const pdf = (name = 'stew.pdf', size = 1000) => {
+    const made = new NodeFile(['%PDF'], name, { type: 'application/pdf' }) as unknown as File
+    Object.defineProperty(made, 'size', { value: size })
+    return made
+  }
+  const choose = (app: App, chosen: File) => {
+    const input = app.input('Recipe file')
+    Object.defineProperty(input, 'files', { value: [chosen], configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  const queued = () => Response.json(detail({ state: 'Queued', kind: 'File', url: null, fileName: 'stew.pdf', draft: null, snapshot: null }), { status: 202 })
+  const files = `${imports}/files`
+
+  it('offers File beside the other two choices and preselects it with ?source=file', async () => {
+    const app = await open('/recipes/import?source=file')
+
+    const labels = [...app.root.querySelectorAll('[role="radio"]')].map((r) => r.closest('label')?.textContent?.trim())
+    expect(labels).toEqual(['Web address', 'Pasted text', 'File'])
+    expect(app.input('Recipe file').getAttribute('accept')).toBe('.pdf,.docx')
+    expect(app.button('Import file')).toBeTruthy()
+    expect(app.button('Import recipe')).toBeUndefined()
+  })
+
+  it('switches to the file field when File is chosen', async () => {
+    const app = await open('/recipes/import')
+
+    ;[...app.root.querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.closest('label')?.textContent?.trim() === 'File')!.click()
+    await later(app)
+
+    expect(app.input('Recipe file').type).toBe('file')
+    expect(app.button('Import file')).toBeTruthy()
+  })
+
+  it('posts the file as multipart and goes to the import by its id', async () => {
+    const app = await open('/recipes/import?source=file', {
+      [`POST ${files}`]: queued,
+      [`GET ${imports}/${importId}`]: () => Response.json(detail({ state: 'Queued', kind: 'File', url: null, draft: null, snapshot: null })),
+    })
+
+    choose(app, pdf())
+    app.button('Import file').click()
+    await later(app)
+
+    const request = posted(app, files)[0]!
+    expect(request.headers.get('content-type')).toContain('multipart/form-data')
+    expect(await request.text()).toContain('name="file"')
+    await vi.waitFor(() => expect(app.where().fullPath).toBe(`/recipes/import/${importId}`))
+  })
+
+  it.each([
+    ['no file', undefined, 'Choose a PDF or a Word .docx file.'],
+    ['a file of another type', pdf('stew.doc'), 'Choose a PDF or a Word .docx file. Save an old .doc file as .docx or PDF first.'],
+    ['an empty file', pdf('stew.pdf', 0), 'This file is empty. Choose a different one.'],
+    ['a file over 10 MB', pdf('stew.pdf', 10 * 1024 * 1024 + 1), 'This file is larger than 10 MB. Choose a smaller one.'],
+  ])('refuses %s on the field, moves focus there and sends nothing', async (_name, chosen, message) => {
+    const app = await open('/recipes/import?source=file')
+
+    if (chosen) choose(app, chosen)
+    app.button('Import file').click()
+    await later(app)
+
+    expect(text(app)).toContain(message)
+    expect(app.input('Recipe file').getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(app.input('Recipe file'))
+    expect(app.requests.some((r) => r.method === 'POST')).toBe(false)
+  })
+
+  it('shows what the server says about a file it refuses on the field', async () => {
+    const app = await open('/recipes/import?source=file', {
+      [`POST ${files}`]: () => refusal(413, 'import-file-too-large', 'The file is larger than 10 MB.'),
+    })
+
+    choose(app, pdf())
+    app.button('Import file').click()
+    await later(app)
+
+    expect(text(app)).toContain('The file is larger than 10 MB.')
+    expect(document.activeElement).toBe(app.input('Recipe file'))
+  })
+
+  it('says importing needs a connection when the server cannot be reached', async () => {
+    const app = await open('/recipes/import?source=file')
+
+    choose(app, pdf())
+    app.button('Import file').click()
+    await later(app)
+
+    expect(text(app)).toContain('Importing needs a connection. Try again when you are back online.')
+    expect(app.where().fullPath).toBe('/recipes/import?source=file')
+  })
+})
+
+describe('an import of a file', () => {
+  const fileImport = (over: Partial<ImportDetail> = {}) =>
+    detail({ kind: 'File', url: null, fileName: 'stew.pdf', snapshot: null, text: 'Stew\n\nIngredients\n1 cup flour', ...over })
+  const view = (over: Partial<ImportDetail> = {}) =>
+    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(fileImport(over)) })
+
+  it.each([
+    ['Queued', 'Reading the text from the file.'],
+    ['Fetched', "Reading the recipe from the file's text."],
+  ] as const)('says in words that it is %s', async (state, words) => {
+    const app = await view({ state, draft: null })
+
+    expect(app.root.querySelector('[data-progress]')!.textContent).toContain(words)
+    expect(text(app)).toContain('stew.pdf')
+  })
+
+  it('shows the file name and its text beside the draft, and labels the lines "From the file"', async () => {
+    const app = await view({ draft: draft({ method: 'DocumentText', sourceUrl: null }) })
+
+    const panel = app.root.querySelector('[data-source-panel]')!
+    expect(panel.querySelector('h2')!.textContent).toBe("The file's text")
+    expect(panel.querySelector('[data-source-file]')!.textContent).toBe('stew.pdf')
+    expect(panel.querySelector('[data-source-method]')!.textContent).toBe('Read from the headings in the text taken from the file.')
+    const region = panel.querySelector('[data-pasted-text]')!
+    expect(region.getAttribute('aria-label')).toBe('The text taken from the file')
+    expect(region.getAttribute('tabindex')).toBe('0')
+    expect(region.textContent).toContain('1 cup flour')
+    expect(panel.textContent).toContain('No steps were found in the text.')
+    expect(text(app)).toContain('From the file')
+    expect(app.root.querySelector('[role="status"]')!.textContent).toContain("beside the file's text")
+  })
+
+  it('shows the file name as text, never as markup', async () => {
+    const app = await view({ fileName: '<img src=x>.pdf', draft: draft({ method: 'DocumentText', sourceUrl: null }) })
+
+    expect(app.root.querySelector('[data-source-file]')!.textContent).toBe('<img src=x>.pdf')
+    expect(app.root.querySelector('[data-source-panel] img')).toBeNull()
+  })
+
+  it('tells the member in the unsplit notice to use the text taken from the file', async () => {
+    const app = await view({ draft: draft({ method: 'DocumentText', sourceUrl: null, unsplit: true }) })
+
+    expect(app.root.querySelector('[data-unsplit-notice]')!.textContent).toContain('using the text taken from the file shown with the editor')
+  })
+
+  it('shows why it failed and offers Choose another file in place of Try again', async () => {
+    const app = await view({
+      state: 'Failed',
+      draft: null,
+      failure: { code: 'NoTextLayer', message: 'This PDF has no text that can be selected. It may be a scan.' },
+    })
+
+    expect(text(app)).toContain('This PDF has no text that can be selected.')
+    expect(text(app)).toContain('stew.pdf')
+    const link = [...app.root.querySelectorAll('a')].find((a) => a.textContent?.includes('Choose another file'))!
+    expect(link.getAttribute('href')).toBe('/recipes/import?source=file')
+    expect(app.button('Try again')).toBeUndefined()
+    expect(app.button('Import another address')).toBeUndefined()
+  })
+
+  it('says which file a saved import came from', async () => {
+    const app = await view({ state: 'Saved', draft: null, recipeId: 'saved-recipe' })
+
+    expect(text(app)).toContain('From the file stew.pdf.')
+  })
+
+  it('offers Choose the file again when its recipe was deleted', async () => {
+    const app = await view({ state: 'RecipeDeleted', draft: null, recipeDeletedAt: '2026-12-08T11:00:00Z' })
+
+    const link = [...app.root.querySelectorAll('a')].find((a) => a.textContent?.includes('Choose the file again'))!
+    expect(link.getAttribute('href')).toBe('/recipes/import?source=file')
+    expect(app.button('Import again')).toBeUndefined()
   })
 })
 

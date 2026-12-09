@@ -1287,6 +1287,96 @@
         }
       }
     },
+    "/api/households/{householdId}/imports/files": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Starts an import of an uploaded PDF or Word file. Its text is read in the background.",
+        "description": "Send one \u0060multipart/form-data\u0060 part named \u0060file\u0060: a PDF with a text layer or a Word \u0060.docx\u0060 file, up to 10 MB. The kind is judged from the file\u0027s bytes, never from its name or declared type. The answer is the queued import; read it from the \u0060Location\u0060 address until its state is no longer queued or fetched.",
+        "operationId": "StartFileImport",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The file to import.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The import, queued. The text has not been read yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The file is missing, empty, not a PDF or a \u0060.docx\u0060 file, or an old \u0060.doc\u0060 file. Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is larger than 10 MB.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/imports/{importId}": {
       "get": {
         "tags": [
@@ -2305,6 +2395,10 @@
         },
         "description": "A household the signed-in account belongs to."
       },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
       "ImportDetail": {
         "required": [
           "id",
@@ -2402,7 +2496,7 @@
             "format": "date-time"
           },
           "kind": {
-            "description": "Whether the import is of a web address or of pasted text.",
+            "description": "Whether the import is of a web address, of pasted text or of an uploaded file.",
             "$ref": "#/components/schemas/ImportSourceKind"
           },
           "text": {
@@ -2410,10 +2504,17 @@
               "null",
               "string"
             ],
-            "description": "The pasted text, as kept. Present only for a pasted-text import whose state is drafted, for the review screen."
+            "description": "The pasted text, or the text taken out of the uploaded file. Present only for a pasted-text or file import whose state is drafted, for the review screen."
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The uploaded file\u0027s name as kept: no folders, at most 200 characters. Null unless the import is of a file."
           }
         },
-        "description": "An import of a web page or of pasted text into a household."
+        "description": "An import of a web page, of pasted text or of an uploaded file into a household."
       },
       "ImportDraftAiPartsDetail": {
         "required": [
@@ -2700,7 +2801,8 @@
           "JsonLd",
           "Microdata",
           "PageText",
-          "PastedText"
+          "PastedText",
+          "DocumentText"
         ],
         "type": "string",
         "description": "Which structured data of the page a draft was read from."
@@ -2769,7 +2871,11 @@
           "TimedOut",
           "Unreachable",
           "BadStatus",
-          "NothingReadable"
+          "NothingReadable",
+          "NoTextLayer",
+          "Unreadable",
+          "PasswordProtected",
+          "TooLong"
         ],
         "type": "string",
         "description": "Why a page was not fetched or read. Clients branch on this, never on the message."
@@ -2837,7 +2943,8 @@
       "ImportSourceKind": {
         "enum": [
           "Url",
-          "Text"
+          "Text",
+          "File"
         ],
         "type": "string",
         "description": "Where an import\u0027s recipe comes from.",
@@ -3631,10 +3738,10 @@
               "null",
               "string"
             ],
-            "description": "The address that answered when the page was fetched, after redirects. Null for pasted text."
+            "description": "The address that answered when the page was fetched, after redirects. Null for pasted text and files."
           },
           "method": {
-            "description": "Which structured data of the page the recipe was read from, or pasted text.",
+            "description": "Which structured data of the page the recipe was read from, or pasted text or an uploaded file.",
             "$ref": "#/components/schemas/ImportDraftMethod"
           },
           "importId": {
@@ -3664,8 +3771,15 @@
             "description": "The model, or the models separated by commas, whose answers filled parts of the draft the member confirmed. Null when no model was used."
           },
           "kind": {
-            "description": "Whether the recipe came from a web address or from pasted text.",
+            "description": "Whether the recipe came from a web address, from pasted text or from an uploaded file.",
             "$ref": "#/components/schemas/ImportSourceKind"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The uploaded file\u0027s name. Null unless the recipe came from a file."
           }
         },
         "description": "Where a recipe saved from an import came from and how it was read. Set when the recipe is saved; later edits never change it."

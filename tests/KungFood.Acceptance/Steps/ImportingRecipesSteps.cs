@@ -36,6 +36,25 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     [When("I paste a recipe with no headings")]
     public Task WhenIPasteNoHeadings() => screens.Import.ImportTextAsync(NoHeadings);
 
+    [When("I choose to import a recipe from a file")]
+    public async Task WhenIChooseToImportAFile()
+    {
+        await screens.Import.StartAsync();
+        await screens.Import.ChooseFileAsync();
+    }
+
+    [When("I upload a PDF of a lentil stew recipe named {string}")]
+    public Task WhenIUploadAPdf(string name) =>
+        screens.Import.ImportFileAsync(name, RecipeFile.LentilStewPdf());
+
+    [Then("the text from the file is beside the draft")]
+    public Task ThenTheFileTextIsBeside() =>
+        screens.Import.ShouldShowTheFileTextAsync("Smoky Lentil Stew");
+
+    [Then("I see the recipe {string} imported from the file {string}")]
+    public Task ThenISeeTheRecipeFromTheFile(string title, string name) =>
+        screens.Import.ShouldShowRecipeFromFileAsync(title, name);
+
     [Then("the pasted text is beside the draft")]
     public Task ThenThePastedTextIsBeside() =>
         screens.Import.ShouldShowThePastedTextAsync("Smoky Lentil Stew");

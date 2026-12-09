@@ -5,8 +5,8 @@ export interface DeleteTarget {
   recipeId: string
   /** The saves after the first. */
   edits: number
-  /** What the recipe's import kept, when it came from one: a page or the pasted text. */
-  kept?: 'page' | 'text'
+  /** What the recipe's import kept, when it came from one: a page, the pasted text or a file's text. */
+  kept?: 'page' | 'text' | 'file'
 }
 
 interface Deps {
@@ -24,6 +24,7 @@ export function useDeleteRecipe(target: DeleteTarget, { remove = deleteRecipeOf,
 
   const lost = computed(() => {
     if (target.kept === 'page') return 'the recipe, its history and the saved copy of the page'
+    if (target.kept === 'file') return 'the recipe, its history and the text taken from the file'
     if (target.kept === 'text') return 'the recipe, its history and the pasted text'
     return 'the recipe and its history'
   })

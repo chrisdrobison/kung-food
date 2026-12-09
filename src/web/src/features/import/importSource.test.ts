@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const startFileImport = vi.fn()
+
+vi.mock('@/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api')>()), startFileImport }))
+vi.mock('@/features/household/useHouseholdStore', () => ({ useHouseholdStore: () => ({ resolve: async () => 'household-1' }) }))
+
+const { fileMaxBytes, fileRefusal, startFileImportOf } = await import('./importSource')
+
+const file = (name: string, size: number) => {
+  const made = new File(['x'], name)
+  Object.defineProperty(made, 'size', { value: size })
+  return made
+}
+
+describe('which files can be imported', () => {
+  it('allows a PDF or a Word .docx file, whatever the case of its extension', () => {
+    expect(fileRefusal(file('stew.pdf', 10))).toBeUndefined()
+    expect(fileRefusal(file('Stew.DOCX', 10))).toBeUndefined()
+  })
+
+  it('asks for a file when there is none', () => {
+    expect(fileRefusal(null)).toBe('Choose a PDF or a Word .docx file.')
+  })
+
+  it.each(['stew.doc', 'stew.txt', 'stew', 'stew.pdf.exe', 'pdf'])('refuses %s as the wrong type', (name) => {
+    expect(fileRefusal(file(name, 10))).toBe('Choose a PDF or a Word .docx file. Save an old .doc file as .docx or PDF first.')
+  })
+
+  it('refuses an empty file', () => {
+    expect(fileRefusal(file('stew.pdf', 0))).toBe('This file is empty. Choose a different one.')
+  })
+
+  it('allows exactly 10 MB and refuses one byte more', () => {
+    expect(fileMaxBytes).toBe(10 * 1024 * 1024)
+    expect(fileRefusal(file('stew.pdf', fileMaxBytes))).toBeUndefined()
+    expect(fileRefusal(file('stew.pdf', fileMaxBytes + 1))).toBe('This file is larger than 10 MB. Choose a smaller one.')
+  })
+})
+
+describe('starting an import of a file', () => {
+  beforeEach(() => {
+    startFileImport.mockReset()
+  })
+
+  it('sends the file to the household and answers with the queued import', async () => {
+    const queued = { id: 'import-1', state: 'Queued' }
+    startFileImport.mockResolvedValue({ data: queued })
+    const chosen = file('stew.pdf', 10)
+
+    expect(await startFileImportOf(chosen)).toBe(queued)
+    expect(startFileImport).toHaveBeenCalledWith({ path: { householdId: 'household-1' }, body: { file: chosen } })
+  })
+
+  it('lets a refusal reach the caller', async () => {
+    startFileImport.mockRejectedValue(new Error('refused'))
+
+    await expect(startFileImportOf(file('stew.pdf', 10))).rejects.toThrow('refused')
+  })
+})

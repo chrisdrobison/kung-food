@@ -11,6 +11,7 @@ Test behaviour, not code ([hard rule 2](../CLAUDE.md#hard-rules)). The tiers, fa
 | Models | [`KungFood.Models.Tests`](KungFood.Models.Tests/README.md) | no | The model gateway and the provider libraries against a stand-in chat client and a local chat-completions server (`KungFood.StandIns`): typed and non-conforming answers, unavailable, usage and price, the two answers an import asks for, no model call |
 | Page fetcher | [`KungFood.PageFetcher.Tests`](KungFood.PageFetcher.Tests/README.md) | no | The page fetcher's guards: address classification, redirects, size, time, content type and robots.txt, against a local server |
 | Recipe pages | [`KungFood.RecipePages.Tests`](KungFood.RecipePages.Tests/README.md) | no | The recipe page reader on saved pages: JSON-LD in its awkward shapes, microdata, pages with no recipe, hostile text |
+| Documents | [`KungFood.Documents.Tests`](KungFood.Documents.Tests/README.md) | no | The PDF and Word text reader on files the tests build: lines in order, tables, no text layer, damaged, password, page, text and zip-bomb limits |
 | Web host | [`KungFood.Web.Tests`](KungFood.Web.Tests/README.md) | no | The API host in process: routes, protection, OpenAPI |
 | Integration | [`KungFood.Integration.Tests`](KungFood.Integration.Tests/README.md) | yes | Adapters and flows against the AppHost's real Postgres and blob store |
 | Acceptance | [`KungFood.Acceptance`](KungFood.Acceptance/README.md) | yes, and Chromium | A person's journey in a real browser against the whole system the AppHost starts |

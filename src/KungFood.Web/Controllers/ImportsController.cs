@@ -3,13 +3,14 @@ using KungFood.Application.Imports;
 using KungFood.Contracts;
 using KungFood.Domain.Imports;
 using KungFood.Web.Auth;
+using KungFood.Web.Imports;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
 
 namespace KungFood.Web.Controllers;
 
-/// <summary>A household's imports of web pages and pasted text.</summary>
+/// <summary>A household's imports of web pages, pasted text and uploaded files.</summary>
 [ApiController]
 [Route("/api/households/{householdId:guid}/imports")]
 [Authorize(Policy = HouseholdMemberPolicy.Name)]
@@ -49,6 +50,52 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
             : Refused(started);
     }
 
+    /// <summary>Starts an import of an uploaded PDF or Word file. Its text is read in the background.</summary>
+    /// <remarks>
+    /// Send one `multipart/form-data` part named `file`: a PDF with a text layer or a Word `.docx` file, up to 10 MB. The kind is judged from the file's bytes, never from its name or declared type. The answer is the queued import; read it from the `Location` address until its state is no longer queued or fetched.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="file">The file to import.</param>
+    /// <response code="202">The import, queued. The text has not been read yet.</response>
+    /// <response code="400">The file is missing, empty, not a PDF or a `.docx` file, or an old `.doc` file. Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    /// <response code="413">The file is larger than 10 MB.</response>
+    [HttpPost("files", Name = "StartFileImport")]
+    [Consumes("multipart/form-data")]
+    [ImportFileSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = ImportFileSizeLimitAttribute.BodyLimit)]
+    [ProducesResponseType<ImportDetail>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status413PayloadTooLarge,
+        Problems.ContentType
+    )]
+    public async Task<ActionResult<ImportDetail>> StartFile(
+        Guid householdId,
+        IFormFile? file,
+        CancellationToken cancellationToken
+    )
+    {
+        var started = await bus.InvokeAsync<Result<Import>>(
+            new StartFileImport(
+                HttpContext.Caller(),
+                file?.FileName,
+                await ReadAsync(file, cancellationToken)
+            ),
+            cancellationToken
+        );
+        return started.IsSuccess
+            ? AcceptedAtRoute(
+                "GetImport",
+                new { householdId, importId = started.Value.Id },
+                started.Value.ToDetail()
+            )
+            : Refused(started);
+    }
+
     /// <summary>Reads an import: its state, why it failed, the facts of the page that was kept, and the draft read from it.</summary>
     /// <remarks>The draft is present once the state is drafted, and for pasted text so is the text itself. The page's bytes and where they are kept are never part of the answer.</remarks>
     /// <param name="householdId">The household's id.</param>
@@ -73,6 +120,20 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
         return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
     }
 
+    private static async Task<byte[]> ReadAsync(
+        IFormFile? file,
+        CancellationToken cancellationToken
+    )
+    {
+        if (file is null || file.Length == 0)
+            return [];
+
+        await using var stream = file.OpenReadStream();
+        var content = new byte[file.Length];
+        await stream.ReadExactlyAsync(content, cancellationToken);
+        return content;
+    }
+
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
         {
@@ -93,6 +154,23 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
                 Problems.ImportSourceAmbiguous.Refusing(
                     "Give a web address or pasted text to import, not both."
                 )
+            ),
+            ImportFileInvalid invalid => StatusCode(
+                Problems.ImportFileInvalid.Status,
+                Problems.ImportFileInvalid.Refusing(
+                    invalid.Reason switch
+                    {
+                        ImportFileReason.Empty =>
+                            "The file is empty. Choose a PDF or a Word .docx file with a recipe in it.",
+                        ImportFileReason.LegacyWord =>
+                            "That is an old Word .doc file, or a Word file protected by a password. Remove the password, or open it in Word and save it as .docx or as a PDF, then choose that.",
+                        _ => "Choose a PDF or a Word .docx file.",
+                    }
+                )
+            ),
+            ImportFileTooLarge => StatusCode(
+                Problems.ImportFileTooLarge.Status,
+                Problems.ImportFileTooLarge.Refusing(ImportFileSizeLimitAttribute.TooLargeDetail)
             ),
             NoSuchImport => StatusCode(
                 Problems.NoSuchImport.Status,

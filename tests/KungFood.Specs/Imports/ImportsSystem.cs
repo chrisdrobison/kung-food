@@ -31,6 +31,10 @@ internal static class ImportsSystem
                 services.AddSingleton<IRecipePageReader>(sp =>
                     sp.GetRequiredService<FakeRecipePageReader>()
                 );
+                services.AddSingleton<FakeDocumentText>();
+                services.AddSingleton<IDocumentText>(sp =>
+                    sp.GetRequiredService<FakeDocumentText>()
+                );
                 services.AddSingleton<FakeReadableText>();
                 services.AddSingleton<IReadableText>(sp =>
                     sp.GetRequiredService<FakeReadableText>()
