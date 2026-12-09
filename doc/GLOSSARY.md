@@ -90,7 +90,9 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Term | Meaning |
 |---|---|
 | MCP server | The endpoint that lets a user's own Claude or ChatGPT drive the app through intent-level tools. |
-| Model gateway | The port (`IModelGateway`) for server-side AI jobs. A job names a capability, not a model. |
+| Budget cap | What one household may spend on model calls in a calendar month (UTC), in US dollars; default $1.00, set by the operator. At or over it a call is refused with a reason before anything is sent. Type: `ModelBudget`. |
+| Capability | A job asked of a model, such as extracting a recipe. A caller names a capability, never a model; a routing table in configuration maps it to a model and its price on the configured provider. Type: `ModelCapability`. |
+| Model gateway | The port (`IModelGateway`) for server-side AI jobs. A job names a capability, not a model; the answer is typed and checked against the schema of its type, or the model is unavailable. |
 | Proposal | An AI-produced change awaiting approval: import draft, pantry items, week plan, cookbook reorganisation, density estimate. Has a diff, accept, edit, reject, and undo after accept. AI output is saved only this way. |
 
 ## Architecture

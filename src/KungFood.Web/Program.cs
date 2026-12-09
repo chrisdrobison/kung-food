@@ -1,3 +1,7 @@
+using KungFood.DataSources.Models;
+using KungFood.DataSources.Models.Anthropic;
+using KungFood.DataSources.Models.Bedrock;
+using KungFood.DataSources.Models.OpenAI;
 using KungFood.DataSources.PageFetcher;
 using KungFood.DataSources.Postgres;
 using KungFood.DataSources.RecipePages;
@@ -14,6 +18,22 @@ builder.AddKungFoodPostgres();
 builder.AddKungFoodS3();
 builder.AddKungFoodPageFetcher();
 builder.AddKungFoodRecipePages();
+builder.AddKungFoodModels();
+switch (ModelsOptions.From(builder.Configuration).Provider)
+{
+    case ModelProvider.Bedrock:
+        builder.AddKungFoodBedrockModels();
+        break;
+    case ModelProvider.Anthropic:
+        builder.AddKungFoodAnthropicModels();
+        break;
+    case ModelProvider.OpenAI:
+        builder.AddKungFoodOpenAIModels();
+        break;
+    case ModelProvider.OpenAICompatible:
+        builder.AddKungFoodOpenAICompatibleModels();
+        break;
+}
 builder.AddKungFoodInteractors(options => options.UseKungFoodPostgres(builder.Configuration));
 builder.AddApi();
 builder.AddAuth();

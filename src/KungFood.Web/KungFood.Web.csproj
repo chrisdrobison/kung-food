@@ -15,6 +15,10 @@
   <ItemGroup>
     <ProjectReference Include="../KungFood.Application/KungFood.Application.csproj" />
     <ProjectReference Include="../KungFood.Interactors/KungFood.Interactors.csproj" />
+    <ProjectReference Include="../DataSources/KungFood.DataSources.Models/KungFood.DataSources.Models.csproj" />
+    <ProjectReference Include="../DataSources/KungFood.DataSources.Models.Anthropic/KungFood.DataSources.Models.Anthropic.csproj" />
+    <ProjectReference Include="../DataSources/KungFood.DataSources.Models.Bedrock/KungFood.DataSources.Models.Bedrock.csproj" />
+    <ProjectReference Include="../DataSources/KungFood.DataSources.Models.OpenAI/KungFood.DataSources.Models.OpenAI.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.PageFetcher/KungFood.DataSources.PageFetcher.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.Postgres/KungFood.DataSources.Postgres.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.RecipePages/KungFood.DataSources.RecipePages.csproj" />

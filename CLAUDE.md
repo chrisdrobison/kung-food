@@ -51,6 +51,7 @@ dotnet test --project tests/KungFood.Specs              # use cases, in-memory f
 dotnet test --project tests/KungFood.Imaging.Tests      # image processor on real photos, no Docker
 dotnet test --project tests/KungFood.PageFetcher.Tests  # page fetcher guards against a local server, no Docker
 dotnet test --project tests/KungFood.RecipePages.Tests  # recipe page reader on saved pages, no Docker
+dotnet test --project tests/KungFood.Models.Tests       # model gateway and providers against stand-ins, no Docker, no model call
 dotnet test --project tests/KungFood.Web.Tests          # API host in process
 dotnet test --project tests/KungFood.Integration.Tests  # real Postgres and blob store, Docker
 tests/KungFood.Acceptance/install-browser.sh            # once: Chromium for the acceptance tier

@@ -14,7 +14,7 @@ Status: draft for review, 2026-12-06. Versions are from [research/04-tech-stack.
 | Mediator and background jobs | Wolverine (MIT): in-process command and query bus, plus durable Postgres inbox and outbox for jobs | martinothamar/Mediator + a jobs table with `FOR UPDATE SKIP LOCKED` | One tool for dispatch, reliable background work, retries and scheduling. See [ADR 0001](../decisions/0001-wolverine-for-messaging.md). |
 | Blob storage | `IBlobStore` in `Repositories` with an S3-compatible data source (`KungFood.DataSources.S3`, floci emulator in dev) | Azure Blob adapter | Portable. MinIO was the first choice, but its community images are no longer published. See [ADR 0008](../decisions/0008-s3-emulator-and-blob-keys.md). |
 | Images | Meziantou.Framework.Imaging (MIT, fully managed) behind an `IImageProcessor` port | NetVips | No native dependencies, decodes iPhone HEIC, encodes AVIF and WebP, targets .NET 11. Very new, so it sits behind a port. See [ADR 0002](../decisions/0002-managed-image-processing.md). |
-| AI | `Microsoft.Extensions.AI` (`IChatClient`), official `Anthropic` SDK as default provider | OpenAI SDK | One abstraction, provider swap per household. |
+| AI | `Microsoft.Extensions.AI` (`IChatClient`) behind `IModelGateway`; Bedrock (`AWS.Bedrock.MEAI`), the official `Anthropic` SDK and the `OpenAI` SDK (also OpenRouter and Ollama) as providers, chosen by configuration | A single vendor SDK | One abstraction, provider swap by configuration. See [ADR 0023](../decisions/0023-model-gateway.md). |
 | MCP | `ModelContextProtocol.AspNetCore` 2.x, stateless streamable HTTP | n/a | Official SDK. It is a resource server only. |
 | Auth | ASP.NET Core Identity (passkeys, Google sign-in) + embedded OpenIddict as the OAuth 2.1 authorization server for MCP clients | Keycloak | Keeps one deployable. |
 | Local orchestration | Aspire AppHost | n/a | Ground rule. One command starts everything the app needs. |
@@ -99,7 +99,8 @@ src/
   DataSources/
     KungFood.DataSources.Postgres/   EF Core context, migrations, repositories, Wolverine's Postgres message store
     KungFood.DataSources.S3/         The blob store adapter over any S3-compatible service
-    KungFood.DataSources.<Type>/     Later: model providers, page fetchers, Drive, CalDAV, one library each
+    KungFood.DataSources.Models*/    The model gateway and one library per model SDK family (Bedrock, Anthropic, OpenAI)
+    KungFood.DataSources.<Type>/     Later: Drive, CalDAV, one library each
   KungFood.Migrator/          Console app that applies pending EF Core migrations, creates Wolverine's tables, gives the application role its login and grants, and exits
   KungFood.Contracts/         Request and response DTOs; source of the OpenAPI document
   KungFood.Web/               Host and composition root: HTTP API, MCP endpoint, OAuth server, public share pages

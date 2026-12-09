@@ -296,6 +296,46 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Invitations");
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Models.ModelCall", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CalledBy")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Capability")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<decimal>("CostUsd")
+                    .HasColumnType("numeric");
+
+                b.Property<long>("InputTokens")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Model")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<long>("OutputTokens")
+                    .HasColumnType("bigint");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "At");
+
+                b.ToTable("ModelCalls");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.IngredientGroup", b =>
             {
                 b.Property<Guid>("HouseholdId")
@@ -578,6 +618,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Invitations.Invitation", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Models.ModelCall", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
                     .WithMany()

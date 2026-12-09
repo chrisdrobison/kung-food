@@ -129,7 +129,6 @@ flowchart TD
 - Meziantou.Framework.Imaging passed the Phase 0 check on 2026-12-07: HEIC decode, orientation, AVIF and WebP encode and limits, on photos that are not real iPhone captures ([ADR 0002](../decisions/0002-managed-image-processing.md)). Still open: re-check with a real iPhone photo, and which blurhash package fits. NetVips is the fallback.
 - Google Docs markdown export (added 2024) and the 10 MB export limit are unverified.
 - How strict is Google's consent-screen verification for `drive.file` with a self-hosted or small app?
-- Which LLM provider and model for extraction and vision, whose key pays, and whether household members bring their own.
 - The owner must decide how Playwright is run (separate container) and whether any bot-block workaround is ever acceptable. The current answer is no.
 - Takedown contact and process wording, and whether household sharing ever becomes public.
 - Whether to add a Python recipe-scrapers sidecar for per-site fixes if the native extractor underperforms.
