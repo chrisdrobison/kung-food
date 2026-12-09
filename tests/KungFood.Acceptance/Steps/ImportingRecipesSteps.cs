@@ -117,4 +117,22 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
 
     [Then("the import says it was undone and offers to import again")]
     public Task ThenTheImportSaysUndone() => screens.Import.ShouldSayItWasUndoneAsync();
+
+    [When("I paste the address of the recipe page with a tracking parameter")]
+    public Task WhenIPasteTheAddressWithTracking() =>
+        screens.Import.ImportAsync(new Uri($"{site.Recipe.AbsoluteUri}?utm_source=newsletter"));
+
+    [Then("I am not told that I already have the recipe")]
+    public Task ThenIAmNotToldIHaveIt() => screens.Import.ShouldNotWarnOfADuplicateAsync();
+
+    [Then("I am told that I already have this recipe from the same page")]
+    public Task ThenIAmToldIHaveIt() => screens.Import.ShouldWarnOfADuplicateAsync();
+
+    [When("I open the existing recipe {string} from the notice")]
+    public Task WhenIOpenTheExisting(string title) =>
+        screens.Import.OpenTheExistingRecipeAsync(title);
+
+    [Then("the list has {int} recipe(s) titled {string}")]
+    public Task ThenTheListHas(int count, string title) =>
+        screens.Recipes.ShouldListAsync(count, title);
 }

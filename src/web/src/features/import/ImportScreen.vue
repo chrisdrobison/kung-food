@@ -7,6 +7,8 @@ import { draftFromImport } from '@/features/recipe/editor/draftFromImport'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import DuplicateNotice from './DuplicateNotice.vue'
+import { duplicateNoticeOf } from './duplicateNotice'
 import { startImportOf } from './importSource'
 import ImportSourcePanel from './ImportSourcePanel.vue'
 import { hostOf, linkable } from './sourceFacts'
@@ -38,7 +40,7 @@ const announcement = computed(() => {
     case 'failed':
       return 'The import did not work.'
     case 'drafted':
-      return pasted.value ? 'The recipe was read. Review it beside the text and save it.' : 'The recipe was read. Review it beside the page and save it.'
+      return `The recipe was read. ${duplicates.value ? `${duplicates.value.title}. ` : ''}Review it beside the ${pasted.value ? 'text' : 'page'} and save it.`
     case 'saved':
       return 'A recipe was already saved from this import.'
     case 'undone':
@@ -53,6 +55,8 @@ const announcement = computed(() => {
       return ''
   }
 })
+
+const duplicates = computed(() => duplicateNoticeOf(detail.value?.duplicates))
 
 const imported = computed(() =>
   detail.value?.draft
@@ -93,7 +97,8 @@ async function tryAgain() {
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
 
     <RecipeEditor v-if="phase === 'drafted' && imported" :imported="imported" heading="Review the imported recipe">
-      <template #notice>
+      <template v-if="duplicates || detail!.draft!.unsplit" #notice>
+        <DuplicateNotice v-if="duplicates" :notice="duplicates" />
         <AppAlert v-if="detail!.draft!.unsplit" tone="caution" title="This text could not be split" data-unsplit-notice>
           No Ingredients or Method heading was found, so all of the text is in the first step, as one block. Cut it into
           ingredients and steps by hand, using the pasted text shown with the editor.

@@ -89,3 +89,38 @@ Feature: Importing recipes
     And I paste a recipe with no headings
     Then I am told the text could not be split and the pasted text is shown beside the editor
     And the title is "Quick Flatbread"
+
+  Scenario: A member importing a page already in the library is told and can open the existing recipe
+    Given "Casey Cook" has created an account and is signed in
+    And a recipe site publishes the page "lentil-stew"
+    When I choose to import a recipe from a web address
+    And I paste the address of the recipe page
+    Then a draft appears titled "Smoky Lentil & Tomato Stew" with 8 ingredients and 4 steps
+    And I am not told that I already have the recipe
+    When I save the recipe
+    Then I see the recipe "Smoky Lentil & Tomato Stew" imported from the recipe site
+    When I open my recipes
+    And I choose to import a recipe from a web address
+    And I paste the address of the recipe page with a tracking parameter
+    Then a draft appears titled "Smoky Lentil & Tomato Stew" with 8 ingredients and 4 steps
+    And I am told that I already have this recipe from the same page
+    When I open the existing recipe "Smoky Lentil & Tomato Stew" from the notice
+    Then I see the recipe "Smoky Lentil & Tomato Stew" imported from the recipe site
+    When I open my recipes
+    Then the list has 1 recipe titled "Smoky Lentil & Tomato Stew"
+
+  Scenario: A member saves a duplicate anyway and has two recipes
+    Given "Casey Cook" has created an account and is signed in
+    And a recipe site publishes the page "lentil-stew"
+    When I choose to import a recipe from a web address
+    And I paste the address of the recipe page
+    And I save the recipe
+    Then I see the recipe "Smoky Lentil & Tomato Stew" imported from the recipe site
+    When I open my recipes
+    And I choose to import a recipe from a web address
+    And I paste the address of the recipe page
+    Then I am told that I already have this recipe from the same page
+    When I save the recipe
+    Then I see the recipe "Smoky Lentil & Tomato Stew" imported from the recipe site
+    When I open my recipes
+    Then the list has 2 recipes titled "Smoky Lentil & Tomato Stew"

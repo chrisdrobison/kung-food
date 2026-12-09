@@ -9,6 +9,7 @@ namespace KungFood.Contracts;
 /// <param name="Failure">Why the page was not fetched or read. Present only when the state is failed.</param>
 /// <param name="Snapshot">The page that was kept. Present once the page is fetched, also when it then failed to give a draft.</param>
 /// <param name="Draft">What was read from the page. Present only when the state is drafted.</param>
+/// <param name="Duplicates">Recipes the household already had that the draft looks like, strongest first, at most five. Empty when there are none or the state is not drafted.</param>
 /// <param name="RecipeId">The recipe saved from the draft. Present only when the state is saved.</param>
 /// <param name="UndoneAt">When the import was undone. Present only when the state is undone.</param>
 /// <param name="Kind">Whether the import is of a web address or of pasted text.</param>
@@ -22,6 +23,7 @@ public sealed record ImportDetail(
     ImportFailureDetail? Failure,
     ImportSnapshotDetail? Snapshot,
     ImportDraftDetail? Draft,
+    IReadOnlyList<ImportDuplicateDetail> Duplicates,
     Guid? RecipeId = null,
     DateTimeOffset? UndoneAt = null,
     ImportSourceKind Kind = ImportSourceKind.Url,

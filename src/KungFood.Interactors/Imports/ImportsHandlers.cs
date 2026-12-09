@@ -146,6 +146,7 @@ public static class ImportsHandlers
     public static async Task Handle(
         DraftImport command,
         IImportRepository imports,
+        IRecipeRepository recipes,
         IBlobStore blobs,
         IRecipePageReader reader,
         IReadableText readable,
@@ -182,18 +183,31 @@ public static class ImportsHandlers
             readableText = () => readable.Of(html);
         }
 
-        if (
-            await ImportModelFallback.DraftAsync(
-                command.Caller,
-                recipe,
-                readableText,
-                snapshot.FinalUrl,
-                models,
+        var draft = await ImportModelFallback.DraftAsync(
+            command.Caller,
+            recipe,
+            readableText,
+            snapshot.FinalUrl,
+            models,
+            cancellationToken
+        );
+        if (draft is not null)
+        {
+            var known = await recipes.ListFingerprintsAsync(
+                householdId,
+                DuplicateCheck.RecipesCompared,
                 cancellationToken
-            ) is
-            { } draft
-        )
+            );
+            draft = draft with
+            {
+                Duplicates = DuplicateCheck.Find(
+                    draft,
+                    new[] { import.SourceUrl, snapshot.FinalUrl }.OfType<Uri>(),
+                    known
+                ),
+            };
             await imports.MarkDraftedAsync(householdId, command.ImportId, draft, cancellationToken);
+        }
         else
             await imports.MarkFailedAsync(
                 householdId,
