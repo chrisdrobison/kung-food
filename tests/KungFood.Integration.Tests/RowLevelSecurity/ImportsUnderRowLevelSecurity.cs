@@ -147,6 +147,42 @@ public class ImportsUnderRowLevelSecurity
     }
 
     [Test]
+    public async Task A_draft_kept_with_its_photo_wanted_is_already_fetching_and_a_later_draft_leaves_that_state()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
+        var import = Queued(seeded.AccountA);
+        await imports.AddAsync(seeded.HouseholdA, import);
+        await imports.MarkFetchedAsync(seeded.HouseholdA, import.Id, Snapshot("utf-8"));
+
+        await imports.MarkDraftedAsync(
+            seeded.HouseholdA,
+            import.Id,
+            Draft("Apple Pie", "Bake."),
+            true
+        );
+        var read = await imports.FindAsync(seeded.HouseholdA, import.Id);
+        await imports.MarkImageFailedAsync(
+            seeded.HouseholdA,
+            import.Id,
+            ImportImageFailure.BlockedAddress
+        );
+        await imports.MarkDraftedAsync(
+            seeded.HouseholdA,
+            import.Id,
+            Draft("Apple Tart", "Chill."),
+            true
+        );
+        var readAgain = await imports.FindAsync(seeded.HouseholdA, import.Id);
+
+        await Assert.That(read!.Status).IsEqualTo(ImportStatus.Drafted);
+        await Assert.That(read.Image!.State).IsEqualTo(ImportImageState.Fetching);
+        await Assert.That(readAgain!.Image!.State).IsEqualTo(ImportImageState.Failed);
+    }
+
+    [Test]
     public async Task A_draft_reads_back_exactly_and_a_later_draft_replaces_it()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);

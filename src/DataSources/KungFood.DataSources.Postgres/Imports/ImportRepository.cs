@@ -97,6 +97,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         Guid householdId,
         Guid importId,
         ImportDraft draft,
+        bool fetchImage = false,
         CancellationToken cancellationToken = default
     )
     {
@@ -116,7 +117,14 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                             set =>
                                 set.SetProperty(i => i.Status, ImportStatus.Drafted)
                                     .SetProperty(i => i.Failure, (ImportFailure?)null)
-                                    .SetProperty(i => i.Draft, json),
+                                    .SetProperty(i => i.Draft, json)
+                                    .SetProperty(
+                                        i => i.ImageState,
+                                        i =>
+                                            fetchImage && i.ImageState == null
+                                                ? ImportImageState.Fetching
+                                                : i.ImageState
+                                    ),
                             cancellationToken
                         ),
                 cancellationToken
@@ -320,28 +328,6 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                                 .SetProperty(i => i.SnapshotContentType, (string?)null)
                                 .SetProperty(i => i.SnapshotSize, (long?)null)
                                 .SetProperty(i => i.SnapshotCharset, (string?)null),
-                        cancellationToken
-                    ),
-            cancellationToken
-        ) > 0;
-
-    public async Task<bool> MarkImageFetchingAsync(
-        Guid householdId,
-        Guid importId,
-        CancellationToken cancellationToken = default
-    ) =>
-        await db.InHouseholdAsync(
-            householdId,
-            () =>
-                db
-                    .Imports.Where(i =>
-                        i.HouseholdId == householdId
-                        && i.Id == importId
-                        && i.Status == ImportStatus.Drafted
-                        && i.ImageState == null
-                    )
-                    .ExecuteUpdateAsync(
-                        set => set.SetProperty(i => i.ImageState, ImportImageState.Fetching),
                         cancellationToken
                     ),
             cancellationToken

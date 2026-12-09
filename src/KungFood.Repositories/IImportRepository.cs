@@ -23,11 +23,12 @@ public interface IImportRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Keeps the draft of a fetched or drafted import, replacing any earlier one. False, with nothing changed, when the household has no such import or it is queued or failed.</summary>
+    /// <summary>Keeps the draft of a fetched or drafted import, replacing any earlier one, and with <paramref name="fetchImage"/> marks an import that has no image state as fetching its photo in the same change, so a reader never sees the draft without it. False, with nothing changed, when the household has no such import or it is queued or failed.</summary>
     Task<bool> MarkDraftedAsync(
         Guid householdId,
         Guid importId,
         ImportDraft draft,
+        bool fetchImage = false,
         CancellationToken cancellationToken = default
     );
 
@@ -87,13 +88,6 @@ public interface IImportRepository
 
     /// <summary>Marks an import that is waiting for a choice, drafted or failed as discarded, dropping its snapshot and draft. False, with nothing changed, when the household has no such import or it is in another state.</summary>
     Task<bool> MarkDiscardedAsync(
-        Guid householdId,
-        Guid importId,
-        CancellationToken cancellationToken = default
-    );
-
-    /// <summary>Starts the copy of the page's photo: marks a drafted import with no image state as fetching. False, with nothing changed, when the household has no such import, it is not drafted or it already has an image state, so the fetch is started once.</summary>
-    Task<bool> MarkImageFetchingAsync(
         Guid householdId,
         Guid importId,
         CancellationToken cancellationToken = default

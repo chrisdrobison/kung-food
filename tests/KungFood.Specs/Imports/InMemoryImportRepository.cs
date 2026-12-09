@@ -79,12 +79,21 @@ public sealed class InMemoryImportRepository : IImportRepository
         Guid householdId,
         Guid importId,
         ImportDraft draft,
+        bool fetchImage = false,
         CancellationToken cancellationToken = default
     ) =>
         Close(
             householdId,
             importId,
-            import => import with { Status = ImportStatus.Drafted, Failure = null, Draft = draft },
+            import =>
+                import with
+                {
+                    Status = ImportStatus.Drafted,
+                    Failure = null,
+                    Draft = draft,
+                    Image =
+                        fetchImage && import.Image is null ? ImportImage.Fetching : import.Image,
+                },
             ImportStatus.Fetched,
             ImportStatus.Drafted
         );
@@ -212,19 +221,6 @@ public sealed class InMemoryImportRepository : IImportRepository
             ImportStatus.NeedsChoice,
             ImportStatus.Drafted,
             ImportStatus.Failed
-        );
-
-    public Task<bool> MarkImageFetchingAsync(
-        Guid householdId,
-        Guid importId,
-        CancellationToken cancellationToken = default
-    ) =>
-        Close(
-            householdId,
-            importId,
-            import => import with { Image = ImportImage.Fetching },
-            import => import.Image is null,
-            ImportStatus.Drafted
         );
 
     public Task<bool> MarkImageKeptAsync(

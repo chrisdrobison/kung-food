@@ -438,15 +438,16 @@ public static class ImportsHandlers
                     known
                 ),
             };
-            await imports.MarkDraftedAsync(householdId, command.ImportId, draft, cancellationToken);
-            return
-                import is { Kind: ImportSourceKind.Url, Image: null }
-                && draft.ImageUrl is not null
-                && await imports.MarkImageFetchingAsync(
-                    householdId,
-                    command.ImportId,
-                    cancellationToken
-                )
+            var wantsImage =
+                import is { Kind: ImportSourceKind.Url, Image: null } && draft.ImageUrl is not null;
+            var drafted = await imports.MarkDraftedAsync(
+                householdId,
+                command.ImportId,
+                draft,
+                wantsImage,
+                cancellationToken
+            );
+            return wantsImage && drafted
                 ? [new FetchImportImage(command.Caller, command.ImportId)]
                 : [];
         }
