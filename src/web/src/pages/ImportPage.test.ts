@@ -28,6 +28,7 @@ const pageLine = (over: Partial<ImportDraftLineDetail> = {}): ImportDraftLineDet
   note: 'sifted',
   unsure: false,
   suggestedByAi: false,
+  doubtful: false,
   ...over,
 })
 const unsureLine = pageLine({ text: 'a squeeze of ??? to finish', quantity: null, unit: null, food: null, note: null, unsure: true })
@@ -211,6 +212,27 @@ describe('a draft', () => {
     app.type(foods[1]!, 'lemon juice')
     await app.settle()
     expect(app.root.querySelector('[data-unsure]')).toBeNull()
+  })
+
+  it('flags a doubtful line with words and an icon, shows its original text, and clears the flag when the quantity, unit or food is edited but not the note', async () => {
+    const doubtful = pageLine({ text: 'juice of ½ lemon', quantity: null, unit: null, food: 'juice of ½ lemon', note: null, doubtful: true })
+    const app = await open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () => Response.json(detail({ draft: draft({ ingredientGroups: [{ name: null, lines: [pageLine(), doubtful] }] }) })),
+    })
+
+    const flagged = app.root.querySelector('[data-doubtful]')!
+    expect(flagged.textContent).toContain('Check this line: the app may have read it wrongly.')
+    expect(flagged.querySelector('svg, [class*="i-lucide"], span.iconify')).not.toBeNull()
+    expect(app.root.querySelector('[data-doubtful] + [data-original]')!.textContent).toContain('juice of ½ lemon')
+    expect(app.root.querySelector('[data-unsure]')).toBeNull()
+
+    app.type([...app.root.querySelectorAll<HTMLInputElement>('input[name$=".note"]')][1]!, 'fresh')
+    await app.settle()
+    expect(app.root.querySelector('[data-doubtful]')).not.toBeNull()
+
+    app.type([...app.root.querySelectorAll<HTMLInputElement>('input[name$=".food"]')][1]!, 'lemon')
+    await app.settle()
+    expect(app.root.querySelector('[data-doubtful]')).toBeNull()
   })
 
   it('keeps the original text of a line the parser read, on demand', async () => {

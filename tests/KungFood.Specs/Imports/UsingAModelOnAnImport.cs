@@ -304,6 +304,72 @@ public class UsingAModelOnAnImport
         await Assert.That(system.Fake<InMemoryModelUsageRepository>().Count).IsEqualTo(1);
     }
 
+    private static readonly ExtractedRecipe Doubtful = new()
+    {
+        Title = "Stew",
+        Ingredients = ["2 eggs", "juice of ½ lemon", "a good handful of parsley"],
+        StepSections = [new(null, ["Cook."])],
+        Method = ExtractedMethod.JsonLd,
+    };
+
+    [Test]
+    public async Task A_doubtful_line_is_asked_about_and_replaced_when_the_answer_passes()
+    {
+        var (system, sam) = await StartAsync();
+        await using var _ = system;
+        Gateway(system)
+            .Answers(
+                new IngredientLinesAnswer([new(1, "½", null, null, "lemon", "juice of")]),
+                Used()
+            );
+
+        var import = await ImportedAsync(system, sam, "<html/>", Doubtful);
+
+        var asked = Gateway(system).Asked.Single();
+        await Assert.That(asked.Input).Contains("juice of ½ lemon");
+        await Assert.That(asked.Input).DoesNotContain("parsley").And.DoesNotContain("2 eggs");
+        var lines = import.Draft!.IngredientGroups.Single().Lines;
+        await Assert.That(lines[1].SuggestedByAi).IsTrue();
+        await Assert.That(lines[1].Doubtful).IsFalse();
+        await Assert.That(lines[1].Quantity).IsEqualTo(Quantity.Exact(new Rational(1, 2)));
+        await Assert.That(import.Draft.HasAiMarks).IsTrue();
+    }
+
+    [Test]
+    public async Task A_doubtful_line_keeps_the_parsers_reading_and_stays_doubtful_when_the_answer_fails_or_there_is_no_model()
+    {
+        var (failing, sam) = await StartAsync();
+        await using var _ = failing;
+        Gateway(failing)
+            .Answers(new IngredientLinesAnswer([new(1, "3", null, null, "lemon", null)]), Used());
+        var (absent, samToo) = await StartAsync();
+        await using var __ = absent;
+
+        var wrong = await ImportedAsync(failing, sam, "<html/>", Doubtful);
+        var none = await ImportedAsync(absent, samToo, "<html/>", Doubtful);
+
+        foreach (var import in new[] { wrong, none })
+        {
+            var line = import.Draft!.IngredientGroups.Single().Lines[1];
+            await Assert.That(line.Doubtful).IsTrue();
+            await Assert.That(line.SuggestedByAi).IsFalse();
+            await Assert.That(line.Food).IsEqualTo("juice of ½ lemon");
+            await Assert.That(import.Draft.HasAiMarks).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task A_draft_with_doubtful_lines_and_no_model_marks_saves_without_a_confirmation()
+    {
+        var (system, sam) = await StartAsync();
+        await using var _ = system;
+        var import = await ImportedAsync(system, sam, "<html/>", Doubtful);
+
+        var saved = await system.Send<Result<Recipe>>(Reviewed(sam, import.Id, false));
+
+        await Assert.That(saved.IsSuccess).IsTrue();
+    }
+
     [Test]
     public async Task A_refused_line_call_leaves_every_line_as_the_parser_left_it()
     {

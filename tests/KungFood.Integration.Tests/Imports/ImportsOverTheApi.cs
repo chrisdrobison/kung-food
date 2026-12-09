@@ -7,6 +7,7 @@ using KungFood.Integration.Tests.Blobs;
 using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.Passkeys;
 using KungFood.Integration.Tests.RowLevelSecurity;
+using KungFood.Kitchen;
 using KungFood.Repositories;
 using KungFood.StandIns;
 using Microsoft.Extensions.DependencyInjection;
@@ -167,7 +168,9 @@ public class ImportsOverTheApi
             .IsEqualTo(settled.GetProperty("snapshot").GetProperty("finalUrl").GetString());
         await Assert.That(provenance.GetProperty("method").GetString()).IsEqualTo("JsonLd");
         await Assert.That(provenance.GetProperty("importId").GetGuid()).IsEqualTo(importId);
-        await Assert.That(provenance.GetProperty("parserVersion").GetInt32()).IsEqualTo(1);
+        await Assert
+            .That(provenance.GetProperty("parserVersion").GetInt32())
+            .IsEqualTo(IngredientLineParser.Version);
         await Assert.That(import.GetProperty("state").GetString()).IsEqualTo("Saved");
         await Assert
             .That(import.GetProperty("recipeId").GetGuid())

@@ -94,7 +94,8 @@ internal static class ImportMapping
             line.Note,
             line.Quantity is { Kind: QuantityKind.Range, Hi: { } hi } ? ToFraction(hi) : null,
             line.Unsure,
-            line.SuggestedByAi
+            line.SuggestedByAi,
+            line.Doubtful
         );
 
     private static Fraction ToFraction(Rational amount) =>

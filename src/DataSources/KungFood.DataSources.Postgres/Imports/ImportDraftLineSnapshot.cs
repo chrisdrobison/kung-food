@@ -11,5 +11,6 @@ internal sealed record ImportDraftLineSnapshot(
     string? Food,
     string? Note,
     bool Unsure,
-    bool? SuggestedByAi = null
+    bool? SuggestedByAi = null,
+    bool? Doubtful = null
 );

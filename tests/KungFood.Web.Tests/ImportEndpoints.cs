@@ -130,6 +130,27 @@ public class ImportEndpoints
     }
 
     [Test]
+    public async Task A_line_that_was_read_but_looks_wrong_is_returned_as_doubtful_and_not_as_unsure()
+    {
+        var import = new Import(
+            Guid.NewGuid(),
+            new Uri("https://recipes.example/pie"),
+            ImportStatus.Drafted,
+            Guid.NewGuid(),
+            DateTimeOffset.UnixEpoch,
+            null,
+            null,
+            ImportDraft.From(Pie with { Ingredients = ["2 cups flour", "juice of ½ lemon", "???"] })
+        );
+
+        var lines = import.ToDetail().Draft!.IngredientGroups.Single().Lines;
+
+        await Assert.That(lines.Select(line => line.Doubtful)).IsEquivalentTo([false, true, false]);
+        await Assert.That(lines[1].Unsure).IsFalse();
+        await Assert.That(lines[1].Food).IsEqualTo("juice of ½ lemon");
+    }
+
+    [Test]
     public async Task The_duplicates_of_a_drafted_import_are_listed_by_recipe_title_and_reason_and_are_empty_in_every_other_state()
     {
         var existing = Guid.NewGuid();

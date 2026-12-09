@@ -3,6 +3,7 @@ using KungFood.Contracts;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
+using KungFood.Kitchen;
 using KungFood.Repositories;
 using KungFood.Web.Auth;
 using Microsoft.AspNetCore.Http;
@@ -41,7 +42,7 @@ public class SavingAnImportOverTheRecipeApi
         await Assert.That(detail.Provenance!.SourceUrl).IsEqualTo(Final.AbsoluteUri);
         await Assert.That(detail.Provenance.Method).IsEqualTo(ImportDraftMethod.Microdata);
         await Assert.That(detail.Provenance.ImportId).IsEqualTo(importId);
-        await Assert.That(detail.Provenance.ParserVersion).IsEqualTo(1);
+        await Assert.That(detail.Provenance.ParserVersion).IsEqualTo(IngredientLineParser.Version);
         var read = await Imports(site).Get(Household, importId, CancellationToken.None);
         await Assert.That(ValueOf<ImportDetail>(read).State).IsEqualTo(ImportState.Saved);
         await Assert.That(ValueOf<ImportDetail>(read).RecipeId).IsEqualTo(detail.Id);

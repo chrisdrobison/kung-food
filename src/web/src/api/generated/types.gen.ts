@@ -346,6 +346,10 @@ export type ImportDraftLineDetail = {
      * True when the parser could not read the line and a model did, and its answer passed the checks (every number and the food are in the text). The member must confirm it.
      */
     suggestedByAi: boolean;
+    /**
+     * True when the parser read the line but it still looks read wrongly: a number in the food, a leading x or ×, or a number in the line and no quantity. The line is saved as it stands; the member is asked to check it.
+     */
+    doubtful: boolean;
 };
 
 /**
