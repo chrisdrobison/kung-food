@@ -31,6 +31,36 @@ public sealed class ImportScreen(Device device)
         Main.GetByRole(AriaRole.Radio, new() { Name = "Pasted text" })
             .CheckAsync(new() { Force = true });
 
+    public Task ChooseFileAsync() =>
+        Main.GetByRole(AriaRole.Radio, new() { Name = "File" }).CheckAsync(new() { Force = true });
+
+    public async Task ImportFileAsync(string name, byte[] content)
+    {
+        await Main.GetByLabel("Recipe file")
+            .SetInputFilesAsync(
+                new FilePayload
+                {
+                    Name = name,
+                    MimeType = "application/pdf",
+                    Buffer = content,
+                }
+            );
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Import file" }).ClickAsync();
+    }
+
+    public async Task ShouldShowTheFileTextAsync(string fragment) =>
+        await Expect(
+                Main.GetByRole(AriaRole.Region, new() { Name = "The text taken from the file" })
+            )
+            .ToContainTextAsync(fragment);
+
+    public async Task ShouldShowRecipeFromFileAsync(string title, string name)
+    {
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = title, Level = 1 }))
+            .ToBeVisibleAsync();
+        await Expect(Main).ToContainTextAsync($"Imported from the file {name}");
+    }
+
     public async Task ImportTextAsync(string text)
     {
         await Main.GetByRole(AriaRole.Textbox, new() { Name = "Recipe text" }).FillAsync(text);

@@ -35,7 +35,8 @@ internal static class RecipeMapping
                     provenance.ImportedAt,
                     provenance.ParserVersion,
                     provenance.AiModel,
-                    Enum.Parse<ImportSourceKind>(provenance.Kind.ToString())
+                    Enum.Parse<ImportSourceKind>(provenance.Kind.ToString()),
+                    provenance.FileName
                 )
                 : null
         );

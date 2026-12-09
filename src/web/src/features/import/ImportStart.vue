@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiProblem } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
@@ -7,27 +7,39 @@ import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
+import AppFileInput from '@/ui/AppFileInput.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
-import { startImportOf, startTextImportOf, textMaxLength } from './importSource'
+import { fileRefusal, startFileImportOf, startImportOf, startTextImportOf, textMaxLength } from './importSource'
 
 const router = useRouter()
 const route = useRoute()
 const form = ref<HTMLElement | null>(null)
-const source = ref(route.query.source === 'text' ? 'text' : 'url')
+const source = ref(route.query.source === 'text' ? 'text' : route.query.source === 'file' ? 'file' : 'url')
 const url = ref('')
 const text = ref('')
+const file = ref<File | null>(null)
 const error = ref<string>()
 const alert = ref<string>()
 const working = ref(false)
 
+watch(
+  [file, source],
+  () => {
+    error.value = undefined
+  },
+  { flush: 'sync' },
+)
+
 const sources = [
   { label: 'Web address', value: 'url' },
   { label: 'Pasted text', value: 'text' },
+  { label: 'File', value: 'file' },
 ]
 
 function refusal() {
   if (source.value === 'url') return url.value.trim() === '' ? 'Paste the address of a recipe page.' : undefined
+  if (source.value === 'file') return fileRefusal(file.value)
   if (text.value.trim() === '') return 'Paste the text of a recipe.'
   return text.value.length > textMaxLength ? 'This text is longer than 100,000 characters. Paste a shorter one.' : undefined
 }
@@ -40,13 +52,23 @@ async function submit() {
 
   working.value = true
   try {
-    const started = source.value === 'url' ? await startImportOf(url.value.trim()) : await startTextImportOf(text.value)
+    const started =
+      source.value === 'url'
+        ? await startImportOf(url.value.trim())
+        : source.value === 'file'
+          ? await startFileImportOf(file.value!)
+          : await startTextImportOf(text.value)
     await router.push({ name: 'import', params: { importId: started.id } })
   } catch (failure) {
     if (failure instanceof ApiProblem && failure.type === 'urn:kungfood:problem:import-url-invalid') {
       error.value = failure.detail ?? 'This is not an address that can be imported.'
     } else if (failure instanceof ApiProblem && failure.type === 'urn:kungfood:problem:import-text-invalid') {
       error.value = failure.detail ?? 'This is not text that can be imported.'
+    } else if (
+      failure instanceof ApiProblem &&
+      (failure.type === 'urn:kungfood:problem:import-file-invalid' || failure.type === 'urn:kungfood:problem:import-file-too-large')
+    ) {
+      error.value = failure.detail ?? 'This is not a file that can be imported.'
     } else {
       const reason = failureOf(failure)
       alert.value =
@@ -77,6 +99,15 @@ async function submit() {
         required
         :error="error"
       />
+      <AppFileInput
+        v-else-if="source === 'file'"
+        v-model="file"
+        label="Recipe file"
+        name="file"
+        accept=".pdf,.docx"
+        hint="Choose a PDF with selectable text, or a Word .docx file, up to 10 MB. Nothing is saved until you have reviewed it. Scans and photos cannot be read yet."
+        :error="error"
+      />
       <AppTextarea
         v-else
         v-model="text"
@@ -87,7 +118,7 @@ async function submit() {
         :error="error"
       />
       <div class="flex flex-wrap gap-3">
-        <AppButton type="submit" label="Import recipe" :loading="working" />
+        <AppButton type="submit" :label="source === 'file' ? 'Import file' : 'Import recipe'" :loading="working" />
         <AppButton variant="quiet" label="Cancel" to="/recipes" />
       </div>
     </form>

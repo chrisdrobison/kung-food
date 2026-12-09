@@ -28,6 +28,8 @@ public sealed class Recipe
 
     public string? ProvenanceAiModel { get; set; }
 
+    public string? ProvenanceFileName { get; set; }
+
     public List<IngredientGroup> IngredientGroups { get; set; } = [];
 
     public List<StepGroup> StepGroups { get; set; } = [];

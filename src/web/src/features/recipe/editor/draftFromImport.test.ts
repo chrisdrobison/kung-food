@@ -169,4 +169,11 @@ describe('what a model filled in', () => {
     expect(lines.every((line) => line.imported?.pasted === true)).toBe(true)
     expect(page.every((line) => line.imported?.pasted === undefined)).toBe(true)
   })
+
+  it('marks the lines of a file as from the file so the editor says "From the file"', () => {
+    const lines = draftFromImport(imported({ method: 'DocumentText' }), true, true).ingredientGroups[0]!.lines
+
+    expect(lines.every((line) => line.imported?.file === true && line.imported?.pasted === true)).toBe(true)
+    expect(draftFromImport(imported(), true).ingredientGroups[0]!.lines.every((line) => line.imported?.file === undefined)).toBe(true)
+  })
 })

@@ -1,6 +1,6 @@
 namespace KungFood.Contracts;
 
-/// <summary>An import of a web page or of pasted text into a household.</summary>
+/// <summary>An import of a web page, of pasted text or of an uploaded file into a household.</summary>
 /// <param name="Id">The import's id.</param>
 /// <param name="Url">The address the member gave. Null for pasted text.</param>
 /// <param name="State">Where the import stands.</param>
@@ -12,8 +12,9 @@ namespace KungFood.Contracts;
 /// <param name="Duplicates">Recipes the household already had that the draft looks like, strongest first, at most five. Empty when there are none or the state is not drafted.</param>
 /// <param name="RecipeId">The recipe saved from the draft. Present only when the state is saved.</param>
 /// <param name="RecipeDeletedAt">When the recipe saved from the import was deleted. Present only when the state is recipe deleted.</param>
-/// <param name="Kind">Whether the import is of a web address or of pasted text.</param>
-/// <param name="Text">The pasted text, as kept. Present only for a pasted-text import whose state is drafted, for the review screen.</param>
+/// <param name="Kind">Whether the import is of a web address, of pasted text or of an uploaded file.</param>
+/// <param name="Text">The pasted text, or the text taken out of the uploaded file. Present only for a pasted-text or file import whose state is drafted, for the review screen.</param>
+/// <param name="FileName">The uploaded file's name as kept: no folders, at most 200 characters. Null unless the import is of a file.</param>
 public sealed record ImportDetail(
     Guid Id,
     string? Url,
@@ -27,5 +28,6 @@ public sealed record ImportDetail(
     Guid? RecipeId = null,
     DateTimeOffset? RecipeDeletedAt = null,
     ImportSourceKind Kind = ImportSourceKind.Url,
-    string? Text = null
+    string? Text = null,
+    string? FileName = null
 );

@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import { computed, ref, useId, watch } from 'vue'
+
+const model = defineModel<File | null>({ default: null })
+
+defineProps<{
+  label: string
+  accept?: string
+  hint?: string
+  error?: string
+  name?: string
+  disabled?: boolean
+}>()
+
+const id = useId()
+const input = ref<HTMLInputElement | null>(null)
+
+function sizeOf(bytes: number) {
+  if (bytes < 1024) return `${bytes} bytes`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+const chosen = computed(() => (model.value ? `${model.value.name}, ${sizeOf(model.value.size)}` : ''))
+
+function changed(event: Event) {
+  model.value = (event.target as HTMLInputElement).files?.[0] ?? null
+}
+
+watch(model, (file) => {
+  if (!file && input.value) input.value.value = ''
+})
+</script>
+
+<template>
+  <div class="flex flex-col gap-1.5">
+    <label :for="id" class="block text-base font-medium text-ink">{{ label }}</label>
+    <p v-if="hint" :id="`${id}-hint`" class="text-sm text-ink-muted">
+      {{ hint }}
+    </p>
+    <input
+      :id="id"
+      ref="input"
+      type="file"
+      :name="name"
+      :accept="accept"
+      :disabled="disabled"
+      :aria-invalid="error ? 'true' : undefined"
+      :aria-describedby="[hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined"
+      class="min-h-11 w-full min-w-0 rounded-md border border-line-strong bg-surface p-1.5 text-base text-ink file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border-0 file:bg-sunken file:px-3 file:text-base file:font-medium file:text-ink"
+      @change="changed"
+    />
+    <p v-if="chosen" class="break-all text-sm text-ink-muted" data-file-chosen>
+      {{ chosen }}
+    </p>
+    <p v-if="error" :id="`${id}-error`" class="text-error">{{ error }}</p>
+  </div>
+</template>

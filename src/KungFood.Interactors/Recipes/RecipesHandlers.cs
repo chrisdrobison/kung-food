@@ -80,7 +80,8 @@ public static class RecipesHandlers
                     IngredientLineParser.Version,
                     import.Draft.AiModels.Count > 0
                         ? string.Join(", ", import.Draft.AiModels)
-                        : null
+                        : null,
+                    import.FileName
                 ),
             };
             if (!await imports.MarkSavedAsync(householdId, import.Id, recipe.Id, cancellationToken))

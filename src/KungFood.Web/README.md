@@ -4,7 +4,7 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 
 ## References
 
-`Application`, `Interactors`, `Contracts`, `ServiceDefaults` and the data sources it wires in: Postgres, S3, PageFetcher and the model libraries (`DependencyRules`; `Program.cs` wires the one provider library `Models:Provider` names). Not `Repositories` (`The_web_project_has_no_project_reference_to_Repositories`).
+`Application`, `Interactors`, `Contracts`, `ServiceDefaults` and the data sources it wires in: Postgres, S3, PageFetcher, Documents and the model libraries (`DependencyRules`; `Program.cs` wires the one provider library `Models:Provider` names). Not `Repositories` (`The_web_project_has_no_project_reference_to_Repositories`).
 
 ## Rules
 
@@ -22,6 +22,8 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 `Controllers/` for endpoints (`EatersController.cs`, `RecipesController.cs`, `ImportsController.cs`, `GoogleController.cs`, `InvitationsController.cs`), `Auth/` for sign-in and policies (`GoogleHosting.cs` configures the Google handler), `Mapping/` for Domain to Contracts mapping (`EaterMapping.cs`, `RecipeMapping.cs`, `RecipeHistoryMapping.cs` and `ImportMapping.cs`, which also writes the sentence for each import failure), `Problems/` for the problem types and the refusals that become them, and `Hosting/` for the API and web app wiring that `Program.cs` calls. `RecipesController` also serves a recipe's history: its versions, the changes between two of them and a restore. `Program.cs` wires everything.
 
 A folder's namespace follows its name (`KungFood.Web.Auth`, `.Controllers`, `.Mapping`, `.Hosting`); `Problems/` stays in `KungFood.Web`, because a namespace `KungFood.Web.Problems` would hide the static class `Problems`.
+
+`Imports/ImportFileSizeLimitAttribute.cs` is the size limit on an uploaded import file.
 
 A refusal on the Google routes is a problem to a script and a redirect to `/sign-in?problem=<slug>` (`/account?problem=<slug>` when linking) to a browser navigation, which sends `Accept: text/html` ([ADR 0015](../../doc/decisions/0015-google-sign-in.md), decision 13).
 

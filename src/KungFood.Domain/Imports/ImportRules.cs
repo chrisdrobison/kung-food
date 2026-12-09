@@ -6,6 +6,10 @@ public static class ImportRules
 
     public const int TextMaxLength = 100_000;
 
+    public const int FileMaxBytes = 10 * 1024 * 1024;
+
+    public const int FileNameMaxLength = 200;
+
     /// <summary>The pasted text with line endings made <c>\n</c> and otherwise as pasted, or null when it is blank or longer than <see cref="TextMaxLength"/> characters.</summary>
     public static string? ParseText(string? text)
     {

@@ -146,8 +146,10 @@ export type HouseholdSummary = {
     members: Array<HouseholdMember>;
 };
 
+export type IFormFile = Blob | File;
+
 /**
- * An import of a web page or of pasted text into a household.
+ * An import of a web page, of pasted text or of an uploaded file into a household.
  */
 export type ImportDetail = {
     /**
@@ -186,13 +188,17 @@ export type ImportDetail = {
      */
     recipeDeletedAt?: null | string;
     /**
-     * Whether the import is of a web address or of pasted text.
+     * Whether the import is of a web address, of pasted text or of an uploaded file.
      */
     kind?: ImportSourceKind;
     /**
-     * The pasted text, as kept. Present only for a pasted-text import whose state is drafted, for the review screen.
+     * The pasted text, or the text taken out of the uploaded file. Present only for a pasted-text or file import whose state is drafted, for the review screen.
      */
     text?: null | string;
+    /**
+     * The uploaded file's name as kept: no folders, at most 200 characters. Null unless the import is of a file.
+     */
+    fileName?: null | string;
 };
 
 /**
@@ -355,7 +361,7 @@ export type ImportDraftLineDetail = {
 /**
  * Which structured data of the page a draft was read from.
  */
-export type ImportDraftMethod = 'JsonLd' | 'Microdata' | 'PageText' | 'PastedText';
+export type ImportDraftMethod = 'JsonLd' | 'Microdata' | 'PageText' | 'PastedText' | 'DocumentText';
 
 export type ImportDraftStepGroupDetail = {
     /**
@@ -394,7 +400,7 @@ export type ImportDuplicateReason = 'SameSource' | 'SimilarContent';
 /**
  * Why a page was not fetched or read. Clients branch on this, never on the message.
  */
-export type ImportFailureCode = 'BlockedAddress' | 'NotAllowedByRobots' | 'TooLarge' | 'NotAWebPage' | 'TimedOut' | 'Unreachable' | 'BadStatus' | 'NothingReadable';
+export type ImportFailureCode = 'BlockedAddress' | 'NotAllowedByRobots' | 'TooLarge' | 'NotAWebPage' | 'TimedOut' | 'Unreachable' | 'BadStatus' | 'NothingReadable' | 'NoTextLayer' | 'Unreadable' | 'PasswordProtected' | 'TooLong';
 
 /**
  * Why an import failed.
@@ -439,7 +445,7 @@ export type ImportSnapshotDetail = {
 /**
  * Where an import's recipe comes from.
  */
-export type ImportSourceKind = 'Url' | 'Text';
+export type ImportSourceKind = 'Url' | 'Text' | 'File';
 
 /**
  * Where an import stands.
@@ -796,11 +802,11 @@ export type RecipePartKind = 'IngredientGroups' | 'IngredientLines' | 'StepGroup
  */
 export type RecipeProvenanceDetail = {
     /**
-     * The address that answered when the page was fetched, after redirects. Null for pasted text.
+     * The address that answered when the page was fetched, after redirects. Null for pasted text and files.
      */
     sourceUrl: null | string;
     /**
-     * Which structured data of the page the recipe was read from, or pasted text.
+     * Which structured data of the page the recipe was read from, or pasted text or an uploaded file.
      */
     method: ImportDraftMethod;
     /**
@@ -820,9 +826,13 @@ export type RecipeProvenanceDetail = {
      */
     aiModel?: null | string;
     /**
-     * Whether the recipe came from a web address or from pasted text.
+     * Whether the recipe came from a web address, from pasted text or from an uploaded file.
      */
     kind?: ImportSourceKind;
+    /**
+     * The uploaded file's name. Null unless the recipe came from a file.
+     */
+    fileName?: null | string;
 };
 
 /**
@@ -1776,6 +1786,53 @@ export type StartImportResponses = {
 };
 
 export type StartImportResponse = StartImportResponses[keyof StartImportResponses];
+
+export type StartFileImportData = {
+    /**
+     * The file to import.
+     */
+    body: {
+        file?: IFormFile;
+    };
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/imports/files';
+};
+
+export type StartFileImportErrors = {
+    /**
+     * The file is missing, empty, not a PDF or a `.docx` file, or an old `.doc` file. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+    /**
+     * The file is larger than 10 MB.
+     */
+    413: ProblemDetails;
+};
+
+export type StartFileImportError = StartFileImportErrors[keyof StartFileImportErrors];
+
+export type StartFileImportResponses = {
+    /**
+     * The import, queued. The text has not been read yet.
+     */
+    202: ImportDetail;
+};
+
+export type StartFileImportResponse = StartFileImportResponses[keyof StartFileImportResponses];
 
 export type GetImportData = {
     body?: never;

@@ -12,6 +12,7 @@
     <Project Path="src/KungFood.Web/KungFood.Web.csproj" />
   </Folder>
   <Folder Name="/src/DataSources/">
+    <Project Path="src/DataSources/KungFood.DataSources.Documents/KungFood.DataSources.Documents.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.Imaging/KungFood.DataSources.Imaging.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.Models/KungFood.DataSources.Models.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.Models.Anthropic/KungFood.DataSources.Models.Anthropic.csproj" />
@@ -26,6 +27,7 @@
     <Project Path="tests/KungFood.Integration.Tests/KungFood.Integration.Tests.csproj" />
     <Project Path="tests/KungFood.Acceptance/KungFood.Acceptance.csproj" />
     <Project Path="tests/KungFood.Architecture.Tests/KungFood.Architecture.Tests.csproj" />
+    <Project Path="tests/KungFood.Documents.Tests/KungFood.Documents.Tests.csproj" />
     <Project Path="tests/KungFood.Imaging.Measurement/KungFood.Imaging.Measurement.csproj" />
     <Project Path="tests/KungFood.Imaging.Tests/KungFood.Imaging.Tests.csproj" />
     <Project Path="tests/KungFood.Kitchen.Tests/KungFood.Kitchen.Tests.csproj" />

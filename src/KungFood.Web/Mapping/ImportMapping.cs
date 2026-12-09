@@ -17,7 +17,7 @@ internal static class ImportMapping
             import.Failure is { } failure
                 ? new ImportFailureDetail(
                     Enum.Parse<ImportFailureCode>(failure.ToString()),
-                    failure.Sentence()
+                    failure.Sentence(import.Kind)
                 )
                 : null,
             import.Snapshot is { } snapshot
@@ -43,7 +43,8 @@ internal static class ImportMapping
             import.Status == ImportStatus.Saved ? import.RecipeId : null,
             import.Status == ImportStatus.RecipeDeleted ? import.RecipeDeletedAt : null,
             Enum.Parse<ImportSourceKind>(import.Kind.ToString()),
-            import.Status == ImportStatus.Drafted ? import.Text : null
+            import.Status == ImportStatus.Drafted ? import.Text : null,
+            import.FileName
         );
 
     internal static ImportDraftDetail ToDetail(this ImportDraft draft) =>
@@ -104,9 +105,22 @@ internal static class ImportMapping
     private static long? Seconds(TimeSpan? time) =>
         time is { } span ? (long)Math.Round(span.TotalSeconds) : null;
 
-    internal static string Sentence(this ImportFailure failure) =>
+    internal static string Sentence(
+        this ImportFailure failure,
+        Domain.Imports.ImportSourceKind kind = Domain.Imports.ImportSourceKind.Url
+    ) =>
         failure switch
         {
+            ImportFailure.NoTextLayer =>
+                "This PDF is a scan or a photo. The app cannot read those yet.",
+            ImportFailure.Unreadable =>
+                "The file could not be read. It may be damaged, or it may not be the kind of file its name says.",
+            ImportFailure.PasswordProtected =>
+                "The file is protected by a password, so it could not be read. Remove the password and try again.",
+            ImportFailure.TooLong =>
+                "The file has more pages or more text than can be imported. Choose a file with just the recipe in it.",
+            ImportFailure.NothingReadable when kind == Domain.Imports.ImportSourceKind.File =>
+                "The file was read, but no recipe could be found in its text.",
             ImportFailure.BlockedAddress =>
                 "That address is private, or leads somewhere private, so it was not fetched. Only public web pages on the standard ports can be imported.",
             ImportFailure.NotAllowedByRobots =>

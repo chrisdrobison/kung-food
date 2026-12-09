@@ -1,0 +1,187 @@
+using System.IO.Compression;
+using System.Text;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Fonts.Standard14Fonts;
+using UglyToad.PdfPig.Writer;
+
+namespace KungFood.Testing;
+
+/// <summary>Invented recipe files built at run time, so no real document is ever committed.</summary>
+public static class DocumentFixtures
+{
+    public static readonly string[] StewLines =
+    [
+        "Smoky Lentil Stew",
+        "Ingredients",
+        "1 1/2 cups brown lentils, rinsed",
+        "2 tbsp olive oil",
+        "Method",
+        "1. Heat the oil in a pot.",
+        "2. Add the lentils and simmer for 25 minutes.",
+    ];
+
+    /// <summary>A PDF whose pages each hold the given lines, one printed line to a line.</summary>
+    public static byte[] Pdf(params string[][] pages)
+    {
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        foreach (var lines in pages)
+        {
+            var page = builder.AddPage(595, 842);
+            for (var i = 0; i < lines.Length; i++)
+                page.AddText(lines[i], 12, new PdfPoint(50, 780 - (i * 20)), font);
+        }
+
+        return builder.Build();
+    }
+
+    public static byte[] StewPdf() => Pdf(StewLines);
+
+    /// <summary>A PDF with a page and nothing printed on it, as a scan with no text layer would be.</summary>
+    public static byte[] ScannedPdf()
+    {
+        var builder = new PdfDocumentBuilder();
+        builder.AddPage(595, 842);
+        return builder.Build();
+    }
+
+    public static byte[] CorruptPdf() => Encoding.ASCII.GetBytes("%PDF-1.7\n1 0 obj << /Broken\n");
+
+    /// <summary>A PDF whose security handler wants a password the empty one is not.</summary>
+    public static byte[] PasswordProtectedPdf()
+    {
+        var o = new string('A', 64);
+        var pdf = new StringBuilder();
+        pdf.Append("%PDF-1.4\n");
+        pdf.Append("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+        pdf.Append("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+        pdf.Append("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>\nendobj\n");
+        pdf.Append($"4 0 obj\n<< /Filter /Standard /V 1 /R 2 /P -4 /O <{o}> /U <{o}> >>\nendobj\n");
+        pdf.Append(
+            "trailer\n<< /Root 1 0 R /Size 5 /Encrypt 4 0 R /ID [<00112233445566778899AABBCCDDEEFF> <00112233445566778899AABBCCDDEEFF>] >>\n%%EOF\n"
+        );
+        return Encoding.ASCII.GetBytes(pdf.ToString());
+    }
+
+    public static byte[] StewDocx() =>
+        Docx(
+            Heading("Smoky Lentil Stew"),
+            Heading("Ingredients"),
+            ListItem("1 1/2 cups brown lentils, rinsed"),
+            ListItem("2 tbsp olive oil"),
+            Heading("Method"),
+            Paragraph("Heat the oil in a pot."),
+            Paragraph("Add the lentils and simmer for 25 minutes."),
+            Table(["Salt", "1 tsp"], ["Pepper", "1/2 tsp"])
+        );
+
+    public static byte[] Docx(params OpenXmlElement[] body) => Docx(true, body);
+
+    public static byte[] Docx(bool withHeader, params OpenXmlElement[] body)
+    {
+        using var stream = new MemoryStream();
+        using (
+            var document = WordprocessingDocument.Create(
+                stream,
+                WordprocessingDocumentType.Document
+            )
+        )
+        {
+            var main = document.AddMainDocumentPart();
+            var section = new SectionProperties();
+            if (withHeader)
+            {
+                var header = main.AddNewPart<HeaderPart>();
+                header.Header = new Header(Paragraph("HEADER TEXT THAT IS NOT THE RECIPE"));
+                section.Append(
+                    new HeaderReference
+                    {
+                        Type = HeaderFooterValues.Default,
+                        Id = main.GetIdOfPart(header),
+                    }
+                );
+            }
+
+            main.Document = new Document(new Body([.. body, section]));
+        }
+
+        return stream.ToArray();
+    }
+
+    public static Paragraph Paragraph(string text) => new(new Run(new Text(text)));
+
+    public static Paragraph Heading(string text) =>
+        new(
+            new ParagraphProperties(new ParagraphStyleId { Val = "Heading1" }),
+            new Run(new Text(text))
+        );
+
+    public static Paragraph ListItem(string text) =>
+        new(
+            new ParagraphProperties(
+                new NumberingProperties(
+                    new NumberingLevelReference { Val = 0 },
+                    new NumberingId { Val = 1 }
+                )
+            ),
+            new Run(new Text(text))
+        );
+
+    public static Table Table(params string[][] rows) =>
+        new(rows.Select(row => new TableRow(row.Select(cell => new TableCell(Paragraph(cell))))));
+
+    /// <summary>A zip that looks like a Word file and unpacks to far more than any recipe, in a few kilobytes.</summary>
+    public static byte[] DocxBomb(long unpackedBytes)
+    {
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            Write(zip, "[Content_Types].xml", new MemoryStream("<Types/>"u8.ToArray()));
+            using var entry = zip.CreateEntry("word/document.xml", CompressionLevel.SmallestSize)
+                .Open();
+            var chunk = new byte[1 << 20];
+            Array.Fill(chunk, (byte)' ');
+            for (var written = 0L; written < unpackedBytes; written += chunk.Length)
+                entry.Write(chunk);
+        }
+
+        return stream.ToArray();
+    }
+
+    /// <summary>A zip with the parts of a Word file and the given number of extra empty entries.</summary>
+    public static byte[] DocxWithEntries(int extra)
+    {
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            Write(zip, "[Content_Types].xml", new MemoryStream("<Types/>"u8.ToArray()));
+            Write(zip, "word/document.xml", new MemoryStream("<w:document/>"u8.ToArray()));
+            for (var i = 0; i < extra; i++)
+                zip.CreateEntry($"extra/{i}.txt");
+        }
+
+        return stream.ToArray();
+    }
+
+    public static byte[] PlainZip()
+    {
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+            Write(zip, "notes.txt", new MemoryStream("hello"u8.ToArray()));
+
+        return stream.ToArray();
+    }
+
+    /// <summary>The first bytes of a Word 97-2003 file, which is not a zip.</summary>
+    public static byte[] LegacyDoc() =>
+        [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0, 0, 0, 0, 0];
+
+    private static void Write(ZipArchive zip, string name, Stream content)
+    {
+        using var entry = zip.CreateEntry(name).Open();
+        content.CopyTo(entry);
+    }
+}

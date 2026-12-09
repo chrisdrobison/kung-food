@@ -60,6 +60,11 @@ public static class HouseholdScopeAllowList
             "Turns the HTML it is handed into text and keeps nothing, so it has no household data to scope."
         ),
         new(
+            typeof(IDocumentText),
+            null,
+            "Reads the bytes it is handed and keeps nothing, so it has no household data to scope."
+        ),
+        new(
             typeof(IRecipePageReader),
             null,
             "Reads the HTML it is handed and keeps nothing, so it has no household data to scope."

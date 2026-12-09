@@ -83,6 +83,15 @@ Feature: Importing recipes
     When I save the recipe
     Then I see the recipe "Smoky Lentil Stew" imported from pasted text
 
+  Scenario: A member uploads a PDF recipe and saves it, and the recipe says it came from the file
+    Given "Casey Cook" has created an account and is signed in
+    When I choose to import a recipe from a file
+    And I upload a PDF of a lentil stew recipe named "lentil-stew.pdf"
+    Then a draft appears titled "Smoky Lentil Stew" with 2 ingredients and 2 steps
+    And the text from the file is beside the draft
+    When I save the recipe
+    Then I see the recipe "Smoky Lentil Stew" imported from the file "lentil-stew.pdf"
+
   Scenario: A member pastes text the reader cannot split and sorts it by hand
     Given "Casey Cook" has created an account and is signed in
     When I choose to import a recipe from pasted text

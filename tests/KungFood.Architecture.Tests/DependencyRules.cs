@@ -12,6 +12,7 @@ public class DependencyRules
         ["Interactors"] = ["Application", "Domain", "Kitchen", "Repositories"],
         ["DataSources.Postgres"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.S3"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.Documents"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.Imaging"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.Models"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.Models.Anthropic"] = ["Domain", "Kitchen", "Repositories"],
@@ -35,6 +36,7 @@ public class DependencyRules
             "DataSources.Models.OpenAI",
             "DataSources.PageFetcher",
             "DataSources.RecipePages",
+            "DataSources.Documents",
         ],
         ["AppHost"] = [],
     };
@@ -184,6 +186,26 @@ public class DependencyRules
             .IsEmpty()
             .Because(
                 "Only KungFood.DataSources.RecipePages may reference the HTML parser. Everything else uses IRecipePageReader."
+            );
+    }
+
+    [Test]
+    [Arguments("Domain")]
+    [Arguments("Kitchen")]
+    [Arguments("Application")]
+    [Arguments("Repositories")]
+    [Arguments("Interactors")]
+    public async Task The_PDF_and_Word_libraries_are_reached_only_through_the_port(string project)
+    {
+        var forbidden = SourceTree
+            .ResolvedPackages(project)
+            .Where(p => Matches(p, ["PdfPig", "DocumentFormat.OpenXml"]));
+
+        await Assert
+            .That(forbidden)
+            .IsEmpty()
+            .Because(
+                "Only KungFood.DataSources.Documents may reference the PDF and Word libraries. Everything else uses IDocumentText."
             );
     }
 

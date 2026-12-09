@@ -28,6 +28,7 @@ flowchart TB
         ModelsAnthropic["DataSources.Models.Anthropic"]
         ModelsOpenAI["DataSources.Models.OpenAI"]
         RecipePages["DataSources.RecipePages"]
+        Documents["DataSources.Documents"]
     end
 
     Contracts["Contracts<br/>API request and response types"]
@@ -48,6 +49,7 @@ flowchart TB
     Web --> ModelsAnthropic
     Web --> ModelsOpenAI
     Web --> RecipePages
+    Web --> Documents
     Migrator --> Postgres
     Migrator --> Defaults
     Interactors --> Application
@@ -80,6 +82,8 @@ flowchart TB
     ModelsOpenAI --> Repositories
     RecipePages --> Domain
     RecipePages --> Repositories
+    Documents --> Domain
+    Documents --> Repositories
     Domain --> Kitchen
 
     Vue["Vue web app<br/>src/web"]
@@ -97,6 +101,7 @@ flowchart TB
     ModelsAnthropic -. "Anthropic API" .-> Providers
     ModelsOpenAI -. "chat completions API" .-> Providers
     RecipePages -. "AngleSharp, System.Text.Json" .-> Pages["Page HTML<br/>parsed in process"]
+    Documents -. "PdfPig, Open XML SDK" .-> Files["Uploaded PDF and Word files<br/>parsed in process"]
     AppHost -. "starts" .-> Web
     AppHost -. "starts" .-> Migrator
     AppHost -. "starts" .-> Vue
@@ -107,6 +112,6 @@ flowchart TB
 
 Solid arrows are project references. Dotted arrows are not: the web app calls the API over HTTP, a data source talks to its service at run time, and the AppHost starts things by path or image and references no project.
 
-`DataSources.Imaging` is not referenced by the web host yet: nothing calls the image processor in production until Phase 1. `DataSources.RecipePages` is registered by the web host but nothing calls the page reader until the import slices of Phase 1. In development the blob store is the `floci` S3 emulator. The TypeScript port of Kitchen lives in `src/web/src/kitchen/`, so it is inside the Vue app box. Both engines read the golden tables in `src/fixtures/kitchen/`. `DataSources.PageFetcher` fetches the page of an import and refuses any address that is not public ([ADR 0020](../decisions/0020-guarded-page-fetch.md)); its test project `KungFood.PageFetcher.Tests` serves pages from a local server and needs no Docker. `DataSources.Models` is the one `IModelGateway` over `IChatClient` and holds no vendor SDK; each provider library builds an `IChatClient` from its SDK and registers it, and cannot reference the gateway library, so the web host wires the one `Models:Provider` names ([ADR 0023](../decisions/0023-model-gateway.md)). Nothing calls a model yet. Their tests, `KungFood.Models.Tests`, use a stand-in chat client and a local chat-completions server and need no Docker.
+`DataSources.Documents` takes the text out of an uploaded PDF (PdfPig, Apache-2.0) or Word `.docx` file (Open XML SDK, MIT) behind `IDocumentText` and is registered by the web host ([ADR 0030](../decisions/0030-importing-an-uploaded-file.md)); its test project `KungFood.Documents.Tests` builds its files at run time and needs no Docker. `DataSources.Imaging` is not referenced by the web host yet: nothing calls the image processor in production until Phase 1. `DataSources.RecipePages` is registered by the web host but nothing calls the page reader until the import slices of Phase 1. In development the blob store is the `floci` S3 emulator. The TypeScript port of Kitchen lives in `src/web/src/kitchen/`, so it is inside the Vue app box. Both engines read the golden tables in `src/fixtures/kitchen/`. `DataSources.PageFetcher` fetches the page of an import and refuses any address that is not public ([ADR 0020](../decisions/0020-guarded-page-fetch.md)); its test project `KungFood.PageFetcher.Tests` serves pages from a local server and needs no Docker. `DataSources.Models` is the one `IModelGateway` over `IChatClient` and holds no vendor SDK; each provider library builds an `IChatClient` from its SDK and registers it, and cannot reference the gateway library, so the web host wires the one `Models:Provider` names ([ADR 0023](../decisions/0023-model-gateway.md)). Nothing calls a model yet. Their tests, `KungFood.Models.Tests`, use a stand-in chat client and a local chat-completions server and need no Docker.
 
 Only the acceptance tests are drawn among the test projects: they reference the AppHost and nothing else of ours, plus `KungFood.StandIns`, a library of stand-ins for outside services (Google) that references nothing of ours, and they see the system only through the browser (`AcceptanceRules`). The other test projects are described in [tests/README.md](../../tests/README.md).

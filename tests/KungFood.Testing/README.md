@@ -13,7 +13,7 @@ A library of in-memory fakes and port contracts, shared by Specs, Imaging and In
 
 ## Where things go
 
-One contract and one fake per port with an adapter, in the project root. `ImageFixtures` reads the photos in `tests/fixtures/images`; `HostileImages` builds bomb-like inputs at run time.
+One contract and one fake per port with an adapter, in the project root. `ImageFixtures` reads the photos in `tests/fixtures/images`; `HostileImages` builds bomb-like inputs at run time. `DocumentFixtures` builds invented recipe PDFs and Word files, and hostile ones, at run time.
 
 ## Run
 

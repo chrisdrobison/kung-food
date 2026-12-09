@@ -92,10 +92,73 @@ public static class ImportsHandlers
         return (Result.Ok(import), [new DraftImport(command.Caller, import.Id)]);
     }
 
+    public static async Task<(Result<Import>, OutgoingMessages)> Handle(
+        StartFileImport command,
+        IImportRepository imports,
+        IBlobStore blobs,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        if (command.Content.Length == 0)
+            return (Result.Fail<Import>(new ImportFileInvalid(ImportFileReason.Empty)), []);
+        if (command.Content.LongLength > ImportRules.FileMaxBytes)
+            return (Result.Fail<Import>(new ImportFileTooLarge()), []);
+        if (ImportFileTypes.Detect(command.Content) is not { } kind)
+            return (
+                Result.Fail<Import>(
+                    new ImportFileInvalid(
+                        ImportFileTypes.IsLegacyOffice(command.Content)
+                            ? ImportFileReason.LegacyWord
+                            : ImportFileReason.NotSupported
+                    )
+                ),
+                []
+            );
+
+        var householdId = command.Caller.HouseholdId;
+        var now = clock.GetUtcNow();
+        var contentType = ImportFileTypes.ContentTypeOf(kind);
+        var blob = await blobs.StoreAsync(
+            householdId,
+            new Blob(command.Content, contentType),
+            cancellationToken
+        );
+        var import = new Import(
+            Guid.CreateVersion7(),
+            null,
+            ImportStatus.Queued,
+            command.Caller.AccountId,
+            now,
+            null,
+            new PageSnapshot(
+                blob,
+                null,
+                now,
+                Convert.ToHexStringLower(SHA256.HashData(command.Content)),
+                contentType,
+                command.Content.LongLength
+            ),
+            Kind: ImportSourceKind.File,
+            FileName: ImportFileTypes.CleanName(command.FileName, kind)
+        );
+        try
+        {
+            await imports.AddAsync(householdId, import, cancellationToken);
+        }
+        catch
+        {
+            await blobs.RemoveAsync(householdId, blob, CancellationToken.None);
+            throw;
+        }
+        return (Result.Ok(import), [new FetchImport(command.Caller, import.Id)]);
+    }
+
     public static async Task<OutgoingMessages> Handle(
         FetchImport command,
         IImportRepository imports,
         IPageFetcher fetcher,
+        IDocumentText documents,
         IBlobStore blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
@@ -104,8 +167,20 @@ public static class ImportsHandlers
         var householdId = command.Caller.HouseholdId;
         if (
             await imports.FindAsync(householdId, command.ImportId, cancellationToken)
-            is not { Status: ImportStatus.Queued, SourceUrl: { } sourceUrl } import
+            is not { Status: ImportStatus.Queued } import
         )
+            return [];
+
+        if (import is { Kind: ImportSourceKind.File, Snapshot: { } fileSnapshot })
+            return await FetchFileAsync(
+                command,
+                fileSnapshot,
+                imports,
+                documents,
+                blobs,
+                cancellationToken
+            );
+        if (import.SourceUrl is not { } sourceUrl)
             return [];
 
         var fetched = await fetcher.FetchAsync(sourceUrl, cancellationToken);
@@ -142,6 +217,51 @@ public static class ImportsHandlers
         return [];
     }
 
+    private static async Task<OutgoingMessages> FetchFileAsync(
+        FetchImport command,
+        PageSnapshot snapshot,
+        IImportRepository imports,
+        IDocumentText documents,
+        IBlobStore blobs,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        var file = await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"The file of import {command.ImportId} is missing from the blob store."
+            );
+        var outcome = TextOf(documents, file, snapshot);
+        if (outcome.IsFailed)
+        {
+            await imports.MarkFailedAsync(
+                householdId,
+                command.ImportId,
+                outcome.Failure.Value,
+                cancellationToken
+            );
+            return [];
+        }
+
+        return await imports.MarkFetchedAsync(
+            householdId,
+            command.ImportId,
+            snapshot,
+            cancellationToken
+        )
+            ? [new DraftImport(command.Caller, command.ImportId)]
+            : [];
+    }
+
+    private static DocumentTextOutcome TextOf(
+        IDocumentText documents,
+        Blob file,
+        PageSnapshot snapshot
+    ) =>
+        ImportFileTypes.KindOf(snapshot.ContentType) is { } kind
+            ? documents.Read(file.Content, kind)
+            : DocumentTextOutcome.Failed(ImportFailure.Unreadable);
+
     public static async Task Handle(
         DraftImport command,
         IImportRepository imports,
@@ -149,6 +269,7 @@ public static class ImportsHandlers
         IBlobStore blobs,
         IRecipePageReader reader,
         IReadableText readable,
+        IDocumentText documents,
         ModelCaller models,
         CancellationToken cancellationToken
     )
@@ -173,6 +294,24 @@ public static class ImportsHandlers
         {
             var text = Encoding.UTF8.GetString(page.Content);
             recipe = PastedTextReader.Read(text);
+            readableText = () => ReadableText.Cut(text);
+        }
+        else if (import.Kind == ImportSourceKind.File)
+        {
+            var outcome = TextOf(documents, page, snapshot);
+            if (outcome.IsFailed)
+            {
+                await imports.MarkFailedAsync(
+                    householdId,
+                    command.ImportId,
+                    outcome.Failure.Value,
+                    cancellationToken
+                );
+                return;
+            }
+
+            var text = outcome.Text;
+            recipe = PastedTextReader.Read(text) with { Method = ExtractedMethod.DocumentText };
             readableText = () => ReadableText.Cut(text);
         }
         else
@@ -220,6 +359,7 @@ public static class ImportsHandlers
         GetImport query,
         IImportRepository imports,
         IBlobStore blobs,
+        IDocumentText documents,
         CancellationToken cancellationToken
     )
     {
@@ -240,6 +380,18 @@ public static class ImportsHandlers
             && await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken) is { } stored
         )
             return Result.Ok(import with { Text = Encoding.UTF8.GetString(stored.Content) });
+
+        if (
+            import
+                is {
+                    Kind: ImportSourceKind.File,
+                    Status: ImportStatus.Drafted,
+                    Snapshot: { } fileSnapshot
+                }
+            && await blobs.ReadAsync(householdId, fileSnapshot.Blob, cancellationToken) is { } file
+            && TextOf(documents, file, fileSnapshot) is { IsFailed: false } outcome
+        )
+            return Result.Ok(import with { Text = outcome.Text });
 
         return Result.Ok(import);
     }

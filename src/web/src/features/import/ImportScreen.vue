@@ -22,9 +22,15 @@ const { detail, failure, phase, retry } = useImport(props.importId)
 const retrying = ref(false)
 const retryProblem = ref<string>()
 
-const pasted = computed(() => detail.value?.kind === 'Text')
+const file = computed(() => detail.value?.kind === 'File')
+const pasted = computed(() => detail.value?.kind === 'Text' || file.value)
+const fileName = computed(() => detail.value?.fileName ?? '')
 const progress = computed(() =>
-  pasted.value
+  file.value
+    ? detail.value?.state === 'Fetched'
+      ? "Reading the recipe from the file's text."
+      : 'Reading the text from the file.'
+    : pasted.value
     ? 'Reading the recipe from the text.'
     : detail.value?.state === 'Fetched'
       ? 'The page was fetched. Reading the recipe from it.'
@@ -40,7 +46,7 @@ const announcement = computed(() => {
     case 'failed':
       return 'The import did not work.'
     case 'drafted':
-      return `The recipe was read. ${duplicates.value ? `${duplicates.value.title}. ` : ''}Review it beside the ${pasted.value ? 'text' : 'page'} and save it.`
+      return `The recipe was read. ${duplicates.value ? `${duplicates.value.title}. ` : ''}Review it beside the ${file.value ? "file's text" : pasted.value ? 'text' : 'page'} and save it.`
     case 'saved':
       return 'A recipe was already saved from this import.'
     case 'recipeDeleted':
@@ -60,7 +66,7 @@ const duplicates = computed(() => duplicateNoticeOf(detail.value?.duplicates))
 
 const imported = computed(() =>
   detail.value?.draft
-    ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value), ai: aiReviewOf(detail.value.draft) }
+    ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value, file.value), ai: aiReviewOf(detail.value.draft) }
     : null,
 )
 const deletedWhen = computed(() =>
@@ -101,11 +107,16 @@ async function tryAgain() {
         <DuplicateNotice v-if="duplicates" :notice="duplicates" />
         <AppAlert v-if="detail!.draft!.unsplit" tone="caution" title="This text could not be split" data-unsplit-notice>
           No Ingredients or Method heading was found, so all of the text is in the first step, as one block. Cut it into
-          ingredients and steps by hand, using the pasted text shown with the editor.
+          ingredients and steps by hand, using the {{ file ? 'text taken from the file' : 'pasted text' }} shown with the editor.
         </AppAlert>
       </template>
       <template #aside>
-        <ImportSourcePanel :draft="detail!.draft!" :source-url="sourceUrl" :pasted-text="pasted ? (detail!.text ?? '') : undefined" />
+        <ImportSourcePanel
+          :draft="detail!.draft!"
+          :source-url="sourceUrl"
+          :pasted-text="pasted ? (detail!.text ?? '') : undefined"
+          :file-name="file ? fileName : undefined"
+        />
       </template>
     </RecipeEditor>
 
@@ -122,7 +133,8 @@ async function tryAgain() {
           <AppAlert v-else tone="caution" title="This is taking longer than expected">
             The import may still finish. Check again in a moment.
           </AppAlert>
-          <p v-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
+          <p v-if="file && fileName" class="break-all text-ink-muted">{{ fileName }}</p>
+          <p v-else-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
           <AppButton v-if="phase === 'timedOut'" variant="secondary" label="Check again" @click="retry" />
         </div>
       </template>
@@ -133,8 +145,12 @@ async function tryAgain() {
         <div class="space-y-3 sm:max-w-xl">
           <AppAlert title="Why it did not work">{{ detail?.failure?.message ?? 'The page could not be imported.' }}</AppAlert>
           <AppAlert v-if="retryProblem" title="The import was not started">{{ retryProblem }}</AppAlert>
-          <p v-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
-          <div v-if="pasted" class="flex flex-wrap gap-3">
+          <p v-if="file && fileName" class="break-all text-ink-muted">{{ fileName }}</p>
+          <p v-else-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
+          <div v-if="file" class="flex flex-wrap gap-3">
+            <AppButton label="Choose another file" :to="{ path: '/recipes/import', query: { source: 'file' } }" />
+          </div>
+          <div v-else-if="pasted" class="flex flex-wrap gap-3">
             <AppButton label="Paste again" :to="{ path: '/recipes/import', query: { source: 'text' } }" />
           </div>
           <div v-else class="flex flex-wrap gap-3">
@@ -149,7 +165,8 @@ async function tryAgain() {
         <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
         <div class="space-y-3 sm:max-w-xl">
           <p>A recipe was saved from this import.</p>
-          <p v-if="pasted">From pasted text.</p>
+          <p v-if="file">From the file {{ fileName }}.</p>
+          <p v-else-if="pasted">From pasted text.</p>
           <p v-else-if="linkable(sourceUrl)">
             From
             <a :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="underline"
@@ -169,9 +186,11 @@ async function tryAgain() {
               on <time :datetime="detail.recipeDeletedAt">{{ deletedWhen }}</time></template
             >.
           </p>
-          <p v-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
+          <p v-if="file && fileName" class="break-all text-ink-muted">{{ fileName }}</p>
+          <p v-else-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
           <AppAlert v-if="retryProblem" title="The import was not started">{{ retryProblem }}</AppAlert>
-          <AppButton v-if="pasted" label="Paste again" :to="{ path: '/recipes/import', query: { source: 'text' } }" />
+          <AppButton v-if="file" label="Choose the file again" :to="{ path: '/recipes/import', query: { source: 'file' } }" />
+          <AppButton v-else-if="pasted" label="Paste again" :to="{ path: '/recipes/import', query: { source: 'text' } }" />
           <AppButton v-else label="Import again" :loading="retrying" @click="tryAgain" />
         </div>
       </template>

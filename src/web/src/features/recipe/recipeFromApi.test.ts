@@ -150,6 +150,15 @@ describe('where a recipe came from', () => {
     expect(recipe.imported?.pasted).toBe(true)
   })
 
+  it('names the file, with no link, for a recipe saved from a file, and copes with a cached recipe that has no name', () => {
+    const file = { ...provenance, method: 'DocumentText' as const, sourceUrl: null, kind: 'File' as const }
+
+    const recipe = recipeFromApi({ ...soup, provenance: { ...file, fileName: 'stew.pdf' } })
+    expect(recipe.source).toEqual({ kind: 'file', fileName: 'stew.pdf' })
+    expect(recipe.imported?.file).toBe(true)
+    expect(recipeFromApi({ ...soup, provenance: file }).source).toEqual({ kind: 'file', fileName: '' })
+  })
+
   it('links the page for a recipe saved from a web address, and has no kind on an older cached recipe', () => {
     const page = { ...provenance, method: 'JsonLd' as const, sourceUrl: 'https://recipes.example/stew' }
 

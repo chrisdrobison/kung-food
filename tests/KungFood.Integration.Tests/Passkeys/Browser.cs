@@ -58,7 +58,9 @@ internal sealed class Browser : IDisposable
         var request = new HttpRequestMessage(method, path);
         if (withRequestHeader)
             request.Headers.Add("X-KF-Request", "1");
-        if (body is string json)
+        if (body is HttpContent content)
+            request.Content = content;
+        else if (body is string json)
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
         else if (body is not null)
             request.Content = JsonContent.Create(body);

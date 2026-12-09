@@ -28,7 +28,8 @@ internal static class ImportMapping
             row.RecipeId,
             row.RecipeDeletedAt,
             row.RecipeDeletedBy,
-            row.SourceKind
+            row.SourceKind,
+            FileName: row.FileName
         );
 
     public static Import ToRow(this Domain.Imports.Import import, Guid householdId) =>
@@ -38,6 +39,7 @@ internal static class ImportMapping
             Id = import.Id,
             SourceUrl = import.SourceUrl?.AbsoluteUri,
             SourceKind = import.Kind,
+            FileName = import.FileName,
             Status = import.Status,
             StartedBy = import.StartedBy,
             StartedAt = import.StartedAt,

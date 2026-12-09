@@ -29,4 +29,16 @@ public enum ImportFailureCode
 
     /// <summary>The page was fetched but publishes no recipe in structured data that could be read. Its snapshot is kept.</summary>
     NothingReadable,
+
+    /// <summary>The uploaded PDF has no text layer: it is a scan or a photo.</summary>
+    NoTextLayer,
+
+    /// <summary>The uploaded file is damaged or is not the kind of file it says.</summary>
+    Unreadable,
+
+    /// <summary>The uploaded file needs a password to open.</summary>
+    PasswordProtected,
+
+    /// <summary>The uploaded file has more pages or more text than can be imported.</summary>
+    TooLong,
 }

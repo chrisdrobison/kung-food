@@ -17,4 +17,7 @@ public enum ImportDraftMethod
 
     /// <summary>The recipe was pasted as text and read from its headings.</summary>
     PastedText,
+
+    /// <summary>The recipe was in an uploaded PDF or Word file and was read from the headings in its text.</summary>
+    DocumentText,
 }

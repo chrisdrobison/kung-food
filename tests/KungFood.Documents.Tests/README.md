@@ -1,0 +1,19 @@
+# KungFood.Documents.Tests
+
+Tests of the PDF and Word text reader. No Docker, no network. The files are invented recipes built when the tests run (`DocumentFixtures` in `KungFood.Testing`), never copied from anywhere and never committed.
+
+## References
+
+`KungFood.DataSources.Documents` only, built the way the host registers it (`Documents`) and used through `IDocumentText`; no private code is called.
+
+## Rules
+
+1. A well-formed file is compared with the whole expected text, line by line, so a difference in order or wording fails.
+2. A hostile or damaged file is built at run time: a scan with no letters, a truncated PDF, a PDF whose security handler wants a password, a zip that unpacks to 120 MB from a few kilobytes, a zip with too many entries, an old `.doc` header and a plain zip. Each must come back as its typed failure, never an exception.
+3. Type detection and file names are tested with the other domain tests, in `KungFood.Specs/Imports`.
+
+## Run
+
+```
+dotnet test --project tests/KungFood.Documents.Tests
+```
