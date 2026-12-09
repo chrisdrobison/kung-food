@@ -20,6 +20,8 @@ Saved pages for `KungFood.RecipePages.Tests`. Every page publishes an invented r
 | `malformed-json-ld-beside-good` | A broken block and an empty one beside a good one |
 | `malformed-json-ld` | Only a broken block: nothing found |
 | `no-recipe` | JSON-LD and microdata with no Recipe: nothing found |
+| `hand-written-no-structured-data` | A recipe in plain markup with no structured data, among a script, style, navigation, hidden elements, a side column, a form, comments and a footer: the visible text for the model fallback |
+| `hand-written-with-injected-instruction` | A recipe page whose text holds sentences that try to instruct a reader: they must come through as plain text |
 
 ## Pages shaped like real sites
 

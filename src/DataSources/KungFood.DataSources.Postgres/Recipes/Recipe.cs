@@ -26,6 +26,8 @@ public sealed class Recipe
 
     public int? ProvenanceParserVersion { get; set; }
 
+    public string? ProvenanceAiModel { get; set; }
+
     public List<IngredientGroup> IngredientGroups { get; set; } = [];
 
     public List<StepGroup> StepGroups { get; set; } = [];

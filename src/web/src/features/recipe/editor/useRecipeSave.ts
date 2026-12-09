@@ -3,6 +3,7 @@ import type { Router } from 'vue-router'
 import { ApiProblem } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import { failureOf, loadRecipe, saveNewRecipe, saveRecipeChanges } from '../recipeSource'
+import { aiConfirmMissing } from './aiReview'
 import type { FieldProblem, RecipeEditor } from './recipeEditor'
 
 export interface SaveAlert {
@@ -32,6 +33,13 @@ export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined
   const errors = ref<Record<string, string>>({})
   const alert = ref<SaveAlert | null>(null)
   const conflict = ref(false)
+  const confirmProblem = ref<string>()
+
+  async function askForConfirmation() {
+    confirmProblem.value = aiConfirmMissing
+    await nextTick()
+    root()?.querySelector<HTMLElement>('[data-ai-confirm] [role="checkbox"]')?.focus()
+  }
 
   function show(problems: FieldProblem[]) {
     const placed = problems.filter((problem) => fieldPattern.test(errorKey(problem.field)))
@@ -48,6 +56,10 @@ export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined
       conflict.value = true
       return
     }
+    if (error instanceof ApiProblem && error.type === 'urn:kungfood:problem:import-needs-ai-review') {
+      void askForConfirmation()
+      return
+    }
     const failure = failureOf(error)
     alert.value =
       failure.kind === 'unreachable'
@@ -59,6 +71,8 @@ export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined
     alert.value = null
     errors.value = {}
     conflict.value = false
+    confirmProblem.value = undefined
+    if (editor.ai && !editor.aiConfirmed.value) return askForConfirmation()
     const problems = editor.check()
     if (problems.length > 0) return show(problems)
 
@@ -93,5 +107,5 @@ export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined
     }
   }
 
-  return { working, errors, alert, conflict, save, loadLatest }
+  return { working, errors, alert, conflict, confirmProblem, save, loadLatest }
 }

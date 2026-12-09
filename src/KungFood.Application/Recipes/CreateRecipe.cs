@@ -8,5 +8,6 @@ public sealed record CreateRecipe(
     string? Title,
     IReadOnlyList<IngredientGroupDraft> IngredientGroups,
     IReadOnlyList<StepGroupDraft> StepGroups,
-    Guid? ImportId = null
+    Guid? ImportId = null,
+    bool AiReviewed = false
 ) : IHouseholdScoped;

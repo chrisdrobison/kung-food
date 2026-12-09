@@ -2,6 +2,7 @@ using System.Text.Json;
 using KungFood.DataSources.Models.OpenAI;
 using KungFood.Domain.Models;
 using KungFood.Repositories;
+using KungFood.StandIns;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KungFood.Models.Tests;
@@ -14,7 +15,7 @@ public class OpenAICompatibleOverHttp
     [Test]
     public async Task The_request_goes_to_the_configured_base_address_with_the_model_the_key_and_a_json_schema()
     {
-        await using var server = await LocalChatCompletionsServer.StartAsync(Conforming);
+        await using var server = await StandInChatCompletions.StartAsync(Conforming);
         var gateway = GatewayAgainst(server, apiKey: "sk-stand-in");
 
         var outcome = await gateway.AskAsync<Dish>(
@@ -59,7 +60,7 @@ public class OpenAICompatibleOverHttp
     [Test]
     public async Task A_service_that_needs_no_key_is_called_with_a_placeholder_one()
     {
-        await using var server = await LocalChatCompletionsServer.StartAsync(Conforming);
+        await using var server = await StandInChatCompletions.StartAsync(Conforming);
         var gateway = GatewayAgainst(server, apiKey: null);
 
         var outcome = await gateway.AskAsync<Dish>(ModelCapability.ExtractRecipe, "i", "x");
@@ -71,7 +72,7 @@ public class OpenAICompatibleOverHttp
     [Test]
     public async Task A_non_conforming_answer_over_the_wire_is_an_error_with_its_tokens_counted()
     {
-        await using var server = await LocalChatCompletionsServer.StartAsync(
+        await using var server = await StandInChatCompletions.StartAsync(
             """{"title":"Pancakes"}""",
             promptTokens: 1_000_000,
             completionTokens: 0
@@ -87,7 +88,7 @@ public class OpenAICompatibleOverHttp
     [Test]
     public async Task A_server_error_means_the_model_is_unavailable_and_the_call_is_made_only_once()
     {
-        await using var server = await LocalChatCompletionsServer.StartAsync("", status: 500);
+        await using var server = await StandInChatCompletions.StartAsync("", status: 500);
         var gateway = GatewayAgainst(server, apiKey: "k");
 
         var outcome = await gateway.AskAsync<Dish>(ModelCapability.ExtractRecipe, "i", "x");
@@ -99,7 +100,7 @@ public class OpenAICompatibleOverHttp
     [Test]
     public async Task A_refused_key_means_the_model_is_unavailable()
     {
-        await using var server = await LocalChatCompletionsServer.StartAsync("", status: 401);
+        await using var server = await StandInChatCompletions.StartAsync("", status: 401);
         var gateway = GatewayAgainst(server, apiKey: "wrong");
 
         var outcome = await gateway.AskAsync<Dish>(ModelCapability.ExtractRecipe, "i", "x");
@@ -125,7 +126,7 @@ public class OpenAICompatibleOverHttp
         await Assert.That(outcome.Reason).Contains("not set up");
     }
 
-    private static IModelGateway GatewayAgainst(LocalChatCompletionsServer server, string? apiKey)
+    private static IModelGateway GatewayAgainst(StandInChatCompletions server, string? apiKey)
     {
         List<(string, string)> settings =
         [

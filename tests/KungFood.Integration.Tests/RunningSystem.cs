@@ -24,6 +24,9 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
     // Stands in for Google, so sign-in is tested without calling it.
     public StandInGoogle Google { get; private set; } = null!;
 
+    // Stands in for the model provider: the API reaches it as an OpenAI-compatible provider, so no real model is called.
+    public StandInModel Model { get; private set; } = null!;
+
     public DistributedApplication App =>
         _app ?? throw new InvalidOperationException("The system has not started.");
 
@@ -33,12 +36,14 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
         var clock = System.Diagnostics.Stopwatch.StartNew();
         using var cts = new CancellationTokenSource(StartupTimeout);
         Google = await StandInGoogle.StartAsync();
+        Model = await StandInModel.StartAsync();
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(
             [
                 $"--Parameters:google-client-id={StandInGoogle.ClientId}",
                 $"--Parameters:google-client-secret={StandInGoogle.ClientSecret}",
                 $"--Google:Authority={Google.Authority}",
-                "--Models:Provider=None",
+                "--Models:Provider=OpenAICompatible",
+                $"--Models:OpenAICompatible:BaseAddress={Model.BaseAddress}",
             ],
             cts.Token
         );
@@ -50,6 +55,24 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
                     "true"
                 )
             );
+        // The AppHost forwards no routes; the stand-in needs one per job, and they are free so a call never nears the cap.
+        foreach (var capability in new[] { "ExtractRecipe", "ReadIngredientLines" })
+        foreach (
+            var (key, value) in new[]
+            {
+                ("Model", "stand-in"),
+                ("InputPerMillionUsd", "0"),
+                ("OutputPerMillionUsd", "0"),
+            }
+        )
+            builder
+                .Resources.Single(resource => resource.Name == "api")
+                .Annotations.Add(
+                    new EnvironmentCallbackAnnotation(
+                        $"Models__Routing__{capability}__OpenAICompatible__{key}",
+                        () => value
+                    )
+                );
         _app = await builder.BuildAsync(cts.Token);
         await _app.StartAsync(cts.Token);
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("api", cts.Token);
@@ -73,5 +96,7 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
             await _app.DisposeAsync();
         if (Google is not null)
             await Google.DisposeAsync();
+        if (Model is not null)
+            await Model.DisposeAsync();
     }
 }

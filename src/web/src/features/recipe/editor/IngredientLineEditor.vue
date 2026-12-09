@@ -111,7 +111,14 @@ function paste(event: ClipboardEvent) {
     </div>
     <p v-else-if="line.text.trim()" class="text-ink-muted">This line was not read as an ingredient. It is saved as typed.</p>
     <div v-if="line.imported" class="space-y-1 text-sm" data-imported-line>
-      <template v-if="stillUnsure">
+      <template v-if="line.imported.suggestedByAi">
+        <p data-ai-line class="flex items-start gap-2 font-medium text-ink">
+          <AppIcon name="lucide:sparkles" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>Suggested by AI. Check its quantity, unit and food against the original.</span>
+        </p>
+        <p data-original class="text-ink-muted">As written on the page: {{ line.imported.original }}</p>
+      </template>
+      <template v-else-if="stillUnsure">
         <p data-unsure class="flex items-start gap-2 font-medium text-ink">
           <AppIcon name="lucide:triangle-alert" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>Not sure about this line. Check its quantity, unit and food against the original.</span>

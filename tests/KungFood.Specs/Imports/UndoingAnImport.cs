@@ -16,7 +16,7 @@ public class UndoingAnImport
         Action<IServiceCollection>? replace = null
     )
     {
-        var system = await ImportsSystem.StartAsync(replace);
+        var system = await ImportsSystem.StartAsync(replace: replace);
         var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
         var page = ImportsSystem.PageOf("<html>Pancakes</html>");
         system.Fake<FakePageFetcher>().Serve(ImportsSystem.Page, page);

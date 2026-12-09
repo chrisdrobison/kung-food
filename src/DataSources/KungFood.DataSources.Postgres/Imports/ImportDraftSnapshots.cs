@@ -38,7 +38,11 @@ internal static class ImportDraftSnapshots
                 draft.Completeness.HasName,
                 draft.Completeness.HasIngredients,
                 draft.Completeness.HasSteps,
-                draft.Completeness.HasImage
+                draft.Completeness.HasImage,
+                draft.AiFilled.Title,
+                draft.AiFilled.Ingredients,
+                draft.AiFilled.Steps,
+                [.. draft.AiModels]
             ),
             Options
         );
@@ -81,6 +85,12 @@ internal static class ImportDraftSnapshots
                 snapshot.HasSteps,
                 snapshot.HasImage
             ),
+            AiFilled = new AiFilledParts(
+                snapshot.AiTitle ?? false,
+                snapshot.AiIngredients ?? false,
+                snapshot.AiSteps ?? false
+            ),
+            AiModels = [.. snapshot.AiModels ?? []],
         };
     }
 
@@ -98,7 +108,8 @@ internal static class ImportDraftSnapshots
             line.Quantity?.Unit?.Code,
             line.Food,
             line.Note,
-            line.Unsure
+            line.Unsure,
+            line.SuggestedByAi
         );
     }
 
@@ -124,6 +135,9 @@ internal static class ImportDraftSnapshots
                     )
                     : Quantity.Exact(lo, unit);
         }
-        return new(line.Text, quantity, line.Food, line.Note, line.Unsure);
+        return new(line.Text, quantity, line.Food, line.Note, line.Unsure)
+        {
+            SuggestedByAi = line.SuggestedByAi ?? false,
+        };
     }
 }

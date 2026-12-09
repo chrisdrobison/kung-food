@@ -66,13 +66,14 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     /// <remarks>
     /// With an `importId` the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import's provenance.
     /// Provenance is never taken from the request. The import records that it was saved and as which recipe.
+    /// When the import's draft has anything a model filled in (`needsAiReview`), the member must confirm it: send `aiReviewed: true`.
     /// </remarks>
     /// <param name="request">The title, ingredient groups and step groups. A step may link ingredient lines by span, naming each line by the `ref` of a line in this request. Optionally the import to save from.</param>
     /// <response code="201">The new recipe.</response>
     /// <response code="400">A part is missing or not valid; the problem's field names it. Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household or the signed-in account is not a member of it, or the household has no import with the given id.</response>
-    /// <response code="409">The import has no draft, or a recipe was already saved from it. Nothing was saved.</response>
+    /// <response code="409">The import has no draft, a recipe was already saved from it, or its draft has parts a model filled in and `aiReviewed` is not true (`import-needs-ai-review`). Nothing was saved.</response>
     [HttpPost(Name = "CreateRecipe")]
     [ProducesResponseType<RecipeDetail>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
@@ -256,6 +257,13 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
                     Problems.ImportAlreadySaved.Status,
                     Problems.ImportAlreadySaved.Refusing(
                         "A recipe was already saved from that import."
+                    )
+                );
+            case ImportNeedsAiReview:
+                return StatusCode(
+                    Problems.ImportNeedsAiReview.Status,
+                    Problems.ImportNeedsAiReview.Refusing(
+                        "Parts of that import's draft were filled in by a model. Check them and send aiReviewed: true to save."
                     )
                 );
             case NoSuchRecipeVersion:

@@ -33,7 +33,8 @@ internal static class RecipeMapping
                     Enum.Parse<ImportDraftMethod>(provenance.Method.ToString()),
                     provenance.ImportId,
                     provenance.ImportedAt,
-                    provenance.ParserVersion
+                    provenance.ParserVersion,
+                    provenance.AiModel
                 )
                 : null
         );
@@ -70,7 +71,8 @@ internal static class RecipeMapping
                     [.. (g.Steps ?? []).Select(s => new StepDraft(s.Text, null, ToDrafts(s.Links)))]
                 )),
             ],
-            request.ImportId
+            request.ImportId,
+            request.AiReviewed is true
         );
 
     public static UpdateRecipe ToCommand(

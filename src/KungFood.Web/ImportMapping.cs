@@ -62,7 +62,13 @@ internal static class ImportMapping
                 draft.Completeness.HasIngredients,
                 draft.Completeness.HasSteps,
                 draft.Completeness.HasImage
-            )
+            ),
+            new ImportDraftAiPartsDetail(
+                draft.AiFilled.Title,
+                draft.AiFilled.Ingredients,
+                draft.AiFilled.Steps
+            ),
+            draft.HasAiMarks
         );
 
     private static ImportDraftLineDetail ToDetail(ImportDraftLine line) =>
@@ -73,7 +79,8 @@ internal static class ImportMapping
             line.Food,
             line.Note,
             line.Quantity is { Kind: QuantityKind.Range, Hi: { } hi } ? ToFraction(hi) : null,
-            line.Unsure
+            line.Unsure,
+            line.SuggestedByAi
         );
 
     private static Fraction ToFraction(Rational amount) =>
@@ -96,7 +103,7 @@ internal static class ImportMapping
                 "The site could not be reached, or sent the fetcher around in circles.",
             ImportFailure.BadStatus => "The site answered with an error instead of the page.",
             ImportFailure.NothingReadable =>
-                "The page was fetched, but no recipe could be read from it. It does not publish one in a form this reader understands.",
+                "The page was fetched, but no recipe could be read from it. It does not publish one in a form this reader understands, and no model could read one from its text.",
             _ => "The page could not be fetched.",
         };
 }

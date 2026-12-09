@@ -15,9 +15,11 @@ The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from s
 5. Ingredient groups are all or nothing: the structured lines are the authority and are never changed, dropped or reordered; a card that does not match line for line gives one unnamed group.
 6. Limits: a page of 16 million characters, a JSON-LD block of 4 million, 64 levels of JSON, and a time limit on every regular expression.
 
+7. `AngleSharpReadableText` implements `IReadableText`: the page's visible text for a model, at most `ReadableText.MaxCharacters` (24,000) characters, with scripts, styles, navigation, forms, side columns, comment sections and hidden elements dropped and a block ending a line ([ADR 0025](../../../doc/decisions/0025-model-fallback-for-imports.md)). Same promises: no I/O, never throws, an empty string for nothing visible.
+
 ## Where things go
 
-`AngleSharpRecipePageReader.cs` is the adapter. `JsonLdRecipeReader.cs` finds the Recipe node, `JsonLdRecipeMapper.cs` reads its parts and `JsonLdNodes.cs` holds the `@type` and `@id` conventions. `MicrodataRecipeReader.cs` is the microdata walker. `IngredientGroupRecovery.cs` matches a plugin card with the structured lines; `WprmIngredientGroups.cs` and `TastyIngredientGroups.cs` read the two plugins' markup into `PageIngredientGroup`s. `TextCleaner.cs`, `IsoDuration.cs`, `PageUrls.cs` and `StepSectionsBuilder.cs` are the shared helpers. `RecipePagesServices.cs` is the registration.
+`AngleSharpRecipePageReader.cs` is the adapter. `JsonLdRecipeReader.cs` finds the Recipe node, `JsonLdRecipeMapper.cs` reads its parts and `JsonLdNodes.cs` holds the `@type` and `@id` conventions. `MicrodataRecipeReader.cs` is the microdata walker. `IngredientGroupRecovery.cs` matches a plugin card with the structured lines; `WprmIngredientGroups.cs` and `TastyIngredientGroups.cs` read the two plugins' markup into `PageIngredientGroup`s. `TextCleaner.cs`, `IsoDuration.cs`, `PageUrls.cs` and `StepSectionsBuilder.cs` are the shared helpers. `AngleSharpReadableText.cs` is the visible-text reader. `RecipePagesServices.cs` is the registration.
 
 ## Tests
 

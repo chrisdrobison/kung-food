@@ -14,6 +14,8 @@ namespace KungFood.Contracts;
 /// <param name="SourceUrl">The page's own address for the recipe: its canonical link, else the address it was read from.</param>
 /// <param name="Method">Which structured data the draft was read from.</param>
 /// <param name="Completeness">Which parts the page gave.</param>
+/// <param name="AiFilled">Which parts a model copied from the page's readable text because the page's recipe data lacked them.</param>
+/// <param name="NeedsAiReview">True when anything in the draft, a part or a line, came from a model. Saving it then needs the member's confirmation (<c>aiReviewed</c>).</param>
 public sealed record ImportDraftDetail(
     string? Title,
     IReadOnlyList<ImportDraftIngredientGroupDetail> IngredientGroups,
@@ -27,5 +29,7 @@ public sealed record ImportDraftDetail(
     string? Author,
     string? SourceUrl,
     ImportDraftMethod Method,
-    ImportDraftCompletenessDetail Completeness
+    ImportDraftCompletenessDetail Completeness,
+    ImportDraftAiPartsDetail AiFilled,
+    bool NeedsAiReview
 );

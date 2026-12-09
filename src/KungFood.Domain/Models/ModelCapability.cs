@@ -4,4 +4,5 @@ namespace KungFood.Domain.Models;
 public enum ModelCapability
 {
     ExtractRecipe,
+    ReadIngredientLines,
 }

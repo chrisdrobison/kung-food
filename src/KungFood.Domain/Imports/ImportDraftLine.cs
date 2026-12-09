@@ -15,6 +15,9 @@ public sealed record ImportDraftLine(
     bool Unsure
 )
 {
+    /// <summary>True when a model read this line and the checks passed; the member must confirm it. The line's text is still the page's.</summary>
+    public bool SuggestedByAi { get; init; }
+
     public static ImportDraftLine From(string text)
     {
         var parsed = IngredientLineParser.Parse(text);
@@ -24,7 +27,7 @@ public sealed record ImportDraftLine(
     }
 
     // An amount beyond the recipe API's 64-bit fractions cannot be handed on, so the line counts as unread.
-    private static bool Fits(Quantity? quantity) =>
+    internal static bool Fits(Quantity? quantity) =>
         quantity is null || (FitsLong(quantity.Lo) && (quantity.Hi is not { } hi || FitsLong(hi)));
 
     private static bool FitsLong(Rational amount) =>

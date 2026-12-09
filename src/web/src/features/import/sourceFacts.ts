@@ -12,7 +12,11 @@ export function hostOf(url: string) {
 export const linkable = (url: string | null | undefined): url is string => !!url && /^https?:\/\//i.test(url)
 
 export const methodSentence = (method: ImportDraftMethod) =>
-  method === 'JsonLd' ? "Read from the page's JSON-LD recipe data." : "Read from the page's microdata recipe markup."
+  method === 'JsonLd'
+    ? "Read from the page's JSON-LD recipe data."
+    : method === 'Microdata'
+      ? "Read from the page's microdata recipe markup."
+      : "The page has no recipe data, so AI copied the recipe from the page's text."
 
 export function gapsOf(draft: ImportDraftDetail) {
   const gaps: string[] = []
