@@ -106,29 +106,3 @@ describe('reading a photo that is being prepared', () => {
     expect(read).toHaveBeenCalledTimes(1)
   })
 })
-
-describe('changing the photo', () => {
-  it('starts reading after an add leaves it processing', async () => {
-    const add = vi.fn().mockResolvedValue(base)
-    const read = vi.fn().mockResolvedValue(ready)
-    const { api } = mountPhoto(null, { add, read })
-    await flushPromises()
-
-    await api.choose(new File(['x'], 'a.jpg'))
-    await vi.advanceTimersByTimeAsync(1500)
-
-    expect(add).toHaveBeenCalledOnce()
-    expect(api.photo.value?.state).toBe('Ready')
-  })
-
-  it('keeps the photo and says why when removing fails offline', async () => {
-    const remove = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
-    const { api } = mountPhoto(ready, { remove })
-    await flushPromises()
-
-    expect(await api.discard()).toBe(false)
-
-    expect(api.photo.value).toBe(ready)
-    expect(api.problem.value).toContain('needs a connection')
-  })
-})

@@ -407,6 +407,13 @@ describe('a draft', () => {
     expect(app.root.querySelector('iframe')).toBeNull()
   })
 
+  it('gives the review editor no photo picker of its own', async () => {
+    const app = await open_()
+
+    expect(app.root.querySelector('[data-recipe-photo]')).toBeNull()
+    expect(app.root.querySelector('input[type="file"][name="photo"]')).toBeNull()
+  })
+
   it('moves focus to the heading when the draft appears', async () => {
     const app = await open_()
     await vi.waitFor(() => expect(app.root.querySelector('h1')!.textContent).toBe('Review the imported recipe'))

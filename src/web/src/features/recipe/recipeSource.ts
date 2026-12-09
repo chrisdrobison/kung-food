@@ -136,14 +136,14 @@ export async function refreshRecipe(recipeId: string) {
   return data
 }
 
-export async function addRecipePhoto(recipeId: string, file: File) {
+/** Sends a held photo change once the recipe is saved; the offline copy is refreshed on a best-effort basis. */
+export async function sendRecipePhotoChange(recipeId: string, change: { file: File } | { remove: true }) {
   const householdId = await useHouseholdStore().resolve()
-  await putRecipePhoto({ path: { householdId, recipeId }, body: { file } })
-  return (await refreshRecipe(recipeId)).photo ?? null
-}
-
-export async function removeRecipePhoto(recipeId: string) {
-  const householdId = await useHouseholdStore().resolve()
-  await deleteRecipePhoto({ path: { householdId, recipeId } })
-  return (await refreshRecipe(recipeId)).photo ?? null
+  if ('file' in change) await putRecipePhoto({ path: { householdId, recipeId }, body: { file: change.file } })
+  else await deleteRecipePhoto({ path: { householdId, recipeId } })
+  try {
+    await refreshRecipe(recipeId)
+  } catch {
+    // The photo is sent; the recipe page reads it again.
+  }
 }
