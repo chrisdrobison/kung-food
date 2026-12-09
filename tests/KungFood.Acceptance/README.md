@@ -41,7 +41,7 @@ Run it again after a Playwright package bump.
 
 ## Run
 
-Docker must be running, and the web packages installed (`npm ci` in `src/web`). The AppHost starts once per run.
+Docker must be running, and the web packages installed (`npm ci` in `src/web`). The AppHost starts once per run, and `Support/WarmUp.cs` then opens the sign-in screen once in a browser, because the Vite dev server counts as running before it has served the app; no scenario starts before that visit succeeds.
 
 ```
 dotnet test --project tests/KungFood.Acceptance
