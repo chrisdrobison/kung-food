@@ -221,6 +221,33 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
         return restored.IsSuccess ? Ok(restored.Value.ToDetail()) : Refused(restored);
     }
 
+    /// <summary>Deletes a recipe with its history.</summary>
+    /// <remarks>
+    /// The recipe's groups, lines, steps, links and saved versions go with it. A recipe saved from an import also takes the page that import kept;
+    /// the import stays as a record in the state recipe deleted, with who deleted the recipe and when. Nothing asks for confirmation here: the caller does.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <response code="204">The recipe is deleted.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such recipe in it, including one that was already deleted.</response>
+    [HttpDelete("{recipeId:guid}", Name = "DeleteRecipe")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> Delete(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken
+    )
+    {
+        var deleted = await bus.InvokeAsync<Result>(
+            new DeleteRecipe(HttpContext.Caller(), recipeId),
+            cancellationToken
+        );
+        return deleted.IsSuccess ? NoContent() : Refused(deleted);
+    }
+
     private ActionResult Refused(ResultBase result)
     {
         switch (result.Errors[0])

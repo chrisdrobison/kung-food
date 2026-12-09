@@ -115,7 +115,7 @@ public class RecipeRemovalUnderRowLevelSecurity
     }
 
     [Test]
-    public async Task A_saved_import_is_marked_undone_once_and_keeps_only_its_record()
+    public async Task A_saved_import_is_found_by_its_recipe_and_marked_once_as_having_had_it_deleted()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
         await using var services = await ApplicationHost.Build(System);
@@ -124,25 +124,27 @@ public class RecipeRemovalUnderRowLevelSecurity
         var drafted = await DraftedImportAsync(imports, seeded.HouseholdA, seeded.AccountA);
         var recipeId = Guid.NewGuid();
         await imports.MarkSavedAsync(seeded.HouseholdA, drafted.Id, recipeId);
-        var undoneAt = Saved.AddHours(1);
+        var recipeDeletedAt = Saved.AddHours(1);
+        var foundByOther = await imports.FindByRecipeAsync(seeded.HouseholdB, recipeId);
+        var found = await imports.FindByRecipeAsync(seeded.HouseholdA, recipeId);
 
-        var byOther = await imports.MarkUndoneAsync(
+        var byOther = await imports.MarkRecipeDeletedAsync(
             seeded.HouseholdB,
             drafted.Id,
             seeded.AccountB,
-            undoneAt
+            recipeDeletedAt
         );
-        var undone = await imports.MarkUndoneAsync(
+        var marked = await imports.MarkRecipeDeletedAsync(
             seeded.HouseholdA,
             drafted.Id,
             seeded.AccountA,
-            undoneAt
+            recipeDeletedAt
         );
-        var again = await imports.MarkUndoneAsync(
+        var again = await imports.MarkRecipeDeletedAsync(
             seeded.HouseholdA,
             drafted.Id,
             seeded.AccountA,
-            undoneAt
+            recipeDeletedAt
         );
         var failedAfter = await imports.MarkFailedAsync(
             seeded.HouseholdA,
@@ -151,15 +153,18 @@ public class RecipeRemovalUnderRowLevelSecurity
         );
 
         var read = await imports.FindAsync(seeded.HouseholdA, drafted.Id);
+        await Assert.That(foundByOther).IsNull();
+        await Assert.That(found!.Id).IsEqualTo(drafted.Id);
+        await Assert.That(await imports.FindByRecipeAsync(seeded.HouseholdA, recipeId)).IsNull();
         await Assert.That(byOther).IsFalse();
-        await Assert.That(undone).IsTrue();
+        await Assert.That(marked).IsTrue();
         await Assert.That(again).IsFalse();
         await Assert.That(failedAfter).IsFalse();
-        await Assert.That(read!.Status).IsEqualTo(ImportStatus.Undone);
-        await Assert.That(read.UndoneBy).IsEqualTo(seeded.AccountA);
+        await Assert.That(read!.Status).IsEqualTo(ImportStatus.RecipeDeleted);
+        await Assert.That(read.RecipeDeletedBy).IsEqualTo(seeded.AccountA);
         await Assert
-            .That(read.UndoneAt!.Value.ToUnixTimeSeconds())
-            .IsEqualTo(undoneAt.ToUnixTimeSeconds());
+            .That(read.RecipeDeletedAt!.Value.ToUnixTimeSeconds())
+            .IsEqualTo(recipeDeletedAt.ToUnixTimeSeconds());
         await Assert.That(read.SourceUrl).IsEqualTo(drafted.SourceUrl);
         await Assert.That(read.Snapshot).IsNull();
         await Assert.That(read.Draft).IsNull();

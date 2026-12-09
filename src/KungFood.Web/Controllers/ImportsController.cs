@@ -73,46 +73,6 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
         return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
     }
 
-    /// <summary>Undoes a saved import: removes the recipe it made and the copy of the page it kept.</summary>
-    /// <remarks>
-    /// The import stays as a record in the state undone, with no page, draft or recipe. A recipe that was edited after the import is removed
-    /// only when the request confirms losing the edits; without it the answer is a 409 that says how many edits there were.
-    /// </remarks>
-    /// <param name="householdId">The household's id.</param>
-    /// <param name="importId">The import's id.</param>
-    /// <param name="request">Whether the member confirmed losing edits made since the import.</param>
-    /// <response code="200">The import, now undone.</response>
-    /// <response code="401">Nobody is signed in.</response>
-    /// <response code="404">There is no such household, or no such import in it.</response>
-    /// <response code="409">The import is not saved (it is not finished, failed, or was already undone), or the recipe was edited after the import and the undo was not confirmed. The problem's `edits` member counts the edits in the second case.</response>
-    [HttpPost("{importId:guid}/undo", Name = "UndoImport")]
-    [ProducesResponseType<ImportDetail>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
-    public async Task<ActionResult<ImportDetail>> Undo(
-        Guid householdId,
-        Guid importId,
-        ImportUndo request,
-        CancellationToken cancellationToken
-    )
-    {
-        var undone = await bus.InvokeAsync<Result<Import>>(
-            new UndoImport(HttpContext.Caller(), importId, request.ConfirmLosingEdits),
-            cancellationToken
-        );
-        return undone.IsSuccess ? Ok(undone.Value.ToDetail()) : Refused(undone);
-    }
-
-    private ObjectResult EditedRefusal(ImportHasEdits edited)
-    {
-        var problem = Problems.ImportHasEdits.Refusing(
-            "The recipe was edited after the import. Undoing it loses those edits; ask again with the loss confirmed."
-        );
-        problem.Extensions["edits"] = edited.Edits;
-        return StatusCode(Problems.ImportHasEdits.Status, problem);
-    }
-
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
         {
@@ -138,13 +98,6 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
                 Problems.NoSuchImport.Status,
                 Problems.NoSuchImport.Refusing("There is no import with that id in this household.")
             ),
-            ImportNotSaved => StatusCode(
-                Problems.ImportNotSaved.Status,
-                Problems.ImportNotSaved.Refusing(
-                    "The import has no saved recipe to undo. It is not finished, it failed, or it was already undone."
-                )
-            ),
-            ImportHasEdits edited => EditedRefusal(edited),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };
 }

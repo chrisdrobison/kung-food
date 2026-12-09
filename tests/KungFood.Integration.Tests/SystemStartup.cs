@@ -28,7 +28,7 @@ public class SystemStartup
         var page = await client.GetStringAsync("/", timeout.Token);
         var providers = await client.GetAsync("/api/auth/providers", timeout.Token);
 
-        await Assert.That(page).Contains("<div id=\"app\">");
+        await Assert.That(page).Contains("<div id=\"app\"");
         await Assert.That((int)providers.StatusCode).IsEqualTo(200);
         await Assert
             .That(await providers.Content.ReadAsStringAsync(timeout.Token))

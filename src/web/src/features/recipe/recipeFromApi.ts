@@ -48,7 +48,6 @@ const importOf = (detail: RecipeDetail): RecipeImport | null =>
   detail.provenance
     ? {
         importId: detail.provenance.importId,
-        edits: Math.max(0, Number(detail.version) - 1),
         ...(detail.provenance.kind === 'Text' ? { pasted: true } : {}),
       }
     : null
@@ -58,6 +57,7 @@ export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   title: detail.title,
   source: sourceOf(detail),
   imported: importOf(detail),
+  edits: Math.max(0, Number(detail.version) - 1),
   groups: detail.ingredientGroups.map((group) => ({
     id: group.id,
     title: group.name,

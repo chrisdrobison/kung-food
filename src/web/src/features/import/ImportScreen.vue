@@ -43,8 +43,8 @@ const announcement = computed(() => {
       return `The recipe was read. ${duplicates.value ? `${duplicates.value.title}. ` : ''}Review it beside the ${pasted.value ? 'text' : 'page'} and save it.`
     case 'saved':
       return 'A recipe was already saved from this import.'
-    case 'undone':
-      return 'This import was undone.'
+    case 'recipeDeleted':
+      return 'The recipe saved from this import was deleted.'
     case 'notFound':
       return 'There is no import at this address.'
     case 'unreachable':
@@ -63,9 +63,9 @@ const imported = computed(() =>
     ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value), ai: aiReviewOf(detail.value.draft) }
     : null,
 )
-const undoneWhen = computed(() =>
-  detail.value?.undoneAt
-    ? new Date(detail.value.undoneAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const deletedWhen = computed(() =>
+  detail.value?.recipeDeletedAt
+    ? new Date(detail.value.recipeDeletedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
     : '',
 )
 const sourceUrl = computed(() => detail.value?.snapshot?.finalUrl ?? detail.value?.url ?? '')
@@ -160,13 +160,13 @@ async function tryAgain() {
         </div>
       </template>
 
-      <template v-else-if="phase === 'undone'">
-        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Import undone</h1>
+      <template v-else-if="phase === 'recipeDeleted'">
+        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Recipe deleted</h1>
         <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
         <div class="space-y-3 sm:max-w-xl">
-          <p data-undone>
-            The recipe saved from this import and {{ pasted ? 'the pasted text' : 'the saved copy of the page' }} were removed<template v-if="detail?.undoneAt">
-              on <time :datetime="detail.undoneAt">{{ undoneWhen }}</time></template
+          <p data-recipe-deleted>
+            The recipe saved from this import was deleted<template v-if="detail?.recipeDeletedAt">
+              on <time :datetime="detail.recipeDeletedAt">{{ deletedWhen }}</time></template
             >.
           </p>
           <p v-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>

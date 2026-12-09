@@ -1351,101 +1351,6 @@
         }
       }
     },
-    "/api/households/{householdId}/imports/{importId}/undo": {
-      "post": {
-        "tags": [
-          "Imports"
-        ],
-        "summary": "Undoes a saved import: removes the recipe it made and the copy of the page it kept.",
-        "description": "The import stays as a record in the state undone, with no page, draft or recipe. A recipe that was edited after the import is removed\nonly when the request confirms losing the edits; without it the answer is a 409 that says how many edits there were.",
-        "operationId": "UndoImport",
-        "parameters": [
-          {
-            "name": "householdId",
-            "in": "path",
-            "description": "The household\u0027s id.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "importId",
-            "in": "path",
-            "description": "The import\u0027s id.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "Whether the member confirmed losing edits made since the import.",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportUndo"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportUndo"
-              }
-            },
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportUndo"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "The import, now undone.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Nobody is signed in.",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "There is no such household, or no such import in it.",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The import is not saved (it is not finished, failed, or was already undone), or the recipe was edited after the import and the undo was not confirmed. The problem\u0027s \u0060edits\u0060 member counts the edits in the second case.",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/invitations/accept": {
       "post": {
         "tags": [
@@ -1822,6 +1727,61 @@
           },
           "409": {
             "description": "The recipe changed since the version the edit started from. Read it again and redo the edit.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Deletes a recipe with its history.",
+        "description": "The recipe\u0027s groups, lines, steps, links and saved versions go with it. A recipe saved from an import also takes the page that import kept;\nthe import stays as a record in the state recipe deleted, with who deleted the recipe and when. Nothing asks for confirmation here: the caller does.",
+        "operationId": "DeleteRecipe",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The recipe is deleted."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it, including one that was already deleted.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2433,12 +2393,12 @@
             "description": "The recipe saved from the draft. Present only when the state is saved.",
             "format": "uuid"
           },
-          "undoneAt": {
+          "recipeDeletedAt": {
             "type": [
               "null",
               "string"
             ],
-            "description": "When the import was undone. Present only when the state is undone.",
+            "description": "When the recipe saved from the import was deleted. Present only when the state is recipe deleted.",
             "format": "date-time"
           },
           "kind": {
@@ -2890,23 +2850,10 @@
           "Drafted",
           "Failed",
           "Saved",
-          "Undone"
+          "RecipeDeleted"
         ],
         "type": "string",
         "description": "Where an import stands."
-      },
-      "ImportUndo": {
-        "required": [
-          "confirmLosingEdits"
-        ],
-        "type": "object",
-        "properties": {
-          "confirmLosingEdits": {
-            "type": "boolean",
-            "description": "True when the member has been told that edits made to the recipe since the import will be lost. A recipe edited since the import is not removed without it."
-          }
-        },
-        "description": "What a member asks when undoing an import."
       },
       "IngredientGroupDetail": {
         "required": [

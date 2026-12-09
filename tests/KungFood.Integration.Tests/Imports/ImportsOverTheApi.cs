@@ -180,7 +180,7 @@ public class ImportsOverTheApi
     }
 
     [Test]
-    public async Task Undoing_a_saved_import_removes_the_recipe_and_its_page_leaves_the_import_undone_and_asks_before_losing_edits()
+    public async Task Deleting_an_imported_recipe_removes_it_and_its_page_and_leaves_the_import_saying_so()
     {
         await using var site = await StandInRecipeSite.StartAsync(
             new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew") }
@@ -204,36 +204,16 @@ public class ImportsOverTheApi
             .GetGuid();
         var recipeUrl = $"/api/households/{household}/recipes/{recipeId}";
         await browser.Put(recipeUrl, new { version = 1, title = "My own stew" });
-        var undoUrl = $"/api/households/{household}/imports/{importId}/undo";
 
-        var byOther = await other.Post(
-            $"/api/households/{otherHousehold}/imports/{importId}/undo",
-            new { confirmLosingEdits = true }
-        );
-        var unconfirmed = await browser.Post(undoUrl, new { confirmLosingEdits = false });
+        var byOther = await other.Delete($"/api/households/{otherHousehold}/recipes/{recipeId}");
         var heldBefore = await blobs.ReadAsync(household, snapshot);
-        var confirmed = await browser.Post(undoUrl, new { confirmLosingEdits = true });
-        var again = await browser.Post(undoUrl, new { confirmLosingEdits = true });
+        var deleted = await browser.Delete(recipeUrl);
+        var again = await browser.Delete(recipeUrl);
 
-        await AssertProblem(byOther, HttpStatusCode.NotFound, "no-such-import");
-        var refusal = await unconfirmed.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert.That(unconfirmed.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
-        await Assert
-            .That(refusal.GetProperty("type").GetString())
-            .IsEqualTo("urn:kungfood:problem:import-has-edits");
-        await Assert.That(refusal.GetProperty("edits").GetInt32()).IsEqualTo(1);
+        await AssertProblem(byOther, HttpStatusCode.NotFound, "no-such-recipe");
         await Assert.That(heldBefore).IsNotNull();
-        await Assert.That(confirmed.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var undone = await confirmed.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert.That(undone.GetProperty("state").GetString()).IsEqualTo("Undone");
-        await Assert.That(undone.GetProperty("undoneAt").GetDateTimeOffset()).IsNotDefault();
-        await Assert
-            .That(
-                undone.TryGetProperty("recipeId", out var recipeMember)
-                    && recipeMember.ValueKind != JsonValueKind.Null
-            )
-            .IsFalse();
-        await AssertProblem(again, HttpStatusCode.Conflict, "import-not-saved");
+        await Assert.That(deleted.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await AssertProblem(again, HttpStatusCode.NotFound, "no-such-recipe");
         await Assert
             .That((await browser.Get(recipeUrl)).StatusCode)
             .IsEqualTo(HttpStatusCode.NotFound);
@@ -245,42 +225,17 @@ public class ImportsOverTheApi
         var read = await (
             await browser.Get($"/api/households/{household}/imports/{importId}")
         ).Content.ReadFromJsonAsync<JsonElement>();
-        await Assert.That(read.GetProperty("state").GetString()).IsEqualTo("Undone");
+        await Assert.That(read.GetProperty("state").GetString()).IsEqualTo("RecipeDeleted");
+        await Assert.That(read.GetProperty("recipeDeletedAt").GetDateTimeOffset()).IsNotDefault();
+        await Assert
+            .That(
+                read.TryGetProperty("recipeId", out var recipeMember)
+                    && recipeMember.ValueKind != JsonValueKind.Null
+            )
+            .IsFalse();
         await Assert
             .That(read.GetProperty("url").GetString())
             .IsEqualTo(site.UrlOf("/lentil-stew").AbsoluteUri);
-    }
-
-    [Test]
-    public async Task Undoing_an_import_that_is_not_saved_is_refused_and_a_recipe_never_edited_is_removed_without_confirmation()
-    {
-        await using var site = await StandInRecipeSite.StartAsync(
-            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew") }
-        );
-        using var browser = NewBrowser();
-        await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
-        var started = await browser.Post(
-            $"/api/households/{household}/imports",
-            new { url = site.UrlOf("/lentil-stew").AbsoluteUri }
-        );
-        var drafted = (await started.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("id")
-            .GetGuid();
-        await Settled(browser, household, drafted);
-
-        var notSaved = await browser.Post(
-            $"/api/households/{household}/imports/{drafted}/undo",
-            new { confirmLosingEdits = true }
-        );
-        var saved = await SavedImport(browser, household, site.UrlOf("/lentil-stew"));
-        var plain = await browser.Post(
-            $"/api/households/{household}/imports/{saved}/undo",
-            new { confirmLosingEdits = false }
-        );
-
-        await AssertProblem(notSaved, HttpStatusCode.Conflict, "import-not-saved");
-        await Assert.That(plain.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 
     [Test]
@@ -676,11 +631,10 @@ public class ImportsOverTheApi
             .That(provenance.GetProperty("sourceUrl").ValueKind)
             .IsEqualTo(JsonValueKind.Null);
 
-        var undone = await browser.Post(
-            $"/api/households/{household}/imports/{importId}/undo",
-            new { confirmLosingEdits = false }
+        var deleted = await browser.Delete(
+            $"/api/households/{household}/recipes/{recipe.GetProperty("id").GetGuid()}"
         );
-        await Assert.That(undone.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(deleted.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
 
     private static async Task<Guid> SavedImport(Browser browser, Guid household, Uri page)

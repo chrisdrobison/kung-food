@@ -1,6 +1,7 @@
 import {
   ApiProblem,
   createRecipe,
+  deleteRecipe,
   getRecipe,
   listRecipeVersionChanges,
   listRecipeVersions,
@@ -65,6 +66,11 @@ async function keepSaved(householdId: string, detail: RecipeDetail, since: numbe
   if (!list) return
   const item: RecipeListItem = { id: detail.id, title: detail.title, createdAt: detail.createdAt }
   await writeOffline(`recipes:${householdId}`, [...list.filter((r) => r.id !== detail.id), item].sort(byTitle), since)
+}
+
+export async function deleteRecipeOf(recipeId: string) {
+  const householdId = await useHouseholdStore().resolve()
+  await deleteRecipe({ path: { householdId, recipeId } })
 }
 
 /** Drops the recipe from the copies kept for offline use, after the server removed it. */
