@@ -12,6 +12,7 @@ const detail = (state: ImportState): ImportDetail => ({
   failure: null,
   snapshot: null,
   draft: null,
+  duplicates: [],
 })
 
 let scope: EffectScope | undefined

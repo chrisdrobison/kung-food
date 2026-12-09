@@ -20,6 +20,30 @@ public sealed class InMemoryRecipeRepository : IRecipeRepository
                 .ThenBy(r => r.Id),
         ]);
 
+    public Task<IReadOnlyList<RecipeFingerprint>> ListFingerprintsAsync(
+        Guid householdId,
+        int limit,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult<IReadOnlyList<RecipeFingerprint>>([
+            .. _kept
+                .Where(k => k.HouseholdId == householdId)
+                .Select(k => k.Recipe)
+                .OrderByDescending(r => r.CreatedAt)
+                .Take(limit)
+                .Select(r => new RecipeFingerprint(
+                    r.Id,
+                    r.Title,
+                    r.Provenance?.SourceUrl,
+                    [
+                        .. r
+                            .IngredientGroups.SelectMany(g => g.Lines)
+                            .Select(l => l.Food)
+                            .OfType<string>(),
+                    ]
+                )),
+        ]);
+
     public Task<Recipe?> FindAsync(
         Guid householdId,
         Guid recipeId,
