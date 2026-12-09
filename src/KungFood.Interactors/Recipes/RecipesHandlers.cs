@@ -47,6 +47,8 @@ public static class RecipesHandlers
                 return Result.Fail<Recipe>(new ImportAlreadySaved());
             if (import is not { Status: ImportStatus.Drafted, Draft: not null, Snapshot: not null })
                 return Result.Fail<Recipe>(new ImportHasNoDraft());
+            if (import.Draft!.HasAiMarks && !command.AiReviewed)
+                return Result.Fail<Recipe>(new ImportNeedsAiReview());
         }
 
         var now = clock.GetUtcNow();
@@ -73,7 +75,10 @@ public static class RecipesHandlers
                     import.Draft!.Method,
                     import.Id,
                     import.Snapshot.FetchedAt,
-                    IngredientLineParser.Version
+                    IngredientLineParser.Version,
+                    import.Draft.AiModels.Count > 0
+                        ? string.Join(", ", import.Draft.AiModels)
+                        : null
                 ),
             };
             if (!await imports.MarkSavedAsync(householdId, import.Id, recipe.Id, cancellationToken))

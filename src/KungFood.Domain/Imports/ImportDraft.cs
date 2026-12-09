@@ -28,6 +28,16 @@ public sealed record ImportDraft
 
     public string? SourceUrl { get; init; }
 
+    /// <summary>The parts a model filled in from the page's text because the structured data lacked them.</summary>
+    public AiFilledParts AiFilled { get; init; } = AiFilledParts.None;
+
+    /// <summary>The models whose answers were kept in this draft, in the order they were used.</summary>
+    public IReadOnlyList<string> AiModels { get; init; } = [];
+
+    /// <summary>True when anything in the draft came from a model, so a member must confirm before saving.</summary>
+    public bool HasAiMarks =>
+        AiFilled.Any || IngredientGroups.Any(group => group.Lines.Any(line => line.SuggestedByAi));
+
     public required ExtractedMethod Method { get; init; }
 
     public required CompletenessScore Completeness { get; init; }

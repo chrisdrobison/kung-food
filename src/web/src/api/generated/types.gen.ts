@@ -180,6 +180,24 @@ export type ImportDetail = {
 };
 
 /**
+ * Which parts of a draft a model copied from the page's readable text because the page's recipe data lacked them.
+ */
+export type ImportDraftAiPartsDetail = {
+    /**
+     * The title came from the page text by a model.
+     */
+    title: boolean;
+    /**
+     * The ingredient lines, as a whole, came from the page text by a model.
+     */
+    ingredients: boolean;
+    /**
+     * The steps, as a whole, came from the page text by a model.
+     */
+    steps: boolean;
+};
+
+/**
  * Which parts of a recipe the page's data gave.
  */
 export type ImportDraftCompletenessDetail = {
@@ -257,6 +275,14 @@ export type ImportDraftDetail = {
      * Which parts the page gave.
      */
     completeness: ImportDraftCompletenessDetail;
+    /**
+     * Which parts a model copied from the page's readable text because the page's recipe data lacked them.
+     */
+    aiFilled: ImportDraftAiPartsDetail;
+    /**
+     * True when anything in the draft, a part or a line, came from a model. Saving it then needs the member's confirmation (`aiReviewed`).
+     */
+    needsAiReview: boolean;
 };
 
 export type ImportDraftIngredientGroupDetail = {
@@ -293,15 +319,19 @@ export type ImportDraftLineDetail = {
     note: null | string;
     quantityTo: null | Fraction;
     /**
-     * True when the parser could not read the line. Then only `text` is set.
+     * True when neither the parser nor a model could read the line. Then only `text` is set.
      */
     unsure: boolean;
+    /**
+     * True when the parser could not read the line and a model did, and its answer passed the checks (every number and the food are in the text). The member must confirm it.
+     */
+    suggestedByAi: boolean;
 };
 
 /**
  * Which structured data of the page a draft was read from.
  */
-export type ImportDraftMethod = 'JsonLd' | 'Microdata';
+export type ImportDraftMethod = 'JsonLd' | 'Microdata' | 'PageText';
 
 export type ImportDraftStepGroupDetail = {
     /**
@@ -573,6 +603,10 @@ export type NewRecipe = {
      * The import this recipe is saved from. The recipe is made from the parts sent, not from the import's stored draft, and carries the import's provenance. The import must be the household's, drafted and not yet saved.
      */
     importId?: null | string;
+    /**
+     * True when the member confirmed the parts of the import's draft that a model filled in. Needed when the import's draft says `needsAiReview`; without it the save is refused.
+     */
+    aiReviewed?: null | boolean;
 };
 
 export type NewStep = {
@@ -725,6 +759,10 @@ export type RecipeProvenanceDetail = {
      * The version of the ingredient line parser's rules that read the lines.
      */
     parserVersion: number | string;
+    /**
+     * The model, or the models separated by commas, whose answers filled parts of the draft the member confirmed. Null when no model was used.
+     */
+    aiModel?: null | string;
 };
 
 /**
@@ -1816,7 +1854,7 @@ export type CreateRecipeErrors = {
      */
     404: ProblemDetails;
     /**
-     * The import has no draft, or a recipe was already saved from it. Nothing was saved.
+     * The import has no draft, a recipe was already saved from it, or its draft has parts a model filled in and `aiReviewed` is not true (`import-needs-ai-review`). Nothing was saved.
      */
     409: ProblemDetails;
 };

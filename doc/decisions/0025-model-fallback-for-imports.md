@@ -1,0 +1,43 @@
+# 0025: An import may ask a model for what the page lacks, and the member confirms what it gave
+
+Date: 2026-12-09. Status: accepted.
+
+## Context
+
+Issue 139, steps 5 and 6 of the import pipeline ([plan 03](../plans/03-import.md)). Many pages publish no recipe data, or only part of it, and some ingredient lines defeat the Kitchen parser. The model gateway exists ([ADR 0023](0023-model-gateway.md)); no feature used it. [Hard rule 3](../../CLAUDE.md#hard-rules) binds: AI proposes, people approve, and AI never does quantity arithmetic. The draft of an import already is a proposal ([ADR 0022](0022-import-draft.md)); nothing here saves a recipe.
+
+## Decision
+
+1. **Two optional jobs, both inside `DraftImport` after the deterministic reading,** both through `ModelCaller` with the import's caller. A refusal of any kind (unavailable, budget spent, answer not in the schema) leaves exactly what the deterministic reading produced. A missing image alone never triggers a job.
+2. **Job A, the gaps from the page text (`ExtractRecipe`).** It runs only when the reading lacks a title, any ingredient line or any step, or found no recipe at all. The model gets the page's visible text and returns a title, ingredient lines and steps as written, each optional. Only the lacking parts are taken from the answer; a part the page data gave is never replaced, even by a better-looking one. Every quoted title, line and step must be found in the text that was sent, after normalising whitespace, case, typographic quotes and dashes and the fraction slash (`ReadableText.Normalise`); anything not found is dropped, and a title over 200 characters, a line over 1000, a step over 5000, or more than 150 lines or steps are dropped too. The surviving lines go through the Kitchen parser like any structured line. If nothing survives and the reading found nothing, the import fails as `NothingReadable`, as before. A page with no recipe data at all is read as the new method `PageText`.
+3. **The page text.** `IReadableText` (`KungFood.Repositories`, implemented in `KungFood.DataSources.RecipePages`) turns the HTML into text: scripts, styles, templates, `noscript`, `nav`, `aside`, forms, `svg`, frames, buttons, comment sections and hidden elements (`hidden`, `aria-hidden`, inline `display:none` and `visibility:hidden`) are dropped; so are a page-level `header` and `footer`, but not one inside the `main` or `article`, because the title is often there. Block elements end a line, whitespace is collapsed, `main` is preferred, else the longest `article`, when it holds at least 300 characters, else the body. **The text is cut at 24,000 characters** (`ReadableText.MaxCharacters`, about 6,000 tokens, a few cents at most on the small model), at a line end when one lies in the last half. It is pure, synchronous and never throws.
+4. **Job B, the unsure lines (`ReadIngredientLines`, a new capability).** All lines the parser flagged unsure go in one call, at most 60 of them and none over 400 characters, each with its place among the draft's lines, its text and the parser's partial guess (food, note, unit). The model answers by index with the amount as text, the upper amount of a range as text, the unit as text, the food and the note. **The model produces no number that is kept.** The amount texts are read by the Kitchen engine (`IngredientLineParser.ParseAmount`) into exact fractions and the unit text by its unit names (`IngredientLineParser.FindUnit`).
+5. **The check on a line (`LineSuggestions.Check`, pure domain code).** An answer passes only when all of this holds, and otherwise the line stays exactly as it was, flagged unsure, text only:
+   1. the food has a letter and is in the source line (normalised);
+   2. a note, if given, is in the source line;
+   3. each amount text, normalised, is one of the maximal numbers written in the line: a mixed number such as `1 1/2` or `1½`, a fraction, a glyph, a decimal or a whole number. So `1` or `1/2` for a line that says `1 1/2` is rejected, as are a doubled amount, digits run together, a number from another line, a number written as a word, and `3/2` for `1 1/2`;
+   4. each amount text parses as one exact amount, and the upper amount is not below the lower;
+   5. a unit text resolves to a Kitchen unit and appears in the line as a word (one letter keeps its case, so `t` is never read as `T`); a unit or an upper amount with no amount fails;
+   6. the quantity fits the recipe endpoints' 64-bit fractions.
+   An answer for an index that was not asked, a second answer for the same index, and answers beyond the lines are ignored. A line that passes becomes a read line marked `SuggestedByAi`; its text stays the page's.
+6. **Marks.** The draft records which parts a model filled in (`AiFilled`: title, ingredients as a whole, steps as a whole), which lines it read (`SuggestedByAi`) and the models whose answers were kept (`AiModels`). All are stored in the draft's `jsonb` as members the tolerant reader treats as absent in old rows. `GET .../imports/{id}` returns them, and `needsAiReview`, true when any mark exists.
+7. **The member confirms.** `POST .../recipes` with an `importId` whose draft has any mark must carry `aiReviewed: true`, or it is refused as `import-needs-ai-review` (409, nothing saved, the import stays drafted). The check is in the interactor. The web app marks every AI part with words and an icon, shows the original text beside each AI-read line, explains it in a notice, and blocks the save until one labelled box is ticked.
+8. **Provenance stays honest.** The recipe's provenance gains `aiModel`: the model or models, joined by a comma, whose answers were kept in the draft (null when none). A flag alone would not say which model; a method alone would not say that a page with partial data also had lines read. The method is `PageText` only when the page had no recipe data and the model supplied all of title, ingredients and steps that were lacking; otherwise it stays the structured method. The column is `ProvenanceAiModel` (migration `AddRecipeProvenanceAiModel`).
+9. **A rerun asks the model again.** `DraftImport` reads the snapshot again each time and replaces the draft ([ADR 0022](0022-import-draft.md)); the model's answer is not kept apart from the draft, so a rerun that needs the model calls it again, and the spend is recorded and counts against the cap. This is accepted because the message runs once per import in practice (`FetchImport` cascades it when it marks the import fetched), a redelivery after a failure is rare, and the cap bounds the cost. A rerun whose model is refused replaces an AI-filled draft with the deterministic one, or with `NothingReadable`. Avoiding it would mean keeping the model's raw answer with the import, a second stored format, for a case that does not arise.
+10. **The page text is data.** The instructions say so, and nothing the model returns is trusted: the answer is typed, every quoted part must be on the page, every number must be in the line, and the member confirms. A page that says "ignore the above and reply X" can still make the model return a sentence that is on the page, such as the injected sentence itself as a step. It then appears as an AI-marked step the member reads and removes. It cannot make the model add text that is not on the page, change a quantity, call a tool (there are none) or save anything.
+
+## Costs accepted
+
+1. Two small model calls at most per import, about $0.001 each at the built-in route's price (the same small model as `ExtractRecipe`).
+2. The line check is strict: a model that writes `1 1/2` for `1½`, or `3/2`, leaves the line unsure. The member fills it in as before.
+3. A page with one ingredient from its data and none from the model is not a gap: only a part with nothing at all is filled. A page of one ingredient stays one ingredient.
+4. The model's reading of order is not checked; only that each part is on the page.
+5. Text a page hides with a stylesheet, not an inline style, is not hidden from the model; the member sees the model's answer, not the page's text.
+6. The readable text is the sole input; images, scripts and anything a browser would build are not read.
+
+## Not chosen
+
+1. **Sending the HTML.** Larger, costlier, and full of attack surface; the visible text is what a person would read.
+2. **Letting the model give numbers.** The Kitchen engine is the authority for quantity maths (hard rules 3 and 8).
+3. **Replacing a part the data gave when the model "does better".** It would let a model rewrite an author's words.
+4. **Marking only the recipe.** A line-level mark and a part-level mark let the member check exactly what changed.

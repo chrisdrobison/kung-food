@@ -24,7 +24,7 @@ function lineOf(line: ImportDraftLineDetail): LineDraft {
     chips,
     corrected: !read || !sameChips(chips, read),
     replaced: false,
-    imported: { original: line.text, unsure: line.unsure },
+    imported: { original: line.text, unsure: line.unsure, suggestedByAi: line.suggestedByAi },
   }
 }
 

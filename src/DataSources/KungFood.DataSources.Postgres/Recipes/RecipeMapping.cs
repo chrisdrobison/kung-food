@@ -51,7 +51,8 @@ internal static class RecipeMapping
                     row.ProvenanceMethod!.Value,
                     row.ProvenanceImportId!.Value,
                     row.ProvenanceImportedAt!.Value,
-                    row.ProvenanceParserVersion!.Value
+                    row.ProvenanceParserVersion!.Value,
+                    row.ProvenanceAiModel
                 )
                 : null
         );
@@ -70,6 +71,7 @@ internal static class RecipeMapping
             ProvenanceImportId = recipe.Provenance?.ImportId,
             ProvenanceImportedAt = recipe.Provenance?.ImportedAt,
             ProvenanceParserVersion = recipe.Provenance?.ParserVersion,
+            ProvenanceAiModel = recipe.Provenance?.AiModel,
             IngredientGroups =
             [
                 .. recipe.IngredientGroups.Select(

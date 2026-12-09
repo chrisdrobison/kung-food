@@ -62,6 +62,27 @@ public static class IngredientLineParser
             : new ParsedIngredientLine(text, null, null, null);
     }
 
+    /// <summary>The exact amount a text says on its own ("1 1/2", "½", "2.5"), or null when it is anything else, including a zero denominator.</summary>
+    public static Rational? ParseAmount(string text)
+    {
+        var line = Whitespace.Replace(text.Replace('⁄', '/'), " ").Trim();
+        return ReadNumber(line, 0) is { Valid: true } reading && reading.End == line.Length
+            ? reading.Value
+            : null;
+    }
+
+    /// <summary>The unit a name stands for, as the parser reads it ("cups", "tbsp", "fl oz"), or null when it is not one.</summary>
+    public static Unit? FindUnit(string name)
+    {
+        var line = Whitespace.Replace(name, " ").Trim();
+        return
+            line.Length > 0
+            && ReadUnit(line, 0) is { Unit: { } unit, End: var end }
+            && end == line.Length
+            ? unit
+            : null;
+    }
+
     private static (Quantity? Quantity, string Food, string? Note)? ParseLine(string line)
     {
         Quantity? quantity = null;

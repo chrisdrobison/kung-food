@@ -10,5 +10,6 @@ public static class RecipePagesServices
     public static void AddKungFoodRecipePages(this IHostApplicationBuilder builder)
     {
         builder.Services.AddSingleton<IRecipePageReader, AngleSharpRecipePageReader>();
+        builder.Services.AddSingleton<IReadableText, AngleSharpReadableText>();
     }
 }

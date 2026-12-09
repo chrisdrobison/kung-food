@@ -3,6 +3,7 @@ import type { IngredientLineDetail, NewIngredientLine, NewRecipe, RecipeDetail, 
 import { parseIngredientLine } from '@/kitchen'
 import { relink, replaceMention, type LinkSpan } from './linkSpans'
 import { filterMentionOptions, type Mention, type MentionOption } from '@/ui/mention'
+import type { AiReview } from './aiReview'
 import { isTrailingBlank, moveGroup, moveItem, removeGroup, stepGroup, stepItem, type Delta } from './moves'
 import { readPastedBlock } from './pastedBlock'
 import { amountOf, formatAmount, fromFraction, readAmount, toFraction } from './quantityText'
@@ -28,7 +29,7 @@ export interface LineDraft {
   /** Editing the text just replaced the person's corrections. */
   replaced: boolean
   /** Set on a line read from an imported page: the text as the page gave it, and whether the parser was unsure of it. */
-  imported?: { original: string; unsure: boolean }
+  imported?: { original: string; unsure: boolean; suggestedByAi?: boolean }
 }
 
 export interface IngredientGroupDraft {
@@ -63,6 +64,8 @@ export interface RecipeDraft {
 export interface ImportedDraft {
   importId: string
   draft: RecipeDraft
+  /** Set when a model filled in anything: the member must confirm it before the recipe is saved. */
+  ai?: AiReview
 }
 
 export interface PasteSummary {
@@ -221,6 +224,8 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
   const imported = source && 'draft' in source ? source : undefined
   const detail = source && !imported ? (source as RecipeDetail) : undefined
   const importId = imported?.importId
+  const ai = imported?.ai
+  const aiConfirmed = ref(false)
   const draft = reactive<RecipeDraft>(imported ? imported.draft : detail ? draftOf(detail) : blankDraft())
   const baseline = ref(snapshotOf(draft))
   let version: RecipeDetail['version'] | null = detail?.version ?? null
@@ -460,6 +465,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
         steps: steps.map((step) => ({ text: step.text, links: linkBodies(step) })),
       })),
       ...(importId === undefined ? {} : { importId }),
+      ...(ai === undefined ? {} : { aiReviewed: aiConfirmed.value }),
     }
   }
 
@@ -503,6 +509,8 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
   return {
     draft,
     dirty,
+    ai,
+    aiConfirmed,
     set,
     setLineText,
     setChip,

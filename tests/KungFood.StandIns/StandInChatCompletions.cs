@@ -8,14 +8,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace KungFood.Models.Tests;
+namespace KungFood.StandIns;
 
 // A server on a loopback port that speaks the chat completions wire shape, so an OpenAI-compatible client is proven with no internet.
-internal sealed class LocalChatCompletionsServer : IAsyncDisposable
+// The answer text is chosen per request, so a test can script a model by the schema it was asked for and the text it was given.
+public sealed class StandInChatCompletions : IAsyncDisposable
 {
     private readonly WebApplication _app;
 
-    private LocalChatCompletionsServer(
+    private StandInChatCompletions(
         WebApplication app,
         Uri address,
         ConcurrentQueue<RecordedChatRequest> requests
@@ -30,8 +31,15 @@ internal sealed class LocalChatCompletionsServer : IAsyncDisposable
 
     public ConcurrentQueue<RecordedChatRequest> Requests { get; }
 
-    public static async Task<LocalChatCompletionsServer> StartAsync(
+    public static Task<StandInChatCompletions> StartAsync(
         string answerText,
+        int status = 200,
+        int promptTokens = 120,
+        int completionTokens = 30
+    ) => StartAsync(_ => answerText, status, promptTokens, completionTokens);
+
+    public static async Task<StandInChatCompletions> StartAsync(
+        Func<RecordedChatRequest, string> answer,
         int status = 200,
         int promptTokens = 120,
         int completionTokens = 30
@@ -47,24 +55,23 @@ internal sealed class LocalChatCompletionsServer : IAsyncDisposable
         app.Run(async context =>
         {
             using var reader = new StreamReader(context.Request.Body);
-            requests.Enqueue(
-                new RecordedChatRequest(
-                    context.Request.Method,
-                    context.Request.Path,
-                    context.Request.Headers.Authorization.ToString(),
-                    await reader.ReadToEndAsync()
-                )
+            var recorded = new RecordedChatRequest(
+                context.Request.Method,
+                context.Request.Path,
+                context.Request.Headers.Authorization.ToString(),
+                await reader.ReadToEndAsync()
             );
+            requests.Enqueue(recorded);
             context.Response.StatusCode = status;
             context.Response.ContentType = "application/json";
             await context.Response.WriteAsync(
                 status == 200
-                    ? Completion(answerText, promptTokens, completionTokens)
+                    ? Completion(answer(recorded), promptTokens, completionTokens)
                     : """{"error":{"message":"stand-in failure"}}"""
             );
         });
         await app.StartAsync();
-        return new LocalChatCompletionsServer(
+        return new StandInChatCompletions(
             app,
             new Uri(app.Urls.First().Replace("localhost", "127.0.0.1")),
             requests

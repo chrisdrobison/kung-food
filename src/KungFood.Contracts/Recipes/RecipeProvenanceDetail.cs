@@ -6,10 +6,12 @@ namespace KungFood.Contracts;
 /// <param name="ImportId">The import it came from; that import holds the page's snapshot.</param>
 /// <param name="ImportedAt">When the page was fetched.</param>
 /// <param name="ParserVersion">The version of the ingredient line parser's rules that read the lines.</param>
+/// <param name="AiModel">The model, or the models separated by commas, whose answers filled parts of the draft the member confirmed. Null when no model was used.</param>
 public sealed record RecipeProvenanceDetail(
     string SourceUrl,
     ImportDraftMethod Method,
     Guid ImportId,
     DateTimeOffset ImportedAt,
-    int ParserVersion
+    int ParserVersion,
+    string? AiModel = null
 );

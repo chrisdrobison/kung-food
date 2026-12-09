@@ -10,6 +10,7 @@ export const appIcons = [
   'lucide:log-out',
   'lucide:refrigerator',
   'lucide:shopping-cart',
+  'lucide:sparkles',
   'lucide:triangle-alert',
   'lucide:user-round',
 ] as const

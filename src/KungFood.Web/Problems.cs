@@ -113,6 +113,12 @@ internal static class Problems
         StatusCodes.Status409Conflict
     );
 
+    internal static readonly Problem ImportNeedsAiReview = new(
+        "urn:kungfood:problem:import-needs-ai-review",
+        "The parts a model filled in must be confirmed before saving",
+        StatusCodes.Status409Conflict
+    );
+
     internal static readonly Problem OwnerOnly = new(
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",

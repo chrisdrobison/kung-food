@@ -4,8 +4,11 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import type { RecipeDetail } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppField from '@/ui/AppField.vue'
 import AppSortable from '@/ui/AppSortable.vue'
+import AiMark from './AiMark.vue'
+import { aiConfirmLabel, aiNotice } from './aiReview'
 import IngredientGroupEditor from './IngredientGroupEditor.vue'
 import StepGroupEditor from './StepGroupEditor.vue'
 import { createRecipeEditor, type ImportedDraft } from './recipeEditor'
@@ -17,7 +20,7 @@ const props = defineProps<{ recipe?: RecipeDetail; imported?: ImportedDraft; hea
 const router = useRouter()
 const form = ref<HTMLElement | null>(null)
 const editor = createRecipeEditor(props.recipe ?? props.imported)
-const { working, errors, alert, conflict, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value)
+const { working, errors, alert, conflict, confirmProblem, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value)
 const { message: announcement, moves } = provideEditorMoves(editor, () => form.value)
 
 const leaveQuestion = 'Leave without saving? What you changed here will be lost.'
@@ -66,18 +69,26 @@ function addStepGroup() {
           <AppButton class="mt-2" variant="secondary" label="Load the latest version" @click="loadLatest" />
         </AppAlert>
 
-        <AppField
-          label="Title"
-          name="title"
-          autocomplete="off"
-          required
-          :model-value="editor.draft.title"
-          :error="errors.title"
-          @update:model-value="editor.set(editor.draft, 'title', $event)"
-        />
+        <AppAlert v-if="editor.ai" tone="caution" title="AI filled in part of this recipe" data-ai-notice>
+          {{ aiNotice(editor.ai) }}
+        </AppAlert>
+
+        <div class="space-y-2">
+          <AppField
+            label="Title"
+            name="title"
+            autocomplete="off"
+            required
+            :model-value="editor.draft.title"
+            :error="errors.title"
+            @update:model-value="editor.set(editor.draft, 'title', $event)"
+          />
+          <AiMark v-if="editor.ai?.title" part="title" text="Filled in by AI from the page's text. Check it." />
+        </div>
 
         <section class="space-y-3" aria-labelledby="editor-ingredients">
           <h2 id="editor-ingredients" class="text-lg font-semibold">Ingredients</h2>
+          <AiMark v-if="editor.ai?.ingredients" part="ingredients" text="Filled in by AI from the page's text. Check every line." />
           <AppAlert v-if="editor.pasted.value" tone="good">
             <div class="flex flex-wrap items-center gap-2">
               <span>{{ describePaste(editor.pasted.value) }}</span>
@@ -99,6 +110,7 @@ function addStepGroup() {
 
         <section class="space-y-3" aria-labelledby="editor-steps">
           <h2 id="editor-steps" class="text-lg font-semibold">Steps</h2>
+          <AiMark v-if="editor.ai?.steps" part="steps" text="Filled in by AI from the page's text. Check every step." />
           <AppSortable kind="step-group" list-id="step-groups" class="space-y-3" @move="moves.steps.dropGroup">
             <StepGroupEditor
               v-for="(group, index) in editor.draft.stepGroups"
@@ -111,6 +123,15 @@ function addStepGroup() {
           </AppSortable>
           <AppButton variant="secondary" label="Add a step group" @click="addStepGroup" />
         </section>
+
+        <AppCheckbox
+          v-if="editor.ai"
+          v-model="editor.aiConfirmed.value"
+          data-ai-confirm
+          :label="aiConfirmLabel"
+          :error="confirmProblem"
+          describedby="ai-confirm-problem"
+        />
 
         <div class="flex flex-wrap gap-3">
           <AppButton type="submit" label="Save recipe" :loading="working" />

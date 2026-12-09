@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import RecipeEditor from '@/features/recipe/editor/RecipeEditor.vue'
+import { aiReviewOf } from '@/features/recipe/editor/aiReview'
 import { draftFromImport } from '@/features/recipe/editor/draftFromImport'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -49,7 +50,9 @@ const announcement = computed(() => {
 })
 
 const imported = computed(() =>
-  detail.value?.draft ? { importId: props.importId, draft: draftFromImport(detail.value.draft) } : null,
+  detail.value?.draft
+    ? { importId: props.importId, draft: draftFromImport(detail.value.draft), ai: aiReviewOf(detail.value.draft) }
+    : null,
 )
 const sourceUrl = computed(() => detail.value?.snapshot?.finalUrl ?? detail.value?.url ?? '')
 

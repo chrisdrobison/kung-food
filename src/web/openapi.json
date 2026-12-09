@@ -1483,7 +1483,7 @@
           "Recipes"
         ],
         "summary": "Creates a recipe from parts the caller has already structured.",
-        "description": "With an \u0060importId\u0060 the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import\u0027s provenance.\nProvenance is never taken from the request. The import records that it was saved and as which recipe.",
+        "description": "With an \u0060importId\u0060 the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import\u0027s provenance.\nProvenance is never taken from the request. The import records that it was saved and as which recipe.\nWhen the import\u0027s draft has anything a model filled in (\u0060needsAiReview\u0060), the member must confirm it: send \u0060aiReviewed: true\u0060.",
         "operationId": "CreateRecipe",
         "parameters": [
           {
@@ -1560,7 +1560,7 @@
             }
           },
           "409": {
-            "description": "The import has no draft, or a recipe was already saved from it. Nothing was saved.",
+            "description": "The import has no draft, a recipe was already saved from it, or its draft has parts a model filled in and \u0060aiReviewed\u0060 is not true (\u0060import-needs-ai-review\u0060). Nothing was saved.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2330,6 +2330,29 @@
         },
         "description": "An import of a web page into a household."
       },
+      "ImportDraftAiPartsDetail": {
+        "required": [
+          "title",
+          "ingredients",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "boolean",
+            "description": "The title came from the page text by a model."
+          },
+          "ingredients": {
+            "type": "boolean",
+            "description": "The ingredient lines, as a whole, came from the page text by a model."
+          },
+          "steps": {
+            "type": "boolean",
+            "description": "The steps, as a whole, came from the page text by a model."
+          }
+        },
+        "description": "Which parts of a draft a model copied from the page\u0027s readable text because the page\u0027s recipe data lacked them."
+      },
       "ImportDraftCompletenessDetail": {
         "required": [
           "hasName",
@@ -2372,7 +2395,9 @@
           "author",
           "sourceUrl",
           "method",
-          "completeness"
+          "completeness",
+          "aiFilled",
+          "needsAiReview"
         ],
         "type": "object",
         "properties": {
@@ -2469,6 +2494,14 @@
           "completeness": {
             "description": "Which parts the page gave.",
             "$ref": "#/components/schemas/ImportDraftCompletenessDetail"
+          },
+          "aiFilled": {
+            "description": "Which parts a model copied from the page\u0027s readable text because the page\u0027s recipe data lacked them.",
+            "$ref": "#/components/schemas/ImportDraftAiPartsDetail"
+          },
+          "needsAiReview": {
+            "type": "boolean",
+            "description": "True when anything in the draft, a part or a line, came from a model. Saving it then needs the member\u0027s confirmation (\u0060aiReviewed\u0060)."
           }
         },
         "description": "The recipe an import read from its page, for a person to review. Whatever the page did not give is null or empty."
@@ -2504,7 +2537,8 @@
           "food",
           "note",
           "quantityTo",
-          "unsure"
+          "unsure",
+          "suggestedByAi"
         ],
         "type": "object",
         "properties": {
@@ -2557,7 +2591,11 @@
           },
           "unsure": {
             "type": "boolean",
-            "description": "True when the parser could not read the line. Then only \u0060text\u0060 is set."
+            "description": "True when neither the parser nor a model could read the line. Then only \u0060text\u0060 is set."
+          },
+          "suggestedByAi": {
+            "type": "boolean",
+            "description": "True when the parser could not read the line and a model did, and its answer passed the checks (every number and the food are in the text). The member must confirm it."
           }
         },
         "description": "An ingredient line of a draft, shaped like NewIngredientLine so a reviewed line can be sent to the recipe endpoints unchanged."
@@ -2565,7 +2603,8 @@
       "ImportDraftMethod": {
         "enum": [
           "JsonLd",
-          "Microdata"
+          "Microdata",
+          "PageText"
         ],
         "type": "string",
         "description": "Which structured data of the page a draft was read from."
@@ -3086,6 +3125,13 @@
             ],
             "description": "The import this recipe is saved from. The recipe is made from the parts sent, not from the import\u0027s stored draft, and carries the import\u0027s provenance. The import must be the household\u0027s, drafted and not yet saved.",
             "format": "uuid"
+          },
+          "aiReviewed": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True when the member confirmed the parts of the import\u0027s draft that a model filled in. Needed when the import\u0027s draft says \u0060needsAiReview\u0060; without it the save is refused."
           }
         },
         "description": "A recipe to create, already split into its structured parts."
@@ -3458,6 +3504,13 @@
             ],
             "description": "The version of the ingredient line parser\u0027s rules that read the lines.",
             "format": "int32"
+          },
+          "aiModel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The model, or the models separated by commas, whose answers filled parts of the draft the member confirmed. Null when no model was used."
           }
         },
         "description": "Where a recipe saved from an import came from and how it was read. Set when the recipe is saved; later edits never change it."

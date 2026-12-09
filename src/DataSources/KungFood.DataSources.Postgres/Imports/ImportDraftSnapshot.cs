@@ -17,5 +17,9 @@ internal sealed record ImportDraftSnapshot(
     bool HasName,
     bool HasIngredients,
     bool HasSteps,
-    bool HasImage
+    bool HasImage,
+    bool? AiTitle = null,
+    bool? AiIngredients = null,
+    bool? AiSteps = null,
+    List<string>? AiModels = null
 );

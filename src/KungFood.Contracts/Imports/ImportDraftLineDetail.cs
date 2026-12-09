@@ -7,7 +7,8 @@ namespace KungFood.Contracts;
 /// <param name="Food">The food as plain text. Null when the line could not be read.</param>
 /// <param name="Note">A preparation note, or null.</param>
 /// <param name="QuantityTo">The upper bound when the amount is a range, otherwise null.</param>
-/// <param name="Unsure">True when the parser could not read the line. Then only <c>text</c> is set.</param>
+/// <param name="Unsure">True when neither the parser nor a model could read the line. Then only <c>text</c> is set.</param>
+/// <param name="SuggestedByAi">True when the parser could not read the line and a model did, and its answer passed the checks (every number and the food are in the text). The member must confirm it.</param>
 public sealed record ImportDraftLineDetail(
     string Text,
     Fraction? Quantity,
@@ -15,5 +16,6 @@ public sealed record ImportDraftLineDetail(
     string? Food,
     string? Note,
     Fraction? QuantityTo,
-    bool Unsure
+    bool Unsure,
+    bool SuggestedByAi
 );

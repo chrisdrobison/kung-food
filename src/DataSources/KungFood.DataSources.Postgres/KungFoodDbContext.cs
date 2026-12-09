@@ -126,6 +126,7 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .Property(r => r.ProvenanceSourceUrl)
                 .HasMaxLength(Domain.Imports.ImportRules.UrlMaxLength);
             recipe.Property(r => r.ProvenanceMethod).HasConversion<string>().HasMaxLength(20);
+            recipe.Property(r => r.ProvenanceAiModel).HasMaxLength(300);
             recipe
                 .HasOne<Household>()
                 .WithMany()

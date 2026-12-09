@@ -2,8 +2,10 @@ using FluentResults;
 using KungFood.Application.Imports;
 using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
+using KungFood.Domain.Models;
 using KungFood.Repositories;
 using KungFood.Specs.Households;
+using KungFood.Specs.Models;
 using KungFood.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Wolverine;
@@ -15,7 +17,7 @@ internal static class ImportsSystem
 {
     public static readonly Uri Page = new("https://recipes.example/pancakes");
 
-    public static Task<SpecSystem> StartAsync() =>
+    public static Task<SpecSystem> StartAsync(decimal? monthlyCapUsd = null) =>
         SpecSystem.StartAsync(
             services =>
             {
@@ -25,6 +27,26 @@ internal static class ImportsSystem
                 services.AddSingleton<FakeRecipePageReader>();
                 services.AddSingleton<IRecipePageReader>(sp =>
                     sp.GetRequiredService<FakeRecipePageReader>()
+                );
+                services.AddSingleton<FakeReadableText>();
+                services.AddSingleton<IReadableText>(sp =>
+                    sp.GetRequiredService<FakeReadableText>()
+                );
+                services.AddSingleton<FakeModelGateway>(_ =>
+                {
+                    var gateway = new FakeModelGateway();
+                    gateway.IsUnavailable("no model is configured");
+                    return gateway;
+                });
+                services.AddSingleton<IModelGateway>(sp =>
+                    sp.GetRequiredService<FakeModelGateway>()
+                );
+                services.AddSingleton<InMemoryModelUsageRepository>();
+                services.AddSingleton<IModelUsageRepository>(sp =>
+                    sp.GetRequiredService<InMemoryModelUsageRepository>()
+                );
+                services.AddSingleton(
+                    monthlyCapUsd is { } cap ? new ModelBudget(cap) : new ModelBudget()
                 );
                 services.AddSingleton<InMemoryBlobStore>();
                 services.AddSingleton<IBlobStore>(sp => sp.GetRequiredService<InMemoryBlobStore>());

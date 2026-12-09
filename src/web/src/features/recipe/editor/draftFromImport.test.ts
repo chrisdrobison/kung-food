@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ImportDraftDetail, ImportDraftLineDetail } from '@/api'
 import { createRecipeEditor } from './recipeEditor'
+import { aiReviewOf } from './aiReview'
 import { draftFromImport } from './draftFromImport'
 
 const importLine = (over: Partial<ImportDraftLineDetail> = {}): ImportDraftLineDetail => ({
@@ -11,6 +12,7 @@ const importLine = (over: Partial<ImportDraftLineDetail> = {}): ImportDraftLineD
   food: 'flour',
   note: 'sifted',
   unsure: false,
+  suggestedByAi: false,
   ...over,
 })
 
@@ -28,6 +30,8 @@ const imported = (over: Partial<ImportDraftDetail> = {}): ImportDraftDetail => (
   sourceUrl: 'https://recipes.example/pancakes',
   method: 'JsonLd',
   completeness: { hasName: true, hasIngredients: true, hasSteps: true, hasImage: true },
+  aiFilled: { title: false, ingredients: false, steps: false },
+  needsAiReview: false,
   ...over,
 })
 
@@ -64,8 +68,8 @@ describe('the editor draft read from an import draft', () => {
 
     const lines = draftFromImport(imported({ ingredientGroups: [{ name: null, lines: [importLine(), unsure] }] })).ingredientGroups[0]!.lines
 
-    expect(lines[0]!.imported).toEqual({ original: '1 1/2 cups flour, sifted', unsure: false })
-    expect(lines[1]!.imported).toEqual({ original: '~~ a pinch of ??? ~~', unsure: true })
+    expect(lines[0]!.imported).toEqual({ original: '1 1/2 cups flour, sifted', unsure: false, suggestedByAi: false })
+    expect(lines[1]!.imported).toEqual({ original: '~~ a pinch of ??? ~~', unsure: true, suggestedByAi: false })
   })
 
   it('shows empty quantity, unit and food boxes on an unsure line so they can be filled', () => {
@@ -126,5 +130,34 @@ describe('the editor draft read from an import draft', () => {
 
   it('sends no import id for a recipe made by hand', () => {
     expect(createRecipeEditor().toNewRecipe()).not.toHaveProperty('importId')
+  })
+})
+
+describe('what a model filled in', () => {
+  const marked = () => imported({ needsAiReview: true, ingredientGroups: [{ name: null, lines: [importLine(), importLine({ suggestedByAi: true })] }] })
+
+  it('keeps the mark of each line the model read', () => {
+    const lines = draftFromImport(marked()).ingredientGroups[0]!.lines
+
+    expect(lines.map((l) => l.imported!.suggestedByAi)).toEqual([false, true])
+  })
+
+  it('sends the confirmation only when something was filled in, and as what the member ticked', () => {
+    const detail = marked()
+    const editor = createRecipeEditor({ importId: 'import-1', draft: draftFromImport(detail), ai: aiReviewOf(detail) })
+
+    expect(editor.toNewRecipe().aiReviewed).toBe(false)
+    editor.aiConfirmed.value = true
+    expect(editor.toNewRecipe().aiReviewed).toBe(true)
+    expect(createRecipeEditor({ importId: 'import-1', draft: draftFromImport(imported()) }).toNewRecipe()).not.toHaveProperty('aiReviewed')
+  })
+
+  it('does not count the confirmation as a change that would be lost on leaving', () => {
+    const detail = marked()
+    const editor = createRecipeEditor({ importId: 'import-1', draft: draftFromImport(detail), ai: aiReviewOf(detail) })
+
+    editor.aiConfirmed.value = true
+
+    expect(editor.dirty.value).toBe(false)
   })
 })

@@ -27,6 +27,7 @@ const pageLine = (over: Partial<ImportDraftLineDetail> = {}): ImportDraftLineDet
   food: 'flour',
   note: 'sifted',
   unsure: false,
+  suggestedByAi: false,
   ...over,
 })
 const unsureLine = pageLine({ text: 'a squeeze of ??? to finish', quantity: null, unit: null, food: null, note: null, unsure: true })
@@ -45,6 +46,8 @@ const draft = (over: Partial<ImportDraftDetail> = {}): ImportDraftDetail => ({
   sourceUrl: 'https://recipes.example/pancakes',
   method: 'JsonLd',
   completeness: { hasName: true, hasIngredients: true, hasSteps: false, hasImage: false },
+  aiFilled: { title: false, ingredients: false, steps: false },
+  needsAiReview: false,
   ...over,
 })
 
@@ -346,5 +349,118 @@ describe('an import that cannot be opened', () => {
 
     expect(app.root.querySelector('h1')!.textContent).toBe('Importing needs a connection')
     expect(app.button('Try again')).toBeTruthy()
+  })
+})
+
+describe('a draft a model filled in', () => {
+  const aiDraft = () =>
+    draft({
+      method: 'PageText',
+      aiFilled: { title: true, ingredients: true, steps: false },
+      needsAiReview: true,
+      ingredientGroups: [
+        {
+          name: null,
+          lines: [
+            pageLine(),
+            pageLine({ text: '– 2 cups rice', quantity: { numerator: 2, denominator: 1 }, unit: 'cup', food: 'rice', note: null, suggestedByAi: true }),
+          ],
+        },
+      ],
+    })
+  const openAi = (extra: Answers = {}) =>
+    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(detail({ draft: aiDraft() })), ...extra })
+  const confirm = (app: App) => app.root.querySelector<HTMLElement>('[data-ai-confirm] [role="checkbox"]')!
+
+  it('says in a notice at the top what AI filled in and that it may be wrong', async () => {
+    const app = await openAi()
+
+    const notice = app.root.querySelector('[data-ai-notice]')!.textContent!
+    expect(notice).toContain('AI copied the title and the ingredients from the page')
+    expect(notice).toContain('also read 1 ingredient line')
+    expect(notice).toContain('AI can be wrong')
+  })
+
+  it('marks the title and the ingredients with words and an icon, and not the steps', async () => {
+    const app = await openAi()
+
+    for (const part of ['title', 'ingredients']) {
+      const mark = app.root.querySelector(`[data-ai-mark="${part}"]`)!
+      expect(mark.textContent).toContain('Filled in by AI')
+      expect(mark.querySelector('svg, [class*="i-lucide"], span.iconify')).not.toBeNull()
+    }
+    expect(app.root.querySelector('[data-ai-mark="steps"]')).toBeNull()
+  })
+
+  it('marks the line AI read with words and an icon and keeps the original text in view', async () => {
+    const app = await openAi()
+
+    const marked = app.root.querySelectorAll('[data-ai-line]')
+    expect(marked).toHaveLength(1)
+    expect(marked[0]!.textContent).toContain('Suggested by AI')
+    expect(marked[0]!.querySelector('svg, [class*="i-lucide"], span.iconify')).not.toBeNull()
+    expect(app.root.querySelector('[data-ai-line] + [data-original]')!.textContent).toContain('– 2 cups rice')
+  })
+
+  it('blocks saving until the box is ticked: nothing is sent, focus goes to the box and a message says why', async () => {
+    const app = await openAi()
+
+    app.button('Save recipe').click()
+    await later(app)
+
+    expect(posted(app, recipes)).toHaveLength(0)
+    expect(document.activeElement).toBe(confirm(app))
+    expect(app.root.querySelector('[data-ai-confirm] [role="alert"]')!.textContent).toContain('tick the box')
+  })
+
+  it('sends the confirmation with the save once the box is ticked, and editing a line does not remove the need', async () => {
+    const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
+    const app = await openAi({
+      [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
+      [`GET ${recipes}/new-recipe`]: () => Response.json(created),
+    })
+    app.type(app.input('Ingredient 2'), '– 3 cups rice')
+    await app.settle()
+    app.button('Save recipe').click()
+    await later(app)
+    expect(posted(app, recipes)).toHaveLength(0)
+
+    confirm(app).click()
+    await app.settle()
+    app.button('Save recipe').click()
+    await later(app)
+
+    const body = (await posted(app, recipes)[0]!.json()) as NewRecipe
+    expect(body.importId).toBe(importId)
+    expect(body.aiReviewed).toBe(true)
+  })
+
+  it('shows no notice, marks or box for a draft the page gave on its own, and sends no confirmation', async () => {
+    const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
+    const app = await open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () => Response.json(detail()),
+      [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
+      [`GET ${recipes}/new-recipe`]: () => Response.json(created),
+    })
+
+    expect(app.root.querySelector('[data-ai-notice], [data-ai-mark], [data-ai-line], [data-ai-confirm]')).toBeNull()
+    app.button('Save recipe').click()
+    await later(app)
+
+    expect(((await posted(app, recipes)[0]!.json()) as NewRecipe).aiReviewed).toBeUndefined()
+  })
+
+  it('moves focus to the box when the server asks for the confirmation', async () => {
+    const app = await openAi({
+      [`POST ${recipes}`]: () => refusal(409, 'import-needs-ai-review', 'Check them.'),
+    })
+    confirm(app).click()
+    await app.settle()
+
+    app.button('Save recipe').click()
+    await later(app)
+
+    expect(posted(app, recipes)).toHaveLength(1)
+    expect(document.activeElement).toBe(confirm(app))
   })
 })

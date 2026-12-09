@@ -3,6 +3,7 @@ using FluentResults;
 using KungFood.Application.Imports;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Imports;
+using KungFood.Interactors.Models;
 using KungFood.Repositories;
 using Wolverine;
 using Wolverine.Attributes;
@@ -90,6 +91,8 @@ public static class ImportsHandlers
         IImportRepository imports,
         IBlobStore blobs,
         IRecipePageReader reader,
+        IReadableText readable,
+        ModelCaller models,
         CancellationToken cancellationToken
     )
     {
@@ -104,12 +107,21 @@ public static class ImportsHandlers
             ?? throw new InvalidOperationException(
                 $"The snapshot of import {command.ImportId} is missing from the blob store."
             );
-        var recipe = reader.Read(
-            PageText.Decode(page.Content, snapshot.Charset),
-            snapshot.FinalUrl
-        );
+        var html = PageText.Decode(page.Content, snapshot.Charset);
+        var recipe = reader.Read(html, snapshot.FinalUrl);
 
-        if (recipe is not null && ImportDraft.From(recipe) is { } draft)
+        if (
+            await ImportModelFallback.DraftAsync(
+                command.Caller,
+                recipe,
+                html,
+                snapshot.FinalUrl,
+                readable,
+                models,
+                cancellationToken
+            ) is
+            { } draft
+        )
             await imports.MarkDraftedAsync(householdId, command.ImportId, draft, cancellationToken);
         else
             await imports.MarkFailedAsync(

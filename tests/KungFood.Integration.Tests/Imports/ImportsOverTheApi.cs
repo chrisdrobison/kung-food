@@ -205,6 +205,101 @@ public class ImportsOverTheApi
     }
 
     [Test]
+    public async Task A_page_with_no_recipe_data_is_drafted_from_its_text_by_the_model_marked_and_saved_only_after_the_member_confirms()
+    {
+        const string flatbreads = "Sunday Flatbreads Integration";
+        System.Model.Answer(
+            "PageGapsAnswer",
+            flatbreads,
+            $$"""{"title":"{{flatbreads}}","ingredients":["– 2 cups plain flour","1 tsp fine salt"],"steps":["Mix and knead.","Cook in a hot pan."]}"""
+        );
+        System.Model.Answer(
+            "IngredientLinesAnswer",
+            "– 2 cups plain flour",
+            """{"lines":[{"index":0,"amount":"2","amountTo":null,"unit":"cups","food":"plain flour","note":null},{"index":1,"amount":"3","amountTo":null,"unit":null,"food":"salt","note":null}]}"""
+        );
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string>
+            {
+                ["/flatbread"] =
+                    $"<html><body><h1>{flatbreads}</h1><ul><li>– 2 cups plain flour</li><li>1 tsp fine salt</li></ul><ol><li>Mix and knead.</li><li>Cook in a hot pan.</li></ol></body></html>",
+            }
+        );
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+
+        var started = await browser.Post(
+            $"/api/households/{household}/imports",
+            new { url = site.UrlOf("/flatbread").AbsoluteUri }
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        var settled = await Settled(browser, household, importId);
+
+        await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
+        var draft = settled.GetProperty("draft");
+        await Assert.That(draft.GetProperty("method").GetString()).IsEqualTo("PageText");
+        await Assert.That(draft.GetProperty("needsAiReview").GetBoolean()).IsTrue();
+        var filled = draft.GetProperty("aiFilled");
+        await Assert.That(filled.GetProperty("title").GetBoolean()).IsTrue();
+        await Assert.That(filled.GetProperty("ingredients").GetBoolean()).IsTrue();
+        await Assert.That(filled.GetProperty("steps").GetBoolean()).IsTrue();
+        var lines = draft.GetProperty("ingredientGroups")[0].GetProperty("lines");
+        await Assert.That(lines[0].GetProperty("suggestedByAi").GetBoolean()).IsTrue();
+        await Assert.That(lines[0].GetProperty("unsure").GetBoolean()).IsFalse();
+        await Assert.That(lines[0].GetProperty("unit").GetString()).IsEqualTo("cup");
+        await Assert.That(lines[0].GetProperty("food").GetString()).IsEqualTo("plain flour");
+        await Assert.That(lines[1].GetProperty("suggestedByAi").GetBoolean()).IsFalse();
+        await Assert
+            .That(
+                System
+                    .Model.Requests.Where(r => r.UserText.Contains(flatbreads))
+                    .Select(r => r.SchemaName)
+            )
+            .IsEquivalentTo(["PageGapsAnswer"]);
+
+        var body = new
+        {
+            title = flatbreads,
+            importId,
+            ingredientGroups = new[]
+            {
+                new
+                {
+                    name = (string?)null,
+                    lines = new[] { new { text = "2 cups plain flour", food = "plain flour" } },
+                },
+            },
+            stepGroups = new[]
+            {
+                new { name = (string?)null, steps = new[] { new { text = "Mix and knead." } } },
+            },
+        };
+        var unconfirmed = await browser.Post($"/api/households/{household}/recipes", body);
+        var confirmed = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new
+            {
+                body.title,
+                body.importId,
+                body.ingredientGroups,
+                body.stepGroups,
+                aiReviewed = true,
+            }
+        );
+
+        await AssertProblem(unconfirmed, HttpStatusCode.Conflict, "import-needs-ai-review");
+        await Assert.That(confirmed.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        var provenance = (await confirmed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(
+            "provenance"
+        );
+        await Assert.That(provenance.GetProperty("method").GetString()).IsEqualTo("PageText");
+        await Assert.That(provenance.GetProperty("aiModel").GetString()).IsEqualTo("stand-in");
+    }
+
+    [Test]
     public async Task An_address_that_is_not_http_or_https_is_refused_and_nothing_is_recorded()
     {
         using var browser = NewBrowser();

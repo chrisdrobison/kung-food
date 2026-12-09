@@ -4,13 +4,17 @@ using KungFood.Repositories;
 namespace KungFood.Specs.Models;
 
 // Answers from a script and remembers every request, so a spec can see that nothing was sent.
+// An answer is kept per answer type, so one spec can script two jobs; a refusal applies to every type.
 public sealed class FakeModelGateway : IModelGateway
 {
     private readonly object _gate = new();
     private readonly List<(ModelCapability Capability, string Instructions, string Input)> _asked =
     [];
-    private Func<Type, object> _script = _ =>
-        throw new InvalidOperationException("The fake model gateway has no script.");
+    private readonly Dictionary<Type, object> _answers = [];
+    private Func<Type, object> _fallback = type =>
+        throw new InvalidOperationException(
+            $"The fake model gateway has no script for {type.Name}."
+        );
 
     public IReadOnlyList<(ModelCapability Capability, string Instructions, string Input)> Asked
     {
@@ -21,22 +25,16 @@ public sealed class FakeModelGateway : IModelGateway
         }
     }
 
-    public void Answers<T>(T value, ModelUsage usage) =>
-        _script = _ => ModelOutcome<T>.Answered(new ModelAnswer<T>(value, usage));
+    public void Answers<T>(T value, ModelUsage usage)
+    {
+        lock (_gate)
+            _answers[typeof(T)] = ModelOutcome<T>.Answered(new ModelAnswer<T>(value, usage));
+    }
 
-    public void IsUnavailable(string reason) =>
-        _script = type =>
-            typeof(ModelOutcome<>)
-                .MakeGenericType(type)
-                .GetMethod(nameof(ModelOutcome<>.Unavailable))!
-                .Invoke(null, [reason])!;
+    public void IsUnavailable(string reason) => Refuses(nameof(ModelOutcome<>.Unavailable), reason);
 
     public void AnswersOutOfSchema(string reason, ModelUsage usage) =>
-        _script = type =>
-            typeof(ModelOutcome<>)
-                .MakeGenericType(type)
-                .GetMethod(nameof(ModelOutcome<>.NonConforming))!
-                .Invoke(null, [reason, usage])!;
+        Refuses(nameof(ModelOutcome<>.NonConforming), reason, usage);
 
     public Task<ModelOutcome<T>> AskAsync<T>(
         ModelCapability capability,
@@ -46,7 +44,26 @@ public sealed class FakeModelGateway : IModelGateway
     )
     {
         lock (_gate)
+        {
             _asked.Add((capability, instructions, input));
-        return Task.FromResult((ModelOutcome<T>)_script(typeof(T)));
+            return Task.FromResult(
+                (ModelOutcome<T>)(
+                    _answers.TryGetValue(typeof(T), out var answer) ? answer : _fallback(typeof(T))
+                )
+            );
+        }
+    }
+
+    private void Refuses(string factory, params object[] arguments)
+    {
+        lock (_gate)
+        {
+            _answers.Clear();
+            _fallback = type =>
+                typeof(ModelOutcome<>)
+                    .MakeGenericType(type)
+                    .GetMethod(factory)!
+                    .Invoke(null, arguments)!;
+        }
     }
 }

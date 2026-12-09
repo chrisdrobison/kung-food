@@ -23,6 +23,7 @@ A test fails when `src/KungFood.Web` names a type that is not listed here, and w
 | `urn:kungfood:problem:no-such-import` | 404 | The household has no import with that id, whether reading it or saving a recipe from it (`importId` of a new recipe). Another household's import is the same response. |
 | `urn:kungfood:problem:import-has-no-draft` | 409 | A recipe was to be saved from an import that has no draft: it is still queued or fetched, or it failed. Nothing is saved. |
 | `urn:kungfood:problem:import-already-saved` | 409 | A recipe was to be saved from an import that was already saved, whether by this request losing a race or by an earlier one. Nothing is saved; the import's `recipeId` says which recipe it made. |
+| `urn:kungfood:problem:import-needs-ai-review` | 409 | A recipe was to be saved from an import whose draft has parts a model filled in or ingredient lines a model read (`needsAiReview`), and the request did not say `aiReviewed: true`. Nothing is saved and the import stays drafted. |
 | `urn:kungfood:problem:owner-only` | 403 | A member who is not an owner of the household tried to create, list or revoke its invitations. |
 | `urn:kungfood:problem:no-such-invitation` | 404 | The household has no open invitation with that id: it does not exist, was used, revoked or expired, or belongs to another household. |
 | `urn:kungfood:problem:invitation-not-usable` | 404 | The token of an invitation to accept is unknown, expired, already used or revoked, or is not shaped like a token. All of these give this one response. |

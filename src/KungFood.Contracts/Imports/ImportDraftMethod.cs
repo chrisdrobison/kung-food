@@ -11,4 +11,7 @@ public enum ImportDraftMethod
 
     /// <summary>A schema.org Recipe in microdata attributes.</summary>
     Microdata,
+
+    /// <summary>The page had no recipe data; a model copied the missing parts from its readable text.</summary>
+    PageText,
 }

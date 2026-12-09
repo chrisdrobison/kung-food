@@ -25,13 +25,17 @@ Section `Models` (environment variables use `__`, for example `Models__Provider`
 | `RequestTimeout` | Default `00:01:30`. |
 | `Routing:<Capability>:<Provider>:Model`, `InputPerMillionUsd`, `OutputPerMillionUsd` | The model and its prices. Replaces the built-in route as a whole. |
 
-Built-in routes: `ExtractRecipe` on Bedrock (`global.anthropic.claude-haiku-5-5`) and Anthropic (`claude-haiku-5-5`), $0.10 input and $0.50 output per million tokens. Check them against the provider's current price list. OpenAI and OpenAI-compatible have none; configure one, for example:
+Capabilities: `ExtractRecipe` (the page text, for the parts a page's recipe data lacks) and `ReadIngredientLines` (the lines the parser was unsure of); both are used by an import ([ADR 0025](../../../doc/decisions/0025-model-fallback-for-imports.md)).
+
+Built-in routes: each capability on Bedrock (`global.anthropic.claude-haiku-5-5`) and Anthropic (`claude-haiku-5-5`), $0.10 input and $0.50 output per million tokens. Check them against the provider's current price list. OpenAI and OpenAI-compatible have none; configure one per capability, for example:
 
 ```
 Models__Routing__ExtractRecipe__OpenAICompatible__Model=some/model-id
 Models__Routing__ExtractRecipe__OpenAICompatible__InputPerMillionUsd=0.15
 Models__Routing__ExtractRecipe__OpenAICompatible__OutputPerMillionUsd=0.60
 ```
+
+Do the same with `ReadIngredientLines` in place of `ExtractRecipe` for the second job; with one route missing, that job is unavailable and its lines stay as the parser left them.
 
 ## How to configure each provider
 
