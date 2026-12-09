@@ -37,6 +37,8 @@ const announcement = computed(() => {
       return 'The recipe was read. Review it beside the page and save it.'
     case 'saved':
       return 'A recipe was already saved from this import.'
+    case 'undone':
+      return 'This import was undone.'
     case 'notFound':
       return 'There is no import at this address.'
     case 'unreachable':
@@ -50,6 +52,11 @@ const announcement = computed(() => {
 
 const imported = computed(() =>
   detail.value?.draft ? { importId: props.importId, draft: draftFromImport(detail.value.draft) } : null,
+)
+const undoneWhen = computed(() =>
+  detail.value?.undoneAt
+    ? new Date(detail.value.undoneAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : '',
 )
 const sourceUrl = computed(() => detail.value?.snapshot?.finalUrl ?? detail.value?.url ?? '')
 
@@ -129,6 +136,21 @@ async function tryAgain() {
             >.
           </p>
           <AppButton v-if="detail?.recipeId" label="Open the recipe" :to="`/recipes/${detail.recipeId}`" />
+        </div>
+      </template>
+
+      <template v-else-if="phase === 'undone'">
+        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Import undone</h1>
+        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <div class="space-y-3 sm:max-w-xl">
+          <p data-undone>
+            The recipe saved from this import and the saved copy of the page were removed<template v-if="detail?.undoneAt">
+              on <time :datetime="detail.undoneAt">{{ undoneWhen }}</time></template
+            >.
+          </p>
+          <p class="break-all text-ink-muted">{{ detail?.url }}</p>
+          <AppAlert v-if="retryProblem" title="The import was not started">{{ retryProblem }}</AppAlert>
+          <AppButton label="Import again" :loading="retrying" @click="tryAgain" />
         </div>
       </template>
 

@@ -10,6 +10,7 @@ namespace KungFood.Contracts;
 /// <param name="Snapshot">The page that was kept. Present once the page is fetched, also when it then failed to give a draft.</param>
 /// <param name="Draft">What was read from the page. Present only when the state is drafted.</param>
 /// <param name="RecipeId">The recipe saved from the draft. Present only when the state is saved.</param>
+/// <param name="UndoneAt">When the import was undone. Present only when the state is undone.</param>
 public sealed record ImportDetail(
     Guid Id,
     string Url,
@@ -19,5 +20,6 @@ public sealed record ImportDetail(
     ImportFailureDetail? Failure,
     ImportSnapshotDetail? Snapshot,
     ImportDraftDetail? Draft,
-    Guid? RecipeId = null
+    Guid? RecipeId = null,
+    DateTimeOffset? UndoneAt = null
 );

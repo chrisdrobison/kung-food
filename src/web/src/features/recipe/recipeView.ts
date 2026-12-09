@@ -58,10 +58,17 @@ export interface RecipeSource {
   host: string
 }
 
+/** The import an imported recipe was saved from, and how many times it was saved again after that. */
+export interface RecipeImport {
+  importId: string
+  edits: number
+}
+
 export interface Recipe {
   id: string
   title: string
   source: RecipeSource | null
+  imported: RecipeImport | null
   groups: IngredientGroup[]
   stepGroups: StepGroup[]
 }

@@ -122,6 +122,41 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
             cancellationToken
         ) > 0;
 
+    public async Task<bool> MarkUndoneAsync(
+        Guid householdId,
+        Guid importId,
+        Guid undoneBy,
+        DateTimeOffset undoneAt,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Imports.Where(i =>
+                        i.HouseholdId == householdId
+                        && i.Id == importId
+                        && i.Status == ImportStatus.Saved
+                    )
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(i => i.Status, ImportStatus.Undone)
+                                .SetProperty(i => i.RecipeId, (Guid?)null)
+                                .SetProperty(i => i.Draft, (string?)null)
+                                .SetProperty(i => i.SnapshotBlobId, (Guid?)null)
+                                .SetProperty(i => i.SnapshotFinalUrl, (string?)null)
+                                .SetProperty(i => i.SnapshotFetchedAt, (DateTimeOffset?)null)
+                                .SetProperty(i => i.SnapshotSha256, (string?)null)
+                                .SetProperty(i => i.SnapshotContentType, (string?)null)
+                                .SetProperty(i => i.SnapshotSize, (long?)null)
+                                .SetProperty(i => i.SnapshotCharset, (string?)null)
+                                .SetProperty(i => i.UndoneAt, undoneAt)
+                                .SetProperty(i => i.UndoneBy, undoneBy),
+                        cancellationToken
+                    ),
+            cancellationToken
+        ) > 0;
+
     public async Task<bool> MarkFailedAsync(
         Guid householdId,
         Guid importId,
@@ -137,6 +172,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                         && i.Id == importId
                         && i.Status != ImportStatus.Failed
                         && i.Status != ImportStatus.Saved
+                        && i.Status != ImportStatus.Undone
                     )
                     .ExecuteUpdateAsync(
                         set =>

@@ -1,7 +1,7 @@
 import type { Fraction, IngredientLineDetail, RecipeDetail, StepDetail } from '@/api'
 import { type Quantity, exact, findUnit, range, ratio } from '@/kitchen'
 import { hostOf, linkable } from '@/features/import/sourceFacts'
-import type { Ingredient, Recipe, RecipeSource, Step } from './recipeView'
+import type { Ingredient, Recipe, RecipeImport, RecipeSource, Step } from './recipeView'
 
 const fraction = (value: Fraction) => ratio(BigInt(value.numerator), BigInt(value.denominator))
 
@@ -42,10 +42,14 @@ const sourceOf = (detail: RecipeDetail): RecipeSource | null =>
     ? { url: detail.provenance.sourceUrl, host: hostOf(detail.provenance.sourceUrl) }
     : null
 
+const importOf = (detail: RecipeDetail): RecipeImport | null =>
+  detail.provenance ? { importId: detail.provenance.importId, edits: Math.max(0, Number(detail.version) - 1) } : null
+
 export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   id: detail.id,
   title: detail.title,
   source: sourceOf(detail),
+  imported: importOf(detail),
   groups: detail.ingredientGroups.map((group) => ({
     id: group.id,
     title: group.name,

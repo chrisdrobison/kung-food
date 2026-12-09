@@ -1,6 +1,6 @@
 namespace KungFood.Domain.Imports;
 
-/// <summary>Where an import stands. Drafted and failed are final, except that a snapshot can be read again and the draft replaced; saved is final.</summary>
+/// <summary>Where an import stands. Drafted and failed are final, except that a snapshot can be read again and the draft replaced; saved is final until undone; undone is final.</summary>
 public enum ImportStatus
 {
     /// <summary>Recorded and waiting for the page to be fetched.</summary>
@@ -17,4 +17,7 @@ public enum ImportStatus
 
     /// <summary>A member saved the reviewed draft as a recipe; <see cref="Import.RecipeId"/> says which. An import is saved once.</summary>
     Saved,
+
+    /// <summary>A member undid a saved import: the recipe and the snapshot are gone and only this record, with who undid it and when, is kept. Final.</summary>
+    Undone,
 }

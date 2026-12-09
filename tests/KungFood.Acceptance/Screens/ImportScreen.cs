@@ -7,7 +7,12 @@ namespace KungFood.Acceptance.Screens;
 
 public sealed class ImportScreen(Device device)
 {
+    private string? _importPage;
+
     private ILocator Main => device.Page.GetByRole(AriaRole.Main);
+
+    private ILocator Dialog =>
+        device.Page.GetByRole(AriaRole.Dialog, new() { Name = "Undo this import?" });
 
     private ILocator SourcePanel => Main.GetByRole(AriaRole.Region, new() { Name = "The page" });
 
@@ -48,6 +53,7 @@ public sealed class ImportScreen(Device device)
                 Main.GetByRole(AriaRole.Combobox, new() { NameRegex = new Regex(@"^Step \d+$") })
             )
             .ToHaveCountAsync(steps);
+        _importPage = device.Page.Url;
     }
 
     public async Task ShouldLinkToTheSourceBesideTheDraftAsync(Uri address)
@@ -100,5 +106,43 @@ public sealed class ImportScreen(Device device)
         var before = device.Page.Url;
         await Main.GetByRole(AriaRole.Button, new() { Name = "Try again" }).ClickAsync();
         await Expect(device.Page).Not.ToHaveURLAsync(before);
+    }
+
+    public Task ChooseUndoAsync() =>
+        Main.GetByRole(AriaRole.Button, new() { Name = "Undo import" }).ClickAsync();
+
+    public async Task ShouldWarnAsync(string sentence) =>
+        await Expect(Dialog).ToContainTextAsync(sentence);
+
+    public Task ConfirmRemovingAsync() =>
+        Dialog
+            .GetByRole(
+                AriaRole.Button,
+                new() { NameRegex = new Regex("^(Undo import|Remove the recipe)") }
+            )
+            .ClickAsync();
+
+    public async Task CancelUndoAsync()
+    {
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+    }
+
+    public async Task ShouldShowUndoneNoticeAsync()
+    {
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Recipes", Level = 1 }))
+            .ToBeVisibleAsync();
+        await Expect(Main).ToContainTextAsync("The import was undone.");
+        await Expect(Main).ToContainTextAsync("No recipes yet");
+    }
+
+    public Task ReopenAsync() => device.Page.GotoAsync(_importPage!);
+
+    public async Task ShouldSayItWasUndoneAsync()
+    {
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Import undone" }))
+            .ToBeVisibleAsync();
+        await Expect(Main.GetByRole(AriaRole.Button, new() { Name = "Import again" }))
+            .ToBeVisibleAsync();
     }
 }

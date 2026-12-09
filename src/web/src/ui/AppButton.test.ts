@@ -22,6 +22,11 @@ describe('AppButton', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
+  it('is styled as destructive when its variant is danger', () => {
+    expect(button({ variant: 'danger' }).el.className).toMatch(/error/)
+    expect(button().el.className).not.toMatch(/error/)
+  })
+
   it('is reachable by keyboard focus', () => {
     const { el } = button()
     el.focus()

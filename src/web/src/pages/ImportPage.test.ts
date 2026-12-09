@@ -332,6 +332,35 @@ describe('an import that was saved', () => {
   })
 })
 
+describe('an import that was undone', () => {
+  const undone = detail({ state: 'Undone', draft: null, snapshot: null, undoneAt: '2026-12-08T11:00:00Z' })
+
+  it('says what was undone and when, and shows the address and no editor', async () => {
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(undone) })
+
+    expect(app.root.querySelector('h1')!.textContent).toBe('Import undone')
+    expect(app.root.querySelector('form')).toBeNull()
+    expect(app.root.querySelector('[data-undone]')!.textContent).toContain('The recipe saved from this import and the saved copy of the page were removed on')
+    expect(app.root.querySelector('time')!.getAttribute('datetime')).toBe('2026-12-08T11:00:00Z')
+    expect(text(app)).toContain('https://recipes.example/pancakes')
+  })
+
+  it('starts a new import of the same address with Import again and opens it', async () => {
+    const next = '33333333-0000-4000-8000-000000000002'
+    const app = await open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () => Response.json(undone),
+      [`POST ${imports}`]: () => Response.json(detail({ id: next, state: 'Queued', draft: null, snapshot: null }), { status: 202 }),
+      [`GET ${imports}/${next}`]: () => Response.json(detail({ id: next, state: 'Queued', draft: null, snapshot: null })),
+    })
+
+    app.button('Import again').click()
+    await later(app)
+
+    expect(await posted(app, imports)[0]!.json()).toEqual({ url: 'https://recipes.example/pancakes' })
+    expect(app.where().fullPath).toBe(`/recipes/import/${next}`)
+  })
+})
+
 describe('an import that cannot be opened', () => {
   it('says there is none at an address the server does not know', async () => {
     const app = await open(`/recipes/import/${importId}`, {

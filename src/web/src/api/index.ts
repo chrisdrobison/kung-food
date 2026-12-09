@@ -12,6 +12,7 @@ export class ApiProblem extends Error {
   readonly title: string | undefined
   readonly detail: string | undefined
   readonly field: string | undefined
+  readonly edits: number | undefined
 
   constructor(status: number, body: ProblemDetails | undefined) {
     super(body?.detail ?? body?.title ?? `Request failed with status ${status}`)
@@ -22,6 +23,8 @@ export class ApiProblem extends Error {
     this.detail = body?.detail ?? undefined
     const field = (body as { field?: unknown } | undefined)?.field
     this.field = typeof field === 'string' ? field : undefined
+    const edits = (body as { edits?: unknown } | undefined)?.edits
+    this.edits = typeof edits === 'number' ? edits : undefined
   }
 }
 
