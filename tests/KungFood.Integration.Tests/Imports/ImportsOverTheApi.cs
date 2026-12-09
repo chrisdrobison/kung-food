@@ -9,8 +9,8 @@ using KungFood.Integration.Tests.Passkeys;
 using KungFood.Integration.Tests.RowLevelSecurity;
 using KungFood.Repositories;
 using KungFood.StandIns;
-using TUnit.Assertions.Enums;
 using Microsoft.Extensions.DependencyInjection;
+using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.Imports;
 
