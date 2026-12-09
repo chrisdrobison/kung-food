@@ -38,9 +38,11 @@ public class KeepingRecipePhotosApart
         var image = await photos.ImageAsync("640.avif", alex.Caller);
         var replaced = await photos.AddAsync(alex.Caller);
         var removed = await photos.RemoveAsync(alex.Caller);
-        var listed = await photos.System.Send<IReadOnlyList<RecipeListing>>(
-            new ListRecipes(alex.Caller)
-        );
+        var listed = (
+            await photos.System.Send<Result<IReadOnlyList<RecipeListing>>>(
+                new ListRecipes(alex.Caller)
+            )
+        ).Value;
 
         await Assert.That(read.HasError<NoSuchRecipe>()).IsTrue();
         await Assert.That(image.HasError<NoSuchRecipe>()).IsTrue();

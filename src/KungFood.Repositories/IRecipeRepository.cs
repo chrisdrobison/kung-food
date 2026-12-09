@@ -11,6 +11,17 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>
+    /// The household's recipes that match <paramref name="text"/> in their title, ingredient lines, notes or steps, best first,
+    /// at most <paramref name="limit"/> of them. Each carries where it matched unless the title did. A search nothing matches is empty.
+    /// </summary>
+    Task<IReadOnlyList<RecipeListing>> SearchAsync(
+        Guid householdId,
+        string text,
+        int limit,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>What each of the household's recipes is compared by for duplicates, without loading the recipes. Newest first, at most <paramref name="limit"/> of them.</summary>
     Task<IReadOnlyList<RecipeFingerprint>> ListFingerprintsAsync(
         Guid householdId,

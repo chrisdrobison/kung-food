@@ -84,7 +84,11 @@ public class DeletingARecipe
         (await system.Send<Result<Import>>(new GetImport(who.Caller, id))).Value;
 
     private static async Task<int> RecipeCountAsync(SpecSystem system, SignedUpAccount who) =>
-        (await system.Send<IReadOnlyList<RecipeListing>>(new ListRecipes(who.Caller))).Count;
+        (
+            (
+                await system.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who.Caller))
+            ).Value
+        ).Count;
 
     [Test]
     public async Task Deleting_a_recipe_written_by_hand_removes_it_and_its_history()

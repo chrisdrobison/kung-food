@@ -1,5 +1,6 @@
 using KungFood.Domain.Recipes;
 using KungFood.Repositories;
+using KungFood.Testing;
 
 namespace KungFood.Specs.Recipes;
 
@@ -19,6 +20,20 @@ public sealed class InMemoryRecipeRepository : IRecipeRepository
                 .OrderBy(r => r.Title, StringComparer.InvariantCultureIgnoreCase)
                 .ThenBy(r => r.Id),
         ]);
+
+    public Task<IReadOnlyList<RecipeListing>> SearchAsync(
+        Guid householdId,
+        string text,
+        int limit,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            RecipeSearchApproximation.Search(
+                _kept.Where(k => k.HouseholdId == householdId).Select(k => k.Recipe),
+                text,
+                limit
+            )
+        );
 
     public Task<IReadOnlyList<RecipeFingerprint>> ListFingerprintsAsync(
         Guid householdId,

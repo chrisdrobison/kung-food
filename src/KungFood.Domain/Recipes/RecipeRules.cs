@@ -15,6 +15,8 @@ public static class RecipeRules
     public const int MinutesMax = 10_080;
     public const int NotesMax = 20;
     public const int NoteTextMaxLength = 2000;
+    public const int SearchMaxLength = 200;
+    public const int SearchResultLimit = 50;
 
     public static readonly Rational YieldAmountMax = 100_000;
 

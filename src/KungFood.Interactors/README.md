@@ -29,3 +29,5 @@ Write the spec first ([Specs README](../../tests/KungFood.Specs/README.md)):
 ```
 dotnet test --project tests/KungFood.Specs
 ```
+
+`ListRecipes` with a `Search` is handled by the same `Handle` as the plain list: blank is `ListAsync`, a longer-than-200 search is the `SearchTooLong` refusal, otherwise `SearchAsync` with the photos added ([ADR 0037](../../doc/decisions/0037-recipe-search.md)).

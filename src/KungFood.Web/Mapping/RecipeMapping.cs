@@ -94,7 +94,18 @@ internal static class RecipeMapping
         [.. (links ?? []).Select(ToDraft)];
 
     public static RecipeListItem ToListItem(this Domain.Recipes.RecipeListing listing) =>
-        new(listing.Id, listing.Title, listing.CreatedAt, listing.Photo?.ToDetail());
+        new(
+            listing.Id,
+            listing.Title,
+            listing.CreatedAt,
+            listing.Photo?.ToDetail(),
+            listing.Match is { } match
+                ? new RecipeMatchDetail(
+                    Enum.Parse<RecipeMatchKind>(match.Kind.ToString()),
+                    match.Text
+                )
+                : null
+        );
 
     public static CreateRecipe ToCommand(this NewRecipe request, Domain.Households.Caller caller) =>
         new(

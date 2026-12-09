@@ -42,7 +42,11 @@ public class SavingAnImport
         );
 
     private static async Task<int> RecipeCountAsync(SpecSystem system, SignedUpAccount who) =>
-        (await system.Send<IReadOnlyList<RecipeListing>>(new ListRecipes(who.Caller))).Count;
+        (
+            (
+                await system.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who.Caller))
+            ).Value
+        ).Count;
 
     [Test]
     public async Task Saving_a_drafted_import_makes_a_recipe_from_what_the_member_sent_not_from_the_stored_draft()

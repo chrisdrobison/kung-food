@@ -137,7 +137,9 @@ public class CreatingRecipes
         var refused = await system.Send<Result<Recipe>>(
             new CreateRecipe(sam.Caller, title, [], [])
         );
-        var listed = await system.Send<IReadOnlyList<RecipeListing>>(new ListRecipes(sam.Caller));
+        var listed = (
+            await system.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(sam.Caller))
+        ).Value;
 
         await Assert.That(refused.Errors.Single()).IsTypeOf<RecipeInvalid>();
         await Assert.That(((RecipeInvalid)refused.Errors.Single()).Field).IsEqualTo("title");
@@ -287,7 +289,9 @@ public class CreatingRecipes
         await system.Send<Result<Recipe>>(new CreateRecipe(sam.Caller, "Waffles", [], []));
         await system.Send<Result<Recipe>>(new CreateRecipe(sam.Caller, "apple pie", [], []));
 
-        var listed = await system.Send<IReadOnlyList<RecipeListing>>(new ListRecipes(sam.Caller));
+        var listed = (
+            await system.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(sam.Caller))
+        ).Value;
 
         await Assert
             .That(string.Join("|", listed.Select(r => r.Title)))

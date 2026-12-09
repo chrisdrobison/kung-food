@@ -10,10 +10,12 @@ export const appIcons = [
   'lucide:list-checks',
   'lucide:log-out',
   'lucide:refrigerator',
+  'lucide:search',
   'lucide:shopping-cart',
   'lucide:sparkles',
   'lucide:triangle-alert',
   'lucide:user-round',
+  'lucide:x',
 ] as const
 
 export type AppIconName = (typeof appIcons)[number]

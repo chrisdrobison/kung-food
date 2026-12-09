@@ -2061,7 +2061,8 @@
         "tags": [
           "Recipes"
         ],
-        "summary": "Lists the household\u0027s recipes.",
+        "summary": "Lists the household\u0027s recipes, or searches them.",
+        "description": "With a non-blank \u0060q\u0060 (trimmed, at most 200 characters) only the recipes that match it are listed, best first and at most 50.\nA recipe matches when its title, ingredient lines, notes or steps hold the words of \u0060q\u0060 in any form (\u0022tomatoes\u0022 finds \u0022tomato\u0022),\nor when its title or ingredient lines hold a word that nearly spells one, ignoring accents and case. A result whose match is not in\nthe title says where in \u0060match\u0060. Quotes and a leading minus in \u0060q\u0060 work as in a web search; nothing typed is a syntax error.",
         "operationId": "ListRecipes",
         "parameters": [
           {
@@ -2073,11 +2074,19 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "What to search for. Absent or blank lists every recipe.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "The recipes by title.",
+            "description": "The recipes by title, or the matches best first.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2085,6 +2094,16 @@
                   "items": {
                     "$ref": "#/components/schemas/RecipeListItem"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The search is longer than 200 characters once trimmed.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -4799,9 +4818,48 @@
                 "$ref": "#/components/schemas/RecipePhotoDetail"
               }
             ]
+          },
+          "match": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Where a search matched the recipe. Absent when the list is not a search result or the title matched.",
+                "$ref": "#/components/schemas/RecipeMatchDetail"
+              }
+            ]
           }
         },
         "description": "One recipe in a list."
+      },
+      "RecipeMatchDetail": {
+        "required": [
+          "kind",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "The part of the recipe that matched.",
+            "$ref": "#/components/schemas/RecipeMatchKind"
+          },
+          "text": {
+            "type": "string",
+            "description": "The whole ingredient line, or a snippet of at most 120 characters of the step or note."
+          }
+        },
+        "description": "Where a search matched a recipe."
+      },
+      "RecipeMatchKind": {
+        "enum": [
+          "Title",
+          "Ingredient",
+          "Step",
+          "Note"
+        ],
+        "type": "string",
+        "description": "Which part of a recipe a search matched."
       },
       "RecipePartKind": {
         "enum": [

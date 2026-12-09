@@ -7,10 +7,13 @@ namespace KungFood.Contracts;
 /// <param name="Title">The recipe's name.</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="Photo">The recipe's photo. Absent when it has none.</param>
+/// <param name="Match">Where a search matched the recipe. Absent when the list is not a search result or the title matched.</param>
 public sealed record RecipeListItem(
     Guid Id,
     string Title,
     DateTimeOffset CreatedAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        RecipePhotoDetail? Photo = null
+        RecipePhotoDetail? Photo = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        RecipeMatchDetail? Match = null
 );

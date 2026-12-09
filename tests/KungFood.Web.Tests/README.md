@@ -22,3 +22,5 @@ One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocume
 ```
 dotnet test --project tests/KungFood.Web.Tests
 ```
+
+`SearchingRecipesOverTheApi.cs` checks the wire shape of `GET .../recipes` with and without `q`, `match` on the item, and the `recipe-search-too-long` problem.

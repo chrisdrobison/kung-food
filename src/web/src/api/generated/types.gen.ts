@@ -1015,7 +1015,27 @@ export type RecipeListItem = {
      */
     createdAt: string;
     photo?: null | RecipePhotoDetail;
+    match?: null | RecipeMatchDetail;
 };
+
+/**
+ * Where a search matched a recipe.
+ */
+export type RecipeMatchDetail = {
+    /**
+     * The part of the recipe that matched.
+     */
+    kind: RecipeMatchKind;
+    /**
+     * The whole ingredient line, or a snippet of at most 120 characters of the step or note.
+     */
+    text: string;
+};
+
+/**
+ * Which part of a recipe a search matched.
+ */
+export type RecipeMatchKind = 'Title' | 'Ingredient' | 'Step' | 'Note';
 
 export type RecipePartKind = 'IngredientGroups' | 'IngredientLines' | 'StepGroups' | 'Steps' | 'Notes';
 
@@ -2505,11 +2525,20 @@ export type ListRecipesData = {
          */
         householdId: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * What to search for. Absent or blank lists every recipe.
+         */
+        q?: string;
+    };
     url: '/api/households/{householdId}/recipes';
 };
 
 export type ListRecipesErrors = {
+    /**
+     * The search is longer than 200 characters once trimmed.
+     */
+    400: ProblemDetails;
     /**
      * Nobody is signed in.
      */
@@ -2524,7 +2553,7 @@ export type ListRecipesError = ListRecipesErrors[keyof ListRecipesErrors];
 
 export type ListRecipesResponses = {
     /**
-     * The recipes by title.
+     * The recipes by title, or the matches best first.
      */
     200: Array<RecipeListItem>;
 };

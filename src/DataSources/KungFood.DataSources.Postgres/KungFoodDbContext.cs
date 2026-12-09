@@ -273,6 +273,20 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<RecipeSearch>(search =>
+        {
+            search.ToTable("RecipeSearch");
+            search.HasKey(s => new { s.HouseholdId, s.RecipeId });
+            search.Property(s => s.Vector).HasColumnType("tsvector");
+            search.HasIndex(s => s.Vector).HasMethod("gin");
+            search.HasIndex(s => s.Text).HasMethod("gin").HasOperators("gin_trgm_ops");
+            search
+                .HasOne<Recipe>()
+                .WithOne()
+                .HasForeignKey<RecipeSearch>(s => new { s.HouseholdId, s.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<Invitation>(invitation =>
         {
             invitation.ToTable("Invitations");

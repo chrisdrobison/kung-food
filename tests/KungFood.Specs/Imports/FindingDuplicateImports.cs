@@ -268,7 +268,9 @@ public class FindingDuplicateImports
         await Assert.That(second.IsSuccess).IsTrue();
         await Assert.That(second.Value.Provenance!.ImportId).IsEqualTo(again.Id);
         await Assert.That(second.Value.Provenance.SourceUrl).IsEqualTo(Pancakes);
-        var listed = await system.Send<IReadOnlyList<RecipeListing>>(new ListRecipes(sam.Caller));
+        var listed = (
+            await system.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(sam.Caller))
+        ).Value;
         await Assert.That(listed.Count).IsEqualTo(2);
     }
 
