@@ -66,6 +66,7 @@ const detail = (over: Partial<ImportDetail> = {}): ImportDetail => ({
     sizeBytes: 10,
   },
   draft: draft(),
+  duplicates: [],
   ...over,
 })
 
@@ -491,5 +492,91 @@ describe('a draft a model filled in', () => {
 
     expect(posted(app, recipes)).toHaveLength(1)
     expect(document.activeElement).toBe(confirm(app))
+  })
+})
+
+describe('a draft of a recipe the household already has', () => {
+  const existing = '44444444-0000-4000-8000-000000000001'
+  const sameSource = { recipeId: existing, title: 'Our pancakes', reason: 'SameSource' as const }
+  const similar = { recipeId: '44444444-0000-4000-8000-000000000002', title: 'Fluffy pancakes', reason: 'SimilarContent' as const }
+  const openWith = (duplicates: ImportDetail['duplicates'], extra: Answers = {}, over: Partial<ImportDetail> = {}) =>
+    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(detail({ duplicates, ...over })), ...extra })
+  const notice = (app: App) => app.root.querySelector('[data-duplicate-notice]')
+
+  it('tells the member plainly when the same page is already in the library and lists the recipe as a link', async () => {
+    const app = await openWith([sameSource])
+
+    expect(notice(app)!.textContent).toContain('You already have this recipe from the same page')
+    expect(notice(app)!.textContent).toContain('saved from the same page')
+    const link = [...notice(app)!.querySelectorAll('a')].find((a) => a.textContent === 'Our pancakes')!
+    expect(link.getAttribute('href')).toBe(`/recipes/${existing}`)
+    expect(notice(app)!.textContent).toContain('save this one anyway')
+  })
+
+  it('says a recipe only looks like one they have when no listed recipe came from the same page', async () => {
+    const app = await openWith([similar])
+
+    expect(notice(app)!.textContent).toContain('This looks like a recipe you already have')
+    expect(notice(app)!.textContent).toContain('a similar title')
+  })
+
+  it('shows no notice when the draft has no duplicates', async () => {
+    const app = await openWith([])
+
+    expect(notice(app)).toBeNull()
+  })
+
+  it('announces the duplicate when the draft appears', async () => {
+    const app = await openWith([sameSource])
+
+    expect(app.root.querySelector('[role="status"].sr-only')!.textContent).toContain('You already have this recipe from the same page')
+  })
+
+  it('saves anyway with the normal Save button and sends nothing extra for the duplicate', async () => {
+    const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
+    const app = await openWith([sameSource], {
+      [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
+      [`GET ${recipes}/new-recipe`]: () => Response.json(created),
+    })
+
+    app.button('Save recipe').click()
+    await later(app)
+
+    const body = (await posted(app, recipes)[0]!.json()) as NewRecipe
+    expect(body.importId).toBe(importId)
+    expect(Object.keys(body).sort()).toEqual(['importId', 'ingredientGroups', 'stepGroups', 'title'].sort())
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes/new-recipe'))
+  })
+
+  it('opens the existing recipe from the link without saving anything', async () => {
+    const app = await openWith([sameSource], { [`GET ${recipes}/${existing}`]: () => Response.json({ ...soup, id: existing }) })
+
+    const link = [...notice(app)!.querySelectorAll('a')].find((a) => a.textContent === 'Our pancakes')!
+    link.click()
+    await later(app)
+
+    expect(app.where().fullPath).toBe(`/recipes/${existing}`)
+    expect(posted(app, recipes)).toHaveLength(0)
+  })
+
+  it('leads a link to a recipe that has since gone to the not found page', async () => {
+    const app = await openWith([sameSource], {
+      [`GET ${recipes}/${existing}`]: () => refusal(404, 'no-such-recipe', 'No such recipe.'),
+    })
+
+    await app.router.push(`/recipes/${existing}`)
+
+    await vi.waitFor(() => expect(app.root.querySelector('h1')?.textContent).toBe('Recipe not found'))
+  })
+
+  it('shows the duplicate notice before the AI notice when both apply', async () => {
+    const app = await openWith(
+      [sameSource],
+      {},
+      { draft: draft({ method: 'PageText', aiFilled: { title: true, ingredients: false, steps: false }, needsAiReview: true }) },
+    )
+
+    const order = notice(app)!.compareDocumentPosition(app.root.querySelector('[data-ai-notice]')!)
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

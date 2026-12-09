@@ -56,6 +56,21 @@ public sealed class ImportScreen(Device device)
         _importPage = device.Page.Url;
     }
 
+    private ILocator DuplicateNotice => Main.Locator("[data-duplicate-notice]");
+
+    public async Task ShouldWarnOfADuplicateAsync()
+    {
+        await Expect(DuplicateNotice)
+            .ToContainTextAsync("You already have this recipe from the same page");
+        await Expect(DuplicateNotice).ToContainTextAsync("save this one anyway, or cancel");
+    }
+
+    public async Task ShouldNotWarnOfADuplicateAsync() =>
+        await Expect(Main.GetByText("You already have this recipe")).ToHaveCountAsync(0);
+
+    public Task OpenTheExistingRecipeAsync(string title) =>
+        DuplicateNotice.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
+
     public async Task ShouldLinkToTheSourceBesideTheDraftAsync(Uri address)
     {
         var link = SourcePanel.GetByRole(AriaRole.Link, new() { Name = "Smoky Lentil" });

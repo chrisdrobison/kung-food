@@ -174,6 +174,10 @@ export type ImportDetail = {
     snapshot: null | ImportSnapshotDetail;
     draft: null | ImportDraftDetail;
     /**
+     * Recipes the household already had that the draft looks like, strongest first, at most five. Empty when there are none or the state is not drafted.
+     */
+    duplicates: Array<ImportDuplicateDetail>;
+    /**
      * The recipe saved from the draft. Present only when the state is saved.
      */
     recipeId?: null | string;
@@ -347,6 +351,29 @@ export type ImportDraftStepGroupDetail = {
      */
     steps: Array<string>;
 };
+
+/**
+ * A recipe the household already had when the draft was made that the import looks like.
+ */
+export type ImportDuplicateDetail = {
+    /**
+     * The existing recipe. It may have been removed since.
+     */
+    recipeId: string;
+    /**
+     * The recipe's title when the draft was made.
+     */
+    title: string;
+    /**
+     * Why the import looks like it.
+     */
+    reason: ImportDuplicateReason;
+};
+
+/**
+ * Why a recipe the household already has is reported as a duplicate of an import.
+ */
+export type ImportDuplicateReason = 'SameSource' | 'SimilarContent';
 
 /**
  * Why a page was not fetched or read. Clients branch on this, never on the message.

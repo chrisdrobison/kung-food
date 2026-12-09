@@ -34,6 +34,9 @@ public sealed record ImportDraft
     /// <summary>The models whose answers were kept in this draft, in the order they were used.</summary>
     public IReadOnlyList<string> AiModels { get; init; } = [];
 
+    /// <summary>The recipes the household already had when the draft was made that this import looks like, strongest first. A snapshot: a listed recipe may be gone since.</summary>
+    public IReadOnlyList<ImportDuplicate> Duplicates { get; init; } = [];
+
     /// <summary>True when anything in the draft came from a model, so a member must confirm before saving.</summary>
     public bool HasAiMarks =>
         AiFilled.Any || IngredientGroups.Any(group => group.Lines.Any(line => line.SuggestedByAi));

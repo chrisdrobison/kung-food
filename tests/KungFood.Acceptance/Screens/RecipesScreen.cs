@@ -15,6 +15,10 @@ public sealed class RecipesScreen(Device device)
         await Expect(Main.GetByText("Loading recipes")).ToHaveCountAsync(0);
     }
 
+    public async Task ShouldListAsync(int count, string title) =>
+        await Expect(Main.GetByRole(AriaRole.Link, new() { Name = title, Exact = true }))
+            .ToHaveCountAsync(count);
+
     public Task OpenRecipeAsync(string title) =>
         Main.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
 

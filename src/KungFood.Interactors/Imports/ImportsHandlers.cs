@@ -90,6 +90,7 @@ public static class ImportsHandlers
     public static async Task Handle(
         DraftImport command,
         IImportRepository imports,
+        IRecipeRepository recipes,
         IBlobStore blobs,
         IRecipePageReader reader,
         IReadableText readable,
@@ -100,7 +101,10 @@ public static class ImportsHandlers
         var householdId = command.Caller.HouseholdId;
         if (
             await imports.FindAsync(householdId, command.ImportId, cancellationToken)
-            is not { Status: ImportStatus.Fetched or ImportStatus.Drafted, Snapshot: { } snapshot }
+            is not {
+                Status: ImportStatus.Fetched or ImportStatus.Drafted,
+                Snapshot: { } snapshot
+            } import
         )
             return;
 
@@ -111,19 +115,32 @@ public static class ImportsHandlers
         var html = PageText.Decode(page.Content, snapshot.Charset);
         var recipe = reader.Read(html, snapshot.FinalUrl);
 
-        if (
-            await ImportModelFallback.DraftAsync(
-                command.Caller,
-                recipe,
-                html,
-                snapshot.FinalUrl,
-                readable,
-                models,
+        var draft = await ImportModelFallback.DraftAsync(
+            command.Caller,
+            recipe,
+            html,
+            snapshot.FinalUrl,
+            readable,
+            models,
+            cancellationToken
+        );
+        if (draft is not null)
+        {
+            var known = await recipes.ListFingerprintsAsync(
+                householdId,
+                DuplicateCheck.RecipesCompared,
                 cancellationToken
-            ) is
-            { } draft
-        )
+            );
+            draft = draft with
+            {
+                Duplicates = DuplicateCheck.Find(
+                    draft,
+                    [import.SourceUrl, snapshot.FinalUrl],
+                    known
+                ),
+            };
             await imports.MarkDraftedAsync(householdId, command.ImportId, draft, cancellationToken);
+        }
         else
             await imports.MarkFailedAsync(
                 householdId,
