@@ -1,8 +1,11 @@
+using KungFood.Domain.RecipePhotos;
+
 namespace KungFood.Domain.Recipes;
 
 /// <summary>
 /// A recipe: a title, ordered ingredient groups and ordered step groups. <paramref name="Version"/> starts at 1 and
 /// goes up by one on every update. <paramref name="Provenance"/> is set when the recipe was saved from an import and never changes after.
+/// <paramref name="Photo"/> is kept beside the recipe and is not part of any version: handlers fill it in when they read, and saving or restoring a version never touches it.
 /// </summary>
 public sealed record Recipe(
     Guid Id,
@@ -12,5 +15,6 @@ public sealed record Recipe(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     int Version,
-    RecipeProvenance? Provenance = null
+    RecipeProvenance? Provenance = null,
+    RecipePhoto? Photo = null
 );

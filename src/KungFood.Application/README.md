@@ -15,6 +15,8 @@ The messages of the system: commands, queries, their results and the refusals a 
 
 `KungFood.Application/<Slice>/`, one record or error per file: `Eaters/AddEater.cs`, `Eaters/NoSuchEater.cs`. The handlers are in [`KungFood.Interactors`](../KungFood.Interactors/README.md).
 
+`RecipePhotos/` holds the photo's commands (`AddRecipePhoto`, `RemoveRecipePhoto`), its query (`GetRecipePhotoImage`), the background messages (`MakePhotoVariants`, `RemovePhotoBlobs`) and its refusals ([ADR 0033](../../doc/decisions/0033-recipe-photos.md)).
+
 ## Tests
 
 No project of its own. Specs send these messages:

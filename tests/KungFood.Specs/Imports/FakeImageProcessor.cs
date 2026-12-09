@@ -15,10 +15,35 @@ public sealed class FakeImageProcessor : IImageProcessor
 
     public bool RefusesEverything { get; set; }
 
+    // What every file reads as. Null, the default, refuses every file as not an image.
+    public ImageFacts? Facts { get; set; }
+
+    public ImageRefusal? FactsRefusal { get; set; }
+
+    public ImageRefusal? PreviewRefusal { get; set; }
+
     public Task<ImageOutcome<ImageFacts>> ReadFactsAsync(
         Stream image,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult(ImageOutcome<ImageFacts>.Refused(ImageRefusal.NotAnImage));
+    ) =>
+        Task.FromResult(
+            FactsRefusal is { } refusal ? ImageOutcome<ImageFacts>.Refused(refusal)
+            : Facts is { } facts ? ImageOutcome<ImageFacts>.Succeeded(facts)
+            : ImageOutcome<ImageFacts>.Refused(ImageRefusal.NotAnImage)
+        );
+
+    public Task<ImageOutcome<ImagePreview>> ReadPreviewAsync(
+        Stream image,
+        int maxEdge,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            PreviewRefusal is { } refusal
+                ? ImageOutcome<ImagePreview>.Refused(refusal)
+                : ImageOutcome<ImagePreview>.Succeeded(
+                    new ImagePreview(2, 2, [.. Enumerable.Repeat((byte)128, 12)])
+                )
+        );
 
     public async Task<ImageOutcome<ImageFacts>> WriteVariantAsync(
         Stream image,
@@ -33,8 +58,22 @@ public sealed class FakeImageProcessor : IImageProcessor
 
         await destination.WriteAsync(Marker, cancellationToken);
         await image.CopyToAsync(destination, cancellationToken);
+        if (Facts is not { } shown)
+            return ImageOutcome<ImageFacts>.Succeeded(
+                new ImageFacts(ImageFormat.Jpeg, 1, 1, ImageOrientation.TopLeft)
+            );
+
+        var scale = Math.Min(
+            1.0,
+            (double)request.MaxEdge / Math.Max(shown.DisplayWidth, shown.DisplayHeight)
+        );
         return ImageOutcome<ImageFacts>.Succeeded(
-            new ImageFacts(ImageFormat.Jpeg, 1, 1, ImageOrientation.TopLeft)
+            new ImageFacts(
+                ImageFormat.Jpeg,
+                (int)Math.Round(shown.DisplayWidth * scale),
+                (int)Math.Round(shown.DisplayHeight * scale),
+                ImageOrientation.TopLeft
+            )
         );
     }
 }

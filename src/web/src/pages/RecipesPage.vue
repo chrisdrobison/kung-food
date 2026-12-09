@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
+import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import RecipeThumbnail from '@/features/recipe/photo/RecipeThumbnail.vue'
 import { takeListNotice } from '@/features/recipe/listNotice'
 import { useRecipeList } from '@/features/recipe/useRecipes'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -7,6 +9,7 @@ import AppButton from '@/ui/AppButton.vue'
 
 const { status, data: recipes, failure, fromCache, retry } = useRecipeList()
 const notice = takeListNotice()
+const household = useHouseholdStore()
 </script>
 
 <template>
@@ -40,9 +43,10 @@ const notice = takeListNotice()
         <li v-for="recipe in recipes" :key="recipe.id">
           <RouterLink
             :to="`/recipes/${recipe.id}`"
-            class="flex min-h-11 items-center rounded-lg border border-line bg-surface p-4 text-lg font-semibold"
+            class="flex min-h-11 items-center gap-3 rounded-lg border border-line bg-surface p-3 text-lg font-semibold"
           >
-            {{ recipe.title }}
+            <RecipeThumbnail :household-id="household.householdId" :recipe-id="recipe.id" :photo="recipe.photo" />
+            <span class="min-w-0 break-words">{{ recipe.title }}</span>
           </RouterLink>
         </li>
       </ul>

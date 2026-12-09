@@ -1,12 +1,15 @@
 using FluentResults;
 using KungFood.Application.Imports;
+using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Imports;
+using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
 using KungFood.Kitchen;
 using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
+using Wolverine;
 using Wolverine.Attributes;
 
 namespace KungFood.Interactors.Recipes;
@@ -14,20 +17,44 @@ namespace KungFood.Interactors.Recipes;
 [WolverineHandler]
 public static class RecipesHandlers
 {
-    public static Task<IReadOnlyList<RecipeListing>> Handle(
+    public static async Task<IReadOnlyList<RecipeListing>> Handle(
         ListRecipes query,
         IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
         CancellationToken cancellationToken
-    ) => recipes.ListAsync(query.Caller.HouseholdId, cancellationToken);
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        var listed = await recipes.ListAsync(householdId, cancellationToken);
+        var byRecipe = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>
+            p.RecipeId
+        );
+        return
+        [
+            .. listed.Select(r =>
+                byRecipe.TryGetValue(r.Id, out var photo) ? r with { Photo = photo } : r
+            ),
+        ];
+    }
 
     public static async Task<Result<Recipe>> Handle(
         GetRecipe query,
         IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
         CancellationToken cancellationToken
     ) =>
         await recipes.FindAsync(query.Caller.HouseholdId, query.RecipeId, cancellationToken)
             is { } recipe
-            ? Result.Ok(recipe)
+            ? Result.Ok(
+                recipe with
+                {
+                    Photo = await photos.FindAsync(
+                        query.Caller.HouseholdId,
+                        query.RecipeId,
+                        cancellationToken
+                    ),
+                }
+            )
             : Result.Fail<Recipe>(new NoSuchRecipe());
 
     public static async Task<Result<Recipe>> Handle(
@@ -95,6 +122,7 @@ public static class RecipesHandlers
     public static async Task<Result<Recipe>> Handle(
         UpdateRecipe command,
         IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -131,13 +159,19 @@ public static class RecipesHandlers
             command.Caller.AccountId,
             cancellationToken
         )
-            ? Result.Ok(updated)
+            ? Result.Ok(
+                updated with
+                {
+                    Photo = await photos.FindAsync(householdId, updated.Id, cancellationToken),
+                }
+            )
             : Result.Fail<Recipe>(new RecipeChanged());
     }
 
-    public static async Task<Result> Handle(
+    public static async Task<(Result, OutgoingMessages)> Handle(
         DeleteRecipe command,
         IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
         IImportRepository imports,
         IBlobStore blobs,
         TimeProvider clock,
@@ -151,6 +185,7 @@ public static class RecipesHandlers
             command.RecipeId,
             cancellationToken
         );
+        var photo = await photos.FindAsync(householdId, command.RecipeId, cancellationToken);
         var removed = await recipes.RemoveAsync(householdId, command.RecipeId, cancellationToken);
         var marked =
             import is not null
@@ -162,7 +197,7 @@ public static class RecipesHandlers
                 cancellationToken
             );
         if (!removed && !marked)
-            return Result.Fail(new NoSuchRecipe());
+            return (Result.Fail(new NoSuchRecipe()), []);
 
         if (marked && import!.Snapshot is { } snapshot)
         {
@@ -182,7 +217,10 @@ public static class RecipesHandlers
             }
         }
 
-        return Result.Ok();
+        return (
+            Result.Ok(),
+            photo is not null ? [new RemovePhotoBlobs(command.Caller, photo.Blobs)] : []
+        );
     }
 
     public static async Task<Result<IReadOnlyList<RecipeVersionListing>>> Handle(
@@ -241,6 +279,7 @@ public static class RecipesHandlers
     public static async Task<Result<Recipe>> Handle(
         RestoreRecipeVersion command,
         IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -280,7 +319,12 @@ public static class RecipesHandlers
             command.Caller.AccountId,
             cancellationToken
         )
-            ? Result.Ok(restored)
+            ? Result.Ok(
+                restored with
+                {
+                    Photo = await photos.FindAsync(householdId, restored.Id, cancellationToken),
+                }
+            )
             : Result.Fail<Recipe>(new RecipeChanged());
     }
 }

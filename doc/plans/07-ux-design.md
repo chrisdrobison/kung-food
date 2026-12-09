@@ -98,3 +98,7 @@ Market's large title band remains a candidate for cookbook covers and public sha
 4. Pantry and photo capture confirmation.
 5. Shopping list in store mode.
 6. Library and search results.
+
+## Built: the recipe photo
+
+The recipe view has a photo area above the title (issue 169, [ADR 0033](../decisions/0033-recipe-photos.md)): a ready photo as a banner (4:3 on a phone, 16:9 from the `md` breakpoint, at most 24rem tall, cropped to fill) with its blurhash painted behind it, so the title is on the first screen; replacing and removing the photo are in the editor, not the reading view. While it is made it says "Preparing the photo"; when it cannot be made it says why and offers another; with none there is a quiet **Add a photo**. The recipe list shows a 4rem square thumbnail or a neutral tile. The title block, the three desktop columns and the phone tabs are unchanged; the photo band of the second direction is not built.

@@ -18,6 +18,10 @@ The use cases: one Wolverine handler class per slice, and `AddKungFoodInteractor
 
 `KungFood.Interactors/<Slice>/<Slice>Handlers.cs`, for example `Eaters/EaterHandlers.cs`. Its messages are in [`KungFood.Application`](../KungFood.Application/README.md).
 
+## Recipe photos
+
+`RecipePhotos/RecipePhotosHandlers.cs` is the slice of a recipe's photo ([ADR 0033](../../doc/decisions/0033-recipe-photos.md)): add (original stored, record replaced, `MakePhotoVariants` and, for a replaced photo, `RemovePhotoBlobs` published), remove, read an image, make the variants and remove blobs. `MakePhotoVariants` does nothing unless the photo is still processing and is the photo it names, so a retry is safe. `RecipesHandlers` puts the photo on a recipe and its list item and sends `RemovePhotoBlobs` when a recipe with a photo is deleted.
+
 ## Tests
 
 Write the spec first ([Specs README](../../tests/KungFood.Specs/README.md)):

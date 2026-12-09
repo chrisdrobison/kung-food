@@ -17,7 +17,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209175331_AddImportParts";
+    public override string LastMigrationId => "20261209193639_AddRecipePhotos";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -366,6 +366,64 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ModelCalls");
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.RecipePhotos.RecipePhoto", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("AddedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("AddedBy")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Failure")
+                    .HasMaxLength(12)
+                    .HasColumnType("character varying(12)");
+
+                b.Property<string>("Format")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<int>("Height")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("OriginalBlobId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Placeholder")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(12)
+                    .HasColumnType("character varying(12)");
+
+                b.Property<string>("Variants")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasDefaultValueSql("'[]'::jsonb");
+
+                b.Property<int>("Width")
+                    .HasColumnType("integer");
+
+                b.HasKey("HouseholdId", "RecipeId");
+
+                b.HasIndex("HouseholdId", "Id")
+                    .IsUnique();
+
+                b.ToTable("RecipePhotos");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.IngredientGroup", b =>
             {
                 b.Property<Guid>("HouseholdId")
@@ -669,6 +727,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.RecipePhotos.RecipePhoto", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Recipes.Recipe", null)
+                    .WithOne()
+                    .HasForeignKey("KungFood.DataSources.Postgres.RecipePhotos.RecipePhoto", "HouseholdId", "RecipeId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

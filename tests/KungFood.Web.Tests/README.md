@@ -15,6 +15,8 @@ Tests of the API host, run in process through `Microsoft.AspNetCore.Mvc.Testing`
 
 One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocumentation.cs`. `BuiltSite.cs` builds the host.
 
+`RecipePhotosOverTheApi.cs` drives the photo controller with the real image processor on fixtures: the 202, the problems, the served variant's headers, the wire JSON with and without a photo, and another household's 404.
+
 ## Run
 
 ```

@@ -18,6 +18,13 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Whether the household has a recipe with this id.</summary>
+    Task<bool> ExistsAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>The recipe with its groups, lines and steps in order, or null when the household has none with that id.</summary>
     Task<Recipe?> FindAsync(
         Guid householdId,

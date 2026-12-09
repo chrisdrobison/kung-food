@@ -2,10 +2,12 @@ import {
   ApiProblem,
   createRecipe,
   deleteRecipe,
+  deleteRecipePhoto,
   getRecipe,
   listRecipeVersionChanges,
   listRecipeVersions,
   listRecipes,
+  putRecipePhoto,
   restoreRecipeVersion,
   updateRecipe,
   type NewRecipe,
@@ -64,7 +66,7 @@ async function keepSaved(householdId: string, detail: RecipeDetail, since: numbe
   await writeOffline(`recipe:${householdId}:${detail.id}`, detail, since)
   const list = await readOffline<RecipeListItem[]>(`recipes:${householdId}`)
   if (!list) return
-  const item: RecipeListItem = { id: detail.id, title: detail.title, createdAt: detail.createdAt }
+  const item: RecipeListItem = { id: detail.id, title: detail.title, createdAt: detail.createdAt, ...(detail.photo ? { photo: detail.photo } : {}) }
   await writeOffline(`recipes:${householdId}`, [...list.filter((r) => r.id !== detail.id), item].sort(byTitle), since)
 }
 
@@ -123,4 +125,25 @@ export async function restoreVersion(recipeId: string, version: number, currentV
   const { data } = await restoreRecipeVersion({ path: { householdId, recipeId, version }, body: { version: currentVersion } })
   await keepSaved(householdId, data, since)
   return data
+}
+
+/** Reads the recipe again, keeping the offline copy of it and of the list current; the photo is in the answer. */
+export async function refreshRecipe(recipeId: string) {
+  const householdId = await useHouseholdStore().resolve()
+  const since = offlineEpoch()
+  const { data } = await getRecipe({ path: { householdId, recipeId } })
+  await keepSaved(householdId, data, since)
+  return data
+}
+
+export async function addRecipePhoto(recipeId: string, file: File) {
+  const householdId = await useHouseholdStore().resolve()
+  await putRecipePhoto({ path: { householdId, recipeId }, body: { file } })
+  return (await refreshRecipe(recipeId)).photo ?? null
+}
+
+export async function removeRecipePhoto(recipeId: string) {
+  const householdId = await useHouseholdStore().resolve()
+  await deleteRecipePhoto({ path: { householdId, recipeId } })
+  return (await refreshRecipe(recipeId)).photo ?? null
 }

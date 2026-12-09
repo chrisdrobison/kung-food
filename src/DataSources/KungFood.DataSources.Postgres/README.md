@@ -19,6 +19,8 @@ One folder per slice: `Eaters/EaterRepository.cs`, `Eaters/Eater.cs`, `Eaters/Ea
 
 ## Tests
 
+`RecipePhotos/` holds the `RecipePhotos` table's entity and `RecipePhotoRepository` ([ADR 0033](../../doc/decisions/0033-recipe-photos.md)): one row per recipe (key household and recipe, unique on household and photo id), the state and failure as strings, the variants as a `jsonb` list, forced row-level security, and a cascade from `Recipes`. `ReplaceAsync` returns the photo it replaced so its blobs can be removed; `MarkReadyAsync` and `MarkFailedAsync` change a row only while it is still the named photo and still processing.
+
 The adapters run against real Postgres, started by the AppHost:
 
 ```

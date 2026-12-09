@@ -7,6 +7,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppField from '@/ui/AppField.vue'
 import AppSortable from '@/ui/AppSortable.vue'
+import RecipePhotoArea from '../photo/RecipePhotoArea.vue'
 import AiMark from './AiMark.vue'
 import { aiConfirmLabel, aiMarkText, aiNotice } from './aiReview'
 import IngredientGroupEditor from './IngredientGroupEditor.vue'
@@ -61,6 +62,10 @@ function addStepGroup() {
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
 
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
+    <template v-if="recipe">
+      <RecipePhotoArea :recipe-id="recipe.id" :title="recipe.title" :photo="recipe.photo" />
+      <p class="-mt-2 mb-6 text-sm text-ink-muted">A photo is saved as soon as you choose it, apart from the changes below.</p>
+    </template>
     <div :class="$slots.aside ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-8' : ''">
       <form ref="form" class="space-y-6 sm:max-w-2xl" novalidate @submit.prevent="save" @keydown="keydown">
         <AppAlert v-if="alert" :title="alert.title">{{ alert.message }}</AppAlert>

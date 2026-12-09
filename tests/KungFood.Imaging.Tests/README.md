@@ -17,6 +17,8 @@ Tests of the image processing adapter against real photos and hostile files. No 
 
 `MeziantouImageProcessorContract.cs` inherits the contract, `ImageLimits.cs` tests the options, `ImagingHost.cs` builds the processor the way a host does, with settings overridden.
 
+`MakingRecipePhotoVariants.cs` makes every planned width in AVIF and WebP from a sideways HEIC portrait (all upright) and from a JPEG with an injected GPS segment (no variant carries it), and checks a small photo is not enlarged. The contract also covers `ReadPreviewAsync`.
+
 ## Run
 
 ```

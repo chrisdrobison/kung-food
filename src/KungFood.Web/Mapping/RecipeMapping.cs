@@ -38,7 +38,8 @@ internal static class RecipeMapping
                     Enum.Parse<ImportSourceKind>(provenance.Kind.ToString()),
                     provenance.FileName
                 )
-                : null
+                : null,
+            recipe.Photo?.ToDetail()
         );
 
     internal static StepDetail ToDetail(this Domain.Recipes.Step step) =>
@@ -55,7 +56,7 @@ internal static class RecipeMapping
         [.. (links ?? []).Select(ToDraft)];
 
     public static RecipeListItem ToListItem(this Domain.Recipes.RecipeListing listing) =>
-        new(listing.Id, listing.Title, listing.CreatedAt);
+        new(listing.Id, listing.Title, listing.CreatedAt, listing.Photo?.ToDetail());
 
     public static CreateRecipe ToCommand(this NewRecipe request, Domain.Households.Caller caller) =>
         new(

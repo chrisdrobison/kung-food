@@ -27,3 +27,5 @@ A fake is a small working implementation of one port (an interface in `KungFood.
 ## The pattern
 
 A slice has one handler class. Its commands and queries are one record per file, and its handler is a single `[WolverineHandler] public static class <Slice>Handlers` with one `Handle` overload per message. In the product the records live in `KungFood.Application/<Slice>/` and the class in `KungFood.Interactors/<Slice>/<Slice>Handlers.cs`. Do not write a class per message: an architecture test fails a handler that is not named `<Slice>Handlers`, lacks `[WolverineHandler]`, or lives in `src/` outside `KungFood.Interactors`.
+
+`RecipePhotos/` specs the photo slice ([ADR 0033](../../doc/decisions/0033-recipe-photos.md)): adding, replacing and removing, the variant job and its retries and failures (`FailingBlobStore`), the photo on a recipe and its list item, deleting a recipe, and that another household can neither add, read, replace nor remove. `FakeImageProcessor` stands in for the processor.

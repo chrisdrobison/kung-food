@@ -1,0 +1,287 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RecipeDetail, RecipePhotoDetail } from '@/api'
+import { clearOffline } from '@/features/offline/offlineStore'
+import { cook } from '@/test/authFakes'
+import { stubContainerWidth } from '@/test/containerWidth'
+import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { stubViewport } from '@/test/viewport'
+
+const recipePath = `/api/households/${householdId}/recipes/${soupId}`
+const photoPath = `${recipePath}/photo`
+const listPath = `/api/households/${householdId}/recipes`
+const red = 'LfTI:j|cfQ|c|csUfQsUfQfQfQfQ'
+
+const ready: RecipePhotoDetail = {
+  state: 'Ready',
+  width: 1536,
+  height: 2040,
+  placeholder: red,
+  version: 'abc123',
+  variants: [
+    { edge: 640, width: 482, height: 640 },
+    { edge: 320, width: 241, height: 320 },
+  ],
+  failureReason: null,
+}
+const processing: RecipePhotoDetail = { ...ready, state: 'Processing', placeholder: null, variants: [] }
+const failed: RecipePhotoDetail = {
+  ...processing,
+  state: 'Failed',
+  failureReason: 'The photo could not be read. Try another one.',
+}
+
+let detail: RecipeDetail
+let listed: unknown[] = []
+const withPhoto = (photo?: RecipePhotoDetail): RecipeDetail => ({ ...soup, ...(photo ? { photo } : {}) })
+
+const answers = (extra: Record<string, () => Response> = {}) => ({
+  'GET /api/auth/me': () => Response.json(cook),
+  'GET /api/households': () => Response.json([household]),
+  [`GET ${recipePath}`]: () => Response.json(detail),
+  [`GET ${listPath}`]: () => Response.json(listed),
+  ...extra,
+})
+
+async function openRecipe(extra: Record<string, () => Response> = {}) {
+  stubViewport(1360)
+  stubContainerWidth(1120)
+  const app = await mountRoutedApp(`/recipes/${soupId}`, answers(extra), true)
+  await vi.waitFor(() => expect(app.root.textContent).toContain('Lentil soup'))
+  return app
+}
+
+async function openEditor(extra: Record<string, () => Response> = {}) {
+  stubViewport(1360)
+  const app = await mountRoutedApp(`/recipes/${soupId}/edit`, answers(extra), true)
+  await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-photo]')).not.toBeNull())
+  return app
+}
+
+type App = Awaited<ReturnType<typeof openRecipe>>
+const area = (app: App) => app.root.querySelector<HTMLElement>('[data-recipe-photo]')!
+const state = (app: App) => area(app).getAttribute('data-photo-state')
+const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+const requests = (app: App, method: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname === photoPath)
+
+function choosePhoto(app: App, file: File) {
+  const input = area(app).querySelector<HTMLInputElement>('input[type="file"]')!
+  Object.defineProperty(input, 'files', { value: [file], configurable: true })
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+beforeEach(async () => {
+  detail = withPhoto()
+  listed = []
+  localStorage.clear()
+  await clearOffline()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('the photo on a recipe', () => {
+  it('offers a quiet way to add one when the recipe has none', async () => {
+    const app = await openRecipe()
+
+    expect(state(app)).toBe('none')
+    expect(area(app).querySelector('label')!.textContent).toContain('Add a photo')
+    expect(area(app).querySelector('img')).toBeNull()
+    expect(area(app).textContent).not.toContain('Remove photo')
+  })
+
+  it('shows a ready photo above the title with sources built from the real widths and the placeholder behind', async () => {
+    detail = withPhoto(ready)
+
+    const app = await openRecipe()
+
+    const picture = area(app).querySelector('picture')!
+    const [avif, webp] = [...picture.querySelectorAll('source')]
+    const img = picture.querySelector('img')!
+    expect(state(app)).toBe('ready')
+    expect(avif!.getAttribute('type')).toBe('image/avif')
+    expect(avif!.getAttribute('srcset')).toBe(
+      `${photoPath}/320.avif?v=abc123 241w, ${photoPath}/640.avif?v=abc123 482w`,
+    )
+    expect(webp!.getAttribute('srcset')).toContain(`${photoPath}/640.webp?v=abc123 482w`)
+    expect(avif!.getAttribute('sizes')).toBeTruthy()
+    expect(img.getAttribute('src')).toBe(`${photoPath}/640.webp?v=abc123`)
+    expect(img.getAttribute('alt')).toBe('Photo of Lentil soup')
+    expect([img.getAttribute('width'), img.getAttribute('height')]).toEqual(['1536', '2040'])
+    expect(img.hasAttribute('loading')).toBe(false)
+    expect(img.closest('[data-photo-box]')!.getAttribute('style')).toContain('data:image/bmp;base64,')
+    expect(area(app).compareDocumentPosition(app.root.querySelector('h1')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows a ready photo on the view as a cropped banner with no picker and no remove button', async () => {
+    detail = withPhoto(ready)
+
+    const app = await openRecipe()
+
+    const box = area(app).querySelector('[data-photo-box]')!
+    expect(box.className).toContain('aspect-4/3')
+    expect(box.className).toContain('md:aspect-video')
+    expect(box.className).toContain('max-h-96')
+    expect(box.getAttribute('style')).not.toContain('aspect-ratio')
+    expect(area(app).querySelector('img')!.className).toContain('object-cover')
+    expect(area(app).querySelector('source')!.getAttribute('sizes')).toBe('(min-width: 48rem) 48rem, 100vw')
+    expect(area(app).querySelector('input[type="file"]')).toBeNull()
+    expect(app.button('Remove photo')).toBeUndefined()
+  })
+
+  it('shows the photo in the editor at a modest size with its own shape', async () => {
+    detail = withPhoto(ready)
+
+    const app = await openEditor()
+
+    expect(area(app).querySelector('[data-photo-box]')!.getAttribute('style')).toContain('aspect-ratio: 1536 / 2040')
+    expect(area(app).querySelector('label')!.textContent).toContain('Replace the photo')
+    expect(app.button('Remove photo')).toBeDefined()
+  })
+
+  it('says the photo is being prepared while it is processing, with the space reserved and no image', async () => {
+    detail = withPhoto(processing)
+
+    const app = await openRecipe()
+
+    expect(state(app)).toBe('processing')
+    expect(area(app).querySelector('[data-photo-preparing]')!.textContent).toContain('Preparing the photo')
+    expect(area(app).querySelector('img')).toBeNull()
+    expect(area(app).querySelector('[data-photo-box]')!.className).toContain('aspect-4/3')
+  })
+
+  it('says why a photo failed and offers another', async () => {
+    detail = withPhoto(failed)
+
+    const app = await openRecipe()
+
+    expect(state(app)).toBe('failed')
+    expect(area(app).querySelector('[data-photo-failed]')!.textContent).toContain('The photo could not be read. Try another one.')
+    expect(area(app).querySelector('label')!.textContent).toContain('Try another photo')
+  })
+
+  it('sends a chosen photo with the request header, then shows it as being prepared', async () => {
+    const app = await openRecipe({
+      [`PUT ${photoPath}`]: () => {
+        detail = withPhoto(processing)
+        return Response.json(processing, { status: 202 })
+      },
+    })
+
+    choosePhoto(app, new File(['x'], 'soup.heic', { type: 'image/heic' }))
+
+    await vi.waitFor(() => expect(state(app)).toBe('processing'))
+    const [put] = requests(app, 'PUT')
+    expect(requests(app, 'PUT')).toHaveLength(1)
+    expect(put!.headers.get('X-KF-Request')).toBe('1')
+    expect(put!.headers.get('Content-Type')).toContain('multipart/form-data')
+    expect(await put!.text()).toContain('name="file"')
+  })
+
+  it('replaces a photo from the editor', async () => {
+    detail = withPhoto(ready)
+    const app = await openEditor({
+      [`PUT ${photoPath}`]: () => {
+        detail = withPhoto(processing)
+        return Response.json(processing, { status: 202 })
+      },
+    })
+    expect(area(app).querySelector('label')!.textContent).toContain('Replace the photo')
+
+    choosePhoto(app, new File(['x'], 'other.jpg', { type: 'image/jpeg' }))
+
+    await vi.waitFor(() => expect(state(app)).toBe('processing'))
+    expect(requests(app, 'PUT')).toHaveLength(1)
+  })
+
+  it('refuses a photo over 15 MB before sending anything', async () => {
+    const app = await openRecipe()
+    const big = new File(['x'], 'big.jpg', { type: 'image/jpeg' })
+    Object.defineProperty(big, 'size', { value: 16 * 1024 * 1024 })
+
+    choosePhoto(app, big)
+
+    await vi.waitFor(() => expect(area(app).querySelector('[data-photo-problem]')!.textContent).toContain('larger than 15 MB'))
+    expect(requests(app, 'PUT')).toHaveLength(0)
+  })
+
+  it('shows the server reason when the photo is refused', async () => {
+    const app = await openRecipe({
+      [`PUT ${photoPath}`]: () =>
+        Response.json(
+          { type: 'urn:kung-food:problem:recipe-photo-invalid', title: 'Not a photo', status: 400, detail: 'That file is not a photo.' },
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    })
+
+    choosePhoto(app, new File(['x'], 'notes.txt', { type: 'text/plain' }))
+
+    await vi.waitFor(() => expect(area(app).querySelector('[data-photo-problem]')!.textContent).toContain('That file is not a photo.'))
+    expect(state(app)).toBe('none')
+  })
+
+  it('asks before removing in the editor, and Cancel sends nothing', async () => {
+    detail = withPhoto(ready)
+    const app = await openEditor()
+
+    app.button('Remove photo').click()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    expect(dialog()!.textContent).toContain('Remove this photo?')
+    ;[...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes('Cancel'))!.click()
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+
+    expect(requests(app, 'DELETE')).toHaveLength(0)
+    expect(state(app)).toBe('ready')
+  })
+
+  it('removes the photo from the editor once confirmed and goes back to the quiet add control', async () => {
+    detail = withPhoto(ready)
+    const app = await openEditor({
+      [`DELETE ${photoPath}`]: () => {
+        detail = withPhoto()
+        return new Response(null, { status: 204 })
+      },
+    })
+
+    app.button('Remove photo').click()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    ;[...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes('Remove photo'))!.click()
+
+    await vi.waitFor(() => expect(state(app)).toBe('none'))
+    expect(requests(app, 'DELETE')).toHaveLength(1)
+    expect(requests(app, 'DELETE')[0]!.headers.get('X-KF-Request')).toBe('1')
+  })
+
+  it('can add a photo from the editor too', async () => {
+    const app = await openEditor()
+
+    expect(state(app)).toBe('none')
+    expect(area(app).querySelector('label')!.textContent).toContain('Add a photo')
+  })
+})
+
+describe('photos in the recipe list', () => {
+  const item = (id: string, title: string, photo?: RecipePhotoDetail) => ({ id, title, createdAt: '2026-12-01T00:00:00Z', ...(photo ? { photo } : {}) })
+
+  it('shows a square, lazily loaded thumbnail for a ready photo and a neutral tile for the rest', async () => {
+    listed = [item(soupId, 'Lentil soup', ready), item('b', 'Apple pie'), item('c', 'Toast', processing), item('d', 'Stew', failed)]
+    stubViewport(1360)
+
+    const app = await mountRoutedApp('/recipes', answers(), true)
+    await vi.waitFor(() => expect(app.root.querySelectorAll('main ul li')).toHaveLength(4))
+
+    const rows = [...app.root.querySelectorAll('main ul li')]
+    const img = rows[0]!.querySelector('img')!
+    expect(img.getAttribute('loading')).toBe('lazy')
+    expect(img.getAttribute('alt')).toBe('')
+    expect(img.className).toContain('object-cover')
+    expect(rows[0]!.querySelector('source')!.getAttribute('srcset')).toContain('241w')
+    expect(rows[1]!.querySelector('[data-recipe-thumbnail-empty]')).not.toBeNull()
+    expect(rows[2]!.querySelector('img')).toBeNull()
+    expect(rows[3]!.querySelector('[data-recipe-thumbnail-empty]')).not.toBeNull()
+    expect(rows.map((r) => r.textContent?.trim())).toEqual(['Lentil soup', 'Apple pie', 'Toast', 'Stew'])
+  })
+})

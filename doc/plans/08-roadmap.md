@@ -33,7 +33,7 @@ Answers frustrations 1, 6, 9, 10, 11.
 
 1. Recipe model, structured editor with groups, versions.
 2. Import: URL, pasted text, photo, PDF, Word, Google Drive, Paprika. Review screen, delete a recipe (an imported one too), batch queue. Built: URL, pasted text, a text PDF or Word `.docx` file with one recipe ([ADR 0030](../decisions/0030-importing-an-uploaded-file.md)), and a scanned PDF, a photo or a Word file of pictures read by a vision model ([ADR 0031](../decisions/0031-reading-scans-and-photos-with-a-model.md)); several recipes in one file, found by code and chosen from a list with a queue of unfinished imports ([ADR 0032](../decisions/0032-several-recipes-in-one-document.md)); an image preview beside the draft, Drive and Paprika are not.
-3. Image pipeline and phone capture.
+3. Image pipeline and phone capture. Built: a photo on a recipe, added from the phone or computer, made into AVIF and WebP sizes with a blurhash placeholder in the background, shown on the recipe and as a thumbnail in the list, replaced and removed ([ADR 0033](../decisions/0033-recipe-photos.md), issue 169). Not built: the hero image of an imported page, several photos, step photos, crop and rotate, offline photos, a sweep of orphaned blobs.
 4. Scaling by servings and factor, US and metric display.
 5. Food master seeded from USDA data.
 6. Cookbooks, tags, search.

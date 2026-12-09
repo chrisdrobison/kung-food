@@ -62,6 +62,50 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
         }
     }
 
+    public async Task<ImageOutcome<ImagePreview>> ReadPreviewAsync(
+        Stream image,
+        int maxEdge,
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            var buffered = await BufferAsync(image, cancellationToken);
+            if (buffered.IsRefused)
+                return ImageOutcome<ImagePreview>.Refused(buffered.Refusal.Value);
+
+            var identified = Identify(buffered.Value);
+            if (identified.IsRefused)
+                return ImageOutcome<ImagePreview>.Refused(identified.Refusal.Value);
+
+            using var picture = await Image.LoadAsync(
+                buffered.Value,
+                new ImageDecodeOptions
+                {
+                    Configuration = _configuration,
+                    FrameLimit = 1,
+                    TargetSize = DecodeTarget(identified.Value, maxEdge),
+                },
+                cancellationToken
+            );
+            Upright(picture, maxEdge, cancellationToken);
+
+            using var flat = picture.CloneAs<Rgb24>(
+                new PixelConversionOptions { BackgroundColor = Colors.White }
+            );
+            var rgb = new byte[flat.Width * flat.Height * 3];
+            flat.Frames[0].CopyPixelBytesTo(rgb, 0);
+
+            return ImageOutcome<ImagePreview>.Succeeded(
+                new ImagePreview(flat.Width, flat.Height, rgb)
+            );
+        }
+        catch (Exception exception) when (IsRefusable(exception))
+        {
+            return ImageOutcome<ImagePreview>.Refused(Refuse(exception));
+        }
+    }
+
     public async Task<ImageOutcome<ImageFacts>> WriteVariantAsync(
         Stream image,
         Stream destination,
