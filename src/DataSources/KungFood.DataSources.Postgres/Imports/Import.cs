@@ -35,4 +35,8 @@ public sealed class Import
     public string? Draft { get; set; }
 
     public Guid? RecipeId { get; set; }
+
+    public DateTimeOffset? UndoneAt { get; set; }
+
+    public Guid? UndoneBy { get; set; }
 }

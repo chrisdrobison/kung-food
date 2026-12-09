@@ -2,9 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Aspire.Hosting.Testing;
+using KungFood.Domain.Blobs;
+using KungFood.Integration.Tests.Blobs;
 using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.Passkeys;
+using KungFood.Integration.Tests.RowLevelSecurity;
+using KungFood.Repositories;
 using KungFood.StandIns;
+using Microsoft.Extensions.DependencyInjection;
 using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.Imports;
@@ -172,6 +177,110 @@ public class ImportsOverTheApi
     }
 
     [Test]
+    public async Task Undoing_a_saved_import_removes_the_recipe_and_its_page_leaves_the_import_undone_and_asks_before_losing_edits()
+    {
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew") }
+        );
+        using var browser = NewBrowser();
+        using var other = NewBrowser();
+        await Register(browser, "Sam");
+        await Register(other, "Alex");
+        var household = await HouseholdOf(browser);
+        var otherHousehold = await HouseholdOf(other);
+        var importId = await SavedImport(browser, household, site.UrlOf("/lentil-stew"));
+        var snapshot = await SnapshotOf(importId);
+        using var blobHost = RunningBlobStore.Host(System, "blobs");
+        var blobs = blobHost.Services.GetRequiredService<IBlobStore>();
+        var recipeId = (
+            await (
+                await browser.Get($"/api/households/{household}/imports/{importId}")
+            ).Content.ReadFromJsonAsync<JsonElement>()
+        )
+            .GetProperty("recipeId")
+            .GetGuid();
+        var recipeUrl = $"/api/households/{household}/recipes/{recipeId}";
+        await browser.Put(recipeUrl, new { version = 1, title = "My own stew" });
+        var undoUrl = $"/api/households/{household}/imports/{importId}/undo";
+
+        var byOther = await other.Post(
+            $"/api/households/{otherHousehold}/imports/{importId}/undo",
+            new { confirmLosingEdits = true }
+        );
+        var unconfirmed = await browser.Post(undoUrl, new { confirmLosingEdits = false });
+        var heldBefore = await blobs.ReadAsync(household, snapshot);
+        var confirmed = await browser.Post(undoUrl, new { confirmLosingEdits = true });
+        var again = await browser.Post(undoUrl, new { confirmLosingEdits = true });
+
+        await AssertProblem(byOther, HttpStatusCode.NotFound, "no-such-import");
+        var refusal = await unconfirmed.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(unconfirmed.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+        await Assert
+            .That(refusal.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:import-has-edits");
+        await Assert.That(refusal.GetProperty("edits").GetInt32()).IsEqualTo(1);
+        await Assert.That(heldBefore).IsNotNull();
+        await Assert.That(confirmed.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var undone = await confirmed.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(undone.GetProperty("state").GetString()).IsEqualTo("Undone");
+        await Assert.That(undone.GetProperty("undoneAt").GetDateTimeOffset()).IsNotDefault();
+        await Assert
+            .That(
+                undone.TryGetProperty("recipeId", out var recipeMember)
+                    && recipeMember.ValueKind != JsonValueKind.Null
+            )
+            .IsFalse();
+        await AssertProblem(again, HttpStatusCode.Conflict, "import-not-saved");
+        await Assert
+            .That((await browser.Get(recipeUrl)).StatusCode)
+            .IsEqualTo(HttpStatusCode.NotFound);
+        var list = await (
+            await browser.Get($"/api/households/{household}/recipes")
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(list.GetArrayLength()).IsEqualTo(0);
+        await Assert.That(await blobs.ReadAsync(household, snapshot)).IsNull();
+        var read = await (
+            await browser.Get($"/api/households/{household}/imports/{importId}")
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(read.GetProperty("state").GetString()).IsEqualTo("Undone");
+        await Assert
+            .That(read.GetProperty("url").GetString())
+            .IsEqualTo(site.UrlOf("/lentil-stew").AbsoluteUri);
+    }
+
+    [Test]
+    public async Task Undoing_an_import_that_is_not_saved_is_refused_and_a_recipe_never_edited_is_removed_without_confirmation()
+    {
+        await using var site = await StandInRecipeSite.StartAsync(
+            new Dictionary<string, string> { ["/lentil-stew"] = Page("lentil-stew") }
+        );
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var started = await browser.Post(
+            $"/api/households/{household}/imports",
+            new { url = site.UrlOf("/lentil-stew").AbsoluteUri }
+        );
+        var drafted = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        await Settled(browser, household, drafted);
+
+        var notSaved = await browser.Post(
+            $"/api/households/{household}/imports/{drafted}/undo",
+            new { confirmLosingEdits = true }
+        );
+        var saved = await SavedImport(browser, household, site.UrlOf("/lentil-stew"));
+        var plain = await browser.Post(
+            $"/api/households/{household}/imports/{saved}/undo",
+            new { confirmLosingEdits = false }
+        );
+
+        await AssertProblem(notSaved, HttpStatusCode.Conflict, "import-not-saved");
+        await Assert.That(plain.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
     public async Task A_page_with_no_recipe_fails_as_nothing_readable_and_offers_no_draft()
     {
         await using var site = await StandInRecipeSite.StartAsync(
@@ -293,6 +402,36 @@ public class ImportsOverTheApi
         await Assert
             .That(groups[0].GetProperty("lines")[0].GetProperty("text").GetString())
             .IsEqualTo("1½ cups brown lentils (rinsed)");
+    }
+
+    private static async Task<Guid> SavedImport(Browser browser, Guid household, Uri page)
+    {
+        var started = await browser.Post(
+            $"/api/households/{household}/imports",
+            new { url = page.AbsoluteUri }
+        );
+        var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id")
+            .GetGuid();
+        await Settled(browser, household, importId);
+        var created = await browser.Post(
+            $"/api/households/{household}/recipes",
+            new { title = "Stew", importId }
+        );
+        await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        return importId;
+    }
+
+    private async Task<BlobId> SnapshotOf(Guid importId)
+    {
+        await using var admin = await Databases.Open(System, Databases.AdminResource);
+        return new BlobId(
+            await Databases.Scalar<Guid>(
+                admin,
+                "SELECT \"SnapshotBlobId\" FROM \"Imports\" WHERE \"Id\" = @id",
+                ("id", importId)
+            )
+        );
     }
 
     private static string Page(string name) =>

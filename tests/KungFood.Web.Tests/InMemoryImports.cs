@@ -44,6 +44,31 @@ internal sealed class InMemoryImports : IImportRepository
         CancellationToken cancellationToken = default
     ) => throw new NotSupportedException();
 
+    public Task<bool> MarkUndoneAsync(
+        Guid householdId,
+        Guid importId,
+        Guid undoneBy,
+        DateTimeOffset undoneAt,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (
+            !_kept.TryGetValue((householdId, importId), out var import)
+            || import.Status != ImportStatus.Saved
+        )
+            return Task.FromResult(false);
+        _kept[(householdId, importId)] = import with
+        {
+            Status = ImportStatus.Undone,
+            Snapshot = null,
+            Draft = null,
+            RecipeId = null,
+            UndoneAt = undoneAt,
+            UndoneBy = undoneBy,
+        };
+        return Task.FromResult(true);
+    }
+
     public Task<bool> MarkSavedAsync(
         Guid householdId,
         Guid importId,

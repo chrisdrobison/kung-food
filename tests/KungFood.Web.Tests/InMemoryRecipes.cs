@@ -51,6 +51,12 @@ internal sealed class InMemoryRecipes : IRecipeRepository
         return Task.FromResult(true);
     }
 
+    public Task<bool> RemoveAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult(_kept.Remove((householdId, recipeId)));
+
     public Task<IReadOnlyList<RecipeSave>> ListVersionsAsync(
         Guid householdId,
         Guid recipeId,

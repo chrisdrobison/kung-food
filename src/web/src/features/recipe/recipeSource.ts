@@ -13,7 +13,7 @@ import {
   type UpdatedRecipe,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { offlineEpoch, readOffline, writeOffline } from '@/features/offline/offlineStore'
+import { offlineEpoch, readOffline, removeOffline, writeOffline } from '@/features/offline/offlineStore'
 
 export interface Loaded<T> {
   data: T
@@ -65,6 +65,15 @@ async function keepSaved(householdId: string, detail: RecipeDetail, since: numbe
   if (!list) return
   const item: RecipeListItem = { id: detail.id, title: detail.title, createdAt: detail.createdAt }
   await writeOffline(`recipes:${householdId}`, [...list.filter((r) => r.id !== detail.id), item].sort(byTitle), since)
+}
+
+/** Drops the recipe from the copies kept for offline use, after the server removed it. */
+export async function forgetRecipe(recipeId: string) {
+  const householdId = await useHouseholdStore().resolve()
+  const since = offlineEpoch()
+  await removeOffline(`recipe:${householdId}:${recipeId}`, since)
+  const list = await readOffline<RecipeListItem[]>(`recipes:${householdId}`)
+  if (list) await writeOffline(`recipes:${householdId}`, list.filter((r) => r.id !== recipeId), since)
 }
 
 export async function saveNewRecipe(body: NewRecipe) {

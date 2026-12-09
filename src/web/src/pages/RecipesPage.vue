@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
+import { takeListNotice } from '@/features/recipe/listNotice'
 import { useRecipeList } from '@/features/recipe/useRecipes'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 
 const { status, data: recipes, failure, fromCache, retry } = useRecipeList()
+const notice = takeListNotice()
 </script>
 
 <template>
   <div class="p-4 md:p-6">
     <h1 class="text-2xl font-semibold">Recipes</h1>
     <div class="mt-2 h-1 w-12 rounded-full bg-highlight" />
+    <AppAlert v-if="notice" tone="good" class="mt-4 sm:max-w-xl" data-list-notice>{{ notice }}</AppAlert>
 
     <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading recipes…</p>
 

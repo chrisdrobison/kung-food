@@ -56,6 +56,16 @@ export const writeOffline = (key: string, value: unknown, since = epoch) =>
     }
   })
 
+export const removeOffline = (key: string, since = epoch) =>
+  serial(async () => {
+    if (since !== epoch) return
+    try {
+      await transact('readwrite', (store) => store.delete(key))
+    } catch {
+      // Nothing was stored.
+    }
+  })
+
 /** Removes everything kept for offline use. Call on sign-out. */
 export function clearOffline() {
   epoch++

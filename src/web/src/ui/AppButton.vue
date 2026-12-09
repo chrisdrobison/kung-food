@@ -9,7 +9,7 @@ const props = withDefaults(
     label?: string
     to?: ButtonProps['to']
     external?: boolean
-    variant?: 'primary' | 'secondary' | 'quiet'
+    variant?: 'primary' | 'secondary' | 'quiet' | 'danger'
     icon?: AppIconName
     type?: 'button' | 'submit'
     disabled?: boolean
@@ -26,6 +26,8 @@ const style = computed(() => {
       return { color: 'neutral', variant: 'outline' } as const
     case 'quiet':
       return { color: 'neutral', variant: 'ghost' } as const
+    case 'danger':
+      return { color: 'error', variant: 'solid' } as const
     default:
       return { color: 'primary', variant: 'solid' } as const
   }

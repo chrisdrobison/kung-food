@@ -25,7 +25,9 @@ internal static class ImportMapping
                 )
                 : null,
             row.Draft is { } draft ? ImportDraftSnapshots.Read(draft) : null,
-            row.RecipeId
+            row.RecipeId,
+            row.UndoneAt,
+            row.UndoneBy
         );
 
     public static Import ToRow(this Domain.Imports.Import import, Guid householdId) =>

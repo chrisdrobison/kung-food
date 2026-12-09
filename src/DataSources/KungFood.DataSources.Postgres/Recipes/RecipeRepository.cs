@@ -105,6 +105,20 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
             cancellationToken
         );
 
+    public async Task<bool> RemoveAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Recipes.Where(r => r.HouseholdId == householdId && r.Id == recipeId)
+                    .ExecuteDeleteAsync(cancellationToken),
+            cancellationToken
+        ) > 0;
+
     public async Task<IReadOnlyList<RecipeSave>> ListVersionsAsync(
         Guid householdId,
         Guid recipeId,

@@ -64,6 +64,18 @@ public sealed class InMemoryRecipeRepository : IRecipeRepository
         return Task.FromResult(true);
     }
 
+    public Task<bool> RemoveAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var removed =
+            _kept.RemoveAll(k => k.HouseholdId == householdId && k.Recipe.Id == recipeId) > 0;
+        _versions.RemoveAll(v => v.HouseholdId == householdId && v.Snapshot.Id == recipeId);
+        return Task.FromResult(removed);
+    }
+
     public Task<IReadOnlyList<RecipeSave>> ListVersionsAsync(
         Guid householdId,
         Guid recipeId,

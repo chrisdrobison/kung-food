@@ -98,6 +98,29 @@ public sealed class InMemoryImportRepository : IImportRepository
             ImportStatus.Drafted
         );
 
+    public Task<bool> MarkUndoneAsync(
+        Guid householdId,
+        Guid importId,
+        Guid undoneBy,
+        DateTimeOffset undoneAt,
+        CancellationToken cancellationToken = default
+    ) =>
+        Close(
+            householdId,
+            importId,
+            import =>
+                import with
+                {
+                    Status = ImportStatus.Undone,
+                    Snapshot = null,
+                    Draft = null,
+                    RecipeId = null,
+                    UndoneAt = undoneAt,
+                    UndoneBy = undoneBy,
+                },
+            ImportStatus.Saved
+        );
+
     private Task<bool> Close(
         Guid householdId,
         Guid importId,
