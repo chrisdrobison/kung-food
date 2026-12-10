@@ -5,7 +5,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Interactors.Recipes;
 
-/// <summary>Checks the yield, times and notes of a create or an update and puts them on the recipe.</summary>
+/// <summary>Checks the yield, times, notes and tags of a create or an update and puts them on the recipe.</summary>
 internal static class RecipeFactsBuilder
 {
     public static Result<Recipe> Apply(Recipe recipe, RecipeFactsDraft? facts)
@@ -46,6 +46,12 @@ internal static class RecipeFactsBuilder
                     )
                 );
 
+        var tags = RecipeTags.CleanAll(facts.Tags);
+        if (RecipeTags.FirstFault(tags) is { } fault)
+            return Result.Fail<Recipe>(
+                new RecipeTagInvalid(fault.Index is { } at ? $"tags[{at}]" : "tags", fault.Problem)
+            );
+
         return Result.Ok(
             recipe with
             {
@@ -54,6 +60,7 @@ internal static class RecipeFactsBuilder
                 CookMinutes = facts.CookMinutes,
                 TotalMinutes = facts.TotalMinutes,
                 Notes = notes,
+                Tags = tags,
             }
         );
     }

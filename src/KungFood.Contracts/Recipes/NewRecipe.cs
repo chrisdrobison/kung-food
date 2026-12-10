@@ -12,6 +12,7 @@ namespace KungFood.Contracts;
 /// <param name="CookMinutes">Cooking time, a whole number of minutes from 1 to 10080. Omitted means none.</param>
 /// <param name="TotalMinutes">Total time, a whole number of minutes from 1 to 10080. Omitted means none.</param>
 /// <param name="Notes">Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none.</param>
+/// <param name="Tags">Tags in order, at most 20 of 1 to 40 characters each after trimming and collapsing inner whitespace; empty ones are dropped. No comma or control character, and no two that differ only in case or accents. Omitted means none.</param>
 public sealed record NewRecipe(
     string? Title,
     IReadOnlyList<NewIngredientGroup>? IngredientGroups,
@@ -23,5 +24,6 @@ public sealed record NewRecipe(
     int? PrepMinutes = null,
     int? CookMinutes = null,
     int? TotalMinutes = null,
-    IReadOnlyList<string>? Notes = null
+    IReadOnlyList<string>? Notes = null,
+    IReadOnlyList<string>? Tags = null
 );

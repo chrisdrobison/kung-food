@@ -7,4 +7,5 @@ public enum RecipeMatchKind
     Ingredient,
     Step,
     Note,
+    Tag,
 }

@@ -17,4 +17,7 @@ public enum RecipeMatchKind
 
     /// <summary>A note.</summary>
     Note,
+
+    /// <summary>A tag. The match text is the tag as typed.</summary>
+    Tag,
 }

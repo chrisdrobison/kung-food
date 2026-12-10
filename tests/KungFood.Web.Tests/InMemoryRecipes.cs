@@ -10,25 +10,41 @@ internal sealed class InMemoryRecipes : IRecipeRepository
 
     public Task<IReadOnlyList<RecipeListing>> ListAsync(
         Guid householdId,
+        IReadOnlyList<string>? tagKeys = null,
         CancellationToken cancellationToken = default
     ) =>
         Task.FromResult<IReadOnlyList<RecipeListing>>([
-            .. _kept
-                .Where(k => k.Key.Household == householdId)
-                .Select(k => new RecipeListing(k.Value.Id, k.Value.Title, k.Value.CreatedAt)),
+            .. RecipeTagApproximation
+                .Having(
+                    _kept.Where(k => k.Key.Household == householdId).Select(k => k.Value),
+                    tagKeys
+                )
+                .Select(r => new RecipeListing(r.Id, r.Title, r.CreatedAt, Tags: r.Tags)),
         ]);
 
     public Task<IReadOnlyList<RecipeListing>> SearchAsync(
         Guid householdId,
         string text,
         int limit,
+        IReadOnlyList<string>? tagKeys = null,
         CancellationToken cancellationToken = default
     ) =>
         Task.FromResult(
             RecipeSearchApproximation.Search(
                 _kept.Where(k => k.Key.Household == householdId).Select(k => k.Value),
                 text,
-                limit
+                limit,
+                tagKeys
+            )
+        );
+
+    public Task<IReadOnlyList<RecipeTagCount>> ListTagsAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            RecipeTagApproximation.Count(
+                _kept.Where(k => k.Key.Household == householdId).Select(k => k.Value)
             )
         );
 

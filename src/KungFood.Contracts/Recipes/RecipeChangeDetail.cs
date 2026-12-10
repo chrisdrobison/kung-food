@@ -21,6 +21,7 @@ namespace KungFood.Contracts;
 /// <param name="PreviousMinutes">The time before, for a time change; absent when it was added.</param>
 /// <param name="Note">The note, as it is now (or as it was, for a removed note).</param>
 /// <param name="PreviousNote">The note before a text change.</param>
+/// <param name="Tag">The tag as typed, for a tag that was added or removed.</param>
 public sealed record RecipeChangeDetail(
     RecipeChangeKind Kind,
     string? Title,
@@ -38,5 +39,6 @@ public sealed record RecipeChangeDetail(
     int? Minutes = null,
     int? PreviousMinutes = null,
     string? Note = null,
-    string? PreviousNote = null
+    string? PreviousNote = null,
+    string? Tag = null
 );

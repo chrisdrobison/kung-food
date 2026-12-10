@@ -23,5 +23,6 @@ internal sealed record ImportDraftSnapshot(
     bool? AiSteps = null,
     List<string>? AiModels = null,
     bool? Unsplit = null,
-    List<ImportDuplicateSnapshot>? Duplicates = null
+    List<ImportDuplicateSnapshot>? Duplicates = null,
+    List<string>? SuggestedTags = null
 );

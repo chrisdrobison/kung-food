@@ -6,7 +6,40 @@ namespace KungFood.DataSources.Postgres.Recipes;
 
 internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
 {
+    // Every key given must be in the recipe's keys: array containment, which the GIN index on TagKeys serves.
     public async Task<IReadOnlyList<RecipeListing>> ListAsync(
+        Guid householdId,
+        IReadOnlyList<string>? tagKeys = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var keys = tagKeys is null ? [] : tagKeys.ToArray();
+        return
+        [
+            .. (
+                await db.InHouseholdAsync(
+                    householdId,
+                    () =>
+                        db
+                            .Database.SqlQuery<RecipeListRow>(
+                                $"""
+                                SELECT r."Id", r."Title", r."CreatedAt", r."Tags"
+                                FROM "Recipes" r
+                                WHERE r."HouseholdId" = {householdId}
+                                  AND r."TagKeys" @> {keys}::text[]
+                                """
+                            )
+                            .ToListAsync(cancellationToken),
+                    cancellationToken
+                )
+            )
+                .Select(r => new RecipeListing(r.Id, r.Title, r.CreatedAt, Tags: r.Tags))
+                .OrderBy(r => r.Title, StringComparer.InvariantCultureIgnoreCase)
+                .ThenBy(r => r.Id),
+        ];
+    }
+
+    public async Task<IReadOnlyList<RecipeTagCount>> ListTagsAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
@@ -16,15 +49,24 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                     householdId,
                     () =>
                         db
-                            .Recipes.AsNoTracking()
-                            .Where(r => r.HouseholdId == householdId)
-                            .Select(r => new RecipeListing(r.Id, r.Title, r.CreatedAt))
+                            .Database.SqlQuery<RecipeTagRow>(
+                                $"""
+                                SELECT (array_agg(k.label ORDER BY r."CreatedAt" DESC, r."Id"))[1] AS "Label",
+                                       count(*)::int AS "Count"
+                                FROM "Recipes" r
+                                CROSS JOIN LATERAL unnest(r."TagKeys", r."Tags") AS k(key, label)
+                                WHERE r."HouseholdId" = {householdId}
+                                GROUP BY k.key
+                                """
+                            )
                             .ToListAsync(cancellationToken),
                     cancellationToken
                 )
             )
-                .OrderBy(r => r.Title, StringComparer.InvariantCultureIgnoreCase)
-                .ThenBy(r => r.Id),
+                .Select(t => new RecipeTagCount(t.Label, t.Count))
+                .OrderByDescending(t => t.Count)
+                .ThenBy(t => t.Label, StringComparer.InvariantCultureIgnoreCase)
+                .ThenBy(t => t.Label, StringComparer.Ordinal),
         ];
 
     // A recipe is found by a full-text match (English stems, accents ignored) or by a word that nearly spells a word of its
@@ -37,6 +79,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
         Guid householdId,
         string text,
         int limit,
+        IReadOnlyList<string>? tagKeys = null,
         CancellationToken cancellationToken = default
     ) =>
         [
@@ -45,6 +88,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                     householdId,
                     async () =>
                     {
+                        var keys = tagKeys is null ? [] : tagKeys.ToArray();
                         await db.Database.ExecuteSqlAsync(
                             $"SELECT set_config('pg_trgm.word_similarity_threshold', {WordSimilarity}, true)",
                             cancellationToken
@@ -68,17 +112,19 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                                     CROSS JOIN q
                                     JOIN "Recipes" r ON r."HouseholdId" = d."HouseholdId" AND r."Id" = d."RecipeId"
                                     WHERE d."HouseholdId" = {householdId}
+                                      AND r."TagKeys" @> {keys}::text[]
                                       AND (d."Vector" @@ q.ts OR q.plain <% d."Text")
                                     ORDER BY fts_rank DESC, fuzzy DESC, r."CreatedAt" DESC, r."Id"
                                     LIMIT {limit}
                                 )
-                                SELECT h."Id" AS "Id", r."Title" AS "Title", h."CreatedAt" AS "CreatedAt",
+                                SELECT h."Id" AS "Id", r."Title" AS "Title", h."CreatedAt" AS "CreatedAt", r."Tags" AS "Tags",
                                        CASE WHEN title.hit THEN NULL
+                                            WHEN tag.found IS NOT NULL THEN 'Tag'
                                             WHEN line.found IS NOT NULL THEN 'Ingredient'
                                             WHEN note.found IS NOT NULL THEN 'Note'
                                             WHEN step.found IS NOT NULL THEN 'Step' END AS "MatchKind",
                                        CASE WHEN title.hit THEN NULL
-                                            ELSE coalesce(line.found, note.found, step.found) END AS "MatchText"
+                                            ELSE coalesce(tag.found, line.found, note.found, step.found) END AS "MatchText"
                                 FROM hits h
                                 CROSS JOIN q
                                 JOIN "Recipes" r ON r."HouseholdId" = h."HouseholdId" AND r."Id" = h."RecipeId"
@@ -86,6 +132,16 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                                     SELECT (to_tsvector('english', h.plain_title) @@ q.ts
                                             OR q.plain <% h.plain_title) AS hit
                                 ) title
+                                LEFT JOIN LATERAL (
+                                    SELECT t.label AS found
+                                    FROM unnest(r."Tags") WITH ORDINALITY AS t(label, pos)
+                                    WHERE to_tsvector('english', unaccent(t.label)) @@ q.ts
+                                          OR q.plain <% lower(unaccent(t.label))
+                                    ORDER BY ts_rank_cd(to_tsvector('english', unaccent(t.label)), q.ts) DESC,
+                                             coalesce(word_similarity(q.plain, lower(unaccent(t.label))), 0) DESC,
+                                             t.pos
+                                    LIMIT 1
+                                ) tag ON true
                                 LEFT JOIN LATERAL (
                                     SELECT l."Text" AS found
                                     FROM "RecipeIngredientGroups" g
@@ -128,10 +184,11 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                 hit.Id,
                 hit.Title,
                 hit.CreatedAt,
+                Tags: hit.Tags,
                 Match: hit.MatchKind is { } kind && hit.MatchText is { } found
                     ? new RecipeMatch(
                         Enum.Parse<RecipeMatchKind>(kind),
-                        kind == nameof(RecipeMatchKind.Ingredient)
+                        kind is nameof(RecipeMatchKind.Ingredient) or nameof(RecipeMatchKind.Tag)
                             ? found
                             : RecipeSnippet.Of(found, text)
                     )
@@ -268,7 +325,9 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                                 .SetProperty(r => r.PrepMinutes, row.PrepMinutes)
                                 .SetProperty(r => r.CookMinutes, row.CookMinutes)
                                 .SetProperty(r => r.TotalMinutes, row.TotalMinutes)
-                                .SetProperty(r => r.Notes, row.Notes),
+                                .SetProperty(r => r.Notes, row.Notes)
+                                .SetProperty(r => r.Tags, row.Tags)
+                                .SetProperty(r => r.TagKeys, row.TagKeys),
                         cancellationToken
                     );
                 if (claimed == 0)
@@ -355,6 +414,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                 lower(unaccent({document.Text})),
                 setweight(to_tsvector('english', unaccent({document.Title})), 'A')
                 || setweight(to_tsvector('english', unaccent({document.Ingredients})), 'B')
+                || setweight(to_tsvector('english', unaccent({document.Tags})), 'B')
                 || setweight(to_tsvector('english', unaccent({document.Body})), 'C'))
             ON CONFLICT ("HouseholdId", "RecipeId") DO UPDATE
             SET "Title" = EXCLUDED."Title", "Text" = EXCLUDED."Text", "Vector" = EXCLUDED."Vector"

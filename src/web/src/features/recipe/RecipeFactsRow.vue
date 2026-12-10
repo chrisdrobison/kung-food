@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { Ratio } from '@/kitchen'
 import type { Recipe } from './recipeView'
 import { formatMinutes, timeFacts, yieldFact } from './servings'
@@ -25,4 +26,16 @@ const facts = computed(() => {
       <dd class="font-medium tabular-nums">{{ fact.text }}</dd>
     </div>
   </dl>
+  <nav v-if="recipe.tags.length > 0" aria-label="Tags" class="mt-3" data-recipe-tags>
+    <ul class="flex flex-wrap gap-2">
+      <li v-for="tag in recipe.tags" :key="tag">
+        <RouterLink
+          :to="{ path: '/recipes', query: { tag } }"
+          data-recipe-tag
+          class="inline-flex min-h-11 items-center rounded-full bg-sunken px-3 text-ink ring-1 ring-line"
+          >{{ tag }}</RouterLink
+        >
+      </li>
+    </ul>
+  </nav>
 </template>

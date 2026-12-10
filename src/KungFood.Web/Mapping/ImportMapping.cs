@@ -145,7 +145,8 @@ internal static class ImportMapping
             YieldReader.Read(draft.Yield)?.ToDetail(),
             RecipeRules.MinutesFromSeconds(Seconds(draft.PrepTime)),
             RecipeRules.MinutesFromSeconds(Seconds(draft.CookTime)),
-            RecipeRules.MinutesFromSeconds(Seconds(draft.TotalTime))
+            RecipeRules.MinutesFromSeconds(Seconds(draft.TotalTime)),
+            [.. draft.SuggestedTags]
         );
 
     private static ImportDraftLineDetail ToDetail(ImportDraftLine line) =>

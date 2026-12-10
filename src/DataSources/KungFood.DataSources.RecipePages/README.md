@@ -28,3 +28,5 @@ The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from s
 ```
 dotnet test --project tests/KungFood.RecipePages.Tests
 ```
+
+The readers also take `keywords`, `recipeCategory` and `recipeCuisine` (a string or a list, split at commas) into `ExtractedRecipe.Keywords`, `Categories` and `Cuisines`, from JSON-LD and from `itemprop` in microdata ([ADR 0038](../../../doc/decisions/0038-recipe-tags.md)).

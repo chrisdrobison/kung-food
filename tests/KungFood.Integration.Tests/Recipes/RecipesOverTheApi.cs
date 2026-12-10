@@ -822,6 +822,92 @@ public class RecipesOverTheApi
             .IsEqualTo(1);
     }
 
+    [Test]
+    public async Task Tags_round_trip_through_versions_and_restore_and_filter_and_count_over_the_api()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var recipes = $"/api/households/{household}/recipes";
+        var chili = await (
+            await browser.Post(
+                recipes,
+                new { title = "Lentil Chili", tags = new[] { "Weeknight", "Crème", "spicy" } }
+            )
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        await browser.Post(recipes, new { title = "Stew", tags = new[] { "weeknight" } });
+        await browser.Post(recipes, new { title = "Toast" });
+        var url = $"{recipes}/{chili.GetProperty("id").GetGuid()}";
+
+        var filtered = await Titles(browser, $"{recipes}?tag=WEEKNIGHT");
+        var both = await Titles(browser, $"{recipes}?tag=weeknight&tag=CREME");
+        var withSearch = await Titles(browser, $"{recipes}?q=lentl&tag=weeknight");
+        var tooMany = await browser.Get(
+            $"{recipes}?{string.Join("&", Enumerable.Range(0, 11).Select(i => $"tag=t{i}"))}"
+        );
+        var counts = await (await browser.Get($"{recipes}/tags")).Content.ReadFromJsonAsync<
+            List<JsonElement>
+        >();
+        await browser.Put(
+            url,
+            new
+            {
+                version = 1,
+                title = "Lentil Chili",
+                tags = new[] { "spicy" },
+            }
+        );
+        var changes = (
+            await (
+                await browser.Get($"{url}/versions/2/changes?since=1")
+            ).Content.ReadFromJsonAsync<JsonElement>()
+        )
+            .EnumerateArray()
+            .Select(c => $"{c.GetProperty("kind").GetString()} {c.GetProperty("tag").GetString()}")
+            .ToList();
+        var restored = await (
+            await browser.Post($"{url}/versions/1/restore", new { version = 2 })
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        var invalid = await browser.Post(recipes, new { title = "x", tags = new[] { "a, b" } });
+
+        await Assert.That(filtered).IsEquivalentTo(["Lentil Chili", "Stew"]);
+        await Assert.That(both).IsEquivalentTo(["Lentil Chili"]);
+        await Assert.That(withSearch).IsEquivalentTo(["Lentil Chili"]);
+        await AssertProblem(tooMany, HttpStatusCode.BadRequest, "recipe-tag-filter-too-many");
+        await Assert
+            .That(
+                string.Join(
+                    ", ",
+                    counts!.Select(t =>
+                        $"{t.GetProperty("label").GetString()} {t.GetProperty("count").GetInt32()}"
+                    )
+                )
+            )
+            .IsEqualTo("weeknight 2, Crème 1, spicy 1");
+        await Assert.That(changes).IsEquivalentTo(["TagRemoved Weeknight", "TagRemoved Crème"]);
+        await Assert
+            .That(
+                string.Join(
+                    "|",
+                    restored.GetProperty("tags").EnumerateArray().Select(t => t.GetString()!)
+                )
+            )
+            .IsEqualTo("Weeknight|Crème|spicy");
+        await AssertProblem(invalid, HttpStatusCode.BadRequest, "recipe-tag-invalid", "tags[0]");
+    }
+
+    private static async Task<List<string>> Titles(Browser browser, string url)
+    {
+        var response = await browser.Get(url);
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        return
+        [
+            .. (await response.Content.ReadFromJsonAsync<List<JsonElement>>())!.Select(r =>
+                r.GetProperty("title").GetString()!
+            ),
+        ];
+    }
+
     private static async Task<JsonElement> CreateTwoGroupRecipe(Browser browser, Guid household)
     {
         var created = await browser.Post(

@@ -89,6 +89,18 @@ internal static class Problems
         StatusCodes.Status400BadRequest
     );
 
+    internal static readonly Problem RecipeTagInvalid = new(
+        "urn:kungfood:problem:recipe-tag-invalid",
+        "A tag is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem RecipeTagFilterTooMany = new(
+        "urn:kungfood:problem:recipe-tag-filter-too-many",
+        "That list is filtered by too many tags",
+        StatusCodes.Status400BadRequest
+    );
+
     internal static readonly Problem RecipeChanged = new(
         "urn:kungfood:problem:recipe-changed",
         "The recipe changed since it was opened",

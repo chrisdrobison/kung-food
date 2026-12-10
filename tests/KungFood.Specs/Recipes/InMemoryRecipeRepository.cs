@@ -11,12 +11,16 @@ public sealed class InMemoryRecipeRepository : IRecipeRepository
 
     public Task<IReadOnlyList<RecipeListing>> ListAsync(
         Guid householdId,
+        IReadOnlyList<string>? tagKeys = null,
         CancellationToken cancellationToken = default
     ) =>
         Task.FromResult<IReadOnlyList<RecipeListing>>([
-            .. _kept
-                .Where(k => k.HouseholdId == householdId)
-                .Select(k => new RecipeListing(k.Recipe.Id, k.Recipe.Title, k.Recipe.CreatedAt))
+            .. RecipeTagApproximation
+                .Having(
+                    _kept.Where(k => k.HouseholdId == householdId).Select(k => k.Recipe),
+                    tagKeys
+                )
+                .Select(r => new RecipeListing(r.Id, r.Title, r.CreatedAt, Tags: r.Tags))
                 .OrderBy(r => r.Title, StringComparer.InvariantCultureIgnoreCase)
                 .ThenBy(r => r.Id),
         ]);
@@ -25,13 +29,25 @@ public sealed class InMemoryRecipeRepository : IRecipeRepository
         Guid householdId,
         string text,
         int limit,
+        IReadOnlyList<string>? tagKeys = null,
         CancellationToken cancellationToken = default
     ) =>
         Task.FromResult(
             RecipeSearchApproximation.Search(
                 _kept.Where(k => k.HouseholdId == householdId).Select(k => k.Recipe),
                 text,
-                limit
+                limit,
+                tagKeys
+            )
+        );
+
+    public Task<IReadOnlyList<RecipeTagCount>> ListTagsAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            RecipeTagApproximation.Count(
+                _kept.Where(k => k.HouseholdId == householdId).Select(k => k.Recipe)
             )
         );
 

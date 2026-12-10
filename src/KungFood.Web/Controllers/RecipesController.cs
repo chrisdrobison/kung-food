@@ -27,8 +27,9 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="q">What to search for. Absent or blank lists every recipe.</param>
+    /// <param name="tag">A tag the recipes must have; repeat it for several, at most 10. A recipe is listed only when it has all of them. Tags are compared ignoring case and accents. With `q`, the search runs within the recipes that have the tags.</param>
     /// <response code="200">The recipes by title, or the matches best first.</response>
-    /// <response code="400">The search is longer than 200 characters once trimmed.</response>
+    /// <response code="400">The search is longer than 200 characters once trimmed, or more than 10 tags were given.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
     [HttpGet(Name = "ListRecipes")]
@@ -39,16 +40,44 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<RecipeListItem>>> List(
         Guid householdId,
         [FromQuery] string? q,
+        [FromQuery] string[]? tag,
         CancellationToken cancellationToken
     )
     {
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<RecipeListing>>>(
-            new ListRecipes(HttpContext.Caller(), q),
+            new ListRecipes(HttpContext.Caller(), q, tag),
             cancellationToken
         );
         return listed.IsSuccess
             ? Ok((IReadOnlyList<RecipeListItem>)[.. listed.Value.Select(r => r.ToListItem())])
             : Refused(listed);
+    }
+
+    /// <summary>Lists the tags in use on the household's recipes.</summary>
+    /// <remarks>
+    /// Each tag is one entry however its recipes spell it (case and accents ignored), with the spelling of the most recently created recipe that has it,
+    /// and how many recipes have it. Most used first, then by label.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <response code="200">The tags, most used first.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    [HttpGet("tags", Name = "ListRecipeTags")]
+    [ProducesResponseType<IReadOnlyList<RecipeTagItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<IReadOnlyList<RecipeTagItem>>> ListTags(
+        Guid householdId,
+        CancellationToken cancellationToken
+    )
+    {
+        var tags = await bus.InvokeAsync<IReadOnlyList<RecipeTagCount>>(
+            new ListRecipeTags(HttpContext.Caller()),
+            cancellationToken
+        );
+        return Ok(
+            (IReadOnlyList<RecipeTagItem>)[.. tags.Select(t => new RecipeTagItem(t.Label, t.Count))]
+        );
     }
 
     /// <summary>Reads one recipe with its groups, lines and steps.</summary>
@@ -262,6 +291,26 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
         return deleted.IsSuccess ? NoContent() : Refused(deleted);
     }
 
+    private static string TagProblemReason(TagProblem problem) =>
+        problem switch
+        {
+            TagProblem.TooLong => "too-long",
+            TagProblem.TooMany => "too-many",
+            TagProblem.HasComma => "has-comma",
+            TagProblem.HasControlCharacter => "has-control-character",
+            _ => "duplicate",
+        };
+
+    private static string TagProblemWords(TagProblem problem) =>
+        problem switch
+        {
+            TagProblem.TooLong => $"it is over {RecipeTags.LabelMaxLength} characters",
+            TagProblem.TooMany => $"a recipe has at most {RecipeTags.Max} tags",
+            TagProblem.HasComma => "it has a comma",
+            TagProblem.HasControlCharacter => "it has a control character",
+            _ => "another tag is the same ignoring case and accents",
+        };
+
     private ActionResult Refused(ResultBase result)
     {
         switch (result.Errors[0])
@@ -272,6 +321,20 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
                 );
                 problem.Extensions["field"] = refusal.Field;
                 return StatusCode(Problems.RecipeInvalid.Status, problem);
+            case RecipeTagInvalid refusal:
+                var tagProblem = Problems.RecipeTagInvalid.Refusing(
+                    $"The recipe's {refusal.Field} is not a valid tag: {TagProblemWords(refusal.Problem)}."
+                );
+                tagProblem.Extensions["field"] = refusal.Field;
+                tagProblem.Extensions["reason"] = TagProblemReason(refusal.Problem);
+                return StatusCode(Problems.RecipeTagInvalid.Status, tagProblem);
+            case TooManyTagFilters:
+                return StatusCode(
+                    Problems.RecipeTagFilterTooMany.Status,
+                    Problems.RecipeTagFilterTooMany.Refusing(
+                        $"A list can be filtered by at most {RecipeTags.FilterMax} tags."
+                    )
+                );
             case NoSuchRecipe:
                 return StatusCode(
                     Problems.NoSuchRecipe.Status,

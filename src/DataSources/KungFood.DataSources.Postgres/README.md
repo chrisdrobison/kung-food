@@ -31,3 +31,5 @@ dotnet test --project tests/KungFood.Integration.Tests
 It needs Docker.
 
 `Recipes/` also holds a recipe's yield, minutes and notes as columns of `Recipes` and as optional members of `RecipeSnapshot` (`YieldSnapshot`), so a version saved before them reads as having none ([ADR 0035](../../../doc/decisions/0035-yield-times-and-notes.md)).
+
+Recipe tags ([ADR 0038](../../../doc/decisions/0038-recipe-tags.md)): `Recipes` has `Tags` (labels as typed) and `TagKeys` (`TagKey.Of` of each, written by the adapter), both `text[]`, a GIN index on `TagKeys` and the check constraint `CK_Recipes_Tags`. The list filter is `"TagKeys" @> {keys}`; `ListTagsAsync` groups `unnest("TagKeys", "Tags")` by key. Snapshots keep `Tags`; import draft snapshots keep `SuggestedTags`; both read as none when absent.

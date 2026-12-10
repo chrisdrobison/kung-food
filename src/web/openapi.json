@@ -2082,6 +2082,17 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "A tag the recipes must have; repeat it for several, at most 10. A recipe is listed only when it has all of them. Tags are compared ignoring case and accents. With \u0060q\u0060, the search runs within the recipes that have the tags.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         ],
         "responses": {
@@ -2099,7 +2110,7 @@
             }
           },
           "400": {
-            "description": "The search is longer than 200 characters once trimmed.",
+            "description": "The search is longer than 200 characters once trimmed, or more than 10 tags were given.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2213,6 +2224,63 @@
           },
           "409": {
             "description": "The import has no draft, a recipe was already saved from it, or its draft has parts a model filled in and \u0060aiReviewed\u0060 is not true (\u0060import-needs-ai-review\u0060). Nothing was saved.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/recipes/tags": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Lists the tags in use on the household\u0027s recipes.",
+        "description": "Each tag is one entry however its recipes spell it (case and accents ignored), with the spelling of the most recently created recipe that has it,\nand how many recipes have it. Most used first, then by label.",
+        "operationId": "ListRecipeTags",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tags, most used first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeTagItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -3396,6 +3464,16 @@
             ],
             "description": "The total time in whole minutes, rounded up from the seconds. Absent when none or more than a week.",
             "format": "int32"
+          },
+          "suggestedTags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Tags the page\u0027s own keywords, category and cuisine offer (at most 10, each up to 40 characters, none repeated), read by code. The review editor starts with them as ordinary tags the member can remove. Empty for pasted text and files."
           }
         },
         "description": "The recipe an import read from its page, for a person to review. Whatever the page did not give is null or empty."
@@ -4312,6 +4390,16 @@
               "type": "string"
             },
             "description": "Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none."
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Tags in order, at most 20 of 1 to 40 characters each after trimming and collapsing inner whitespace; empty ones are dropped. No comma or control character, and no two that differ only in case or accents. Omitted means none."
           }
         },
         "description": "A recipe to create, already split into its structured parts."
@@ -4619,6 +4707,13 @@
               "string"
             ],
             "description": "The note before a text change."
+          },
+          "tag": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tag as typed, for a tag that was added or removed."
           }
         },
         "description": "One difference between two versions of a recipe. Kind says which of the other members are set;\nthe rest are null. Quantities are exact fractions, never rounded."
@@ -4651,7 +4746,9 @@
           "TotalTimeChanged",
           "NoteAdded",
           "NoteRemoved",
-          "NoteChanged"
+          "NoteChanged",
+          "TagAdded",
+          "TagRemoved"
         ],
         "type": "string",
         "description": "What a change to a recipe did, in recipe terms. It says which members of the change are set."
@@ -4782,6 +4879,16 @@
               "type": "string"
             },
             "description": "Plain-text notes in order. Absent when none."
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The recipe\u0027s tags as they were typed, in order. Absent when none. Two labels that differ only in case or accents are the same tag."
           }
         },
         "description": "A recipe with its groups, lines and steps in the order they were given."
@@ -4790,7 +4897,8 @@
         "required": [
           "id",
           "title",
-          "createdAt"
+          "createdAt",
+          "tags"
         ],
         "type": "object",
         "properties": {
@@ -4807,6 +4915,13 @@
             "type": "string",
             "description": "When it was created.",
             "format": "date-time"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The recipe\u0027s tags as they were typed, in order. Empty when none."
           },
           "photo": {
             "oneOf": [
@@ -4846,7 +4961,7 @@
           },
           "text": {
             "type": "string",
-            "description": "The whole ingredient line, or a snippet of at most 120 characters of the step or note."
+            "description": "The whole ingredient line, the whole tag, or a snippet of at most 120 characters of the step or note."
           }
         },
         "description": "Where a search matched a recipe."
@@ -4856,7 +4971,8 @@
           "Title",
           "Ingredient",
           "Step",
-          "Note"
+          "Note",
+          "Tag"
         ],
         "type": "string",
         "description": "Which part of a recipe a search matched."
@@ -4993,6 +5109,29 @@
           }
         },
         "description": "Where a recipe saved from an import came from and how it was read. Set when the recipe is saved; later edits never change it."
+      },
+      "RecipeTagItem": {
+        "required": [
+          "label",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "The tag as typed on the most recently created recipe that has it."
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of the household\u0027s recipes have it.",
+            "format": "int32"
+          }
+        },
+        "description": "A tag in use in a household."
       },
       "RecipeVersionSummary": {
         "required": [
@@ -5389,6 +5528,16 @@
               "type": "string"
             },
             "description": "Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none."
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Tags in order, at most 20 of 1 to 40 characters each after trimming and collapsing inner whitespace; empty ones are dropped. No comma or control character, and no two that differ only in case or accents. Omitted means none."
           }
         },
         "description": "What a recipe becomes: its title, groups, lines and steps in full, in the order given. Whatever is left out is removed, the yield, times and notes included."

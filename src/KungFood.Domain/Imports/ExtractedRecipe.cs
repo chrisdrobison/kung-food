@@ -27,6 +27,13 @@ public sealed record ExtractedRecipe
     /// <summary>Tips the page gives beside its steps.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
 
+    /// <summary>The page's own keywords, categories and cuisines as written (a value may hold several, separated by commas). Only structured data gives them.</summary>
+    public IReadOnlyList<string> Keywords { get; init; } = [];
+
+    public IReadOnlyList<string> Categories { get; init; } = [];
+
+    public IReadOnlyList<string> Cuisines { get; init; } = [];
+
     public string? Yield { get; init; }
 
     public TimeSpan? PrepTime { get; init; }

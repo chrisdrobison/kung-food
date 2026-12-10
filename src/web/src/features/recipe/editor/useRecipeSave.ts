@@ -13,7 +13,7 @@ export interface SaveAlert {
 }
 
 const fieldPattern =
-  /^(title|(ingredientGroups|stepGroups)\[\d+\]\.name|ingredientGroups\[\d+\]\.lines\[\d+\]\.(text|quantity|unit|food|note)|stepGroups\[\d+\]\.steps\[\d+\]|yield\.(amount|amountTo|unit)|(prep|cook|total)Minutes|notes(\[\d+\])?)$/
+  /^(title|(ingredientGroups|stepGroups)\[\d+\]\.name|ingredientGroups\[\d+\]\.lines\[\d+\]\.(text|quantity|unit|food|note)|stepGroups\[\d+\]\.steps\[\d+\]|yield\.(amount|amountTo|unit)|(prep|cook|total)Minutes|notes(\[\d+\])?|tags(\[\d+\])?)$/
 
 // The quantity chip holds the whole amount, so an error on its high end belongs there.
 // A refused link belongs to the step's text, which it points into.
@@ -51,7 +51,11 @@ export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined
   }
 
   function refused(error: unknown) {
-    if (error instanceof ApiProblem && error.type === 'urn:kungfood:problem:recipe-invalid' && error.field) {
+    if (
+      error instanceof ApiProblem &&
+      (error.type === 'urn:kungfood:problem:recipe-invalid' || error.type === 'urn:kungfood:problem:recipe-tag-invalid') &&
+      error.field
+    ) {
       return show([{ field: error.field, message: error.detail ?? 'This is not valid.' }])
     }
     if (error instanceof ApiProblem && error.type === 'urn:kungfood:problem:recipe-changed') {

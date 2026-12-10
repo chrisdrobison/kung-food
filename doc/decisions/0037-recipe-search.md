@@ -34,7 +34,7 @@ Issue 177, the first slice of issue 15. The recipe list shows every recipe by ti
 
 ## Left for later
 
-Semantic similarity with pgvector and rank fusion with it, tags, cookbooks, structured filters (time, eaters, on hand, last cooked), cook-log notes as a searched field, search of imports and of deleted recipes' versions, highlighting, a per-household language, and tuning the threshold and weights against real households.
+Semantic similarity with pgvector and rank fusion with it, tags (built in [0038](0038-recipe-tags.md): the search document gains them), cookbooks, structured filters (time, eaters, on hand, last cooked), cook-log notes as a searched field, search of imports and of deleted recipes' versions, highlighting, a per-household language, and tuning the threshold and weights against real households.
 
 ## Not chosen
 

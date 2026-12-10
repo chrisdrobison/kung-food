@@ -70,6 +70,7 @@ internal static class RecipeMapping
             CookMinutes = row.CookMinutes,
             TotalMinutes = row.TotalMinutes,
             Notes = [.. row.Notes],
+            Tags = [.. row.Tags],
         };
 
     private static Rational? Fraction(BigInteger? numerator, BigInteger? denominator) =>
@@ -100,6 +101,8 @@ internal static class RecipeMapping
             CookMinutes = recipe.CookMinutes,
             TotalMinutes = recipe.TotalMinutes,
             Notes = [.. recipe.Notes],
+            Tags = [.. recipe.Tags],
+            TagKeys = [.. Domain.Recipes.RecipeTags.Keys(recipe.Tags)],
             IngredientGroups =
             [
                 .. recipe.IngredientGroups.Select(

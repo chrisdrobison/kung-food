@@ -97,4 +97,5 @@ export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   ...(detail.photo ? { photo: detail.photo } : {}),
   ...optionalFacts(detail),
   notes: detail.notes ?? [],
+  tags: detail.tags ?? [],
 })

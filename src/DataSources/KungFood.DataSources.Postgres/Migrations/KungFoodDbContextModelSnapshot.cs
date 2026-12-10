@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209233142_AddRecipeSearch";
+    public override string LastMigrationId => "20261210023438_AddRecipeTags";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -576,6 +576,18 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(2048)
                     .HasColumnType("character varying(2048)");
 
+                b.Property<List<string>>("TagKeys")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text[]")
+                    .HasDefaultValueSql("'{}'::text[]");
+
+                b.Property<List<string>>("Tags")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text[]")
+                    .HasDefaultValueSql("'{}'::text[]");
+
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -608,9 +620,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("HouseholdId", "Id");
 
+                var index = b.HasIndex("TagKeys");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+
                 b.ToTable("Recipes", t =>
                     {
                         t.HasCheckConstraint("CK_Recipes_Minutes", "(\"PrepMinutes\" IS NULL OR \"PrepMinutes\" BETWEEN 1 AND 10080) AND (\"CookMinutes\" IS NULL OR \"CookMinutes\" BETWEEN 1 AND 10080) AND (\"TotalMinutes\" IS NULL OR \"TotalMinutes\" BETWEEN 1 AND 10080)");
+
+                        t.HasCheckConstraint("CK_Recipes_Tags", "cardinality(\"Tags\") <= 20 AND cardinality(\"TagKeys\") = cardinality(\"Tags\")");
                     });
             });
 

@@ -89,6 +89,7 @@ export interface Recipe {
   cookMinutes?: number
   totalMinutes?: number
   notes: string[]
+  tags: string[]
 }
 
 export const scaleOptions = [

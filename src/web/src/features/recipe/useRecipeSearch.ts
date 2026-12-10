@@ -2,8 +2,8 @@ import { ref, shallowRef, watch, type Ref } from 'vue'
 import type { RecipeListItem } from '@/api'
 import { type Failure, failureOf, searchRecipeList } from './recipeSource'
 
-/** Searches the household's recipes for the text. Asking again cancels the earlier question, and only the newest answer is kept. */
-export function useRecipeSearch(text: Ref<string>) {
+/** Asks for the recipes matching the text and holding every tag. Asking again cancels the earlier question, and only the newest answer is kept. */
+export function useRecipeSearch(text: Ref<string>, tags: Ref<readonly string[]>) {
   const results = shallowRef<RecipeListItem[] | null>(null)
   const searching = ref(false)
   const fromDevice = ref(false)
@@ -12,11 +12,11 @@ export function useRecipeSearch(text: Ref<string>) {
   let pending: AbortController | undefined
 
   watch(
-    text,
-    async (value) => {
+    () => [text.value, tags.value.join('\n')] as const,
+    async ([value]) => {
       pending?.abort()
       const mine = ++latest
-      if (!value) {
+      if (!value && tags.value.length === 0) {
         results.value = null
         searching.value = false
         fromDevice.value = false
@@ -27,7 +27,7 @@ export function useRecipeSearch(text: Ref<string>) {
       searching.value = true
       pending = new AbortController()
       try {
-        const found = await searchRecipeList(value, pending.signal)
+        const found = await searchRecipeList(value, tags.value, pending.signal)
         if (mine !== latest) return
         results.value = found.data
         fromDevice.value = found.fromDevice

@@ -7,6 +7,7 @@ import type { AiReview } from './aiReview'
 import { isTrailingBlank, moveGroup, moveItem, removeGroup, stepGroup, stepItem, type Delta } from './moves'
 import { readPastedBlock } from './pastedBlock'
 import { amountOf, formatAmount, fromFraction, readAmount, toFraction } from './quantityText'
+import { addNotice, addTags, tagKey } from '../tags'
 import { blankFacts, checkFacts, factsBody, factsOfRecipe, filledNotes, nextNoteKey, type FactsDraft, type NoteDraft } from './recipeFacts'
 
 export interface Chips {
@@ -518,6 +519,22 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     return to
   }
 
+  /** Adds what was typed or pasted as tags; returns the quiet sentence for what happened. */
+  function addTag(typed: string) {
+    const result = addTags(draft.tags, typed)
+    if (result.added.length > 0) {
+      typedSincePaste()
+      draft.tags = result.tags
+    }
+    return addNotice(result)
+  }
+
+  function removeTag(label: string) {
+    typedSincePaste()
+    draft.tags = draft.tags.filter((tag) => tagKey(tag) !== tagKey(label))
+    return `Removed tag ${label}.`
+  }
+
   const canRemoveIngredientGroup = computed(() => draft.ingredientGroups.length > 1)
   const canRemoveStepGroup = computed(() => draft.stepGroups.length > 1)
 
@@ -577,6 +594,8 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     addNote,
     removeNote,
     stepNote,
+    addTag,
+    removeTag,
     removeStepGroup: (group: StepGroupDraft) => removeGroup(stepKind, draft.stepGroups, group),
     canRemoveStepGroup,
     check,

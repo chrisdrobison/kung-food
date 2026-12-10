@@ -36,6 +36,9 @@ internal static class MicrodataRecipeReader
                 .Where(text => text.Length > 0)
                 .OrderByDescending(text => text.Length)
                 .FirstOrDefault(),
+            Keywords = Words(props, "keywords"),
+            Categories = Words(props, "recipeCategory"),
+            Cuisines = Words(props, "recipeCuisine"),
             PrepTime = Duration(props, "prepTime"),
             CookTime = Duration(props, "cookTime"),
             TotalTime = Duration(props, "totalTime"),
@@ -55,6 +58,16 @@ internal static class MicrodataRecipeReader
             Method = ExtractedMethod.Microdata,
         };
     }
+
+    private static List<string> Words(
+        IReadOnlyList<(string Name, IElement Element)> props,
+        string name
+    ) =>
+        [
+            .. Elements(props, name)
+                .Select(element => Clean(Value(element)))
+                .Where(text => text.Length > 0),
+        ];
 
     // Jetpack's recipe block marks its directions with the h-recipe class only, not with an itemprop.
     private static IReadOnlyList<ExtractedStepSection> MicroformatInstructions(IElement scope) =>

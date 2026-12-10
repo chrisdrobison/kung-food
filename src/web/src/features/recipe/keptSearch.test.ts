@@ -3,7 +3,7 @@ import type { RecipeDetail, RecipeListItem } from '@/api'
 import { household, soup, soupId } from '@/test/recipeFakes'
 import { fold, searchKept } from './keptSearch'
 
-const item = (id: string, title: string): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z' })
+const item = (id: string, title: string): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags: [] })
 const salsa: RecipeDetail = {
   ...soup,
   id: 'salsa',
@@ -44,5 +44,31 @@ describe('searching the recipes kept on the device', () => {
 
   it('cannot match the ingredients of a recipe whose detail was never kept', () => {
     expect(searchKept(list, [], 'jalapeno')).toEqual([])
+  })
+})
+
+describe('searching the kept recipes by tag', () => {
+  const tagged = [
+    { ...item('pie', 'Apple pie'), tags: ['Dessert', 'Weeknight'] },
+    { ...item(soupId, 'Lentil soup'), tags: ['Weeknight', 'Vegetarian'] },
+    { ...item('salsa', 'Salsa'), tags: ['Vegetarian'] },
+  ]
+
+  it('lists, in list order, the recipes that have every tag when there are no words', () => {
+    expect(searchKept(tagged, [], '', ['weeknight']).map((r) => r.title)).toEqual(['Apple pie', 'Lentil soup'])
+    expect(searchKept(tagged, [], '', ['WEEKNIGHT', 'vegetarian']).map((r) => r.title)).toEqual(['Lentil soup'])
+  })
+
+  it('searches only within the tagged recipes', () => {
+    expect(searchKept(tagged, [], 'sal', ['weeknight'])).toEqual([])
+    expect(searchKept(tagged, [], 'lentil', ['weeknight']).map((r) => r.title)).toEqual(['Lentil soup'])
+  })
+
+  it('finds a recipe by a tag after the titles, and names the tag', () => {
+    const found = searchKept(tagged, [], 'veg')
+    expect(found).toEqual([
+      { ...tagged[1], match: { kind: 'Tag', text: 'Vegetarian' } },
+      { ...tagged[2], match: { kind: 'Tag', text: 'Vegetarian' } },
+    ])
   })
 })

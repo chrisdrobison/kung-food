@@ -24,6 +24,8 @@ public static class RecipeDiff
         IngredientChanges(from, to, changes);
         StepChanges(from, to, changes);
         NoteChanges(from.Notes, to.Notes, changes);
+        changes.AddRange(to.Tags.Except(from.Tags).Select(t => new TagAdded(t)));
+        changes.AddRange(from.Tags.Except(to.Tags).Select(t => new TagRemoved(t)));
         return changes;
     }
 

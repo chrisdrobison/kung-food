@@ -365,6 +365,10 @@ export type ImportDraftDetail = {
      * The total time in whole minutes, rounded up from the seconds. Absent when none or more than a week.
      */
     totalMinutes?: null | number | string;
+    /**
+     * Tags the page's own keywords, category and cuisine offer (at most 10, each up to 40 characters, none repeated), read by code. The review editor starts with them as ordinary tags the member can remove. Empty for pasted text and files.
+     */
+    suggestedTags?: null | Array<string>;
 };
 
 export type ImportDraftIngredientGroupDetail = {
@@ -831,6 +835,10 @@ export type NewRecipe = {
      * Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none.
      */
     notes?: null | Array<string>;
+    /**
+     * Tags in order, at most 20 of 1 to 40 characters each after trimming and collapsing inner whitespace; empty ones are dropped. No comma or control character, and no two that differ only in case or accents. Omitted means none.
+     */
+    tags?: null | Array<string>;
 };
 
 export type NewStep = {
@@ -938,12 +946,16 @@ export type RecipeChangeDetail = {
      * The note before a text change.
      */
     previousNote?: null | string;
+    /**
+     * The tag as typed, for a tag that was added or removed.
+     */
+    tag?: null | string;
 };
 
 /**
  * What a change to a recipe did, in recipe terms. It says which members of the change are set.
  */
-export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'StepLinksChanged' | 'PartsReordered' | 'YieldChanged' | 'PrepTimeChanged' | 'CookTimeChanged' | 'TotalTimeChanged' | 'NoteAdded' | 'NoteRemoved' | 'NoteChanged';
+export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'StepLinksChanged' | 'PartsReordered' | 'YieldChanged' | 'PrepTimeChanged' | 'CookTimeChanged' | 'TotalTimeChanged' | 'NoteAdded' | 'NoteRemoved' | 'NoteChanged' | 'TagAdded' | 'TagRemoved';
 
 /**
  * A recipe with its groups, lines and steps in the order they were given.
@@ -996,6 +1008,10 @@ export type RecipeDetail = {
      * Plain-text notes in order. Absent when none.
      */
     notes?: null | Array<string>;
+    /**
+     * The recipe's tags as they were typed, in order. Absent when none. Two labels that differ only in case or accents are the same tag.
+     */
+    tags?: null | Array<string>;
 };
 
 /**
@@ -1014,6 +1030,10 @@ export type RecipeListItem = {
      * When it was created.
      */
     createdAt: string;
+    /**
+     * The recipe's tags as they were typed, in order. Empty when none.
+     */
+    tags: Array<string>;
     photo?: null | RecipePhotoDetail;
     match?: null | RecipeMatchDetail;
 };
@@ -1027,7 +1047,7 @@ export type RecipeMatchDetail = {
      */
     kind: RecipeMatchKind;
     /**
-     * The whole ingredient line, or a snippet of at most 120 characters of the step or note.
+     * The whole ingredient line, the whole tag, or a snippet of at most 120 characters of the step or note.
      */
     text: string;
 };
@@ -1035,7 +1055,7 @@ export type RecipeMatchDetail = {
 /**
  * Which part of a recipe a search matched.
  */
-export type RecipeMatchKind = 'Title' | 'Ingredient' | 'Step' | 'Note';
+export type RecipeMatchKind = 'Title' | 'Ingredient' | 'Step' | 'Note' | 'Tag';
 
 export type RecipePartKind = 'IngredientGroups' | 'IngredientLines' | 'StepGroups' | 'Steps' | 'Notes';
 
@@ -1109,6 +1129,20 @@ export type RecipeProvenanceDetail = {
      * The uploaded file's name. Null unless the recipe came from a file.
      */
     fileName?: null | string;
+};
+
+/**
+ * A tag in use in a household.
+ */
+export type RecipeTagItem = {
+    /**
+     * The tag as typed on the most recently created recipe that has it.
+     */
+    label: string;
+    /**
+     * How many of the household's recipes have it.
+     */
+    count: number | string;
 };
 
 /**
@@ -1290,6 +1324,10 @@ export type UpdatedRecipe = {
      * Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none.
      */
     notes?: null | Array<string>;
+    /**
+     * Tags in order, at most 20 of 1 to 40 characters each after trimming and collapsing inner whitespace; empty ones are dropped. No comma or control character, and no two that differ only in case or accents. Omitted means none.
+     */
+    tags?: null | Array<string>;
 };
 
 export type UpdatedStep = {
@@ -2530,13 +2568,17 @@ export type ListRecipesData = {
          * What to search for. Absent or blank lists every recipe.
          */
         q?: string;
+        /**
+         * A tag the recipes must have; repeat it for several, at most 10. A recipe is listed only when it has all of them. Tags are compared ignoring case and accents. With `q`, the search runs within the recipes that have the tags.
+         */
+        tag?: Array<string>;
     };
     url: '/api/households/{householdId}/recipes';
 };
 
 export type ListRecipesErrors = {
     /**
-     * The search is longer than 200 characters once trimmed.
+     * The search is longer than 200 characters once trimmed, or more than 10 tags were given.
      */
     400: ProblemDetails;
     /**
@@ -2604,6 +2646,40 @@ export type CreateRecipeResponses = {
 };
 
 export type CreateRecipeResponse = CreateRecipeResponses[keyof CreateRecipeResponses];
+
+export type ListRecipeTagsData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/tags';
+};
+
+export type ListRecipeTagsErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListRecipeTagsError = ListRecipeTagsErrors[keyof ListRecipeTagsErrors];
+
+export type ListRecipeTagsResponses = {
+    /**
+     * The tags, most used first.
+     */
+    200: Array<RecipeTagItem>;
+};
+
+export type ListRecipeTagsResponse = ListRecipeTagsResponses[keyof ListRecipeTagsResponses];
 
 export type DeleteRecipeData = {
     body?: never;

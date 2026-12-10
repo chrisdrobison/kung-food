@@ -21,6 +21,20 @@ public sealed class RecipeSeeder(Device device)
             step
         );
 
+    public Task AddAsync(string title, string ingredient, string step, string[] tags) =>
+        PostAsync(
+            title,
+            [
+                new
+                {
+                    name = "Soup",
+                    lines = new[] { new { text = ingredient, food = (string?)ingredient } },
+                },
+            ],
+            step,
+            tags
+        );
+
     public Task AddAsync(
         string title,
         IEnumerable<(string Group, string Ingredient)> ingredients
@@ -40,7 +54,12 @@ public sealed class RecipeSeeder(Device device)
             "Mix."
         );
 
-    private async Task PostAsync(string title, object[] ingredientGroups, string step)
+    private async Task PostAsync(
+        string title,
+        object[] ingredientGroups,
+        string step,
+        string[]? tags = null
+    )
     {
         var households = await device.Api.GetAsync(
             "/api/households",
@@ -54,14 +73,15 @@ public sealed class RecipeSeeder(Device device)
             new APIRequestContextOptions
             {
                 Headers = Headers,
-                DataObject = new
+                DataObject = new Dictionary<string, object?>
                 {
-                    title,
-                    ingredientGroups,
-                    stepGroups = new[]
+                    ["title"] = title,
+                    ["ingredientGroups"] = ingredientGroups,
+                    ["stepGroups"] = new[]
                     {
                         new { name = "Cook", steps = new[] { new { text = step } } },
                     },
+                    ["tags"] = tags,
                 },
             }
         );
