@@ -1240,6 +1240,344 @@
         }
       }
     },
+    "/api/households/{householdId}/recipes/{recipeId}/cook-log": {
+      "get": {
+        "tags": [
+          "CookLog"
+        ],
+        "summary": "Lists the times a recipe was cooked, newest first.",
+        "operationId": "ListCookLog",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entries by date cooked, newest first, then by when they were recorded, each with its verdicts by eater name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CookLogEntryDetail"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CookLog"
+        ],
+        "summary": "Records that the recipe was cooked.",
+        "description": "The date is the member\u0027s own calendar date; the server applies no time zone to it and refuses one more than a day after its own UTC date.\nAn eater in \u0060verdicts\u0060 must belong to the household; the eater\u0027s name is kept with the verdict.",
+        "operationId": "RecordCookLogEntry",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The date cooked, scale, note and verdicts.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookLogEntry"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookLogEntry"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookLogEntry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookLogEntryDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The date is missing, in the future or before 1900 (\u0060cook-log-date-invalid\u0060), the scale is not above 0 (\u0060cook-log-scale-invalid\u0060), a note is too long (\u0060cook-log-note-too-long\u0060), or a verdict names an eater who is not in the household or names one twice (\u0060cook-log-verdict-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/recipes/{recipeId}/cook-log/{entryId}": {
+      "put": {
+        "tags": [
+          "CookLog"
+        ],
+        "summary": "Changes a cook log entry.",
+        "description": "The date, scale, note and verdicts are replaced. A verdict of an eater no longer in the household may be sent again to keep it.",
+        "operationId": "ChangeCookLogEntry",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "description": "The entry\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "What the entry becomes.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookLogEntryChanges"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookLogEntryChanges"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CookLogEntryChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The entry as changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookLogEntryDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "As when recording: a date, scale, note or verdict is not valid. Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such recipe in it, or no such entry on the recipe.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "CookLog"
+        ],
+        "summary": "Deletes a cook log entry with its verdicts.",
+        "operationId": "DeleteCookLogEntry",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "description": "The entry\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The entry is gone."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such recipe in it, or no such entry on the recipe.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/eaters": {
       "get": {
         "tags": [
@@ -4176,6 +4514,242 @@
         },
         "description": "The order a cookbook\u0027s recipes are to be in."
       },
+      "CookLogEntryChanges": {
+        "required": [
+          "cookedOn",
+          "scale",
+          "note",
+          "verdicts"
+        ],
+        "type": "object",
+        "properties": {
+          "cookedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The calendar date the member cooked it, under the same rules as a new entry\u0027s.",
+            "format": "date"
+          },
+          "scale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The factor the recipe was scaled by. Omitted means 1.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A note, at most 1000 characters. Omitted or blank removes it."
+          },
+          "verdicts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CookLogVerdictRequest"
+            },
+            "description": "Every verdict the entry holds afterwards; one left out is removed."
+          }
+        },
+        "description": "What a cook log entry becomes. Who recorded it and when stay as they were."
+      },
+      "CookLogEntryDetail": {
+        "required": [
+          "id",
+          "cookedOn",
+          "scale",
+          "recordedBy",
+          "recordedAt",
+          "verdicts"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The entry\u0027s id.",
+            "format": "uuid"
+          },
+          "cookedOn": {
+            "type": "string",
+            "description": "The calendar date it was cooked on, \u0060yyyy-MM-dd\u0060.",
+            "format": "date"
+          },
+          "scale": {
+            "description": "The factor the recipe was scaled by, exact.",
+            "$ref": "#/components/schemas/Fraction"
+          },
+          "recordedBy": {
+            "type": "string",
+            "description": "The account id of the member who recorded it.",
+            "format": "uuid"
+          },
+          "recordedAt": {
+            "type": "string",
+            "description": "When it was recorded.",
+            "format": "date-time"
+          },
+          "verdicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CookLogVerdictDetail"
+            },
+            "description": "The verdicts given, by eater name. An eater with no verdict has none here."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The entry\u0027s note. Absent when none."
+          }
+        },
+        "description": "One time a recipe was cooked."
+      },
+      "CookLogLatestVerdictDetail": {
+        "required": [
+          "eaterId",
+          "eaterName",
+          "verdict",
+          "cookedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "eaterId": {
+            "type": "string",
+            "description": "The eater\u0027s id.",
+            "format": "uuid"
+          },
+          "eaterName": {
+            "type": "string",
+            "description": "The name the eater had when the verdict was given."
+          },
+          "verdict": {
+            "description": "What the eater thought.",
+            "$ref": "#/components/schemas/CookLogVerdictKind"
+          },
+          "cookedOn": {
+            "type": "string",
+            "description": "The date of the entry that holds this verdict.",
+            "format": "date"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The verdict\u0027s note. Absent when none."
+          }
+        },
+        "description": "An eater\u0027s newest verdict on a recipe."
+      },
+      "CookLogSummaryDetail": {
+        "required": [
+          "lastCookedOn",
+          "timesCooked",
+          "verdicts"
+        ],
+        "type": "object",
+        "properties": {
+          "lastCookedOn": {
+            "type": "string",
+            "description": "The newest date cooked, \u0060yyyy-MM-dd\u0060.",
+            "format": "date"
+          },
+          "timesCooked": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many entries the recipe has.",
+            "format": "int32"
+          },
+          "verdicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CookLogLatestVerdictDetail"
+            },
+            "description": "Each eater\u0027s latest verdict (by date cooked, then by when it was recorded), by eater name."
+          }
+        },
+        "description": "What a recipe\u0027s cook log comes to. A recipe never cooked has none."
+      },
+      "CookLogVerdictDetail": {
+        "required": [
+          "eaterId",
+          "eaterName",
+          "verdict"
+        ],
+        "type": "object",
+        "properties": {
+          "eaterId": {
+            "type": "string",
+            "description": "The eater\u0027s id.",
+            "format": "uuid"
+          },
+          "eaterName": {
+            "type": "string",
+            "description": "The name the eater had when the verdict was given."
+          },
+          "verdict": {
+            "description": "What the eater thought.",
+            "$ref": "#/components/schemas/CookLogVerdictKind"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The verdict\u0027s note. Absent when none."
+          }
+        },
+        "description": "An eater\u0027s verdict on one entry."
+      },
+      "CookLogVerdictKind": {
+        "enum": [
+          "Loved",
+          "Liked",
+          "Tolerated",
+          "Refused"
+        ],
+        "type": "string",
+        "description": "What an eater thought of a recipe on one day it was cooked. No verdict is sent as no verdict."
+      },
+      "CookLogVerdictRequest": {
+        "required": [
+          "eaterId",
+          "verdict"
+        ],
+        "type": "object",
+        "properties": {
+          "eaterId": {
+            "type": "string",
+            "description": "The eater\u0027s id: a member\u0027s account id or the id of an eater with no login. It must be in the household, unless the entry being changed already holds a verdict for it.",
+            "format": "uuid"
+          },
+          "verdict": {
+            "description": "What the eater thought.",
+            "$ref": "#/components/schemas/CookLogVerdictKind"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A short note, at most 200 characters. Omitted or blank means none."
+          }
+        },
+        "description": "An eater\u0027s verdict on an entry."
+      },
       "DietaryFlag": {
         "enum": [
           "Vegetarian",
@@ -5526,6 +6100,54 @@
         },
         "description": "A cookbook to start in the household. It starts with no recipes."
       },
+      "NewCookLogEntry": {
+        "required": [
+          "cookedOn",
+          "scale",
+          "note",
+          "verdicts"
+        ],
+        "type": "object",
+        "properties": {
+          "cookedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The calendar date the member cooked it, as they live it (the client\u0027s own date, \u0060yyyy-MM-dd\u0060). Not more than a day after the server\u0027s UTC date, and not before 1900.",
+            "format": "date"
+          },
+          "scale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The factor the recipe was scaled by, exact. Omitted means 1. Above 0, each part at most 1,000,000.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A note, at most 1000 characters. Omitted or blank means none."
+          },
+          "verdicts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CookLogVerdictRequest"
+            },
+            "description": "One verdict per eater who gave one, each eater at most once. An eater with no verdict is left out."
+          }
+        },
+        "description": "A time the recipe was cooked."
+      },
       "NewEater": {
         "required": [
           "name",
@@ -6323,6 +6945,17 @@
               "type": "string"
             },
             "description": "The recipe\u0027s tags as they were typed, in order. Absent when none. Two labels that differ only in case or accents are the same tag."
+          },
+          "cookLog": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the recipe\u0027s cook log comes to: when it was last cooked, how many times, each eater\u0027s latest verdict. Not part of the recipe\u0027s versions. Absent when it was never cooked.",
+                "$ref": "#/components/schemas/CookLogSummaryDetail"
+              }
+            ]
           }
         },
         "description": "A recipe with its groups, lines and steps in the order they were given."
@@ -6378,6 +7011,14 @@
                 "$ref": "#/components/schemas/RecipeMatchDetail"
               }
             ]
+          },
+          "lastCookedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The newest date the recipe was cooked on, \u0060yyyy-MM-dd\u0060. Absent when it has no cook log entry.",
+            "format": "date"
           }
         },
         "description": "One recipe in a list."
@@ -7094,6 +7735,9 @@
     },
     {
       "name": "Auth"
+    },
+    {
+      "name": "CookLog"
     },
     {
       "name": "Cookbooks"

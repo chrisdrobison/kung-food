@@ -137,6 +137,36 @@ internal static class Problems
         StatusCodes.Status409Conflict
     );
 
+    internal static readonly Problem NoSuchCookLogEntry = new(
+        "urn:kungfood:problem:no-such-cook-log-entry",
+        "No such cook log entry",
+        StatusCodes.Status404NotFound
+    );
+
+    internal static readonly Problem CookLogDateInvalid = new(
+        "urn:kungfood:problem:cook-log-date-invalid",
+        "The date cooked is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem CookLogScaleInvalid = new(
+        "urn:kungfood:problem:cook-log-scale-invalid",
+        "The scale is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem CookLogNoteTooLong = new(
+        "urn:kungfood:problem:cook-log-note-too-long",
+        "A note is too long",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem CookLogVerdictInvalid = new(
+        "urn:kungfood:problem:cook-log-verdict-invalid",
+        "A verdict is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
     internal static readonly Problem ArchiveInvalid = new(
         "urn:kungfood:problem:archive-invalid",
         "That is not an archive that can be brought in",

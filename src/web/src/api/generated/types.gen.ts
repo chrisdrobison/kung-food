@@ -195,6 +195,148 @@ export type CookbookOrder = {
 };
 
 /**
+ * What a cook log entry becomes. Who recorded it and when stay as they were.
+ */
+export type CookLogEntryChanges = {
+    /**
+     * The calendar date the member cooked it, under the same rules as a new entry's.
+     */
+    cookedOn: null | string;
+    scale: null | Fraction;
+    /**
+     * A note, at most 1000 characters. Omitted or blank removes it.
+     */
+    note: null | string;
+    /**
+     * Every verdict the entry holds afterwards; one left out is removed.
+     */
+    verdicts: null | Array<CookLogVerdictRequest>;
+};
+
+/**
+ * One time a recipe was cooked.
+ */
+export type CookLogEntryDetail = {
+    /**
+     * The entry's id.
+     */
+    id: string;
+    /**
+     * The calendar date it was cooked on, `yyyy-MM-dd`.
+     */
+    cookedOn: string;
+    /**
+     * The factor the recipe was scaled by, exact.
+     */
+    scale: Fraction;
+    /**
+     * The account id of the member who recorded it.
+     */
+    recordedBy: string;
+    /**
+     * When it was recorded.
+     */
+    recordedAt: string;
+    /**
+     * The verdicts given, by eater name. An eater with no verdict has none here.
+     */
+    verdicts: Array<CookLogVerdictDetail>;
+    /**
+     * The entry's note. Absent when none.
+     */
+    note?: null | string;
+};
+
+/**
+ * An eater's newest verdict on a recipe.
+ */
+export type CookLogLatestVerdictDetail = {
+    /**
+     * The eater's id.
+     */
+    eaterId: string;
+    /**
+     * The name the eater had when the verdict was given.
+     */
+    eaterName: string;
+    /**
+     * What the eater thought.
+     */
+    verdict: CookLogVerdictKind;
+    /**
+     * The date of the entry that holds this verdict.
+     */
+    cookedOn: string;
+    /**
+     * The verdict's note. Absent when none.
+     */
+    note?: null | string;
+};
+
+/**
+ * What a recipe's cook log comes to. A recipe never cooked has none.
+ */
+export type CookLogSummaryDetail = {
+    /**
+     * The newest date cooked, `yyyy-MM-dd`.
+     */
+    lastCookedOn: string;
+    /**
+     * How many entries the recipe has.
+     */
+    timesCooked: number | string;
+    /**
+     * Each eater's latest verdict (by date cooked, then by when it was recorded), by eater name.
+     */
+    verdicts: Array<CookLogLatestVerdictDetail>;
+};
+
+/**
+ * An eater's verdict on one entry.
+ */
+export type CookLogVerdictDetail = {
+    /**
+     * The eater's id.
+     */
+    eaterId: string;
+    /**
+     * The name the eater had when the verdict was given.
+     */
+    eaterName: string;
+    /**
+     * What the eater thought.
+     */
+    verdict: CookLogVerdictKind;
+    /**
+     * The verdict's note. Absent when none.
+     */
+    note?: null | string;
+};
+
+/**
+ * What an eater thought of a recipe on one day it was cooked. No verdict is sent as no verdict.
+ */
+export type CookLogVerdictKind = 'Loved' | 'Liked' | 'Tolerated' | 'Refused';
+
+/**
+ * An eater's verdict on an entry.
+ */
+export type CookLogVerdictRequest = {
+    /**
+     * The eater's id: a member's account id or the id of an eater with no login. It must be in the household, unless the entry being changed already holds a verdict for it.
+     */
+    eaterId: string;
+    /**
+     * What the eater thought.
+     */
+    verdict: CookLogVerdictKind;
+    /**
+     * A short note, at most 200 characters. Omitted or blank means none.
+     */
+    note?: null | string;
+};
+
+/**
  * A diet or avoidance an eater keeps.
  */
 export type DietaryFlag = 'Vegetarian' | 'Vegan' | 'Pescatarian' | 'GlutenFree' | 'DairyFree' | 'EggFree' | 'NutFree' | 'PeanutFree' | 'SoyFree' | 'ShellfishFree' | 'Halal' | 'Kosher';
@@ -922,6 +1064,25 @@ export type NewCookbook = {
 };
 
 /**
+ * A time the recipe was cooked.
+ */
+export type NewCookLogEntry = {
+    /**
+     * The calendar date the member cooked it, as they live it (the client's own date, `yyyy-MM-dd`). Not more than a day after the server's UTC date, and not before 1900.
+     */
+    cookedOn: null | string;
+    scale: null | Fraction;
+    /**
+     * A note, at most 1000 characters. Omitted or blank means none.
+     */
+    note: null | string;
+    /**
+     * One verdict per eater who gave one, each eater at most once. An eater with no verdict is left out.
+     */
+    verdicts: null | Array<CookLogVerdictRequest>;
+};
+
+/**
  * An eater with no login to add to the household.
  */
 export type NewEater = {
@@ -1235,6 +1396,7 @@ export type RecipeDetail = {
      * The recipe's tags as they were typed, in order. Absent when none. Two labels that differ only in case or accents are the same tag.
      */
     tags?: null | Array<string>;
+    cookLog?: null | CookLogSummaryDetail;
 };
 
 /**
@@ -1259,6 +1421,10 @@ export type RecipeListItem = {
     tags: Array<string>;
     photo?: null | RecipePhotoDetail;
     match?: null | RecipeMatchDetail;
+    /**
+     * The newest date the recipe was cooked on, `yyyy-MM-dd`. Absent when it has no cook log entry.
+     */
+    lastCookedOn?: null | string;
 };
 
 /**
@@ -2320,6 +2486,184 @@ export type ListCookbooksOfRecipeResponses = {
 };
 
 export type ListCookbooksOfRecipeResponse = ListCookbooksOfRecipeResponses[keyof ListCookbooksOfRecipeResponses];
+
+export type ListCookLogData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}/cook-log';
+};
+
+export type ListCookLogErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListCookLogError = ListCookLogErrors[keyof ListCookLogErrors];
+
+export type ListCookLogResponses = {
+    /**
+     * The entries by date cooked, newest first, then by when they were recorded, each with its verdicts by eater name.
+     */
+    200: Array<CookLogEntryDetail>;
+};
+
+export type ListCookLogResponse = ListCookLogResponses[keyof ListCookLogResponses];
+
+export type RecordCookLogEntryData = {
+    /**
+     * The date cooked, scale, note and verdicts.
+     */
+    body: NewCookLogEntry;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}/cook-log';
+};
+
+export type RecordCookLogEntryErrors = {
+    /**
+     * The date is missing, in the future or before 1900 (`cook-log-date-invalid`), the scale is not above 0 (`cook-log-scale-invalid`), a note is too long (`cook-log-note-too-long`), or a verdict names an eater who is not in the household or names one twice (`cook-log-verdict-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+};
+
+export type RecordCookLogEntryError = RecordCookLogEntryErrors[keyof RecordCookLogEntryErrors];
+
+export type RecordCookLogEntryResponses = {
+    /**
+     * The new entry.
+     */
+    201: CookLogEntryDetail;
+};
+
+export type RecordCookLogEntryResponse = RecordCookLogEntryResponses[keyof RecordCookLogEntryResponses];
+
+export type DeleteCookLogEntryData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+        /**
+         * The entry's id.
+         */
+        entryId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}/cook-log/{entryId}';
+};
+
+export type DeleteCookLogEntryErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such recipe in it, or no such entry on the recipe.
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteCookLogEntryError = DeleteCookLogEntryErrors[keyof DeleteCookLogEntryErrors];
+
+export type DeleteCookLogEntryResponses = {
+    /**
+     * The entry is gone.
+     */
+    204: void;
+};
+
+export type DeleteCookLogEntryResponse = DeleteCookLogEntryResponses[keyof DeleteCookLogEntryResponses];
+
+export type ChangeCookLogEntryData = {
+    /**
+     * What the entry becomes.
+     */
+    body: CookLogEntryChanges;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+        /**
+         * The entry's id.
+         */
+        entryId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}/cook-log/{entryId}';
+};
+
+export type ChangeCookLogEntryErrors = {
+    /**
+     * As when recording: a date, scale, note or verdict is not valid. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such recipe in it, or no such entry on the recipe.
+     */
+    404: ProblemDetails;
+};
+
+export type ChangeCookLogEntryError = ChangeCookLogEntryErrors[keyof ChangeCookLogEntryErrors];
+
+export type ChangeCookLogEntryResponses = {
+    /**
+     * The entry as changed.
+     */
+    200: CookLogEntryDetail;
+};
+
+export type ChangeCookLogEntryResponse = ChangeCookLogEntryResponses[keyof ChangeCookLogEntryResponses];
 
 export type ListEatersData = {
     body?: never;

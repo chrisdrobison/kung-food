@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { RecipeListItem } from '@/api'
+import { todayLocal, whenWords } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import RecipeThumbnail from '@/features/recipe/photo/RecipeThumbnail.vue'
 import { takeListNotice } from '@/features/recipe/listNotice'
@@ -20,6 +21,7 @@ const searchMaxLength = 200
 
 const { status, data: recipes, failure, fromCache, retry } = useRecipeList()
 const notice = takeListNotice()
+const today = todayLocal()
 const household = useHouseholdStore()
 
 const route = useRoute()
@@ -214,6 +216,9 @@ const matchLine = (recipe: RecipeListItem) =>
               <span class="block break-words">{{ recipe.title }}</span>
               <span v-if="matchLine(recipe)" data-match-line class="block break-words text-sm font-normal text-ink-muted">{{
                 matchLine(recipe)
+              }}</span>
+              <span v-if="recipe.lastCookedOn" data-last-cooked class="block text-sm font-normal text-ink-muted">Cooked {{
+                whenWords(recipe.lastCookedOn, today)
               }}</span>
               <span v-if="recipe.tags?.length" data-row-tags class="block break-words text-sm font-normal text-ink-muted">{{
                 recipe.tags.join(', ')

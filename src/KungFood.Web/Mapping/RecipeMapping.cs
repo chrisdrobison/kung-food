@@ -45,7 +45,8 @@ internal static class RecipeMapping
             recipe.CookMinutes,
             recipe.TotalMinutes,
             recipe.Notes.Count > 0 ? recipe.Notes : null,
-            recipe.Tags.Count > 0 ? recipe.Tags : null
+            recipe.Tags.Count > 0 ? recipe.Tags : null,
+            recipe.CookLog?.ToDetail()
         );
 
     internal static YieldDetail ToDetail(this Domain.Recipes.RecipeYield yield) =>
@@ -108,7 +109,8 @@ internal static class RecipeMapping
                     Enum.Parse<RecipeMatchKind>(match.Kind.ToString()),
                     match.Text
                 )
-                : null
+                : null,
+            listing.LastCookedOn
         );
 
     public static CreateRecipe ToCommand(this NewRecipe request, Domain.Households.Caller caller) =>

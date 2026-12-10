@@ -1,4 +1,4 @@
-import type { RecipePhotoDetail } from '@/api'
+import type { CookLogSummaryDetail, RecipePhotoDetail } from '@/api'
 import { type Quantity, type Ratio, type UnitSystem, DEFAULT_TOLERANCE, displayQuantity, ratio, renderDisplayed, scale } from '@/kitchen'
 
 export interface Ingredient {
@@ -87,6 +87,8 @@ export interface Recipe {
   stepGroups: StepGroup[]
   /** The recipe's photo as the API describes it, when it has one. */
   photo?: RecipePhotoDetail
+  /** What the cook log comes to; absent for a recipe never cooked. */
+  cookLog?: CookLogSummaryDetail
   yield?: RecipeYield
   prepMinutes?: number
   cookMinutes?: number

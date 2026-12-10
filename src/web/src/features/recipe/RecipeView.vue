@@ -6,6 +6,9 @@ import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import { equals, ratioToString, servingsFactor, type Ratio } from '@/kitchen'
 import RecipeCookbooks from '../cookbook/RecipeCookbooks.vue'
+import CookedThisButton from '../cookLog/CookedThisButton.vue'
+import CookLogSection from '../cookLog/CookLogSection.vue'
+import { useCookLog } from '../cookLog/useCookLog'
 import { hasRunningTimer } from './cook/cookTimers'
 import DeleteRecipe from './delete/DeleteRecipe.vue'
 import DownloadRecipe from '../export/DownloadRecipe.vue'
@@ -21,6 +24,7 @@ const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
 
 const { scale, units } = useRecipeView(props.recipe.id)
 useWakeLock()
+useCookLog(props.recipe.id, props.recipe.cookLog ?? null)
 const timerRunning = hasRunningTimer(props.recipe.id, props.recipe.edits)
 
 const factor = computed(() => parseScale(scale.value))
@@ -90,12 +94,15 @@ const panels = [
         />
       </div>
     </div>
-    <AppButton
-      v-if="recipe.stepGroups.some((group) => group.steps.length > 0)"
-      class="mt-3 w-full sm:w-auto"
-      label="Cook"
-      :to="`/recipes/${recipe.id}/cook`"
-    />
+    <div class="mt-3 flex flex-wrap items-start gap-3">
+      <AppButton
+        v-if="recipe.stepGroups.some((group) => group.steps.length > 0)"
+        class="w-full sm:w-auto"
+        label="Cook"
+        :to="`/recipes/${recipe.id}/cook`"
+      />
+      <CookedThisButton :recipe-id="recipe.id" :scale="scale" :offline="offline" />
+    </div>
     <RecipeCookbooks :recipe-id="recipe.id" :title="recipe.title" :offline="offline" />
     <p v-if="timerRunning" class="mt-2" data-cook-timer-note>
       A cook mode timer is still running.
@@ -185,6 +192,7 @@ const panels = [
         <p v-else class="text-ink-muted">No notes yet.</p>
       </template>
     </AppPanels>
+    <CookLogSection :recipe-id="recipe.id" :scale="scale" :offline="offline" />
     <DownloadRecipe :recipe-id="recipe.id" :offline="offline" />
   </div>
 </template>

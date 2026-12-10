@@ -66,6 +66,10 @@ The editor edits this structure directly:
 
 Built (issue 186, [ADR 0041](../decisions/0041-cookbooks.md)). A cookbook is a named, ordered collection of a household's recipes: a name of 1 to 80 characters (unique in the household by `TextKey`, case and accent blind), an optional description of up to 500, and up to 500 recipes in the cookbook's own order. A recipe can be in many cookbooks and does not know them, so recipe versions are unchanged. A cookbook can be created, renamed, described, deleted (the recipes stay), filled from the cookbook page or the recipe page and put in order by drag or by keyboard; deleting a recipe takes it out of every cookbook. Online only. Not built: sections, covers, sharing, filtering the recipe list by cookbook, searching cookbook names, export.
 
+## Cook log
+
+Built (issue 194, [ADR 0045](../decisions/0045-cook-log.md)). See the ADR for the rules; the summary on a recipe is computed from its entries, never stored.
+
 ## Tags
 
 Built (issue 179, [ADR 0038](../decisions/0038-recipe-tags.md)). A recipe has up to 20 tags, each a label of 1 to 40 characters kept as typed; two labels that differ only in case or accents are one tag (`TagKey`). Tags are recipe content: they are in every version, read in the history as "Tag added: x" and "Tag removed: x", and come back with a restore. A household's tags are the distinct tags of its recipes, counted (`GET .../recipes/tags`). The list can be filtered by tags (a recipe must have all of them), the editor suggests the household's tags as a member types, the recipe view links each tag to the filtered list, and an import offers its page's keywords, category and cuisine as tags the member can remove. Not built: renaming or merging a tag, "any of" filtering, tags that are not on a recipe.
