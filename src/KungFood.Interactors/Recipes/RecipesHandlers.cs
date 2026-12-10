@@ -61,12 +61,13 @@ public static class RecipesHandlers
         GetRecipe query,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
         await recipes.FindAsync(query.Caller.HouseholdId, query.RecipeId, cancellationToken)
             is { } recipe
             ? Result.Ok(
-                recipe with
+                recipe.WithKnownFoods(await foods.GetAsync(cancellationToken)) with
                 {
                     Photo = await photos.FindAsync(
                         query.Caller.HouseholdId,
@@ -82,6 +83,7 @@ public static class RecipesHandlers
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
         IImportRepository imports,
+        IFoodCatalogue foods,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -140,6 +142,7 @@ public static class RecipesHandlers
         }
 
         await recipes.AddAsync(householdId, recipe, command.Caller.AccountId, cancellationToken);
+        recipe = recipe.WithKnownFoods(await foods.GetAsync(cancellationToken));
         if (held is not { State: ImportImageState.Kept } image)
             return (Result.Ok(recipe), []);
 
@@ -172,6 +175,7 @@ public static class RecipesHandlers
         UpdateRecipe command,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
+        IFoodCatalogue foods,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -210,7 +214,7 @@ public static class RecipesHandlers
             cancellationToken
         )
             ? Result.Ok(
-                updated with
+                updated.WithKnownFoods(await foods.GetAsync(cancellationToken)) with
                 {
                     Photo = await photos.FindAsync(householdId, updated.Id, cancellationToken),
                 }
@@ -334,6 +338,7 @@ public static class RecipesHandlers
         RestoreRecipeVersion command,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
+        IFoodCatalogue foods,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -374,7 +379,7 @@ public static class RecipesHandlers
             cancellationToken
         )
             ? Result.Ok(
-                restored with
+                restored.WithKnownFoods(await foods.GetAsync(cancellationToken)) with
                 {
                     Photo = await photos.FindAsync(householdId, restored.Id, cancellationToken),
                 }

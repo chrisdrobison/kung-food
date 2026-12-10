@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KungFood.DataSources.Postgres.Recipes;
 
-internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
+internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue foods)
+    : IRecipeRepository
 {
     // Every key given must be in the recipe's keys: array containment, which the GIN index on TagKeys serves.
     public async Task<IReadOnlyList<RecipeListing>> ListAsync(
@@ -103,28 +104,30 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                                 ),
                                 hits AS (
                                     SELECT d."HouseholdId", d."RecipeId", d."Title" AS plain_title,
-                                           ts_rank_cd(d."Vector", q.ts, 32) AS fts_rank,
+                                           ts_rank_cd(d."Vector" || d."FoodVector", q.ts, 32) AS fts_rank,
                                            greatest(
                                                coalesce(word_similarity(q.plain, d."Title"), 0),
-                                               0.8 * coalesce(word_similarity(q.plain, d."Text"), 0)) AS fuzzy,
+                                               0.8 * coalesce(word_similarity(q.plain, d."Text"), 0),
+                                               0.8 * coalesce(word_similarity(q.plain, d."FoodText"), 0)) AS fuzzy,
                                            r."CreatedAt", r."Id"
                                     FROM "RecipeSearch" d
                                     CROSS JOIN q
                                     JOIN "Recipes" r ON r."HouseholdId" = d."HouseholdId" AND r."Id" = d."RecipeId"
                                     WHERE d."HouseholdId" = {householdId}
                                       AND r."TagKeys" @> {keys}::text[]
-                                      AND (d."Vector" @@ q.ts OR q.plain <% d."Text")
+                                      AND (d."Vector" @@ q.ts OR d."FoodVector" @@ q.ts
+                                           OR q.plain <% d."Text" OR q.plain <% d."FoodText")
                                     ORDER BY fts_rank DESC, fuzzy DESC, r."CreatedAt" DESC, r."Id"
                                     LIMIT {limit}
                                 )
                                 SELECT h."Id" AS "Id", r."Title" AS "Title", h."CreatedAt" AS "CreatedAt", r."Tags" AS "Tags",
                                        CASE WHEN title.hit THEN NULL
                                             WHEN tag.found IS NOT NULL THEN 'Tag'
-                                            WHEN line.found IS NOT NULL THEN 'Ingredient'
+                                            WHEN line.found IS NOT NULL OR food.found IS NOT NULL THEN 'Ingredient'
                                             WHEN note.found IS NOT NULL THEN 'Note'
                                             WHEN step.found IS NOT NULL THEN 'Step' END AS "MatchKind",
                                        CASE WHEN title.hit THEN NULL
-                                            ELSE coalesce(tag.found, line.found, note.found, step.found) END AS "MatchText"
+                                            ELSE coalesce(tag.found, line.found, food.found, note.found, step.found) END AS "MatchText"
                                 FROM hits h
                                 CROSS JOIN q
                                 JOIN "Recipes" r ON r."HouseholdId" = h."HouseholdId" AND r."Id" = h."RecipeId"
@@ -155,6 +158,21 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                                              g."Position", l."Position"
                                     LIMIT 1
                                 ) line ON true
+                                LEFT JOIN LATERAL (
+                                    SELECT l."Text" AS found
+                                    FROM "RecipeSearch" d
+                                    CROSS JOIN LATERAL unnest(d."FoodLineIds", d."FoodNames")
+                                        WITH ORDINALITY AS f(line_id, names, pos)
+                                    JOIN "RecipeIngredientLines" l
+                                      ON l."HouseholdId" = d."HouseholdId" AND l."Id" = f.line_id
+                                    WHERE d."HouseholdId" = r."HouseholdId" AND d."RecipeId" = r."Id"
+                                      AND (to_tsvector('english', unaccent(f.names)) @@ q.ts
+                                           OR q.plain <% f.names)
+                                    ORDER BY ts_rank_cd(to_tsvector('english', unaccent(f.names)), q.ts) DESC,
+                                             coalesce(word_similarity(q.plain, f.names), 0) DESC,
+                                             f.pos
+                                    LIMIT 1
+                                ) food ON true
                                 LEFT JOIN LATERAL (
                                     SELECT n.note AS found
                                     FROM unnest(r."Notes") WITH ORDINALITY AS n(note, pos)
@@ -275,13 +293,15 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
             )
         )?.ToDomain();
 
-    public Task AddAsync(
+    public async Task AddAsync(
         Guid householdId,
         Domain.Recipes.Recipe recipe,
         Guid savedBy,
         CancellationToken cancellationToken = default
-    ) =>
-        db.InHouseholdAsync(
+    )
+    {
+        var matched = recipe.MatchedLines(await foods.GetAsync(cancellationToken));
+        await db.InHouseholdAsync(
             householdId,
             async () =>
             {
@@ -290,7 +310,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                     db.Recipes.Add(recipe.ToRow(householdId));
                     db.RecipeVersions.Add(recipe.ToVersion(householdId, savedBy));
                     var saved = await db.SaveChangesAsync(cancellationToken);
-                    await KeepSearchableAsync(householdId, recipe, cancellationToken);
+                    await KeepSearchableAsync(householdId, recipe, matched, cancellationToken);
                     return saved;
                 }
                 catch
@@ -301,15 +321,18 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
             },
             cancellationToken
         );
+    }
 
-    public Task<bool> ReplaceAsync(
+    public async Task<bool> ReplaceAsync(
         Guid householdId,
         Domain.Recipes.Recipe recipe,
         int expectedVersion,
         Guid savedBy,
         CancellationToken cancellationToken = default
-    ) =>
-        db.InHouseholdAsync(
+    )
+    {
+        var matched = recipe.MatchedLines(await foods.GetAsync(cancellationToken));
+        return await db.InHouseholdAsync(
             householdId,
             async () =>
             {
@@ -345,11 +368,12 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                 await ReplaceStepsAsync(householdId, recipe, cancellationToken);
                 db.RecipeVersions.Add(recipe.ToVersion(householdId, savedBy));
                 await db.SaveChangesAsync(cancellationToken);
-                await KeepSearchableAsync(householdId, recipe, cancellationToken);
+                await KeepSearchableAsync(householdId, recipe, matched, cancellationToken);
                 return true;
             },
             cancellationToken
         );
+    }
 
     public async Task<bool> RemoveAsync(
         Guid householdId,
@@ -406,14 +430,15 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
         )?.ToRecipe();
 
     // The application builds the plain text; the database folds it and builds the weighted vector in the same statement.
-    private Task KeepSearchableAsync(
+    private async Task KeepSearchableAsync(
         Guid householdId,
         Domain.Recipes.Recipe recipe,
+        IReadOnlyList<LineFood> matched,
         CancellationToken cancellationToken
     )
     {
         var document = RecipeSearchDocument.From(recipe);
-        return db.Database.ExecuteSqlAsync(
+        await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO "RecipeSearch" ("HouseholdId", "RecipeId", "Title", "Text", "Vector")
             VALUES (
@@ -429,6 +454,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
             """,
             cancellationToken
         );
+        await RecipeSearchFoods.WriteAsync(db, householdId, recipe.Id, matched, cancellationToken);
     }
 
     private async Task ReplaceIngredientsAsync(

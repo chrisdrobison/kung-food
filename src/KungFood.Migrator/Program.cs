@@ -1,4 +1,5 @@
 using KungFood.DataSources.Postgres;
+using KungFood.DataSources.Postgres.Foods;
 using KungFood.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,7 @@ var logger = scope.ServiceProvider.GetRequiredService<ILogger<KungFoodDbContext>
 var pending = await context.Database.GetPendingMigrationsAsync();
 logger.LogInformation("Pending migrations: {Count}", pending.Count());
 await context.Database.MigrateAsync();
+await host.LoadFoodCatalogueAsync();
 await host.SetupMessageStoreAsync();
 await host.GrantMessageStoreAccessAsync();
 await host.EnableAppRoleLoginAsync(

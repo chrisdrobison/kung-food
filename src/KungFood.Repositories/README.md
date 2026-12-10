@@ -27,3 +27,5 @@ dotnet test --project tests/KungFood.Integration.Tests
 The second needs Docker.
 
 `IRecipeRepository.SearchAsync` returns the household's recipes that match a text, best first and cut to a limit, each with where it matched unless the title did ([ADR 0037](../../doc/decisions/0037-recipe-search.md)). The port says nothing of how: Postgres uses full-text and trigrams, the in-memory fakes a substring.
+
+`IFoodCatalogue` gives the shared food catalogue; it takes no household because the catalogue holds none ([ADR 0044](../../doc/decisions/0044-food-catalogue.md)).

@@ -1,0 +1,59 @@
+using KungFood.Domain.Foods;
+using KungFood.Kitchen;
+
+namespace KungFood.Domain.Recipes;
+
+/// <summary>Which catalogue food each ingredient line of a recipe is about. Worked out from the line, never stored on the recipe.</summary>
+public static class RecipeFoods
+{
+    /// <summary>The food text of a line: the line's own food when it has one, otherwise what the line parser reads from its text.</summary>
+    public static string? FoodText(string text, string? food) =>
+        string.IsNullOrWhiteSpace(food) ? IngredientLineParser.Parse(text).Food : food;
+
+    public static Food? Match(this FoodCatalogue catalogue, string text, string? food) =>
+        catalogue.Match(FoodText(text, food));
+
+    /// <summary>The recipe with <see cref="IngredientLine.KnownFood"/> set on each line the catalogue knows.</summary>
+    public static Recipe WithKnownFoods(this Recipe recipe, FoodCatalogue catalogue) =>
+        recipe with
+        {
+            IngredientGroups =
+            [
+                .. recipe.IngredientGroups.Select(group =>
+                    group with
+                    {
+                        Lines =
+                        [
+                            .. group.Lines.Select(line =>
+                                line with
+                                {
+                                    KnownFood = catalogue.Match(line.Text, line.Food),
+                                }
+                            ),
+                        ],
+                    }
+                ),
+            ],
+        };
+
+    /// <summary>The lines of the recipe the catalogue knows, in recipe order, each with its food.</summary>
+    public static IReadOnlyList<LineFood> MatchedLines(
+        this Recipe recipe,
+        FoodCatalogue catalogue
+    ) =>
+        MatchedLines(
+            recipe.IngredientGroups.SelectMany(g => g.Lines).Select(l => (l.Id, l.Text, l.Food)),
+            catalogue
+        );
+
+    public static IReadOnlyList<LineFood> MatchedLines(
+        IEnumerable<(Guid LineId, string Text, string? Food)> lines,
+        FoodCatalogue catalogue
+    ) =>
+        [
+            .. lines
+                .Select(l => (l.LineId, Known: catalogue.Match(l.Text, l.Food)))
+                .Where(l => l.Known is not null)
+                .Select(l => new LineFood(l.LineId, l.Known!)),
+        ];
+}

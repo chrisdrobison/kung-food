@@ -7,6 +7,7 @@ namespace KungFood.Contracts;
 /// <param name="Unit">The unit code, or null.</param>
 /// <param name="Food">The food as plain text, or null.</param>
 /// <param name="Note">The preparation note, or null.</param>
+/// <param name="KnownFood">The catalogue food the line is about. Worked out when the recipe is read, never stored; null when the catalogue does not know the food, and in the lines of a history comparison.</param>
 public sealed record IngredientLineDetail(
     Guid Id,
     string Text,
@@ -14,5 +15,6 @@ public sealed record IngredientLineDetail(
     string? Unit,
     string? Food,
     string? Note,
-    Fraction? QuantityTo
+    Fraction? QuantityTo,
+    KnownFoodDetail? KnownFood = null
 );

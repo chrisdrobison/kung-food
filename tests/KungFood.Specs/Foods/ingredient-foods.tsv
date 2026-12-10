@@ -1,0 +1,328 @@
+unsalted butter	butter
+butter	butter
+salted butter	butter
+cold unsalted butter	butter
+yellow onions	onion
+large onion	onion
+onions	onion
+red onion	red-onion
+purple onion	red-onion
+green onions	green-onion
+scallions	green-onion
+spring onions	green-onion
+shallots	shallot
+leeks	leek
+garlic cloves	garlic
+cloves garlic	garlic
+cloves of garlic	garlic
+minced garlic	garlic
+garlic	garlic
+fresh ginger	ginger
+fresh ginger root	ginger
+carrots	carrot
+baby carrots	carrot
+celery stalks	celery
+ribs celery	celery
+russet potatoes	potato
+Yukon Gold potatoes	potato
+new potatoes	potato
+sweet potatoes	sweet-potato
+ripe tomatoes	tomato
+Roma tomatoes	tomato
+cherry tomatoes	cherry-tomato
+grape tomatoes	cherry-tomato
+cucumber	cucumber
+English cucumber	cucumber
+zucchini	zucchini
+courgettes	zucchini
+eggplant	eggplant
+aubergine	eggplant
+red bell pepper	bell-pepper
+green bell peppers	bell-pepper
+capsicum	bell-pepper
+jalapeño peppers	jalapeno
+serrano chiles	serrano-chile
+broccoli florets	broccoli
+head of broccoli	broccoli
+cauliflower	cauliflower
+green cabbage	cabbage
+red cabbage	red-cabbage
+curly kale	kale
+baby spinach	spinach
+fresh spinach leaves	spinach
+arugula	arugula
+rocket	arugula
+romaine lettuce	romaine-lettuce
+iceberg lettuce	lettuce
+asparagus spears	asparagus
+green beans	green-bean
+frozen peas	green-pea
+sweet corn	corn
+frozen corn kernels	corn
+button mushrooms	mushroom
+cremini mushrooms	mushroom
+sliced mushrooms	mushroom
+shiitake mushrooms	shiitake-mushroom
+beets	beet
+butternut squash	butternut-squash
+pumpkin puree	canned-pumpkin
+avocados	avocado
+ripe avocado	avocado
+fresh parsley	parsley
+flat-leaf parsley	parsley
+chopped fresh cilantro	cilantro
+coriander leaves	cilantro
+fresh basil leaves	basil
+mint leaves	mint
+fresh dill	dill
+fresh thyme leaves	thyme
+sprigs of fresh rosemary	rosemary
+bay leaves	bay-leaf
+dried oregano	oregano
+chives	chives
+salt	salt
+kosher salt	kosher-salt
+flaky sea salt	sea-salt
+freshly ground black pepper	black-pepper
+ground black pepper	black-pepper
+black pepper	black-pepper
+cayenne pepper	cayenne-pepper
+red pepper flakes	red-pepper-flakes
+crushed red pepper	red-pepper-flakes
+paprika	paprika
+smoked paprika	smoked-paprika
+ground cumin	cumin
+ground cinnamon	cinnamon
+cinnamon sticks	cinnamon-stick
+freshly grated nutmeg	nutmeg
+vanilla extract	vanilla-extract
+pure vanilla extract	vanilla-extract
+chili powder	chili-powder
+garlic powder	garlic-powder
+onion powder	onion-powder
+dried thyme	thyme
+curry powder	curry-powder
+garam masala	garam-masala
+ground turmeric	turmeric
+ground ginger	ground-ginger
+saffron threads	saffron
+Italian seasoning	italian-seasoning
+all-purpose flour	flour
+plain flour	flour
+unbleached all-purpose flour	flour
+bread flour	bread-flour
+whole wheat flour	whole-wheat-flour
+self-raising flour	self-rising-flour
+baking powder	baking-powder
+baking soda	baking-soda
+bicarbonate of soda	baking-soda
+cornstarch	cornstarch
+granulated sugar	sugar
+white sugar	sugar
+caster sugar	superfine-sugar
+light brown sugar	brown-sugar
+brown sugar	brown-sugar
+powdered sugar	powdered-sugar
+icing sugar	powdered-sugar
+honey	honey
+maple syrup	maple-syrup
+molasses	molasses
+active dry yeast	yeast
+unsweetened cocoa powder	cocoa-powder
+semisweet chocolate chips	chocolate-chip
+milk	milk
+whole milk	milk
+skim milk	milk
+buttermilk	buttermilk
+heavy cream	heavy-cream
+double cream	heavy-cream
+sour cream	sour-cream
+cream cheese	cream-cheese
+plain yogurt	yogurt
+Greek yoghurt	greek-yogurt
+ricotta cheese	ricotta
+grated Parmesan	parmesan
+sharp cheddar	cheddar
+shredded cheddar cheese	cheddar
+shredded mozzarella	mozzarella
+feta cheese	feta
+goat cheese	goat-cheese
+eggs	egg
+large eggs	egg
+egg yolks	egg-yolk
+egg whites	egg-white
+ground beef	ground-beef
+lean ground beef	ground-beef
+minced beef	ground-beef
+boneless skinless chicken breasts	chicken-breast
+boneless, skinless chicken breasts	chicken-breast
+chicken thighs	chicken-thigh
+bone-in chicken thighs	chicken-thigh
+chicken drumsticks	chicken-drumstick
+whole chicken	whole-chicken
+thick-cut bacon	bacon
+streaky bacon	bacon
+slices of bacon	bacon
+pancetta	pancetta
+prosciutto	prosciutto
+Italian sausage	italian-sausage
+pork chops	pork-chop
+pork tenderloin	pork-tenderloin
+lamb chops	lamb-chop
+ground turkey	ground-turkey
+salmon fillets	salmon
+large shrimp	shrimp
+prawns	shrimp
+cod fillets	cod
+canned tuna	canned-tuna
+tuna steaks	tuna
+anchovy fillets	anchovy
+sea scallops	scallop
+lump crab meat	crab
+canned chickpeas	chickpea
+chickpeas	chickpea
+black beans	black-bean
+canned black beans	black-bean
+kidney beans	kidney-bean
+cannellini beans	cannellini-bean
+red lentils	red-lentil
+green lentils	lentil
+firm tofu	tofu
+extra-firm tofu	tofu
+long-grain white rice	rice
+basmati rice	basmati-rice
+jasmine rice	jasmine-rice
+brown rice	brown-rice
+arborio rice	arborio-rice
+quinoa	quinoa
+rolled oats	rolled-oats
+old-fashioned oats	rolled-oats
+spaghetti	spaghetti
+penne	penne
+elbow macaroni	macaroni
+lasagna noodles	lasagna-noodles
+egg noodles	egg-noodles
+rice noodles	rice-noodles
+dry breadcrumbs	breadcrumbs
+panko breadcrumbs	panko
+flour tortillas	flour-tortilla
+corn tortillas	corn-tortilla
+hamburger buns	hamburger-bun
+pita bread	pita
+almonds	almond
+sliced almonds	almond
+walnuts	walnut
+pecan halves	pecan
+pine nuts	pine-nut
+cashews	cashew
+creamy peanut butter	peanut-butter
+tahini	tahini
+raisins	raisin
+dried cranberries	dried-cranberry
+Medjool dates	date
+shredded coconut	coconut-flakes
+lemons	lemon
+lemon zest	lemon
+fresh lemon juice	lemon-juice
+limes	lime
+lime juice	lime-juice
+oranges	orange
+Granny Smith apples	apple
+ripe bananas	banana
+strawberries	strawberry
+blueberries	blueberry
+raspberries	raspberry
+pineapple chunks	pineapple
+peaches	peach
+extra-virgin olive oil	olive-oil
+olive oil	olive-oil
+vegetable oil	vegetable-oil
+canola oil	canola-oil
+coconut oil	coconut-oil
+toasted sesame oil	sesame-oil
+nonstick cooking spray	cooking-spray
+white vinegar	vinegar
+apple cider vinegar	apple-cider-vinegar
+balsamic vinegar	balsamic-vinegar
+red wine vinegar	red-wine-vinegar
+rice vinegar	rice-vinegar
+soy sauce	soy-sauce
+low-sodium soy sauce	soy-sauce
+fish sauce	fish-sauce
+oyster sauce	oyster-sauce
+hoisin sauce	hoisin-sauce
+Worcestershire sauce	worcestershire-sauce
+hot sauce	hot-sauce
+sriracha	sriracha
+ketchup	ketchup
+yellow mustard	mustard
+Dijon mustard	dijon-mustard
+mayonnaise	mayonnaise
+barbecue sauce	barbecue-sauce
+salsa	salsa
+pesto	pesto
+tomato paste	tomato-paste
+tomato sauce	tomato-sauce
+crushed tomatoes	canned-tomato
+tomato passata	passata
+red curry paste	red-curry-paste
+miso paste	miso
+coconut milk	coconut-milk
+full-fat coconut milk	coconut-milk
+light coconut milk	coconut-milk
+capers	caper
+kalamata olives	olive
+dill pickles	pickle
+chicken stock	chicken-stock
+low-sodium chicken broth	chicken-stock
+beef broth	beef-stock
+vegetable stock	vegetable-stock
+warm water	water
+boiling water	water
+ice cubes	ice
+strong brewed coffee	coffee
+instant espresso powder	instant-coffee
+dry white wine	white-wine
+red wine	red-wine
+dry sherry	sherry
+dark rum	rum
+bourbon	bourbon
+mirin	mirin
+shaoxing wine	shaoxing-wine
+brown sugar, packed	brown-sugar
+peanut butter	peanut-butter
+almond milk	almond-milk
+sweet potato	sweet-potato
+black pepper to taste	black-pepper
+salt, to taste	salt
+kosher salt (for the water)	kosher-salt
+unsalted butter (1 stick)	butter
+pepper	-
+salt and pepper	-
+salt & pepper	-
+butter or margarine	-
+oil	-
+chicken	-
+beef	-
+cheese	-
+mince	-
+sugar substitute	-
+flour of choice	-
+cream of tartar powder mix	-
+your favorite hot sauce	-
+shiny magic powder	-
+quince jelly	-
+dragon scales	-
+xanthan gum	-
+chicken seasoning blend	-
+sprinkles of love	-
+mixed vegetables	-
+fresh herbs	-
+spices	-
+a handful	-
+large	-
+optional garnishes	-
+vegetable	-
+whole grain bread	-
+spicy brown mustard seed oil	-
+seasoned salt blend	-

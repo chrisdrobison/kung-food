@@ -12,6 +12,12 @@ public class RowLevelSecurityGuard
             "A passkey belongs to an account, and a sign-in finds it by credential id before any household is known.",
         ["AccountExternalLogins"] =
             "An external login belongs to an account, and a sign-in finds it by provider and subject before any household is known.",
+        ["Foods"] =
+            "The food catalogue is reference data shared by every household, loaded by the migrator from a checked-in file; the app role can only read it.",
+        ["FoodNames"] =
+            "Other names of the catalogue foods: the same shared reference data, read only by the app role.",
+        ["FoodSeedStates"] =
+            "The migrator's record of which seed the catalogue and the search documents were built from; the app role cannot touch it.",
         ["__EFMigrationsHistory"] = "EF Core's own bookkeeping, written by the migrator only.",
     };
 

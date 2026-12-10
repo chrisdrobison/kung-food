@@ -52,6 +52,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Density | Grams per millilitre of a food, used to show volume as weight. Carries a source and a confidence. |
 | Dimension | What a quantity measures: volume, mass, count, length or temperature. |
 | Food | The shared master entry for an ingredient: names and aliases, category, aisle, densities, scale mode, substitutions. |
+| Food catalogue | The shared list of known foods, each with other names ("scallion" for "green onion"), a category and an aisle. A checked-in file loaded into Postgres by the migrator. It holds no household data, and the match of a line to a food is worked out when a recipe is read, never stored on the recipe ([ADR 0044](decisions/0044-food-catalogue.md)). |
 | Kitchen engine | The pure C# library (`KungFood.Kitchen`) that does all quantity maths: units, scaling, rounding. It is the authority; the TypeScript port must match it. |
 | Quantity | An exact amount with a unit, a kind and a dimension. Stored exact and unrounded; rounding happens at display time. |
 | Quantity kind | Exact, Range, Approximate or ToTaste. |

@@ -23,6 +23,7 @@ const ingredientOf = (line: IngredientLineDetail): Ingredient => ({
   food: line.food,
   note: line.note,
   quantity: quantityOf(line),
+  knownFood: line.knownFood ? { id: line.knownFood.id, name: line.knownFood.name, aisle: line.knownFood.aisle } : null,
 })
 
 // A recipe cached before links existed has steps with no links member.

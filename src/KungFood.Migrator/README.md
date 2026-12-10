@@ -22,3 +22,5 @@ dotnet test --project tests/KungFood.Integration.Tests
 ```
 
 It needs Docker.
+
+After the migrations it loads the food catalogue from the checked-in seed (an upsert, safe every run) and, when the seed or the matcher changed, rebuilds the search documents' food names ([ADR 0044](../../doc/decisions/0044-food-catalogue.md)).

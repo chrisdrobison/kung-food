@@ -31,3 +31,5 @@ A slice has one handler class. Its commands and queries are one record per file,
 `RecipePhotos/` specs the photo slice ([ADR 0033](../../doc/decisions/0033-recipe-photos.md)): adding, replacing and removing, the variant job and its retries and failures (`FailingBlobStore`), the photo on a recipe and its list item, deleting a recipe, and that another household can neither add, read, replace nor remove. `FakeImageProcessor` stands in for the processor.
 
 `Recipes/SearchingRecipes.cs` specs the search through the bus against the in-memory approximation: title, ingredient, note and step matches, the `match` kind and snippet, household scope, blank and too-long searches, a changed and a deleted recipe. Typo and stemming behaviour is not here ([ADR 0037](../../doc/decisions/0037-recipe-search.md)).
+
+`Foods/` tests the food catalogue: the matcher, the seed, and a coverage fixture (`ingredient-foods.tsv`, invented food texts with the expected food or `-`) that must match at least 85 percent of the texts with a food and none to a wrong food ([ADR 0044](../../doc/decisions/0044-food-catalogue.md)).

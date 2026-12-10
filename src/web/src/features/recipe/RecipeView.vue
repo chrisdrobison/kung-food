@@ -12,7 +12,7 @@ import DownloadRecipe from '../export/DownloadRecipe.vue'
 import RecipePhotoArea from './photo/RecipePhotoArea.vue'
 import RecipeFactsRow from './RecipeFactsRow.vue'
 import ServingsStepper from './ServingsStepper.vue'
-import { ingredientAmount, ingredientLabel, parseScale, scaleOptions, stepPieces, unitOptions, type Ingredient, type Recipe } from './recipeView'
+import { foodNote, ingredientAmount, ingredientLabel, parseScale, scaleOptions, stepPieces, unitOptions, type Ingredient, type Recipe } from './recipeView'
 import { factorWords, servingsAt, servingsBase, servingsLabel } from './servings'
 import { useRecipeView } from './useRecipeView'
 import { useWakeLock } from './useWakeLock'
@@ -129,11 +129,20 @@ const panels = [
         >
           <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>
           <ul class="divide-y divide-line">
-            <li v-for="ingredient in group.ingredients" :key="ingredient.id" data-ingredient class="flex gap-3 py-2">
+            <li
+              v-for="ingredient in group.ingredients"
+              :key="ingredient.id"
+              data-ingredient
+              :data-food-id="ingredient.knownFood?.id"
+              :title="ingredient.knownFood ? foodNote(ingredient.knownFood) : undefined"
+              :aria-describedby="ingredient.knownFood ? `food-${ingredient.id}` : undefined"
+              class="flex gap-3 py-2"
+            >
               <span data-amount class="w-28 shrink-0 font-medium tabular-nums">
                 {{ ingredientAmount(ingredient, factor, units) }}
               </span>
               <span data-name>{{ ingredientLabel(ingredient) }}</span>
+              <span v-if="ingredient.knownFood" :id="`food-${ingredient.id}`" class="sr-only">{{ foodNote(ingredient.knownFood) }}</span>
             </li>
           </ul>
         </section>

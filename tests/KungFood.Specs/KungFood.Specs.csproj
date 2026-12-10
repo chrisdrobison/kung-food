@@ -9,6 +9,11 @@
   </ItemGroup>
   <ItemGroup>
     <None
+      Include="Foods/*.tsv"
+      Link="Foods/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
       Include="Export/Expected/*.jsonld"
       Link="Export/Expected/%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"

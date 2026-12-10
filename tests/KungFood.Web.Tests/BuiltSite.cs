@@ -1,4 +1,5 @@
 using KungFood.Repositories;
+using KungFood.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +32,8 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
             services.DisableAllWolverineMessagePersistence();
             services.RemoveAll<IBlobStore>();
             services.AddSingleton<IBlobStore>(new RemovedBlobs());
+            services.RemoveAll<IFoodCatalogue>();
+            services.AddSingleton<IFoodCatalogue, InMemoryFoodCatalogue>();
         });
     }
 

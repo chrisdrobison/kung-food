@@ -22,6 +22,7 @@ public class DatabaseMigration
     }
 
     [Test]
+    [NotInParallel("food-seed")]
     public async Task Running_the_migrator_again_on_an_up_to_date_database_applies_nothing_and_succeeds()
     {
         var before = await AppliedMigrations();

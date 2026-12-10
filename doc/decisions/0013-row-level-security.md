@@ -31,6 +31,8 @@ Date: 2026-12-07. Status: accepted.
 | `Accounts` | An account exists before and across households. Sign-in and registration read it with no household. |
 | `AccountPasskeys` | A sign-in finds a passkey by credential id before any household is known. |
 | `AccountExternalLogins` | A person's Google (or other provider) identity belongs to an account, and a sign-in finds it by provider and subject before any household is known ([ADR 0015](0015-google-sign-in.md)). |
+| `Foods`, `FoodNames` | The food catalogue: reference data shared by every household, loaded by the migrator from a checked-in file. The application role can read them and nothing else ([ADR 0044](0044-food-catalogue.md)). |
+| `FoodSeedStates` | The migrator's record of which seed the catalogue and the search documents were built from. The application role has no access to it ([ADR 0044](0044-food-catalogue.md)). |
 | `__EFMigrationsHistory` | EF Core's bookkeeping. The application role has no access to it. |
 | Schema `wolverine` | Wolverine's inbox, outbox and node tables. They hold message envelopes, not household rows, and are granted to the application role by the migrator. |
 
