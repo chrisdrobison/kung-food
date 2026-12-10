@@ -38,6 +38,8 @@ Cookbooks ([ADR 0041](../../../doc/decisions/0041-cookbooks.md)): `Cookbooks/` h
 
 Cook log ([ADR 0045](../../../doc/decisions/0045-cook-log.md)): `CookLog/` holds the entities `CookLogEntry` and `CookLogVerdict` and `CookLogRepository`. Both tables carry `HouseholdId`, with forced row-level security and the `household_isolation` policy written in the `AddCookLog` migration; deleting a recipe cascades to its entries and verdicts, and a verdict has no foreign key to eaters.
 
+Shopping list ([ADR 0048](../../../doc/decisions/0048-shopping-list.md)): `Shopping/` holds the entities `ShoppingList`, `ShoppingItem` and `ShoppingContribution` and `ShoppingListRepository`, whose `UpdateAsync` makes the household's list row if missing, locks it with `FOR UPDATE`, applies a pure change and rewrites the household's items and contributions in one transaction. Quantities and scales are `numeric` fractions as on recipe lines. All three tables carry `HouseholdId` with forced row-level security (migration `AddShoppingList`); there is no foreign key to recipes or foods.
+
 Archive restores ([ADR 0043](../../../doc/decisions/0043-bringing-an-archive-back-in.md)): `ArchiveRestores/` holds the entity `ArchiveRestore`, its mapping (the summary is stored as `jsonb`) and `ArchiveRestoreRepository`, whose state changes are single conditional updates (queued or running to running, running to done, queued or running to failed) that clear the kept upload's blob id. The table has row-level security with the `household_isolation` policy. `RecipeRepository.AddAsync` clears the change tracker when a save fails so one failed recipe does not spoil the next save in the same scope.
 
 ## Food catalogue

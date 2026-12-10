@@ -167,6 +167,30 @@ internal static class Problems
         StatusCodes.Status400BadRequest
     );
 
+    internal static readonly Problem NoSuchShoppingItem = new(
+        "urn:kungfood:problem:no-such-shopping-item",
+        "No such shopping list item",
+        StatusCodes.Status404NotFound
+    );
+
+    internal static readonly Problem RecipeNotOnShoppingList = new(
+        "urn:kungfood:problem:recipe-not-on-shopping-list",
+        "That recipe is not on the shopping list",
+        StatusCodes.Status404NotFound
+    );
+
+    internal static readonly Problem ShoppingScaleInvalid = new(
+        "urn:kungfood:problem:shopping-scale-invalid",
+        "The scale is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem ShoppingTextInvalid = new(
+        "urn:kungfood:problem:shopping-text-invalid",
+        "The text of the item is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
     internal static readonly Problem ArchiveInvalid = new(
         "urn:kungfood:problem:archive-invalid",
         "That is not an archive that can be brought in",

@@ -1,0 +1,30 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useOnline } from '@/features/export/useOnline'
+import type { Recipe, UnitView } from '@/features/recipe/recipeView'
+import AppButton from '@/ui/AppButton.vue'
+import AddToShoppingDialog from './AddToShoppingDialog.vue'
+import { needsConnection } from './shoppingSource'
+
+const props = defineProps<{ recipe: Recipe; scale: string; units: UnitView; offline?: boolean }>()
+
+const online = useOnline()
+const blocked = computed(() => props.offline || !online.value)
+const open = ref(false)
+const noteId = `add-to-shopping-note-${props.recipe.id}`
+</script>
+
+<template>
+  <span class="inline-flex flex-col">
+    <AppButton
+      variant="secondary"
+      label="Add to shopping list"
+      :disabled="blocked"
+      :aria-describedby="blocked ? noteId : undefined"
+      data-add-to-shopping
+      @click="open = true"
+    />
+    <span v-if="blocked" :id="noteId" class="text-sm text-ink-muted" data-add-to-shopping-offline>{{ needsConnection }}</span>
+    <AddToShoppingDialog v-model:open="open" :recipe="recipe" :scale="scale" :units="units" />
+  </span>
+</template>

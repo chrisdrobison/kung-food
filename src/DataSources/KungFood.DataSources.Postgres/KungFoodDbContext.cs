@@ -10,6 +10,7 @@ using KungFood.DataSources.Postgres.Invitations;
 using KungFood.DataSources.Postgres.Models;
 using KungFood.DataSources.Postgres.RecipePhotos;
 using KungFood.DataSources.Postgres.Recipes;
+using KungFood.DataSources.Postgres.Shopping;
 using Microsoft.EntityFrameworkCore;
 
 namespace KungFood.DataSources.Postgres;
@@ -49,6 +50,12 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<CookLogEntry> CookLogEntries => Set<CookLogEntry>();
 
     public DbSet<CookLogVerdict> CookLogVerdicts => Set<CookLogVerdict>();
+
+    public DbSet<ShoppingList> ShoppingLists => Set<ShoppingList>();
+
+    public DbSet<ShoppingItem> ShoppingItems => Set<ShoppingItem>();
+
+    public DbSet<ShoppingContribution> ShoppingContributions => Set<ShoppingContribution>();
 
     public DbSet<Foods.Food> Foods => Set<Foods.Food>();
 
@@ -402,6 +409,66 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<CookLogEntry>()
                 .WithMany()
                 .HasForeignKey(v => new { v.HouseholdId, v.EntryId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ShoppingList>(list =>
+        {
+            list.ToTable("ShoppingLists");
+            list.HasKey(l => l.HouseholdId);
+            list.HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(l => l.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ShoppingItem>(item =>
+        {
+            item.ToTable("ShoppingItems");
+            item.HasKey(i => new { i.HouseholdId, i.Id });
+            item.Property(i => i.FoodId).HasMaxLength(100);
+            item.Property(i => i.Text)
+                .HasMaxLength(Domain.Shopping.ShoppingListRules.TextMaxLength);
+            item.HasIndex(i => new { i.HouseholdId, i.Position });
+            item.HasOne<ShoppingList>()
+                .WithMany()
+                .HasForeignKey(i => i.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ShoppingContribution>(contribution =>
+        {
+            contribution.ToTable("ShoppingContributions", table =>
+                table.HasCheckConstraint(
+                    "CK_ShoppingContributions_Quantity",
+                    "(\"QuantityNumerator\" IS NULL AND \"QuantityDenominator\" IS NULL AND \"QuantityToNumerator\" IS NULL AND \"QuantityToDenominator\" IS NULL AND \"Unit\" IS NULL) OR (\"QuantityNumerator\" >= 0 AND \"QuantityDenominator\" > 0 AND ((\"QuantityToNumerator\" IS NULL AND \"QuantityToDenominator\" IS NULL) OR (\"QuantityToNumerator\" IS NOT NULL AND \"QuantityToDenominator\" IS NOT NULL AND \"QuantityToDenominator\" > 0 AND \"QuantityToNumerator\" * \"QuantityDenominator\" >= \"QuantityNumerator\" * \"QuantityToDenominator\")))"
+                )
+            );
+            contribution.HasKey(c => new { c.HouseholdId, c.Id });
+            contribution
+                .Property(c => c.RecipeTitle)
+                .HasMaxLength(Domain.Recipes.RecipeRules.TitleMaxLength);
+            contribution
+                .Property(c => c.LineText)
+                .HasMaxLength(Domain.Shopping.ShoppingListRules.TextMaxLength);
+            contribution.Property(c => c.QuantityNumerator).HasColumnType("numeric");
+            contribution.Property(c => c.QuantityDenominator).HasColumnType("numeric");
+            contribution.Property(c => c.QuantityToNumerator).HasColumnType("numeric");
+            contribution.Property(c => c.QuantityToDenominator).HasColumnType("numeric");
+            contribution.Property(c => c.Unit).HasMaxLength(20);
+            contribution.Property(c => c.ScaleNumerator).HasColumnType("numeric");
+            contribution.Property(c => c.ScaleDenominator).HasColumnType("numeric");
+            contribution.HasIndex(c => new
+            {
+                c.HouseholdId,
+                c.ItemId,
+                c.Position,
+            });
+            contribution.HasIndex(c => new { c.HouseholdId, c.RecipeId });
+            contribution
+                .HasOne<ShoppingItem>()
+                .WithMany()
+                .HasForeignKey(c => new { c.HouseholdId, c.ItemId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

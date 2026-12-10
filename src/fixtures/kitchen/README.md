@@ -73,3 +73,7 @@ The test is: build the quantity from `input`, multiply it by `scale`, display it
 - Litres and kilograms keep the same 25 step, so they can print `1.025 L`.
 - US weight: ¼ oz steps under 1 oz, ½ oz steps from 1 oz to 1 lb, whole ounces from 1 lb. Amounts on a quarter pound, and exact thirds of a pound, show in pounds (`¾ lb`, `⅓ lb`, `1⅓ lb`) whatever unit they were written in. Otherwise under a pound shows ounces and above shows `1 lb + 5 oz`. Under 1/8 oz is a pinch.
 - Counts round to the nearest half, halves up, never to zero for a nonzero amount, and are marked not exact. See the `count-*` rows.
+
+## Shopping rows
+
+`shopping/shopping.json` holds the shopping sum rows, in a subfolder for the same reason ([ADR 0048](../../../doc/decisions/0048-shopping-list.md)); only the C# tests read it (the browser makes no sums). It has a `foods` object of invented portions as in `weights/weights.json` and `rows`: an `id`, an optional `note`, a `food`, `lines` (each a `text` and an optional `quantity`, already scaled) and an `expect` of `parts` (quantities as in the weights rows, in the order mass, volume, count) and `estimate`. The expected values were computed with exact fractions.

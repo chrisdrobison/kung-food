@@ -42,7 +42,7 @@ describe('the phone shell', () => {
       'Recipes',
       'Plan',
       'Pantry',
-      'List',
+      'Shopping',
       'You',
     ])
     expect(app.root.querySelector('main')!.textContent).not.toContain('Signed in as')

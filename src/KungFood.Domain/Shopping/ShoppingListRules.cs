@@ -1,0 +1,135 @@
+using KungFood.Domain.Foods;
+using KungFood.Kitchen;
+
+namespace KungFood.Domain.Shopping;
+
+/// <summary>
+/// What may be done to a shopping list, as pure functions: each gives the new list and leaves the old one as it was
+/// ([ADR 0048](../../../doc/decisions/0048-shopping-list.md)).
+/// </summary>
+public static class ShoppingListRules
+{
+    public const int TextMaxLength = 1000;
+
+    /// <summary>The text of a hand-added item, trimmed; null when nothing is left.</summary>
+    public static string? CleanText(string? typed) =>
+        string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();
+
+    public static ShoppingTextProblem? TextProblem(string? typed) =>
+        CleanText(typed) switch
+        {
+            null => ShoppingTextProblem.Missing,
+            { Length: > TextMaxLength } => ShoppingTextProblem.TooLong,
+            _ => null,
+        };
+
+    /// <summary>
+    /// The list with the entries on it. An entry whose food the catalogue knows joins the first unchecked item of the same food; any
+    /// other entry, and a known food whose items are all checked, makes an item of its own.
+    /// </summary>
+    public static ShoppingList Add(
+        ShoppingList list,
+        IEnumerable<ShoppingEntry> entries,
+        DateTimeOffset now
+    )
+    {
+        List<ShoppingItem> items = [.. list.Items];
+        foreach (var entry in entries)
+        {
+            var at = entry.FoodId is null
+                ? -1
+                : items.FindIndex(i => !i.Checked && i.FoodId == entry.FoodId);
+            if (at >= 0)
+                items[at] = items[at] with
+                {
+                    Contributions = [.. items[at].Contributions, entry.Contribution],
+                };
+            else
+                items.Add(
+                    new ShoppingItem(
+                        Guid.CreateVersion7(),
+                        entry.FoodId,
+                        entry.Text,
+                        false,
+                        now,
+                        [entry.Contribution]
+                    )
+                );
+        }
+        return new ShoppingList(items);
+    }
+
+    public static bool HasRecipe(ShoppingList list, Guid recipeId) =>
+        list.Items.Any(i => i.Contributions.Any(c => c.RecipeId == recipeId));
+
+    /// <summary>The list without the recipe's contributions; an item left with none goes.</summary>
+    public static ShoppingList WithoutRecipe(ShoppingList list, Guid recipeId) =>
+        new([
+            .. list
+                .Items.Select(i =>
+                    i with
+                    {
+                        Contributions = [.. i.Contributions.Where(c => c.RecipeId != recipeId)],
+                    }
+                )
+                .Where(i => i.Contributions.Count > 0),
+        ]);
+
+    /// <summary>The recipe's earlier contributions replaced by the entries, so adding a recipe again never counts it twice.</summary>
+    public static ShoppingList ReplaceRecipe(
+        ShoppingList list,
+        Guid recipeId,
+        IEnumerable<ShoppingEntry> entries,
+        DateTimeOffset now
+    ) => Add(WithoutRecipe(list, recipeId), entries, now);
+
+    /// <summary>The list with the item checked or unchecked; null when it has no such item.</summary>
+    public static ShoppingList? SetChecked(ShoppingList list, Guid itemId, bool isChecked) =>
+        list.Items.Any(i => i.Id == itemId)
+            ? new ShoppingList([
+                .. list.Items.Select(i => i.Id == itemId ? i with { Checked = isChecked } : i),
+            ])
+            : null;
+
+    /// <summary>The list without the item; null when it has no such item.</summary>
+    public static ShoppingList? Delete(ShoppingList list, Guid itemId) =>
+        list.Items.Any(i => i.Id == itemId)
+            ? new ShoppingList([.. list.Items.Where(i => i.Id != itemId)])
+            : null;
+
+    public static ShoppingList ClearChecked(ShoppingList list) =>
+        new([.. list.Items.Where(i => !i.Checked)]);
+
+    /// <summary>
+    /// The list grouped by aisle in the catalogue's order, the items the catalogue does not know last; within an aisle unchecked
+    /// items first, each by name. An item whose food the catalogue no longer has is read as unknown.
+    /// </summary>
+    public static ShoppingListView View(ShoppingList list, FoodCatalogue catalogue) =>
+        new([
+            .. list
+                .Items.Select(item =>
+                {
+                    var food = item.FoodId is null ? null : catalogue.Find(item.FoodId);
+                    return (Item: item, Food: food, Amount: AmountOf(item, food));
+                })
+                .GroupBy(i => i.Food?.Aisle)
+                .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key.Value)
+                .Select(g => new ShoppingAisle(
+                    g.Key,
+                    [
+                        .. g.OrderBy(i => i.Item.Checked)
+                            .ThenBy(i => i.Item.Text, StringComparer.InvariantCultureIgnoreCase)
+                            .ThenBy(i => i.Item.AddedAt)
+                            .ThenBy(i => i.Item.Id)
+                            .Select(i => new ShoppingItemView(i.Item, i.Amount)),
+                    ]
+                )),
+        ]);
+
+    private static ShoppingAmount AmountOf(ShoppingItem item, Food? food) =>
+        ShoppingSum.Of(
+            [.. item.Contributions.Select(c => new ShoppingLine(c.Quantity, c.LineText))],
+            [.. (food?.Portions ?? []).Select(p => p.ToWeightPortion())],
+            food?.Unsized
+        );
+}

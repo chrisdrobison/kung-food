@@ -1,0 +1,166 @@
+using FluentResults;
+using KungFood.Application.Recipes;
+using KungFood.Application.Shopping;
+using KungFood.Domain.CookLog;
+using KungFood.Domain.Households;
+using KungFood.Domain.Shopping;
+using KungFood.Repositories;
+using Wolverine.Attributes;
+
+namespace KungFood.Interactors.Shopping;
+
+[WolverineHandler]
+public static class ShoppingHandlers
+{
+    public static async Task<Result<ShoppingListView>> Handle(
+        GetShoppingList query,
+        IShoppingListRepository lists,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    ) =>
+        Result.Ok(
+            ShoppingListRules.View(
+                await lists.GetAsync(query.Caller.HouseholdId, cancellationToken),
+                await foods.GetAsync(cancellationToken)
+            )
+        );
+
+    public static async Task<Result<ShoppingListView>> Handle(
+        AddRecipeToShoppingList command,
+        IShoppingListRepository lists,
+        IRecipeRepository recipes,
+        IFoodCatalogue foods,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (CookLogRules.ScaleOf(command.ScaleNumerator, command.ScaleDenominator) is not { } scale)
+            return Result.Fail<ShoppingListView>(
+                new ShoppingScaleInvalid(CookLogRules.ScalePartMax)
+            );
+        if (
+            await recipes.FindAsync(householdId, command.RecipeId, cancellationToken)
+            is not { } recipe
+        )
+            return Result.Fail<ShoppingListView>(new NoSuchRecipe());
+
+        var catalogue = await foods.GetAsync(cancellationToken);
+        var entries = ShoppingEntries.FromRecipe(
+            recipe,
+            scale,
+            command.LeftOut.ToHashSet(),
+            catalogue
+        );
+        var now = clock.GetUtcNow();
+        var kept = await lists.UpdateAsync(
+            householdId,
+            list => ShoppingListRules.ReplaceRecipe(list, recipe.Id, entries, now),
+            cancellationToken
+        );
+        return Result.Ok(ShoppingListRules.View(kept!, catalogue));
+    }
+
+    public static async Task<Result<ShoppingListView>> Handle(
+        AddShoppingItem command,
+        IShoppingListRepository lists,
+        IFoodCatalogue foods,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        if (ShoppingListRules.TextProblem(command.Text) is { } problem)
+            return Result.Fail<ShoppingListView>(
+                new ShoppingTextInvalid(problem, ShoppingListRules.TextMaxLength)
+            );
+
+        var catalogue = await foods.GetAsync(cancellationToken);
+        var entry = ShoppingEntries.FromText(command.Text!, catalogue);
+        var now = clock.GetUtcNow();
+        var kept = await lists.UpdateAsync(
+            command.Caller.HouseholdId,
+            list => ShoppingListRules.Add(list, [entry], now),
+            cancellationToken
+        );
+        return Result.Ok(ShoppingListRules.View(kept!, catalogue));
+    }
+
+    public static Task<Result<ShoppingListView>> Handle(
+        SetShoppingItemChecked command,
+        IShoppingListRepository lists,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    ) =>
+        ChangeAsync(
+            command.Caller,
+            list => ShoppingListRules.SetChecked(list, command.ItemId, command.Checked),
+            new NoSuchShoppingItem(),
+            lists,
+            foods,
+            cancellationToken
+        );
+
+    public static Task<Result<ShoppingListView>> Handle(
+        DeleteShoppingItem command,
+        IShoppingListRepository lists,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    ) =>
+        ChangeAsync(
+            command.Caller,
+            list => ShoppingListRules.Delete(list, command.ItemId),
+            new NoSuchShoppingItem(),
+            lists,
+            foods,
+            cancellationToken
+        );
+
+    public static Task<Result<ShoppingListView>> Handle(
+        RemoveRecipeFromShoppingList command,
+        IShoppingListRepository lists,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    ) =>
+        ChangeAsync(
+            command.Caller,
+            list =>
+                ShoppingListRules.HasRecipe(list, command.RecipeId)
+                    ? ShoppingListRules.WithoutRecipe(list, command.RecipeId)
+                    : null,
+            new RecipeNotOnShoppingList(),
+            lists,
+            foods,
+            cancellationToken
+        );
+
+    public static Task<Result<ShoppingListView>> Handle(
+        ClearCheckedShoppingItems command,
+        IShoppingListRepository lists,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    ) =>
+        ChangeAsync(
+            command.Caller,
+            ShoppingListRules.ClearChecked,
+            new NoSuchShoppingItem(),
+            lists,
+            foods,
+            cancellationToken
+        );
+
+    // A change that gives no list found nothing to change, which is `refusal`.
+    private static async Task<Result<ShoppingListView>> ChangeAsync(
+        Caller caller,
+        Func<ShoppingList, ShoppingList?> change,
+        Error refusal,
+        IShoppingListRepository lists,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        var kept = await lists.UpdateAsync(caller.HouseholdId, change, cancellationToken);
+        return kept is null
+            ? Result.Fail<ShoppingListView>(refusal)
+            : Result.Ok(ShoppingListRules.View(kept, await foods.GetAsync(cancellationToken)));
+    }
+}

@@ -152,6 +152,29 @@ public sealed class RecipeSeeder(Device device)
             }
         );
 
+    // One line with an exact amount of a catalogue food, for a recipe the shopping list can add up.
+    public Task AddMeasuredAsync(string title, int amount, string unit, string food, string text) =>
+        PostAsync(
+            title,
+            [
+                new
+                {
+                    name = "Ingredients",
+                    lines = new object[]
+                    {
+                        new
+                        {
+                            text,
+                            quantity = new { numerator = amount, denominator = 1 },
+                            unit,
+                            food,
+                        },
+                    },
+                },
+            ],
+            "Mix."
+        );
+
     // Four steps; the third says to simmer for 30 minutes.
     public Task AddSimmeringAsync(string title) =>
         PostAsync(

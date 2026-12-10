@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, AddRecipeToCookbookData, AddRecipeToCookbookErrors, AddRecipeToCookbookResponses, BeginGoogleLinkData, BeginGoogleLinkErrors, BeginGoogleSignInData, BeginGoogleSignInErrors, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, ChangeCookLogEntryData, ChangeCookLogEntryErrors, ChangeCookLogEntryResponses, ChooseImportRecipesData, ChooseImportRecipesErrors, ChooseImportRecipesResponses, CreateCookbookData, CreateCookbookErrors, CreateCookbookResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateRecipeData, CreateRecipeErrors, CreateRecipeResponses, DeleteCookbookData, DeleteCookbookErrors, DeleteCookbookResponses, DeleteCookLogEntryData, DeleteCookLogEntryErrors, DeleteCookLogEntryResponses, DeleteRecipeData, DeleteRecipeErrors, DeleteRecipePhotoData, DeleteRecipePhotoErrors, DeleteRecipePhotoResponses, DeleteRecipeResponses, DiscardImportData, DiscardImportErrors, DiscardImportResponses, ExportHouseholdData, ExportHouseholdErrors, ExportHouseholdResponses, ExportRecipeData, ExportRecipeErrors, ExportRecipeResponses, FinishGoogleLinkData, FinishGoogleLinkErrors, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetArchiveRestoreData, GetArchiveRestoreErrors, GetArchiveRestoreResponses, GetCookbookData, GetCookbookErrors, GetCookbookResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetExternalProvidersData, GetExternalProvidersResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetImportData, GetImportErrors, GetImportImageData, GetImportImageErrors, GetImportImageResponses, GetImportResponses, GetRecipeData, GetRecipeErrors, GetRecipePhotoImageData, GetRecipePhotoImageErrors, GetRecipePhotoImageResponses, GetRecipeResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, ListArchiveRestoresData, ListArchiveRestoresErrors, ListArchiveRestoresResponses, ListCookbooksData, ListCookbooksErrors, ListCookbooksOfRecipeData, ListCookbooksOfRecipeErrors, ListCookbooksOfRecipeResponses, ListCookbooksResponses, ListCookLogData, ListCookLogErrors, ListCookLogResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListImportsData, ListImportsErrors, ListImportsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListRecipesData, ListRecipesErrors, ListRecipesResponses, ListRecipeTagsData, ListRecipeTagsErrors, ListRecipeTagsResponses, ListRecipeVersionChangesData, ListRecipeVersionChangesErrors, ListRecipeVersionChangesResponses, ListRecipeVersionsData, ListRecipeVersionsErrors, ListRecipeVersionsResponses, PutRecipePhotoData, PutRecipePhotoErrors, PutRecipePhotoResponses, RecordCookLogEntryData, RecordCookLogEntryErrors, RecordCookLogEntryResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RemoveRecipeFromCookbookData, RemoveRecipeFromCookbookErrors, RemoveRecipeFromCookbookResponses, RestoreRecipeVersionData, RestoreRecipeVersionErrors, RestoreRecipeVersionResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SetCookbookOrderData, SetCookbookOrderErrors, SetCookbookOrderResponses, SignOutData, SignOutErrors, SignOutResponses, StartArchiveRestoreData, StartArchiveRestoreErrors, StartArchiveRestoreResponses, StartFileImportData, StartFileImportErrors, StartFileImportResponses, StartImportData, StartImportErrors, StartImportResponses, UpdateCookbookData, UpdateCookbookErrors, UpdateCookbookResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses, UpdateRecipeData, UpdateRecipeErrors, UpdateRecipeResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AddEaterData, AddEaterErrors, AddEaterResponses, AddRecipeToCookbookData, AddRecipeToCookbookErrors, AddRecipeToCookbookResponses, AddRecipeToShoppingListData, AddRecipeToShoppingListErrors, AddRecipeToShoppingListResponses, AddShoppingItemData, AddShoppingItemErrors, AddShoppingItemResponses, BeginGoogleLinkData, BeginGoogleLinkErrors, BeginGoogleSignInData, BeginGoogleSignInErrors, BeginRegistrationData, BeginRegistrationErrors, BeginRegistrationResponses, BeginSignInData, BeginSignInErrors, BeginSignInResponses, ChangeCookLogEntryData, ChangeCookLogEntryErrors, ChangeCookLogEntryResponses, ChooseImportRecipesData, ChooseImportRecipesErrors, ChooseImportRecipesResponses, ClearCheckedShoppingItemsData, ClearCheckedShoppingItemsErrors, ClearCheckedShoppingItemsResponses, CreateCookbookData, CreateCookbookErrors, CreateCookbookResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateRecipeData, CreateRecipeErrors, CreateRecipeResponses, DeleteCookbookData, DeleteCookbookErrors, DeleteCookbookResponses, DeleteCookLogEntryData, DeleteCookLogEntryErrors, DeleteCookLogEntryResponses, DeleteRecipeData, DeleteRecipeErrors, DeleteRecipePhotoData, DeleteRecipePhotoErrors, DeleteRecipePhotoResponses, DeleteRecipeResponses, DeleteShoppingItemData, DeleteShoppingItemErrors, DeleteShoppingItemResponses, DiscardImportData, DiscardImportErrors, DiscardImportResponses, ExportHouseholdData, ExportHouseholdErrors, ExportHouseholdResponses, ExportRecipeData, ExportRecipeErrors, ExportRecipeResponses, FinishGoogleLinkData, FinishGoogleLinkErrors, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishRegistrationData, FinishRegistrationErrors, FinishRegistrationResponses, FinishSignInData, FinishSignInErrors, FinishSignInResponses, GetArchiveRestoreData, GetArchiveRestoreErrors, GetArchiveRestoreResponses, GetCookbookData, GetCookbookErrors, GetCookbookResponses, GetEaterData, GetEaterErrors, GetEaterResponses, GetExternalProvidersData, GetExternalProvidersResponses, GetHouseholdData, GetHouseholdErrors, GetHouseholdResponses, GetImportData, GetImportErrors, GetImportImageData, GetImportImageErrors, GetImportImageResponses, GetImportResponses, GetRecipeData, GetRecipeErrors, GetRecipePhotoImageData, GetRecipePhotoImageErrors, GetRecipePhotoImageResponses, GetRecipeResponses, GetShoppingListData, GetShoppingListErrors, GetShoppingListResponses, GetSignedInAccountData, GetSignedInAccountErrors, GetSignedInAccountResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, ListArchiveRestoresData, ListArchiveRestoresErrors, ListArchiveRestoresResponses, ListCookbooksData, ListCookbooksErrors, ListCookbooksOfRecipeData, ListCookbooksOfRecipeErrors, ListCookbooksOfRecipeResponses, ListCookbooksResponses, ListCookLogData, ListCookLogErrors, ListCookLogResponses, ListEatersData, ListEatersErrors, ListEatersResponses, ListHouseholdsData, ListHouseholdsErrors, ListHouseholdsResponses, ListImportsData, ListImportsErrors, ListImportsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListRecipesData, ListRecipesErrors, ListRecipesResponses, ListRecipeTagsData, ListRecipeTagsErrors, ListRecipeTagsResponses, ListRecipeVersionChangesData, ListRecipeVersionChangesErrors, ListRecipeVersionChangesResponses, ListRecipeVersionsData, ListRecipeVersionsErrors, ListRecipeVersionsResponses, PutRecipePhotoData, PutRecipePhotoErrors, PutRecipePhotoResponses, RecordCookLogEntryData, RecordCookLogEntryErrors, RecordCookLogEntryResponses, RemoveEaterData, RemoveEaterErrors, RemoveEaterResponses, RemoveRecipeFromCookbookData, RemoveRecipeFromCookbookErrors, RemoveRecipeFromCookbookResponses, RemoveRecipeFromShoppingListData, RemoveRecipeFromShoppingListErrors, RemoveRecipeFromShoppingListResponses, RestoreRecipeVersionData, RestoreRecipeVersionErrors, RestoreRecipeVersionResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, SetCookbookOrderData, SetCookbookOrderErrors, SetCookbookOrderResponses, SetShoppingItemCheckedData, SetShoppingItemCheckedErrors, SetShoppingItemCheckedResponses, SignOutData, SignOutErrors, SignOutResponses, StartArchiveRestoreData, StartArchiveRestoreErrors, StartArchiveRestoreResponses, StartFileImportData, StartFileImportErrors, StartFileImportResponses, StartImportData, StartImportErrors, StartImportResponses, UpdateCookbookData, UpdateCookbookErrors, UpdateCookbookResponses, UpdateEaterData, UpdateEaterErrors, UpdateEaterResponses, UpdateRecipeData, UpdateRecipeErrors, UpdateRecipeResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -519,3 +519,68 @@ export const restoreRecipeVersion = <ThrowOnError extends boolean = true>(option
         ...options.headers
     }
 });
+
+/**
+ * Reads the shopping list.
+ *
+ * The list is made on first use, so a household that never used it reads an empty one.
+ */
+export const getShoppingList = <ThrowOnError extends boolean = true>(options: Options<GetShoppingListData, ThrowOnError>): RequestResult<GetShoppingListResponses, GetShoppingListErrors, ThrowOnError> => (options.client ?? client).get<GetShoppingListResponses, GetShoppingListErrors, ThrowOnError>({ url: '/api/households/{householdId}/shopping-list', ...options });
+
+/**
+ * Takes a recipe's share off the list.
+ *
+ * Only what the recipe added goes; an item left with nothing goes too.
+ */
+export const removeRecipeFromShoppingList = <ThrowOnError extends boolean = true>(options: Options<RemoveRecipeFromShoppingListData, ThrowOnError>): RequestResult<RemoveRecipeFromShoppingListResponses, RemoveRecipeFromShoppingListErrors, ThrowOnError> => (options.client ?? client).delete<RemoveRecipeFromShoppingListResponses, RemoveRecipeFromShoppingListErrors, ThrowOnError>({ url: '/api/households/{householdId}/shopping-list/recipes/{recipeId}', ...options });
+
+/**
+ * Puts a recipe's ingredient lines on the list.
+ *
+ * Each line is matched to a catalogue food by code. Lines of the same food become one item, keeping what each line added, and an
+ * item's amount is worked out when it is read. Putting a recipe on the list again replaces its earlier lines, so it is never counted twice.
+ */
+export const addRecipeToShoppingList = <ThrowOnError extends boolean = true>(options: Options<AddRecipeToShoppingListData, ThrowOnError>): RequestResult<AddRecipeToShoppingListResponses, AddRecipeToShoppingListErrors, ThrowOnError> => (options.client ?? client).put<AddRecipeToShoppingListResponses, AddRecipeToShoppingListErrors, ThrowOnError>({
+    url: '/api/households/{householdId}/shopping-list/recipes/{recipeId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Adds an item by hand.
+ *
+ * The text is read by the ingredient line parser and matched to the catalogue by code; no model is used.
+ */
+export const addShoppingItem = <ThrowOnError extends boolean = true>(options: Options<AddShoppingItemData, ThrowOnError>): RequestResult<AddShoppingItemResponses, AddShoppingItemErrors, ThrowOnError> => (options.client ?? client).post<AddShoppingItemResponses, AddShoppingItemErrors, ThrowOnError>({
+    url: '/api/households/{householdId}/shopping-list/items',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Checks or unchecks an item.
+ */
+export const setShoppingItemChecked = <ThrowOnError extends boolean = true>(options: Options<SetShoppingItemCheckedData, ThrowOnError>): RequestResult<SetShoppingItemCheckedResponses, SetShoppingItemCheckedErrors, ThrowOnError> => (options.client ?? client).put<SetShoppingItemCheckedResponses, SetShoppingItemCheckedErrors, ThrowOnError>({
+    url: '/api/households/{householdId}/shopping-list/items/{itemId}/checked',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deletes an item with everything it holds.
+ */
+export const deleteShoppingItem = <ThrowOnError extends boolean = true>(options: Options<DeleteShoppingItemData, ThrowOnError>): RequestResult<DeleteShoppingItemResponses, DeleteShoppingItemErrors, ThrowOnError> => (options.client ?? client).delete<DeleteShoppingItemResponses, DeleteShoppingItemErrors, ThrowOnError>({ url: '/api/households/{householdId}/shopping-list/items/{itemId}', ...options });
+
+/**
+ * Takes every checked item off the list.
+ */
+export const clearCheckedShoppingItems = <ThrowOnError extends boolean = true>(options: Options<ClearCheckedShoppingItemsData, ThrowOnError>): RequestResult<ClearCheckedShoppingItemsResponses, ClearCheckedShoppingItemsErrors, ThrowOnError> => (options.client ?? client).delete<ClearCheckedShoppingItemsResponses, ClearCheckedShoppingItemsErrors, ThrowOnError>({ url: '/api/households/{householdId}/shopping-list/checked', ...options });
