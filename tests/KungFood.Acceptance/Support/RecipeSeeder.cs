@@ -104,6 +104,34 @@ public sealed class RecipeSeeder(Device device)
             ]
         );
 
+    // Four steps; the third says to simmer for 30 minutes.
+    public Task AddSimmeringAsync(string title) =>
+        PostAsync(
+            title,
+            [
+                new
+                {
+                    name = "Soup",
+                    lines = new[] { new { text = "1 onion", food = (string?)"onion" } },
+                },
+            ],
+            "Chop the onion.",
+            stepGroups:
+            [
+                new
+                {
+                    name = (string?)null,
+                    steps = new object[]
+                    {
+                        new { text = "Chop the onion.", links = Array.Empty<object>() },
+                        new { text = "Heat the pan.", links = Array.Empty<object>() },
+                        new { text = "Simmer for 30 minutes.", links = Array.Empty<object>() },
+                        new { text = "Serve hot.", links = Array.Empty<object>() },
+                    },
+                },
+            ]
+        );
+
     private async Task PostAsync(
         string title,
         object[] ingredientGroups,

@@ -1,4 +1,5 @@
-import type { Recipe, Step } from '@/features/recipe/recipeView'
+import type { Recipe, Step, StepPiece } from '@/features/recipe/recipeView'
+import type { StepTime } from './stepTimes'
 
 export interface CookStep {
   step: Step
@@ -68,3 +69,48 @@ export function swipeDirection(dx: number, dy: number): 1 | -1 | 0 {
   if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < 2 * Math.abs(dy)) return 0
   return dx < 0 ? 1 : -1
 }
+
+export interface StepSegment {
+  text: string
+  lineId?: string
+  time?: StepTime
+}
+
+/** The step cut into plain text, linked mentions and times; a time touching a linked mention is left out and returned as unplaced. */
+export function stepSegments(
+  pieces: StepPiece[],
+  times: StepTime[],
+  isLinked: (lineId: string) => boolean,
+): { segments: StepSegment[]; unplaced: StepTime[] } {
+  const spans: { at: number; end: number }[] = []
+  let offset = 0
+  for (const piece of pieces) {
+    if (piece.lineId && isLinked(piece.lineId)) spans.push({ at: offset, end: offset + piece.text.length })
+    offset += piece.text.length
+  }
+  const touchesLink = (time: StepTime) => spans.some((span) => time.start < span.end && time.start + time.length > span.at)
+  const placed = times.filter((time) => !touchesLink(time))
+
+  const segments: StepSegment[] = []
+  offset = 0
+  for (const piece of pieces) {
+    const end = offset + piece.text.length
+    if (piece.lineId && isLinked(piece.lineId)) segments.push(piece)
+    else {
+      let at = offset
+      for (const time of placed.filter((t) => t.start >= offset && t.start + t.length <= end)) {
+        if (time.start > at) segments.push({ text: pieceText(piece, offset, at, time.start) })
+        segments.push({
+          text: pieceText(piece, offset, time.start, time.start + time.length),
+          time,
+        })
+        at = time.start + time.length
+      }
+      if (at < end) segments.push({ text: pieceText(piece, offset, at, end) })
+    }
+    offset = end
+  }
+  return { segments, unplaced: times.filter(touchesLink) }
+}
+
+const pieceText = (piece: StepPiece, offset: number, from: number, to: number) => piece.text.slice(from - offset, to - offset)

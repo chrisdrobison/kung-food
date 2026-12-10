@@ -3,13 +3,18 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
+import AppIcon from '@/ui/AppIcon.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import { useMediaQuery } from '@/layout/useMediaQuery'
 import { parseScale, stepPieces, ingredientAmount, ingredientLabel, type Ingredient, type Recipe } from '../recipeView'
 import { factorWords, servingsAt, servingsBase, servingsInputText } from '../servings'
 import { useRecipeView } from '../useRecipeView'
 import { useWakeLock } from '../useWakeLock'
-import { clearProgress, cookSteps, readProgress, stepFromQuery, swipeDirection, writeProgress } from './cookSteps'
+import { clearProgress, cookSteps, readProgress, stepFromQuery, stepSegments, swipeDirection, writeProgress } from './cookSteps'
+import { clock, msLeft, rangeWords, spokenDuration, timerId, withArticle } from './cookTimers'
+import CookTimerTray from './CookTimerTray.vue'
+import { findStepTimes, type StepTime } from './stepTimes'
+import { useCookTimers } from './useCookTimers'
 
 const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
 
@@ -31,6 +36,7 @@ const panelOpen = ref(false)
 const announcement = ref('')
 const heading = ref<HTMLElement | null>(null)
 const area = ref<HTMLElement | null>(null)
+const root = ref<HTMLElement | null>(null)
 let finished = false
 
 const factor = computed(() => parseScale(scale.value))
@@ -60,6 +66,41 @@ const scaleNote = computed(() => {
 
 const position = computed(() => `Step ${current.value} of ${total}`)
 
+const stepName = (step: number) => {
+  const group = steps[step - 1]?.group
+  return group ? `Step ${step} (${group})` : `Step ${step}`
+}
+const cookTimers = useCookTimers(props.recipe.id, version, stepName)
+const times = computed(() => findStepTimes(entry.value.step.text))
+const cut = computed(() => stepSegments(pieces.value, times.value, (lineId) => ingredients.value.has(lineId)))
+
+const timerFor = (time: StepTime) => cookTimers.find(timerId({ step: current.value, start: time.start }))
+const timeLabel = (time: StepTime) => {
+  const timer = timerFor(time)
+  const spoken = spokenDuration(time.seconds)
+  if (timer) return `${spoken} timer ${timer.state}. Show it`
+  const start = `Start ${withArticle(spoken)} timer`
+  return time.upper === null ? start : `${start}, the lower end of ${rangeWords(time.seconds, time.upper)}`
+}
+
+function focusTimer(id: string) {
+  const row = root.value?.querySelector<HTMLElement>(`[data-timer-id="${id}"]`)
+  row?.focus()
+  row?.scrollIntoView?.({ block: 'nearest' })
+}
+
+function onTime(time: StepTime) {
+  const { id, started } = cookTimers.start(current.value, time)
+  if (!started) return focusTimer(id)
+  announcement.value = `${stepName(current.value)} timer started for ${spokenDuration(time.seconds)}`
+}
+
+async function onRemove(id: string) {
+  cookTimers.remove(id)
+  await nextTick()
+  heading.value?.focus()
+}
+
 function persist() {
   if (finished) return
   writeProgress(props.recipe.id, version, { step: current.value, ticked: [...ticked.value] })
@@ -83,6 +124,16 @@ watch(current, async () => {
 
 const go = (to: number) => {
   if (to >= 1 && to <= total) current.value = to
+}
+const timeLeft = (time: StepTime) => {
+  const timer = timerFor(time)
+  return timer ? clock(msLeft(timer, cookTimers.now.value)) : ''
+}
+const timerClass = (time: StepTime) => {
+  const state = timerFor(time)?.state
+  if (state === 'done') return 'bg-tone-good text-tone-good-ink ring-tone-good-line'
+  if (state) return 'bg-tone-caution text-tone-caution-ink ring-tone-caution-line'
+  return 'bg-sunken text-ink ring-line-strong'
 }
 const next = () => go(current.value + 1)
 const back = () => go(current.value - 1)
@@ -131,7 +182,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 </script>
 
 <template>
-  <div id="kf-night" class="kf-night fixed inset-0 z-20 flex flex-col" data-cook-mode :data-motion="reduceMotion ? 'reduced' : 'full'">
+  <div id="kf-night" ref="root" class="kf-night fixed inset-0 z-20 flex flex-col" data-cook-mode :data-motion="reduceMotion ? 'reduced' : 'full'">
     <header
       class="flex items-center gap-2 pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))]"
     >
@@ -163,14 +214,40 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
         <p v-if="entry.group" class="mb-1 text-ink-muted" data-cook-group>{{ entry.group }}</p>
         <h2 ref="heading" tabindex="-1" class="mb-4 text-base font-semibold text-ink-muted outline-none" data-cook-heading>{{ position }}</h2>
         <p class="whitespace-pre-line" style="font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.25rem); line-height: 1.45" data-cook-text>
-          <template v-for="(piece, at) in pieces" :key="at">
+          <template v-for="(piece, at) in cut.segments" :key="at">
             <template v-if="piece.lineId && ingredients.has(piece.lineId)">
               <span data-step-link class="rounded-sm bg-sunken px-1 font-medium ring-1 ring-line">{{ piece.text }}</span>
               <span v-if="amountOf(ingredients.get(piece.lineId)!)" data-inline-amount class="text-ink-muted"> ({{ amountOf(ingredients.get(piece.lineId)!) }})</span>
             </template>
+            <button
+              v-else-if="piece.time"
+              type="button"
+              data-time-button
+              :data-timer-state="timerFor(piece.time)?.state ?? 'idle'"
+              :aria-label="timeLabel(piece.time)"
+              class="-my-1 inline-flex min-h-11 items-center gap-1 rounded-md px-2 align-middle font-medium ring-1"
+              :class="timerClass(piece.time)"
+              @click="onTime(piece.time)"
+            >
+              <AppIcon name="lucide:timer" class="size-[0.9em] shrink-0" />{{ piece.text
+              }}<span v-if="timerFor(piece.time)" data-time-left class="tabular-nums"> · {{ timeLeft(piece.time) }}</span>
+            </button>
             <template v-else>{{ piece.text }}</template>
           </template>
         </p>
+        <section v-if="cut.unplaced.length > 0" class="mt-6 flex flex-wrap gap-2" aria-label="Timers for this step" data-step-times>
+          <AppButton
+            v-for="time in cut.unplaced"
+            :key="time.start"
+            class="min-h-14! text-lg"
+            variant="secondary"
+            icon="lucide:timer"
+            :label="entry.step.text.slice(time.start, time.start + time.length)"
+            :aria-label="timeLabel(time)"
+            data-step-time
+            @click="onTime(time)"
+          />
+        </section>
         <section v-if="linked.length > 0" class="mt-8" aria-label="Ingredients for this step" data-step-ingredients>
           <ul class="divide-y divide-line text-lg">
             <li v-for="ingredient in linked" :key="ingredient.id" data-step-ingredient class="flex gap-3 py-2">
@@ -188,6 +265,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
     </div>
 
     <p class="sr-only" role="status" aria-live="polite" data-cook-announcement>{{ announcement }}</p>
+    <p class="sr-only" aria-live="assertive" aria-atomic="true" data-timer-announcement>{{ cookTimers.announcement.value }}</p>
+
+    <CookTimerTray
+      :rows="cookTimers.rows.value"
+      :sound-on="cookTimers.soundOn.value"
+      @pause="cookTimers.pause"
+      @resume="cookTimers.resume"
+      @add-minute="cookTimers.addMinute"
+      @remove="onRemove"
+      @go-to="go"
+      @toggle-sound="cookTimers.toggleSound"
+    />
 
     <footer
       class="grid grid-cols-2 gap-3 border-t border-line pt-3 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]"

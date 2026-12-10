@@ -64,6 +64,40 @@ public sealed class CookModeScreen(Device device)
         await Expect(Page.GetByRole(AriaRole.Dialog)).ToHaveCountAsync(0);
     }
 
+    private ILocator Timers => Page.Locator("[data-timer-tray]");
+
+    private ILocator TimerRow(string name) =>
+        Timers.Locator($"[data-timer-id][aria-label='{name} timer']");
+
+    public async Task StartTimerAsync(string label)
+    {
+        await Page.GetByRole(AriaRole.Button, new() { Name = label, Exact = true }).ClickAsync();
+        await Expect(Timers).ToBeVisibleAsync();
+    }
+
+    public Task ShouldCountDownAsync(string name, int minutes) =>
+        Expect(TimerRow(name).Locator("[data-timer-clock]"))
+            .ToHaveTextAsync(new Regex($"^({minutes}|{minutes - 1}):\\d\\d$"));
+
+    public async Task PauseTimerAsync(string name)
+    {
+        await TimerRow(name)
+            .GetByRole(AriaRole.Button, new() { Name = $"Pause {name} timer" })
+            .ClickAsync();
+        await Expect(TimerRow(name)).ToHaveAttributeAsync("data-timer-state", "paused");
+    }
+
+    public Task ShouldBePausedAsync(string name) =>
+        Expect(TimerRow(name)).ToHaveAttributeAsync("data-timer-state", "paused");
+
+    public async Task CancelTimerAsync(string name)
+    {
+        await TimerRow(name)
+            .GetByRole(AriaRole.Button, new() { Name = $"Cancel {name} timer" })
+            .ClickAsync();
+        await Expect(Timers).ToHaveCountAsync(0);
+    }
+
     public async Task LeaveAsync()
     {
         await Page.GetByRole(AriaRole.Link, new() { Name = "Close", Exact = true }).ClickAsync();

@@ -29,7 +29,7 @@ Issue 182, the first slice of the cook-mode epic (16). The recipe page is for re
 
 ## Left for later
 
-- Timers found in step text (next slice of the epic).
+- Timers found in step text: done in [ADR 0040](0040-cook-mode-timers.md) (issue 184).
 - A scale control inside cook mode.
 - Voice control, and the cook log (issue 18).
 - A cook-mode-only type revisit (ADR 0012 left it open).

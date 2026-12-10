@@ -13,8 +13,11 @@ export const appIcons = [
   'lucide:search',
   'lucide:shopping-cart',
   'lucide:sparkles',
+  'lucide:timer',
   'lucide:triangle-alert',
   'lucide:user-round',
+  'lucide:volume-2',
+  'lucide:volume-x',
   'lucide:x',
 ] as const
 

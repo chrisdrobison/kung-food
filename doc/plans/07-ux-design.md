@@ -11,7 +11,7 @@ Mock-ups: https://claude.ai/artifact/Te3FPQ1fXSwoW2atW5vnfP (a design canvas, pr
 3. **Ingredient groups are visible structure**, with a heading per group and steps labelled by the group they belong to.
 4. **Scale and unit controls sit on the ingredient panel**, not in a menu: half, one, double, a custom factor, and "scale by ingredient".
 5. **Pantry status is on every ingredient line**: have, substitute available, buy. Status is a labelled chip, never colour alone.
-6. **Cook mode is its own full-screen layout**: one step in large type, the ingredients for that step, timers, screen stays on. Built, first slice: everything but timers ([ADR 0039](../decisions/0039-cook-mode.md)).
+6. **Cook mode is its own full-screen layout**: one step in large type, the ingredients for that step, timers, screen stays on. Built: everything in the first slice ([ADR 0039](../decisions/0039-cook-mode.md)) and timers found in step text ([ADR 0040](../decisions/0040-cook-mode-timers.md)).
 7. Touch targets are at least 44 px. Text contrast meets WCAG AA. Light and dark themes come from the same tokens.
 
 ## The three directions
@@ -93,7 +93,9 @@ The light tokens live in `src/web/src/theme.css`, the single source. Role names 
 - Route `/recipes/:recipeId/cook`, opened by a **Cook** button on the recipe (shown only with steps). No side bar or tab bar; the layout is a fixed full-screen column: a header (Close, title, Ingredients), a thin progress bar, the step area and two large Back and Next buttons (56 px) at the bottom, with the safe-area insets respected.
 - It always wears the dark tokens (Night Kitchen) through the `kf-night` scope in `theme.css`, whatever the app's theme; the dark theme's values are shared, not copied, so `check:contrast` covers it. Step text is fluid, 1.5rem at 360 px to 2.25rem on a tablet.
 - One step at a time, numbered across groups ("Step 3 of 8"), the group name above it, then that step's linked ingredients at the scale and units chosen on the recipe page, and the amount in brackets after each linked mention. Moving: buttons, arrow and Page keys, a deliberate horizontal swipe (60 px and twice as far across as down). The whole list, with check-offs, is one tap away.
-- The screen is kept on with a wake lock; where it is missing or refused, one quiet line says so. The step and ticks are kept for the session and in `?step=`. Not built: timers, a scale control in cook mode, voice.
+- The screen is kept on with a wake lock; where it is missing or refused, one quiet line says so. The step and ticks are kept for the session and in `?step=`. Not built: a scale control in cook mode, voice.
+
+- Timers ([ADR 0040](../decisions/0040-cook-mode-timers.md)): times in a step's text ("30 minutes", "1 hour 15 minutes", "8 to 10 minutes" from its lower end, "45 seconds") are found by code and shown in place as 44 px buttons that start a timer; temperatures, quantities and step numbers are not times. A tray above Back and Next, on every step, lists the running, paused and done timers (done first, then least time left) with time left on the wall clock, Pause or Resume, "+1 min" and Cancel or Dismiss. A finished timer says "Done" until dismissed, announces itself assertively, beeps (Web Audio, up to 10 seconds, with a Sound on/off switch) and vibrates where the phone allows. Timers last the session and survive leaving cook mode; the recipe page says when one is still running. They cannot alert when the app is closed or cook mode is not open.
 
 Market's large title band remains a candidate for cookbook covers and public share pages.
 
