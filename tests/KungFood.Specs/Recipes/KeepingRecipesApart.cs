@@ -18,13 +18,15 @@ public class KeepingRecipesApart
             new CreateRecipe(sam.Caller, "Sam's chili", [], [])
         );
 
-        var alexLists = await system.Send<IReadOnlyList<RecipeListing>>(
-            new ListRecipes(alex.Caller)
-        );
+        var alexLists = (
+            await system.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(alex.Caller))
+        ).Value;
         var alexReads = await system.Send<Result<Recipe>>(
             new GetRecipe(alex.Caller, created.Value.Id)
         );
-        var samLists = await system.Send<IReadOnlyList<RecipeListing>>(new ListRecipes(sam.Caller));
+        var samLists = (
+            await system.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(sam.Caller))
+        ).Value;
 
         await Assert.That(alexLists).IsEmpty();
         await Assert.That(alexReads.HasError<NoSuchRecipe>()).IsTrue();

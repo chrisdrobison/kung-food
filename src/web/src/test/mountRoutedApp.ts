@@ -9,7 +9,7 @@ import { routes } from '@/router'
 import { problem } from './authFakes'
 import { mountApp } from './mountApp'
 
-type Answer = () => Response
+type Answer = (request: Request) => Response | Promise<Response>
 
 // The real routes and guard, with the API answering from a table of "METHOD /path" to response.
 export async function mountRoutedApp(path: string, answers: Record<string, Answer> = {}, shell = false) {
@@ -22,7 +22,7 @@ export async function mountRoutedApp(path: string, answers: Record<string, Answe
     requests.push(input.clone())
     const answer = table[`${input.method} ${new URL(input.url).pathname}`]
     if (!answer) throw new TypeError('Failed to fetch')
-    return answer()
+    return answer(input)
   }) as unknown as typeof fetch
   api.setConfig({ fetch: fetchStub, baseUrl: 'http://localhost' })
 

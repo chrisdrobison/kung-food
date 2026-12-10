@@ -100,9 +100,11 @@ public class RecipePhotosAndTheirRecipe
         await photos.AddAsync();
         var ready = await photos.SettledAsync();
 
-        var listed = await photos.System.Send<IReadOnlyList<RecipeListing>>(
-            new ListRecipes(photos.Sam.Caller)
-        );
+        var listed = (
+            await photos.System.Send<Result<IReadOnlyList<RecipeListing>>>(
+                new ListRecipes(photos.Sam.Caller)
+            )
+        ).Value;
 
         await Assert
             .That(listed.Single(r => r.Id == photos.Recipe.Id).Photo!.Id)

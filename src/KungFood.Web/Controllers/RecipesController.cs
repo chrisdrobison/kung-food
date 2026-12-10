@@ -18,25 +18,37 @@ namespace KungFood.Web.Controllers;
 [Authorize(Policy = HouseholdMemberPolicy.Name)]
 public sealed class RecipesController(IMessageBus bus) : ControllerBase
 {
-    /// <summary>Lists the household's recipes.</summary>
+    /// <summary>Lists the household's recipes, or searches them.</summary>
+    /// <remarks>
+    /// With a non-blank `q` (trimmed, at most 200 characters) only the recipes that match it are listed, best first and at most 50.
+    /// A recipe matches when its title, ingredient lines, notes or steps hold the words of `q` in any form ("tomatoes" finds "tomato"),
+    /// or when its title or ingredient lines hold a word that nearly spells one, ignoring accents and case. A result whose match is not in
+    /// the title says where in `match`. Quotes and a leading minus in `q` work as in a web search; nothing typed is a syntax error.
+    /// </remarks>
     /// <param name="householdId">The household's id.</param>
-    /// <response code="200">The recipes by title.</response>
+    /// <param name="q">What to search for. Absent or blank lists every recipe.</param>
+    /// <response code="200">The recipes by title, or the matches best first.</response>
+    /// <response code="400">The search is longer than 200 characters once trimmed.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
     [HttpGet(Name = "ListRecipes")]
     [ProducesResponseType<IReadOnlyList<RecipeListItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     public async Task<ActionResult<IReadOnlyList<RecipeListItem>>> List(
         Guid householdId,
+        [FromQuery] string? q,
         CancellationToken cancellationToken
     )
     {
-        var listed = await bus.InvokeAsync<IReadOnlyList<RecipeListing>>(
-            new ListRecipes(HttpContext.Caller()),
+        var listed = await bus.InvokeAsync<Result<IReadOnlyList<RecipeListing>>>(
+            new ListRecipes(HttpContext.Caller(), q),
             cancellationToken
         );
-        return Ok((IReadOnlyList<RecipeListItem>)[.. listed.Select(r => r.ToListItem())]);
+        return listed.IsSuccess
+            ? Ok((IReadOnlyList<RecipeListItem>)[.. listed.Value.Select(r => r.ToListItem())])
+            : Refused(listed);
     }
 
     /// <summary>Reads one recipe with its groups, lines and steps.</summary>
@@ -300,6 +312,13 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
                     Problems.NoSuchRecipeVersion.Status,
                     Problems.NoSuchRecipeVersion.Refusing(
                         "The recipe has no saved version with that number."
+                    )
+                );
+            case SearchTooLong:
+                return StatusCode(
+                    Problems.RecipeSearchTooLong.Status,
+                    Problems.RecipeSearchTooLong.Refusing(
+                        $"A search can be at most {RecipeRules.SearchMaxLength} characters."
                     )
                 );
             case RecipeChanged:

@@ -16,7 +16,8 @@ import {
   type UpdatedRecipe,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { offlineEpoch, readOffline, removeOffline, writeOffline } from '@/features/offline/offlineStore'
+import { offlineEpoch, readOffline, readOfflineWithPrefix, removeOffline, writeOffline } from '@/features/offline/offlineStore'
+import { searchKept } from './keptSearch'
 
 export interface Loaded<T> {
   data: T
@@ -57,6 +58,25 @@ async function fresh<T>(key: string, fetch: () => Promise<T>): Promise<Loaded<T>
 export async function loadRecipeList() {
   const householdId = await useHouseholdStore().resolve()
   return fresh<RecipeListItem[]>(`recipes:${householdId}`, async () => (await listRecipes({ path: { householdId } })).data)
+}
+
+export interface Searched {
+  data: RecipeListItem[]
+  /** True when the server could not be asked and the recipes kept on this device were searched instead. */
+  fromDevice: boolean
+}
+
+export async function searchRecipeList(text: string, signal?: AbortSignal): Promise<Searched> {
+  const householdId = await useHouseholdStore().resolve()
+  try {
+    const { data } = await listRecipes({ path: { householdId }, query: { q: text }, signal })
+    return { data, fromDevice: false }
+  } catch (error) {
+    if (signal?.aborted || !mayUseSavedCopy(error)) throw error
+    const list = (await readOffline<RecipeListItem[]>(`recipes:${householdId}`)) ?? []
+    const details = await readOfflineWithPrefix<RecipeDetail>(`recipe:${householdId}:`)
+    return { data: searchKept(list, details, text), fromDevice: true }
+  }
 }
 
 const byTitle = (a: RecipeListItem, b: RecipeListItem) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 
 #nullable disable
 
@@ -18,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209215944_AddRecipeYieldTimesAndNotes";
+    public override string LastMigrationId => "20261209233142_AddRecipeSearch";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -613,6 +614,40 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.RecipeSearch", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<NpgsqlTsVector>("Vector")
+                    .IsRequired()
+                    .HasColumnType("tsvector");
+
+                b.HasKey("HouseholdId", "RecipeId");
+
+                var index = b.HasIndex("Text");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
+
+                var index0 = b.HasIndex("Vector");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
+
+                b.ToTable("RecipeSearch");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.RecipeVersion", b =>
             {
                 b.Property<Guid>("RecipeId")
@@ -822,6 +857,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.RecipeSearch", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Recipes.Recipe", null)
+                    .WithOne()
+                    .HasForeignKey("KungFood.DataSources.Postgres.Recipes.RecipeSearch", "HouseholdId", "RecipeId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

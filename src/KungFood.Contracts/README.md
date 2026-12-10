@@ -26,3 +26,5 @@ dotnet test --project tests/KungFood.Web.Tests
 ```
 
 `Recipes/YieldDetail.cs` is a recipe's yield; `RecipeDetail`, `NewRecipe` and `UpdatedRecipe` carry an optional `yield`, `prepMinutes`, `cookMinutes`, `totalMinutes` and `notes`, and `ImportDraftDetail` a structured `parsedYield` and its times in minutes ([ADR 0035](../../doc/decisions/0035-yield-times-and-notes.md)).
+
+`Recipes/RecipeMatchDetail.cs` and `RecipeMatchKind.cs` are the optional `match` on a `RecipeListItem` returned by `GET .../recipes?q=`: where a search matched a recipe (an ingredient line, or a snippet of a note or step), left out when the title matched or the list is not a search ([ADR 0037](../../doc/decisions/0037-recipe-search.md)).

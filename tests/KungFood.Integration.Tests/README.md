@@ -20,6 +20,7 @@ Recipe photos: `Recipes/RecipePhotosOverTheApi.cs` adds a photo over the real AP
 
 ## Run
 
+`RowLevelSecurity/RecipeSearchUnderRowLevelSecurity.cs` runs the search as the application role against real Postgres: a misspelling, a missing accent, another word form, title above ingredient, quotes and minus, a query of only punctuation, the limit, another household's match never returned, and a changed or deleted recipe's document. The backfill of recipes that existed before the migration is not tested: it would need a database at the earlier migration.
 Docker must be running. The `web` resource runs `npm`, so install the web packages first (`npm ci` in `src/web`).
 
 ```

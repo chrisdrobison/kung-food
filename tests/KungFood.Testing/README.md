@@ -24,3 +24,5 @@ dotnet test --project tests/KungFood.Specs
 dotnet test --project tests/KungFood.Imaging.Tests
 dotnet test --project tests/KungFood.Integration.Tests
 ```
+
+`RecipeSearchApproximation` is the substring search the in-memory recipe repositories answer `SearchAsync` with. It is an honest approximation, not a model of Postgres: no typo tolerance and no stemming.

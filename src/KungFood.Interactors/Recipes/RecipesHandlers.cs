@@ -17,7 +17,7 @@ namespace KungFood.Interactors.Recipes;
 [WolverineHandler]
 public static class RecipesHandlers
 {
-    public static async Task<IReadOnlyList<RecipeListing>> Handle(
+    public static async Task<Result<IReadOnlyList<RecipeListing>>> Handle(
         ListRecipes query,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
@@ -25,16 +25,26 @@ public static class RecipesHandlers
     )
     {
         var householdId = query.Caller.HouseholdId;
-        var listed = await recipes.ListAsync(householdId, cancellationToken);
+        var search = query.Search?.Trim();
+        if (search is { Length: > RecipeRules.SearchMaxLength })
+            return Result.Fail<IReadOnlyList<RecipeListing>>(new SearchTooLong());
+
+        var listed = string.IsNullOrEmpty(search)
+            ? await recipes.ListAsync(householdId, cancellationToken)
+            : await recipes.SearchAsync(
+                householdId,
+                search,
+                RecipeRules.SearchResultLimit,
+                cancellationToken
+            );
         var byRecipe = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>
             p.RecipeId
         );
-        return
-        [
+        return Result.Ok<IReadOnlyList<RecipeListing>>([
             .. listed.Select(r =>
                 byRecipe.TryGetValue(r.Id, out var photo) ? r with { Photo = photo } : r
             ),
-        ];
+        ]);
     }
 
     public static async Task<Result<Recipe>> Handle(

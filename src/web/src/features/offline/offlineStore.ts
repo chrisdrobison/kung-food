@@ -46,6 +46,16 @@ export const readOffline = <T>(key: string) =>
     }
   })
 
+/** Every value whose key starts with the prefix, in key order. */
+export const readOfflineWithPrefix = <T>(prefix: string) =>
+  serial(async () => {
+    try {
+      return (await transact('readonly', (store) => store.getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`)))) as T[]
+    } catch {
+      return [] as T[]
+    }
+  })
+
 export const writeOffline = (key: string, value: unknown, since = epoch) =>
   serial(async () => {
     if (since !== epoch) return

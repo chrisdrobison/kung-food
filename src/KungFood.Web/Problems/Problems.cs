@@ -83,6 +83,12 @@ internal static class Problems
         StatusCodes.Status404NotFound
     );
 
+    internal static readonly Problem RecipeSearchTooLong = new(
+        "urn:kungfood:problem:recipe-search-too-long",
+        "That search is too long",
+        StatusCodes.Status400BadRequest
+    );
+
     internal static readonly Problem RecipeChanged = new(
         "urn:kungfood:problem:recipe-changed",
         "The recipe changed since it was opened",

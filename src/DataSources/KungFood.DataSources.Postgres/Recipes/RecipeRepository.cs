@@ -27,6 +27,118 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                 .ThenBy(r => r.Id),
         ];
 
+    // A recipe is found by a full-text match (English stems, accents ignored) or by a word that nearly spells a word of its
+    // title or ingredient lines (trigram word similarity of at least WordSimilarity), except that a query with a quote or a
+    // minus term is exact and skips the similarity. Best first: full-text rank, then the better of title similarity and
+    // 0.8 times title-and-ingredients similarity, then newest.
+    private const string WordSimilarity = "0.6";
+
+    public async Task<IReadOnlyList<RecipeListing>> SearchAsync(
+        Guid householdId,
+        string text,
+        int limit,
+        CancellationToken cancellationToken = default
+    ) =>
+        [
+            .. (
+                await db.InHouseholdAsync(
+                    householdId,
+                    async () =>
+                    {
+                        await db.Database.ExecuteSqlAsync(
+                            $"SELECT set_config('pg_trgm.word_similarity_threshold', {WordSimilarity}, true)",
+                            cancellationToken
+                        );
+                        return await db
+                            .Database.SqlQuery<RecipeSearchHit>(
+                                $"""
+                                WITH q AS (
+                                    SELECT websearch_to_tsquery('english', unaccent({text})) AS ts,
+                                           CASE WHEN {text} ~ '(^|\s)-\S|"' THEN NULL
+                                                ELSE lower(unaccent({text})) END AS plain
+                                ),
+                                hits AS (
+                                    SELECT d."HouseholdId", d."RecipeId", d."Title" AS plain_title,
+                                           ts_rank_cd(d."Vector", q.ts, 32) AS fts_rank,
+                                           greatest(
+                                               coalesce(word_similarity(q.plain, d."Title"), 0),
+                                               0.8 * coalesce(word_similarity(q.plain, d."Text"), 0)) AS fuzzy,
+                                           r."CreatedAt", r."Id"
+                                    FROM "RecipeSearch" d
+                                    CROSS JOIN q
+                                    JOIN "Recipes" r ON r."HouseholdId" = d."HouseholdId" AND r."Id" = d."RecipeId"
+                                    WHERE d."HouseholdId" = {householdId}
+                                      AND (d."Vector" @@ q.ts OR q.plain <% d."Text")
+                                    ORDER BY fts_rank DESC, fuzzy DESC, r."CreatedAt" DESC, r."Id"
+                                    LIMIT {limit}
+                                )
+                                SELECT h."Id" AS "Id", r."Title" AS "Title", h."CreatedAt" AS "CreatedAt",
+                                       CASE WHEN title.hit THEN NULL
+                                            WHEN line.found IS NOT NULL THEN 'Ingredient'
+                                            WHEN note.found IS NOT NULL THEN 'Note'
+                                            WHEN step.found IS NOT NULL THEN 'Step' END AS "MatchKind",
+                                       CASE WHEN title.hit THEN NULL
+                                            ELSE coalesce(line.found, note.found, step.found) END AS "MatchText"
+                                FROM hits h
+                                CROSS JOIN q
+                                JOIN "Recipes" r ON r."HouseholdId" = h."HouseholdId" AND r."Id" = h."RecipeId"
+                                CROSS JOIN LATERAL (
+                                    SELECT (to_tsvector('english', h.plain_title) @@ q.ts
+                                            OR q.plain <% h.plain_title) AS hit
+                                ) title
+                                LEFT JOIN LATERAL (
+                                    SELECT l."Text" AS found
+                                    FROM "RecipeIngredientGroups" g
+                                    JOIN "RecipeIngredientLines" l
+                                      ON l."HouseholdId" = g."HouseholdId" AND l."GroupId" = g."Id"
+                                    WHERE g."HouseholdId" = r."HouseholdId" AND g."RecipeId" = r."Id"
+                                      AND (to_tsvector('english', unaccent(l."Text")) @@ q.ts
+                                           OR q.plain <% lower(unaccent(l."Text")))
+                                    ORDER BY ts_rank_cd(to_tsvector('english', unaccent(l."Text")), q.ts) DESC,
+                                             coalesce(word_similarity(q.plain, lower(unaccent(l."Text"))), 0) DESC,
+                                             g."Position", l."Position"
+                                    LIMIT 1
+                                ) line ON true
+                                LEFT JOIN LATERAL (
+                                    SELECT n.note AS found
+                                    FROM unnest(r."Notes") WITH ORDINALITY AS n(note, pos)
+                                    WHERE to_tsvector('english', unaccent(n.note)) @@ q.ts
+                                    ORDER BY ts_rank_cd(to_tsvector('english', unaccent(n.note)), q.ts) DESC, n.pos
+                                    LIMIT 1
+                                ) note ON true
+                                LEFT JOIN LATERAL (
+                                    SELECT s."Text" AS found
+                                    FROM "RecipeStepGroups" g
+                                    JOIN "RecipeSteps" s
+                                      ON s."HouseholdId" = g."HouseholdId" AND s."GroupId" = g."Id"
+                                    WHERE g."HouseholdId" = r."HouseholdId" AND g."RecipeId" = r."Id"
+                                      AND to_tsvector('english', unaccent(s."Text")) @@ q.ts
+                                    ORDER BY ts_rank_cd(to_tsvector('english', unaccent(s."Text")), q.ts) DESC,
+                                             g."Position", s."Position"
+                                    LIMIT 1
+                                ) step ON true
+                                ORDER BY h.fts_rank DESC, h.fuzzy DESC, h."CreatedAt" DESC, h."Id"
+                                """
+                            )
+                            .ToListAsync(cancellationToken);
+                    },
+                    cancellationToken
+                )
+            ).Select(hit => new RecipeListing(
+                hit.Id,
+                hit.Title,
+                hit.CreatedAt,
+                Match: hit.MatchKind is { } kind && hit.MatchText is { } found
+                    ? new RecipeMatch(
+                        Enum.Parse<RecipeMatchKind>(kind),
+                        kind == nameof(RecipeMatchKind.Ingredient)
+                            ? found
+                            : RecipeSnippet.Of(found, text)
+                    )
+                    : null
+            )),
+        ];
+
     public async Task<IReadOnlyList<RecipeFingerprint>> ListFingerprintsAsync(
         Guid householdId,
         int limit,
@@ -118,7 +230,9 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
             {
                 db.Recipes.Add(recipe.ToRow(householdId));
                 db.RecipeVersions.Add(recipe.ToVersion(householdId, savedBy));
-                return await db.SaveChangesAsync(cancellationToken);
+                var saved = await db.SaveChangesAsync(cancellationToken);
+                await KeepSearchableAsync(householdId, recipe, cancellationToken);
+                return saved;
             },
             cancellationToken
         );
@@ -164,6 +278,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                 await ReplaceStepsAsync(householdId, recipe, cancellationToken);
                 db.RecipeVersions.Add(recipe.ToVersion(householdId, savedBy));
                 await db.SaveChangesAsync(cancellationToken);
+                await KeepSearchableAsync(householdId, recipe, cancellationToken);
                 return true;
             },
             cancellationToken
@@ -222,6 +337,31 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
                 cancellationToken
             )
         )?.ToRecipe();
+
+    // The application builds the plain text; the database folds it and builds the weighted vector in the same statement.
+    private Task KeepSearchableAsync(
+        Guid householdId,
+        Domain.Recipes.Recipe recipe,
+        CancellationToken cancellationToken
+    )
+    {
+        var document = RecipeSearchDocument.From(recipe);
+        return db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO "RecipeSearch" ("HouseholdId", "RecipeId", "Title", "Text", "Vector")
+            VALUES (
+                {householdId}, {recipe.Id},
+                lower(unaccent({document.Title})),
+                lower(unaccent({document.Text})),
+                setweight(to_tsvector('english', unaccent({document.Title})), 'A')
+                || setweight(to_tsvector('english', unaccent({document.Ingredients})), 'B')
+                || setweight(to_tsvector('english', unaccent({document.Body})), 'C'))
+            ON CONFLICT ("HouseholdId", "RecipeId") DO UPDATE
+            SET "Title" = EXCLUDED."Title", "Text" = EXCLUDED."Text", "Vector" = EXCLUDED."Vector"
+            """,
+            cancellationToken
+        );
+    }
 
     private async Task ReplaceIngredientsAsync(
         Guid householdId,

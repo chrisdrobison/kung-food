@@ -64,4 +64,6 @@ The editor edits this structure directly:
 
 ## Search
 
-One search box over title, ingredients, tags, notes and cook-log notes, combining full-text, fuzzy matching for typos and semantic similarity ("something like that lemon chicken"). Filters are structured: on-hand ingredients, time, eater verdicts, last cooked, cookbook.
+One search box over title, ingredients, tags, notes and cook-log notes, combining full-text, fuzzy matching for typos and semantic similarity ("something like that lemon chicken").
+
+Built (issue 177, [ADR 0037](../decisions/0037-recipe-search.md)): the first slice. One box above the recipe list searches a recipe's title, ingredient lines, notes and steps with Postgres only: English full-text on unaccented text plus trigram word similarity for typos, ranked full-text first (title above ingredient above note and step), then similarity, then newest, at most 50, each result saying where it matched when not in the title. It is scoped to the household, works offline over the recipes kept on the device (title and ingredient substring), and keeps its text in the address (`?q=`). Not built: semantic similarity, tags, cookbooks, filters and cook-log notes. Filters are structured: on-hand ingredients, time, eater verdicts, last cooked, cookbook.

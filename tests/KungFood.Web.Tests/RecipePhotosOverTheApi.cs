@@ -297,7 +297,7 @@ public class RecipePhotosOverTheApi
         using var disposed = site;
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         var without = await Recipes(site).Get(Household, recipeId, CancellationToken.None);
-        var listedWithout = await Recipes(site).List(Household, CancellationToken.None);
+        var listedWithout = await Recipes(site).List(Household, null, CancellationToken.None);
         await Photos(site)
             .Put(
                 Household,
@@ -316,7 +316,7 @@ public class RecipePhotosOverTheApi
             (IReadOnlyList<RecipeListItem>)
                 (
                     (OkObjectResult)
-                        (await Recipes(site).List(Household, CancellationToken.None)).Result!
+                        (await Recipes(site).List(Household, null, CancellationToken.None)).Result!
                 ).Value!
         )[0];
 

@@ -92,7 +92,9 @@ public class UsingAModelOnAnImport
         var usage = await ModelsSystem.UsageOf(system, sam.Caller);
         await Assert.That(usage.SpentUsd).IsEqualTo(Used().CostUsd);
         await Assert.That(system.Fake<InMemoryModelUsageRepository>().Count).IsEqualTo(1);
-        var recipes = await system.Send<IReadOnlyList<RecipeListing>>(new ListRecipes(sam.Caller));
+        var recipes = (
+            await system.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(sam.Caller))
+        ).Value;
         await Assert.That(recipes).IsEmpty();
     }
 
@@ -459,7 +461,9 @@ public class UsingAModelOnAnImport
 
         await Assert.That(refused.IsFailed).IsTrue();
         await Assert.That(refused.Errors.Single()).IsTypeOf<ImportNeedsAiReview>();
-        var recipes = await system.Send<IReadOnlyList<RecipeListing>>(new ListRecipes(sam.Caller));
+        var recipes = (
+            await system.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(sam.Caller))
+        ).Value;
         await Assert.That(recipes).IsEmpty();
         var kept = (await system.Send<Result<Import>>(new GetImport(sam.Caller, import.Id))).Value;
         await Assert.That(kept.Status).IsEqualTo(ImportStatus.Drafted);

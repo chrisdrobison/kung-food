@@ -278,7 +278,12 @@ export const putRecipePhoto = <ThrowOnError extends boolean = true>(options: Opt
 export const getRecipePhotoImage = <ThrowOnError extends boolean = true>(options: Options<GetRecipePhotoImageData, ThrowOnError>): RequestResult<GetRecipePhotoImageResponses, GetRecipePhotoImageErrors, ThrowOnError> => (options.client ?? client).get<GetRecipePhotoImageResponses, GetRecipePhotoImageErrors, ThrowOnError>({ url: '/api/households/{householdId}/recipes/{recipeId}/photo/{variant}', ...options });
 
 /**
- * Lists the household's recipes.
+ * Lists the household's recipes, or searches them.
+ *
+ * With a non-blank `q` (trimmed, at most 200 characters) only the recipes that match it are listed, best first and at most 50.
+ * A recipe matches when its title, ingredient lines, notes or steps hold the words of `q` in any form ("tomatoes" finds "tomato"),
+ * or when its title or ingredient lines hold a word that nearly spells one, ignoring accents and case. A result whose match is not in
+ * the title says where in `match`. Quotes and a leading minus in `q` work as in a web search; nothing typed is a syntax error.
  */
 export const listRecipes = <ThrowOnError extends boolean = true>(options: Options<ListRecipesData, ThrowOnError>): RequestResult<ListRecipesResponses, ListRecipesErrors, ThrowOnError> => (options.client ?? client).get<ListRecipesResponses, ListRecipesErrors, ThrowOnError>({ url: '/api/households/{householdId}/recipes', ...options });
 
