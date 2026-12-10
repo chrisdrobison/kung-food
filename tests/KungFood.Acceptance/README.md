@@ -19,6 +19,8 @@ Recipe photos (`Features/RecipePhotos.feature`): a member adds a photo (a fixtur
 Searching recipes (`Features/SearchingRecipes.feature`): a member with two recipes searches a misspelled ingredient, sees the matching recipe with its match line, clears the search and sees both; a search nothing matches says so and offers **Clear search** (`Screens/SearchScreen.cs`).
 
 Taking recipes out (`Features/TakingRecipesOut.feature`): a member downloads one recipe from its page and everything from the account page, using Playwright's download handling, and the steps read the JSON-LD file and the zip (`Screens/ExportScreen.cs`).
+
+Bringing an archive back in (the same feature file): the zip just downloaded is uploaded on the account page and the summary says what was added and what was already here; a second scenario renames the recipe inside the zip first so it is added (`Screens/ExportScreen.cs`).
 ## References
 
 `AppHost`, to start the system through `Aspire.Hosting.Testing` (hard rule 7), and `KungFood.StandIns`, which holds the stand-in Google and references no project of ours. It references nothing else of ours and never reads the database; `AcceptanceRules` enforces both, and that the stand-ins reference nothing of ours, so sharing them with the integration tests does not open a way into the system.

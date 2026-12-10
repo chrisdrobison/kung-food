@@ -4,7 +4,7 @@ Date: 2026-12-09. Status: accepted.
 
 ## Context
 
-Issue 188, the first slice of epic 17. No lock-in is a founding rule ([vision](../plans/00-vision-and-scope.md)): everything a household put in can be taken out, in formats other software reads. The recipe page reader ([ADR 0021](0021-recipe-page-reader.md)) already reads schema.org JSON-LD from a page, so what we write is what we read. Out of scope: importing an archive, saved import pages, accounts and sign-in methods, eaters and invitations, Cooklang, printable output, scheduled or emailed exports.
+Issue 188, the first slice of epic 17. No lock-in is a founding rule ([vision](../plans/00-vision-and-scope.md)): everything a household put in can be taken out, in formats other software reads. The recipe page reader ([ADR 0021](0021-recipe-page-reader.md)) already reads schema.org JSON-LD from a page, so what we write is what we read. Out of scope: importing an archive (done in [ADR 0043](0043-bringing-an-archive-back-in.md)), saved import pages, accounts and sign-in methods, eaters and invitations, Cooklang, printable output, scheduled or emailed exports.
 
 ## Decision
 
@@ -58,7 +58,7 @@ Issue 188, the first slice of epic 17. No lock-in is a founding rule ([vision](.
 
 ## Left for later
 
-Importing an archive (the files above are written so it can be built from this page alone), Cooklang, a stream-returning blob read, an export of eaters and of the account, and a scheduled export.
+Importing an archive (built in [ADR 0043](0043-bringing-an-archive-back-in.md) from the files above), Cooklang, a stream-returning blob read, an export of eaters and of the account, and a scheduled export.
 
 ## Not chosen
 

@@ -135,3 +135,123 @@ describe('downloading everything', () => {
     app.stop()
   })
 })
+
+describe('bringing an archive in', () => {
+  const restoresPath = `/api/households/${householdId}/archive-restores`
+  const account = {
+    ...online,
+    'GET /api/auth/providers': () => Response.json({ google: false }),
+    'GET /api/auth/sign-in-methods': () => Response.json({ passkeys: 1, externalLogins: [] }),
+    [`GET ${restoresPath}`]: () => Response.json([]),
+  }
+  const done = {
+    id: 'restore-1',
+    state: 'Done',
+    startedAt: '2026-12-10T10:00:00Z',
+    recipesTotal: 3,
+    recipesDone: 3,
+    fileName: 'kung-food.zip',
+    finishedAt: '2026-12-10T10:00:05Z',
+    summary: {
+      added: 2,
+      alreadyHere: 1,
+      photosAdded: 1,
+      unreadable: [{ file: 'recipes/broken-0001.jsonld', reason: 'It is not JSON.' }],
+      cookbooksMade: ['Weeknights'],
+      cookbooksFilled: [],
+    },
+  }
+
+  async function openAccount(answers: Record<string, () => Response> = account) {
+    stubViewport(390)
+    const app = await mountRoutedApp('/account', answers, true)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-your-data] [data-bring-in-archive]')).not.toBeNull())
+    return app
+  }
+
+  it('sits in Your data with a file field and a button that waits for a chosen file', async () => {
+    const app = await openAccount()
+    const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
+    const input = section.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!
+    const start = section.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!
+
+    expect(section.textContent).toContain('Bring in an archive')
+    expect(input.accept).toContain('.zip')
+    expect(start.disabled).toBe(true)
+    expect(section.querySelector('[data-archive-progress]')).toBeNull()
+    expect(section.querySelector('[data-archive-summary]')).toBeNull()
+    app.stop()
+  })
+
+  it('is disabled with its reason when the browser reports no connection', async () => {
+    setOnLine(false)
+    const app = await openAccount()
+    const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
+
+    expect(section.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!.disabled).toBe(true)
+    expect(section.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.disabled).toBe(true)
+    expect(section.textContent).toContain('Bringing in an archive needs a connection.')
+    app.stop()
+  })
+
+  it('uploads the chosen zip and shows the summary of what was added, was already here and could not be read', async () => {
+    let started = false
+    const app = await openAccount({
+      ...account,
+      [`POST ${restoresPath}`]: () => {
+        started = true
+        return Response.json({ ...done, state: 'Queued', summary: null, recipesTotal: 0, recipesDone: 0 }, { status: 202 })
+      },
+      [`GET ${restoresPath}/restore-1`]: () => Response.json(done),
+    })
+    const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
+    const input = section.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!
+    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array(20)], 'kung-food.zip')], configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await app.settle()
+
+    section.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.click()
+
+    await vi.waitFor(() => expect(section.querySelector('[data-archive-summary]')).not.toBeNull())
+    const summary = section.querySelector<HTMLElement>('[data-archive-summary]')!
+    expect(started).toBe(true)
+    expect(summary.textContent).toContain('2 recipes added')
+    expect(summary.textContent).toContain('1 already here')
+    expect(summary.textContent).toContain('Cookbooks made: Weeknights')
+    expect(summary.textContent).toContain('recipes/broken-0001.jsonld')
+    app.stop()
+  })
+
+  it('shows the progress of a restore still running when the member comes back', async () => {
+    const app = await openAccount({
+      ...account,
+      [`GET ${restoresPath}`]: () => Response.json([{ ...done, state: 'Running', summary: null, recipesDone: 1 }]),
+      [`GET ${restoresPath}/restore-1`]: () => Response.json({ ...done, state: 'Running', summary: null, recipesDone: 1 }),
+    })
+    await vi.waitFor(() => expect(app.root.querySelector('[data-archive-progress]')).not.toBeNull())
+
+    expect(app.root.querySelector('[data-archive-progress]')!.textContent).toContain('1 of 3 recipes looked at')
+    expect(app.root.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.disabled).toBe(true)
+    app.stop()
+  })
+
+  it('says nothing was brought in when the archive was refused while it ran', async () => {
+    const app = await openAccount({
+      ...account,
+      [`GET ${restoresPath}`]: () =>
+        Response.json([
+          {
+            ...done,
+            state: 'Failed',
+            summary: null,
+            failure: { code: 'NotAKungFoodArchive', message: 'This zip is not a Kung Food archive.' },
+          },
+        ]),
+    })
+    await vi.waitFor(() => expect(app.root.querySelector('[data-archive-summary]')).not.toBeNull())
+
+    expect(app.root.querySelector('[data-archive-summary]')!.textContent).toContain('Nothing was brought in')
+    expect(app.root.querySelector('[data-archive-summary]')!.textContent).toContain('not a Kung Food archive')
+    app.stop()
+  })
+})

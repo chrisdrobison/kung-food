@@ -137,6 +137,24 @@ internal static class Problems
         StatusCodes.Status409Conflict
     );
 
+    internal static readonly Problem ArchiveInvalid = new(
+        "urn:kungfood:problem:archive-invalid",
+        "That is not an archive that can be brought in",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem ArchiveTooLarge = new(
+        "urn:kungfood:problem:archive-too-large",
+        "That archive is too large to bring in",
+        StatusCodes.Status413PayloadTooLarge
+    );
+
+    internal static readonly Problem NoSuchArchiveRestore = new(
+        "urn:kungfood:problem:no-such-archive-restore",
+        "No such archive",
+        StatusCodes.Status404NotFound
+    );
+
     internal static readonly Problem RecipeChanged = new(
         "urn:kungfood:problem:recipe-changed",
         "The recipe changed since it was opened",

@@ -23,6 +23,110 @@ export type AccountSummary = {
 };
 
 /**
+ * An archive being brought into a household.
+ */
+export type ArchiveRestoreDetail = {
+    /**
+     * The restore's id.
+     */
+    id: string;
+    /**
+     * Where it stands.
+     */
+    state: ArchiveRestoreState;
+    /**
+     * When the upload was accepted.
+     */
+    startedAt: string;
+    /**
+     * How many recipe files the archive holds. Zero until the archive has been opened.
+     */
+    recipesTotal: number | string;
+    /**
+     * How many of them have been looked at.
+     */
+    recipesDone: number | string;
+    /**
+     * The name the upload arrived with. Absent when it had none.
+     */
+    fileName?: null | string;
+    /**
+     * When it ended. Present when the state is done or failed.
+     */
+    finishedAt?: null | string;
+    failure?: null | ArchiveRestoreFailureDetail;
+    summary?: null | ArchiveRestoreSummaryDetail;
+};
+
+/**
+ * Why an archive was not brought in. Clients branch on this, never on the message.
+ */
+export type ArchiveRestoreFailureCode = 'Empty' | 'TooLarge' | 'NotAZip' | 'NotAKungFoodArchive' | 'TooManyEntries' | 'EntryTooLarge' | 'TooMuchData' | 'TooCompressed' | 'UnsafeEntryName' | 'DuplicateEntry' | 'Unexpected';
+
+/**
+ * Why an archive was not brought in.
+ */
+export type ArchiveRestoreFailureDetail = {
+    /**
+     * The reason, for a client to branch on.
+     */
+    code: ArchiveRestoreFailureCode;
+    /**
+     * A sentence a person can read.
+     */
+    message: string;
+};
+
+/**
+ * Where bringing an archive in stands.
+ */
+export type ArchiveRestoreState = 'Queued' | 'Running' | 'Done' | 'Failed';
+
+/**
+ * What bringing an archive in did.
+ */
+export type ArchiveRestoreSummaryDetail = {
+    /**
+     * How many recipes were added.
+     */
+    added: number | string;
+    /**
+     * How many recipes the household already had, with the same title and content.
+     */
+    alreadyHere: number | string;
+    /**
+     * How many recipe photos were added.
+     */
+    photosAdded: number | string;
+    /**
+     * The files that could not be brought in, each with why.
+     */
+    unreadable: Array<ArchiveUnreadableDetail>;
+    /**
+     * The names of the cookbooks that were made.
+     */
+    cookbooksMade: Array<string>;
+    /**
+     * The names of the cookbooks that already existed and were given recipes they lacked.
+     */
+    cookbooksFilled: Array<string>;
+};
+
+/**
+ * A file of the archive that could not be brought in.
+ */
+export type ArchiveUnreadableDetail = {
+    /**
+     * The file's path in the archive.
+     */
+    file: string;
+    /**
+     * A sentence a person can read.
+     */
+    reason: string;
+};
+
+/**
  * What a cookbook's name and description become. Its recipes are not touched.
  */
 export type CookbookChanges = {
@@ -1467,6 +1571,125 @@ export type YieldDetail = {
      */
     unit: null | string;
 };
+
+export type ListArchiveRestoresData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/archive-restores';
+};
+
+export type ListArchiveRestoresErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListArchiveRestoresError = ListArchiveRestoresErrors[keyof ListArchiveRestoresErrors];
+
+export type ListArchiveRestoresResponses = {
+    /**
+     * The restores.
+     */
+    200: Array<ArchiveRestoreDetail>;
+};
+
+export type ListArchiveRestoresResponse = ListArchiveRestoresResponses[keyof ListArchiveRestoresResponses];
+
+export type StartArchiveRestoreData = {
+    /**
+     * The archive to bring in.
+     */
+    body: {
+        file?: IFormFile;
+    };
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/archive-restores';
+};
+
+export type StartArchiveRestoreErrors = {
+    /**
+     * The file is missing, empty, not a zip, not a Kung Food archive, or it breaks a guard. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+    /**
+     * The file is larger than 100 MB.
+     */
+    413: ProblemDetails;
+};
+
+export type StartArchiveRestoreError = StartArchiveRestoreErrors[keyof StartArchiveRestoreErrors];
+
+export type StartArchiveRestoreResponses = {
+    /**
+     * The restore, queued.
+     */
+    202: ArchiveRestoreDetail;
+};
+
+export type StartArchiveRestoreResponse = StartArchiveRestoreResponses[keyof StartArchiveRestoreResponses];
+
+export type GetArchiveRestoreData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The restore's id.
+         */
+        restoreId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/archive-restores/{restoreId}';
+};
+
+export type GetArchiveRestoreErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such archive in it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetArchiveRestoreError = GetArchiveRestoreErrors[keyof GetArchiveRestoreErrors];
+
+export type GetArchiveRestoreResponses = {
+    /**
+     * The restore.
+     */
+    200: ArchiveRestoreDetail;
+};
+
+export type GetArchiveRestoreResponse = GetArchiveRestoreResponses[keyof GetArchiveRestoreResponses];
 
 export type BeginRegistrationData = {
     /**

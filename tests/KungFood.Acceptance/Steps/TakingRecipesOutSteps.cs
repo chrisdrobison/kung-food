@@ -28,4 +28,22 @@ public sealed class TakingRecipesOutSteps(AppScreens screens)
     [Then("the zip holds the recipe {string} and a manifest counting {int} recipe")]
     public Task ThenTheZipHolds(string title, int recipes) =>
         screens.Export.ShouldHoldTheRecipeAsync(title, recipes);
+
+    [When("I bring in the downloaded zip")]
+    public Task WhenIBringInTheZip() => screens.Export.BringInTheDownloadAsync(null);
+
+    [When("I bring in the downloaded zip with the recipe renamed {string}")]
+    public Task WhenIBringInTheZipRenamed(string title) =>
+        screens.Export.BringInTheDownloadAsync(title);
+
+    [Then("the archive summary says {int} recipes were added and {int} was already here")]
+    public Task ThenTheSummarySaysNoneAdded(int added, int alreadyHere) =>
+        screens.Export.ShouldSummariseAsync(
+            $"{added} recipes added",
+            $"{alreadyHere} already here"
+        );
+
+    [Then("the archive summary says {int} recipe was added and {int} was already here")]
+    public Task ThenTheSummarySaysOneAdded(int added, int alreadyHere) =>
+        screens.Export.ShouldSummariseAsync($"{added} recipe added", $"{alreadyHere} already here");
 }
