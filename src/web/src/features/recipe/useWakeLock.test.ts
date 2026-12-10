@@ -87,6 +87,26 @@ describe('useWakeLock', () => {
     expect(() => wrapper.unmount()).not.toThrow()
   })
 
+  it('says it is unavailable where there is no wake lock or the request is refused, and not when it is held', async () => {
+    const report = async (source: WakeLockSource | undefined) => {
+      let unavailable = false
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            const lock = useWakeLock(() => source)
+            return () => (unavailable = lock.unavailable.value, h('div'))
+          },
+        }),
+      )
+      await flushPromises()
+      wrapper.unmount()
+      return unavailable
+    }
+    expect(await report(undefined)).toBe(true)
+    expect(await report({ request: vi.fn(async () => Promise.reject(new DOMException('no', 'NotAllowedError'))) })).toBe(true)
+    expect(await report(fakeWakeLock().source)).toBe(false)
+  })
+
   it('carries on quietly when the browser refuses the request', async () => {
     const source: WakeLockSource = {
       request: vi.fn(async () => Promise.reject(new DOMException('no', 'NotAllowedError'))),

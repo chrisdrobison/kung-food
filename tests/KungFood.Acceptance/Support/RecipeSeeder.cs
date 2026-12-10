@@ -54,11 +54,62 @@ public sealed class RecipeSeeder(Device device)
             "Mix."
         );
 
+    // Four steps; the third names the olive oil of the one ingredient line, which is 2 tbsp.
+    public Task AddCookableAsync(string title) =>
+        PostAsync(
+            title,
+            [
+                new
+                {
+                    name = "Soup",
+                    lines = new[]
+                    {
+                        new
+                        {
+                            @ref = "oil",
+                            text = "2 tbsp olive oil",
+                            quantity = new { numerator = 2, denominator = 1 },
+                            unit = "tbsp",
+                            food = "olive oil",
+                        },
+                    },
+                },
+            ],
+            "Chop the onion.",
+            stepGroups:
+            [
+                new
+                {
+                    name = "Cook",
+                    steps = new object[]
+                    {
+                        new { text = "Chop the onion.", links = Array.Empty<object>() },
+                        new { text = "Heat the pan.", links = Array.Empty<object>() },
+                        new
+                        {
+                            text = "Add the olive oil.",
+                            links = new[]
+                            {
+                                new
+                                {
+                                    lineRef = "oil",
+                                    start = 8,
+                                    length = 9,
+                                },
+                            },
+                        },
+                        new { text = "Serve hot.", links = Array.Empty<object>() },
+                    },
+                },
+            ]
+        );
+
     private async Task PostAsync(
         string title,
         object[] ingredientGroups,
         string step,
-        string[]? tags = null
+        string[]? tags = null,
+        object[]? stepGroups = null
     )
     {
         var households = await device.Api.GetAsync(
@@ -77,10 +128,11 @@ public sealed class RecipeSeeder(Device device)
                 {
                     ["title"] = title,
                     ["ingredientGroups"] = ingredientGroups,
-                    ["stepGroups"] = new[]
-                    {
-                        new { name = "Cook", steps = new[] { new { text = step } } },
-                    },
+                    ["stepGroups"] = stepGroups
+                        ?? new object[]
+                        {
+                            new { name = "Cook", steps = new[] { new { text = step } } },
+                        },
                     ["tags"] = tags,
                 },
             }

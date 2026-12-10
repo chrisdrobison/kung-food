@@ -3,7 +3,7 @@ import USlideover from '@nuxt/ui/components/Slideover.vue'
 
 const open = defineModel<boolean>('open', { default: false })
 
-defineProps<{ title: string }>()
+defineProps<{ title: string; portal?: string }>()
 </script>
 
 <template>
@@ -11,6 +11,7 @@ defineProps<{ title: string }>()
     v-model:open="open"
     :title="title"
     side="bottom"
+    :portal="portal ?? true"
     :close="{ class: 'min-h-11 min-w-11' }"
     :ui="{ content: 'mx-auto max-w-xl rounded-t-lg' }"
   >

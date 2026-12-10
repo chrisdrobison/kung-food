@@ -11,7 +11,7 @@ Mock-ups: https://claude.ai/artifact/Te3FPQ1fXSwoW2atW5vnfP (a design canvas, pr
 3. **Ingredient groups are visible structure**, with a heading per group and steps labelled by the group they belong to.
 4. **Scale and unit controls sit on the ingredient panel**, not in a menu: half, one, double, a custom factor, and "scale by ingredient".
 5. **Pantry status is on every ingredient line**: have, substitute available, buy. Status is a labelled chip, never colour alone.
-6. **Cook mode is its own full-screen layout**: one step in large type, the ingredients for that step, timers, screen stays on.
+6. **Cook mode is its own full-screen layout**: one step in large type, the ingredients for that step, timers, screen stays on. Built, first slice: everything but timers ([ADR 0039](../decisions/0039-cook-mode.md)).
 7. Touch targets are at least 44 px. Text contrast meets WCAG AA. Light and dark themes come from the same tokens.
 
 ## The three directions
@@ -87,6 +87,13 @@ The light tokens live in `src/web/src/theme.css`, the single source. Role names 
 - Fields are labelled, an error is tied to its field (`aria-invalid`, described by the message) and focus moves to the first invalid field. A problem that belongs to no field shows as an alert (`AppAlert`) and takes focus. Notices that are not errors, such as "You are offline", use the caution tone and `role="status"`.
 - `AppAlert` uses the chip tones, so its text pairs are the chip pairs already checked by `check:contrast`; it adds no new pairing. An alert always has an icon and words, never colour alone.
 - Screenshots: `doc/screenshots/66-sign-in-screens/`.
+
+### Cook mode as built
+
+- Route `/recipes/:recipeId/cook`, opened by a **Cook** button on the recipe (shown only with steps). No side bar or tab bar; the layout is a fixed full-screen column: a header (Close, title, Ingredients), a thin progress bar, the step area and two large Back and Next buttons (56 px) at the bottom, with the safe-area insets respected.
+- It always wears the dark tokens (Night Kitchen) through the `kf-night` scope in `theme.css`, whatever the app's theme; the dark theme's values are shared, not copied, so `check:contrast` covers it. Step text is fluid, 1.5rem at 360 px to 2.25rem on a tablet.
+- One step at a time, numbered across groups ("Step 3 of 8"), the group name above it, then that step's linked ingredients at the scale and units chosen on the recipe page, and the amount in brackets after each linked mention. Moving: buttons, arrow and Page keys, a deliberate horizontal swipe (60 px and twice as far across as down). The whole list, with check-offs, is one tap away.
+- The screen is kept on with a wake lock; where it is missing or refused, one quiet line says so. The step and ticks are kept for the session and in `?step=`. Not built: timers, a scale control in cook mode, voice.
 
 Market's large title band remains a candidate for cookbook covers and public share pages.
 

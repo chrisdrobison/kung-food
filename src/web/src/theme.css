@@ -122,7 +122,8 @@
   --ui-border-inverted: var(--kf-ink);
 }
 
-.dark {
+.dark,
+.kf-night {
   --kf-ground: #121416;
   --kf-surface: #1c1f23;
   --kf-sunken: #24282d;
@@ -144,6 +145,48 @@
   --kf-bad-line: var(--color-red-700);
 
   --ui-error: var(--color-red-400);
+}
+
+/* A dark island inside any theme: custom properties already resolved on <html> are copied again here. */
+.kf-night {
+  color-scheme: dark;
+  --kf-focus: var(--kf-ink);
+  --color-ground: var(--kf-ground);
+  --color-surface: var(--kf-surface);
+  --color-sunken: var(--kf-sunken);
+  --color-line: var(--kf-line);
+  --color-ink: var(--kf-ink);
+  --color-ink-muted: var(--kf-muted);
+  --color-highlight: var(--kf-highlight);
+  --color-line-strong: var(--kf-line-strong);
+  --color-tone-good: var(--kf-good-bg);
+  --color-tone-good-ink: var(--kf-good-ink);
+  --color-tone-good-line: var(--kf-good-line);
+  --color-tone-caution: var(--kf-caution-bg);
+  --color-tone-caution-ink: var(--kf-caution-ink);
+  --color-tone-caution-line: var(--kf-caution-line);
+  --color-tone-bad: var(--kf-bad-bg);
+  --color-tone-bad-ink: var(--kf-bad-ink);
+  --color-tone-bad-line: var(--kf-bad-line);
+  --ui-primary: var(--kf-primary);
+  --ui-secondary: var(--kf-highlight);
+  --ui-bg: var(--kf-surface);
+  --ui-bg-muted: var(--kf-ground);
+  --ui-bg-elevated: var(--kf-sunken);
+  --ui-bg-accented: var(--kf-line);
+  --ui-bg-inverted: var(--kf-ink);
+  --ui-text: var(--kf-ink);
+  --ui-text-highlighted: var(--kf-ink);
+  --ui-text-toned: var(--kf-muted);
+  --ui-text-muted: var(--kf-muted);
+  --ui-text-dimmed: var(--kf-muted);
+  --ui-text-inverted: var(--kf-surface);
+  --ui-border: var(--kf-line);
+  --ui-border-muted: var(--kf-line);
+  --ui-border-accented: var(--kf-line-strong);
+  --ui-border-inverted: var(--kf-ink);
+  background-color: var(--kf-ground);
+  color: var(--kf-ink);
 }
 
 /* Unlayered so it beats Nuxt UI's per-component focus utilities: one ring everywhere. */
