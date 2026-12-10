@@ -1,4 +1,5 @@
 using KungFood.DataSources.Postgres.Accounts;
+using KungFood.DataSources.Postgres.ArchiveRestores;
 using KungFood.DataSources.Postgres.Cookbooks;
 using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Households;
@@ -38,6 +39,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<RecipePhoto> RecipePhotos => Set<RecipePhoto>();
 
     public DbSet<Cookbook> Cookbooks => Set<Cookbook>();
+
+    public DbSet<ArchiveRestore> ArchiveRestores => Set<ArchiveRestore>();
 
     public DbSet<CookbookRecipe> CookbookRecipes => Set<CookbookRecipe>();
 
@@ -337,6 +340,24 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<Recipe>()
                 .WithMany()
                 .HasForeignKey(p => new { p.HouseholdId, p.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ArchiveRestore>(restore =>
+        {
+            restore.ToTable("ArchiveRestores");
+            restore.HasKey(r => new { r.HouseholdId, r.Id });
+            restore.HasIndex(r => new { r.HouseholdId, r.StartedAt });
+            restore
+                .Property(r => r.FileName)
+                .HasMaxLength(Domain.Archives.ArchiveRules.FileNameMaxLength);
+            restore.Property(r => r.Status).HasConversion<string>().HasMaxLength(12);
+            restore.Property(r => r.Failure).HasConversion<string>().HasMaxLength(30);
+            restore.Property(r => r.Summary).HasColumnType("jsonb");
+            restore
+                .HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(r => r.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

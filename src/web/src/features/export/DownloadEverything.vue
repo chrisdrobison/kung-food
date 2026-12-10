@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import AppButton from '@/ui/AppButton.vue'
+import BringInArchive from './BringInArchive.vue'
 import { householdExportAddress } from './exportAddress'
 import { useOnline } from './useOnline'
 
@@ -44,5 +45,6 @@ const address = computed(() => (household.householdId ? householdExportAddress(h
         {{ blocked ? 'Downloading needs a connection.' : 'Getting your household ready.' }}
       </p>
     </template>
+    <BringInArchive :blocked="blocked" />
   </section>
 </template>

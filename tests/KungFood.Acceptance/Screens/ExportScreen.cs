@@ -59,6 +59,50 @@ public sealed class ExportScreen(Device device)
             .IsEqualTo(recipes);
     }
 
+    public async Task BringInTheDownloadAsync(string? renamedTo)
+    {
+        var archive = renamedTo is null ? _bytes : Renamed(_bytes, renamedTo);
+        await device
+            .Page.Locator("[data-bring-in-archive] input[type=file]")
+            .SetInputFilesAsync(
+                new FilePayload
+                {
+                    Name = _fileName,
+                    MimeType = "application/zip",
+                    Buffer = archive,
+                }
+            );
+        await device.Page.Locator("[data-bring-in-archive-start]").ClickAsync();
+    }
+
+    public async Task ShouldSummariseAsync(string added, string alreadyHere)
+    {
+        var summary = device.Page.Locator("[data-archive-summary]");
+        await Expect(summary).ToBeVisibleAsync(new() { Timeout = 60_000 });
+        await Expect(summary).ToContainTextAsync(added);
+        await Expect(summary).ToContainTextAsync(alreadyHere);
+    }
+
+    private static byte[] Renamed(byte[] archive, string title)
+    {
+        using var input = new ZipArchive(new MemoryStream(archive));
+        using var output = new MemoryStream();
+        using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var entry in input.Entries.Where(e => !e.FullName.StartsWith("versions/")))
+            {
+                var bytes = Read(entry);
+                if (entry.FullName.StartsWith("recipes/"))
+                    bytes = System.Text.Encoding.UTF8.GetBytes(
+                        System
+                            .Text.Encoding.UTF8.GetString(bytes)
+                            .Replace("\"name\": \"Lentil soup\"", $"\"name\": \"{title}\"")
+                    );
+                using var stream = zip.CreateEntry(entry.FullName).Open();
+                stream.Write(bytes);
+            }
+        return output.ToArray();
+    }
+
     private async Task TakeAsync(ILocator link)
     {
         await Expect(link).ToBeVisibleAsync();

@@ -285,11 +285,19 @@ internal sealed class RecipeRepository(KungFoodDbContext db) : IRecipeRepository
             householdId,
             async () =>
             {
-                db.Recipes.Add(recipe.ToRow(householdId));
-                db.RecipeVersions.Add(recipe.ToVersion(householdId, savedBy));
-                var saved = await db.SaveChangesAsync(cancellationToken);
-                await KeepSearchableAsync(householdId, recipe, cancellationToken);
-                return saved;
+                try
+                {
+                    db.Recipes.Add(recipe.ToRow(householdId));
+                    db.RecipeVersions.Add(recipe.ToVersion(householdId, savedBy));
+                    var saved = await db.SaveChangesAsync(cancellationToken);
+                    await KeepSearchableAsync(householdId, recipe, cancellationToken);
+                    return saved;
+                }
+                catch
+                {
+                    db.ChangeTracker.Clear();
+                    throw;
+                }
             },
             cancellationToken
         );

@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210042636_AddCookbooks";
+    public override string LastMigrationId => "20261210130719_AddArchiveRestores";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -133,6 +133,58 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AccountId");
 
                 b.ToTable("AccountPasskeys");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.ArchiveRestores.ArchiveRestore", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("BlobId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Failure")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("FileName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateTimeOffset?>("FinishedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("RecipesDone")
+                    .HasColumnType("integer");
+
+                b.Property<int>("RecipesTotal")
+                    .HasColumnType("integer");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("StartedBy")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(12)
+                    .HasColumnType("character varying(12)");
+
+                b.Property<string>("Summary")
+                    .HasColumnType("jsonb");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "StartedAt");
+
+                b.ToTable("ArchiveRestores");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Cookbooks.Cookbook", b =>
@@ -848,6 +900,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", null)
                     .WithMany("Passkeys")
                     .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.ArchiveRestores.ArchiveRestore", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

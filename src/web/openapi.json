@@ -5,6 +5,215 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/households/{householdId}/archive-restores": {
+      "post": {
+        "tags": [
+          "ArchiveRestores"
+        ],
+        "summary": "Starts bringing an uploaded archive into the household. Its recipes, photos and cookbooks are added in the background.",
+        "description": "Send one \u0060multipart/form-data\u0060 part named \u0060file\u0060: the zip that \u0060GET .../export\u0060 made, up to 100 MB. The zip is checked before anything is kept: it must be a Kung Food archive (a \u0060manifest.json\u0060 of format version 1) and stay within the guards of ADR 0043. Only the layout of ADR 0042 is read. Every recipe becomes a new recipe with new ids, a restored recipe starts at version 1 and kept versions are not restored. A recipe the household already has with the same title and content is skipped, so bringing the same archive in twice adds nothing. The answer is the queued restore; read it from the \u0060Location\u0060 address until its state is done or failed.",
+        "operationId": "StartArchiveRestore",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The archive to bring in.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The restore, queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveRestoreDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The file is missing, empty, not a zip, not a Kung Food archive, or it breaks a guard. Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is larger than 100 MB.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "ArchiveRestores"
+        ],
+        "summary": "Lists the archives most recently brought into the household, so a member who left the page can find the result.",
+        "description": "Newest first, at most 10.",
+        "operationId": "ListArchiveRestores",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The restores.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArchiveRestoreDetail"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/archive-restores/{restoreId}": {
+      "get": {
+        "tags": [
+          "ArchiveRestores"
+        ],
+        "summary": "Reads an archive being brought in: its state, progress and, once done, what was added.",
+        "description": "The summary counts the recipes added and the ones already here, the photos added, the cookbooks made and the ones given recipes they lacked, and names each file that could not be read with why.",
+        "operationId": "GetArchiveRestore",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "restoreId",
+            "in": "path",
+            "description": "The restore\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The restore.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveRestoreDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such archive in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/register/begin": {
       "post": {
         "tags": [
@@ -3646,6 +3855,213 @@
         },
         "description": "The signed-in account."
       },
+      "ArchiveRestoreDetail": {
+        "required": [
+          "id",
+          "state",
+          "startedAt",
+          "recipesTotal",
+          "recipesDone"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The restore\u0027s id.",
+            "format": "uuid"
+          },
+          "state": {
+            "description": "Where it stands.",
+            "$ref": "#/components/schemas/ArchiveRestoreState"
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "When the upload was accepted.",
+            "format": "date-time"
+          },
+          "recipesTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many recipe files the archive holds. Zero until the archive has been opened.",
+            "format": "int32"
+          },
+          "recipesDone": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of them have been looked at.",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name the upload arrived with. Absent when it had none."
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it ended. Present when the state is done or failed.",
+            "format": "date-time"
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why it failed. Present only when the state is failed.",
+                "$ref": "#/components/schemas/ArchiveRestoreFailureDetail"
+              }
+            ]
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What was added. Present only when the state is done.",
+                "$ref": "#/components/schemas/ArchiveRestoreSummaryDetail"
+              }
+            ]
+          }
+        },
+        "description": "An archive being brought into a household."
+      },
+      "ArchiveRestoreFailureCode": {
+        "enum": [
+          "Empty",
+          "TooLarge",
+          "NotAZip",
+          "NotAKungFoodArchive",
+          "TooManyEntries",
+          "EntryTooLarge",
+          "TooMuchData",
+          "TooCompressed",
+          "UnsafeEntryName",
+          "DuplicateEntry",
+          "Unexpected"
+        ],
+        "type": "string",
+        "description": "Why an archive was not brought in. Clients branch on this, never on the message."
+      },
+      "ArchiveRestoreFailureDetail": {
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "The reason, for a client to branch on.",
+            "$ref": "#/components/schemas/ArchiveRestoreFailureCode"
+          },
+          "message": {
+            "type": "string",
+            "description": "A sentence a person can read."
+          }
+        },
+        "description": "Why an archive was not brought in."
+      },
+      "ArchiveRestoreState": {
+        "enum": [
+          "Queued",
+          "Running",
+          "Done",
+          "Failed"
+        ],
+        "type": "string",
+        "description": "Where bringing an archive in stands."
+      },
+      "ArchiveRestoreSummaryDetail": {
+        "required": [
+          "added",
+          "alreadyHere",
+          "photosAdded",
+          "unreadable",
+          "cookbooksMade",
+          "cookbooksFilled"
+        ],
+        "type": "object",
+        "properties": {
+          "added": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many recipes were added.",
+            "format": "int32"
+          },
+          "alreadyHere": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many recipes the household already had, with the same title and content.",
+            "format": "int32"
+          },
+          "photosAdded": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many recipe photos were added.",
+            "format": "int32"
+          },
+          "unreadable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchiveUnreadableDetail"
+            },
+            "description": "The files that could not be brought in, each with why."
+          },
+          "cookbooksMade": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the cookbooks that were made."
+          },
+          "cookbooksFilled": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the cookbooks that already existed and were given recipes they lacked."
+          }
+        },
+        "description": "What bringing an archive in did."
+      },
+      "ArchiveUnreadableDetail": {
+        "required": [
+          "file",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The file\u0027s path in the archive."
+          },
+          "reason": {
+            "type": "string",
+            "description": "A sentence a person can read."
+          }
+        },
+        "description": "A file of the archive that could not be brought in."
+      },
       "CookbookChanges": {
         "required": [
           "name",
@@ -6634,6 +7050,9 @@
     }
   },
   "tags": [
+    {
+      "name": "ArchiveRestores"
+    },
     {
       "name": "Auth"
     },

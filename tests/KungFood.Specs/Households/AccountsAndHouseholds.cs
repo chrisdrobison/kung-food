@@ -44,6 +44,10 @@ internal static class AccountsAndHouseholds
         services.AddSingleton<IImportRepository>(sp =>
             sp.GetRequiredService<InMemoryImportRepository>()
         );
+        services.AddSingleton<InMemoryArchiveRestoreRepository>();
+        services.AddSingleton<IArchiveRestoreRepository>(sp =>
+            sp.GetRequiredService<InMemoryArchiveRestoreRepository>()
+        );
         services.AddSingleton<InMemoryAccountRepository>();
         services.AddSingleton<IAccountRepository>(sp =>
             sp.GetRequiredService<InMemoryAccountRepository>()
