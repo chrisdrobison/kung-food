@@ -9,7 +9,7 @@ import { useMediaQuery } from './useMediaQuery'
 const desktop = useMediaQuery('(min-width: 64rem)')
 const main = ref<HTMLElement | null>(null)
 const route = useRoute()
-const chrome = computed(() => !route.meta.public)
+const chrome = computed(() => !route.meta.public && !route.meta.fullscreen)
 </script>
 
 <template>

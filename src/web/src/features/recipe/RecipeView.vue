@@ -85,6 +85,12 @@ const panels = [
         />
       </div>
     </div>
+    <AppButton
+      v-if="recipe.stepGroups.some((group) => group.steps.length > 0)"
+      class="mt-3 w-full sm:w-auto"
+      label="Cook"
+      :to="`/recipes/${recipe.id}/cook`"
+    />
     <RecipeFactsRow :recipe="recipe" :factor="factor" />
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
     <AppPanels :panels="panels">

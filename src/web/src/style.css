@@ -1,3 +1,16 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 @import "./theme.css";
+
+@media (prefers-reduced-motion: no-preference) {
+  .kf-cook-in {
+    animation: kf-cook-in 160ms ease-out;
+  }
+}
+
+@keyframes kf-cook-in {
+  from {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+}

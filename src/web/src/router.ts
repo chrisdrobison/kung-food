@@ -9,6 +9,12 @@ export const routes: RouteRecordRaw[] = [
   { path: '/recipes/import', name: 'import-start', component: () => import('./pages/ImportStartPage.vue') },
   { path: '/recipes/import/:importId', name: 'import', component: () => import('./pages/ImportPage.vue'), props: true },
   { path: '/recipes/:recipeId', name: 'recipe', component: () => import('./pages/RecipePage.vue') },
+  {
+    path: '/recipes/:recipeId/cook',
+    name: 'recipe-cook',
+    component: () => import('./pages/RecipeCookPage.vue'),
+    meta: { fullscreen: true },
+  },
   { path: '/recipes/:recipeId/edit', name: 'recipe-edit', component: () => import('./pages/RecipeEditPage.vue'), props: true },
   { path: '/recipes/:recipeId/history', name: 'recipe-history', component: () => import('./pages/RecipeHistoryPage.vue'), props: true },
   {

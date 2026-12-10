@@ -1,0 +1,222 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AppButton from '@/ui/AppButton.vue'
+import AppCheckbox from '@/ui/AppCheckbox.vue'
+import AppSheet from '@/ui/AppSheet.vue'
+import { useMediaQuery } from '@/layout/useMediaQuery'
+import { parseScale, stepPieces, ingredientAmount, ingredientLabel, type Ingredient, type Recipe } from '../recipeView'
+import { factorWords, servingsAt, servingsBase, servingsInputText } from '../servings'
+import { useRecipeView } from '../useRecipeView'
+import { useWakeLock } from '../useWakeLock'
+import { clearProgress, cookSteps, readProgress, stepFromQuery, swipeDirection, writeProgress } from './cookSteps'
+
+const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
+
+const route = useRoute()
+const router = useRouter()
+const { scale, units } = useRecipeView(props.recipe.id)
+const { unavailable: wakeUnavailable } = useWakeLock()
+const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+
+const steps = cookSteps(props.recipe)
+const total = steps.length
+const version = props.recipe.edits
+const recipePath = `/recipes/${props.recipe.id}`
+
+const kept = readProgress(props.recipe.id, version, total)
+const current = ref(stepFromQuery(route.query.step, total) ?? kept?.step ?? 1)
+const ticked = ref(new Set(kept?.ticked ?? []))
+const panelOpen = ref(false)
+const announcement = ref('')
+const heading = ref<HTMLElement | null>(null)
+const area = ref<HTMLElement | null>(null)
+let finished = false
+
+const factor = computed(() => parseScale(scale.value))
+const ingredients = computed(
+  () => new Map(props.recipe.groups.flatMap((group) => group.ingredients).map((ingredient): [string, Ingredient] => [ingredient.id, ingredient])),
+)
+const amountOf = (ingredient: Ingredient) => ingredientAmount(ingredient, factor.value, units.value)
+
+const entry = computed(() => steps[current.value - 1]!)
+const pieces = computed(() => stepPieces(entry.value.step))
+const linked = computed(() => {
+  const seen = new Set<string>()
+  return entry.value.step.links.flatMap((link) => {
+    const ingredient = ingredients.value.get(link.lineId)
+    if (!ingredient || seen.has(ingredient.id)) return []
+    seen.add(ingredient.id)
+    return [ingredient]
+  })
+})
+
+const scaleNote = computed(() => {
+  if (scale.value === '1') return null
+  const base = servingsBase(props.recipe.yield)
+  if (base && props.recipe.yield?.unit) return `${servingsInputText(servingsAt(base, factor.value))} ${props.recipe.yield.unit}`
+  return `Scaled ${factorWords(factor.value)}`
+})
+
+const position = computed(() => `Step ${current.value} of ${total}`)
+
+function persist() {
+  if (finished) return
+  writeProgress(props.recipe.id, version, { step: current.value, ticked: [...ticked.value] })
+}
+
+watch(
+  current,
+  async (step) => {
+    persist()
+    if (String(route.query.step) !== String(step)) await router.replace({ query: { ...route.query, step: String(step) } })
+  },
+  { immediate: true },
+)
+watch(ticked, persist)
+watch(current, async () => {
+  announcement.value = position.value
+  await nextTick()
+  heading.value?.focus()
+  area.value?.scrollTo?.({ top: 0 })
+})
+
+const go = (to: number) => {
+  if (to >= 1 && to <= total) current.value = to
+}
+const next = () => go(current.value + 1)
+const back = () => go(current.value - 1)
+
+function toggle(id: string, on: boolean) {
+  const copy = new Set(ticked.value)
+  if (on) copy.add(id)
+  else copy.delete(id)
+  ticked.value = copy
+}
+
+function finish() {
+  finished = true
+  clearProgress(props.recipe.id)
+  void router.push(recipePath)
+}
+
+function onKey(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (event.key === 'Escape') {
+    if (!panelOpen.value) void router.push(recipePath)
+    return
+  }
+  if (panelOpen.value) return
+  const direction = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[event.key]
+  if (!direction) return
+  event.preventDefault()
+  go(current.value + direction)
+}
+
+let touchStart: { x: number; y: number } | null = null
+const onTouchStart = (event: TouchEvent) => {
+  const touch = event.touches[0]
+  touchStart = touch && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null
+}
+const onTouchEnd = (event: TouchEvent) => {
+  const touch = event.changedTouches[0]
+  if (!touchStart || !touch) return
+  const direction = swipeDirection(touch.clientX - touchStart.x, touch.clientY - touchStart.y)
+  touchStart = null
+  if (direction) go(current.value + direction)
+}
+
+onMounted(() => window.addEventListener('keydown', onKey, true))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
+</script>
+
+<template>
+  <div id="kf-night" class="kf-night fixed inset-0 z-20 flex flex-col" data-cook-mode :data-motion="reduceMotion ? 'reduced' : 'full'">
+    <header
+      class="flex items-center gap-2 pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))]"
+    >
+      <AppButton variant="quiet" label="Close" icon="lucide:x" :to="recipePath" />
+      <p class="min-w-0 flex-1 truncate text-center text-sm text-ink-muted">{{ recipe.title }}</p>
+      <AppButton variant="secondary" label="Ingredients" icon="lucide:list-checks" @click="panelOpen = true" />
+    </header>
+    <div
+      role="progressbar"
+      aria-label="Progress through the steps"
+      :aria-valuemin="1"
+      :aria-valuemax="total"
+      :aria-valuenow="current"
+      :aria-valuetext="position"
+      class="mx-[max(0.75rem,env(safe-area-inset-left))] mt-2 h-1 rounded-full bg-sunken"
+    >
+      <div class="h-full rounded-full bg-primary" :style="{ width: `${(current / total) * 100}%` }" />
+    </div>
+
+    <div
+      ref="area"
+      class="min-h-0 flex-1 overflow-y-auto pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]"
+      data-cook-step-area
+      @touchstart.passive="onTouchStart"
+      @touchend.passive="onTouchEnd"
+      @touchcancel.passive="touchStart = null"
+    >
+      <div :key="current" class="mx-auto max-w-[40rem] py-6" :class="{ 'kf-cook-in': !reduceMotion }">
+        <p v-if="entry.group" class="mb-1 text-ink-muted" data-cook-group>{{ entry.group }}</p>
+        <h2 ref="heading" tabindex="-1" class="mb-4 text-base font-semibold text-ink-muted outline-none" data-cook-heading>{{ position }}</h2>
+        <p class="whitespace-pre-line" style="font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.25rem); line-height: 1.45" data-cook-text>
+          <template v-for="(piece, at) in pieces" :key="at">
+            <template v-if="piece.lineId && ingredients.has(piece.lineId)">
+              <span data-step-link class="rounded-sm bg-sunken px-1 font-medium ring-1 ring-line">{{ piece.text }}</span>
+              <span v-if="amountOf(ingredients.get(piece.lineId)!)" data-inline-amount class="text-ink-muted"> ({{ amountOf(ingredients.get(piece.lineId)!) }})</span>
+            </template>
+            <template v-else>{{ piece.text }}</template>
+          </template>
+        </p>
+        <section v-if="linked.length > 0" class="mt-8" aria-label="Ingredients for this step" data-step-ingredients>
+          <ul class="divide-y divide-line text-lg">
+            <li v-for="ingredient in linked" :key="ingredient.id" data-step-ingredient class="flex gap-3 py-2">
+              <span data-amount class="w-28 shrink-0 font-medium tabular-nums">{{ amountOf(ingredient) }}</span>
+              <span data-name>{{ ingredientLabel(ingredient) }}</span>
+            </li>
+          </ul>
+        </section>
+      </div>
+      <div class="mx-auto max-w-[40rem] space-y-1 pb-4 text-sm text-ink-muted">
+        <p v-if="scaleNote" data-scale-note>{{ scaleNote }}</p>
+        <p v-if="offline" data-offline-note>Showing the copy saved on this device.</p>
+        <p v-if="wakeUnavailable" data-wake-note>This browser may let the screen sleep.</p>
+      </div>
+    </div>
+
+    <p class="sr-only" role="status" aria-live="polite" data-cook-announcement>{{ announcement }}</p>
+
+    <footer
+      class="grid grid-cols-2 gap-3 border-t border-line pt-3 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]"
+    >
+      <AppButton class="min-h-14! text-lg" variant="secondary" label="Back" :disabled="current === 1" @click="back" />
+      <AppButton v-if="current < total" class="min-h-14! text-lg" label="Next" @click="next" />
+      <AppButton v-else class="min-h-14! text-lg" label="Finish" @click="finish" />
+    </footer>
+
+    <AppSheet v-model:open="panelOpen" title="Ingredients" portal="#kf-night">
+      <p v-if="recipe.groups.every((group) => group.ingredients.length === 0)" class="text-ink-muted">This recipe has no ingredients.</p>
+      <section
+        v-for="group in recipe.groups"
+        :key="group.id"
+        :role="group.title ? 'group' : undefined"
+        :aria-label="group.title || undefined"
+        class="mb-4"
+      >
+        <h3 v-if="group.title" class="mb-1 font-semibold">{{ group.title }}</h3>
+        <ul>
+          <li v-for="ingredient in group.ingredients" :key="ingredient.id" data-cook-ingredient>
+            <AppCheckbox
+              :model-value="ticked.has(ingredient.id)"
+              :label="`${amountOf(ingredient)} ${ingredientLabel(ingredient)}`.trim()"
+              @update:model-value="toggle(ingredient.id, $event === true)"
+            />
+          </li>
+        </ul>
+      </section>
+    </AppSheet>
+  </div>
+</template>
