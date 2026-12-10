@@ -38,7 +38,7 @@ Answers frustrations 1, 6, 9, 10, 11.
 3. Image pipeline and phone capture. Built: a photo on a recipe, added from the phone or computer, made into AVIF and WebP sizes with a blurhash placeholder in the background, shown on the recipe and as a thumbnail in the list, replaced and removed, with the editor sending a photo change only when the recipe is saved ([ADR 0033](../decisions/0033-recipe-photos.md), issue 169; [ADR 0036](../decisions/0036-photo-saved-with-the-recipe.md), issue 175). The hero image of an imported page is copied at import and kept as the recipe's photo when the member agrees ([ADR 0034](../decisions/0034-the-photo-of-an-imported-recipe.md), issue 142). Not built: several photos, step photos, crop and rotate, offline photos, a sweep of orphaned blobs.
 4. Scaling by servings and factor, US and metric display.
 5. Food master seeded from USDA data.
-6. Cookbooks, tags, search. Built: search over title, ingredient lines, notes and steps, forgiving typos, accents and word forms, with where it matched and an offline search of the recipes kept on the device ([ADR 0037](../decisions/0037-recipe-search.md), issue 177). Not built: cookbooks, tags, structured filters, semantic search.
+6. Cookbooks, tags, search. Built: search over title, ingredient lines, notes and steps, forgiving typos, accents and word forms, with where it matched and an offline search of the recipes kept on the device ([ADR 0037](../decisions/0037-recipe-search.md), issue 177). Tags on a recipe: added in the editor, seen and followed on the recipe, filtered in the list and found by search ([ADR 0038](../decisions/0038-recipe-tags.md), issue 179). Not built: cookbooks, other structured filters, semantic search.
 7. Basic cook mode.
 8. Export: JSON-LD and full archive.
 

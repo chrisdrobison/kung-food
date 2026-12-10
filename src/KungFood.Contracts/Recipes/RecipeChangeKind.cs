@@ -86,4 +86,10 @@ public enum RecipeChangeKind
 
     /// <summary>A note's text changed: <c>note</c> as it is now and <c>previousNote</c>.</summary>
     NoteChanged,
+
+    /// <summary>A tag was added: <c>tag</c>.</summary>
+    TagAdded,
+
+    /// <summary>A tag was removed: <c>tag</c>.</summary>
+    TagRemoved,
 }

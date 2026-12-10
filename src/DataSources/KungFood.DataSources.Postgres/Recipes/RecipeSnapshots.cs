@@ -67,6 +67,7 @@ internal static class RecipeSnapshots
             CookMinutes = snapshot.CookMinutes,
             TotalMinutes = snapshot.TotalMinutes,
             Notes = [.. snapshot.Notes ?? []],
+            Tags = [.. snapshot.Tags ?? []],
         };
     }
 
@@ -127,7 +128,8 @@ internal static class RecipeSnapshots
             recipe.PrepMinutes,
             recipe.CookMinutes,
             recipe.TotalMinutes,
-            [.. recipe.Notes]
+            [.. recipe.Notes],
+            [.. recipe.Tags]
         );
 
     private static IngredientLineSnapshot Snapshot(Domain.Recipes.IngredientLine line)

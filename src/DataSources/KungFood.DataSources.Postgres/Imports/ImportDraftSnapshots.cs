@@ -50,7 +50,8 @@ internal static class ImportDraftSnapshots
                         d.Title,
                         d.Reason.ToString()
                     )),
-                ]
+                ],
+                [.. draft.SuggestedTags]
             ),
             Options
         );
@@ -77,6 +78,7 @@ internal static class ImportDraftSnapshots
                 )),
             ],
             Notes = [.. snapshot.Notes ?? []],
+            SuggestedTags = [.. snapshot.SuggestedTags ?? []],
             Yield = snapshot.Yield,
             PrepTime = snapshot.PrepTime,
             CookTime = snapshot.CookTime,

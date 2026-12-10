@@ -28,13 +28,17 @@ public static class RecipesHandlers
         var search = query.Search?.Trim();
         if (search is { Length: > RecipeRules.SearchMaxLength })
             return Result.Fail<IReadOnlyList<RecipeListing>>(new SearchTooLong());
+        var tagKeys = RecipeTags.Keys(RecipeTags.CleanAll(query.Tags)).Distinct().ToList();
+        if (tagKeys.Count > RecipeTags.FilterMax)
+            return Result.Fail<IReadOnlyList<RecipeListing>>(new TooManyTagFilters());
 
         var listed = string.IsNullOrEmpty(search)
-            ? await recipes.ListAsync(householdId, cancellationToken)
+            ? await recipes.ListAsync(householdId, tagKeys, cancellationToken)
             : await recipes.SearchAsync(
                 householdId,
                 search,
                 RecipeRules.SearchResultLimit,
+                tagKeys,
                 cancellationToken
             );
         var byRecipe = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>
@@ -46,6 +50,12 @@ public static class RecipesHandlers
             ),
         ]);
     }
+
+    public static async Task<IReadOnlyList<RecipeTagCount>> Handle(
+        ListRecipeTags query,
+        IRecipeRepository recipes,
+        CancellationToken cancellationToken
+    ) => await recipes.ListTagsAsync(query.Caller.HouseholdId, cancellationToken);
 
     public static async Task<Result<Recipe>> Handle(
         GetRecipe query,

@@ -147,6 +147,8 @@ internal static class RecipeHistoryMapping
                 Note = c.To,
                 PreviousNote = c.From,
             },
+            TagAdded c => Of(RecipeChangeKind.TagAdded) with { Tag = c.Label },
+            TagRemoved c => Of(RecipeChangeKind.TagRemoved) with { Tag = c.Label },
             _ => throw new InvalidOperationException($"No contract for {change.GetType().Name}."),
         };
 

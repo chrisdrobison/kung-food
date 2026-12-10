@@ -5,11 +5,15 @@ import type { RecipeListItem } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import RecipeThumbnail from '@/features/recipe/photo/RecipeThumbnail.vue'
 import { takeListNotice } from '@/features/recipe/listNotice'
+import { listStatus } from '@/features/recipe/listStatus'
+import { loadRecipeTags } from '@/features/recipe/recipeSource'
+import { TAG_FILTER_MAX, TAGS_SHOWN, countTags, tagKey, tagsInAddress, type TagCount } from '@/features/recipe/tags'
 import { useRecipeList } from '@/features/recipe/useRecipes'
 import { useRecipeSearch } from '@/features/recipe/useRecipeSearch'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
+import AppToggleChip from '@/ui/AppToggleChip.vue'
 
 const searchPause = 250
 const searchMaxLength = 200
@@ -57,36 +61,71 @@ watch(
 
 onBeforeUnmount(() => clearTimeout(timer))
 
-const term = computed(() => (status.value === 'ready' && (recipes.value?.length ?? 0) > 0 ? inTheAddress() : ''))
-const search = useRecipeSearch(term)
+const ready = computed(() => status.value === 'ready' && (recipes.value?.length ?? 0) > 0)
+const term = computed(() => (ready.value ? inTheAddress() : ''))
+const selected = computed(() => (ready.value ? tagsInAddress(route.query.tag) : []))
+const filtering = computed(() => !!term.value || selected.value.length > 0)
+const search = useRecipeSearch(term, selected)
+
+const served = ref<TagCount[] | null>(null)
+watch(
+  ready,
+  async (now) => {
+    if (now) served.value = await loadRecipeTags()
+  },
+  { immediate: true },
+)
+const householdTags = computed(() => served.value ?? countTags(recipes.value ?? []))
+const showAllTags = ref(false)
+const shownTags = computed(() => {
+  const all = householdTags.value
+  if (showAllTags.value || all.length <= TAGS_SHOWN) return all
+  const chosen = new Set(selected.value.map(tagKey))
+  const first = all.slice(0, TAGS_SHOWN)
+  return [...first, ...all.slice(TAGS_SHOWN).filter((tag) => chosen.has(tagKey(tag.label)))]
+})
+const isSelected = (label: string) => selected.value.some((tag) => tagKey(tag) === tagKey(label))
+
+function toggleTag(label: string) {
+  const next = isSelected(label)
+    ? selected.value.filter((tag) => tagKey(tag) !== tagKey(label))
+    : [...selected.value, label].slice(0, TAG_FILTER_MAX)
+  void router.replace({ query: { ...route.query, tag: next.length > 0 ? next : undefined } })
+}
+
+function clearAll() {
+  draft.value = ''
+  clearTimeout(timer)
+  committed = ''
+  void router.replace({ query: { ...route.query, q: undefined, tag: undefined } })
+}
 
 const listShown = ref(false)
 watch(
-  [status, term],
+  [status, filtering],
   () => {
-    if (status.value === 'ready' && !term.value) listShown.value = true
+    if (status.value === 'ready' && !filtering.value) listShown.value = true
   },
   { immediate: true },
 )
 
 const rows = computed<RecipeListItem[] | null>(() => {
-  if (!term.value) return recipes.value
+  if (!filtering.value) return recipes.value
   if (search.failure.value) return null
   return search.results.value ?? (listShown.value ? recipes.value : null)
 })
 
-const noMatch = computed(() => !!term.value && !search.searching.value && search.results.value?.length === 0)
+const noMatch = computed(() => filtering.value && !search.searching.value && search.results.value?.length === 0)
 
 const statusText = computed(() => {
-  if (!term.value) return ''
+  if (!filtering.value) return ''
   if (search.searching.value) return 'Searching…'
   const found = search.results.value
   if (!found || search.failure.value) return ''
-  if (found.length === 0) return `No recipes match "${term.value}".`
-  return `${found.length} ${found.length === 1 ? 'recipe matches' : 'recipes match'} "${term.value}".`
+  return listStatus({ term: term.value, tags: selected.value, count: found.length })
 })
 
-const kindWords = { Ingredient: 'Ingredient', Step: 'Step', Note: 'Note' } as const
+const kindWords = { Ingredient: 'Ingredient', Step: 'Step', Note: 'Note', Tag: 'Tag' } as const
 const matchLine = (recipe: RecipeListItem) =>
   recipe.match && recipe.match.kind !== 'Title' ? `${kindWords[recipe.match.kind]}: ${recipe.match.text}` : null
 </script>
@@ -121,7 +160,27 @@ const matchLine = (recipe: RecipeListItem) =>
         @clear="clear"
         @submit="commit"
       />
-      <AppAlert v-if="term && search.fromDevice.value" tone="caution" data-search-on-device>
+      <fieldset v-if="householdTags.length > 0" class="space-y-2" data-tag-filter>
+        <legend class="mb-1 text-sm font-medium">Filter by tag</legend>
+        <div class="flex flex-wrap gap-2">
+          <AppToggleChip
+            v-for="tag in shownTags"
+            :key="tag.label"
+            :label="tag.label"
+            :count="tag.count"
+            :pressed="isSelected(tag.label)"
+            data-tag-toggle
+            @toggle="toggleTag(tag.label)"
+          />
+        </div>
+        <AppButton
+          v-if="!showAllTags && householdTags.length > shownTags.length"
+          variant="quiet"
+          label="Show all tags"
+          @click="showAllTags = true"
+        />
+      </fieldset>
+      <AppAlert v-if="filtering && search.fromDevice.value" tone="caution" data-search-on-device>
         Searching the recipes kept on this device.
       </AppAlert>
       <AppAlert v-else-if="fromCache" tone="caution">Showing the recipes saved on this device. You may be offline.</AppAlert>
@@ -129,13 +188,18 @@ const matchLine = (recipe: RecipeListItem) =>
         <AppButton variant="secondary" label="Add a recipe" to="/recipes/new" />
         <AppButton variant="secondary" label="Import from a web address" to="/recipes/import" />
       </div>
-      <p role="status" data-search-status :class="term ? (noMatch ? '' : 'text-sm text-ink-muted') : 'sr-only'">
+      <p role="status" data-search-status :class="filtering ? (noMatch ? '' : 'text-sm text-ink-muted') : 'sr-only'">
         {{ statusText }}
       </p>
-      <AppAlert v-if="term && search.failure.value" title="Could not search your recipes">
+      <AppAlert v-if="filtering && search.failure.value" title="Could not search your recipes">
         {{ search.failure.value.message }}
       </AppAlert>
-      <AppButton v-if="noMatch" variant="secondary" label="Clear search" @click="clear" />
+      <AppButton
+        v-if="noMatch"
+        variant="secondary"
+        :label="selected.length > 0 ? 'Clear search and filters' : 'Clear search'"
+        @click="clearAll"
+      />
       <ul v-if="rows && !noMatch" class="grid gap-3" data-recipe-list>
         <li v-for="recipe in rows" :key="recipe.id">
           <RouterLink
@@ -147,6 +211,9 @@ const matchLine = (recipe: RecipeListItem) =>
               <span class="block break-words">{{ recipe.title }}</span>
               <span v-if="matchLine(recipe)" data-match-line class="block break-words text-sm font-normal text-ink-muted">{{
                 matchLine(recipe)
+              }}</span>
+              <span v-if="recipe.tags?.length" data-row-tags class="block break-words text-sm font-normal text-ink-muted">{{
+                recipe.tags.join(', ')
               }}</span>
             </span>
           </RouterLink>

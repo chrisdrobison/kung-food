@@ -21,6 +21,7 @@ namespace KungFood.Contracts;
 /// <param name="PrepMinutes">The prep time in whole minutes, rounded up from the seconds. Absent when none or more than a week.</param>
 /// <param name="CookMinutes">The cook time in whole minutes, rounded up from the seconds. Absent when none or more than a week.</param>
 /// <param name="TotalMinutes">The total time in whole minutes, rounded up from the seconds. Absent when none or more than a week.</param>
+/// <param name="SuggestedTags">Tags the page's own keywords, category and cuisine offer (at most 10, each up to 40 characters, none repeated), read by code. The review editor starts with them as ordinary tags the member can remove. Empty for pasted text and files.</param>
 public sealed record ImportDraftDetail(
     string? Title,
     IReadOnlyList<ImportDraftIngredientGroupDetail> IngredientGroups,
@@ -41,5 +42,6 @@ public sealed record ImportDraftDetail(
     YieldDetail? ParsedYield = null,
     int? PrepMinutes = null,
     int? CookMinutes = null,
-    int? TotalMinutes = null
+    int? TotalMinutes = null,
+    IReadOnlyList<string>? SuggestedTags = null
 );

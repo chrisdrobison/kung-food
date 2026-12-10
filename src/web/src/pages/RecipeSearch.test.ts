@@ -16,6 +16,7 @@ const item = (id: string, title: string, over: Partial<RecipeListItem> = {}): Re
   id,
   title,
   createdAt: '2026-12-01T00:00:00Z',
+  tags: [],
   ...over,
 })
 const everything = [item(soupId, 'Lentil soup'), item('b', 'Barley stew'), item('c', 'Pancakes')]

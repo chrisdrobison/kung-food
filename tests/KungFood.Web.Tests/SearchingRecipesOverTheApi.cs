@@ -36,7 +36,7 @@ public class SearchingRecipesOverTheApi
         await Create(recipes, Stew);
         await Create(recipes, Soup);
 
-        var listed = await recipes.List(Household, null, CancellationToken.None);
+        var listed = await recipes.List(Household, null, null, CancellationToken.None);
 
         await Assert.That(StatusOf(listed)).IsEqualTo(StatusCodes.Status200OK);
         await Assert.That(ValueOf(listed).Count).IsEqualTo(2);
@@ -51,7 +51,7 @@ public class SearchingRecipesOverTheApi
         await Create(recipes, Stew);
         await Create(recipes, Soup);
 
-        var listed = await recipes.List(Household, " lentil ", CancellationToken.None);
+        var listed = await recipes.List(Household, " lentil ", null, CancellationToken.None);
 
         var items = ValueOf(listed);
         await Assert
@@ -74,7 +74,7 @@ public class SearchingRecipesOverTheApi
         var recipes = Recipes(site);
         await Create(recipes, Stew);
 
-        var listed = await recipes.List(Household, "pancakes", CancellationToken.None);
+        var listed = await recipes.List(Household, "pancakes", null, CancellationToken.None);
 
         await Assert.That(StatusOf(listed)).IsEqualTo(StatusCodes.Status200OK);
         await Assert.That(ValueOf(listed)).IsEmpty();
@@ -86,7 +86,12 @@ public class SearchingRecipesOverTheApi
         using var site = Site();
         var recipes = Recipes(site);
 
-        var listed = await recipes.List(Household, new string('a', 201), CancellationToken.None);
+        var listed = await recipes.List(
+            Household,
+            new string('a', 201),
+            null,
+            CancellationToken.None
+        );
 
         var problem = (ProblemDetails)((ObjectResult)listed.Result!).Value!;
         await Assert.That(StatusOf(listed)).IsEqualTo(StatusCodes.Status400BadRequest);

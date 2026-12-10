@@ -28,6 +28,9 @@ internal sealed class JsonLdRecipeMapper(
             Ingredients = ingredients,
             StepSections = sections,
             Notes = steps.Notes,
+            Keywords = Words(Get(node, "keywords")),
+            Categories = Words(Get(node, "recipeCategory")),
+            Cuisines = Words(Get(node, "recipeCuisine")),
             Yield = Yield(Get(node, "recipeYield")),
             PrepTime = IsoDuration.Parse(Text(Get(node, "prepTime"))),
             CookTime = IsoDuration.Parse(Text(Get(node, "cookTime"))),
@@ -71,6 +74,26 @@ internal sealed class JsonLdRecipeMapper(
             default:
                 return null;
         }
+    }
+
+    private List<string> Words(JsonElement? value)
+    {
+        var found = new List<string>();
+        CollectWords(value, found, 0);
+        return found;
+    }
+
+    private void CollectWords(JsonElement? value, List<string> found, int depth)
+    {
+        if (value is not { } element || depth > MaxDepth)
+            return;
+
+        element = JsonLdNodes.Resolve(element, ids);
+        if (element.ValueKind == JsonValueKind.Array)
+            foreach (var item in element.EnumerateArray())
+                CollectWords(item, found, depth + 1);
+        else if (Text(element) is { } text)
+            found.Add(text);
     }
 
     private IReadOnlyList<string> Ingredients(JsonElement node)

@@ -147,6 +147,10 @@ export function describeChange(change: RecipeChangeDetail, units: UnitSystem = '
       return `Note removed: ${quote(shorten(change.note!))}`
     case 'NoteChanged':
       return `Note changed: ${quote(shorten(change.previousNote!))} → ${quote(shorten(change.note!))}`
+    case 'TagAdded':
+      return `Tag added: ${change.tag}`
+    case 'TagRemoved':
+      return `Tag removed: ${change.tag}`
     case 'PartsReordered':
       switch (change.part) {
         case 'Notes':

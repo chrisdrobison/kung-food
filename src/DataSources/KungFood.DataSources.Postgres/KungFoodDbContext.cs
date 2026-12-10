@@ -123,11 +123,16 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
         modelBuilder.Entity<Recipe>(recipe =>
         {
             recipe.ToTable("Recipes", table =>
+            {
                 table.HasCheckConstraint(
                     "CK_Recipes_Minutes",
                     "(\"PrepMinutes\" IS NULL OR \"PrepMinutes\" BETWEEN 1 AND 10080) AND (\"CookMinutes\" IS NULL OR \"CookMinutes\" BETWEEN 1 AND 10080) AND (\"TotalMinutes\" IS NULL OR \"TotalMinutes\" BETWEEN 1 AND 10080)"
-                )
-            );
+                );
+                table.HasCheckConstraint(
+                    "CK_Recipes_Tags",
+                    $"cardinality(\"Tags\") <= {Domain.Recipes.RecipeTags.Max} AND cardinality(\"TagKeys\") = cardinality(\"Tags\")"
+                );
+            });
             recipe.HasKey(r => new { r.HouseholdId, r.Id });
             recipe.Property(r => r.YieldNumerator).HasColumnType("numeric");
             recipe.Property(r => r.YieldDenominator).HasColumnType("numeric");
@@ -140,6 +145,12 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .Property(r => r.Notes)
                 .HasColumnType("text[]")
                 .HasDefaultValueSql("'{}'::text[]");
+            recipe.Property(r => r.Tags).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]");
+            recipe
+                .Property(r => r.TagKeys)
+                .HasColumnType("text[]")
+                .HasDefaultValueSql("'{}'::text[]");
+            recipe.HasIndex(r => r.TagKeys).HasMethod("gin");
             recipe.Property(r => r.Title).HasMaxLength(Domain.Recipes.RecipeRules.TitleMaxLength);
             recipe
                 .Property(r => r.ProvenanceSourceUrl)

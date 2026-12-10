@@ -5,7 +5,7 @@ using KungFood.Domain.Recipes;
 namespace KungFood.Testing;
 
 /// <summary>
-/// What the in-memory recipe repositories answer a search with: a case- and accent-insensitive substring over the title, the ingredient
+/// What the in-memory recipe repositories answer a search with: a case- and accent-insensitive substring over the title, the tags, the ingredient
 /// lines, the notes and the steps, with the same match rule as the real search. It has no typo tolerance and no word forms; those are proved
 /// against real Postgres in the Integration tier.
 /// </summary>
@@ -14,13 +14,15 @@ public static class RecipeSearchApproximation
     public static IReadOnlyList<RecipeListing> Search(
         IEnumerable<Recipe> recipes,
         string text,
-        int limit
+        int limit,
+        IReadOnlyList<string>? tagKeys = null
     )
     {
         var wanted = Fold(text);
         return
         [
-            .. recipes
+            .. RecipeTagApproximation
+                .Having(recipes, tagKeys)
                 .Select(r => (Recipe: r, Found: Find(r, wanted, text)))
                 .Where(f => f.Found is not null)
                 .OrderBy(f => f.Found!.Rank)
@@ -31,6 +33,7 @@ public static class RecipeSearchApproximation
                     f.Recipe.Id,
                     f.Recipe.Title,
                     f.Recipe.CreatedAt,
+                    Tags: f.Recipe.Tags,
                     Match: f.Found!.Match
                 )),
         ];
@@ -42,22 +45,25 @@ public static class RecipeSearchApproximation
 
         if (Has(recipe.Title))
             return new Found(0, null);
+        var tag = recipe.Tags.FirstOrDefault(Has);
+        if (tag is not null)
+            return new Found(1, new RecipeMatch(RecipeMatchKind.Tag, tag));
         var line = recipe
             .IngredientGroups.SelectMany(g => g.Lines)
             .FirstOrDefault(l => Has(l.Text));
         if (line is not null)
-            return new Found(1, new RecipeMatch(RecipeMatchKind.Ingredient, line.Text));
+            return new Found(2, new RecipeMatch(RecipeMatchKind.Ingredient, line.Text));
         var note = recipe.Notes.FirstOrDefault(Has);
         if (note is not null)
             return new Found(
-                2,
+                3,
                 new RecipeMatch(RecipeMatchKind.Note, RecipeSnippet.Of(note, text))
             );
         var step = recipe.StepGroups.SelectMany(g => g.Steps).FirstOrDefault(s => Has(s.Text));
         return step is null
             ? null
             : new Found(
-                2,
+                3,
                 new RecipeMatch(RecipeMatchKind.Step, RecipeSnippet.Of(step.Text, text))
             );
     }

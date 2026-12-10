@@ -17,6 +17,7 @@ namespace KungFood.Contracts;
 /// <param name="CookMinutes">Cooking time in whole minutes. Absent when none.</param>
 /// <param name="TotalMinutes">Total time in whole minutes. Absent when none; a view may show prep plus cook instead, but that sum is never stored.</param>
 /// <param name="Notes">Plain-text notes in order. Absent when none.</param>
+/// <param name="Tags">The recipe's tags as they were typed, in order. Absent when none. Two labels that differ only in case or accents are the same tag.</param>
 public sealed record RecipeDetail(
     Guid Id,
     string Title,
@@ -35,5 +36,7 @@ public sealed record RecipeDetail(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         int? TotalMinutes = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        IReadOnlyList<string>? Notes = null
+        IReadOnlyList<string>? Notes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyList<string>? Tags = null
 );

@@ -5,20 +5,34 @@ namespace KungFood.Repositories;
 /// <summary>Where recipes are kept. A recipe of another household reads as absent.</summary>
 public interface IRecipeRepository
 {
-    /// <summary>The household's recipes by title, then id.</summary>
+    /// <summary>
+    /// The household's recipes by title, then id. With <paramref name="tagKeys"/> (<see cref="TagKey"/>s) only those that have all of them.
+    /// </summary>
     Task<IReadOnlyList<RecipeListing>> ListAsync(
         Guid householdId,
+        IReadOnlyList<string>? tagKeys = null,
         CancellationToken cancellationToken = default
     );
 
     /// <summary>
     /// The household's recipes that match <paramref name="text"/> in their title, ingredient lines, notes or steps, best first,
     /// at most <paramref name="limit"/> of them. Each carries where it matched unless the title did. A search nothing matches is empty.
+    /// Only recipes that have all of <paramref name="tagKeys"/> are searched. Tags are searched too.
     /// </summary>
     Task<IReadOnlyList<RecipeListing>> SearchAsync(
         Guid householdId,
         string text,
         int limit,
+        IReadOnlyList<string>? tagKeys = null,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// The tags in use on the household's recipes with how many recipes have each, most used first, then by label. A tag is one key;
+    /// its label is the one on the most recently created recipe that has it.
+    /// </summary>
+    Task<IReadOnlyList<RecipeTagCount>> ListTagsAsync(
+        Guid householdId,
         CancellationToken cancellationToken = default
     );
 

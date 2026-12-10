@@ -6,6 +6,7 @@ import {
   getRecipe,
   listRecipeVersionChanges,
   listRecipeVersions,
+  listRecipeTags,
   listRecipes,
   putRecipePhoto,
   restoreRecipeVersion,
@@ -18,6 +19,7 @@ import {
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { offlineEpoch, readOffline, readOfflineWithPrefix, removeOffline, writeOffline } from '@/features/offline/offlineStore'
 import { searchKept } from './keptSearch'
+import type { TagCount } from './tags'
 
 export interface Loaded<T> {
   data: T
@@ -60,22 +62,36 @@ export async function loadRecipeList() {
   return fresh<RecipeListItem[]>(`recipes:${householdId}`, async () => (await listRecipes({ path: { householdId } })).data)
 }
 
+/** The household's tags with their counts, or null when the server cannot be asked. */
+export async function loadRecipeTags(): Promise<TagCount[] | null> {
+  try {
+    const householdId = await useHouseholdStore().resolve()
+    return (await listRecipeTags({ path: { householdId } })).data.map((tag) => ({ label: tag.label, count: Number(tag.count) }))
+  } catch {
+    return null
+  }
+}
+
 export interface Searched {
   data: RecipeListItem[]
   /** True when the server could not be asked and the recipes kept on this device were searched instead. */
   fromDevice: boolean
 }
 
-export async function searchRecipeList(text: string, signal?: AbortSignal): Promise<Searched> {
+export async function searchRecipeList(text: string, tags: readonly string[], signal?: AbortSignal): Promise<Searched> {
   const householdId = await useHouseholdStore().resolve()
   try {
-    const { data } = await listRecipes({ path: { householdId }, query: { q: text }, signal })
+    const { data } = await listRecipes({
+      path: { householdId },
+      query: { ...(text ? { q: text } : {}), ...(tags.length > 0 ? { tag: [...tags] } : {}) },
+      signal,
+    })
     return { data, fromDevice: false }
   } catch (error) {
     if (signal?.aborted || !mayUseSavedCopy(error)) throw error
     const list = (await readOffline<RecipeListItem[]>(`recipes:${householdId}`)) ?? []
     const details = await readOfflineWithPrefix<RecipeDetail>(`recipe:${householdId}:`)
-    return { data: searchKept(list, details, text), fromDevice: true }
+    return { data: searchKept(list, details, text, tags), fromDevice: true }
   }
 }
 
@@ -86,7 +102,13 @@ async function keepSaved(householdId: string, detail: RecipeDetail, since: numbe
   await writeOffline(`recipe:${householdId}:${detail.id}`, detail, since)
   const list = await readOffline<RecipeListItem[]>(`recipes:${householdId}`)
   if (!list) return
-  const item: RecipeListItem = { id: detail.id, title: detail.title, createdAt: detail.createdAt, ...(detail.photo ? { photo: detail.photo } : {}) }
+  const item: RecipeListItem = {
+    id: detail.id,
+    title: detail.title,
+    createdAt: detail.createdAt,
+    tags: detail.tags ?? [],
+    ...(detail.photo ? { photo: detail.photo } : {}),
+  }
   await writeOffline(`recipes:${householdId}`, [...list.filter((r) => r.id !== detail.id), item].sort(byTitle), since)
 }
 

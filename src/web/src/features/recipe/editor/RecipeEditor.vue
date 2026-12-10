@@ -14,6 +14,7 @@ import { aiConfirmLabel, aiMarkText, aiNotice } from './aiReview'
 import IngredientGroupEditor from './IngredientGroupEditor.vue'
 import NotesEditor from './NotesEditor.vue'
 import StepGroupEditor from './StepGroupEditor.vue'
+import TagsEditor from './TagsEditor.vue'
 import YieldAndTimesEditor from './YieldAndTimesEditor.vue'
 import { createRecipeEditor, type ImportedDraft } from './recipeEditor'
 import { describePaste, provideEditorMoves } from './useEditorMoves'
@@ -136,6 +137,8 @@ function addStepGroup() {
         </section>
 
         <NotesEditor :editor="editor" :errors="errors" />
+
+        <TagsEditor :editor="editor" :errors="errors" />
 
         <AppCheckbox
           v-if="editor.ai"

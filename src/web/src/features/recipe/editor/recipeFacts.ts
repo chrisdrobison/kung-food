@@ -1,6 +1,7 @@
 import type { ImportDraftDetail, NewRecipe, RecipeDetail, YieldDetail } from '@/api'
 import { compare, ratio, sign } from '@/kitchen'
 import { formatAmount, fromFraction, readAmount, toFraction } from './quantityText'
+import { TAGS_MAX, TAG_MAX_LENGTH, tagKey } from '../tags'
 
 /** The most a yield amount may be, as the API holds it. */
 const YIELD_AMOUNT_MAX = ratio(100000n)
@@ -20,13 +21,14 @@ export interface YieldDraft {
   unit: string
 }
 
-/** The yield, times and notes of a recipe as the editor holds them: text a person typed. */
+/** The yield, times, notes and tags of a recipe as the editor holds them: text a person typed. */
 export interface FactsDraft {
   yield: YieldDraft
   prepMinutes: string
   cookMinutes: string
   totalMinutes: string
   notes: NoteDraft[]
+  tags: string[]
 }
 
 export interface FactsProblem {
@@ -43,11 +45,12 @@ export const blankFacts = (): FactsDraft => ({
   cookMinutes: '',
   totalMinutes: '',
   notes: [],
+  tags: [],
 })
 
 const minutesText = (value: number | string | null | undefined) => (value === null || value === undefined ? '' : String(value))
 
-type StoredFacts = Pick<RecipeDetail, 'yield' | 'prepMinutes' | 'cookMinutes' | 'totalMinutes' | 'notes'>
+type StoredFacts = Pick<RecipeDetail, 'yield' | 'prepMinutes' | 'cookMinutes' | 'totalMinutes' | 'notes' | 'tags'>
 
 function yieldDraftOf(stored: YieldDetail | null | undefined): YieldDraft {
   if (!stored) return { amount: '', amountTo: '', unit: '' }
@@ -69,11 +72,12 @@ export const factsOfRecipe = (stored: Partial<StoredFacts>): FactsDraft => ({
   cookMinutes: minutesText(stored.cookMinutes),
   totalMinutes: minutesText(stored.totalMinutes),
   notes: (stored.notes ?? []).map((text) => ({ key: nextNoteKey(), text })),
+  tags: [...(stored.tags ?? [])],
 })
 
-type ImportedFacts = Pick<ImportDraftDetail, 'parsedYield' | 'prepMinutes' | 'cookMinutes' | 'totalMinutes' | 'notes'>
+type ImportedFacts = Pick<ImportDraftDetail, 'parsedYield' | 'prepMinutes' | 'cookMinutes' | 'totalMinutes' | 'notes' | 'suggestedTags'>
 
-/** What the review editor starts from: the page's yield as code read it, its times in whole minutes, and its notes. */
+/** What the review editor starts from: the page's yield as code read it, its times in whole minutes, its notes and the tags its keywords offer. */
 export const factsOfImport = (draft: Partial<ImportedFacts>): FactsDraft =>
   factsOfRecipe({
     yield: draft.parsedYield,
@@ -81,6 +85,7 @@ export const factsOfImport = (draft: Partial<ImportedFacts>): FactsDraft =>
     cookMinutes: draft.cookMinutes,
     totalMinutes: draft.totalMinutes,
     notes: draft.notes,
+    tags: draft.suggestedTags,
   })
 
 const isBlank = (text: string) => text.trim() === ''
@@ -134,10 +139,16 @@ export function checkFacts(facts: FactsDraft): FactsProblem[] {
     if (note.text.trim().length > NOTE_MAX_LENGTH)
       problems.push({ field: `notes[${at}]`, message: `Keep each note to ${NOTE_MAX_LENGTH} characters or fewer.` })
   })
+  if (facts.tags.length > TAGS_MAX) problems.push({ field: 'tags', message: `Keep to ${TAGS_MAX} tags or fewer.` })
+  facts.tags.forEach((tag, at) => {
+    if (tag.length > TAG_MAX_LENGTH) problems.push({ field: `tags[${at}]`, message: `Keep each tag to ${TAG_MAX_LENGTH} characters or fewer.` })
+    else if (facts.tags.findIndex((other) => tagKey(other) === tagKey(tag)) !== at)
+      problems.push({ field: `tags[${at}]`, message: 'Each tag can be added once, whatever its capitals or accents.' })
+  })
   return problems
 }
 
-type FactsBody = Pick<NewRecipe, 'yield' | 'prepMinutes' | 'cookMinutes' | 'totalMinutes' | 'notes'>
+type FactsBody = Pick<NewRecipe, 'yield' | 'prepMinutes' | 'cookMinutes' | 'totalMinutes' | 'notes' | 'tags'>
 
 /** The members to send for checked facts; the ones that are empty are left out, which removes them. */
 export function factsBody(facts: FactsDraft): FactsBody {
@@ -156,5 +167,6 @@ export function factsBody(facts: FactsDraft): FactsBody {
   }
   const notes = filledNotes(facts.notes).map((note) => note.text.trim())
   if (notes.length > 0) body.notes = notes
+  if (facts.tags.length > 0) body.tags = [...facts.tags]
   return body
 }

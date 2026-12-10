@@ -49,6 +49,10 @@ public sealed class Recipe
 
     public List<string> Notes { get; set; } = [];
 
+    public List<string> Tags { get; set; } = [];
+
+    public List<string> TagKeys { get; set; } = [];
+
     public List<IngredientGroup> IngredientGroups { get; set; } = [];
 
     public List<StepGroup> StepGroups { get; set; } = [];

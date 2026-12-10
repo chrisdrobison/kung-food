@@ -44,7 +44,8 @@ internal static class RecipeMapping
             recipe.PrepMinutes,
             recipe.CookMinutes,
             recipe.TotalMinutes,
-            recipe.Notes.Count > 0 ? recipe.Notes : null
+            recipe.Notes.Count > 0 ? recipe.Notes : null,
+            recipe.Tags.Count > 0 ? recipe.Tags : null
         );
 
     internal static YieldDetail ToDetail(this Domain.Recipes.RecipeYield yield) =>
@@ -62,7 +63,8 @@ internal static class RecipeMapping
         int? prepMinutes,
         int? cookMinutes,
         int? totalMinutes,
-        IReadOnlyList<string>? notes
+        IReadOnlyList<string>? notes,
+        IReadOnlyList<string>? tags
     ) =>
         new(
             yield is null
@@ -77,7 +79,8 @@ internal static class RecipeMapping
             prepMinutes,
             cookMinutes,
             totalMinutes,
-            notes
+            notes,
+            tags
         );
 
     internal static StepDetail ToDetail(this Domain.Recipes.Step step) =>
@@ -98,6 +101,7 @@ internal static class RecipeMapping
             listing.Id,
             listing.Title,
             listing.CreatedAt,
+            [.. listing.Tags ?? []],
             listing.Photo?.ToDetail(),
             listing.Match is { } match
                 ? new RecipeMatchDetail(
@@ -131,7 +135,8 @@ internal static class RecipeMapping
                 request.PrepMinutes,
                 request.CookMinutes,
                 request.TotalMinutes,
-                request.Notes
+                request.Notes,
+                request.Tags
             )
         );
 
@@ -170,7 +175,8 @@ internal static class RecipeMapping
                 request.PrepMinutes,
                 request.CookMinutes,
                 request.TotalMinutes,
-                request.Notes
+                request.Notes,
+                request.Tags
             )
         );
 

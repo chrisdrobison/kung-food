@@ -14,6 +14,9 @@ public sealed record ImportDraft
 
     public IReadOnlyList<string> Notes { get; init; } = [];
 
+    /// <summary>Tags the page's keywords, category and cuisine offer, read by code (<see cref="Recipes.RecipeTags.Suggest"/>); a member keeps or removes them at review.</summary>
+    public IReadOnlyList<string> SuggestedTags { get; init; } = [];
+
     public string? Yield { get; init; }
 
     public TimeSpan? PrepTime { get; init; }
@@ -78,6 +81,11 @@ public sealed record ImportDraft
                 )),
             ],
             Notes = [.. recipe.Notes],
+            SuggestedTags = Recipes.RecipeTags.Suggest(
+                recipe.Keywords,
+                recipe.Categories,
+                recipe.Cuisines
+            ),
             Yield = recipe.Yield,
             PrepTime = recipe.PrepTime,
             CookTime = recipe.CookTime,
