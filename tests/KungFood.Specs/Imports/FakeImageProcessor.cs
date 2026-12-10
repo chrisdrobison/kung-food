@@ -22,6 +22,9 @@ public sealed class FakeImageProcessor : IImageProcessor
 
     public ImageRefusal? PreviewRefusal { get; set; }
 
+    // How long every variant takes to write. Infinite never finishes until the caller gives up.
+    public TimeSpan VariantTakes { get; set; }
+
     public Task<ImageOutcome<ImageFacts>> ReadFactsAsync(
         Stream image,
         CancellationToken cancellationToken = default
@@ -53,6 +56,8 @@ public sealed class FakeImageProcessor : IImageProcessor
     )
     {
         _requests.Enqueue(request);
+        if (VariantTakes != TimeSpan.Zero)
+            await Task.Delay(VariantTakes, cancellationToken);
         if (RefusesEverything)
             return ImageOutcome<ImageFacts>.Refused(ImageRefusal.Damaged);
 

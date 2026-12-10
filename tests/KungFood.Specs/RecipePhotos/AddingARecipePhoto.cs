@@ -325,6 +325,49 @@ public class AddingARecipePhoto
         await Assert.That(photos.Blobs.Count).IsGreaterThan(9);
     }
 
+    [Test]
+    public async Task A_photo_whose_sizes_are_not_made_in_the_time_allowed_fails_and_keeps_no_variants()
+    {
+        var clock = new FakeClock();
+        await using var photos = await PhotosSystem.StartAsync(services =>
+            services.AddSingleton<TimeProvider>(clock)
+        );
+        photos.Images.VariantTakes = Timeout.InfiniteTimeSpan;
+
+        await photos.AddAsync();
+        await WaitForRequests(photos, 1);
+        clock.Advance(RecipePhotoRules.VariantsBudget);
+        var failed = await photos.SettledAsync();
+
+        await Assert.That(failed.State).IsEqualTo(RecipePhotoState.Failed);
+        await Assert.That(failed.Failure).IsEqualTo(RecipePhotoFailure.Unavailable);
+        await Assert.That(photos.Blobs.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Making_the_sizes_is_allowed_longer_than_other_background_work()
+    {
+        await using var photos = await PhotosSystem.StartAsync(services =>
+            services.ConfigureWolverine(options =>
+                options.DefaultExecutionTimeout = TimeSpan.FromMilliseconds(500)
+            )
+        );
+        photos.Images.VariantTakes = TimeSpan.FromMilliseconds(250);
+
+        await photos.AddAsync();
+        var ready = await photos.SettledAsync();
+
+        await Assert.That(ready.State).IsEqualTo(RecipePhotoState.Ready);
+        await Assert.That(ready.Variants.Count).IsEqualTo(8);
+    }
+
+    private static async Task WaitForRequests(PhotosSystem photos, int expected)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (photos.Images.Requests.Count < expected && DateTime.UtcNow < deadline)
+            await Task.Delay(20);
+    }
+
     private static RecipePhotoReason? ReasonOf(Result<RecipePhoto> result) =>
         result.Errors.OfType<RecipePhotoInvalid>().SingleOrDefault()?.Reason;
 

@@ -224,7 +224,7 @@ public class ImportImageOverTheApi
         Guid recipeId
     )
     {
-        var deadline = DateTime.UtcNow.AddSeconds(60);
+        var deadline = DateTime.UtcNow.AddSeconds(180);
         while (true)
         {
             var read = await Recipes(site).Get(Household, recipeId, CancellationToken.None);

@@ -329,7 +329,7 @@ public class ImportsOverTheApi
         Guid recipeId
     )
     {
-        var deadline = DateTime.UtcNow.AddSeconds(60);
+        var deadline = DateTime.UtcNow.AddSeconds(180);
         while (true)
         {
             var recipe = await (

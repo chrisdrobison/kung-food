@@ -8,6 +8,7 @@ using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
 using Wolverine;
 using Wolverine.Attributes;
+using Wolverine.Runtime.Handlers;
 
 namespace KungFood.Interactors.RecipePhotos;
 
@@ -19,6 +20,15 @@ public static class RecipePhotosHandlers
         PhotoVariantFormat.Avif,
         PhotoVariantFormat.WebP,
     ];
+
+    // Wolverine cancels a handler after a minute by default and moves its message to the error queue,
+    // which would leave a slow photo processing for good. The handler's own budget ends first and fails the photo.
+    public static void Configure(HandlerChain chain)
+    {
+        if (chain.MessageType == typeof(MakePhotoVariants))
+            chain.ExecutionTimeoutInSeconds = (int)
+                (RecipePhotoRules.VariantsBudget + TimeSpan.FromMinutes(1)).TotalSeconds;
+    }
 
     public static async Task<(Result<RecipePhoto>, OutgoingMessages)> Handle(
         AddRecipePhoto command,
@@ -138,6 +148,7 @@ public static class RecipePhotosHandlers
         IImageProcessor images,
         IBlobStore blobs,
         ILoggerFactory logs,
+        TimeProvider clock,
         CancellationToken cancellationToken
     )
     {
@@ -149,17 +160,22 @@ public static class RecipePhotosHandlers
         )
             return [];
 
+        using var budget = new CancellationTokenSource(RecipePhotoRules.VariantsBudget, clock);
+        using var allowed = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            budget.Token
+        );
         var made = new List<BlobId>();
         try
         {
-            var original = await blobs.ReadAsync(householdId, photo.Original, cancellationToken);
+            var original = await blobs.ReadAsync(householdId, photo.Original, allowed.Token);
             if (original is null)
                 return await FailAsync(RecipePhotoFailure.Unavailable);
 
             var preview = await images.ReadPreviewAsync(
                 new MemoryStream(original.Content),
                 RecipePhotoRules.PreviewEdge,
-                cancellationToken
+                allowed.Token
             );
             if (preview.IsRefused)
                 return await FailAsync(FailureOf(preview.Refusal.Value));
@@ -181,7 +197,7 @@ public static class RecipePhotosHandlers
                             ? RecipePhotoRules.AvifQuality
                             : RecipePhotoRules.WebPQuality
                     ),
-                    cancellationToken
+                    allowed.Token
                 );
                 if (written.IsRefused)
                     return await FailAsync(FailureOf(written.Refusal.Value));
@@ -190,7 +206,7 @@ public static class RecipePhotosHandlers
                 var id = await blobs.StoreAsync(
                     householdId,
                     new Blob(bytes, PhotoVariantName.ContentTypeOf(format)),
-                    cancellationToken
+                    allowed.Token
                 );
                 made.Add(id);
                 variants.Add(
@@ -211,17 +227,28 @@ public static class RecipePhotosHandlers
                     photo.Id,
                     Blurhash.Of(preview.Value),
                     variants,
-                    cancellationToken
+                    allowed.Token
                 )
             )
                 return [];
 
             return await DropMadeAsync();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             await DropMadeAsync();
             throw;
+        }
+        catch (OperationCanceledException) when (budget.IsCancellationRequested)
+        {
+            logs.CreateLogger("KungFood.RecipePhotos")
+                .LogWarning(
+                    "The variants of photo {PhotoId} of recipe {RecipeId} were not made within {Budget}.",
+                    photo.Id,
+                    photo.RecipeId,
+                    RecipePhotoRules.VariantsBudget
+                );
+            return await FailAsync(RecipePhotoFailure.Unavailable);
         }
         catch (Exception failure)
         {

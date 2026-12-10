@@ -19,7 +19,8 @@ Issue 169 is the first slice of epic 12 (images). A member can give a recipe a p
 9. **Failure paths.**
    - Upload, original stored and record not saved: the original is removed at once and the error is rethrown. If that removal also fails the original is orphaned.
    - Upload, record saved, publish lost: the photo stays Processing. A new upload replaces it. (The outbox shares the repository's transaction, so this needs a crash between the two inside one transaction, which the outbox prevents.)
-   - Variants: any infrastructure failure (the original missing, the blob store refusing a write, an encoder error) is caught, the blobs made in this attempt are removed (any the store refuses go to `RemovePhotoBlobs`) and the photo is marked Failed with `Unavailable`. A refusal by the processor (damaged, unsupported, too large) fails it with that reason. A cancelled job removes what it made and rethrows, so the message runs again.
+   - Variants: any infrastructure failure (the original missing, the blob store refusing a write, an encoder error) is caught, the blobs made in this attempt are removed (any the store refuses go to `RemovePhotoBlobs`) and the photo is marked Failed with `Unavailable`. A refusal by the processor (damaged, unsupported, too large) fails it with that reason. A job cancelled because the host is stopping removes what it made and rethrows, and the durable message runs again after the restart (checked against real Postgres by `WolverineCheck`).
+   - Variants too slow: one attempt may take `RecipePhotoRules.VariantsBudget` (10 minutes; the slowest photo measured in ADR 0002 took about 10 seconds on one fast core). Past that the attempt is cancelled, what it made is removed and the photo is marked Failed with `Unavailable`, so the member is told to try again. Wolverine's own limit on a handler is 60 seconds by default, and a handler it cancels goes to the error queue and is not run again; that left the photo Processing for good whenever a busy or small machine needed more than a minute (found on CI runners on 2026-12-10). `RecipePhotosHandlers.Configure` sets the limit for this message to the budget plus a minute so the budget always ends first.
    - The photo is replaced or removed while its variants are made: `MarkReady` answers false, so the blobs this attempt made are removed and nothing else changes.
    - Blob store down during a removal: the record is already gone, the blobs are retried by the message.
    - Orphan windows that remain, stated plainly: a crash after a variant blob is stored and before the photo is marked ready leaves that blob with no record, and a photo added in the instant a recipe is deleted can leave its original. Both need a sweep of blobs that no record names, which does not exist yet; the blobs are private to the household and unreachable through the API.
@@ -31,7 +32,7 @@ Issue 169 is the first slice of epic 12 (images). A member can give a recipe a p
 
 1. One photo per recipe. Several photos, step photos and a gallery are later slices.
 2. The orphan windows of item 9 until there is a blob sweep.
-3. AVIF encoding of a large photo takes seconds of server time in the background; the member sees "Preparing the photo" until it is done.
+3. AVIF encoding of a large photo takes seconds of server time in the background; the member sees "Preparing the photo" until it is done, or a failure after 10 minutes.
 4. The placeholder is our own encoder, which is code to maintain, in exchange for no package and a decoder we can test against it.
 
 ## Not chosen

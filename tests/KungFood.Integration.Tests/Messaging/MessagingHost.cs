@@ -50,10 +50,13 @@ public sealed class MessagingHost : IAsyncDisposable
         await setup.SetupMessageStoreAsync();
     }
 
-    public static async Task<MessagingHost> Start(string connectionString)
+    public static async Task<MessagingHost> Start(
+        string connectionString,
+        Action<IServiceCollection>? replace = null
+    )
     {
         var log = new ProbeLog();
-        var host = Build(connectionString, log);
+        var host = Build(connectionString, log, replace);
         await host.StartAsync();
         return new MessagingHost(host, log);
     }
@@ -66,7 +69,11 @@ public sealed class MessagingHost : IAsyncDisposable
         Host.Dispose();
     }
 
-    private static IHost Build(string connectionString, ProbeLog log)
+    private static IHost Build(
+        string connectionString,
+        ProbeLog log,
+        Action<IServiceCollection>? replace = null
+    )
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
         builder.Configuration["ConnectionStrings:kungfood"] = connectionString;
@@ -81,6 +88,7 @@ public sealed class MessagingHost : IAsyncDisposable
             options.UseNpgsql(connectionString)
         );
         builder.Services.AddSingleton(log);
+        replace?.Invoke(builder.Services);
         return builder.Build();
     }
 }
