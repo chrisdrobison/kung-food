@@ -34,6 +34,12 @@ internal static class AccountsAndHouseholds
         services.AddSingleton<IRecipePhotoRepository>(sp =>
             sp.GetRequiredService<InMemoryRecipePhotoRepository>()
         );
+        services.AddSingleton<InMemoryCookbookRepository>(sp =>
+            new(sp.GetRequiredService<IRecipeRepository>())
+        );
+        services.AddSingleton<ICookbookRepository>(sp =>
+            sp.GetRequiredService<InMemoryCookbookRepository>()
+        );
         services.AddSingleton<InMemoryImportRepository>();
         services.AddSingleton<IImportRepository>(sp =>
             sp.GetRequiredService<InMemoryImportRepository>()

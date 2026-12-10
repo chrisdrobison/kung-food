@@ -23,6 +23,74 @@ export type AccountSummary = {
 };
 
 /**
+ * What a cookbook's name and description become. Its recipes are not touched.
+ */
+export type CookbookChanges = {
+    /**
+     * The new name, under the same rules as a new cookbook's.
+     */
+    name: null | string;
+    /**
+     * The new description. Omitted or blank removes it.
+     */
+    description: null | string;
+};
+
+/**
+ * A cookbook with its recipes.
+ */
+export type CookbookDetail = {
+    /**
+     * The cookbook's id.
+     */
+    id: string;
+    /**
+     * Its name.
+     */
+    name: string;
+    /**
+     * Its recipes in the cookbook's own order, shaped as a recipe list shows them.
+     */
+    recipes: Array<RecipeListItem>;
+    /**
+     * What it is for. Absent when it has none.
+     */
+    description?: null | string;
+};
+
+/**
+ * One cookbook in a list.
+ */
+export type CookbookListItem = {
+    /**
+     * The cookbook's id.
+     */
+    id: string;
+    /**
+     * Its name.
+     */
+    name: string;
+    /**
+     * How many recipes it holds.
+     */
+    recipeCount: number | string;
+    /**
+     * What it is for. Absent when it has none.
+     */
+    description?: null | string;
+};
+
+/**
+ * The order a cookbook's recipes are to be in.
+ */
+export type CookbookOrder = {
+    /**
+     * Every recipe the cookbook holds, each once, first to last. Anything else is refused.
+     */
+    recipeIds: null | Array<string>;
+};
+
+/**
  * A diet or avoidance an eater keeps.
  */
 export type DietaryFlag = 'Vegetarian' | 'Vegan' | 'Pescatarian' | 'GlutenFree' | 'DairyFree' | 'EggFree' | 'NutFree' | 'PeanutFree' | 'SoyFree' | 'ShellfishFree' | 'Halal' | 'Kosher';
@@ -713,6 +781,20 @@ export type NewAccount = {
 };
 
 /**
+ * A cookbook to start in the household. It starts with no recipes.
+ */
+export type NewCookbook = {
+    /**
+     * What the household calls it: 1 to 80 characters once trimmed and with runs of whitespace made one space. Two cookbooks of a household cannot have names that differ only in case or accents.
+     */
+    name: null | string;
+    /**
+     * What it is for, up to 500 characters. Omitted or blank means none.
+     */
+    description: null | string;
+};
+
+/**
  * An eater with no login to add to the household.
  */
 export type NewEater = {
@@ -956,6 +1038,20 @@ export type RecipeChangeDetail = {
  * What a change to a recipe did, in recipe terms. It says which members of the change are set.
  */
 export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'StepLinksChanged' | 'PartsReordered' | 'YieldChanged' | 'PrepTimeChanged' | 'CookTimeChanged' | 'TotalTimeChanged' | 'NoteAdded' | 'NoteRemoved' | 'NoteChanged' | 'TagAdded' | 'TagRemoved';
+
+/**
+ * A cookbook a recipe is in.
+ */
+export type RecipeCookbookItem = {
+    /**
+     * The cookbook's id.
+     */
+    id: string;
+    /**
+     * Its name.
+     */
+    name: string;
+};
 
 /**
  * A recipe with its groups, lines and steps in the order they were given.
@@ -1587,6 +1683,397 @@ export type GetSignInMethodsResponses = {
 };
 
 export type GetSignInMethodsResponse = GetSignInMethodsResponses[keyof GetSignInMethodsResponses];
+
+export type ListCookbooksData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks';
+};
+
+export type ListCookbooksErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListCookbooksError = ListCookbooksErrors[keyof ListCookbooksErrors];
+
+export type ListCookbooksResponses = {
+    /**
+     * The cookbooks by name, each with how many recipes it holds.
+     */
+    200: Array<CookbookListItem>;
+};
+
+export type ListCookbooksResponse = ListCookbooksResponses[keyof ListCookbooksResponses];
+
+export type CreateCookbookData = {
+    /**
+     * The cookbook's name and optional description.
+     */
+    body: NewCookbook;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks';
+};
+
+export type CreateCookbookErrors = {
+    /**
+     * The name is blank or over 80 characters, or the description is over 500, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+    /**
+     * Another cookbook of the household has the same name, ignoring case and accents.
+     */
+    409: ProblemDetails;
+};
+
+export type CreateCookbookError = CreateCookbookErrors[keyof CreateCookbookErrors];
+
+export type CreateCookbookResponses = {
+    /**
+     * The new cookbook, with no recipes.
+     */
+    201: CookbookListItem;
+};
+
+export type CreateCookbookResponse = CreateCookbookResponses[keyof CreateCookbookResponses];
+
+export type DeleteCookbookData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}';
+};
+
+export type DeleteCookbookErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteCookbookError = DeleteCookbookErrors[keyof DeleteCookbookErrors];
+
+export type DeleteCookbookResponses = {
+    /**
+     * The cookbook is gone; its recipes are still in the household.
+     */
+    204: void;
+};
+
+export type DeleteCookbookResponse = DeleteCookbookResponses[keyof DeleteCookbookResponses];
+
+export type GetCookbookData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}';
+};
+
+export type GetCookbookErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetCookbookError = GetCookbookErrors[keyof GetCookbookErrors];
+
+export type GetCookbookResponses = {
+    /**
+     * The cookbook and its recipes, shaped as the recipe list shows them.
+     */
+    200: CookbookDetail;
+};
+
+export type GetCookbookResponse = GetCookbookResponses[keyof GetCookbookResponses];
+
+export type UpdateCookbookData = {
+    /**
+     * What the name and description become.
+     */
+    body: CookbookChanges;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}';
+};
+
+export type UpdateCookbookErrors = {
+    /**
+     * The name is blank or over 80 characters, or the description is over 500, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+    /**
+     * Another cookbook of the household has the same name, ignoring case and accents.
+     */
+    409: ProblemDetails;
+};
+
+export type UpdateCookbookError = UpdateCookbookErrors[keyof UpdateCookbookErrors];
+
+export type UpdateCookbookResponses = {
+    /**
+     * The cookbook as changed.
+     */
+    200: CookbookListItem;
+};
+
+export type UpdateCookbookResponse = UpdateCookbookResponses[keyof UpdateCookbookResponses];
+
+export type RemoveRecipeFromCookbookData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/recipes/{recipeId}';
+};
+
+export type RemoveRecipeFromCookbookErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+};
+
+export type RemoveRecipeFromCookbookError = RemoveRecipeFromCookbookErrors[keyof RemoveRecipeFromCookbookErrors];
+
+export type RemoveRecipeFromCookbookResponses = {
+    /**
+     * The recipe is not in the cookbook.
+     */
+    204: void;
+};
+
+export type RemoveRecipeFromCookbookResponse = RemoveRecipeFromCookbookResponses[keyof RemoveRecipeFromCookbookResponses];
+
+export type AddRecipeToCookbookData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/recipes/{recipeId}';
+};
+
+export type AddRecipeToCookbookErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such cookbook in it, or no such recipe in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The cookbook already holds 500 recipes.
+     */
+    409: ProblemDetails;
+};
+
+export type AddRecipeToCookbookError = AddRecipeToCookbookErrors[keyof AddRecipeToCookbookErrors];
+
+export type AddRecipeToCookbookResponses = {
+    /**
+     * The recipe is in the cookbook.
+     */
+    204: void;
+};
+
+export type AddRecipeToCookbookResponse = AddRecipeToCookbookResponses[keyof AddRecipeToCookbookResponses];
+
+export type SetCookbookOrderData = {
+    /**
+     * Every recipe the cookbook holds, each once, in the new order.
+     */
+    body: CookbookOrder;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/order';
+};
+
+export type SetCookbookOrderErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The ids are not exactly the recipes the cookbook holds now, each once. Nothing changed.
+     */
+    409: ProblemDetails;
+};
+
+export type SetCookbookOrderError = SetCookbookOrderErrors[keyof SetCookbookOrderErrors];
+
+export type SetCookbookOrderResponses = {
+    /**
+     * The cookbook lists its recipes in that order.
+     */
+    204: void;
+};
+
+export type SetCookbookOrderResponse = SetCookbookOrderResponses[keyof SetCookbookOrderResponses];
+
+export type ListCookbooksOfRecipeData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}/cookbooks';
+};
+
+export type ListCookbooksOfRecipeErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListCookbooksOfRecipeError = ListCookbooksOfRecipeErrors[keyof ListCookbooksOfRecipeErrors];
+
+export type ListCookbooksOfRecipeResponses = {
+    /**
+     * The cookbooks that hold the recipe, by name.
+     */
+    200: Array<RecipeCookbookItem>;
+};
+
+export type ListCookbooksOfRecipeResponse = ListCookbooksOfRecipeResponses[keyof ListCookbooksOfRecipeResponses];
 
 export type ListEatersData = {
     body?: never;

@@ -1,0 +1,332 @@
+using FluentResults;
+using KungFood.Application.Cookbooks;
+using KungFood.Application.Recipes;
+using KungFood.Contracts;
+using KungFood.Domain.Cookbooks;
+using KungFood.Web.Auth;
+using KungFood.Web.Mapping;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Wolverine;
+
+namespace KungFood.Web.Controllers;
+
+/// <summary>A household's cookbooks: named, ordered collections of its recipes.</summary>
+[ApiController]
+[Route("/api/households/{householdId:guid}")]
+[Authorize(Policy = HouseholdMemberPolicy.Name)]
+public sealed class CookbooksController(IMessageBus bus) : ControllerBase
+{
+    private const string RecipeInCookbook = "cookbooks/{cookbookId:guid}/recipes/{recipeId:guid}";
+
+    /// <summary>Lists the household's cookbooks.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <response code="200">The cookbooks by name, each with how many recipes it holds.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    [HttpGet("cookbooks", Name = "ListCookbooks")]
+    [ProducesResponseType<IReadOnlyList<CookbookListItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<IReadOnlyList<CookbookListItem>>> List(
+        Guid householdId,
+        CancellationToken cancellationToken
+    )
+    {
+        var listed = await bus.InvokeAsync<IReadOnlyList<CookbookListing>>(
+            new ListCookbooks(HttpContext.Caller()),
+            cancellationToken
+        );
+        return Ok((IReadOnlyList<CookbookListItem>)[.. listed.Select(c => c.ToListItem())]);
+    }
+
+    /// <summary>Reads one cookbook with its recipes in the cookbook's order.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <response code="200">The cookbook and its recipes, shaped as the recipe list shows them.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    [HttpGet("cookbooks/{cookbookId:guid}", Name = "GetCookbook")]
+    [ProducesResponseType<CookbookDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<CookbookDetail>> Get(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken
+    )
+    {
+        var read = await bus.InvokeAsync<Result<CookbookContents>>(
+            new GetCookbook(HttpContext.Caller(), cookbookId),
+            cancellationToken
+        );
+        return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
+    }
+
+    /// <summary>Starts an empty cookbook.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="request">The cookbook's name and optional description.</param>
+    /// <response code="201">The new cookbook, with no recipes.</response>
+    /// <response code="400">The name is blank or over 80 characters, or the description is over 500, or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    /// <response code="409">Another cookbook of the household has the same name, ignoring case and accents.</response>
+    [HttpPost("cookbooks", Name = "CreateCookbook")]
+    [ProducesResponseType<CookbookListItem>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<CookbookListItem>> Create(
+        Guid householdId,
+        NewCookbook request,
+        CancellationToken cancellationToken
+    )
+    {
+        var created = await bus.InvokeAsync<Result<Cookbook>>(
+            new CreateCookbook(HttpContext.Caller(), request.Name ?? "", request.Description),
+            cancellationToken
+        );
+        return created.IsSuccess
+            ? CreatedAtRoute(
+                "GetCookbook",
+                new { householdId, cookbookId = created.Value.Id },
+                created.Value.ToListItem()
+            )
+            : Refused(created);
+    }
+
+    /// <summary>Renames a cookbook and replaces its description.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="request">What the name and description become.</param>
+    /// <response code="200">The cookbook as changed.</response>
+    /// <response code="400">The name is blank or over 80 characters, or the description is over 500, or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    /// <response code="409">Another cookbook of the household has the same name, ignoring case and accents.</response>
+    [HttpPut("cookbooks/{cookbookId:guid}", Name = "UpdateCookbook")]
+    [ProducesResponseType<CookbookListItem>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<CookbookListItem>> Update(
+        Guid householdId,
+        Guid cookbookId,
+        CookbookChanges request,
+        CancellationToken cancellationToken
+    )
+    {
+        var updated = await bus.InvokeAsync<Result<Cookbook>>(
+            new UpdateCookbook(
+                HttpContext.Caller(),
+                cookbookId,
+                request.Name ?? "",
+                request.Description
+            ),
+            cancellationToken
+        );
+        return updated.IsSuccess ? Ok(updated.Value.ToListItem()) : Refused(updated);
+    }
+
+    /// <summary>Deletes a cookbook. Its recipes are kept.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <response code="204">The cookbook is gone; its recipes are still in the household.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    [HttpDelete("cookbooks/{cookbookId:guid}", Name = "DeleteCookbook")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> Delete(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken
+    )
+    {
+        var deleted = await bus.InvokeAsync<Result>(
+            new DeleteCookbook(HttpContext.Caller(), cookbookId),
+            cancellationToken
+        );
+        return deleted.IsSuccess ? NoContent() : Refused(deleted);
+    }
+
+    /// <summary>Puts a recipe at the end of a cookbook.</summary>
+    /// <remarks>A recipe that is already in the cookbook stays where it is and the answer is still 204.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <response code="204">The recipe is in the cookbook.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, no such cookbook in it, or no such recipe in it.</response>
+    /// <response code="409">The cookbook already holds 500 recipes.</response>
+    [HttpPut(RecipeInCookbook, Name = "AddRecipeToCookbook")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> AddRecipe(
+        Guid householdId,
+        Guid cookbookId,
+        Guid recipeId,
+        CancellationToken cancellationToken
+    )
+    {
+        var added = await bus.InvokeAsync<Result>(
+            new AddRecipeToCookbook(HttpContext.Caller(), cookbookId, recipeId),
+            cancellationToken
+        );
+        return added.IsSuccess ? NoContent() : Refused(added);
+    }
+
+    /// <summary>Takes a recipe out of a cookbook. The recipe itself is kept.</summary>
+    /// <remarks>A recipe that is not in the cookbook is left as it is and the answer is still 204.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <response code="204">The recipe is not in the cookbook.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    [HttpDelete(RecipeInCookbook, Name = "RemoveRecipeFromCookbook")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> RemoveRecipe(
+        Guid householdId,
+        Guid cookbookId,
+        Guid recipeId,
+        CancellationToken cancellationToken
+    )
+    {
+        var removed = await bus.InvokeAsync<Result>(
+            new RemoveRecipeFromCookbook(HttpContext.Caller(), cookbookId, recipeId),
+            cancellationToken
+        );
+        return removed.IsSuccess ? NoContent() : Refused(removed);
+    }
+
+    /// <summary>Sets the order of a cookbook's recipes.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="request">Every recipe the cookbook holds, each once, in the new order.</param>
+    /// <response code="204">The cookbook lists its recipes in that order.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    /// <response code="409">The ids are not exactly the recipes the cookbook holds now, each once. Nothing changed.</response>
+    [HttpPut("cookbooks/{cookbookId:guid}/order", Name = "SetCookbookOrder")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> SetOrder(
+        Guid householdId,
+        Guid cookbookId,
+        CookbookOrder request,
+        CancellationToken cancellationToken
+    )
+    {
+        var ordered = await bus.InvokeAsync<Result>(
+            new SetCookbookOrder(HttpContext.Caller(), cookbookId, request.RecipeIds ?? []),
+            cancellationToken
+        );
+        return ordered.IsSuccess ? NoContent() : Refused(ordered);
+    }
+
+    /// <summary>Lists the cookbooks a recipe is in.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <response code="200">The cookbooks that hold the recipe, by name.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such recipe in it.</response>
+    [HttpGet("recipes/{recipeId:guid}/cookbooks", Name = "ListCookbooksOfRecipe")]
+    [ProducesResponseType<IReadOnlyList<RecipeCookbookItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<IReadOnlyList<RecipeCookbookItem>>> ListOfRecipe(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken
+    )
+    {
+        var listed = await bus.InvokeAsync<Result<IReadOnlyList<CookbookRef>>>(
+            new ListCookbooksOfRecipe(HttpContext.Caller(), recipeId),
+            cancellationToken
+        );
+        return listed.IsSuccess
+            ? Ok(
+                (IReadOnlyList<RecipeCookbookItem>)
+                    [.. listed.Value.Select(c => new RecipeCookbookItem(c.Id, c.Name))]
+            )
+            : Refused(listed);
+    }
+
+    private ActionResult Refused(ResultBase result)
+    {
+        switch (result.Errors[0])
+        {
+            case CookbookNameInvalid refusal:
+                var invalid = Problems.CookbookNameInvalid.Refusing(
+                    refusal.Problem == CookbookNameProblem.Blank
+                        ? "A cookbook needs a name."
+                        : $"A cookbook's name is at most {CookbookRules.NameMaxLength} characters."
+                );
+                invalid.Extensions["reason"] =
+                    refusal.Problem == CookbookNameProblem.Blank ? "blank" : "too-long";
+                return StatusCode(Problems.CookbookNameInvalid.Status, invalid);
+            case CookbookNameTaken:
+                return StatusCode(
+                    Problems.CookbookNameTaken.Status,
+                    Problems.CookbookNameTaken.Refusing(
+                        "Another cookbook of the household has that name, ignoring case and accents."
+                    )
+                );
+            case CookbookDescriptionTooLong refusal:
+                return StatusCode(
+                    Problems.CookbookDescriptionTooLong.Status,
+                    Problems.CookbookDescriptionTooLong.Refusing(
+                        $"A cookbook's description is at most {refusal.Limit} characters."
+                    )
+                );
+            case CookbookOrderMismatch:
+                return StatusCode(
+                    Problems.CookbookOrderMismatch.Status,
+                    Problems.CookbookOrderMismatch.Refusing(
+                        "The order must hold exactly the recipes the cookbook has now, each once."
+                    )
+                );
+            case CookbookFull refusal:
+                return StatusCode(
+                    Problems.CookbookFull.Status,
+                    Problems.CookbookFull.Refusing(
+                        $"A cookbook holds at most {refusal.Limit} recipes."
+                    )
+                );
+            case NoSuchCookbook:
+                return StatusCode(
+                    Problems.NoSuchCookbook.Status,
+                    Problems.NoSuchCookbook.Refusing(
+                        "There is no cookbook with that id in this household."
+                    )
+                );
+            case NoSuchRecipe:
+                return StatusCode(
+                    Problems.NoSuchRecipe.Status,
+                    Problems.NoSuchRecipe.Refusing(
+                        "There is no recipe with that id in this household."
+                    )
+                );
+            default:
+                return StatusCode(StatusCodes.Status500InternalServerError);
+        }
+    }
+}

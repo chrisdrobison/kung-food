@@ -7,6 +7,7 @@ export const appIcons = [
   'lucide:image',
   'lucide:info',
   'lucide:key-round',
+  'lucide:library',
   'lucide:list-checks',
   'lucide:log-out',
   'lucide:refrigerator',

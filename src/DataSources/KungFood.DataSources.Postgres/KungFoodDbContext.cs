@@ -1,4 +1,5 @@
 using KungFood.DataSources.Postgres.Accounts;
+using KungFood.DataSources.Postgres.Cookbooks;
 using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Imports;
@@ -35,6 +36,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<RecipeVersion> RecipeVersions => Set<RecipeVersion>();
 
     public DbSet<RecipePhoto> RecipePhotos => Set<RecipePhoto>();
+
+    public DbSet<Cookbook> Cookbooks => Set<Cookbook>();
+
+    public DbSet<CookbookRecipe> CookbookRecipes => Set<CookbookRecipe>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -281,6 +286,57 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<Recipe>()
                 .WithOne()
                 .HasForeignKey<RecipePhoto>(p => new { p.HouseholdId, p.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Cookbook>(cookbook =>
+        {
+            cookbook.ToTable("Cookbooks");
+            cookbook.HasKey(c => new { c.HouseholdId, c.Id });
+            cookbook
+                .Property(c => c.Name)
+                .HasMaxLength(Domain.Cookbooks.CookbookRules.NameMaxLength);
+            cookbook
+                .Property(c => c.Description)
+                .HasMaxLength(Domain.Cookbooks.CookbookRules.DescriptionMaxLength);
+            cookbook
+                .HasIndex(c => new { c.HouseholdId, c.NameKey })
+                .HasDatabaseName(CookbookEntityNames.NameIndex)
+                .IsUnique();
+            cookbook
+                .HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(c => c.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CookbookRecipe>(placed =>
+        {
+            placed.ToTable("CookbookRecipes", table =>
+                table.HasCheckConstraint("CK_CookbookRecipes_Position", "\"Position\" >= 0")
+            );
+            placed.HasKey(p => new
+            {
+                p.HouseholdId,
+                p.CookbookId,
+                p.RecipeId,
+            });
+            placed.HasIndex(p => new
+            {
+                p.HouseholdId,
+                p.CookbookId,
+                p.Position,
+            });
+            placed.HasIndex(p => new { p.HouseholdId, p.RecipeId });
+            placed
+                .HasOne<Cookbook>()
+                .WithMany()
+                .HasForeignKey(p => new { p.HouseholdId, p.CookbookId })
+                .OnDelete(DeleteBehavior.Cascade);
+            placed
+                .HasOne<Recipe>()
+                .WithMany()
+                .HasForeignKey(p => new { p.HouseholdId, p.RecipeId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -1,0 +1,110 @@
+using System.Text.RegularExpressions;
+using KungFood.Acceptance.Support;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace KungFood.Acceptance.Screens;
+
+public sealed class CookbooksScreen(Device device)
+{
+    private ILocator Main => device.Page.GetByRole(AriaRole.Main);
+
+    private ILocator Dialog => device.Page.GetByRole(AriaRole.Dialog);
+
+    private ILocator Rows => Main.Locator("[data-cookbook-recipe]");
+
+    private ILocator Saved => Main.Locator("[data-cookbook-saved]");
+
+    public async Task OpenListAsync()
+    {
+        await device
+            .Page.GetByRole(AriaRole.Link, new() { Name = "Cookbooks", Exact = true })
+            .Locator("visible=true")
+            .ClickAsync();
+        await Expect(device.Page).ToHaveURLAsync(new Regex("/cookbooks$"));
+        await Expect(Main.GetByText("Loading cookbooks")).ToHaveCountAsync(0);
+    }
+
+    public async Task CreateAsync(string name)
+    {
+        await Main.GetByRole(AriaRole.Button, new() { Name = "New cookbook" }).ClickAsync();
+        await Dialog.GetByRole(AriaRole.Textbox, new() { Name = "Name" }).FillAsync(name);
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Create cookbook" }).ClickAsync();
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = name, Exact = true }))
+            .ToBeVisibleAsync();
+    }
+
+    public async Task ShouldBeEmptyAsync() =>
+        await Expect(Main.Locator("[data-cookbook-empty]")).ToBeVisibleAsync();
+
+    public async Task PutTheOpenRecipeInAsync(string cookbook)
+    {
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Cookbooks", Exact = true })
+            .ClickAsync();
+        var tick = Dialog.GetByRole(AriaRole.Checkbox, new() { Name = cookbook, Exact = true });
+        await tick.ClickAsync();
+        await Expect(tick).ToBeCheckedAsync();
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+    }
+
+    public async Task FollowFromTheRecipeAsync(string cookbook)
+    {
+        await Main.GetByRole(AriaRole.Link, new() { Name = cookbook, Exact = true }).ClickAsync();
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = cookbook, Exact = true }))
+            .ToBeVisibleAsync();
+    }
+
+    public async Task AddRecipeAsync(string title)
+    {
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Add recipes" }).ClickAsync();
+        var add = Dialog.GetByRole(
+            AriaRole.Button,
+            new() { NameRegex = new Regex($"^Add {Regex.Escape(title)} to ") }
+        );
+        await add.ClickAsync();
+        await Expect(Dialog.Locator("[data-add-status]")).ToContainTextAsync($"{title} added");
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+    }
+
+    public async Task MoveUpAsync(string title)
+    {
+        var handle = Main.GetByRole(
+            AriaRole.Button,
+            new() { NameRegex = new Regex($"^Move {Regex.Escape(title)}, position") }
+        );
+        await handle.FocusAsync();
+        await handle.PressAsync("Alt+ArrowUp");
+        await Expect(Saved).ToHaveTextAsync("Saved");
+    }
+
+    public async Task RemoveAsync(string title)
+    {
+        await Main.GetByRole(
+                AriaRole.Button,
+                new() { NameRegex = new Regex($"^Remove {Regex.Escape(title)} from ") }
+            )
+            .ClickAsync();
+        await Expect(Rows.Filter(new() { HasText = title })).ToHaveCountAsync(0);
+    }
+
+    public async Task DeleteAsync()
+    {
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Delete", Exact = true }).ClickAsync();
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Delete cookbook" }).ClickAsync();
+        await Expect(device.Page).ToHaveURLAsync(new Regex("/cookbooks$"));
+    }
+
+    public async Task ReloadAsync() => await device.Page.ReloadAsync();
+
+    public async Task ShouldListInOrderAsync(params string[] titles)
+    {
+        await Expect(Rows).ToHaveCountAsync(titles.Length);
+        for (var at = 0; at < titles.Length; at++)
+            await Expect(Rows.Nth(at)).ToContainTextAsync(titles[at]);
+    }
+
+    public async Task ShouldHaveNoCookbooksAsync() =>
+        await Expect(Main.Locator("[data-cookbooks-empty]")).ToBeVisibleAsync();
+}

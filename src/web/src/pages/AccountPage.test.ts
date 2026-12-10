@@ -103,7 +103,7 @@ describe('account page', () => {
 
   it('is reachable from the account row in the sidebar', async () => {
     const app = await mountRoutedApp('/recipes', signedIn(passkeyOnly), true)
-    expect(link(app.root, 'Cook')?.getAttribute('href')).toBe('/account')
+    expect(app.root.querySelector('nav a[href="/account"]')?.textContent).toContain('Cook')
     app.stop()
   })
 

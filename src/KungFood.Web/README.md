@@ -59,3 +59,5 @@ dotnet test --project tests/KungFood.Architecture.Tests
 `Mapping/RecipeMapping.cs` carries a recipe's yield, times and notes both ways and `Mapping/RecipeHistoryMapping.cs` the history kinds for them; a bad value is a problem naming the field ([ADR 0035](../../doc/decisions/0035-yield-times-and-notes.md)).
 
 `RecipesController` has `GET .../recipes/tags` (`ListRecipeTags`) and a repeatable `tag` on the list; tag refusals are `recipe-tag-invalid` (with `field` and `reason`) and `recipe-tag-filter-too-many`.
+
+`CookbooksController` (with `Mapping/CookbookMapping.cs`) serves cookbooks under `/api/households/{householdId}`: list, create (201 and a location), get, update, delete, `PUT` and `DELETE .../cookbooks/{id}/recipes/{recipeId}`, `PUT .../cookbooks/{id}/order` and `GET .../recipes/{recipeId}/cookbooks`. Refusals are `no-such-cookbook`, `cookbook-name-invalid` (with `reason`), `cookbook-name-taken`, `cookbook-description-too-long`, `cookbook-order-mismatch` and `cookbook-full` ([ADR 0041](../../doc/decisions/0041-cookbooks.md)).

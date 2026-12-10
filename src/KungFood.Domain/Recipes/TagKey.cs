@@ -1,5 +1,4 @@
-using System.Globalization;
-using System.Text;
+using KungFood.Domain.Text;
 
 namespace KungFood.Domain.Recipes;
 
@@ -9,12 +8,5 @@ namespace KungFood.Domain.Recipes;
 /// </summary>
 public static class TagKey
 {
-    public static string Of(string label)
-    {
-        var folded = new StringBuilder();
-        foreach (var c in (RecipeTags.Clean(label) ?? "").Normalize(NormalizationForm.FormD))
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-                folded.Append(c);
-        return folded.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
-    }
+    public static string Of(string label) => TextKey.Of(label);
 }

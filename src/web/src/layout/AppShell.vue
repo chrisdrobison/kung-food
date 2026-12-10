@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppNavItem from '@/ui/AppNavItem.vue'
 import AccountLink from './AccountLink.vue'
-import { navItems } from './navItems'
+import { sideNavItems, tabNavItems } from './navItems'
 import { useMediaQuery } from './useMediaQuery'
 
 const desktop = useMediaQuery('(min-width: 64rem)')
@@ -28,7 +28,7 @@ const chrome = computed(() => !route.meta.public && !route.meta.fullscreen)
       class="fixed inset-y-0 left-0 z-10 flex w-60 flex-col gap-1 border-r border-line bg-surface p-3 pl-[max(0.75rem,env(safe-area-inset-left))]"
     >
       <p class="px-3 pt-3 pb-4 font-heading text-xl font-semibold">Kung Food</p>
-      <AppNavItem v-for="item in navItems" :key="item.to" v-bind="item" layout="inline" />
+      <AppNavItem v-for="item in sideNavItems" :key="item.to" v-bind="item" layout="inline" />
       <div class="mt-auto"><AccountLink layout="row" /></div>
     </nav>
 
@@ -53,7 +53,7 @@ const chrome = computed(() => !route.meta.public && !route.meta.fullscreen)
       aria-label="Main"
       class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col gap-1 border-t border-line bg-surface px-[max(0.5rem,env(safe-area-inset-left))] pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
-      <AppNavItem v-for="item in navItems" :key="item.to" v-bind="item" layout="stacked" />
+      <AppNavItem v-for="item in tabNavItems" :key="item.to" v-bind="item" layout="stacked" />
       <AccountLink layout="tab" />
     </nav>
   </div>

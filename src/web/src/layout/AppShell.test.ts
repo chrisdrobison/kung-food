@@ -8,7 +8,8 @@ import { mountApp } from '@/test/mountApp'
 import { stubViewport } from '@/test/viewport'
 import AppShell from './AppShell.vue'
 
-const destinations = ['Recipes', 'Plan', 'Pantry', 'List']
+const tabs = ['Recipes', 'Plan', 'Pantry', 'List']
+const side = ['Recipes', 'Cookbooks', 'Plan', 'Pantry', 'List']
 
 async function mountShell(width: number, path = '/recipes') {
   const viewport = stubViewport(width)
@@ -30,10 +31,10 @@ describe.each([
   ['desktop', 1280],
   ['phone', 390],
 ])('AppShell on %s', (_name, width) => {
-  it('has one navigation landmark listing the four destinations in order', async () => {
+  it('has one navigation landmark listing its destinations in order', async () => {
     const { wrapper, links } = await mountShell(width)
     expect(wrapper.root.querySelectorAll('nav')).toHaveLength(1)
-    expect(links().map((a) => a.textContent?.trim())).toEqual(destinations)
+    expect(links().map((a) => a.textContent?.trim())).toEqual(width >= 1024 ? side : tabs)
   })
 
   it('marks only the current destination', async () => {
@@ -47,14 +48,21 @@ describe.each([
     expect(links()[0]!.getAttribute('aria-current')).toBe('page')
   })
 
+  it('marks Cookbooks in the side bar, and Recipes in the bottom bar, on a cookbook page', async () => {
+    const { links } = await mountShell(width, '/cookbooks/any-cookbook')
+    const current = links().filter((a) => a.getAttribute('aria-current') === 'page')
+    expect(current.map((a) => a.textContent?.trim())).toEqual([width >= 1024 ? 'Cookbooks' : 'Recipes'])
+  })
+
   it('changes the main content when a destination is activated', async () => {
     const { links, main, router } = await mountShell(width)
     expect(main().querySelector('h1')?.textContent).toBe('Recipes')
-    links()[1]!.click()
+    const plan = links().find((a) => a.textContent?.trim() === 'Plan')!
+    plan.click()
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/plan')
     expect(main().querySelector('h1')?.textContent).toBe('Plan')
-    expect(links()[1]!.getAttribute('aria-current')).toBe('page')
+    expect(plan.getAttribute('aria-current')).toBe('page')
     expect(links()[0]!.hasAttribute('aria-current')).toBe(false)
   })
 
