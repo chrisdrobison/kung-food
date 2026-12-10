@@ -1,4 +1,4 @@
-using System.Text;
+using KungFood.Domain.Text;
 
 namespace KungFood.Domain.Recipes;
 
@@ -11,27 +11,7 @@ public static class RecipeTags
     public const int SuggestedMax = 10;
 
     /// <summary>A typed label with its edges trimmed and inner whitespace (line breaks included) collapsed to single spaces; null when nothing is left.</summary>
-    public static string? Clean(string? typed)
-    {
-        if (string.IsNullOrWhiteSpace(typed))
-            return null;
-
-        var label = new StringBuilder();
-        var gap = false;
-        foreach (var c in typed.Trim())
-        {
-            if (char.IsWhiteSpace(c))
-                gap = true;
-            else
-            {
-                if (gap)
-                    label.Append(' ');
-                gap = false;
-                label.Append(c);
-            }
-        }
-        return label.ToString();
-    }
+    public static string? Clean(string? typed) => TextKey.Clean(typed);
 
     /// <summary>The labels cleaned, in order, with the empty ones dropped.</summary>
     public static IReadOnlyList<string> CleanAll(IEnumerable<string?>? typed) =>

@@ -101,6 +101,42 @@ internal static class Problems
         StatusCodes.Status400BadRequest
     );
 
+    internal static readonly Problem NoSuchCookbook = new(
+        "urn:kungfood:problem:no-such-cookbook",
+        "No such cookbook",
+        StatusCodes.Status404NotFound
+    );
+
+    internal static readonly Problem CookbookNameInvalid = new(
+        "urn:kungfood:problem:cookbook-name-invalid",
+        "The cookbook's name is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem CookbookNameTaken = new(
+        "urn:kungfood:problem:cookbook-name-taken",
+        "Another cookbook has that name",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem CookbookDescriptionTooLong = new(
+        "urn:kungfood:problem:cookbook-description-too-long",
+        "The cookbook's description is too long",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem CookbookOrderMismatch = new(
+        "urn:kungfood:problem:cookbook-order-mismatch",
+        "That order is not the cookbook's recipes",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem CookbookFull = new(
+        "urn:kungfood:problem:cookbook-full",
+        "The cookbook holds as many recipes as it may",
+        StatusCodes.Status409Conflict
+    );
+
     internal static readonly Problem RecipeChanged = new(
         "urn:kungfood:problem:recipe-changed",
         "The recipe changed since it was opened",

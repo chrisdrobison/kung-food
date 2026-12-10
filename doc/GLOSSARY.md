@@ -22,7 +22,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Term | Meaning |
 |---|---|
 | Cook log entry | A record that a recipe was cooked: date, scale, note, and a verdict per eater. "Cook log" is the collection of these. |
-| Cookbook | An ordered collection of recipes, with sections. A recipe lives in one household and can appear in many cookbooks. |
+| Cookbook | A named, ordered collection of a household's recipes (built: no sections yet; see [0041](decisions/0041-cookbooks.md)). A recipe lives in one household and can appear in many cookbooks. |
 | Cook mode | A full-screen layout for cooking: one step in large type, that step's ingredients, timers, screen kept awake. |
 | Fork | A copy of a shared recipe saved into your household ("save a copy"), with attribution and a link to the original. |
 | Ingredient group | A named section of ingredients ("Marinade", "Sauce"). A recipe with no sections has one unnamed group. Order is preserved. |

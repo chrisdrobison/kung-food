@@ -30,3 +30,5 @@ dotnet test --project tests/KungFood.Specs
 `Recipes/RecipeSearchDocument.cs` is the plain text a recipe is searched by (title, ingredient lines, notes and steps), `RecipeMatch` and `RecipeMatchKind` say where a search matched, and `RecipeSnippet` cuts a note or step to at most 120 characters around the query ([ADR 0037](../../doc/decisions/0037-recipe-search.md)).
 
 `Recipes/TagKey.cs` is the one rule for "the same tag" (lower case, accents removed), `RecipeTags.cs` the label rules (1 to 40 characters, at most 20, no comma or control character, no repeat by key) and `Suggest`, which turns a page's keywords, categories and cuisines into suggested tags; `TagAdded` and `TagRemoved` are the history's changes ([ADR 0038](../../doc/decisions/0038-recipe-tags.md)).
+
+`Text/TextKey.cs` is the shared "same text" rule (`Clean`, `Of`) that `TagKey` and a cookbook's name key use. `Cookbooks/` holds `Cookbook` (the recipe ids in the cookbook's own order), `CookbookRules` (name 1 to 80, description 500, at most 500 recipes, `IsReorderingOf`), and the read shapes `CookbookListing`, `CookbookContents` and `CookbookRef` ([ADR 0041](../../doc/decisions/0041-cookbooks.md)).

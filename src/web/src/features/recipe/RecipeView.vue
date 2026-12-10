@@ -5,6 +5,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import { equals, ratioToString, servingsFactor, type Ratio } from '@/kitchen'
+import RecipeCookbooks from '../cookbook/RecipeCookbooks.vue'
 import { hasRunningTimer } from './cook/cookTimers'
 import DeleteRecipe from './delete/DeleteRecipe.vue'
 import RecipePhotoArea from './photo/RecipePhotoArea.vue'
@@ -94,6 +95,7 @@ const panels = [
       label="Cook"
       :to="`/recipes/${recipe.id}/cook`"
     />
+    <RecipeCookbooks :recipe-id="recipe.id" :title="recipe.title" :offline="offline" />
     <p v-if="timerRunning" class="mt-2" data-cook-timer-note>
       A cook mode timer is still running.
       <RouterLink :to="`/recipes/${recipe.id}/cook`" class="underline">Open cook mode</RouterLink>

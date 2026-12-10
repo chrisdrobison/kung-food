@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210023438_AddRecipeTags";
+    public override string LastMigrationId => "20261210042636_AddCookbooks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -133,6 +133,68 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AccountId");
 
                 b.ToTable("AccountPasskeys");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Cookbooks.Cookbook", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.Property<string>("NameKey")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "NameKey")
+                    .IsUnique()
+                    .HasDatabaseName("IX_Cookbooks_HouseholdId_NameKey");
+
+                b.ToTable("Cookbooks");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Cookbooks.CookbookRecipe", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CookbookId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.HasKey("HouseholdId", "CookbookId", "RecipeId");
+
+                b.HasIndex("HouseholdId", "RecipeId");
+
+                b.HasIndex("HouseholdId", "CookbookId", "Position");
+
+                b.ToTable("CookbookRecipes", t =>
+                    {
+                        t.HasCheckConstraint("CK_CookbookRecipes_Position", "\"Position\" >= 0");
+                    });
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Eaters.Eater", b =>
@@ -786,6 +848,30 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", null)
                     .WithMany("Passkeys")
                     .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Cookbooks.Cookbook", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Cookbooks.CookbookRecipe", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Cookbooks.Cookbook", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "CookbookId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("KungFood.DataSources.Postgres.Recipes.Recipe", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "RecipeId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

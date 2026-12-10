@@ -11,16 +11,16 @@ const props = withDefaults(
     icon?: AppIconName
     accessibleName?: string
     layout?: 'stacked' | 'inline'
+    alsoUnder?: string[]
   }>(),
   { layout: 'inline' },
 )
 
 const route = useRoute()
 const router = useRouter()
-const current = computed(() => {
-  const base = router.resolve(props.to).path
-  return route.path === base || route.path.startsWith(`${base}/`)
-})
+const current = computed(() =>
+  [router.resolve(props.to).path, ...(props.alsoUnder ?? [])].some((base) => route.path === base || route.path.startsWith(`${base}/`)),
+)
 </script>
 
 <template>
