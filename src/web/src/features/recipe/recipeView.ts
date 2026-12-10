@@ -1,5 +1,5 @@
 import type { CookLogSummaryDetail, RecipePhotoDetail } from '@/api'
-import { type Quantity, type Ratio, type UnitSystem, DEFAULT_TOLERANCE, displayQuantity, ratio, renderDisplayed, scale } from '@/kitchen'
+import { type EstimatedWeight, type Quantity, type Ratio, type UnitSystem, DEFAULT_TOLERANCE, displayQuantity, ratio, renderDisplayed, scale, weightViewAmount } from '@/kitchen'
 
 export interface Ingredient {
   id: string
@@ -7,6 +7,8 @@ export interface Ingredient {
   food: string | null
   note: string | null
   quantity: Quantity | null
+  /** The API's estimated weight for the stored amount; absent when it gave none. */
+  weight?: EstimatedWeight
   knownFood?: { id: string; name: string; aisle: string } | null
 }
 
@@ -104,9 +106,13 @@ export const scaleOptions = [
   { label: '3×', value: '3' },
 ]
 
-export const unitOptions: { label: string; value: UnitSystem }[] = [
+/** What a recipe's amounts are shown in: a unit system, or grams where Kung Food can weigh the line. */
+export type UnitView = UnitSystem | 'weight'
+
+export const unitOptions: { label: string; value: UnitView }[] = [
   { label: 'US', value: 'us' },
   { label: 'Metric', value: 'metric' },
+  { label: 'Weight', value: 'weight' },
 ]
 
 /** A factor kept as text: a whole number or a fraction, above zero. */
@@ -117,11 +123,24 @@ export function parseScale(value: string) {
   return ratio(BigInt(numerator!), BigInt(denominator))
 }
 
-/** The amount at this scale and units, or an empty string for a line with no quantity. */
-export function ingredientAmount(ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitSystem) {
-  if (!ingredient.quantity) return ''
-  return renderDisplayed(displayQuantity(scale(ingredient.quantity, factor), view, DEFAULT_TOLERANCE))
+/** The amount at this scale and units, and whether it is an estimate (its text then begins with "~"). Empty for a line with no quantity. */
+export function ingredientShown(ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView) {
+  if (!ingredient.quantity) return { text: '', estimate: false }
+  if (view === 'weight') {
+    const { text, isEstimate } = weightViewAmount(ingredient.quantity, ingredient.weight, factor, DEFAULT_TOLERANCE)
+    return { text, estimate: isEstimate }
+  }
+  return { text: renderDisplayed(displayQuantity(scale(ingredient.quantity, factor), view, DEFAULT_TOLERANCE)), estimate: false }
 }
+
+/** The amount at this scale and units, or an empty string for a line with no quantity. */
+export const ingredientAmount = (ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView) =>
+  ingredientShown(ingredient, factor, view).text
+
+/** An estimate's text said in words: "~250 g" is "about 250 g, estimated". */
+export const estimateWords = (text: string) => `about ${text.replace(/^~/, '')}, estimated`
+
+export const weightNote = '~ marks an estimate from USDA average weights.'
 
 /** The food and its note, or the original text when the line has no food. */
 export const ingredientLabel = (ingredient: Ingredient) =>

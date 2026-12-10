@@ -15,7 +15,8 @@ import DownloadRecipe from '../export/DownloadRecipe.vue'
 import RecipePhotoArea from './photo/RecipePhotoArea.vue'
 import RecipeFactsRow from './RecipeFactsRow.vue'
 import ServingsStepper from './ServingsStepper.vue'
-import { foodNote, ingredientAmount, ingredientLabel, parseScale, scaleOptions, stepPieces, unitOptions, type Ingredient, type Recipe } from './recipeView'
+import IngredientAmount from './IngredientAmount.vue'
+import { foodNote, ingredientLabel, ingredientShown, parseScale, scaleOptions, stepPieces, unitOptions, weightNote, type Ingredient, type Recipe } from './recipeView'
 import { factorWords, servingsAt, servingsBase, servingsLabel } from './servings'
 import { useRecipeView } from './useRecipeView'
 import { useWakeLock } from './useWakeLock'
@@ -56,6 +57,12 @@ const stepGroups = computed(() => {
 
 const ingredients = computed(
   () => new Map(props.recipe.groups.flatMap((group) => group.ingredients).map((ingredient): [string, Ingredient] => [ingredient.id, ingredient])),
+)
+
+const hasEstimate = computed(
+  () =>
+    units.value === 'weight' &&
+    props.recipe.groups.some((group) => group.ingredients.some((ingredient) => ingredientShown(ingredient, factor.value, units.value).estimate)),
 )
 
 const panels = [
@@ -145,14 +152,13 @@ const panels = [
               :aria-describedby="ingredient.knownFood ? `food-${ingredient.id}` : undefined"
               class="flex gap-3 py-2"
             >
-              <span data-amount class="w-28 shrink-0 font-medium tabular-nums">
-                {{ ingredientAmount(ingredient, factor, units) }}
-              </span>
+              <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" />
               <span data-name>{{ ingredientLabel(ingredient) }}</span>
               <span v-if="ingredient.knownFood" :id="`food-${ingredient.id}`" class="sr-only">{{ foodNote(ingredient.knownFood) }}</span>
             </li>
           </ul>
         </section>
+        <p v-if="hasEstimate" class="text-sm text-ink-muted" data-weight-note>{{ weightNote }}</p>
       </template>
       <template #method>
         <p v-if="recipe.stepGroups.every((group) => group.steps.length === 0)" class="text-ink-muted">

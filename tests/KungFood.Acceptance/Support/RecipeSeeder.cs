@@ -104,6 +104,54 @@ public sealed class RecipeSeeder(Device device)
             ]
         );
 
+    // Flour in cups, butter in grams and a line no food matches, for a recipe that makes the given servings.
+    public Task AddWeighableAsync(
+        string title,
+        int servings,
+        string flour,
+        string butter,
+        string unweighable
+    ) =>
+        PostAsync(
+            title,
+            [
+                new
+                {
+                    name = "Dough",
+                    lines = new object[]
+                    {
+                        new
+                        {
+                            text = flour,
+                            quantity = new { numerator = 2, denominator = 1 },
+                            unit = "cup",
+                            food = "all-purpose flour",
+                        },
+                        new
+                        {
+                            text = butter,
+                            quantity = new { numerator = 200, denominator = 1 },
+                            unit = "g",
+                            food = "butter",
+                        },
+                        new
+                        {
+                            text = unweighable,
+                            quantity = new { numerator = 1, denominator = 1 },
+                            unit = "cup",
+                            food = "dragon fruit nectar",
+                        },
+                    },
+                },
+            ],
+            "Mix.",
+            recipeYield: new
+            {
+                amount = new { numerator = servings, denominator = 1 },
+                unit = "servings",
+            }
+        );
+
     // Four steps; the third says to simmer for 30 minutes.
     public Task AddSimmeringAsync(string title) =>
         PostAsync(
@@ -137,7 +185,8 @@ public sealed class RecipeSeeder(Device device)
         object[] ingredientGroups,
         string step,
         string[]? tags = null,
-        object[]? stepGroups = null
+        object[]? stepGroups = null,
+        object? recipeYield = null
     )
     {
         var households = await device.Api.GetAsync(
@@ -162,6 +211,7 @@ public sealed class RecipeSeeder(Device device)
                             new { name = "Cook", steps = new[] { new { text = step } } },
                         },
                     ["tags"] = tags,
+                    ["yield"] = recipeYield,
                 },
             }
         );

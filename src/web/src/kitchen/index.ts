@@ -14,5 +14,6 @@ export {
 export type { CountNames, DisplayAmount, DisplayForm, DisplayTerm, DisplayedQuantity } from './displayTypes'
 export { DEFAULT_TOLERANCE, STRICT_TOLERANCE, displayQuantity } from './quantityDisplay'
 export { renderDisplayed } from './displayText'
+export { type EstimatedWeight, type WeightViewAmount, weightViewAmount } from './weightViewDisplay'
 export { type ScaledYield, scaleYield, servingsFactor, yieldText } from './servings'
 export { type ParsedIngredientLine, parseIngredientLine } from './ingredientLine'

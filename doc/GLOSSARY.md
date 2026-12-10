@@ -63,7 +63,8 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Scale | The factor a recipe is multiplied by, set by servings, a factor, an anchor ingredient or a pan size. |
 | Scale mode | How a food responds to scaling: Linear, Discrete, Sublinear, Fixed or ToTaste. Set on the food, overridable on an ingredient line. |
 | Unit | A measure with a code, a dimension, a unit system and an exact factor to mL or g. |
-| Unit system | A display preference: US customary, metric or by weight. Set per user, overridable per recipe view. |
+| Unit system | A display preference: US customary, metric or by weight. Set per user, overridable per recipe view. Today the unit control on a recipe offers US, Metric and Weight, kept per recipe on the device; no per-user default yet. |
+| Weight view | A recipe shown in grams wherever a line has a weight: a stated weight as the metric view shows it, an estimate from the API scaled by the recipe's scale and marked `~` ("about 250 g, estimated"), a volume under one US tablespoon and any line with no weight as the metric view shows it ([ADR 0047](decisions/0047-weight-view.md)). Engine: `WeightViewDisplay`. |
 
 ## Import
 

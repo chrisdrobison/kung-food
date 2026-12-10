@@ -1,0 +1,73 @@
+using System.Numerics;
+using System.Text.Json;
+
+namespace KungFood.Kitchen.Tests;
+
+public static class WeightViewFixtures
+{
+    public static IReadOnlyList<WeightViewFixtureRow> Rows { get; } = Load();
+
+    private static List<WeightViewFixtureRow> Load()
+    {
+        var directory = Path.Combine(AppContext.BaseDirectory, "fixtures", "weight-view");
+        var rows = new List<WeightViewFixtureRow>();
+        foreach (
+            var path in Directory
+                .GetFiles(directory, "*.json")
+                .OrderBy(p => p, StringComparer.Ordinal)
+        )
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            foreach (var row in document.RootElement.GetProperty("rows").EnumerateArray())
+            {
+                var expect = row.GetProperty("expect");
+                rows.Add(
+                    new WeightViewFixtureRow(
+                        row.GetProperty("id").GetString()!,
+                        ParseQuantity(row.GetProperty("input")),
+                        row.TryGetProperty("weight", out var weight) ? ParseWeight(weight) : null,
+                        Fraction(row.GetProperty("scale")),
+                        expect.GetProperty("text").GetString()!,
+                        expect.GetProperty("estimate").GetBoolean()
+                    )
+                );
+            }
+        }
+        return rows;
+    }
+
+    private static FoodWeight ParseWeight(JsonElement weight) =>
+        new(
+            Fraction(weight.GetProperty("grams")),
+            weight.TryGetProperty("gramsTo", out var to) ? Fraction(to) : null,
+            Estimated: true
+        );
+
+    private static Quantity ParseQuantity(JsonElement input)
+    {
+        var kind = input.GetProperty("kind").GetString();
+        if (kind == "toTaste")
+        {
+            return Quantity.ToTaste();
+        }
+        var unit = input.TryGetProperty("unit", out var code)
+            ? Unit.Find(code.GetString()!)!
+            : null;
+        var amount = Fraction(input.GetProperty("amount"));
+        return kind switch
+        {
+            "exact" => Quantity.Exact(amount, unit),
+            "approximate" => Quantity.Approximate(amount, unit),
+            "range" => Quantity.Range(amount, Fraction(input.GetProperty("to")), unit),
+            _ => throw new InvalidDataException($"Unknown quantity kind '{kind}'."),
+        };
+    }
+
+    private static Rational Fraction(JsonElement fraction) =>
+        new(Integer(fraction.GetProperty("n")), Integer(fraction.GetProperty("d")));
+
+    private static BigInteger Integer(JsonElement value) =>
+        BigInteger.Parse(
+            value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText()
+        );
+}

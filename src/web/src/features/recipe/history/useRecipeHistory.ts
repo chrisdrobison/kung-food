@@ -59,7 +59,7 @@ export function useRecipeHistory(recipeId: string) {
   async function loadChanges(entry: HistoryEntry, since: number) {
     try {
       const changes = await loadVersionChanges(recipeId, entry.version, since)
-      entry.changes = { status: 'ready', sentences: describeChanges(changes, units.value) }
+      entry.changes = { status: 'ready', sentences: describeChanges(changes, units.value === 'weight' ? 'metric' : units.value) }
     } catch {
       entry.changes = { status: 'failed', sentences: [] }
     }

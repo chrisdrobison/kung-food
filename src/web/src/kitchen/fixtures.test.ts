@@ -16,6 +16,7 @@ import {
   renderDisplayed,
   scale,
   toTaste,
+  weightViewAmount,
 } from './index'
 
 interface Fraction {
@@ -106,5 +107,36 @@ describe('Kitchen golden fixtures', () => {
       high: describeExpected(row.expect.high),
     })
     expect(renderDisplayed(shown, row.names)).toBe(row.expect.text)
+  })
+})
+
+interface WeightViewRow {
+  id: string
+  input: Row['input']
+  weight?: { grams: Fraction; gramsTo?: Fraction }
+  scale: Fraction
+  expect: { text: string; estimate: boolean }
+}
+
+const weightViewDirectory = join(fixtureDirectory, 'weight-view')
+
+const weightViewRows: WeightViewRow[] = readdirSync(weightViewDirectory)
+  .filter((name) => name.endsWith('.json'))
+  .sort()
+  .flatMap((name) => (JSON.parse(readFileSync(join(weightViewDirectory, name), 'utf8')) as { rows: WeightViewRow[] }).rows)
+
+describe('Weight view golden fixtures', () => {
+  it('reads the shared fixture files', () => {
+    expect(weightViewRows.length).toBeGreaterThanOrEqual(30)
+  })
+
+  it.each(weightViewRows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
+    const estimate = row.weight
+      ? { grams: fraction(row.weight.grams), ...(row.weight.gramsTo ? { gramsTo: fraction(row.weight.gramsTo) } : {}) }
+      : undefined
+    const shown = weightViewAmount(inputQuantity(row.input), estimate, fraction(row.scale))
+
+    expect(shown.text).toBe(row.expect.text)
+    expect(shown.isEstimate).toBe(row.expect.estimate)
   })
 })

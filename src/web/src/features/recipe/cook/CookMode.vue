@@ -8,7 +8,8 @@ import AppSheet from '@/ui/AppSheet.vue'
 import { useMediaQuery } from '@/layout/useMediaQuery'
 import CookedThisButton from '@/features/cookLog/CookedThisButton.vue'
 import { useCookLog } from '@/features/cookLog/useCookLog'
-import { parseScale, stepPieces, ingredientAmount, ingredientLabel, type Ingredient, type Recipe } from '../recipeView'
+import IngredientAmount from '../IngredientAmount.vue'
+import { parseScale, stepPieces, ingredientAmount, ingredientLabel, ingredientShown, weightNote, type Ingredient, type Recipe } from '../recipeView'
 import { factorWords, servingsAt, servingsBase, servingsInputText } from '../servings'
 import { useRecipeView } from '../useRecipeView'
 import { useWakeLock } from '../useWakeLock'
@@ -47,6 +48,9 @@ const ingredients = computed(
   () => new Map(props.recipe.groups.flatMap((group) => group.ingredients).map((ingredient): [string, Ingredient] => [ingredient.id, ingredient])),
 )
 const amountOf = (ingredient: Ingredient) => ingredientAmount(ingredient, factor.value, units.value)
+
+const hasEstimate = (list: Ingredient[]) => list.some((ingredient) => ingredientShown(ingredient, factor.value, units.value).estimate)
+const allIngredients = computed(() => props.recipe.groups.flatMap((group) => group.ingredients))
 
 const entry = computed(() => steps[current.value - 1]!)
 const pieces = computed(() => stepPieces(entry.value.step))
@@ -220,7 +224,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
           <template v-for="(piece, at) in cut.segments" :key="at">
             <template v-if="piece.lineId && ingredients.has(piece.lineId)">
               <span data-step-link class="rounded-sm bg-sunken px-1 font-medium ring-1 ring-line">{{ piece.text }}</span>
-              <span v-if="amountOf(ingredients.get(piece.lineId)!)" data-inline-amount class="text-ink-muted"> ({{ amountOf(ingredients.get(piece.lineId)!) }})</span>
+              <span v-if="amountOf(ingredients.get(piece.lineId)!)" data-inline-amount class="text-ink-muted"> (<IngredientAmount :ingredient="ingredients.get(piece.lineId)!" :factor="factor" :units="units" />)</span>
             </template>
             <button
               v-else-if="piece.time"
@@ -254,10 +258,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
         <section v-if="linked.length > 0" class="mt-8" aria-label="Ingredients for this step" data-step-ingredients>
           <ul class="divide-y divide-line text-lg">
             <li v-for="ingredient in linked" :key="ingredient.id" data-step-ingredient class="flex gap-3 py-2">
-              <span data-amount class="w-28 shrink-0 font-medium tabular-nums">{{ amountOf(ingredient) }}</span>
+              <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" />
               <span data-name>{{ ingredientLabel(ingredient) }}</span>
             </li>
           </ul>
+          <p v-if="hasEstimate(linked)" class="mt-2 text-sm text-ink-muted" data-weight-note>{{ weightNote }}</p>
         </section>
       </div>
       <div v-if="current === total" class="mx-auto max-w-[40rem] pb-4" data-cook-done>
@@ -308,10 +313,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
               :model-value="ticked.has(ingredient.id)"
               :label="`${amountOf(ingredient)} ${ingredientLabel(ingredient)}`.trim()"
               @update:model-value="toggle(ingredient.id, $event === true)"
-            />
+            >
+              <template v-if="ingredientShown(ingredient, factor, units).estimate" #label
+                ><IngredientAmount :ingredient="ingredient" :factor="factor" :units="units" /> {{ ingredientLabel(ingredient) }}</template
+              >
+            </AppCheckbox>
           </li>
         </ul>
       </section>
+      <p v-if="hasEstimate(allIngredients)" class="text-sm text-ink-muted" data-weight-note>{{ weightNote }}</p>
     </AppSheet>
   </div>
 </template>

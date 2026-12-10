@@ -26,6 +26,11 @@
       CopyToOutputDirectory="PreserveNewest"
     />
     <None
+      Include="../../src/fixtures/kitchen/weight-view/*.json"
+      Link="fixtures/weight-view/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
       Include="../../src/fixtures/kitchen/parse/*.json"
       Link="fixtures/parse/%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"
