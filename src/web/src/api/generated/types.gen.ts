@@ -793,6 +793,7 @@ export type IngredientLineDetail = {
      */
     note: null | string;
     quantityTo: null | Fraction;
+    knownFood?: null | KnownFoodDetail;
 };
 
 /**
@@ -868,6 +869,28 @@ export type InvitationToken = {
  */
 export type JsonElement = {
     [key: string]: unknown;
+};
+
+/**
+ * A food of the shared catalogue that an ingredient line is about.
+ */
+export type KnownFoodDetail = {
+    /**
+     * The food's stable id, such as `green-onion`.
+     */
+    id: string;
+    /**
+     * The food's name.
+     */
+    name: string;
+    /**
+     * The food's category, such as `Vegetable`.
+     */
+    category: string;
+    /**
+     * The shop aisle the food is usually in, such as `Produce`.
+     */
+    aisle: string;
 };
 
 /**

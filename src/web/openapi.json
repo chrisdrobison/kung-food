@@ -5325,6 +5325,17 @@
                 "$ref": "#/components/schemas/Fraction"
               }
             ]
+          },
+          "knownFood": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The catalogue food the line is about. Worked out when the recipe is read, never stored; null when the catalogue does not know the food, and in the lines of a history comparison.",
+                "$ref": "#/components/schemas/KnownFoodDetail"
+              }
+            ]
           }
         }
       },
@@ -5438,6 +5449,34 @@
       "JsonElement": {
         "type": "object",
         "description": "A JSON object whose members the WebAuthn specification defines."
+      },
+      "KnownFoodDetail": {
+        "required": [
+          "id",
+          "name",
+          "category",
+          "aisle"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The food\u0027s stable id, such as \u0060green-onion\u0060."
+          },
+          "name": {
+            "type": "string",
+            "description": "The food\u0027s name."
+          },
+          "category": {
+            "type": "string",
+            "description": "The food\u0027s category, such as \u0060Vegetable\u0060."
+          },
+          "aisle": {
+            "type": "string",
+            "description": "The shop aisle the food is usually in, such as \u0060Produce\u0060."
+          }
+        },
+        "description": "A food of the shared catalogue that an ingredient line is about."
       },
       "NewAccount": {
         "required": [

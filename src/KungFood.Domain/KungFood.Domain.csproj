@@ -2,4 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../KungFood.Kitchen/KungFood.Kitchen.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Foods/foods.json" />
+  </ItemGroup>
 </Project>

@@ -2,6 +2,7 @@ using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.ArchiveRestores;
 using KungFood.DataSources.Postgres.Cookbooks;
 using KungFood.DataSources.Postgres.Eaters;
+using KungFood.DataSources.Postgres.Foods;
 using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
@@ -39,5 +40,6 @@ public static class PostgresServices
         builder.Services.AddScoped<IImportRepository, ImportRepository>();
         builder.Services.AddScoped<IArchiveRestoreRepository, ArchiveRestoreRepository>();
         builder.Services.AddScoped<IModelUsageRepository, ModelUsageRepository>();
+        builder.Services.AddSingleton<IFoodCatalogue, PostgresFoodCatalogue>();
     }
 }

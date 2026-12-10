@@ -3,7 +3,7 @@ import { frac, line, linkedSoup, soup } from '@/test/recipeFakes'
 import { fixtureRowFor } from '@/test/kitchenFixtures'
 import type { UnitSystem } from '@/kitchen'
 import { recipeFromApi } from './recipeFromApi'
-import { type Ingredient, type Step, ingredientAmount, ingredientLabel, parseScale, stepPieces } from './recipeView'
+import { type Ingredient, type Step, foodNote, ingredientAmount, ingredientLabel, parseScale, stepPieces } from './recipeView'
 
 const only = (over: Parameters<typeof line>[1]) => recipeFromApi({
   ...soup,
@@ -164,5 +164,16 @@ describe('where a recipe came from', () => {
 
     expect(recipeFromApi({ ...soup, provenance: page }).source).toEqual({ kind: 'page', url: 'https://recipes.example/stew', host: 'recipes.example' })
     expect(recipeFromApi({ ...soup, provenance: page }).imported?.pasted).toBeUndefined()
+  })
+})
+
+describe('a line the catalogue knows', () => {
+  it('keeps the food it was matched to and reads a line with none as having none', () => {
+    const known = only({ knownFood: { id: 'green-onion', name: 'Green onion', category: 'Vegetable', aisle: 'Produce' } })
+
+    expect(known.knownFood).toEqual({ id: 'green-onion', name: 'Green onion', aisle: 'Produce' })
+    expect(foodNote(known.knownFood!)).toBe('Green onion, produce')
+    expect(foodNote({ name: 'Butter', aisle: 'DairyAndEggs' })).toBe('Butter, dairy and eggs')
+    expect(only({}).knownFood).toBeNull()
   })
 })

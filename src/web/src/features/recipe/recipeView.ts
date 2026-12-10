@@ -7,7 +7,10 @@ export interface Ingredient {
   food: string | null
   note: string | null
   quantity: Quantity | null
+  knownFood?: { id: string; name: string; aisle: string } | null
 }
+
+export const foodNote = (food: { name: string; aisle: string }) => `${food.name}, ${food.aisle.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ And /, ' and ').toLowerCase()}`
 
 export interface IngredientGroup {
   id: string

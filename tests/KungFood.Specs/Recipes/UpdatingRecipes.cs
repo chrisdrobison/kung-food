@@ -227,7 +227,7 @@ public class UpdatingRecipes
 
         var read = (await system.Send<Result<Recipe>>(new GetRecipe(sam.Caller, made.Id))).Value;
         await Assert.That(((RecipeInvalid)refused.Errors.Single()).Field).IsEqualTo("title");
-        await Assert.That(read).IsEqualTo(made);
+        await Assert.That(RecipeShape.Of(read)).IsEqualTo(RecipeShape.Of(made));
     }
 
     [Test]
@@ -262,7 +262,7 @@ public class UpdatingRecipes
         var read = (await system.Send<Result<Recipe>>(new GetRecipe(sam.Caller, made.Id))).Value;
         await Assert.That(asAlex.HasError<NoSuchRecipe>()).IsTrue();
         await Assert.That(missing.HasError<NoSuchRecipe>()).IsTrue();
-        await Assert.That(read).IsEqualTo(made);
+        await Assert.That(RecipeShape.Of(read)).IsEqualTo(RecipeShape.Of(made));
     }
 
     [Test]

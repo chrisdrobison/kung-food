@@ -134,7 +134,7 @@ public class RecipeHistory
         var read = (await system.Send<Result<Recipe>>(new GetRecipe(sam.Caller, first.Id))).Value;
         await Assert.That(refused.HasError<RecipeChanged>()).IsTrue();
         await Assert.That(((RecipeInvalid)unversioned.Errors.Single()).Field).IsEqualTo("version");
-        await Assert.That(read).IsEqualTo(second);
+        await Assert.That(RecipeShape.Of(read)).IsEqualTo(RecipeShape.Of(second));
     }
 
     [Test]
@@ -174,7 +174,7 @@ public class RecipeHistory
         await Assert.That(listed.HasError<NoSuchRecipe>()).IsTrue();
         await Assert.That(compared.HasError<NoSuchRecipe>()).IsTrue();
         await Assert.That(restored.HasError<NoSuchRecipe>()).IsTrue();
-        await Assert.That(read).IsEqualTo(second);
+        await Assert.That(RecipeShape.Of(read)).IsEqualTo(RecipeShape.Of(second));
     }
 
     [Test]

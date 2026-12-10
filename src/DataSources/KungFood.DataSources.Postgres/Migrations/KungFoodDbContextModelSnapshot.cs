@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210130719_AddArchiveRestores";
+    public override string LastMigrationId => "20261210142323_AddFoodCatalogue";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -272,6 +272,69 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("HouseholdId", "Id");
 
                 b.ToTable("Eaters");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.Food", b =>
+            {
+                b.Property<string>("Id")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Aisle")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.HasKey("Id");
+
+                b.ToTable("Foods");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.FoodName", b =>
+            {
+                b.Property<string>("FoodId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.HasKey("FoodId", "Position");
+
+                b.ToTable("FoodNames");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.FoodSeedState", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Hash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTimeOffset>("LoadedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("FoodSeedStates");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Household", b =>
@@ -754,6 +817,30 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("RecipeId")
                     .HasColumnType("uuid");
 
+                b.Property<Guid[]>("FoodLineIds")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid[]")
+                    .HasDefaultValueSql("'{}'::uuid[]");
+
+                b.Property<string[]>("FoodNames")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text[]")
+                    .HasDefaultValueSql("'{}'::text[]");
+
+                b.Property<string>("FoodText")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValueSql("''");
+
+                b.Property<NpgsqlTsVector>("FoodVector")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("tsvector")
+                    .HasDefaultValueSql("''::tsvector");
+
                 b.Property<string>("Text")
                     .IsRequired()
                     .HasColumnType("text");
@@ -768,14 +855,23 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("HouseholdId", "RecipeId");
 
-                var index = b.HasIndex("Text");
+                var index = b.HasIndex("FoodText");
 
                 NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
                 NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
 
-                var index0 = b.HasIndex("Vector");
+                var index0 = b.HasIndex("FoodVector");
 
                 NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
+
+                var index1 = b.HasIndex("Text");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index1, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index1, new[] { "gin_trgm_ops" });
+
+                var index2 = b.HasIndex("Vector");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index2, "gin");
 
                 b.ToTable("RecipeSearch");
             });
@@ -946,6 +1042,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.FoodName", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Foods.Food", null)
+                    .WithMany("Names")
+                    .HasForeignKey("FoodId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Member", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", "Account")
@@ -1082,6 +1187,11 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ExternalLogins");
 
                 b.Navigation("Passkeys");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.Food", b =>
+            {
+                b.Navigation("Names");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Household", b =>

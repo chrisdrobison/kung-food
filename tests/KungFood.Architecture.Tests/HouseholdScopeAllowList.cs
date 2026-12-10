@@ -40,6 +40,11 @@ public static class HouseholdScopeAllowList
     [
         new(typeof(IAccountRepository), null, "Accounts belong to people, not to households."),
         new(
+            typeof(IFoodCatalogue),
+            null,
+            "The food catalogue is reference data shared by every household and holds no household data."
+        ),
+        new(
             typeof(IImageProcessor),
             null,
             "Works on the bytes it is handed and keeps nothing, so it has no household data to scope."

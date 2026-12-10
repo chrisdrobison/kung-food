@@ -29,6 +29,7 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IEaterRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IInvitationRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IRecipeRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IFoodCatalogue>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IRecipePhotoRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<ICookbookRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IImportRepository>();

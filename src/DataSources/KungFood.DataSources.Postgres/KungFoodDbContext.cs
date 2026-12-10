@@ -2,6 +2,7 @@ using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.ArchiveRestores;
 using KungFood.DataSources.Postgres.Cookbooks;
 using KungFood.DataSources.Postgres.Eaters;
+using KungFood.DataSources.Postgres.Foods;
 using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
@@ -43,6 +44,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<ArchiveRestore> ArchiveRestores => Set<ArchiveRestore>();
 
     public DbSet<CookbookRecipe> CookbookRecipes => Set<CookbookRecipe>();
+
+    public DbSet<Foods.Food> Foods => Set<Foods.Food>();
+
+    public DbSet<FoodSeedState> FoodSeedStates => Set<FoodSeedState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -369,10 +374,55 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             search.HasIndex(s => s.Vector).HasMethod("gin");
             search.HasIndex(s => s.Text).HasMethod("gin").HasOperators("gin_trgm_ops");
             search
+                .Property(s => s.FoodLineIds)
+                .HasColumnType("uuid[]")
+                .HasDefaultValueSql("'{}'::uuid[]");
+            search
+                .Property(s => s.FoodNames)
+                .HasColumnType("text[]")
+                .HasDefaultValueSql("'{}'::text[]");
+            search
+                .Property(s => s.FoodVector)
+                .HasColumnType("tsvector")
+                .HasDefaultValueSql("''::tsvector");
+            search.Property(s => s.FoodText).HasDefaultValueSql("''");
+            search.HasIndex(s => s.FoodVector).HasMethod("gin");
+            search.HasIndex(s => s.FoodText).HasMethod("gin").HasOperators("gin_trgm_ops");
+            search
                 .HasOne<Recipe>()
                 .WithOne()
                 .HasForeignKey<RecipeSearch>(s => new { s.HouseholdId, s.RecipeId })
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Foods.Food>(food =>
+        {
+            food.ToTable("Foods");
+            food.HasKey(f => f.Id);
+            food.Property(f => f.Id).HasMaxLength(100);
+            food.Property(f => f.Name).HasMaxLength(200);
+            food.Property(f => f.Category).HasConversion<string>().HasMaxLength(30);
+            food.Property(f => f.Aisle).HasConversion<string>().HasMaxLength(30);
+            food.HasMany(f => f.Names)
+                .WithOne()
+                .HasForeignKey(n => n.FoodId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<FoodName>(name =>
+        {
+            name.ToTable("FoodNames");
+            name.HasKey(n => new { n.FoodId, n.Position });
+            name.Property(n => n.FoodId).HasMaxLength(100);
+            name.Property(n => n.Name).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<FoodSeedState>(state =>
+        {
+            state.ToTable("FoodSeedStates");
+            state.HasKey(s => s.Id);
+            state.Property(s => s.Id).ValueGeneratedNever();
+            state.Property(s => s.Hash).HasMaxLength(64);
         });
 
         modelBuilder.Entity<Invitation>(invitation =>

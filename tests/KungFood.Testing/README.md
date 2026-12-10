@@ -26,3 +26,5 @@ dotnet test --project tests/KungFood.Integration.Tests
 ```
 
 `RecipeSearchApproximation` is the substring search the in-memory recipe repositories answer `SearchAsync` with. It is an honest approximation, not a model of Postgres: no typo tolerance and no stemming.
+
+`InMemoryFoodCatalogue` is the `IFoodCatalogue` over the same seed the migrator loads; `RecipeSearchApproximation` also matches a line whose food is the food of the query ([ADR 0044](../../doc/decisions/0044-food-catalogue.md)).

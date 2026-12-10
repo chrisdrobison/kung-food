@@ -1,3 +1,4 @@
+using KungFood.Domain.Foods;
 using KungFood.Kitchen;
 
 namespace KungFood.Domain.Recipes;
@@ -12,4 +13,8 @@ public sealed record IngredientLine(
     Quantity? Quantity,
     string? Food,
     string? Note
-);
+)
+{
+    /// <summary>The catalogue food this line is about. Never stored: read handlers work it out (<see cref="RecipeFoods"/>), so a saved recipe has none.</summary>
+    public Food? KnownFood { get; init; }
+}

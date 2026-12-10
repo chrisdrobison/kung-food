@@ -18,4 +18,14 @@ public sealed class RecipeSearch
     public string Text { get; set; } = "";
 
     public NpgsqlTsVector Vector { get; set; } = NpgsqlTsVector.Empty;
+
+    /// <summary>The ids of the ingredient lines the catalogue knows, and for each the folded names of its food, in the same order.</summary>
+    public Guid[] FoodLineIds { get; set; } = [];
+
+    public string[] FoodNames { get; set; } = [];
+
+    /// <summary>Those names, weighted B, for full text; and as one text, for trigrams.</summary>
+    public NpgsqlTsVector FoodVector { get; set; } = NpgsqlTsVector.Empty;
+
+    public string FoodText { get; set; } = "";
 }
