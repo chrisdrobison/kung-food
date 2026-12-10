@@ -49,13 +49,35 @@ public sealed class ShoppingScreen(Device device)
     public async Task TickAsync(string foodId)
     {
         var box = ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]");
-        await box.CheckAsync();
+        await device.Page.RunAndWaitForResponseAsync(
+            () => box.CheckAsync(),
+            response => response.Url.EndsWith("/checked", StringComparison.Ordinal)
+        );
         await Expect(box).ToBeCheckedAsync();
     }
 
     public async Task ShouldBeTickedAsync(string foodId) =>
         await Expect(ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]"))
             .ToBeCheckedAsync();
+
+    public async Task AddItemAsync(string text)
+    {
+        await device.Page.GetByLabel("Add an item").FillAsync(text);
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        await Expect(Page.Locator("[data-shopping-item]").Filter(new() { HasText = text }))
+            .ToBeVisibleAsync();
+    }
+
+    public async Task ShouldShowItemAsync(string text) =>
+        await Expect(Page.Locator("[data-shopping-item]").Filter(new() { HasText = text }))
+            .ToBeVisibleAsync();
+
+    // A reload makes a new document, which loses this marker.
+    public async Task MarkThePageAsync() =>
+        await device.Page.EvaluateAsync("document.documentElement.keptOpen = true");
+
+    public async Task ShouldNotHaveReloadedAsync() =>
+        await Expect(device.Page.Locator("html")).ToHaveJSPropertyAsync("keptOpen", true);
 
     private ILocator ItemOf(string foodId) =>
         Page.Locator($"[data-shopping-item][data-food-id='{foodId}']");

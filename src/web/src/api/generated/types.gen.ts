@@ -1734,6 +1734,10 @@ export type ShoppingListDetail = {
      * The aisles that have items, in the catalogue's aisle order; the items the catalogue does not know come last, in an aisle with no name. Empty for a list with no items.
      */
     aisles: Array<ShoppingAisleDetail>;
+    /**
+     * Starts at 0 for a list nobody has used and goes up by one with every change that is kept. A notice that carries a version no higher than this one has already been caught up with.
+     */
+    version: number | string;
 };
 
 /**

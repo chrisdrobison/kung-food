@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { UnitSystem } from '@/kitchen'
 import { useOnline } from '@/features/export/useOnline'
+import { useLiveStore } from '@/features/live/useLiveStore'
 import { weightNote } from '@/features/recipe/recipeView'
 import { aisleTitle } from '@/features/shopping/shoppingAmount'
 import { needsConnection } from '@/features/shopping/shoppingSource'
@@ -14,7 +15,9 @@ import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 
 const KEY = 'kf-shopping-units'
 const online = useOnline()
-const { list, status, problem, load, addByHand, setChecked, removeItem, removeRecipe, clearChecked } = useShoppingList()
+const { list, status, problem, load, follow, refresh, addByHand, setChecked, removeItem, removeRecipe, clearChecked } = useShoppingList()
+const live = useLiveStore()
+let unfollow: (() => void) | null = null
 
 const restored = (): UnitSystem => {
   try {
@@ -62,9 +65,11 @@ async function add() {
 }
 
 onMounted(() => {
+  unfollow = follow()
   if (online.value) void load()
   else status.value = 'idle'
 })
+onBeforeUnmount(() => unfollow?.())
 watch(online, (now) => {
   if (now && status.value !== 'ready') void load()
 })
@@ -94,6 +99,10 @@ watch(online, (now) => {
         </form>
         <AppAlert v-if="problem" data-shopping-problem>{{ problem }}</AppAlert>
         <p v-if="!online" class="text-ink-muted" data-shopping-offline>{{ needsConnection }}</p>
+        <p v-else-if="live.late" class="flex items-center gap-3 text-ink-muted" data-shopping-live-down>
+          Changes from others may be late.
+          <AppButton variant="quiet" label="Refresh" data-shopping-refresh @click="refresh" />
+        </p>
 
         <p v-if="items.length === 0" class="text-ink-muted" data-shopping-empty>
           Your shopping list is empty. Add an item above, or open a recipe and choose Add to shopping list.

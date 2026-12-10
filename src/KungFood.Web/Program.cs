@@ -8,6 +8,7 @@ using KungFood.DataSources.PageFetcher;
 using KungFood.DataSources.Postgres;
 using KungFood.DataSources.RecipePages;
 using KungFood.DataSources.S3;
+using KungFood.DataSources.SignalR;
 using KungFood.Interactors;
 using KungFood.ServiceDefaults;
 using KungFood.Web;
@@ -19,6 +20,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.AddKungFoodPostgres();
 builder.AddKungFoodS3();
+builder.AddKungFoodSignalR();
 builder.AddKungFoodPageFetcher();
 builder.AddKungFoodRecipePages();
 builder.AddKungFoodDocuments();
@@ -51,6 +53,8 @@ app.UseAuth();
 
 app.MapDefaultEndpoints();
 app.MapApi();
+app.MapKungFoodLive("/api/households/{householdId:guid}/live")
+    .RequireAuthorization(HouseholdMemberPolicy.Name);
 app.MapWebApp();
 
 app.Run();

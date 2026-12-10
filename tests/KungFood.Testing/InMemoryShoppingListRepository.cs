@@ -29,9 +29,11 @@ public sealed class InMemoryShoppingListRepository : IShoppingListRepository
             var current = _kept.GetValueOrDefault(householdId) ?? ShoppingList.Empty;
             _kept.TryAdd(householdId, current);
             var changed = change(current);
-            if (changed is not null)
-                _kept[householdId] = changed;
-            return Task.FromResult(changed);
+            if (changed is null)
+                return Task.FromResult<ShoppingList?>(null);
+            var kept = changed with { Version = current.Version + 1 };
+            _kept[householdId] = kept;
+            return Task.FromResult<ShoppingList?>(kept);
         }
     }
 }

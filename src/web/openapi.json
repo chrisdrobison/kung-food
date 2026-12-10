@@ -8104,7 +8104,8 @@
       },
       "ShoppingListDetail": {
         "required": [
-          "aisles"
+          "aisles",
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -8114,6 +8115,15 @@
               "$ref": "#/components/schemas/ShoppingAisleDetail"
             },
             "description": "The aisles that have items, in the catalogue\u0027s aisle order; the items the catalogue does not know come last, in an aisle with no name. Empty for a list with no items."
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Starts at 0 for a list nobody has used and goes up by one with every change that is kept. A notice that carries a version no higher than this one has already been caught up with.",
+            "format": "int64"
           }
         },
         "description": "The household\u0027s shopping list."

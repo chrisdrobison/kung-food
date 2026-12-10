@@ -3,6 +3,7 @@ using KungFood.Application.Recipes;
 using KungFood.Application.Shopping;
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Households;
+using KungFood.Domain.Live;
 using KungFood.Domain.Shopping;
 using KungFood.Repositories;
 using Wolverine.Attributes;
@@ -28,6 +29,7 @@ public static class ShoppingHandlers
     public static async Task<Result<ShoppingListView>> Handle(
         AddRecipeToShoppingList command,
         IShoppingListRepository lists,
+        IHouseholdNotices notices,
         IRecipeRepository recipes,
         IFoodCatalogue foods,
         TimeProvider clock,
@@ -58,12 +60,19 @@ public static class ShoppingHandlers
             list => ShoppingListRules.ReplaceRecipe(list, recipe.Id, entries, now),
             cancellationToken
         );
-        return Result.Ok(ShoppingListRules.View(kept!, catalogue));
+        await notices.ChangedAsync(
+            householdId,
+            LiveEntity.ShoppingList,
+            kept!.Version,
+            cancellationToken
+        );
+        return Result.Ok(ShoppingListRules.View(kept, catalogue));
     }
 
     public static async Task<Result<ShoppingListView>> Handle(
         AddShoppingItem command,
         IShoppingListRepository lists,
+        IHouseholdNotices notices,
         IFoodCatalogue foods,
         TimeProvider clock,
         CancellationToken cancellationToken
@@ -82,12 +91,19 @@ public static class ShoppingHandlers
             list => ShoppingListRules.Add(list, [entry], now),
             cancellationToken
         );
-        return Result.Ok(ShoppingListRules.View(kept!, catalogue));
+        await notices.ChangedAsync(
+            command.Caller.HouseholdId,
+            LiveEntity.ShoppingList,
+            kept!.Version,
+            cancellationToken
+        );
+        return Result.Ok(ShoppingListRules.View(kept, catalogue));
     }
 
     public static Task<Result<ShoppingListView>> Handle(
         SetShoppingItemChecked command,
         IShoppingListRepository lists,
+        IHouseholdNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -96,6 +112,7 @@ public static class ShoppingHandlers
             list => ShoppingListRules.SetChecked(list, command.ItemId, command.Checked),
             new NoSuchShoppingItem(),
             lists,
+            notices,
             foods,
             cancellationToken
         );
@@ -103,6 +120,7 @@ public static class ShoppingHandlers
     public static Task<Result<ShoppingListView>> Handle(
         DeleteShoppingItem command,
         IShoppingListRepository lists,
+        IHouseholdNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -111,6 +129,7 @@ public static class ShoppingHandlers
             list => ShoppingListRules.Delete(list, command.ItemId),
             new NoSuchShoppingItem(),
             lists,
+            notices,
             foods,
             cancellationToken
         );
@@ -118,6 +137,7 @@ public static class ShoppingHandlers
     public static Task<Result<ShoppingListView>> Handle(
         RemoveRecipeFromShoppingList command,
         IShoppingListRepository lists,
+        IHouseholdNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -129,6 +149,7 @@ public static class ShoppingHandlers
                     : null,
             new RecipeNotOnShoppingList(),
             lists,
+            notices,
             foods,
             cancellationToken
         );
@@ -136,6 +157,7 @@ public static class ShoppingHandlers
     public static Task<Result<ShoppingListView>> Handle(
         ClearCheckedShoppingItems command,
         IShoppingListRepository lists,
+        IHouseholdNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -144,6 +166,7 @@ public static class ShoppingHandlers
             ShoppingListRules.ClearChecked,
             new NoSuchShoppingItem(),
             lists,
+            notices,
             foods,
             cancellationToken
         );
@@ -154,13 +177,21 @@ public static class ShoppingHandlers
         Func<ShoppingList, ShoppingList?> change,
         Error refusal,
         IShoppingListRepository lists,
+        IHouseholdNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
     {
         var kept = await lists.UpdateAsync(caller.HouseholdId, change, cancellationToken);
-        return kept is null
-            ? Result.Fail<ShoppingListView>(refusal)
-            : Result.Ok(ShoppingListRules.View(kept, await foods.GetAsync(cancellationToken)));
+        if (kept is null)
+            return Result.Fail<ShoppingListView>(refusal);
+
+        await notices.ChangedAsync(
+            caller.HouseholdId,
+            LiveEntity.ShoppingList,
+            kept.Version,
+            cancellationToken
+        );
+        return Result.Ok(ShoppingListRules.View(kept, await foods.GetAsync(cancellationToken)));
     }
 }

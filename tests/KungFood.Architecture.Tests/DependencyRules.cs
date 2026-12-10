@@ -20,6 +20,7 @@ public class DependencyRules
         ["DataSources.Models.OpenAI"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.PageFetcher"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.RecipePages"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.SignalR"] = ["Domain", "Kitchen", "Repositories"],
         ["ServiceDefaults"] = [],
         ["Migrator"] = ["DataSources.Postgres", "ServiceDefaults"],
         ["Web"] =
@@ -38,6 +39,7 @@ public class DependencyRules
             "DataSources.RecipePages",
             "DataSources.Documents",
             "DataSources.Imaging",
+            "DataSources.SignalR",
         ],
         ["AppHost"] = [],
     };
