@@ -5910,6 +5910,17 @@
                 "$ref": "#/components/schemas/KnownFoodDetail"
               }
             ]
+          },
+          "weight": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the line\u0027s amount weighs by USDA averages for the known food. Worked out when the recipe is read, never stored; null when the food is unknown, the line states a weight already, or no average fits the amount, and in the lines of a history comparison.",
+                "$ref": "#/components/schemas/IngredientWeightDetail"
+              }
+            ]
           }
         }
       },
@@ -5946,6 +5957,41 @@
           }
         },
         "description": "A span of a step\u0027s text that stands for an ingredient line of the same recipe."
+      },
+      "IngredientWeightDetail": {
+        "required": [
+          "grams",
+          "gramsTo",
+          "source",
+          "estimate"
+        ],
+        "type": "object",
+        "properties": {
+          "grams": {
+            "description": "The weight in grams, or the lower bound of a range, exact.",
+            "$ref": "#/components/schemas/Fraction"
+          },
+          "gramsTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The upper bound when the line\u0027s amount is a range, otherwise null.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the weights come from: \u0060usda\u0060, USDA FoodData Central."
+          },
+          "estimate": {
+            "type": "boolean",
+            "description": "True: an average for the food, not a measurement of this one."
+          }
+        },
+        "description": "What an ingredient line\u0027s amount weighs, worked out from average weights of the line\u0027s known food."
       },
       "InvitationCreated": {
         "required": [

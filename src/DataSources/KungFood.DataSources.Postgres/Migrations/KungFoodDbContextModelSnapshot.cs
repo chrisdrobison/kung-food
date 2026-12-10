@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210152802_AddCookLog";
+    public override string LastMigrationId => "20261210172137_AddFoodPortions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -360,10 +360,17 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)");
 
+                b.Property<int?>("FdcId")
+                    .HasColumnType("integer");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
+
+                b.Property<string>("Unsized")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
 
                 b.HasKey("Id");
 
@@ -387,6 +394,40 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("FoodId", "Position");
 
                 b.ToTable("FoodNames");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.FoodPortion", b =>
+            {
+                b.Property<string>("FoodId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.Property<decimal>("Amount")
+                    .HasColumnType("numeric");
+
+                b.Property<decimal>("Grams")
+                    .HasColumnType("numeric");
+
+                b.Property<string>("Measure")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Preparation")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("FoodId", "Position");
+
+                b.ToTable("FoodPortions");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.FoodSeedState", b =>
@@ -1145,6 +1186,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.FoodPortion", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Foods.Food", null)
+                    .WithMany("Portions")
+                    .HasForeignKey("FoodId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Member", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", "Account")
@@ -1286,6 +1336,8 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.Food", b =>
             {
                 b.Navigation("Names");
+
+                b.Navigation("Portions");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Household", b =>

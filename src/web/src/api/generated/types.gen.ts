@@ -936,6 +936,7 @@ export type IngredientLineDetail = {
     note: null | string;
     quantityTo: null | Fraction;
     knownFood?: null | KnownFoodDetail;
+    weight?: null | IngredientWeightDetail;
 };
 
 /**
@@ -954,6 +955,25 @@ export type IngredientLinkDetail = {
      * How many code units the span covers.
      */
     length: number | string;
+};
+
+/**
+ * What an ingredient line's amount weighs, worked out from average weights of the line's known food.
+ */
+export type IngredientWeightDetail = {
+    /**
+     * The weight in grams, or the lower bound of a range, exact.
+     */
+    grams: Fraction;
+    gramsTo: null | Fraction;
+    /**
+     * Where the weights come from: `usda`, USDA FoodData Central.
+     */
+    source: string;
+    /**
+     * True: an average for the food, not a measurement of this one.
+     */
+    estimate: boolean;
 };
 
 /**

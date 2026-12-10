@@ -13,5 +13,10 @@ public sealed class Food
 
     public FoodAisle Aisle { get; set; }
 
+    public int? FdcId { get; set; }
+    public string? Unsized { get; set; }
+
     public List<FoodName> Names { get; set; } = [];
+
+    public List<FoodPortion> Portions { get; set; } = [];
 }

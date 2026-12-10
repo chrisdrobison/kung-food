@@ -202,8 +202,25 @@ internal static class RecipeMapping
                     known.Category.ToString(),
                     known.Aisle.ToString()
                 )
-                : null
+                : null,
+            line.EstimatedWeight is { } weight ? ToWeightDetail(weight) : null
         );
+
+    private static IngredientWeightDetail? ToWeightDetail(FoodWeight weight) =>
+        TryFraction(weight.Grams) is { } grams
+        && (weight.GramsTo is null || TryFraction(weight.GramsTo.Value) is not null)
+            ? new IngredientWeightDetail(
+                grams,
+                weight.GramsTo is { } to ? TryFraction(to) : null,
+                "usda",
+                true
+            )
+            : null;
+
+    private static Fraction? TryFraction(Rational amount) =>
+        amount.Numerator <= long.MaxValue && amount.Denominator <= long.MaxValue
+            ? new Fraction((long)amount.Numerator, (long)amount.Denominator)
+            : null;
 
     private static IngredientLineDraft ToDraft(NewIngredientLine line) =>
         new(

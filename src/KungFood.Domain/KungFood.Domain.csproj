@@ -4,5 +4,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Foods/foods.json" />
+    <EmbeddedResource Include="Foods/food-weights.json" />
   </ItemGroup>
 </Project>

@@ -52,6 +52,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<Foods.Food> Foods => Set<Foods.Food>();
 
+    public DbSet<FoodPortion> FoodPortions => Set<FoodPortion>();
+
     public DbSet<FoodSeedState> FoodSeedStates => Set<FoodSeedState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -456,12 +458,29 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             food.HasKey(f => f.Id);
             food.Property(f => f.Id).HasMaxLength(100);
             food.Property(f => f.Name).HasMaxLength(200);
+            food.Property(f => f.Unsized).HasMaxLength(20);
             food.Property(f => f.Category).HasConversion<string>().HasMaxLength(30);
             food.Property(f => f.Aisle).HasConversion<string>().HasMaxLength(30);
             food.HasMany(f => f.Names)
                 .WithOne()
                 .HasForeignKey(n => n.FoodId)
                 .OnDelete(DeleteBehavior.Cascade);
+            food.HasMany(f => f.Portions)
+                .WithOne()
+                .HasForeignKey(p => p.FoodId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<FoodPortion>(portion =>
+        {
+            portion.ToTable("FoodPortions");
+            portion.HasKey(p => new { p.FoodId, p.Position });
+            portion.Property(p => p.FoodId).HasMaxLength(100);
+            portion.Property(p => p.Measure).HasMaxLength(20);
+            portion.Property(p => p.Preparation).HasMaxLength(20);
+            portion.Property(p => p.Amount).HasColumnType("numeric");
+            portion.Property(p => p.Grams).HasColumnType("numeric");
+            portion.Property(p => p.Source).HasConversion<string>().HasMaxLength(20);
         });
 
         modelBuilder.Entity<FoodName>(name =>

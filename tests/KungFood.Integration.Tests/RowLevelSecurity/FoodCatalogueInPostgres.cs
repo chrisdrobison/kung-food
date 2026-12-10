@@ -24,6 +24,14 @@ public class FoodCatalogueInPostgres
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         var foods = await Databases.Scalar<long>(admin, """SELECT count(*) FROM "Foods" """);
         var names = await Databases.Scalar<long>(admin, """SELECT count(*) FROM "FoodNames" """);
+        var portions = await Databases.Scalar<long>(
+            admin,
+            """SELECT count(*) FROM "FoodPortions" """
+        );
+        var mapped = await Databases.Scalar<long>(
+            admin,
+            """SELECT count(*) FROM "Foods" WHERE "FdcId" IS NOT NULL"""
+        );
         var loaded = await Databases.Scalar<DateTime>(
             admin,
             """SELECT "LoadedAt" FROM "FoodSeedStates" """
@@ -37,6 +45,8 @@ public class FoodCatalogueInPostgres
 
         await Assert.That(foods).IsEqualTo(FoodSeed.Foods.Count);
         await Assert.That(names).IsEqualTo(FoodSeed.Foods.Sum(f => f.OtherNames.Count));
+        await Assert.That(portions).IsEqualTo(FoodSeed.Foods.Sum(f => f.Portions.Count));
+        await Assert.That(mapped).IsEqualTo(FoodSeed.Foods.Count(f => f.FdcId is not null));
         await Assert.That(hash).IsEqualTo(FoodSeed.Hash(FoodSeed.Foods));
         await Assert
             .That(await Databases.Scalar<long>(admin, """SELECT count(*) FROM "Foods" """))
@@ -44,6 +54,9 @@ public class FoodCatalogueInPostgres
         await Assert
             .That(await Databases.Scalar<long>(admin, """SELECT count(*) FROM "FoodNames" """))
             .IsEqualTo(names);
+        await Assert
+            .That(await Databases.Scalar<long>(admin, """SELECT count(*) FROM "FoodPortions" """))
+            .IsEqualTo(portions);
         await Assert
             .That(
                 await Databases.Scalar<DateTime>(
@@ -67,6 +80,52 @@ public class FoodCatalogueInPostgres
                 await Databases.Run(app, """DELETE FROM "Foods" WHERE "Id" = 'butter' """)
             )
             .Throws<Npgsql.PostgresException>();
+    }
+
+    [Test]
+    public async Task The_app_role_can_read_the_portions_and_cannot_change_them()
+    {
+        await using var app = await Databases.Open(System, Databases.AppResource);
+
+        await Assert
+            .That(await Databases.Scalar<long>(app, """SELECT count(*) FROM "FoodPortions" """))
+            .IsEqualTo(FoodSeed.Foods.Sum(f => f.Portions.Count));
+        await Assert
+            .That(async () =>
+                await Databases.Run(
+                    app,
+                    """UPDATE "FoodPortions" SET "Grams" = 1 WHERE "FoodId" = 'flour' """
+                )
+            )
+            .Throws<Npgsql.PostgresException>();
+        await Assert
+            .That(async () =>
+                await Databases.Run(app, """DELETE FROM "FoodPortions" WHERE "FoodId" = 'flour' """)
+            )
+            .Throws<Npgsql.PostgresException>();
+    }
+
+    [Test]
+    public async Task The_catalogue_read_from_Postgres_carries_the_fdc_ids_and_portions_of_the_seed()
+    {
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var catalogue = await scope.ServiceProvider.GetRequiredService<IFoodCatalogue>().GetAsync();
+
+        var flour = catalogue.Find("flour")!;
+        var seeded = FoodSeed.Foods.Single(f => f.Id == "flour");
+
+        await Assert.That(flour.FdcId).IsEqualTo(seeded.FdcId).And.IsNotNull();
+        await Assert.That(flour.Portions).IsEquivalentTo(seeded.Portions);
+        await Assert.That(catalogue.Find("egg")!.Unsized).IsEqualTo("large");
+        await Assert
+            .That(catalogue.Foods.Where(f => f.Unsized is not null).Select(f => (f.Id, f.Unsized)))
+            .IsEquivalentTo(
+                FoodSeed.Foods.Where(f => f.Unsized is not null).Select(f => (f.Id, f.Unsized))
+            );
+        await Assert
+            .That(catalogue.Foods.Sum(f => f.Portions.Count))
+            .IsEqualTo(FoodSeed.Foods.Sum(f => f.Portions.Count));
     }
 
     [Test]

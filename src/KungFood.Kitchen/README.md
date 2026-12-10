@@ -19,6 +19,10 @@ Nothing: no project and no package. The allow-list in `DependencyRules` (`tests/
 
 A flat folder, one type per file: `Quantity.cs`, `Rational.cs`, `UsVolumeDisplay.cs`.
 
+## Food weights
+
+`FoodWeigher.Weigh(quantity, lineText, portions)` turns a line's amount into grams from a food's `WeightPortion`s (measure, preparation, amount, grams), exactly, or returns nothing ([ADR 0046](../../doc/decisions/0046-food-weights.md)). A weight unit gives its grams; a volume picks the portion by the preparation words of the line (`PortionPreparations`) and its own unit or the largest measure; a count picks the piece or size word it names, else the food's own default for an unsized count (the optional `unsizedCount` argument; `large` for an egg), else `medium`, else the only count portion; a range gives a range; to taste or an unknown unit gives nothing. `PortionMeasures` and `PortionPreparations` are the fixed lists the weights script and the domain check against. `LineReader` is internal. The TypeScript port is not written yet; the fixtures are in `src/fixtures/kitchen/weights/`.
+
 ## Tests
 
 ```

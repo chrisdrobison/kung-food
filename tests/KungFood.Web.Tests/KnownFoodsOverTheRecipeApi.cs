@@ -46,6 +46,34 @@ public class KnownFoodsOverTheRecipeApi
             .Contains("\"knownFood\":{\"id\":\"green-onion\"");
     }
 
+    [Test]
+    public async Task A_line_with_a_known_food_and_a_fitting_amount_carries_an_estimated_weight()
+    {
+        using var site = Site();
+        var recipes = Recipes(site);
+
+        var created = ValueOf(
+            await recipes.Create(
+                Household,
+                Body(
+                    """{"title":"Bread","ingredientGroups":[{"lines":[{"text":"2 cups all-purpose flour","quantity":{"numerator":2,"denominator":1},"unit":"cup","food":"all-purpose flour"},{"text":"2 tbsp dragon scales","quantity":{"numerator":2,"denominator":1},"unit":"tbsp","food":"dragon scales"}]}]}"""
+                ),
+                CancellationToken.None
+            )
+        );
+        var read = ValueOf(await recipes.Get(Household, created.Id, CancellationToken.None));
+
+        var lines = read.IngredientGroups![0].Lines;
+        await Assert
+            .That(lines[0].Weight)
+            .IsEqualTo(new IngredientWeightDetail(new Fraction(250, 1), null, "usda", true));
+        await Assert.That(lines[1].Weight).IsNull();
+        await Assert
+            .That(JsonSerializer.Serialize(lines[0].Weight, Json))
+            .Contains("\"source\":\"usda\"")
+            .And.Contains("\"estimate\":true");
+    }
+
     private static WebApplicationFactory<Program> Site() =>
         new BuiltSite().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>

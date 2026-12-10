@@ -12,6 +12,18 @@ public sealed record Food(
     FoodAisle Aisle
 )
 {
+    /// <summary>The USDA FoodData Central id of the food this one is mapped to, or null when no USDA food is clearly the same thing.</summary>
+    public int? FdcId { get; init; }
+
+    /// <summary>What common amounts of the food weigh. Empty when the food is not mapped.</summary>
+    public IReadOnlyList<FoodPortion> Portions { get; init; } = [];
+
+    /// <summary>
+    /// The measure (<c>large</c> for an egg) an amount with no size or piece word is taken to mean, when the convention is certain; null
+    /// otherwise. A portion of the food has this measure.
+    /// </summary>
+    public string? Unsized { get; init; }
+
     /// <summary>The name, then the other names.</summary>
     public IEnumerable<string> AllNames => OtherNames.Prepend(Name);
 }

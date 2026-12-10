@@ -17,4 +17,20 @@ public sealed record IngredientLine(
 {
     /// <summary>The catalogue food this line is about. Never stored: read handlers work it out (<see cref="RecipeFoods"/>), so a saved recipe has none.</summary>
     public Food? KnownFood { get; init; }
+
+    /// <summary>
+    /// What the line's amount weighs by the known food's USDA portions, or null when the food is unknown, a weight is already stated, or
+    /// no portion fits. Worked out when read, never stored.
+    /// </summary>
+    public FoodWeight? EstimatedWeight =>
+        KnownFood is { Portions.Count: > 0 } food
+        && FoodWeigher.Weigh(
+            Quantity,
+            Text,
+            [.. food.Portions.Select(p => p.ToWeightPortion())],
+            food.Unsized
+        )
+            is { Estimated: true } weight
+            ? weight
+            : null;
 }

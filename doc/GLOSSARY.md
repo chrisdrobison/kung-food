@@ -53,6 +53,10 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Dimension | What a quantity measures: volume, mass, count, length or temperature. |
 | Food | The shared master entry for an ingredient: names and aliases, category, aisle, densities, scale mode, substitutions. |
 | Food catalogue | The shared list of known foods, each with other names ("scallion" for "green onion"), a category and an aisle. A checked-in file loaded into Postgres by the migrator. It holds no household data, and the match of a line to a food is worked out when a recipe is read, never stored on the recipe ([ADR 0044](decisions/0044-food-catalogue.md)). |
+| Food portion | What a measure of a food weighs, from USDA: a measure (`cup`, `tbsp`, `tsp`, `floz`, a size such as `large`, or a piece such as `clove`), an optional preparation (`chopped`, `sliced`), an amount and exact grams. Kept on the food, loaded from `food-weights.json` ([ADR 0046](decisions/0046-food-weights.md)). Type: `FoodPortion`. |
+| Preparation | A word in a line that changes what a measure weighs: a cup of chopped onion is not a cup of sliced onion. A fixed list (`PortionPreparations`), read from the line text by code. |
+| Unsized default | The count measure (`large` for an egg) a line with no size or piece word is taken to mean for a food that has one, set in `foods.json`; any other food reads it as `medium`. Type: `Food.Unsized`. |
+| Weight estimate | The grams of a line worked out from its food's portions by `FoodWeigher` when a recipe is read, never stored. Carries `source: "usda"` and `estimate: true`; absent when no portion fits. Type: `FoodWeight`, API field `weight`. |
 | Kitchen engine | The pure C# library (`KungFood.Kitchen`) that does all quantity maths: units, scaling, rounding. It is the authority; the TypeScript port must match it. |
 | Quantity | An exact amount with a unit, a kind and a dimension. Stored exact and unrounded; rounding happens at display time. |
 | Quantity kind | Exact, Range, Approximate or ToTaste. |

@@ -1,0 +1,1043 @@
+{
+ "source": "USDA FoodData Central, SR Legacy (April 2018), public domain (CC0 1.0)",
+ "foods": [
+  {"id": "acorn-squash", "fdcId": 168472, "portions": [
+   {"measure": "cup", "preparation": "cubed", "amount": "1", "grams": "140"}
+  ]},
+  {"id": "agave-nectar", "fdcId": 170277, "portions": [
+   {"measure": "cup", "amount": "0.25", "grams": "55"},
+   {"measure": "tsp", "amount": "1", "grams": "6.9"}
+  ]},
+  {"id": "allspice", "fdcId": 171315, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "6"},
+   {"measure": "tsp", "amount": "1", "grams": "1.9"}
+  ]},
+  {"id": "almond", "fdcId": 170567, "portions": [
+   {"measure": "cup", "preparation": "ground", "amount": "1", "grams": "95"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "92"},
+   {"measure": "cup", "preparation": "slivered", "amount": "1", "grams": "108"},
+   {"measure": "cup", "preparation": "whole", "amount": "1", "grams": "143"}
+  ]},
+  {"id": "almond-butter", "fdcId": 168588, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "250"},
+   {"measure": "tbsp", "amount": "1", "grams": "16"}
+  ]},
+  {"id": "almond-milk", "fdcId": 174832, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "262"}
+  ]},
+  {"id": "apple", "fdcId": 171688, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "125"},
+   {"measure": "cup", "preparation": "quartered", "amount": "1", "grams": "125"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "109"},
+   {"measure": "small", "amount": "1", "grams": "149"},
+   {"measure": "medium", "amount": "1", "grams": "182"},
+   {"measure": "large", "amount": "1", "grams": "223"}
+  ]},
+  {"id": "apple-cider-vinegar", "fdcId": 173469, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "239"},
+   {"measure": "tbsp", "amount": "1", "grams": "14.9"},
+   {"measure": "tsp", "amount": "1", "grams": "5"}
+  ]},
+  {"id": "apple-juice", "fdcId": 167771, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "248"},
+   {"measure": "floz", "amount": "1", "grams": "31"}
+  ]},
+  {"id": "arrowroot", "fdcId": 170684, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "128"}
+  ]},
+  {"id": "arugula", "fdcId": 169387, "portions": [
+   {"measure": "cup", "amount": "0.5", "grams": "10"},
+   {"measure": "leaf", "amount": "1", "grams": "2"}
+  ]},
+  {"id": "asparagus", "fdcId": 168389, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "134"}
+  ]},
+  {"id": "avocado", "fdcId": 171705, "portions": [
+   {"measure": "cup", "preparation": "cubed", "amount": "1", "grams": "150"},
+   {"measure": "cup", "preparation": "pureed", "amount": "1", "grams": "230"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "146"}
+  ]},
+  {"id": "avocado-oil", "fdcId": 173573, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "218"},
+   {"measure": "tbsp", "amount": "1", "grams": "14"},
+   {"measure": "tsp", "amount": "1", "grams": "4.5"}
+  ]},
+  {"id": "baking-powder", "fdcId": 172804, "portions": [
+   {"measure": "tsp", "amount": "1", "grams": "4.6"}
+  ]},
+  {"id": "baking-soda", "fdcId": 175040, "portions": [
+   {"measure": "tsp", "amount": "1", "grams": "4.6"}
+  ]},
+  {"id": "balsamic-vinegar", "fdcId": 172241, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "255"},
+   {"measure": "tbsp", "amount": "1", "grams": "16"},
+   {"measure": "tsp", "amount": "1", "grams": "5.3"}
+  ]},
+  {"id": "banana", "fdcId": 173944, "portions": [
+   {"measure": "cup", "preparation": "mashed", "amount": "1", "grams": "225"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "150"},
+   {"measure": "small", "amount": "1", "grams": "101"},
+   {"measure": "medium", "amount": "1", "grams": "118"},
+   {"measure": "large", "amount": "1", "grams": "136"}
+  ]},
+  {"id": "beef-stock", "fdcId": 172883, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "240"}
+  ]},
+  {"id": "beer", "fdcId": 168746, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "29.7"},
+   {"measure": "can", "amount": "1", "grams": "356"}
+  ]},
+  {"id": "beet", "fdcId": 169145, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "136"}
+  ]},
+  {"id": "bell-pepper", "fdcId": 170427, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "149"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "92"},
+   {"measure": "tbsp", "amount": "1", "grams": "9.3"},
+   {"measure": "small", "amount": "1", "grams": "74"},
+   {"measure": "medium", "amount": "1", "grams": "119"},
+   {"measure": "large", "amount": "1", "grams": "164"}
+  ]},
+  {"id": "black-pepper", "fdcId": 170931, "portions": [
+   {"measure": "tbsp", "preparation": "ground", "amount": "1", "grams": "6.9"},
+   {"measure": "tsp", "preparation": "ground", "amount": "1", "grams": "2.3"},
+   {"measure": "tsp", "preparation": "whole", "amount": "1", "grams": "2.9"}
+  ]},
+  {"id": "blackberry", "fdcId": 173946, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "144"}
+  ]},
+  {"id": "blueberry", "fdcId": 171711, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "148"}
+  ]},
+  {"id": "bok-choy", "fdcId": 170390, "portions": [
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "70"},
+   {"measure": "leaf", "amount": "1", "grams": "14"},
+   {"measure": "head", "amount": "1", "grams": "840"}
+  ]},
+  {"id": "brazil-nut", "fdcId": 170569, "portions": [
+   {"measure": "cup", "preparation": "whole", "amount": "1", "grams": "133"}
+  ]},
+  {"id": "bread-flour", "fdcId": 168896, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "137"}
+  ]},
+  {"id": "brie", "fdcId": 172177, "portions": [
+   {"measure": "cup", "preparation": "melted", "amount": "1", "grams": "240"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "144"}
+  ]},
+  {"id": "broccoli", "fdcId": 170379, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "91"},
+   {"measure": "cup", "preparation": "diced", "amount": "0.5", "grams": "44"},
+   {"measure": "stalk", "amount": "1", "grams": "151"},
+   {"measure": "bunch", "amount": "1", "grams": "608"}
+  ]},
+  {"id": "brown-sugar", "fdcId": 168833, "portions": [
+   {"measure": "cup", "preparation": "packed", "amount": "1", "grams": "220"},
+   {"measure": "cup", "preparation": "unpacked", "amount": "1", "grams": "145"},
+   {"measure": "tsp", "preparation": "packed", "amount": "1", "grams": "4.6"},
+   {"measure": "tsp", "preparation": "unpacked", "amount": "1", "grams": "3"}
+  ]},
+  {"id": "brussels-sprout", "fdcId": 170383, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "88"}
+  ]},
+  {"id": "buckwheat", "fdcId": 170286, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "170"}
+  ]},
+  {"id": "bulgur", "fdcId": 170688, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "140"}
+  ]},
+  {"id": "butter", "fdcId": 173410, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "227"},
+   {"measure": "tbsp", "amount": "1", "grams": "14.2"},
+   {"measure": "stick", "amount": "1", "grams": "113"}
+  ]},
+  {"id": "buttermilk", "fdcId": 170874, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "245"},
+   {"measure": "floz", "amount": "1", "grams": "30.6"}
+  ]},
+  {"id": "butternut-squash", "fdcId": 169295, "portions": [
+   {"measure": "cup", "preparation": "cubed", "amount": "1", "grams": "140"}
+  ]},
+  {"id": "cabbage", "fdcId": 169975, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "89"},
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "70"},
+   {"measure": "leaf", "amount": "1", "grams": "15"}
+  ]},
+  {"id": "canned-pumpkin", "fdcId": 168450, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "245"}
+  ]},
+  {"id": "canola-oil", "fdcId": 172336, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "218"},
+   {"measure": "tbsp", "amount": "1", "grams": "14"},
+   {"measure": "tsp", "amount": "1", "grams": "4.5"}
+  ]},
+  {"id": "cantaloupe", "fdcId": 169092, "portions": [
+   {"measure": "cup", "preparation": "cubed", "amount": "1", "grams": "160"},
+   {"measure": "cup", "preparation": "diced", "amount": "1", "grams": "156"}
+  ]},
+  {"id": "caper", "fdcId": 172238, "portions": [
+   {"measure": "tbsp", "preparation": "drained", "amount": "1", "grams": "8.6"}
+  ]},
+  {"id": "caraway-seed", "fdcId": 170918, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "6.7"},
+   {"measure": "tsp", "amount": "1", "grams": "2.1"}
+  ]},
+  {"id": "cardamom", "fdcId": 170919, "portions": [
+   {"measure": "tbsp", "preparation": "ground", "amount": "1", "grams": "5.8"},
+   {"measure": "tsp", "preparation": "ground", "amount": "1", "grams": "2"}
+  ]},
+  {"id": "carrot", "fdcId": 170393, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "128"},
+   {"measure": "cup", "preparation": "grated", "amount": "1", "grams": "110"},
+   {"measure": "small", "amount": "1", "grams": "50"},
+   {"measure": "medium", "amount": "1", "grams": "61"},
+   {"measure": "large", "amount": "1", "grams": "72"},
+   {"measure": "slice", "amount": "1", "grams": "3"}
+  ]},
+  {"id": "cassava", "fdcId": 169985, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "206"}
+  ]},
+  {"id": "cayenne-pepper", "fdcId": 170932, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "5.3"},
+   {"measure": "tsp", "amount": "1", "grams": "1.8"}
+  ]},
+  {"id": "celery", "fdcId": 169988, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "101"},
+   {"measure": "tbsp", "amount": "1", "grams": "7.5"}
+  ]},
+  {"id": "celery-seed", "fdcId": 170920, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "6.5"},
+   {"measure": "tsp", "amount": "1", "grams": "2"}
+  ]},
+  {"id": "cheddar", "fdcId": 173414, "portions": [
+   {"measure": "cup", "preparation": "diced", "amount": "1", "grams": "132"},
+   {"measure": "cup", "preparation": "melted", "amount": "1", "grams": "244"},
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "113"}
+  ]},
+  {"id": "chicken-stock", "fdcId": 172884, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "240"}
+  ]},
+  {"id": "chickpea-flour", "fdcId": 174288, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "92"}
+  ]},
+  {"id": "chili-powder", "fdcId": 171319, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "8"},
+   {"measure": "tsp", "amount": "1", "grams": "2.7"}
+  ]},
+  {"id": "chives", "fdcId": 169994, "portions": [
+   {"measure": "tbsp", "preparation": "chopped", "amount": "1", "grams": "3"},
+   {"measure": "tsp", "preparation": "chopped", "amount": "1", "grams": "1"}
+  ]},
+  {"id": "cilantro", "fdcId": 169997, "portions": [
+   {"measure": "cup", "amount": "0.25", "grams": "4"},
+   {"measure": "sprig", "amount": "9", "grams": "20"}
+  ]},
+  {"id": "cinnamon", "fdcId": 171320, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "7.8"},
+   {"measure": "tsp", "amount": "1", "grams": "2.6"}
+  ]},
+  {"id": "club-soda", "fdcId": 174842, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "29.6"}
+  ]},
+  {"id": "cocoa-powder", "fdcId": 169593, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "86"},
+   {"measure": "tbsp", "amount": "1", "grams": "5.4"}
+  ]},
+  {"id": "coconut-milk", "fdcId": 170173, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "226"},
+   {"measure": "tbsp", "amount": "1", "grams": "15"}
+  ]},
+  {"id": "coconut-oil", "fdcId": 171412, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "218"},
+   {"measure": "tbsp", "amount": "1", "grams": "13.6"},
+   {"measure": "tsp", "amount": "1", "grams": "4.5"}
+  ]},
+  {"id": "coffee-liqueur", "fdcId": 173665, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "34.8"}
+  ]},
+  {"id": "coriander-seed", "fdcId": 170922, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "5"},
+   {"measure": "tsp", "amount": "1", "grams": "1.8"}
+  ]},
+  {"id": "corn", "fdcId": 169998, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "145"}
+  ]},
+  {"id": "corn-oil", "fdcId": 171029, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "218"},
+   {"measure": "tbsp", "amount": "1", "grams": "13.6"},
+   {"measure": "tsp", "amount": "1", "grams": "4.5"}
+  ]},
+  {"id": "corn-syrup", "fdcId": 168837, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "341"},
+   {"measure": "tbsp", "amount": "1", "grams": "22"}
+  ]},
+  {"id": "cornstarch", "fdcId": 169698, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "128"}
+  ]},
+  {"id": "couscous", "fdcId": 169699, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "173"}
+  ]},
+  {"id": "cranberry", "fdcId": 171722, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "110"},
+   {"measure": "cup", "preparation": "whole", "amount": "1", "grams": "100"}
+  ]},
+  {"id": "cranberry-sauce", "fdcId": 173961, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "277"}
+  ]},
+  {"id": "cream-cheese", "fdcId": 173418, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "232"},
+   {"measure": "tbsp", "amount": "1", "grams": "14.5"},
+   {"measure": "tbsp", "preparation": "whipped", "amount": "1", "grams": "10"}
+  ]},
+  {"id": "cream-of-tartar", "fdcId": 175041, "portions": [
+   {"measure": "tsp", "amount": "1", "grams": "3"}
+  ]},
+  {"id": "croutons", "fdcId": 172751, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "30"}
+  ]},
+  {"id": "cucumber", "fdcId": 168409, "portions": [
+   {"measure": "cup", "preparation": "sliced", "amount": "0.5", "grams": "52"}
+  ]},
+  {"id": "cumin-seed", "fdcId": 170923, "portions": [
+   {"measure": "tbsp", "preparation": "whole", "amount": "1", "grams": "6"},
+   {"measure": "tsp", "preparation": "whole", "amount": "1", "grams": "2.1"}
+  ]},
+  {"id": "curry-powder", "fdcId": 170924, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "6.3"},
+   {"measure": "tsp", "amount": "1", "grams": "2"}
+  ]},
+  {"id": "date", "fdcId": 171726, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "147"}
+  ]},
+  {"id": "dried-apricot", "fdcId": 173941, "portions": [
+   {"measure": "cup", "preparation": "halves", "amount": "1", "grams": "130"}
+  ]},
+  {"id": "dried-cranberry", "fdcId": 171723, "portions": [
+   {"measure": "cup", "amount": "0.25", "grams": "40"}
+  ]},
+  {"id": "dried-fig", "fdcId": 174665, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "149"}
+  ]},
+  {"id": "dry-mustard", "fdcId": 170929, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "6.3"},
+   {"measure": "tsp", "amount": "1", "grams": "2"}
+  ]},
+  {"id": "egg", "fdcId": 171287, "portions": [
+   {"measure": "small", "amount": "1", "grams": "38"},
+   {"measure": "medium", "amount": "1", "grams": "44"},
+   {"measure": "large", "amount": "1", "grams": "50"},
+   {"measure": "extra-large", "amount": "1", "grams": "56"}
+  ]},
+  {"id": "egg-white", "fdcId": 172183, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "243"},
+   {"measure": "large", "amount": "1", "grams": "33"}
+  ]},
+  {"id": "egg-yolk", "fdcId": 172184, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "243"},
+   {"measure": "large", "amount": "1", "grams": "17"}
+  ]},
+  {"id": "eggplant", "fdcId": 169228, "portions": [
+   {"measure": "cup", "preparation": "cubed", "amount": "1", "grams": "82"}
+  ]},
+  {"id": "evaporated-milk", "fdcId": 171276, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "252"},
+   {"measure": "floz", "amount": "1", "grams": "31.5"}
+  ]},
+  {"id": "fennel", "fdcId": 169385, "portions": [
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "87"},
+   {"measure": "bulb", "amount": "1", "grams": "234"}
+  ]},
+  {"id": "fennel-seed", "fdcId": 171323, "portions": [
+   {"measure": "tbsp", "preparation": "whole", "amount": "1", "grams": "5.8"},
+   {"measure": "tsp", "preparation": "whole", "amount": "1", "grams": "2"}
+  ]},
+  {"id": "fenugreek", "fdcId": 171324, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "11.1"},
+   {"measure": "tsp", "amount": "1", "grams": "3.7"}
+  ]},
+  {"id": "feta", "fdcId": 173420, "portions": [
+   {"measure": "cup", "preparation": "crumbled", "amount": "1", "grams": "150"}
+  ]},
+  {"id": "fig", "fdcId": 173021, "portions": [
+   {"measure": "small", "amount": "1", "grams": "40"},
+   {"measure": "medium", "amount": "1", "grams": "50"},
+   {"measure": "large", "amount": "1", "grams": "64"}
+  ]},
+  {"id": "fish-sauce", "fdcId": 174531, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "18"}
+  ]},
+  {"id": "fish-stock", "fdcId": 172885, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "233"}
+  ]},
+  {"id": "flaxseed", "fdcId": 169414, "portions": [
+   {"measure": "cup", "preparation": "whole", "amount": "1", "grams": "168"},
+   {"measure": "tbsp", "preparation": "ground", "amount": "1", "grams": "7"},
+   {"measure": "tbsp", "preparation": "whole", "amount": "1", "grams": "10.3"},
+   {"measure": "tsp", "preparation": "ground", "amount": "1", "grams": "2.5"},
+   {"measure": "tsp", "preparation": "whole", "amount": "1", "grams": "3.4"}
+  ]},
+  {"id": "flour", "fdcId": 168894, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "125"}
+  ]},
+  {"id": "fontina", "fdcId": 170843, "portions": [
+   {"measure": "cup", "preparation": "diced", "amount": "1", "grams": "132"},
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "108"}
+  ]},
+  {"id": "garlic", "fdcId": 169230, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "136"},
+   {"measure": "tsp", "amount": "1", "grams": "2.8"},
+   {"measure": "clove", "amount": "1", "grams": "3"}
+  ]},
+  {"id": "garlic-powder", "fdcId": 171325, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "9.7"},
+   {"measure": "tsp", "amount": "1", "grams": "3.1"}
+  ]},
+  {"id": "gin", "fdcId": 174815, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "27.8"}
+  ]},
+  {"id": "ginger", "fdcId": 169231, "portions": [
+   {"measure": "tsp", "amount": "1", "grams": "2"}
+  ]},
+  {"id": "ginger-ale", "fdcId": 174846, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "30.5"}
+  ]},
+  {"id": "graham-cracker", "fdcId": 174957, "portions": [
+   {"measure": "cup", "preparation": "crushed", "amount": "1", "grams": "84"}
+  ]},
+  {"id": "grape", "fdcId": 174683, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "151"}
+  ]},
+  {"id": "grapefruit", "fdcId": 173033, "portions": [
+   {"measure": "small", "amount": "0.5", "grams": "100"},
+   {"measure": "medium", "amount": "0.5", "grams": "128"},
+   {"measure": "large", "amount": "0.5", "grams": "166"}
+  ]},
+  {"id": "grapeseed-oil", "fdcId": 171028, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "218"},
+   {"measure": "tbsp", "amount": "1", "grams": "13.6"},
+   {"measure": "tsp", "amount": "1", "grams": "4.5"}
+  ]},
+  {"id": "green-onion", "fdcId": 170005, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "100"},
+   {"measure": "tbsp", "preparation": "chopped", "amount": "1", "grams": "6"},
+   {"measure": "small", "amount": "1", "grams": "5"},
+   {"measure": "medium", "amount": "1", "grams": "15"},
+   {"measure": "large", "amount": "1", "grams": "25"}
+  ]},
+  {"id": "green-pea", "fdcId": 170419, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "145"}
+  ]},
+  {"id": "grits", "fdcId": 171654, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "156"},
+   {"measure": "tbsp", "amount": "1", "grams": "9.7"}
+  ]},
+  {"id": "ground-ginger", "fdcId": 170926, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "5.2"},
+   {"measure": "tsp", "amount": "1", "grams": "1.8"}
+  ]},
+  {"id": "gruyere", "fdcId": 171242, "portions": [
+   {"measure": "cup", "preparation": "diced", "amount": "1", "grams": "132"},
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "108"}
+  ]},
+  {"id": "guava", "fdcId": 173044, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "165"}
+  ]},
+  {"id": "half-and-half", "fdcId": 171255, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "242"},
+   {"measure": "tbsp", "amount": "1", "grams": "15"},
+   {"measure": "floz", "amount": "1", "grams": "30.2"}
+  ]},
+  {"id": "hazelnut", "fdcId": 170581, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "115"},
+   {"measure": "cup", "preparation": "ground", "amount": "1", "grams": "75"},
+   {"measure": "cup", "preparation": "whole", "amount": "1", "grams": "135"}
+  ]},
+  {"id": "heavy-cream", "fdcId": 170859, "portions": [
+   {"measure": "cup", "preparation": "whipped", "amount": "1", "grams": "120"},
+   {"measure": "tbsp", "amount": "1", "grams": "15"},
+   {"measure": "floz", "amount": "1", "grams": "29.8"}
+  ]},
+  {"id": "hemp-seed", "fdcId": 170148, "portions": [
+   {"measure": "tbsp", "amount": "3", "grams": "30"}
+  ]},
+  {"id": "hoisin-sauce", "fdcId": 172886, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "16"}
+  ]},
+  {"id": "honey", "fdcId": 169640, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "339"},
+   {"measure": "tbsp", "amount": "1", "grams": "21"}
+  ]},
+  {"id": "hot-sauce", "fdcId": 174527, "portions": [
+   {"measure": "tsp", "amount": "1", "grams": "4.7"}
+  ]},
+  {"id": "hummus", "fdcId": 174289, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "246"},
+   {"measure": "tbsp", "amount": "1", "grams": "15"}
+  ]},
+  {"id": "instant-coffee", "fdcId": 171893, "portions": [
+   {"measure": "tsp", "amount": "1", "grams": "1"}
+  ]},
+  {"id": "jalapeno", "fdcId": 168576, "portions": [
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "90"}
+  ]},
+  {"id": "jam", "fdcId": 169641, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "20"}
+  ]},
+  {"id": "jicama", "fdcId": 170073, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "130"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "120"},
+   {"measure": "small", "amount": "1", "grams": "365"},
+   {"measure": "medium", "amount": "1", "grams": "659"},
+   {"measure": "large", "amount": "1", "grams": "1200"},
+   {"measure": "slice", "amount": "1", "grams": "6"}
+  ]},
+  {"id": "kale", "fdcId": 168421, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "21"}
+  ]},
+  {"id": "ketchup", "fdcId": 168556, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "240"},
+   {"measure": "tbsp", "amount": "1", "grams": "17"}
+  ]},
+  {"id": "kimchi", "fdcId": 170392, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "150"}
+  ]},
+  {"id": "kiwi", "fdcId": 168153, "portions": [
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "180"}
+  ]},
+  {"id": "kohlrabi", "fdcId": 168424, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "135"},
+   {"measure": "slice", "amount": "1", "grams": "16"}
+  ]},
+  {"id": "leek", "fdcId": 169246, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "89"},
+   {"measure": "slice", "amount": "1", "grams": "6"}
+  ]},
+  {"id": "lemon-juice", "fdcId": 167747, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "244"},
+   {"measure": "floz", "amount": "1", "grams": "30.5"}
+  ]},
+  {"id": "lemongrass", "fdcId": 168573, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "67"},
+   {"measure": "tbsp", "amount": "1", "grams": "4.8"}
+  ]},
+  {"id": "lentil", "fdcId": 172420, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "192"},
+   {"measure": "tbsp", "amount": "1", "grams": "12"}
+  ]},
+  {"id": "light-cream", "fdcId": 170857, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "240"},
+   {"measure": "tbsp", "amount": "1", "grams": "15"},
+   {"measure": "floz", "amount": "1", "grams": "30"}
+  ]},
+  {"id": "lime-juice", "fdcId": 168156, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "242"},
+   {"measure": "floz", "amount": "1", "grams": "30.8"}
+  ]},
+  {"id": "macadamia-nut", "fdcId": 170178, "portions": [
+   {"measure": "cup", "preparation": "halves", "amount": "1", "grams": "134"},
+   {"measure": "cup", "preparation": "whole", "amount": "1", "grams": "134"}
+  ]},
+  {"id": "mandarin", "fdcId": 169105, "portions": [
+   {"measure": "small", "amount": "1", "grams": "76"},
+   {"measure": "medium", "amount": "1", "grams": "88"},
+   {"measure": "large", "amount": "1", "grams": "120"}
+  ]},
+  {"id": "mango", "fdcId": 169910, "portions": [
+   {"measure": "cup", "preparation": "pieces", "amount": "1", "grams": "165"}
+  ]},
+  {"id": "maple-syrup", "fdcId": 169661, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "315"},
+   {"measure": "tbsp", "amount": "1", "grams": "20"}
+  ]},
+  {"id": "margarine", "fdcId": 172346, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "227"},
+   {"measure": "tbsp", "amount": "1", "grams": "14"},
+   {"measure": "tsp", "amount": "1", "grams": "4.7"},
+   {"measure": "stick", "amount": "1", "grams": "113"}
+  ]},
+  {"id": "marmalade", "fdcId": 168819, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "320"},
+   {"measure": "tbsp", "amount": "1", "grams": "20"}
+  ]},
+  {"id": "masa-harina", "fdcId": 169694, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "114"}
+  ]},
+  {"id": "mayonnaise", "fdcId": 171009, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "220"},
+   {"measure": "tbsp", "amount": "1", "grams": "13.8"}
+  ]},
+  {"id": "milk", "fdcId": 171265, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "244"},
+   {"measure": "tbsp", "amount": "1", "grams": "15"},
+   {"measure": "floz", "amount": "1", "grams": "30.5"}
+  ]},
+  {"id": "millet", "fdcId": 169702, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "200"}
+  ]},
+  {"id": "miso", "fdcId": 172442, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "275"},
+   {"measure": "tbsp", "amount": "1", "grams": "17"}
+  ]},
+  {"id": "molasses", "fdcId": 168820, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "337"}
+  ]},
+  {"id": "monterey-jack", "fdcId": 170844, "portions": [
+   {"measure": "cup", "preparation": "diced", "amount": "1", "grams": "132"},
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "113"}
+  ]},
+  {"id": "mozzarella", "fdcId": 170845, "portions": [
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "112"},
+   {"measure": "slice", "amount": "6", "grams": "170"}
+  ]},
+  {"id": "mung-bean", "fdcId": 174256, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "207"},
+   {"measure": "tbsp", "amount": "1", "grams": "13"}
+  ]},
+  {"id": "mushroom", "fdcId": 169251, "portions": [
+   {"measure": "cup", "preparation": "pieces", "amount": "0.5", "grams": "35"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "70"},
+   {"measure": "cup", "preparation": "whole", "amount": "1", "grams": "96"},
+   {"measure": "small", "amount": "1", "grams": "10"},
+   {"measure": "medium", "amount": "1", "grams": "18"},
+   {"measure": "large", "amount": "1", "grams": "23"},
+   {"measure": "slice", "amount": "1", "grams": "6"}
+  ]},
+  {"id": "mustard", "fdcId": 172234, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "249"}
+  ]},
+  {"id": "naan", "fdcId": 171845, "portions": [
+   {"measure": "piece", "amount": "1", "grams": "90"}
+  ]},
+  {"id": "napa-cabbage", "fdcId": 169979, "portions": [
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "76"}
+  ]},
+  {"id": "nectarine", "fdcId": 169914, "portions": [
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "143"},
+   {"measure": "small", "amount": "1", "grams": "129"},
+   {"measure": "medium", "amount": "1", "grams": "142"},
+   {"measure": "large", "amount": "1", "grams": "156"}
+  ]},
+  {"id": "nutmeg", "fdcId": 171326, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "7"},
+   {"measure": "tsp", "amount": "1", "grams": "2.2"}
+  ]},
+  {"id": "okra", "fdcId": 169260, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "100"}
+  ]},
+  {"id": "olive-oil", "fdcId": 171413, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "216"},
+   {"measure": "tbsp", "amount": "1", "grams": "13.5"},
+   {"measure": "tsp", "amount": "1", "grams": "4.5"}
+  ]},
+  {"id": "onion", "fdcId": 170000, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "160"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "115"},
+   {"measure": "tbsp", "preparation": "chopped", "amount": "1", "grams": "10"},
+   {"measure": "small", "amount": "1", "grams": "70"},
+   {"measure": "medium", "amount": "1", "grams": "110"},
+   {"measure": "large", "amount": "1", "grams": "150"}
+  ]},
+  {"id": "onion-powder", "fdcId": 171327, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "6.9"},
+   {"measure": "tsp", "amount": "1", "grams": "2.4"}
+  ]},
+  {"id": "orange", "fdcId": 169097, "portions": [
+   {"measure": "small", "amount": "1", "grams": "96"},
+   {"measure": "large", "amount": "1", "grams": "184"}
+  ]},
+  {"id": "orange-juice", "fdcId": 169098, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "248"},
+   {"measure": "floz", "amount": "1", "grams": "31"}
+  ]},
+  {"id": "oyster-mushroom", "fdcId": 168580, "portions": [
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "86"},
+   {"measure": "small", "amount": "1", "grams": "15"},
+   {"measure": "large", "amount": "1", "grams": "148"}
+  ]},
+  {"id": "paprika", "fdcId": 171329, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "6.8"},
+   {"measure": "tsp", "amount": "1", "grams": "2.3"}
+  ]},
+  {"id": "parmesan", "fdcId": 171247, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "100"},
+   {"measure": "tbsp", "amount": "1", "grams": "5"}
+  ]},
+  {"id": "parsnip", "fdcId": 170417, "portions": [
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "133"}
+  ]},
+  {"id": "passion-fruit", "fdcId": 169108, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "236"}
+  ]},
+  {"id": "peanut", "fdcId": 172430, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "146"}
+  ]},
+  {"id": "peanut-butter", "fdcId": 174294, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "258"},
+   {"measure": "tbsp", "amount": "2", "grams": "32"}
+  ]},
+  {"id": "peanut-oil", "fdcId": 171410, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "216"},
+   {"measure": "tbsp", "amount": "1", "grams": "13.5"},
+   {"measure": "tsp", "amount": "1", "grams": "4.5"}
+  ]},
+  {"id": "pear", "fdcId": 169118, "portions": [
+   {"measure": "cup", "preparation": "cubed", "amount": "1", "grams": "161"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "140"},
+   {"measure": "small", "amount": "1", "grams": "148"},
+   {"measure": "medium", "amount": "1", "grams": "178"},
+   {"measure": "large", "amount": "1", "grams": "230"}
+  ]},
+  {"id": "pearl-barley", "fdcId": 170284, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "200"}
+  ]},
+  {"id": "pecan", "fdcId": 170182, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "109"},
+   {"measure": "cup", "preparation": "halves", "amount": "1", "grams": "99"}
+  ]},
+  {"id": "pesto", "fdcId": 171579, "portions": [
+   {"measure": "cup", "amount": "0.25", "grams": "63"}
+  ]},
+  {"id": "pickle", "fdcId": 168558, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "143"},
+   {"measure": "cup", "preparation": "diced", "amount": "1", "grams": "143"},
+   {"measure": "large", "amount": "1", "grams": "135"},
+   {"measure": "slice", "amount": "1", "grams": "7"}
+  ]},
+  {"id": "pine-nut", "fdcId": 170591, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "135"}
+  ]},
+  {"id": "pineapple-juice", "fdcId": 168187, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "250"},
+   {"measure": "floz", "amount": "1", "grams": "31.3"}
+  ]},
+  {"id": "pistachio", "fdcId": 170184, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "123"}
+  ]},
+  {"id": "plantain", "fdcId": 169130, "portions": [
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "148"}
+  ]},
+  {"id": "plum", "fdcId": 169949, "portions": [
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "165"}
+  ]},
+  {"id": "poppy-seed", "fdcId": 171330, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "8.8"},
+   {"measure": "tsp", "amount": "1", "grams": "2.8"}
+  ]},
+  {"id": "portobello-mushroom", "fdcId": 169255, "portions": [
+   {"measure": "cup", "preparation": "diced", "amount": "1", "grams": "86"}
+  ]},
+  {"id": "potato", "fdcId": 170028, "portions": [
+   {"measure": "cup", "preparation": "diced", "amount": "0.5", "grams": "75"},
+   {"measure": "small", "amount": "1", "grams": "92"},
+   {"measure": "medium", "amount": "1", "grams": "213"},
+   {"measure": "large", "amount": "1", "grams": "369"}
+  ]},
+  {"id": "poultry-seasoning", "fdcId": 171331, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "4.4"},
+   {"measure": "tsp", "amount": "1", "grams": "1.5"}
+  ]},
+  {"id": "powdered-sugar", "fdcId": 169656, "portions": [
+   {"measure": "cup", "preparation": "sifted", "amount": "1", "grams": "100"},
+   {"measure": "cup", "preparation": "unsifted", "amount": "1", "grams": "120"},
+   {"measure": "tbsp", "preparation": "unsifted", "amount": "1", "grams": "8"},
+   {"measure": "tsp", "amount": "1", "grams": "2.5"}
+  ]},
+  {"id": "provolone", "fdcId": 170850, "portions": [
+   {"measure": "cup", "preparation": "diced", "amount": "1", "grams": "132"}
+  ]},
+  {"id": "pumpkin-seed", "fdcId": 170556, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "129"}
+  ]},
+  {"id": "quinoa", "fdcId": 168874, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "170"}
+  ]},
+  {"id": "radish", "fdcId": 169276, "portions": [
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "116"},
+   {"measure": "small", "amount": "1", "grams": "2"},
+   {"measure": "medium", "amount": "1", "grams": "4.5"},
+   {"measure": "large", "amount": "1", "grams": "9"},
+   {"measure": "slice", "amount": "1", "grams": "1"}
+  ]},
+  {"id": "raisin", "fdcId": 168165, "portions": [
+   {"measure": "cup", "preparation": "packed", "amount": "1", "grams": "165"},
+   {"measure": "cup", "preparation": "unpacked", "amount": "1", "grams": "145"}
+  ]},
+  {"id": "raspberry", "fdcId": 167755, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "123"}
+  ]},
+  {"id": "red-cabbage", "fdcId": 169977, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "89"},
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "70"},
+   {"measure": "leaf", "amount": "1", "grams": "23"}
+  ]},
+  {"id": "red-lentil", "fdcId": 174284, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "192"}
+  ]},
+  {"id": "red-wine", "fdcId": 173190, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "29.4"}
+  ]},
+  {"id": "red-wine-vinegar", "fdcId": 172240, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "239"},
+   {"measure": "tbsp", "amount": "1", "grams": "14.9"},
+   {"measure": "tsp", "amount": "1", "grams": "5"}
+  ]},
+  {"id": "rhubarb", "fdcId": 167758, "portions": [
+   {"measure": "cup", "preparation": "diced", "amount": "1", "grams": "122"},
+   {"measure": "stalk", "amount": "1", "grams": "51"}
+  ]},
+  {"id": "rice-flour", "fdcId": 169714, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "158"}
+  ]},
+  {"id": "ricotta", "fdcId": 170851, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "246"}
+  ]},
+  {"id": "rolled-oats", "fdcId": 173904, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "81"}
+  ]},
+  {"id": "romaine-lettuce", "fdcId": 169247, "portions": [
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "47"},
+   {"measure": "head", "amount": "1", "grams": "626"}
+  ]},
+  {"id": "rum", "fdcId": 174817, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "27.8"}
+  ]},
+  {"id": "saffron", "fdcId": 170934, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "2.1"},
+   {"measure": "tsp", "amount": "1", "grams": "0.7"}
+  ]},
+  {"id": "sake", "fdcId": 167723, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "29.1"}
+  ]},
+  {"id": "salsa", "fdcId": 174524, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "259"},
+   {"measure": "tbsp", "amount": "2", "grams": "36"}
+  ]},
+  {"id": "salt", "fdcId": 173468, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "292"},
+   {"measure": "tbsp", "amount": "1", "grams": "18"},
+   {"measure": "tsp", "amount": "1", "grams": "6"}
+  ]},
+  {"id": "savoy-cabbage", "fdcId": 170388, "portions": [
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "70"}
+  ]},
+  {"id": "self-rising-flour", "fdcId": 168895, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "125"}
+  ]},
+  {"id": "semolina", "fdcId": 169715, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "167"}
+  ]},
+  {"id": "serrano-chile", "fdcId": 169395, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "105"}
+  ]},
+  {"id": "sesame-oil", "fdcId": 171016, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "218"},
+   {"measure": "tbsp", "amount": "1", "grams": "13.6"},
+   {"measure": "tsp", "amount": "1", "grams": "4.5"}
+  ]},
+  {"id": "sesame-seed", "fdcId": 170150, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "144"},
+   {"measure": "tbsp", "amount": "1", "grams": "9"}
+  ]},
+  {"id": "shallot", "fdcId": 170499, "portions": [
+   {"measure": "tbsp", "preparation": "chopped", "amount": "1", "grams": "10"}
+  ]},
+  {"id": "shortening", "fdcId": 173584, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "205"},
+   {"measure": "tbsp", "amount": "1", "grams": "12.8"}
+  ]},
+  {"id": "snow-pea", "fdcId": 170010, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "98"},
+   {"measure": "cup", "preparation": "whole", "amount": "1", "grams": "63"}
+  ]},
+  {"id": "sour-cream", "fdcId": 171257, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "230"},
+   {"measure": "tbsp", "amount": "1", "grams": "12"}
+  ]},
+  {"id": "soy-milk", "fdcId": 172446, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "243"},
+   {"measure": "floz", "amount": "1", "grams": "30.6"}
+  ]},
+  {"id": "soy-sauce", "fdcId": 174277, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "255"},
+   {"measure": "tbsp", "amount": "1", "grams": "16"},
+   {"measure": "tsp", "amount": "1", "grams": "5.3"}
+  ]},
+  {"id": "spinach", "fdcId": 168462, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "30"},
+   {"measure": "leaf", "amount": "1", "grams": "10"},
+   {"measure": "bunch", "amount": "1", "grams": "340"}
+  ]},
+  {"id": "split-pea", "fdcId": 172428, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "196"}
+  ]},
+  {"id": "strawberry", "fdcId": 167762, "portions": [
+   {"measure": "cup", "preparation": "halves", "amount": "1", "grams": "152"},
+   {"measure": "cup", "preparation": "pureed", "amount": "1", "grams": "232"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "166"},
+   {"measure": "cup", "preparation": "whole", "amount": "1", "grams": "144"},
+   {"measure": "small", "amount": "1", "grams": "7"},
+   {"measure": "medium", "amount": "1", "grams": "12"},
+   {"measure": "large", "amount": "1", "grams": "18"},
+   {"measure": "extra-large", "amount": "1", "grams": "27"}
+  ]},
+  {"id": "sugar", "fdcId": 169655, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "200"},
+   {"measure": "tsp", "amount": "1", "grams": "4.2"}
+  ]},
+  {"id": "sun-dried-tomato", "fdcId": 168567, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "54"},
+   {"measure": "piece", "amount": "1", "grams": "2"}
+  ]},
+  {"id": "sunflower-oil", "fdcId": 171017, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "218"},
+   {"measure": "tbsp", "amount": "1", "grams": "13.6"},
+   {"measure": "tsp", "amount": "1", "grams": "4.5"}
+  ]},
+  {"id": "sunflower-seed", "fdcId": 170562, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "140"}
+  ]},
+  {"id": "sweet-potato", "fdcId": 168482, "portions": [
+   {"measure": "cup", "preparation": "cubed", "amount": "1", "grams": "133"}
+  ]},
+  {"id": "sweetened-condensed-milk", "fdcId": 171275, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "306"},
+   {"measure": "floz", "amount": "1", "grams": "38.2"}
+  ]},
+  {"id": "swiss-chard", "fdcId": 169991, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "36"},
+   {"measure": "leaf", "amount": "1", "grams": "48"}
+  ]},
+  {"id": "swiss-cheese", "fdcId": 171251, "portions": [
+   {"measure": "cup", "preparation": "diced", "amount": "1", "grams": "132"},
+   {"measure": "cup", "preparation": "melted", "amount": "1", "grams": "244"},
+   {"measure": "cup", "preparation": "shredded", "amount": "1", "grams": "108"}
+  ]},
+  {"id": "tahini", "fdcId": 170189, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "15"}
+  ]},
+  {"id": "tamari", "fdcId": 174278, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "18"},
+   {"measure": "tsp", "amount": "1", "grams": "6"}
+  ]},
+  {"id": "tartar-sauce", "fdcId": 171826, "portions": [
+   {"measure": "tbsp", "amount": "2", "grams": "30"}
+  ]},
+  {"id": "teriyaki-sauce", "fdcId": 171167, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "288"},
+   {"measure": "tbsp", "amount": "1", "grams": "18"},
+   {"measure": "floz", "amount": "1", "grams": "36"}
+  ]},
+  {"id": "tomatillo", "fdcId": 168566, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "0.5", "grams": "66"},
+   {"measure": "cup", "preparation": "diced", "amount": "0.5", "grams": "66"},
+   {"measure": "medium", "amount": "1", "grams": "34"}
+  ]},
+  {"id": "tomato", "fdcId": 170457, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "180"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "180"},
+   {"measure": "small", "amount": "1", "grams": "91"},
+   {"measure": "medium", "amount": "1", "grams": "123"},
+   {"measure": "large", "amount": "1", "grams": "182"}
+  ]},
+  {"id": "tomato-juice", "fdcId": 170458, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "243"},
+   {"measure": "floz", "amount": "6", "grams": "182"}
+  ]},
+  {"id": "tomato-paste", "fdcId": 170459, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "262"},
+   {"measure": "tbsp", "amount": "1", "grams": "16"}
+  ]},
+  {"id": "tomato-sauce", "fdcId": 169074, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "245"}
+  ]},
+  {"id": "tonic-water", "fdcId": 171869, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "30.5"}
+  ]},
+  {"id": "turmeric", "fdcId": 172231, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "9.4"},
+   {"measure": "tsp", "amount": "1", "grams": "3"}
+  ]},
+  {"id": "turnip", "fdcId": 170465, "portions": [
+   {"measure": "cup", "preparation": "cubed", "amount": "1", "grams": "130"},
+   {"measure": "small", "amount": "1", "grams": "61"},
+   {"measure": "medium", "amount": "1", "grams": "122"},
+   {"measure": "large", "amount": "1", "grams": "183"},
+   {"measure": "slice", "amount": "1", "grams": "15"}
+  ]},
+  {"id": "vanilla-extract", "fdcId": 173471, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "208"},
+   {"measure": "tbsp", "amount": "1", "grams": "13"},
+   {"measure": "tsp", "amount": "1", "grams": "4.2"}
+  ]},
+  {"id": "vegetable-oil", "fdcId": 172370, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "218"},
+   {"measure": "tbsp", "amount": "1", "grams": "13.6"},
+   {"measure": "tsp", "amount": "1", "grams": "4.5"}
+  ]},
+  {"id": "vinegar", "fdcId": 172237, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "238"},
+   {"measure": "tbsp", "amount": "1", "grams": "14.9"},
+   {"measure": "tsp", "amount": "1", "grams": "5"}
+  ]},
+  {"id": "vodka", "fdcId": 174818, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "27.8"}
+  ]},
+  {"id": "walnut", "fdcId": 170187, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "117"},
+   {"measure": "cup", "preparation": "ground", "amount": "1", "grams": "80"}
+  ]},
+  {"id": "walnut-oil", "fdcId": 171030, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "218"},
+   {"measure": "tbsp", "amount": "1", "grams": "13.6"},
+   {"measure": "tsp", "amount": "1", "grams": "4.5"}
+  ]},
+  {"id": "wasabi", "fdcId": 171831, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "20"},
+   {"measure": "tsp", "amount": "1", "grams": "6.5"}
+  ]},
+  {"id": "water", "fdcId": 173647, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "29.6"}
+  ]},
+  {"id": "watercress", "fdcId": 170068, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "34"},
+   {"measure": "sprig", "amount": "1", "grams": "2.5"}
+  ]},
+  {"id": "watermelon", "fdcId": 167765, "portions": [
+   {"measure": "cup", "preparation": "diced", "amount": "1", "grams": "152"}
+  ]},
+  {"id": "whiskey", "fdcId": 174819, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "27.8"}
+  ]},
+  {"id": "white-pepper", "fdcId": 170933, "portions": [
+   {"measure": "tbsp", "preparation": "ground", "amount": "1", "grams": "7.1"},
+   {"measure": "tsp", "preparation": "ground", "amount": "1", "grams": "2.4"}
+  ]},
+  {"id": "white-wine", "fdcId": 174837, "portions": [
+   {"measure": "floz", "amount": "1", "grams": "29.4"}
+  ]},
+  {"id": "whole-wheat-flour", "fdcId": 168893, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "120"}
+  ]},
+  {"id": "wild-rice", "fdcId": 169726, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "160"}
+  ]},
+  {"id": "worcestershire-sauce", "fdcId": 171610, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "275"},
+   {"measure": "tbsp", "amount": "1", "grams": "17"}
+  ]},
+  {"id": "yeast", "fdcId": 175043, "portions": [
+   {"measure": "tbsp", "amount": "1", "grams": "12"},
+   {"measure": "tsp", "amount": "1", "grams": "4"}
+  ]},
+  {"id": "yogurt", "fdcId": 171284, "portions": [
+   {"measure": "cup", "amount": "1", "grams": "245"}
+  ]},
+  {"id": "zucchini", "fdcId": 169291, "portions": [
+   {"measure": "cup", "preparation": "chopped", "amount": "1", "grams": "124"},
+   {"measure": "cup", "preparation": "sliced", "amount": "1", "grams": "113"},
+   {"measure": "small", "amount": "1", "grams": "118"},
+   {"measure": "medium", "amount": "1", "grams": "196"},
+   {"measure": "large", "amount": "1", "grams": "323"},
+   {"measure": "slice", "amount": "1", "grams": "9.9"}
+  ]}
+ ]
+}

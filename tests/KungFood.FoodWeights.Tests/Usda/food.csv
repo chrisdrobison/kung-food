@@ -1,0 +1,7 @@
+"fdc_id","data_type","description","food_category_id","publication_date"
+"900001","sr_legacy_food","Flour, test blend","20","2019-04-01"
+"900002","sr_legacy_food","Onions, test bulb, raw","11","2019-04-01"
+"900003","sr_legacy_food","Garlic, test clove, raw","11","2019-04-01"
+"900004","sr_legacy_food","Spice, test powder","2","2019-04-01"
+"900005","sr_legacy_food","Soup, ""quoted"", test, canned","6","2019-04-01"
+"900006","sr_legacy_food","Unused, not mapped","1","2019-04-01"

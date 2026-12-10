@@ -16,6 +16,8 @@ public class RowLevelSecurityGuard
             "The food catalogue is reference data shared by every household, loaded by the migrator from a checked-in file; the app role can only read it.",
         ["FoodNames"] =
             "Other names of the catalogue foods: the same shared reference data, read only by the app role.",
+        ["FoodPortions"] =
+            "What amounts of the catalogue foods weigh (USDA averages): the same shared reference data, read only by the app role.",
         ["FoodSeedStates"] =
             "The migrator's record of which seed the catalogue and the search documents were built from; the app role cannot touch it.",
         ["__EFMigrationsHistory"] = "EF Core's own bookkeeping, written by the migrator only.",

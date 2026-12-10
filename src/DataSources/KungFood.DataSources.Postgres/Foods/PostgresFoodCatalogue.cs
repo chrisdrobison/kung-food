@@ -34,6 +34,7 @@ internal sealed class PostgresFoodCatalogue(IServiceScopeFactory scopes) : IFood
         var rows = await db
             .Foods.AsNoTracking()
             .Include(f => f.Names)
+            .Include(f => f.Portions)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
         return new FoodCatalogue(
@@ -43,7 +44,23 @@ internal sealed class PostgresFoodCatalogue(IServiceScopeFactory scopes) : IFood
                 [.. f.Names.OrderBy(n => n.Position).Select(n => n.Name)],
                 f.Category,
                 f.Aisle
-            ))
+            )
+            {
+                FdcId = f.FdcId,
+                Unsized = f.Unsized,
+                Portions =
+                [
+                    .. f
+                        .Portions.OrderBy(p => p.Position)
+                        .Select(p => new Domain.Foods.FoodPortion(
+                            p.Measure,
+                            p.Preparation,
+                            ExactDecimal.FromDecimal(p.Amount),
+                            ExactDecimal.FromDecimal(p.Grams),
+                            p.Source
+                        )),
+                ],
+            })
         );
     }
 }

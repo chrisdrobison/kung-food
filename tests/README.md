@@ -6,6 +6,7 @@ Test behaviour, not code ([hard rule 2](../CLAUDE.md#hard-rules)). The tiers, fa
 |---|---|---|---|
 | Architecture | [`KungFood.Architecture.Tests`](KungFood.Architecture.Tests/README.md) | no | The dependency and layout rules hold |
 | Kitchen | [`KungFood.Kitchen.Tests`](KungFood.Kitchen.Tests/README.md) | no | Quantity maths, golden tables, properties |
+| Food weights | [`KungFood.FoodWeights.Tests`](KungFood.FoodWeights.Tests/README.md) | no | The USDA weights script on an invented USDA-shaped folder |
 | Specs | [`KungFood.Specs`](KungFood.Specs/README.md) | no | Use cases through the bus, with in-memory fakes |
 | Imaging | [`KungFood.Imaging.Tests`](KungFood.Imaging.Tests/README.md) | no | The image processor on real photos and hostile files: upright variants, colour, limits |
 | Models | [`KungFood.Models.Tests`](KungFood.Models.Tests/README.md) | no | The model gateway and the provider libraries against a stand-in chat client and a local chat-completions server (`KungFood.StandIns`): typed and non-conforming answers, unavailable, usage and price, the two answers an import asks for, no model call |

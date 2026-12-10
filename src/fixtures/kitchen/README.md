@@ -20,6 +20,10 @@ The files cover display rounding: US customary volume (`us-volume-*.json`, issue
 
 `servings/servings.json` holds the servings rows, in a subfolder for the same reason. Each has an `id`, a `base` (`amount`, and `to` for a range) and either `wanted` servings or a `factor`. `expect` gives the exact `factor` (for `wanted`), the scaled `amount`, `to` for a range and the `text` shown as a count, or `{"refused": true}` for a zero or negative amount, servings or factor.
 
+## Weights rows
+
+`weights/weights.json` holds the food weights rows, in a subfolder for the same reason; only the C# tests read it so far (the TypeScript port is the weight view's slice, [ADR 0046](../../../doc/decisions/0046-food-weights.md)). It has a `foods` object, a set of invented portions for each food key (`{"measure", "preparation"?, "amount", "grams"}`, numbers as `{"n", "d"}` exact fractions), an optional `unsized` object (a food key to the measure it takes an unsized count to mean, like `Food.Unsized`) and `rows`. A row has an `id`, an optional `note`, a `food` (a key of `foods`), a `line` with the `text` the size, piece and preparation words are read from and an optional `quantity` (`kind` `exact` with `amount`, or `range` with `amount` and `to`; `unit` left out for a count) and an `expect`: `grams` (with `to` for a range) and `estimated` (false for a weight the line states), or `{"none": true}`. The expected values were computed with exact fractions, not by the code under test.
+
 ## Row
 
 ```json
