@@ -1,0 +1,131 @@
+using System.Runtime.CompilerServices;
+using KungFood.Application.Export;
+using KungFood.Repositories;
+
+namespace KungFood.Interactors.Export;
+
+/// <summary>
+/// The entries of a household's archive, one recipe at a time: nothing is read until the entry before has been taken, so memory holds one recipe and at most one photo.
+/// The household's recipe list, photo records and cookbook list are read when enumeration starts.
+/// </summary>
+internal sealed class HouseholdArchiveEntries(
+    Guid householdId,
+    string householdName,
+    DateTimeOffset exportedAt,
+    IRecipeRepository recipes,
+    IRecipePhotoRepository photos,
+    ICookbookRepository cookbooks,
+    IAccountRepository accounts,
+    IBlobStore blobs
+)
+{
+    public async IAsyncEnumerable<ArchiveEntry> ReadAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken = default
+    )
+    {
+        var counts = new ArchiveCounts();
+        var names = new ExportNames();
+        var written = new Dictionary<Guid, (string Title, string Path)>();
+        var savers = new Dictionary<Guid, string?>();
+
+        yield return ArchiveEntry.Of("README.txt", exportedAt, ArchiveReadme.Bytes());
+
+        var listed = await recipes.ListAsync(householdId, null, cancellationToken);
+        var photoOf = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>
+            p.RecipeId
+        );
+
+        foreach (var listing in listed)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (
+                await recipes.FindAsync(householdId, listing.Id, cancellationToken)
+                is not { } recipe
+            )
+                continue;
+
+            var name = names.Next(recipe.Id, recipe.Title);
+            var path = $"recipes/{name}.jsonld";
+            ArchivedPhoto? photo = null;
+            if (photoOf.TryGetValue(recipe.Id, out var photoRecord))
+            {
+                photo = await ArchivedPhoto.ReadAsync(
+                    blobs,
+                    householdId,
+                    photoRecord,
+                    cancellationToken
+                );
+                if (photo is null)
+                    counts.PhotosSkipped++;
+            }
+            var photoPath = photo is null ? null : $"photos/{name}.{photo.Extension}";
+
+            counts.Recipes++;
+            written[recipe.Id] = (recipe.Title, path);
+            yield return ArchiveEntry.Of(
+                path,
+                recipe.UpdatedAt,
+                RecipeJsonLd.Write(recipe, photoPath is null ? null : $"../{photoPath}")
+            );
+
+            var saves = await recipes.ListVersionsAsync(householdId, recipe.Id, cancellationToken);
+            foreach (var save in saves.OrderBy(s => s.Version))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (
+                    await recipes.FindVersionAsync(
+                        householdId,
+                        recipe.Id,
+                        save.Version,
+                        cancellationToken
+                    )
+                    is not { } kept
+                )
+                    continue;
+
+                if (!savers.TryGetValue(save.SavedBy, out var saver))
+                    savers[save.SavedBy] = saver = (
+                        await accounts.FindAsync(save.SavedBy, cancellationToken)
+                    )?.DisplayName;
+
+                counts.Versions++;
+                yield return ArchiveEntry.Of(
+                    $"versions/{name}/{save.Version}.json",
+                    save.SavedAt,
+                    RecipeVersionJson.Write(save, saver, kept)
+                );
+            }
+
+            if (photo is not null && photoPath is not null)
+            {
+                counts.Photos++;
+                yield return ArchiveEntry.Of(
+                    photoPath,
+                    photoRecord!.AddedAt,
+                    photo.Content,
+                    compress: false
+                );
+            }
+        }
+
+        var books = new List<Domain.Cookbooks.Cookbook>();
+        foreach (var listing in await cookbooks.ListAsync(householdId, cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await cookbooks.FindAsync(householdId, listing.Id, cancellationToken) is { } book)
+                books.Add(book);
+        }
+        counts.Cookbooks = books.Count;
+        yield return ArchiveEntry.Of(
+            "cookbooks.json",
+            exportedAt,
+            CookbooksJson.Write(books, written)
+        );
+
+        yield return ArchiveEntry.Of(
+            "manifest.json",
+            exportedAt,
+            ArchiveManifestJson.Write(exportedAt, householdName, counts)
+        );
+    }
+}

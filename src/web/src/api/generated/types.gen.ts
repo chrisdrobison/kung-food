@@ -2283,6 +2283,78 @@ export type UpdateEaterResponses = {
 
 export type UpdateEaterResponse = UpdateEaterResponses[keyof UpdateEaterResponses];
 
+export type ExportRecipeData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}/export';
+};
+
+export type ExportRecipeErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+};
+
+export type ExportRecipeError = ExportRecipeErrors[keyof ExportRecipeErrors];
+
+export type ExportRecipeResponses = {
+    /**
+     * The JSON-LD file.
+     */
+    200: string;
+};
+
+export type ExportRecipeResponse = ExportRecipeResponses[keyof ExportRecipeResponses];
+
+export type ExportHouseholdData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/export';
+};
+
+export type ExportHouseholdErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type ExportHouseholdError = ExportHouseholdErrors[keyof ExportHouseholdErrors];
+
+export type ExportHouseholdResponses = {
+    /**
+     * The zip, named `kung-food-` and today's date.
+     */
+    200: string;
+};
+
+export type ExportHouseholdResponse = ExportHouseholdResponses[keyof ExportHouseholdResponses];
+
 export type BeginGoogleSignInData = {
     body?: never;
     path?: never;

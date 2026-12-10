@@ -7,6 +7,7 @@ namespace KungFood.Web.Tests;
 internal sealed class InMemoryRecipes : IRecipeRepository
 {
     private readonly Dictionary<(Guid Household, Guid Recipe), Recipe> _kept = [];
+    private readonly List<(Guid Household, Guid SavedBy, Recipe Snapshot)> _versions = [];
 
     public Task<IReadOnlyList<RecipeListing>> ListAsync(
         Guid householdId,
@@ -92,6 +93,7 @@ internal sealed class InMemoryRecipes : IRecipeRepository
     )
     {
         _kept[(householdId, recipe.Id)] = recipe;
+        _versions.Add((householdId, savedBy, recipe));
         return Task.CompletedTask;
     }
 
@@ -109,6 +111,7 @@ internal sealed class InMemoryRecipes : IRecipeRepository
         )
             return Task.FromResult(false);
         _kept[(householdId, recipe.Id)] = recipe;
+        _versions.Add((householdId, savedBy, recipe));
         return Task.FromResult(true);
     }
 
@@ -122,12 +125,28 @@ internal sealed class InMemoryRecipes : IRecipeRepository
         Guid householdId,
         Guid recipeId,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult<IReadOnlyList<RecipeSave>>([]);
+    ) =>
+        Task.FromResult<IReadOnlyList<RecipeSave>>([
+            .. _versions
+                .Where(v => v.Household == householdId && v.Snapshot.Id == recipeId)
+                .Select(v => new RecipeSave(v.Snapshot.Version, v.SavedBy, v.Snapshot.UpdatedAt))
+                .OrderByDescending(v => v.Version),
+        ]);
 
     public Task<Recipe?> FindVersionAsync(
         Guid householdId,
         Guid recipeId,
         int version,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult<Recipe?>(null);
+    ) =>
+        Task.FromResult(
+            _versions
+                .Where(v =>
+                    v.Household == householdId
+                    && v.Snapshot.Id == recipeId
+                    && v.Snapshot.Version == version
+                )
+                .Select(v => v.Snapshot)
+                .FirstOrDefault()
+        );
 }

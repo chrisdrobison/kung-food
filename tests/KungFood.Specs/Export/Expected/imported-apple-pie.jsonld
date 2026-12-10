@@ -1,0 +1,191 @@
+{
+  "@context": "https://schema.org",
+  "@type": "Recipe",
+  "name": "Grand-mère\u0027s Apple Pie",
+  "url": "https://recipes.example/apple-pie",
+  "isBasedOn": "https://recipes.example/apple-pie",
+  "datePublished": "2026-11-02T10:20:30Z",
+  "dateModified": "2026-11-20T18:05:00Z",
+  "recipeYield": "6 to 8 servings",
+  "prepTime": "PT15M",
+  "cookTime": "PT1H30M",
+  "totalTime": "PT2H",
+  "keywords": "Dessert, Fall",
+  "recipeIngredient": [
+    "2 1/2 cups flour",
+    "1/3 cup cold butter, cubed",
+    "pinch of salt",
+    "2-3 tbsp sugar",
+    "6 apples, peeled"
+  ],
+  "recipeInstructions": [
+    {
+      "@type": "HowToSection",
+      "name": "Crust",
+      "itemListElement": [
+        {
+          "@type": "HowToStep",
+          "text": "Rub the butter into the flour."
+        },
+        {
+          "@type": "HowToStep",
+          "text": "Chill for 30 minutes."
+        }
+      ]
+    },
+    {
+      "@type": "HowToSection",
+      "name": "Filling",
+      "itemListElement": [
+        {
+          "@type": "HowToStep",
+          "text": "Toss the apples with the sugar."
+        },
+        {
+          "@type": "HowToStep",
+          "text": "Bake until golden."
+        }
+      ]
+    }
+  ],
+  "kungFood": {
+    "formatVersion": 1,
+    "recipeId": "00000000-0000-7000-8000-000000000001",
+    "version": 3,
+    "yield": {
+      "amount": {
+        "numerator": 6,
+        "denominator": 1
+      },
+      "amountTo": {
+        "numerator": 8,
+        "denominator": 1
+      },
+      "unit": "servings"
+    },
+    "notes": [
+      "Keep the butter cold.",
+      "Freezes well."
+    ],
+    "ingredientGroups": [
+      {
+        "id": "00000000-0000-7000-8000-000000000010",
+        "name": "For the crust",
+        "lines": [
+          {
+            "id": "00000000-0000-7000-8000-000000000011",
+            "text": "2 1/2 cups flour",
+            "quantity": {
+              "numerator": 5,
+              "denominator": 2
+            },
+            "unit": "cup",
+            "food": "flour"
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000012",
+            "text": "1/3 cup cold butter, cubed",
+            "quantity": {
+              "numerator": 1,
+              "denominator": 3
+            },
+            "unit": "cup",
+            "food": "butter",
+            "note": "cold, cubed"
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000013",
+            "text": "pinch of salt"
+          }
+        ]
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000020",
+        "name": "For the filling",
+        "lines": [
+          {
+            "id": "00000000-0000-7000-8000-000000000021",
+            "text": "2-3 tbsp sugar",
+            "quantity": {
+              "numerator": 2,
+              "denominator": 1
+            },
+            "quantityTo": {
+              "numerator": 3,
+              "denominator": 1
+            },
+            "unit": "tbsp",
+            "food": "sugar"
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000022",
+            "text": "6 apples, peeled",
+            "quantity": {
+              "numerator": 6,
+              "denominator": 1
+            },
+            "food": "apples",
+            "note": "peeled"
+          }
+        ]
+      }
+    ],
+    "stepGroups": [
+      {
+        "id": "00000000-0000-7000-8000-000000000030",
+        "name": "Crust",
+        "steps": [
+          {
+            "id": "00000000-0000-7000-8000-000000000031",
+            "text": "Rub the butter into the flour.",
+            "links": [
+              {
+                "lineId": "00000000-0000-7000-8000-000000000012",
+                "start": 8,
+                "length": 6
+              }
+            ]
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000032",
+            "text": "Chill for 30 minutes."
+          }
+        ]
+      },
+      {
+        "id": "00000000-0000-7000-8000-000000000040",
+        "name": "Filling",
+        "steps": [
+          {
+            "id": "00000000-0000-7000-8000-000000000041",
+            "text": "Toss the apples with the sugar.",
+            "links": [
+              {
+                "lineId": "00000000-0000-7000-8000-000000000022",
+                "start": 9,
+                "length": 6
+              },
+              {
+                "lineId": "00000000-0000-7000-8000-000000000021",
+                "start": 25,
+                "length": 5
+              }
+            ]
+          },
+          {
+            "id": "00000000-0000-7000-8000-000000000042",
+            "text": "Bake until golden."
+          }
+        ]
+      }
+    ],
+    "provenance": {
+      "sourceUrl": "https://recipes.example/apple-pie",
+      "kind": "Url",
+      "method": "JsonLd",
+      "importId": "00000000-0000-7000-8000-000000000050",
+      "importedAt": "2026-11-02T10:15:00Z",
+      "parserVersion": 3
+    }
+  }
+}
