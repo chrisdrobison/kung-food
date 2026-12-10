@@ -8,6 +8,7 @@ import { equals, ratioToString, servingsFactor, type Ratio } from '@/kitchen'
 import RecipeCookbooks from '../cookbook/RecipeCookbooks.vue'
 import { hasRunningTimer } from './cook/cookTimers'
 import DeleteRecipe from './delete/DeleteRecipe.vue'
+import DownloadRecipe from '../export/DownloadRecipe.vue'
 import RecipePhotoArea from './photo/RecipePhotoArea.vue'
 import RecipeFactsRow from './RecipeFactsRow.vue'
 import ServingsStepper from './ServingsStepper.vue'
@@ -175,5 +176,6 @@ const panels = [
         <p v-else class="text-ink-muted">No notes yet.</p>
       </template>
     </AppPanels>
+    <DownloadRecipe :recipe-id="recipe.id" :offline="offline" />
   </div>
 </template>

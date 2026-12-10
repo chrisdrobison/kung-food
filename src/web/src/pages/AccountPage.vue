@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import DownloadEverything from '@/features/export/DownloadEverything.vue'
+import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { googleProblemIn, linkGoogleUrl } from '@/features/session/googleSignIn'
 import { useProvidersStore } from '@/features/session/useProvidersStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
@@ -13,6 +15,7 @@ import AppThemeToggle from '@/ui/AppThemeToggle.vue'
 const session = useSessionStore()
 const providers = useProvidersStore()
 const methods = useSignInMethodsStore()
+const household = useHouseholdStore()
 const route = useRoute()
 const notice = ref<HTMLElement | null>(null)
 const signOutFailure = ref<string | null>(null)
@@ -30,6 +33,7 @@ async function signOut() {
 
 onMounted(async () => {
   void providers.load()
+  void household.resolve().catch(() => undefined)
   await methods.load()
   await nextTick()
   const message = notice.value?.querySelector<HTMLElement>('[role]')
@@ -90,6 +94,8 @@ onMounted(async () => {
         <h2 id="appearance" class="text-lg font-semibold">Appearance</h2>
         <AppThemeToggle class="mt-4" />
       </section>
+
+      <DownloadEverything :offline="methods.failed" />
 
       <section aria-labelledby="sign-out" class="rounded-lg border border-line bg-surface p-4 sm:p-6">
         <h2 id="sign-out" class="text-lg font-semibold">Sign out</h2>

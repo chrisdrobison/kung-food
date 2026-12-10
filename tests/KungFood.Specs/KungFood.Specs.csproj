@@ -8,6 +8,13 @@
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
   </ItemGroup>
   <ItemGroup>
+    <None
+      Include="Export/Expected/*.jsonld"
+      Link="Export/Expected/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/KungFood.Application/KungFood.Application.csproj" />
     <ProjectReference Include="../../src/KungFood.Interactors/KungFood.Interactors.csproj" />
     <ProjectReference Include="../KungFood.Testing/KungFood.Testing.csproj" />

@@ -1408,6 +1408,126 @@
         }
       }
     },
+    "/api/households/{householdId}/recipes/{recipeId}/export": {
+      "get": {
+        "tags": [
+          "Export"
+        ],
+        "summary": "Downloads one recipe as a schema.org \u0060Recipe\u0060 in JSON-LD.",
+        "description": "The file names the recipe, its ingredients as written, its steps (in sections when the recipe has them), yield, times, tags as keywords and, for an imported recipe, its source address.\nWhat schema.org has no place for is under one \u0060kungFood\u0060 key. The recipe\u0027s photo is not included. The answer is an attachment named after the recipe.",
+        "operationId": "ExportRecipe",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The JSON-LD file.",
+            "content": {
+              "application/ld\u002Bjson": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/export": {
+      "get": {
+        "tags": [
+          "Export"
+        ],
+        "summary": "Downloads everything the household keeps of its recipes as one zip.",
+        "description": "The zip holds every recipe (a JSON-LD file), every kept version, every recipe photo, the cookbooks with their order, a README and a manifest with the counts.\nIt is written to the response as it is read, so a large household does not wait for the whole archive, and it holds only this household\u0027s data. The layout is in ADR 0042.",
+        "operationId": "ExportHousehold",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The zip, named \u0060kung-food-\u0060 and today\u0027s date.",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/google/sign-in": {
       "get": {
         "tags": [
@@ -6522,6 +6642,9 @@
     },
     {
       "name": "Eaters"
+    },
+    {
+      "name": "Export"
     },
     {
       "name": "Google"

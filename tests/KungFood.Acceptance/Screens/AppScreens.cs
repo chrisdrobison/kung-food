@@ -33,4 +33,6 @@ public sealed class AppScreens(Device device)
     public YourAccountScreen YourAccount { get; } = new(device);
 
     public GoogleScreen Google { get; } = new(device);
+
+    public ExportScreen Export { get; } = new(device);
 }

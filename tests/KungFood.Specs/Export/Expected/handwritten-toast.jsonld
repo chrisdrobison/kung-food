@@ -1,0 +1,48 @@
+{
+  "@context": "https://schema.org",
+  "@type": "Recipe",
+  "name": "Toast",
+  "datePublished": "2026-11-02T10:20:30Z",
+  "dateModified": "2026-11-02T10:20:30Z",
+  "recipeIngredient": [
+    "1 slice bread"
+  ],
+  "recipeInstructions": [
+    {
+      "@type": "HowToStep",
+      "text": "Toast the bread."
+    }
+  ],
+  "kungFood": {
+    "formatVersion": 1,
+    "recipeId": "00000000-0000-7000-8000-000000000002",
+    "version": 1,
+    "ingredientGroups": [
+      {
+        "id": "00000000-0000-7000-8000-000000000060",
+        "lines": [
+          {
+            "id": "00000000-0000-7000-8000-000000000061",
+            "text": "1 slice bread",
+            "quantity": {
+              "numerator": 1,
+              "denominator": 1
+            },
+            "food": "bread"
+          }
+        ]
+      }
+    ],
+    "stepGroups": [
+      {
+        "id": "00000000-0000-7000-8000-000000000070",
+        "steps": [
+          {
+            "id": "00000000-0000-7000-8000-000000000071",
+            "text": "Toast the bread."
+          }
+        ]
+      }
+    ]
+  }
+}

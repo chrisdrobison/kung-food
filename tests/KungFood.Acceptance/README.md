@@ -17,6 +17,8 @@ The first journey (`Features/SigningIn.feature`): a new person creates an accoun
 Recipe photos (`Features/RecipePhotos.feature`): a member adds a photo (a fixture JPEG) to a recipe, waits while it is prepared, sees it on the recipe and as a thumbnail in the list, and removes it after confirming (`Screens/RecipePhotoScreen.cs`).
 
 Searching recipes (`Features/SearchingRecipes.feature`): a member with two recipes searches a misspelled ingredient, sees the matching recipe with its match line, clears the search and sees both; a search nothing matches says so and offers **Clear search** (`Screens/SearchScreen.cs`).
+
+Taking recipes out (`Features/TakingRecipesOut.feature`): a member downloads one recipe from its page and everything from the account page, using Playwright's download handling, and the steps read the JSON-LD file and the zip (`Screens/ExportScreen.cs`).
 ## References
 
 `AppHost`, to start the system through `Aspire.Hosting.Testing` (hard rule 7), and `KungFood.StandIns`, which holds the stand-in Google and references no project of ours. It references nothing else of ours and never reads the database; `AcceptanceRules` enforces both, and that the stand-ins reference nothing of ours, so sharing them with the integration tests does not open a way into the system.
