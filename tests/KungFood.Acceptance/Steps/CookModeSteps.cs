@@ -39,4 +39,23 @@ public sealed class CookModeSteps(AppScreens screens, RecipeSeeder recipes)
     [Then("{string} is still ticked in the ingredient list")]
     public Task ThenStillTicked(string ingredient) =>
         screens.CookMode.ShouldHaveTickedAsync(ingredient);
+
+    [Given("my household has a recipe {string} whose third step says to simmer for 30 minutes")]
+    public Task GivenARecipeThatSimmers(string title) => recipes.AddSimmeringAsync(title);
+
+    [When("I start the timer {string}")]
+    public Task WhenIStartTheTimer(string label) => screens.CookMode.StartTimerAsync(label);
+
+    [Then("the timer {string} shows about {int} minutes left")]
+    public Task ThenTheTimerShows(string name, int minutes) =>
+        screens.CookMode.ShouldCountDownAsync(name, minutes);
+
+    [When("I pause the timer {string}")]
+    public Task WhenIPauseTheTimer(string name) => screens.CookMode.PauseTimerAsync(name);
+
+    [Then("the timer {string} is paused")]
+    public Task ThenTheTimerIsPaused(string name) => screens.CookMode.ShouldBePausedAsync(name);
+
+    [When("I cancel the timer {string}")]
+    public Task WhenICancelTheTimer(string name) => screens.CookMode.CancelTimerAsync(name);
 }

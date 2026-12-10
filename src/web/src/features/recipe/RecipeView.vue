@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import AppButton from '@/ui/AppButton.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import { equals, ratioToString, servingsFactor, type Ratio } from '@/kitchen'
+import { hasRunningTimer } from './cook/cookTimers'
 import DeleteRecipe from './delete/DeleteRecipe.vue'
 import RecipePhotoArea from './photo/RecipePhotoArea.vue'
 import RecipeFactsRow from './RecipeFactsRow.vue'
@@ -17,6 +19,7 @@ const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
 
 const { scale, units } = useRecipeView(props.recipe.id)
 useWakeLock()
+const timerRunning = hasRunningTimer(props.recipe.id, props.recipe.edits)
 
 const factor = computed(() => parseScale(scale.value))
 
@@ -91,6 +94,11 @@ const panels = [
       label="Cook"
       :to="`/recipes/${recipe.id}/cook`"
     />
+    <p v-if="timerRunning" class="mt-2" data-cook-timer-note>
+      A cook mode timer is still running.
+      <RouterLink :to="`/recipes/${recipe.id}/cook`" class="underline">Open cook mode</RouterLink>
+      to see it.
+    </p>
     <RecipeFactsRow :recipe="recipe" :factor="factor" />
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
     <AppPanels :panels="panels">

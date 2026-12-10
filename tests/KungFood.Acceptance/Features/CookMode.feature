@@ -18,3 +18,17 @@ Feature: Cook mode
     And "olive oil" is still ticked in the ingredient list
     When I go to the next step 1 times
     And I finish cooking
+
+  Scenario: A member starts a timer from a step, keeps it counting on the next step, pauses it and cancels it
+    Given "Casey Cook" has created an account and is signed in
+    And my household has a recipe "Lentil soup" whose third step says to simmer for 30 minutes
+    When I open my recipes
+    And I open the recipe "Lentil soup"
+    And I open cook mode
+    And I go to the next step 2 times
+    And I start the timer "Start a 30 minute timer"
+    And I go to the next step 1 times
+    Then the timer "Step 3" shows about 30 minutes left
+    When I pause the timer "Step 3"
+    Then the timer "Step 3" is paused
+    When I cancel the timer "Step 3"
