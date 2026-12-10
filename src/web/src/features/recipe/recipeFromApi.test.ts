@@ -3,14 +3,14 @@ import { frac, line, linkedSoup, soup } from '@/test/recipeFakes'
 import { fixtureRowFor } from '@/test/kitchenFixtures'
 import type { UnitSystem } from '@/kitchen'
 import { recipeFromApi } from './recipeFromApi'
-import { type Ingredient, type Step, foodNote, ingredientAmount, ingredientLabel, parseScale, stepPieces } from './recipeView'
+import { type Ingredient, type Step, type UnitView, estimateWords, foodNote, ingredientAmount, ingredientLabel, ingredientShown, parseScale, stepPieces } from './recipeView'
 
 const only = (over: Parameters<typeof line>[1]) => recipeFromApi({
   ...soup,
   ingredientGroups: [{ id: 'g', name: null, lines: [line('x', over)] }],
 }).groups[0]!.ingredients[0]!
 
-const amount = (ingredient: Ingredient, scale = '1', view: UnitSystem = 'us') =>
+const amount = (ingredient: Ingredient, scale = '1', view: UnitView = 'us') =>
   ingredientAmount(ingredient, parseScale(scale), view)
 
 describe('mapping a recipe from the API', () => {
@@ -66,6 +66,47 @@ describe('mapping a recipe from the API', () => {
   it('does not throw on a fraction it cannot read', () => {
     expect(only({ quantity: frac(1, 0), food: 'x' }).quantity).toBeNull()
     expect(only({ quantity: frac(2), quantityTo: frac(1), unit: 'g', food: 'x' }).quantity).toBeNull()
+  })
+})
+
+describe('the estimated weight of a line', () => {
+  const weight = (grams: Parameters<typeof frac>[0], gramsTo: ReturnType<typeof frac> | null = null) => ({
+    grams: frac(grams),
+    gramsTo,
+    source: 'usda',
+    estimate: true,
+  })
+  const flour = { text: '2 cups flour', quantity: frac(2), unit: 'cup', food: 'flour' }
+
+  it('is kept as exact fractions, with the high end of a range', () => {
+    expect(only({ ...flour, weight: weight(250) }).weight).toEqual({ grams: { n: 250n, d: 1n } })
+    expect(only({ ...flour, weight: weight(125, frac(375, 2)) }).weight).toEqual({ grams: { n: 125n, d: 1n }, gramsTo: { n: 375n, d: 2n } })
+  })
+
+  it('is absent when the API gave none, including for a recipe cached before weights existed', () => {
+    expect(only(flour).weight).toBeUndefined()
+    expect(only({ ...flour, weight: null }).weight).toBeUndefined()
+  })
+
+  it('is dropped with a quantity that could not be read, and when it cannot be read itself', () => {
+    expect(only({ ...flour, unit: 'dash', weight: weight(250) }).weight).toBeUndefined()
+    expect(only({ ...flour, weight: weight(250, frac(1, 0)) }).weight).toBeUndefined()
+  })
+
+  it('makes the weight view show it, scaled exactly', () => {
+    const ingredient = only({ ...flour, weight: weight(250) })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight')).toEqual({ text: '~380 g', estimate: true })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'metric')).toEqual({ text: '700 mL', estimate: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'us')).toEqual({ text: '3 cups', estimate: false })
+  })
+
+  it('gives a line with no quantity no amount in the weight view', () => {
+    expect(ingredientShown(only({ text: 'salt', food: 'salt' }), parseScale('1'), 'weight')).toEqual({ text: '', estimate: false })
+  })
+
+  it('says an estimate in words', () => {
+    expect(estimateWords('~250 g')).toBe('about 250 g, estimated')
+    expect(estimateWords('~6 to 9 g')).toBe('about 6 to 9 g, estimated')
   })
 })
 

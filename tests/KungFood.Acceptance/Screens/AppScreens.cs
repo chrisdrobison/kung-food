@@ -14,6 +14,8 @@ public sealed class AppScreens(Device device)
 
     public CookModeScreen CookMode { get; } = new(device);
 
+    public WeightViewScreen WeightView { get; } = new(device);
+
     public SearchScreen Search { get; } = new(device);
 
     public TagsScreen Tags { get; } = new(device);

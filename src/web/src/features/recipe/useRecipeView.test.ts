@@ -45,6 +45,15 @@ describe('the chosen scale and units of a recipe', () => {
     expect(open('soup').view.scale.value).toBe('1')
   })
 
+  it('keep the weight view like the other two and restore it', async () => {
+    const first = open('soup')
+    first.view.units.value = 'weight'
+    await nextTick()
+    expect(JSON.parse(localStorage.getItem('kf-recipe-view:soup')!)).toEqual({ scale: '1', units: 'weight' })
+    first.wrapper.unmount()
+    expect(open('soup').view.units.value).toBe('weight')
+  })
+
   it('fall back to the defaults when the stored units are not ones we offer', () => {
     localStorage.setItem('kf-recipe-view:soup', JSON.stringify({ scale: '2', units: 'imperial' }))
     const { view } = open('soup')

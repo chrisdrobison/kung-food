@@ -24,6 +24,10 @@ The files cover display rounding: US customary volume (`us-volume-*.json`, issue
 
 `weights/weights.json` holds the food weights rows, in a subfolder for the same reason; only the C# tests read it so far (the TypeScript port is the weight view's slice, [ADR 0046](../../../doc/decisions/0046-food-weights.md)). It has a `foods` object, a set of invented portions for each food key (`{"measure", "preparation"?, "amount", "grams"}`, numbers as `{"n", "d"}` exact fractions), an optional `unsized` object (a food key to the measure it takes an unsized count to mean, like `Food.Unsized`) and `rows`. A row has an `id`, an optional `note`, a `food` (a key of `foods`), a `line` with the `text` the size, piece and preparation words are read from and an optional `quantity` (`kind` `exact` with `amount`, or `range` with `amount` and `to`; `unit` left out for a count) and an `expect`: `grams` (with `to` for a range) and `estimated` (false for a weight the line states), or `{"none": true}`. The expected values were computed with exact fractions, not by the code under test.
 
+## Weight view rows
+
+`weight-view/weight-view.json` holds the weight view rows, in a subfolder for the same reason ([ADR 0047](../../../doc/decisions/0047-weight-view.md)); the C# Kitchen tests and the TypeScript `fixtures.test.ts` both read it. Each row has an `id`, an optional `note`, an `input` quantity (as in a display row), an optional `weight` (`grams` and optional `gramsTo` as exact fractions: what the API gives for the stored amount), a `scale` and an `expect` of `text` (an estimate begins with `~`) and `estimate`. The test is: scale the quantity and the weight by `scale` and show the line by weight. The rows cover each of the four rules (stated weight, volume under one US tablespoon, estimated weight, no weight), ranges, kilograms, the tablespoon boundary on both sides and exactly at it, scaling across it and the issue's acceptance cases.
+
 ## Row
 
 ```json

@@ -1,12 +1,11 @@
 import { ref, watch } from 'vue'
-import type { UnitSystem } from '@/kitchen'
-import { isScale, unitOptions } from './recipeView'
+import { type UnitView, isScale, unitOptions } from './recipeView'
 
 const keyFor = (recipeId: string) => `kf-recipe-view:${recipeId}`
 
 function restore(recipeId: string) {
   let scale = '1'
-  let units: UnitSystem = 'us'
+  let units: UnitView = 'us'
   try {
     const stored = JSON.parse(localStorage.getItem(keyFor(recipeId)) ?? '{}') as { scale?: string; units?: string }
     if (isScale(stored.scale)) scale = stored.scale
@@ -22,7 +21,7 @@ function restore(recipeId: string) {
 export function useRecipeView(recipeId: string) {
   const start = restore(recipeId)
   const scale = ref(start.scale)
-  const units = ref<UnitSystem>(start.units)
+  const units = ref<UnitView>(start.units)
 
   watch([scale, units], () => {
     try {

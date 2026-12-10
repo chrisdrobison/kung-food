@@ -1,5 +1,5 @@
 import type { Fraction, IngredientLineDetail, RecipeDetail, StepDetail, YieldDetail } from '@/api'
-import { type Quantity, exact, findUnit, range, ratio } from '@/kitchen'
+import { type EstimatedWeight, type Quantity, exact, findUnit, range, ratio } from '@/kitchen'
 import { hostOf, linkable } from '@/features/import/sourceFacts'
 import type { Ingredient, Recipe, RecipeImport, RecipeSource, RecipeYield, Step } from './recipeView'
 
@@ -17,14 +17,30 @@ function quantityOf(line: IngredientLineDetail): Quantity | null {
   }
 }
 
-const ingredientOf = (line: IngredientLineDetail): Ingredient => ({
-  id: line.id,
-  text: line.text,
-  food: line.food,
-  note: line.note,
-  quantity: quantityOf(line),
-  knownFood: line.knownFood ? { id: line.knownFood.id, name: line.knownFood.name, aisle: line.knownFood.aisle } : null,
-})
+// A recipe cached before weights existed has no weight member.
+function weightOf(line: IngredientLineDetail): EstimatedWeight | undefined {
+  if (!line.weight) return undefined
+  try {
+    const grams = fraction(line.weight.grams)
+    return line.weight.gramsTo ? { grams, gramsTo: fraction(line.weight.gramsTo) } : { grams }
+  } catch {
+    return undefined
+  }
+}
+
+const ingredientOf = (line: IngredientLineDetail): Ingredient => {
+  const quantity = quantityOf(line)
+  const weight = quantity ? weightOf(line) : undefined
+  return {
+    id: line.id,
+    text: line.text,
+    food: line.food,
+    note: line.note,
+    quantity,
+    ...(weight ? { weight } : {}),
+    knownFood: line.knownFood ? { id: line.knownFood.id, name: line.knownFood.name, aisle: line.knownFood.aisle } : null,
+  }
+}
 
 // A recipe cached before links existed has steps with no links member.
 const stepOf = (step: StepDetail): Step => ({
