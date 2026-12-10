@@ -10,14 +10,14 @@ withDefaults(
     hint?: string
     error?: string
     required?: boolean
-    type?: 'text' | 'email' | 'password' | 'number' | 'search' | 'tel' | 'url'
+    type?: 'text' | 'email' | 'password' | 'number' | 'search' | 'tel' | 'url' | 'date'
     disabled?: boolean
     autocomplete?: string
     name?: string
     dataTestid?: string
     compact?: boolean
-    min?: number
-    max?: number
+    min?: number | string
+    max?: number | string
     step?: number
     inputmode?: 'numeric' | 'decimal'
   }>(),

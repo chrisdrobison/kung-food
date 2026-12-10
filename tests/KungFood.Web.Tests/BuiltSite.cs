@@ -34,6 +34,8 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
             services.AddSingleton<IBlobStore>(new RemovedBlobs());
             services.RemoveAll<IFoodCatalogue>();
             services.AddSingleton<IFoodCatalogue, InMemoryFoodCatalogue>();
+            services.RemoveAll<ICookLogRepository>();
+            services.AddScoped<ICookLogRepository, InMemoryCookLogRepository>();
         });
     }
 

@@ -6,6 +6,8 @@ import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import { useMediaQuery } from '@/layout/useMediaQuery'
+import CookedThisButton from '@/features/cookLog/CookedThisButton.vue'
+import { useCookLog } from '@/features/cookLog/useCookLog'
 import { parseScale, stepPieces, ingredientAmount, ingredientLabel, type Ingredient, type Recipe } from '../recipeView'
 import { factorWords, servingsAt, servingsBase, servingsInputText } from '../servings'
 import { useRecipeView } from '../useRecipeView'
@@ -22,6 +24,7 @@ const route = useRoute()
 const router = useRouter()
 const { scale, units } = useRecipeView(props.recipe.id)
 const { unavailable: wakeUnavailable } = useWakeLock()
+useCookLog(props.recipe.id, props.recipe.cookLog ?? null)
 const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
 const steps = cookSteps(props.recipe)
@@ -256,6 +259,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
             </li>
           </ul>
         </section>
+      </div>
+      <div v-if="current === total" class="mx-auto max-w-[40rem] pb-4" data-cook-done>
+        <CookedThisButton :recipe-id="recipe.id" :scale="scale" :offline="offline" portal="#kf-night" large />
       </div>
       <div class="mx-auto max-w-[40rem] space-y-1 pb-4 text-sm text-ink-muted">
         <p v-if="scaleNote" data-scale-note>{{ scaleNote }}</p>

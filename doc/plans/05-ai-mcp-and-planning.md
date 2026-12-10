@@ -92,6 +92,8 @@ The same engine sits behind the MCP tools. The user's model calls `get_planning_
 
 The cook log. Each cooked meal records a verdict per eater and a note. After a planned meal's date passes, the app asks one question: "How did it go?"
 
+Built (issue 194, [ADR 0045](../decisions/0045-cook-log.md)): recording a cook by hand, with a date, a scale, a note and a verdict per eater (Loved, Liked, Tolerated, Refused), shown on the recipe with each eater's latest verdict. Not built: the "How did it go?" prompt, which needs the planner.
+
 ## AI cookbook organisation
 
 1. On request, or when a cookbook passes a size threshold, the app proposes: sections, tags, recipes that look like duplicates or near-duplicates, recipes that belong in another cookbook, and recipes nobody has cooked or everybody refused.

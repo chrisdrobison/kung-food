@@ -144,7 +144,7 @@ describe('opening a recipe', () => {
 
   it('on a 1360 px window shows ingredients, method and context side by side', async () => {
     const app = await openRecipe(1360, 1120)
-    expect([...app.root.querySelectorAll('main h2')].map((h) => h.textContent?.trim())).toEqual(['Ingredients', 'Method', 'Context'])
+    expect([...app.root.querySelectorAll('main h2')].map((h) => h.textContent?.trim())).toEqual(['Ingredients', 'Method', 'Context', 'Cooked'])
     expect(app.root.querySelector('main [role="tablist"]')).toBeNull()
   })
 

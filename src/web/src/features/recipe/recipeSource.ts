@@ -108,6 +108,7 @@ async function keepSaved(householdId: string, detail: RecipeDetail, since: numbe
     createdAt: detail.createdAt,
     tags: detail.tags ?? [],
     ...(detail.photo ? { photo: detail.photo } : {}),
+    ...(detail.cookLog ? { lastCookedOn: detail.cookLog.lastCookedOn } : {}),
   }
   await writeOffline(`recipes:${householdId}`, [...list.filter((r) => r.id !== detail.id), item].sort(byTitle), since)
 }

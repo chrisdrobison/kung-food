@@ -1,3 +1,4 @@
+using KungFood.Domain.CookLog;
 using KungFood.Domain.RecipePhotos;
 
 namespace KungFood.Domain.Recipes;
@@ -32,4 +33,7 @@ public sealed record Recipe(
 
     /// <summary>Labels as the member typed them, in order. No two share a <see cref="TagKey"/>.</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
+
+    /// <summary>Read from the recipe's cook log when a handler reads the recipe. Like the photo it is not part of any version.</summary>
+    public CookLogSummary? CookLog { get; init; }
 }

@@ -1,0 +1,80 @@
+using KungFood.Kitchen;
+
+namespace KungFood.Domain.CookLog;
+
+/// <summary>What a cook log entry may hold, and what a recipe's entries come to.</summary>
+public static class CookLogRules
+{
+    public const int NoteMaxLength = 1000;
+    public const int VerdictNoteMaxLength = 200;
+    public const int ScalePartMax = 1_000_000;
+
+    public static readonly DateOnly EarliestDate = new(1900, 1, 1);
+
+    /// <summary>The note trimmed; null when nothing is left.</summary>
+    public static string? CleanNote(string? typed) =>
+        string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();
+
+    /// <summary>
+    /// The problem with a date cooked, or null. A date a day after <paramref name="todayUtc"/> is allowed so a member
+    /// east of the server's time zone can record their own today.
+    /// </summary>
+    public static CookLogDateProblem? DateProblem(DateOnly? cookedOn, DateOnly todayUtc) =>
+        cookedOn switch
+        {
+            null => CookLogDateProblem.Missing,
+            { } date when date > todayUtc.AddDays(1) => CookLogDateProblem.Future,
+            { } date when date < EarliestDate => CookLogDateProblem.TooOld,
+            _ => null,
+        };
+
+    /// <summary>The scale as an exact fraction, 1 when neither part is given; null when it is not above 0 or a part is out of range.</summary>
+    public static Rational? ScaleOf(long? numerator, long? denominator)
+    {
+        if (numerator is null && denominator is null)
+            return Rational.One;
+        return numerator is > 0 and <= ScalePartMax && denominator is > 0 and <= ScalePartMax
+            ? new Rational(numerator.Value, denominator.Value)
+            : null;
+    }
+
+    /// <summary>Newest first: by date cooked, then by when it was recorded, then by id.</summary>
+    public static IReadOnlyList<CookLogEntry> NewestFirst(IEnumerable<CookLogEntry> entries) =>
+        [
+            .. entries
+                .OrderByDescending(e => e.CookedOn)
+                .ThenByDescending(e => e.RecordedAt)
+                .ThenByDescending(e => e.Id),
+        ];
+
+    /// <summary>The summary of the entries of one recipe, or null when there are none.</summary>
+    public static CookLogSummary? Summarise(IEnumerable<CookLogEntry> entries)
+    {
+        var newest = NewestFirst(entries);
+        if (newest.Count == 0)
+            return null;
+
+        Dictionary<Guid, LatestVerdict> latest = [];
+        foreach (var entry in newest)
+        foreach (var verdict in entry.Verdicts)
+            latest.TryAdd(
+                verdict.EaterId,
+                new LatestVerdict(
+                    verdict.EaterId,
+                    verdict.EaterName,
+                    verdict.Verdict,
+                    entry.CookedOn,
+                    verdict.Note
+                )
+            );
+        return new CookLogSummary(
+            newest[0].CookedOn,
+            newest.Count,
+            [
+                .. latest
+                    .Values.OrderBy(v => v.EaterName, StringComparer.InvariantCultureIgnoreCase)
+                    .ThenBy(v => v.EaterId),
+            ]
+        );
+    }
+}

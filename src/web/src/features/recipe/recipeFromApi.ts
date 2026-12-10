@@ -96,6 +96,7 @@ export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   })),
   stepGroups: detail.stepGroups.map((group) => ({ id: group.id, title: group.name, steps: group.steps.map(stepOf) })),
   ...(detail.photo ? { photo: detail.photo } : {}),
+  ...(detail.cookLog ? { cookLog: detail.cookLog } : {}),
   ...optionalFacts(detail),
   notes: detail.notes ?? [],
   tags: detail.tags ?? [],

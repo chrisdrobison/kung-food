@@ -1,0 +1,107 @@
+using KungFood.Domain.CookLog;
+using KungFood.Repositories;
+
+namespace KungFood.Testing;
+
+/// <summary>Cook log entries held in memory. An entry reads as absent once its recipe is gone, as the database's cascade makes it.</summary>
+public sealed class InMemoryCookLogRepository(IRecipeRepository recipes) : ICookLogRepository
+{
+    private readonly object _lock = new();
+    private readonly List<(Guid Household, CookLogEntry Entry)> _kept = [];
+
+    public async Task<IReadOnlyList<CookLogEntry>> ListAsync(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await recipes.ExistsAsync(householdId, recipeId, cancellationToken)
+            ? Snapshot(householdId).Where(e => e.RecipeId == recipeId).ToList()
+            : [];
+
+    public async Task<CookLogEntry?> FindAsync(
+        Guid householdId,
+        Guid recipeId,
+        Guid entryId,
+        CancellationToken cancellationToken = default
+    ) =>
+        (await ListAsync(householdId, recipeId, cancellationToken)).FirstOrDefault(e =>
+            e.Id == entryId
+        );
+
+    public async Task<IReadOnlyList<RecipeLastCooked>> ListLastCookedAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        List<RecipeLastCooked> last = [];
+        foreach (var group in Snapshot(householdId).GroupBy(e => e.RecipeId))
+            if (await recipes.ExistsAsync(householdId, group.Key, cancellationToken))
+                last.Add(new RecipeLastCooked(group.Key, group.Max(e => e.CookedOn)));
+        return last;
+    }
+
+    public async Task AddAsync(
+        Guid householdId,
+        CookLogEntry entry,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!await recipes.ExistsAsync(householdId, entry.RecipeId, cancellationToken))
+            return;
+
+        lock (_lock)
+            _kept.Add((householdId, entry));
+    }
+
+    public Task<bool> ReplaceAsync(
+        Guid householdId,
+        CookLogEntry entry,
+        CancellationToken cancellationToken = default
+    )
+    {
+        lock (_lock)
+        {
+            var at = _kept.FindIndex(k =>
+                k.Household == householdId
+                && k.Entry.Id == entry.Id
+                && k.Entry.RecipeId == entry.RecipeId
+            );
+            if (at < 0)
+                return Task.FromResult(false);
+            _kept[at] = (
+                householdId,
+                _kept[at].Entry with
+                {
+                    CookedOn = entry.CookedOn,
+                    Scale = entry.Scale,
+                    Note = entry.Note,
+                    Verdicts = entry.Verdicts,
+                }
+            );
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> RemoveAsync(
+        Guid householdId,
+        Guid recipeId,
+        Guid entryId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        lock (_lock)
+            return Task.FromResult(
+                _kept.RemoveAll(k =>
+                    k.Household == householdId
+                    && k.Entry.RecipeId == recipeId
+                    && k.Entry.Id == entryId
+                ) > 0
+            );
+    }
+
+    private List<CookLogEntry> Snapshot(Guid householdId)
+    {
+        lock (_lock)
+            return [.. _kept.Where(k => k.Household == householdId).Select(k => k.Entry)];
+    }
+}

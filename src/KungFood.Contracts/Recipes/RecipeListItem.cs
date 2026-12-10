@@ -8,6 +8,7 @@ namespace KungFood.Contracts;
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="Photo">The recipe's photo. Absent when it has none.</param>
 /// <param name="Tags">The recipe's tags as they were typed, in order. Empty when none.</param>
+/// <param name="LastCookedOn">The newest date the recipe was cooked on, <c>yyyy-MM-dd</c>. Absent when it has no cook log entry.</param>
 /// <param name="Match">Where a search matched the recipe. Absent when the list is not a search result or the title matched.</param>
 public sealed record RecipeListItem(
     Guid Id,
@@ -17,5 +18,7 @@ public sealed record RecipeListItem(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         RecipePhotoDetail? Photo = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        RecipeMatchDetail? Match = null
+        RecipeMatchDetail? Match = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        DateOnly? LastCookedOn = null
 );

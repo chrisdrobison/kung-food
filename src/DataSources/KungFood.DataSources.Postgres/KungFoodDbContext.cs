@@ -1,6 +1,7 @@
 using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.ArchiveRestores;
 using KungFood.DataSources.Postgres.Cookbooks;
+using KungFood.DataSources.Postgres.CookLog;
 using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Foods;
 using KungFood.DataSources.Postgres.Households;
@@ -44,6 +45,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<ArchiveRestore> ArchiveRestores => Set<ArchiveRestore>();
 
     public DbSet<CookbookRecipe> CookbookRecipes => Set<CookbookRecipe>();
+
+    public DbSet<CookLogEntry> CookLogEntries => Set<CookLogEntry>();
+
+    public DbSet<CookLogVerdict> CookLogVerdicts => Set<CookLogVerdict>();
 
     public DbSet<Foods.Food> Foods => Set<Foods.Food>();
 
@@ -345,6 +350,56 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<Recipe>()
                 .WithMany()
                 .HasForeignKey(p => new { p.HouseholdId, p.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CookLogEntry>(entry =>
+        {
+            entry.ToTable("CookLogEntries", table =>
+                table.HasCheckConstraint(
+                    "CK_CookLogEntries_Scale",
+                    $"\"ScaleNumerator\" BETWEEN 1 AND {Domain.CookLog.CookLogRules.ScalePartMax} AND \"ScaleDenominator\" BETWEEN 1 AND {Domain.CookLog.CookLogRules.ScalePartMax}"
+                )
+            );
+            entry.HasKey(e => new { e.HouseholdId, e.Id });
+            entry.Property(e => e.CookedOn).HasColumnType("date");
+            entry.Property(e => e.Note).HasMaxLength(Domain.CookLog.CookLogRules.NoteMaxLength);
+            entry.HasIndex(e => new
+            {
+                e.HouseholdId,
+                e.RecipeId,
+                e.CookedOn,
+            });
+            entry
+                .HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(e => e.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entry
+                .HasOne<Recipe>()
+                .WithMany()
+                .HasForeignKey(e => new { e.HouseholdId, e.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CookLogVerdict>(verdict =>
+        {
+            verdict.ToTable("CookLogVerdicts");
+            verdict.HasKey(v => new
+            {
+                v.HouseholdId,
+                v.EntryId,
+                v.EaterId,
+            });
+            verdict.Property(v => v.EaterName).HasMaxLength(Domain.Eaters.EaterRules.NameMaxLength);
+            verdict.Property(v => v.Verdict).HasConversion<string>().HasMaxLength(10);
+            verdict
+                .Property(v => v.Note)
+                .HasMaxLength(Domain.CookLog.CookLogRules.VerdictNoteMaxLength);
+            verdict
+                .HasOne<CookLogEntry>()
+                .WithMany()
+                .HasForeignKey(v => new { v.HouseholdId, v.EntryId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
