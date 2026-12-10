@@ -79,11 +79,11 @@ describe('the cookbooks page', () => {
     expect(row.getAttribute('href')).toBe(`/cookbooks/${bakeId}`)
   })
 
-  it('keeps the Recipes tab current', async () => {
+  it('marks Cookbooks in the side bar', async () => {
     const app = await open('/cookbooks', {}, 'Weeknights')
 
     const current = [...app.root.querySelectorAll('nav a[aria-current="page"]')].map((a) => a.textContent?.trim())
-    expect(current).toEqual(['Recipes'])
+    expect(current).toEqual(['Cookbooks'])
   })
 
   it('explains a cookbook in one sentence when there are none', async () => {
