@@ -10,6 +10,7 @@ using KungFood.DataSources.Postgres.Invitations;
 using KungFood.DataSources.Postgres.Models;
 using KungFood.DataSources.Postgres.RecipePhotos;
 using KungFood.DataSources.Postgres.Recipes;
+using KungFood.DataSources.Postgres.Shopping;
 using KungFood.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +40,7 @@ public static class PostgresServices
         builder.Services.AddScoped<IRecipePhotoRepository, RecipePhotoRepository>();
         builder.Services.AddScoped<ICookbookRepository, CookbookRepository>();
         builder.Services.AddScoped<ICookLogRepository, CookLogRepository>();
+        builder.Services.AddScoped<IShoppingListRepository, ShoppingListRepository>();
         builder.Services.AddScoped<IImportRepository, ImportRepository>();
         builder.Services.AddScoped<IArchiveRestoreRepository, ArchiveRestoreRepository>();
         builder.Services.AddScoped<IModelUsageRepository, ModelUsageRepository>();

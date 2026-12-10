@@ -23,6 +23,17 @@ export type AccountSummary = {
 };
 
 /**
+ * A recipe to put on the shopping list, or to put there again.
+ */
+export type AddRecipeToShoppingListRequest = {
+    scale: null | Fraction;
+    /**
+     * The ids of ingredient lines not to add. An id that is not a line of the recipe is ignored. Omitted means none.
+     */
+    leftOut: null | Array<string>;
+};
+
+/**
  * An archive being brought into a household.
  */
 export type ArchiveRestoreDetail = {
@@ -1231,6 +1242,16 @@ export type NewRecipe = {
     tags?: null | Array<string>;
 };
 
+/**
+ * An item to add by hand.
+ */
+export type NewShoppingItem = {
+    /**
+     * A line such as `oat milk` or `2 lemons`, at most 1000 characters. It is read by the ingredient line parser and matched to the catalogue by code.
+     */
+    text: null | string;
+};
+
 export type NewStep = {
     /**
      * What to do, up to 5000 characters.
@@ -1584,6 +1605,135 @@ export type RestoreRecipe = {
      * The version of the recipe the caller last saw. A recipe changed since then is refused. Required.
      */
     version: null | number | string;
+};
+
+/**
+ * The items of one aisle.
+ */
+export type ShoppingAisleDetail = {
+    /**
+     * Unchecked items first, then checked ones, each by name.
+     */
+    items: Array<ShoppingItemDetail>;
+    /**
+     * The catalogue's aisle, such as `Produce`. Absent for the items the catalogue does not know.
+     */
+    aisle?: null | string;
+};
+
+/**
+ * What an item's contributions come to, exact. Nothing is rounded.
+ */
+export type ShoppingAmountDetail = {
+    /**
+     * One part per dimension (mass, then volume, then count) for amounts that cannot be added or weighed, or a single part. Empty when no contribution has an amount.
+     */
+    parts: Array<ShoppingAmountPartDetail>;
+    /**
+     * True when the single part is a total in grams worked out from average weights: the browser marks it as an estimate.
+     */
+    estimate: boolean;
+    /**
+     * Where the average weights come from: `usda`, USDA FoodData Central. Present only when `estimate` is true.
+     */
+    source?: null | string;
+};
+
+/**
+ * An exact amount of one dimension.
+ */
+export type ShoppingAmountPartDetail = {
+    /**
+     * The amount, or the lower bound of a range, exact.
+     */
+    quantity: Fraction;
+    quantityTo?: null | Fraction;
+    /**
+     * The unit code, such as `cup`, `ml` or `g`. Absent for a count.
+     */
+    unit?: null | string;
+};
+
+/**
+ * What one ingredient line added to an item.
+ */
+export type ShoppingContributionDetail = {
+    /**
+     * The contribution's id.
+     */
+    id: string;
+    /**
+     * The ingredient line's original text.
+     */
+    lineText: string;
+    /**
+     * The factor the recipe was scaled by when it was added, exact; 1 for an item added by hand.
+     */
+    scale: Fraction;
+    /**
+     * The recipe it came from. Absent for an item added by hand.
+     */
+    recipeId?: null | string;
+    /**
+     * The recipe's title when it was added. Absent for an item added by hand.
+     */
+    recipeTitle?: null | string;
+    quantity?: null | Fraction;
+    quantityTo?: null | Fraction;
+    /**
+     * The unit code. Absent for a count or when the line has no amount.
+     */
+    unit?: null | string;
+};
+
+/**
+ * Whether an item is checked off.
+ */
+export type ShoppingItemChecked = {
+    /**
+     * True to check it, false to uncheck it.
+     */
+    checked: boolean;
+};
+
+/**
+ * One thing to buy.
+ */
+export type ShoppingItemDetail = {
+    /**
+     * The item's id.
+     */
+    id: string;
+    /**
+     * The item's name: the catalogue food's name, or the text of the line for an item the catalogue does not know.
+     */
+    text: string;
+    /**
+     * Whether it is checked off.
+     */
+    checked: boolean;
+    /**
+     * What the contributions come to, worked out when the list is read.
+     */
+    amount: ShoppingAmountDetail;
+    /**
+     * What each ingredient line added, in the order added. At least one.
+     */
+    contributions: Array<ShoppingContributionDetail>;
+    /**
+     * The catalogue food the item was matched to when it was added. Absent when the catalogue did not know it.
+     */
+    foodId?: null | string;
+};
+
+/**
+ * The household's shopping list.
+ */
+export type ShoppingListDetail = {
+    /**
+     * The aisles that have items, in the catalogue's aisle order; the items the catalogue does not know come last, in an aisle with no name. Empty for a list with no items.
+     */
+    aisles: Array<ShoppingAisleDetail>;
 };
 
 /**
@@ -4116,3 +4266,290 @@ export type RestoreRecipeVersionResponses = {
 };
 
 export type RestoreRecipeVersionResponse = RestoreRecipeVersionResponses[keyof RestoreRecipeVersionResponses];
+
+export type GetShoppingListData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shopping-list';
+};
+
+export type GetShoppingListErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type GetShoppingListError = GetShoppingListErrors[keyof GetShoppingListErrors];
+
+export type GetShoppingListResponses = {
+    /**
+     * The items grouped by aisle.
+     */
+    200: ShoppingListDetail;
+};
+
+export type GetShoppingListResponse = GetShoppingListResponses[keyof GetShoppingListResponses];
+
+export type RemoveRecipeFromShoppingListData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shopping-list/recipes/{recipeId}';
+};
+
+export type RemoveRecipeFromShoppingListErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no item on the list is for the recipe (`recipe-not-on-shopping-list`).
+     */
+    404: ProblemDetails;
+};
+
+export type RemoveRecipeFromShoppingListError = RemoveRecipeFromShoppingListErrors[keyof RemoveRecipeFromShoppingListErrors];
+
+export type RemoveRecipeFromShoppingListResponses = {
+    /**
+     * The list as it is now.
+     */
+    200: ShoppingListDetail;
+};
+
+export type RemoveRecipeFromShoppingListResponse = RemoveRecipeFromShoppingListResponses[keyof RemoveRecipeFromShoppingListResponses];
+
+export type AddRecipeToShoppingListData = {
+    /**
+     * The scale and the lines to leave out.
+     */
+    body: AddRecipeToShoppingListRequest;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shopping-list/recipes/{recipeId}';
+};
+
+export type AddRecipeToShoppingListErrors = {
+    /**
+     * The scale is not above 0 (`shopping-scale-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+};
+
+export type AddRecipeToShoppingListError = AddRecipeToShoppingListErrors[keyof AddRecipeToShoppingListErrors];
+
+export type AddRecipeToShoppingListResponses = {
+    /**
+     * The list as it is now.
+     */
+    200: ShoppingListDetail;
+};
+
+export type AddRecipeToShoppingListResponse = AddRecipeToShoppingListResponses[keyof AddRecipeToShoppingListResponses];
+
+export type AddShoppingItemData = {
+    /**
+     * The text.
+     */
+    body: NewShoppingItem;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shopping-list/items';
+};
+
+export type AddShoppingItemErrors = {
+    /**
+     * The text is missing or too long (`shopping-text-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type AddShoppingItemError = AddShoppingItemErrors[keyof AddShoppingItemErrors];
+
+export type AddShoppingItemResponses = {
+    /**
+     * The list as it is now.
+     */
+    200: ShoppingListDetail;
+};
+
+export type AddShoppingItemResponse = AddShoppingItemResponses[keyof AddShoppingItemResponses];
+
+export type SetShoppingItemCheckedData = {
+    /**
+     * Whether it is checked.
+     */
+    body: ShoppingItemChecked;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The item's id.
+         */
+        itemId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shopping-list/items/{itemId}/checked';
+};
+
+export type SetShoppingItemCheckedErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such item on its list.
+     */
+    404: ProblemDetails;
+};
+
+export type SetShoppingItemCheckedError = SetShoppingItemCheckedErrors[keyof SetShoppingItemCheckedErrors];
+
+export type SetShoppingItemCheckedResponses = {
+    /**
+     * The list as it is now.
+     */
+    200: ShoppingListDetail;
+};
+
+export type SetShoppingItemCheckedResponse = SetShoppingItemCheckedResponses[keyof SetShoppingItemCheckedResponses];
+
+export type DeleteShoppingItemData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The item's id.
+         */
+        itemId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shopping-list/items/{itemId}';
+};
+
+export type DeleteShoppingItemErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such item on its list.
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteShoppingItemError = DeleteShoppingItemErrors[keyof DeleteShoppingItemErrors];
+
+export type DeleteShoppingItemResponses = {
+    /**
+     * The list as it is now.
+     */
+    200: ShoppingListDetail;
+};
+
+export type DeleteShoppingItemResponse = DeleteShoppingItemResponses[keyof DeleteShoppingItemResponses];
+
+export type ClearCheckedShoppingItemsData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shopping-list/checked';
+};
+
+export type ClearCheckedShoppingItemsErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type ClearCheckedShoppingItemsError = ClearCheckedShoppingItemsErrors[keyof ClearCheckedShoppingItemsErrors];
+
+export type ClearCheckedShoppingItemsResponses = {
+    /**
+     * The list as it is now.
+     */
+    200: ShoppingListDetail;
+};
+
+export type ClearCheckedShoppingItemsResponse = ClearCheckedShoppingItemsResponses[keyof ClearCheckedShoppingItemsResponses];

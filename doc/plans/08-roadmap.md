@@ -50,7 +50,7 @@ Answers frustrations 2, 3, 4 (in part).
 
 1. Cook log and eater verdicts. Built: a recipe can be recorded as cooked (date, exact scale, note, a verdict per eater), shown on the recipe and in the list, from the recipe page and from cook mode, online only ([ADR 0045](../decisions/0045-cook-log.md), issue 194). Not built: the prompt after a planned meal, export and archive of the log.
 2. Week planner: constraints, solver, explanations, leftovers.
-3. Shopping list: merge, aisles, real-time household sync, offline.
+3. Shopping list: merge, aisles, real-time household sync, offline. Built: one list per household, filled from a recipe and by hand, items merged by catalogue food with each contribution kept, exact amounts or one estimated total in grams, check off, remove a recipe's share, clear checked, grouped by aisle, online only ([ADR 0048](../decisions/0048-shopping-list.md), issue 200). Not built: stores and per-store aisle order, real-time sync, offline queue, pantry subtraction, staples, connectors, a list built from a plan.
 4. MCP server with OAuth and the first tool set; connect Claude and ChatGPT.
 5. Meal plan calendar feed.
 

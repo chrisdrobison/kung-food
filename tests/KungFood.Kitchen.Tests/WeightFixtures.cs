@@ -52,7 +52,7 @@ public static class WeightFixtures
         return rows;
     }
 
-    private static WeightPortion ParsePortion(JsonElement portion) =>
+    internal static WeightPortion ParsePortion(JsonElement portion) =>
         new(
             portion.GetProperty("measure").GetString()!,
             portion.TryGetProperty("preparation", out var preparation)
@@ -62,7 +62,7 @@ public static class WeightFixtures
             Fraction(portion.GetProperty("grams"))
         );
 
-    private static Quantity ParseQuantity(JsonElement input)
+    internal static Quantity ParseQuantity(JsonElement input)
     {
         var kind = input.GetProperty("kind").GetString();
         if (kind == "toTaste")
@@ -89,7 +89,7 @@ public static class WeightFixtures
                 expect.GetProperty("estimated").GetBoolean()
             );
 
-    private static Rational Fraction(JsonElement fraction) =>
+    internal static Rational Fraction(JsonElement fraction) =>
         new(Integer(fraction.GetProperty("n")), Integer(fraction.GetProperty("d")));
 
     private static BigInteger Integer(JsonElement value) =>

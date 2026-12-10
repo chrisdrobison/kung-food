@@ -11,7 +11,7 @@ const recipes: NavItem = { label: 'Recipes', to: '/recipes', icon: 'lucide:book-
 const rest: NavItem[] = [
   { label: 'Plan', to: '/plan', icon: 'lucide:calendar-days' },
   { label: 'Pantry', to: '/pantry', icon: 'lucide:refrigerator' },
-  { label: 'List', to: '/list', icon: 'lucide:list-checks' },
+  { label: 'Shopping', to: '/shopping', icon: 'lucide:list-checks' },
 ]
 
 export const sideNavItems: NavItem[] = [recipes, { label: 'Cookbooks', to: '/cookbooks', icon: 'lucide:library' }, ...rest]

@@ -1,0 +1,62 @@
+using System.Text.RegularExpressions;
+using KungFood.Acceptance.Support;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace KungFood.Acceptance.Screens;
+
+public sealed class ShoppingScreen(Device device)
+{
+    private ILocator Main => device.Page.GetByRole(AriaRole.Main);
+
+    private ILocator Dialog => device.Page.GetByRole(AriaRole.Dialog);
+
+    private ILocator Page => device.Page.Locator("[data-shopping-page]");
+
+    public async Task AddTheOpenRecipeAsync()
+    {
+        await Main.Locator("[data-add-to-shopping]").ClickAsync();
+        await Dialog.Locator("[data-add-to-shopping-confirm]").ClickAsync();
+        await Expect(device.Page.Locator("[data-add-to-shopping-done]")).ToBeVisibleAsync();
+        await device.Page.Keyboard.PressAsync("Escape");
+        await Expect(Dialog).ToBeHiddenAsync();
+    }
+
+    public async Task OpenAsync()
+    {
+        await device
+            .Page.GetByRole(AriaRole.Link, new() { Name = "Shopping", Exact = true })
+            .Locator("visible=true")
+            .ClickAsync();
+        await Expect(device.Page).ToHaveURLAsync(new Regex("/shopping$"));
+        await Expect(Page).ToBeVisibleAsync();
+    }
+
+    public async Task ShouldHaveOneItemAsync(
+        string foodId,
+        string amount,
+        string firstRecipe,
+        string secondRecipe
+    )
+    {
+        await Expect(Page.Locator("[data-shopping-item]")).ToHaveCountAsync(1);
+        var item = ItemOf(foodId);
+        await Expect(item.Locator("[data-shopping-amount]")).ToHaveTextAsync(amount);
+        await Expect(item.Locator("[data-shopping-recipes]")).ToContainTextAsync(firstRecipe);
+        await Expect(item.Locator("[data-shopping-recipes]")).ToContainTextAsync(secondRecipe);
+    }
+
+    public async Task TickAsync(string foodId)
+    {
+        var box = ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]");
+        await box.CheckAsync();
+        await Expect(box).ToBeCheckedAsync();
+    }
+
+    public async Task ShouldBeTickedAsync(string foodId) =>
+        await Expect(ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]"))
+            .ToBeCheckedAsync();
+
+    private ILocator ItemOf(string foodId) =>
+        Page.Locator($"[data-shopping-item][data-food-id='{foodId}']");
+}

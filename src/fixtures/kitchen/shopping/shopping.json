@@ -1,0 +1,983 @@
+{
+ "foods": {
+  "flour": [
+   {
+    "measure": "cup",
+    "amount": {
+     "n": "1",
+     "d": "1"
+    },
+    "grams": {
+     "n": "125",
+     "d": "1"
+    }
+   }
+  ],
+  "milk": [
+   {
+    "measure": "cup",
+    "amount": {
+     "n": "1",
+     "d": "1"
+    },
+    "grams": {
+     "n": "244",
+     "d": "1"
+    }
+   },
+   {
+    "measure": "tbsp",
+    "amount": {
+     "n": "1",
+     "d": "1"
+    },
+    "grams": {
+     "n": "15",
+     "d": "1"
+    }
+   }
+  ],
+  "onion": [
+   {
+    "measure": "cup",
+    "preparation": "chopped",
+    "amount": {
+     "n": "1",
+     "d": "1"
+    },
+    "grams": {
+     "n": "160",
+     "d": "1"
+    }
+   },
+   {
+    "measure": "medium",
+    "amount": {
+     "n": "1",
+     "d": "1"
+    },
+    "grams": {
+     "n": "110",
+     "d": "1"
+    }
+   },
+   {
+    "measure": "large",
+    "amount": {
+     "n": "1",
+     "d": "1"
+    },
+    "grams": {
+     "n": "150",
+     "d": "1"
+    }
+   }
+  ],
+  "butter": [
+   {
+    "measure": "cup",
+    "amount": {
+     "n": "1",
+     "d": "1"
+    },
+    "grams": {
+     "n": "227",
+     "d": "1"
+    }
+   },
+   {
+    "measure": "tbsp",
+    "amount": {
+     "n": "1",
+     "d": "1"
+    },
+    "grams": {
+     "n": "71",
+     "d": "5"
+    }
+   },
+   {
+    "measure": "stick",
+    "amount": {
+     "n": "1",
+     "d": "1"
+    },
+    "grams": {
+     "n": "113",
+     "d": "1"
+    }
+   }
+  ],
+  "egg": [
+   {
+    "measure": "medium",
+    "amount": {
+     "n": "1",
+     "d": "1"
+    },
+    "grams": {
+     "n": "44",
+     "d": "1"
+    }
+   },
+   {
+    "measure": "large",
+    "amount": {
+     "n": "1",
+     "d": "1"
+    },
+    "grams": {
+     "n": "50",
+     "d": "1"
+    }
+   }
+  ],
+  "nothing": []
+ },
+ "rows": [
+  {
+   "id": "issue-merge-flour",
+   "note": "Issue 200 acceptance 1: a stated weight and a volume that can be weighed make one estimated total in grams.",
+   "food": "flour",
+   "lines": [
+    {
+     "text": "200 g flour",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "200",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    },
+    {
+     "text": "1 cup all-purpose flour",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "325",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    ],
+    "estimate": true
+   }
+  },
+  {
+   "id": "same-unit-volume",
+   "note": "The same unit stays in that unit.",
+   "food": "milk",
+   "lines": [
+    {
+     "text": "1 cup milk",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "1 cup milk",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "same-dimension-volume-units",
+   "note": "Issue 200 acceptance 2: units of one dimension add exactly, in the base unit; the display turns it back into cups.",
+   "food": "milk",
+   "lines": [
+    {
+     "text": "1 cup milk",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "2 tbsp milk",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      },
+      "unit": "tbsp"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "4258588257",
+       "d": "16000000"
+      },
+      "unit": "ml"
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "same-dimension-mass-units",
+   "food": "nothing",
+   "lines": [
+    {
+     "text": "1 lb butter",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "lb"
+     }
+    },
+    {
+     "text": "200 g butter",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "200",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "65359237",
+       "d": "100000"
+      },
+      "unit": "g"
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "count-adds",
+   "note": "Counts have no unit and add as they are, with no weight.",
+   "food": "egg",
+   "lines": [
+    {
+     "text": "2 large eggs",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      }
+     }
+    },
+    {
+     "text": "3 eggs",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "3",
+       "d": "1"
+      }
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "5",
+       "d": "1"
+      }
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "range-adds-ends",
+   "note": "A range adds low to low and high to high; an exact amount counts at both ends.",
+   "food": "milk",
+   "lines": [
+    {
+     "text": "1 to 2 cups milk",
+     "quantity": {
+      "kind": "range",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "to": {
+       "n": "2",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "1 cup milk",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "range",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      },
+      "to": {
+       "n": "3",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "range-and-range-mixed-units",
+   "food": "nothing",
+   "lines": [
+    {
+     "text": "1 to 2 cups stock",
+     "quantity": {
+      "kind": "range",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "to": {
+       "n": "2",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "2 tbsp stock",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      },
+      "unit": "tbsp"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "range",
+      "amount": {
+       "n": "4258588257",
+       "d": "16000000"
+      },
+      "to": {
+       "n": "8044000041",
+       "d": "16000000"
+      },
+      "unit": "ml"
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "no-quantity-only",
+   "note": "A line with no amount adds nothing.",
+   "food": "nothing",
+   "lines": [
+    {
+     "text": "salt"
+    }
+   ],
+   "expect": {
+    "parts": [],
+    "estimate": false
+   }
+  },
+  {
+   "id": "no-quantity-ignored",
+   "food": "nothing",
+   "lines": [
+    {
+     "text": "1 tsp salt",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "tsp"
+     }
+    },
+    {
+     "text": "salt"
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "tsp"
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "to-taste-ignored",
+   "food": "nothing",
+   "lines": [
+    {
+     "text": "salt to taste",
+     "quantity": {
+      "kind": "toTaste"
+     }
+    },
+    {
+     "text": "2 tsp salt",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      },
+      "unit": "tsp"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      },
+      "unit": "tsp"
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "mixed-dimensions-weighable",
+   "note": "A count and a volume, both weighable, make one estimated total.",
+   "food": "onion",
+   "lines": [
+    {
+     "text": "1 large onion",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      }
+     }
+    },
+    {
+     "text": "1 cup chopped onion",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "310",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    ],
+    "estimate": true
+   }
+  },
+  {
+   "id": "mixed-mass-and-count-weighable",
+   "food": "onion",
+   "lines": [
+    {
+     "text": "100 g onion",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "100",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    },
+    {
+     "text": "2 medium onions",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      }
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "320",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    ],
+    "estimate": true
+   }
+  },
+  {
+   "id": "mixed-with-ranges",
+   "note": "A range keeps a range in grams.",
+   "food": "flour",
+   "lines": [
+    {
+     "text": "1 to 2 cups flour",
+     "quantity": {
+      "kind": "range",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "to": {
+       "n": "2",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "100 g flour",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "100",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "range",
+      "amount": {
+       "n": "225",
+       "d": "1"
+      },
+      "to": {
+       "n": "350",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    ],
+    "estimate": true
+   }
+  },
+  {
+   "id": "mixed-one-not-weighable",
+   "note": "No portion for a large butter: the parts are shown one per dimension.",
+   "food": "butter",
+   "lines": [
+    {
+     "text": "1 cup butter",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "2 large butter",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      }
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     },
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      }
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "mixed-no-portions",
+   "note": "Parts come in the order mass, volume, count.",
+   "food": "nothing",
+   "lines": [
+    {
+     "text": "1 cup stock",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "200 g stock",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "200",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    },
+    {
+     "text": "2 stock cubes",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      }
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "200",
+       "d": "1"
+      },
+      "unit": "g"
+     },
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     },
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      }
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "mixed-parts-each-summed",
+   "food": "nothing",
+   "lines": [
+    {
+     "text": "1 cup stock",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "100 g stock",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "100",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    },
+    {
+     "text": "1 cup stock",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "1 lb stock",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "lb"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "55359237",
+       "d": "100000"
+      },
+      "unit": "g"
+     },
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "2",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "mixed-unweighable-line-text-matters",
+   "note": "A sliced cup has no sliced portion and the food has only a chopped one: not weighed, so the parts stay.",
+   "food": "onion",
+   "lines": [
+    {
+     "text": "1 cup sliced onion",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "100 g onion",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "100",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "100",
+       "d": "1"
+      },
+      "unit": "g"
+     },
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    ],
+    "estimate": false
+   }
+  },
+  {
+   "id": "to-taste-does-not-block-weighing",
+   "food": "flour",
+   "lines": [
+    {
+     "text": "pinch of flour",
+     "quantity": {
+      "kind": "toTaste"
+     }
+    },
+    {
+     "text": "1 cup flour",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "1"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "100 g flour",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "100",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "225",
+       "d": "1"
+      },
+      "unit": "g"
+     }
+    ],
+    "estimate": true
+   }
+  },
+  {
+   "id": "scaled-lines-add-exactly",
+   "note": "Lines come already scaled; the sum is exact.",
+   "food": "milk",
+   "lines": [
+    {
+     "text": "1/2 cup milk",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "1",
+       "d": "2"
+      },
+      "unit": "cup"
+     }
+    },
+    {
+     "text": "3/4 cup milk",
+     "quantity": {
+      "kind": "exact",
+      "amount": {
+       "n": "3",
+       "d": "4"
+      },
+      "unit": "cup"
+     }
+    }
+   ],
+   "expect": {
+    "parts": [
+     {
+      "kind": "exact",
+      "amount": {
+       "n": "5",
+       "d": "4"
+      },
+      "unit": "cup"
+     }
+    ],
+    "estimate": false
+   }
+  }
+ ]
+}

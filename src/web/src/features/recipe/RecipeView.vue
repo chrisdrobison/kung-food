@@ -5,6 +5,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import { equals, ratioToString, servingsFactor, type Ratio } from '@/kitchen'
+import AddToShoppingButton from '../shopping/AddToShoppingButton.vue'
 import RecipeCookbooks from '../cookbook/RecipeCookbooks.vue'
 import CookedThisButton from '../cookLog/CookedThisButton.vue'
 import CookLogSection from '../cookLog/CookLogSection.vue'
@@ -109,6 +110,7 @@ const panels = [
         :to="`/recipes/${recipe.id}/cook`"
       />
       <CookedThisButton :recipe-id="recipe.id" :scale="scale" :offline="offline" />
+      <AddToShoppingButton :recipe="recipe" :scale="scale" :units="units" :offline="offline" />
     </div>
     <RecipeCookbooks :recipe-id="recipe.id" :title="recipe.title" :offline="offline" />
     <p v-if="timerRunning" class="mt-2" data-cook-timer-note>

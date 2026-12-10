@@ -23,6 +23,8 @@ The words this project uses, each with one meaning. Plans and code use these nam
 |---|---|
 | Cook log entry | A record that a recipe was cooked: date, scale, note, and a verdict per eater. "Cook log" is the collection of these. |
 | Cookbook | A named, ordered collection of a household's recipes (built: no sections yet; see [0041](decisions/0041-cookbooks.md)). A recipe lives in one household and can appear in many cookbooks. |
+| Shopping list | A household's one list of things to buy, filled from recipes and by hand. Lines of the same catalogue food merge into one item that keeps each contribution (recipe, line text, exact amount), so removing a recipe removes only its share ([0048](decisions/0048-shopping-list.md)). |
+| Contribution | What one ingredient line adds to a shopping item: the recipe it came from, its text, its exact amount at the scale chosen and the scale. |
 | Cook mode | A full-screen layout for cooking: one step in large type, that step's ingredients, timers, screen kept awake. |
 | Fork | A copy of a shared recipe saved into your household ("save a copy"), with attribution and a link to the original. |
 | Ingredient group | A named section of ingredients ("Marinade", "Sauce"). A recipe with no sections has one unnamed group. Order is preserved. |

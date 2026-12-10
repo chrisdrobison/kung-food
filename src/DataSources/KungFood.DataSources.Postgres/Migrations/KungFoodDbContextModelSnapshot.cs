@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210172137_AddFoodPortions";
+    public override string LastMigrationId => "20261210205440_AddShoppingList";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1093,6 +1093,112 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Shopping.ShoppingContribution", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("LineText")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.Property<BigInteger?>("QuantityDenominator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger?>("QuantityNumerator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger?>("QuantityToDenominator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger?>("QuantityToNumerator")
+                    .HasColumnType("numeric");
+
+                b.Property<Guid?>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("RecipeTitle")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<BigInteger>("ScaleDenominator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger>("ScaleNumerator")
+                    .HasColumnType("numeric");
+
+                b.Property<string>("Unit")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "RecipeId");
+
+                b.HasIndex("HouseholdId", "ItemId", "Position");
+
+                b.ToTable("ShoppingContributions", t =>
+                    {
+                        t.HasCheckConstraint("CK_ShoppingContributions_Quantity", "(\"QuantityNumerator\" IS NULL AND \"QuantityDenominator\" IS NULL AND \"QuantityToNumerator\" IS NULL AND \"QuantityToDenominator\" IS NULL AND \"Unit\" IS NULL) OR (\"QuantityNumerator\" >= 0 AND \"QuantityDenominator\" > 0 AND ((\"QuantityToNumerator\" IS NULL AND \"QuantityToDenominator\" IS NULL) OR (\"QuantityToNumerator\" IS NOT NULL AND \"QuantityToDenominator\" IS NOT NULL AND \"QuantityToDenominator\" > 0 AND \"QuantityToNumerator\" * \"QuantityDenominator\" >= \"QuantityNumerator\" * \"QuantityToDenominator\")))");
+                    });
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Shopping.ShoppingItem", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("AddedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("Checked")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("FoodId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "Position");
+
+                b.ToTable("ShoppingItems");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Shopping.ShoppingList", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("HouseholdId");
+
+                b.ToTable("ShoppingLists");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.ExternalLogin", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", null)
@@ -1322,6 +1428,33 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Recipes.Step", null)
                     .WithMany("Links")
                     .HasForeignKey("HouseholdId", "StepId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Shopping.ShoppingContribution", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Shopping.ShoppingItem", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "ItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Shopping.ShoppingItem", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Shopping.ShoppingList", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Shopping.ShoppingList", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

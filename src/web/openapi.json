@@ -4165,6 +4165,542 @@
           }
         }
       }
+    },
+    "/api/households/{householdId}/shopping-list": {
+      "get": {
+        "tags": [
+          "Shopping"
+        ],
+        "summary": "Reads the shopping list.",
+        "description": "The list is made on first use, so a household that never used it reads an empty one.",
+        "operationId": "GetShoppingList",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The items grouped by aisle.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingListDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/shopping-list/recipes/{recipeId}": {
+      "put": {
+        "tags": [
+          "Shopping"
+        ],
+        "summary": "Puts a recipe\u0027s ingredient lines on the list.",
+        "description": "Each line is matched to a catalogue food by code. Lines of the same food become one item, keeping what each line added, and an\nitem\u0027s amount is worked out when it is read. Putting a recipe on the list again replaces its earlier lines, so it is never counted twice.",
+        "operationId": "AddRecipeToShoppingList",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The scale and the lines to leave out.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRecipeToShoppingListRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRecipeToShoppingListRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRecipeToShoppingListRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The list as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingListDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The scale is not above 0 (\u0060shopping-scale-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Shopping"
+        ],
+        "summary": "Takes a recipe\u0027s share off the list.",
+        "description": "Only what the recipe added goes; an item left with nothing goes too.",
+        "operationId": "RemoveRecipeFromShoppingList",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingListDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no item on the list is for the recipe (\u0060recipe-not-on-shopping-list\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/shopping-list/items": {
+      "post": {
+        "tags": [
+          "Shopping"
+        ],
+        "summary": "Adds an item by hand.",
+        "description": "The text is read by the ingredient line parser and matched to the catalogue by code; no model is used.",
+        "operationId": "AddShoppingItem",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The text.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewShoppingItem"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewShoppingItem"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewShoppingItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The list as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingListDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The text is missing or too long (\u0060shopping-text-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/shopping-list/items/{itemId}/checked": {
+      "put": {
+        "tags": [
+          "Shopping"
+        ],
+        "summary": "Checks or unchecks an item.",
+        "operationId": "SetShoppingItemChecked",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "description": "The item\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Whether it is checked.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingItemChecked"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingItemChecked"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingItemChecked"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The list as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingListDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such item on its list.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/shopping-list/items/{itemId}": {
+      "delete": {
+        "tags": [
+          "Shopping"
+        ],
+        "summary": "Deletes an item with everything it holds.",
+        "operationId": "DeleteShoppingItem",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "description": "The item\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingListDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such item on its list.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/shopping-list/checked": {
+      "delete": {
+        "tags": [
+          "Shopping"
+        ],
+        "summary": "Takes every checked item off the list.",
+        "operationId": "ClearCheckedShoppingItems",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingListDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4192,6 +4728,38 @@
           }
         },
         "description": "The signed-in account."
+      },
+      "AddRecipeToShoppingListRequest": {
+        "required": [
+          "scale",
+          "leftOut"
+        ],
+        "type": "object",
+        "properties": {
+          "scale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The factor the recipe is scaled by, exact. Omitted means 1. Above 0, each part at most 1,000,000.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "leftOut": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of ingredient lines not to add. An id that is not a line of the recipe is ignored. Omitted means none."
+          }
+        },
+        "description": "A recipe to put on the shopping list, or to put there again."
       },
       "ArchiveRestoreDetail": {
         "required": [
@@ -6487,6 +7055,22 @@
         },
         "description": "A recipe to create, already split into its structured parts."
       },
+      "NewShoppingItem": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A line such as \u0060oat milk\u0060 or \u00602 lemons\u0060, at most 1000 characters. It is read by the ingredient line parser and matched to the catalogue by code."
+          }
+        },
+        "description": "An item to add by hand."
+      },
       "NewStep": {
         "required": [
           "text",
@@ -7311,6 +7895,229 @@
         },
         "description": "Asks for a recipe to be made to match one of its saved versions."
       },
+      "ShoppingAisleDetail": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingItemDetail"
+            },
+            "description": "Unchecked items first, then checked ones, each by name."
+          },
+          "aisle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The catalogue\u0027s aisle, such as \u0060Produce\u0060. Absent for the items the catalogue does not know."
+          }
+        },
+        "description": "The items of one aisle."
+      },
+      "ShoppingAmountDetail": {
+        "required": [
+          "parts",
+          "estimate"
+        ],
+        "type": "object",
+        "properties": {
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingAmountPartDetail"
+            },
+            "description": "One part per dimension (mass, then volume, then count) for amounts that cannot be added or weighed, or a single part. Empty when no contribution has an amount."
+          },
+          "estimate": {
+            "type": "boolean",
+            "description": "True when the single part is a total in grams worked out from average weights: the browser marks it as an estimate."
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the average weights come from: \u0060usda\u0060, USDA FoodData Central. Present only when \u0060estimate\u0060 is true."
+          }
+        },
+        "description": "What an item\u0027s contributions come to, exact. Nothing is rounded."
+      },
+      "ShoppingAmountPartDetail": {
+        "required": [
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "description": "The amount, or the lower bound of a range, exact.",
+            "$ref": "#/components/schemas/Fraction"
+          },
+          "quantityTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The upper bound when the amount is a range, otherwise absent.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The unit code, such as \u0060cup\u0060, \u0060ml\u0060 or \u0060g\u0060. Absent for a count."
+          }
+        },
+        "description": "An exact amount of one dimension."
+      },
+      "ShoppingContributionDetail": {
+        "required": [
+          "id",
+          "lineText",
+          "scale"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The contribution\u0027s id.",
+            "format": "uuid"
+          },
+          "lineText": {
+            "type": "string",
+            "description": "The ingredient line\u0027s original text."
+          },
+          "scale": {
+            "description": "The factor the recipe was scaled by when it was added, exact; 1 for an item added by hand.",
+            "$ref": "#/components/schemas/Fraction"
+          },
+          "recipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe it came from. Absent for an item added by hand.",
+            "format": "uuid"
+          },
+          "recipeTitle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe\u0027s title when it was added. Absent for an item added by hand."
+          },
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The exact amount to buy, already multiplied by the scale, or the lower bound of a range. Absent when the line has no amount.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "quantityTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The upper bound when the amount is a range, otherwise absent.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The unit code. Absent for a count or when the line has no amount."
+          }
+        },
+        "description": "What one ingredient line added to an item."
+      },
+      "ShoppingItemChecked": {
+        "required": [
+          "checked"
+        ],
+        "type": "object",
+        "properties": {
+          "checked": {
+            "type": "boolean",
+            "description": "True to check it, false to uncheck it."
+          }
+        },
+        "description": "Whether an item is checked off."
+      },
+      "ShoppingItemDetail": {
+        "required": [
+          "id",
+          "text",
+          "checked",
+          "amount",
+          "contributions"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The item\u0027s id.",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "description": "The item\u0027s name: the catalogue food\u0027s name, or the text of the line for an item the catalogue does not know."
+          },
+          "checked": {
+            "type": "boolean",
+            "description": "Whether it is checked off."
+          },
+          "amount": {
+            "description": "What the contributions come to, worked out when the list is read.",
+            "$ref": "#/components/schemas/ShoppingAmountDetail"
+          },
+          "contributions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingContributionDetail"
+            },
+            "description": "What each ingredient line added, in the order added. At least one."
+          },
+          "foodId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The catalogue food the item was matched to when it was added. Absent when the catalogue did not know it."
+          }
+        },
+        "description": "One thing to buy."
+      },
+      "ShoppingListDetail": {
+        "required": [
+          "aisles"
+        ],
+        "type": "object",
+        "properties": {
+          "aisles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShoppingAisleDetail"
+            },
+            "description": "The aisles that have items, in the catalogue\u0027s aisle order; the items the catalogue does not know come last, in an aisle with no name. Empty for a list with no items."
+          }
+        },
+        "description": "The household\u0027s shopping list."
+      },
       "SignInMethods": {
         "required": [
           "passkeys",
@@ -7814,6 +8621,9 @@
     },
     {
       "name": "Recipes"
+    },
+    {
+      "name": "Shopping"
     }
   ]
 }
