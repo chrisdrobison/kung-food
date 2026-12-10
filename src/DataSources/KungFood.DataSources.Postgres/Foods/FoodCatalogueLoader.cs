@@ -71,7 +71,11 @@ public static class FoodCatalogueLoader
     )
     {
         var existing = (
-            await db.Foods.Include(f => f.Names).ToListAsync(cancellationToken)
+            await db
+                .Foods.Include(f => f.Names)
+                .Include(f => f.Portions)
+                .AsSplitQuery()
+                .ToListAsync(cancellationToken)
         ).ToDictionary(f => f.Id);
         var inSeed = seed.Select(f => f.Id).ToHashSet();
         db.Foods.RemoveRange(existing.Values.Where(f => !inSeed.Contains(f.Id)));
@@ -87,7 +91,10 @@ public static class FoodCatalogueLoader
                         Name = food.Name,
                         Category = food.Category,
                         Aisle = food.Aisle,
+                        FdcId = food.FdcId,
+                        Unsized = food.Unsized,
                         Names = [.. food.OtherNames.Select(Name)],
+                        Portions = Portions(food),
                     }
                 );
                 continue;
@@ -96,17 +103,45 @@ public static class FoodCatalogueLoader
             row.Name = food.Name;
             row.Category = food.Category;
             row.Aisle = food.Aisle;
+            row.FdcId = food.FdcId;
+            row.Unsized = food.Unsized;
             var kept = row.Names.OrderBy(n => n.Position).Select(n => n.Name);
             if (!kept.SequenceEqual(food.OtherNames))
             {
                 db.RemoveRange(row.Names);
                 row.Names = [.. food.OtherNames.Select(Name)];
             }
+            var portions = Portions(food);
+            if (
+                !row
+                    .Portions.OrderBy(p => p.Position)
+                    .SequenceEqual(portions, PortionComparer.Instance)
+            )
+            {
+                db.RemoveRange(row.Portions);
+                row.Portions = portions;
+            }
         }
         return await db.SaveChangesAsync(cancellationToken);
 
         static FoodName Name(string name, int position) =>
             new() { Position = position, Name = name };
+
+        static List<FoodPortion> Portions(Domain.Foods.Food food) =>
+            [
+                .. food.Portions.Select(
+                    (p, position) =>
+                        new FoodPortion
+                        {
+                            Position = position,
+                            Measure = p.Measure,
+                            Preparation = p.Preparation,
+                            Amount = ExactDecimal.ToDecimal(p.Amount),
+                            Grams = ExactDecimal.ToDecimal(p.Grams),
+                            Source = p.Source,
+                        }
+                ),
+            ];
     }
 
     // The tables are household data, held to row-level security even for their owner, so the three read or written here are released

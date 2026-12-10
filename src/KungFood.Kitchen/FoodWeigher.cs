@@ -1,0 +1,104 @@
+namespace KungFood.Kitchen;
+
+/// <summary>
+/// Turns the amount of a known food on an ingredient line into grams, exactly, from the food's portions. Pure: no IO, no model, no
+/// floating point. When no portion fits it gives no weight rather than a guess ([ADR 0046](../../doc/decisions/0046-food-weights.md)).
+/// </summary>
+/// <remarks>
+/// The rules, in order. (1) An amount in a weight unit is converted to grams and needs no portion. (2) An amount in a volume unit
+/// picks among the food's volume portions: the preparation the line names first and that a portion has, else the portions with no
+/// preparation, else (the line names none, and every portion has the same one) that one; then the portion in the line's own unit,
+/// else the largest measure; the amount is converted to that unit by the exact volume ratio. (3) A count picks the portion the line's
+/// piece word names, else its size word, else the food's own default for an unsized count (<c>unsizedCount</c>, such as <c>large</c> for an egg) when it has a portion for it, else <c>medium</c>, else the food's only count portion. (4) A range gives a range, and
+/// to taste, no amount or an unknown unit gives no weight.
+/// </remarks>
+public static class FoodWeigher
+{
+    public static FoodWeight? Weigh(
+        Quantity? quantity,
+        string? lineText,
+        IReadOnlyList<WeightPortion> portions,
+        string? unsizedCount = null
+    )
+    {
+        if (quantity is null || quantity.Kind == QuantityKind.ToTaste)
+            return null;
+
+        return quantity.Dimension switch
+        {
+            Dimension.Mass => Stated(quantity),
+            Dimension.Volume => ByVolume(quantity, LineReader.Read(lineText), portions),
+            Dimension.Count => ByCount(quantity, LineReader.Read(lineText), portions, unsizedCount),
+            _ => null,
+        };
+    }
+
+    private static FoodWeight Stated(Quantity quantity)
+    {
+        var grams = quantity.ConvertTo(Unit.Gram);
+        return new FoodWeight(grams.Lo, grams.Hi, false);
+    }
+
+    private static FoodWeight? ByVolume(
+        Quantity quantity,
+        LineReading reading,
+        IReadOnlyList<WeightPortion> portions
+    )
+    {
+        var volume = Usable(portions).Where(p => PortionMeasures.IsVolume(p.Measure)).ToList();
+        var candidates = VolumeCandidates(volume, reading.Preparations);
+        if (candidates.Count == 0)
+            return null;
+
+        var own = candidates.FirstOrDefault(p => p.Measure == quantity.Unit!.Code);
+        var portion = own ?? candidates.MaxBy(p => PortionMeasures.UnitOf(p.Measure)!.ToBase)!;
+        var amount = quantity.ConvertTo(PortionMeasures.UnitOf(portion.Measure)!);
+        return Scaled(amount, portion);
+    }
+
+    private static List<WeightPortion> VolumeCandidates(
+        List<WeightPortion> volume,
+        IReadOnlyList<string> named
+    )
+    {
+        foreach (var preparation in named)
+        {
+            var prepared = volume.Where(p => p.Preparation == preparation).ToList();
+            if (prepared.Count > 0)
+                return prepared;
+        }
+
+        var plain = volume.Where(p => p.Preparation is null).ToList();
+        if (plain.Count > 0)
+            return plain;
+
+        var preparations = volume.Select(p => p.Preparation).Distinct().ToList();
+        return named.Count == 0 && preparations.Count == 1 ? volume : [];
+    }
+
+    private static FoodWeight? ByCount(
+        Quantity quantity,
+        LineReading reading,
+        IReadOnlyList<WeightPortion> portions,
+        string? unsizedCount
+    )
+    {
+        var counts = Usable(portions).Where(p => PortionMeasures.IsCount(p.Measure)).ToList();
+        var named = reading.Piece ?? reading.Size;
+        var portion = named is not null
+            ? counts.FirstOrDefault(p => p.Measure == named)
+            : counts.FirstOrDefault(p => p.Measure == unsizedCount)
+                ?? counts.FirstOrDefault(p => p.Measure == "medium")
+                ?? (counts.Count == 1 ? counts[0] : null);
+        return portion is null ? null : Scaled(quantity, portion);
+    }
+
+    private static FoodWeight Scaled(Quantity amount, WeightPortion portion)
+    {
+        var perOne = portion.GramsPerOne;
+        return new FoodWeight(amount.Lo * perOne, amount.Hi is { } hi ? hi * perOne : null, true);
+    }
+
+    private static IEnumerable<WeightPortion> Usable(IReadOnlyList<WeightPortion> portions) =>
+        portions.Where(p => p.Amount.Sign > 0 && p.Grams.Sign > 0);
+}

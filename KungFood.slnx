@@ -23,11 +23,15 @@
     <Project Path="src/DataSources/KungFood.DataSources.RecipePages/KungFood.DataSources.RecipePages.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.S3/KungFood.DataSources.S3.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/food-weights/FoodWeights.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/KungFood.Integration.Tests/KungFood.Integration.Tests.csproj" />
     <Project Path="tests/KungFood.Acceptance/KungFood.Acceptance.csproj" />
     <Project Path="tests/KungFood.Architecture.Tests/KungFood.Architecture.Tests.csproj" />
     <Project Path="tests/KungFood.Documents.Tests/KungFood.Documents.Tests.csproj" />
+    <Project Path="tests/KungFood.FoodWeights.Tests/KungFood.FoodWeights.Tests.csproj" />
     <Project Path="tests/KungFood.Imaging.Measurement/KungFood.Imaging.Measurement.csproj" />
     <Project Path="tests/KungFood.Imaging.Tests/KungFood.Imaging.Tests.csproj" />
     <Project Path="tests/KungFood.Kitchen.Tests/KungFood.Kitchen.Tests.csproj" />
