@@ -257,6 +257,30 @@ internal static class Problems
         StatusCodes.Status404NotFound
     );
 
+    internal static readonly Problem PlannedMealNotRecipeMeal = new(
+        "urn:kungfood:problem:planned-meal-not-a-recipe-meal",
+        "Only a recipe meal can be recorded or skipped",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem PlannedMealOtherRecipe = new(
+        "urn:kungfood:problem:planned-meal-other-recipe",
+        "The planned meal is of another recipe",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem PlannedMealAlreadyRecorded = new(
+        "urn:kungfood:problem:planned-meal-already-recorded",
+        "The planned meal already has a cook log entry",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem PlannedMealInTheFuture = new(
+        "urn:kungfood:problem:planned-meal-in-the-future",
+        "The planned meal is not yet due",
+        StatusCodes.Status409Conflict
+    );
+
     internal static readonly Problem NoRecipeMealsToShop = new(
         "urn:kungfood:problem:no-recipe-meals-to-shop",
         "No recipe meals to put on the shopping list",

@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211145006_AddLeftoversOfToPlannedMeals";
+    public override string LastMigrationId => "20261211160659_AddPlannedMealOutcome";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -202,6 +202,9 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)");
 
+                b.Property<Guid?>("PlannedMealId")
+                    .HasColumnType("uuid");
+
                 b.Property<Guid>("RecipeId")
                     .HasColumnType("uuid");
 
@@ -218,6 +221,10 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint");
 
                 b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "PlannedMealId")
+                    .IsUnique()
+                    .HasFilter("\"PlannedMealId\" IS NOT NULL");
 
                 b.HasIndex("HouseholdId", "RecipeId", "CookedOn");
 
@@ -725,6 +732,9 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<BigInteger>("ScaleNumerator")
                     .HasColumnType("numeric");
+
+                b.Property<DateTimeOffset?>("SkippedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.HasKey("HouseholdId", "Id");
 

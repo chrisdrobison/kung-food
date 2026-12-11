@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import type { NewPlannedMeal, PlannedMealDetail } from '@/api'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import type { NewPlannedMeal, PlannedMealDetail, WeekPlanDetail } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import PlanAddDialog from '@/features/planning/PlanAddDialog.vue'
 import PlanLeftoversDialog from '@/features/planning/PlanLeftoversDialog.vue'
 import PlannedMealRow from '@/features/planning/PlannedMealRow.vue'
 import PlanShoppingButton from '@/features/planning/PlanShoppingButton.vue'
-import { needsConnection } from '@/features/planning/planningSource'
+import { loadWeek, needsConnection } from '@/features/planning/planningSource'
+import { waitingIn, waitingWords } from '@/features/planning/plannedMeals'
 import { usePlanWeek } from '@/features/planning/usePlanWeek'
 import { useShoppingList } from '@/features/shopping/useShoppingList'
 import { addDays, addedWords, dayInWords, isDate, isMonday, localDate, mondayOf, weekDays, weekInWords } from '@/features/planning/weekDates'
@@ -30,7 +31,7 @@ const monday = computed(() => {
 const thisWeek = computed(() => mondayOf(today.value))
 const days = computed(() => weekDays(monday.value))
 
-const { week, status, problem, load, add, edit, place, remove, shop } = usePlanWeek(monday)
+const { week, status, problem, load, refresh, add, edit, place, remove, skip, shop } = usePlanWeek(monday)
 const shopping = useShoppingList()
 const shopOpen = ref(false)
 
@@ -48,14 +49,40 @@ watch(
   { immediate: true },
 )
 
+// The week before the current one, read only to count the meals still waiting for an answer there.
+const previous = ref<WeekPlanDetail | null>(null)
+const previousMonday = computed(() => addDays(thisWeek.value, -7))
+const waitingThis = computed(() => (monday.value === thisWeek.value ? waitingIn(week.value, today.value) : 0))
+const waitingLast = computed(() => (monday.value === thisWeek.value ? waitingIn(previous.value, today.value) : 0))
+
+async function loadPrevious() {
+  previous.value = null
+  if (monday.value !== thisWeek.value || !online.value) return
+  const asked = monday.value
+  try {
+    const read = await loadWeek(previousMonday.value)
+    if (asked === monday.value) previous.value = read
+  } catch {
+    // Without it the banner counts this week only and says so.
+  }
+}
+
 watch(shopOpen, (now) => now && (problem.value = null))
-watch(monday, () => online.value && void load())
+watch(monday, () => {
+  if (!online.value) return
+  void load()
+  void loadPrevious()
+})
 watch(online, (now) => {
   if (now && status.value !== 'ready') void load()
+  if (now) void loadPrevious()
 })
 onMounted(() => {
   today.value = localDate()
-  if (online.value) void load()
+  if (online.value) {
+    void load()
+    void loadPrevious()
+  }
 })
 
 const mealsOf = (day: string) =>
@@ -119,6 +146,16 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
         <p v-if="!online" class="text-ink-muted" data-plan-offline>You are offline. This is the week as last read; changing it needs a connection.</p>
         <AppAlert v-if="problem && !adding && !leftovers && !shopOpen" data-plan-problem>{{ problem }}</AppAlert>
         <p v-if="week.meals.length === 0" class="text-ink-muted" data-plan-empty>Nothing is planned this week. Add a meal to any day.</p>
+        <div v-if="waitingThis + waitingLast > 0" class="space-y-1 rounded-lg border border-primary p-3" data-plan-waiting :data-count="waitingThis + waitingLast">
+          <p>{{ waitingWords(waitingThis, waitingLast) }}</p>
+          <RouterLink
+            v-if="waitingLast > 0"
+            :to="{ name: 'plan', params: { week: previousMonday } }"
+            class="inline-flex min-h-11 items-center underline"
+            data-plan-waiting-last-week
+            >Go to last week</RouterLink
+          >
+        </div>
         <PlanShoppingButton v-model:open="shopOpen" :week="week" :today="today" :online="online" :add="shopWeek" :problem="problem" />
         <p v-if="week.addedToShoppingAt" class="text-ink-muted" data-plan-shopped>Added to the shopping list on {{ addedWords(week.addedToShoppingAt) }}.</p>
 
@@ -146,6 +183,9 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
                 :edit="(changes) => edit(meal.id, changes)"
                 :place="(target, position) => afterTaken(day, () => place(meal.id, target, position))"
                 :remove="() => afterTaken(day, () => remove(meal.id))"
+                :skip="(skipped) => skip(meal.id, skipped, today)"
+                :today="today"
+                @answered="refresh"
                 @leftovers="((problem = null), (leftovers = { source: meal }))"
                 :online="online"
               />

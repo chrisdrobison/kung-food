@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { CookLogEntryDetail, CookLogVerdictKind, CookLogVerdictRequest, EaterSummary } from '@/api'
+import type { CookLogEntryDetail, CookLogPlannedMeal, CookLogVerdictKind, CookLogVerdictRequest, EaterSummary } from '@/api'
 import { factorWords } from '@/features/recipe/servings'
 import { parseScale } from '@/features/recipe/recipeView'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -12,7 +12,16 @@ import AppTextarea from '@/ui/AppTextarea.vue'
 import { NOTE_MAX_LENGTH, VERDICT_NOTE_MAX_LENGTH, fractionOfScale, scaleText, todayLocal, verdictOptions } from './cookLog'
 import { changeCook, failureMessage, loadEaters, recordCook } from './cookLogSource'
 
-const props = defineProps<{ recipeId: string; scale: string; entry?: CookLogEntryDetail; portal?: string }>()
+// `cookedOn`, `eaterIds` and `plannedMeal` are for recording a planned meal: they fill in the date and the eaters shown, and name the meal the entry answers.
+const props = defineProps<{
+  recipeId: string
+  scale: string
+  entry?: CookLogEntryDetail
+  portal?: string
+  cookedOn?: string
+  eaterIds?: string[]
+  plannedMeal?: CookLogPlannedMeal
+}>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
 
@@ -30,6 +39,8 @@ const today = ref(todayLocal())
 const scaleInput = ref('1')
 const note = ref('')
 const rows = ref<Row[]>([])
+const others = ref<Row[]>([])
+const addedEater = ref('')
 const loadingEaters = ref(false)
 const working = ref(false)
 const problem = ref<string | null>(null)
@@ -46,11 +57,13 @@ async function prepare() {
   problem.value = null
   dateError.value = scaleError.value = noteError.value = undefined
   today.value = todayLocal()
-  date.value = props.entry?.cookedOn ?? today.value
+  date.value = props.entry?.cookedOn ?? props.cookedOn ?? today.value
   scaleInput.value = props.entry ? scaleText(props.entry.scale) : props.scale
   note.value = props.entry?.note ?? ''
   const held = new Map((props.entry?.verdicts ?? []).map((verdict) => [verdict.eaterId, verdict]))
   rows.value = []
+  others.value = []
+  addedEater.value = ''
   loadingEaters.value = true
   let eaters: EaterSummary[] = []
   try {
@@ -70,8 +83,23 @@ async function prepare() {
   const former = [...held.values()]
     .filter((verdict) => !known.has(verdict.eaterId))
     .map((verdict) => ({ id: verdict.eaterId, name: verdict.eaterName, verdict: verdict.verdict, note: verdict.note ?? '' }))
-  rows.value = [...roster, ...former]
+  const shown = props.eaterIds ? roster.filter((row) => props.eaterIds!.includes(row.id)) : roster
+  others.value = roster.filter((row) => !shown.includes(row))
+  rows.value = [...shown, ...former]
 }
+
+const otherOptions = computed(() => [
+  { label: 'Choose who', value: '' },
+  ...others.value.map((row) => ({ label: row.name, value: row.id })),
+])
+
+watch(addedEater, (id) => {
+  const row = others.value.find((other) => other.id === id)
+  if (!row) return
+  rows.value = [...rows.value, row]
+  others.value = others.value.filter((other) => other !== row)
+  addedEater.value = ''
+})
 
 watch(
   open,
@@ -98,7 +126,13 @@ async function save() {
       verdict: row.verdict as CookLogVerdictKind,
       ...(row.note.trim() ? { note: row.note.trim() } : {}),
     }))
-  const body = { cookedOn: date.value, scale: fraction, note: note.value.trim() || null, verdicts }
+  const body = {
+    cookedOn: date.value,
+    scale: fraction,
+    note: note.value.trim() || null,
+    verdicts,
+    ...(props.plannedMeal && !props.entry ? { plannedMeal: props.plannedMeal } : {}),
+  }
   working.value = true
   try {
     if (props.entry) await changeCook(props.recipeId, props.entry.id, body)
@@ -116,12 +150,29 @@ async function save() {
 <template>
   <AppSheet v-model:open="open" :title="entry ? 'Change this cook' : 'I cooked this'" :portal="portal">
     <form class="space-y-4" data-cook-log-form novalidate @submit.prevent="save">
-      <AppField v-model="date" label="Date cooked" type="date" :max="today" name="cooked-on" :error="dateError" required />
+      <AppField
+        v-model="date"
+        label="Date cooked"
+        type="date"
+        :max="today"
+        name="cooked-on"
+        :error="dateError"
+        required
+        @update:model-value="dateError = undefined"
+      />
       <div>
-        <AppField v-model="scaleInput" label="Scale" name="cook-scale" inputmode="decimal" autocomplete="off" :error="scaleError" />
+        <AppField
+          v-model="scaleInput"
+          label="Scale"
+          name="cook-scale"
+          inputmode="decimal"
+          autocomplete="off"
+          :error="scaleError"
+          @update:model-value="scaleError = undefined"
+        />
         <p v-if="scaleWords" class="mt-1 text-sm text-ink-muted" data-cook-scale-words>Scaled {{ scaleWords }}</p>
       </div>
-      <AppTextarea v-model="note" label="Note" name="cook-note" :rows="2" :error="noteError" />
+      <AppTextarea v-model="note" label="Note" name="cook-note" :rows="2" :error="noteError" @update:model-value="noteError = undefined" />
       <p v-if="loadingEaters" class="text-ink-muted">Loading the household…</p>
       <fieldset v-for="row in rows" :key="row.id" class="space-y-2 border-t border-line pt-3" :data-verdict-eater="row.id">
         <legend class="sr-only">{{ row.name }}</legend>
@@ -136,6 +187,14 @@ async function save() {
           :hint="`At most ${VERDICT_NOTE_MAX_LENGTH} characters`"
         />
       </fieldset>
+      <AppSelect
+        v-if="others.length > 0"
+        v-model="addedEater"
+        label="Add a verdict for someone else"
+        :options="otherOptions"
+        name="verdict-add-eater"
+        data-verdict-add
+      />
       <AppAlert v-if="problem">{{ problem }}</AppAlert>
       <div class="flex flex-wrap justify-end gap-3">
         <AppButton variant="secondary" label="Cancel" :disabled="working" @click="open = false" />

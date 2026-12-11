@@ -385,6 +385,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 e.CookedOn,
             });
             entry
+                .HasIndex(e => new { e.HouseholdId, e.PlannedMealId })
+                .IsUnique()
+                .HasFilter("\"PlannedMealId\" IS NOT NULL");
+            entry
                 .HasOne<Household>()
                 .WithMany()
                 .HasForeignKey(e => e.HouseholdId)

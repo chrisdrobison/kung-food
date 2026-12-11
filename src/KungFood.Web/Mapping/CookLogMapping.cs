@@ -40,6 +40,12 @@ internal static class CookLogMapping
             entry.Note
         );
 
+    public static PlannedMealReference? ToReference(this NewCookLogEntry request) =>
+        request.PlannedMeal is { } meal ? new PlannedMealReference(meal.Week, meal.MealId) : null;
+
+    public static CookLogVerdictDetail ToDetail(this EaterVerdict v) =>
+        new(v.EaterId, v.EaterName, ToKind(v.Verdict), v.Note);
+
     public static CookLogDraft ToDraft(this NewCookLogEntry request) =>
         ToDraft(request.CookedOn, request.Scale, request.Note, request.Verdicts);
 

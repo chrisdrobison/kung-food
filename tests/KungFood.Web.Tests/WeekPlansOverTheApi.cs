@@ -61,7 +61,7 @@ public class WeekPlansOverTheApi
         await Assert
             .That(JsonSerializer.Serialize(meal with { Id = Guid.Empty }, Json))
             .IsEqualTo(
-                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-15","position":0,"kind":"Recipe","recipeGone":false,"scale":{"numerator":2,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true,"recipeId":"{{chili}}","title":"Chili","note":"Hot"}"""
+                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-15","position":0,"kind":"Recipe","recipeGone":false,"scale":{"numerator":2,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true,"outcome":{"kind":"None"},"recipeId":"{{chili}}","title":"Chili","note":"Hot"}"""
             );
         var again = ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None));
         await Assert.That(again.Meals.Single().Id).IsEqualTo(meal.Id);
@@ -85,7 +85,7 @@ public class WeekPlansOverTheApi
                 )
             )
             .IsEqualTo(
-                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-16","position":0,"kind":"EatingOut","recipeGone":false,"scale":{"numerator":1,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true}"""
+                $$$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-16","position":0,"kind":"EatingOut","recipeGone":false,"scale":{"numerator":1,"denominator":1},"eaterIds":["{{{Account}}}","{{{Robin}}}"],"everyone":true,"outcome":{"kind":"None"}}"""
             );
     }
 
@@ -542,7 +542,7 @@ public class WeekPlansOverTheApi
         await Assert
             .That(JsonSerializer.Serialize(leftovers with { Id = Guid.Empty }, Json))
             .IsEqualTo(
-                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-17","position":0,"kind":"Leftovers","recipeGone":false,"scale":{"numerator":1,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true,"recipeId":"{{dal}}","title":"Dal","leftoversOf":"{{source.Id}}","sourceDay":"2026-12-15"}"""
+                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-17","position":0,"kind":"Leftovers","recipeGone":false,"scale":{"numerator":1,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true,"outcome":{"kind":"None"},"recipeId":"{{dal}}","title":"Dal","leftoversOf":"{{source.Id}}","sourceDay":"2026-12-15"}"""
             );
         var raised = meals.Single(m => m.Id == source.Id);
         await Assert.That(raised.Scale).IsEqualTo(new Fraction(2, 1));

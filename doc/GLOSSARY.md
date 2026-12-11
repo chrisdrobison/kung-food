@@ -102,6 +102,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 |---|---|
 | Leftovers | A planned meal that eats what an earlier recipe meal of the same week cooked ([0053](decisions/0053-leftovers-in-the-week-plan.md)). It must follow its source meal, on a later day or later in the same day, and the source meal's scale must cover it; by hand the order is enforced and the scale is offered, not checked. Removing the source removes its leftovers. |
 | Planned meal | One slot in a week plan: a recipe at a scale, or "eating out" (built by hand, [0051](decisions/0051-week-plan-by-hand.md)), or leftovers of an earlier recipe meal of the week (built by hand, [0053](decisions/0053-leftovers-in-the-week-plan.md)). |
+| Planned meal outcome | How a planned recipe meal went: none, cooked (a cook log entry that remembers the meal, [0054](decisions/0054-how-did-it-go.md)) or skipped ("Did not cook it", undoable). A meal asks "How did it go?" when its day is today or earlier on the device and it has no outcome. |
 | Eating out | A planned meal with no recipe and scale 1: a place in the plan with who eats and a note. |
 | Week plan | A household's planned meals for a week, named by its Monday. A member can fill it by hand; the planner will propose it, and accepting it will produce the shopping list. A member can already put its recipes on the shopping list in one step ([0052](decisions/0052-shopping-list-from-a-week.md)), and the week remembers when. |
 

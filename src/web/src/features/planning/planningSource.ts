@@ -6,6 +6,7 @@ import {
   getWeekPlan,
   placePlannedMeal,
   removePlannedMeal,
+  skipPlannedMeal,
   type Fraction,
   type NewPlannedMeal,
   type WeekAddedToShoppingListDetail,
@@ -43,6 +44,11 @@ export async function placeMeal(monday: string, mealId: string, day: string, pos
 export async function removeMeal(monday: string, mealId: string): Promise<WeekPlanDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await removePlannedMeal({ path: { householdId, monday, mealId } })).data
+}
+
+export async function skipMeal(monday: string, mealId: string, skipped: boolean, today: string): Promise<WeekPlanDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await skipPlannedMeal({ path: { householdId, monday, mealId }, body: { skipped, today } })).data
 }
 
 export async function addWeekToShopping(monday: string, mealIds: string[]): Promise<WeekAddedToShoppingListDetail> {

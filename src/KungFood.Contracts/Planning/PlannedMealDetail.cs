@@ -11,6 +11,7 @@ namespace KungFood.Contracts;
 /// <param name="Scale">The factor the recipe is cooked at, exact. 1 for eating out and for leftovers.</param>
 /// <param name="EaterIds">The planned eaters who are still in the household, by the order of the week's `eaters`.</param>
 /// <param name="Everyone">True when <paramref name="EaterIds"/> is all the household's eaters.</param>
+/// <param name="Outcome">How the meal went. None for eating out and leftovers, and for a recipe meal nobody answered.</param>
 /// <param name="RecipeId">The recipe's id; for leftovers, the recipe of the meal they are of. Absent for eating out.</param>
 /// <param name="Title">The recipe's title: its current one, or the one kept when the meal was planned once <paramref name="RecipeGone"/>; for leftovers, that of the meal they are of. Absent for eating out.</param>
 /// <param name="Note">The meal's note. Absent when none.</param>
@@ -26,6 +27,7 @@ public sealed record PlannedMealDetail(
     Fraction Scale,
     IReadOnlyList<Guid> EaterIds,
     bool Everyone,
+    PlannedOutcomeDetail Outcome,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RecipeId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null,

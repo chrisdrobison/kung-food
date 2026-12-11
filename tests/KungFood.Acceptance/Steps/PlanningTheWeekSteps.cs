@@ -21,6 +21,37 @@ public sealed class PlanningTheWeekSteps(AppScreens screens)
     [When("I plan {string} on {string}")]
     public Task WhenIPlanOn(string title, string day) => screens.Plan.AddRecipeAsync(title, day);
 
+    [When("I plan {string} for today")]
+    public Task WhenIPlanForToday(string title) => screens.Plan.AddRecipeTodayAsync(title);
+
+    [When("I reload my plan")]
+    public Task WhenIReloadMyPlan() => screens.Plan.ReloadAsync();
+
+    [When("I choose to record the meal {string}")]
+    public Task WhenIChooseToRecord(string title) => screens.Plan.ChooseToRecordAsync(title);
+
+    [Then("the meal {string} asks how it went")]
+    public Task ThenTheMealAsks(string title) => screens.Plan.ShouldAskHowItWentAsync(title);
+
+    [Then("the meal {string} does not ask how it went")]
+    public Task ThenTheMealDoesNotAsk(string title) =>
+        screens.Plan.ShouldNotAskHowItWentAsync(title);
+
+    [Then("the meal {string} is shown as cooked")]
+    public Task ThenTheMealIsCooked(string title) => screens.Plan.ShouldShowCookedAsync(title);
+
+    [Then("the meal {string} shows {string} for {string}")]
+    public Task ThenTheMealShowsTheVerdict(string title, string verdict, string eater) =>
+        screens.Plan.ShouldShowVerdictAsync(title, verdict, eater);
+
+    [Then("the cook form shows today's date and a row for {string} and for {string}")]
+    public async Task ThenTheCookFormIsFilledIn(string first, string second) =>
+        await screens.CookLog.ShouldShowTheFormFilledInAsync(
+            await screens.Plan.TodayAsync(),
+            first,
+            second
+        );
+
     [When("I move the meal {string} to {string} with the keyboard")]
     public Task WhenIMoveWithTheKeyboard(string title, string day) =>
         screens.Plan.MoveWithTheKeyboardAsync(title, day);

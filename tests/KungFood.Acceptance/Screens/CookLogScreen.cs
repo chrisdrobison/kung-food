@@ -15,10 +15,24 @@ public sealed class CookLogScreen(Device device)
     {
         await Main.Locator("[data-cooked-this]").ClickAsync();
         await Expect(Form.Locator("[data-verdict-eater]")).ToHaveCountAsync(2);
+        await SaveVerdictsAsync(lovedBy, refusedBy);
+    }
+
+    public async Task SaveVerdictsAsync(string lovedBy, string refusedBy)
+    {
         await VerdictOf(lovedBy).SelectOptionAsync("Loved");
         await VerdictOf(refusedBy).SelectOptionAsync("Refused");
         await Form.Locator("[data-cook-log-save]").ClickAsync();
         await Expect(Form).ToHaveCountAsync(0);
+    }
+
+    public async Task ShouldShowTheFormFilledInAsync(string date, string first, string second)
+    {
+        await Expect(Form.Locator("input[name='cooked-on']")).ToHaveValueAsync(date);
+        await Expect(Form.Locator("input[name='cook-scale']")).ToHaveValueAsync("1");
+        await Expect(Form.Locator("[data-verdict-eater]")).ToHaveCountAsync(2);
+        await Expect(VerdictOf(first)).ToBeVisibleAsync();
+        await Expect(VerdictOf(second)).ToBeVisibleAsync();
     }
 
     public async Task ShouldSayCookedOnceTodayAsync()

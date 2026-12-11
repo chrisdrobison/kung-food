@@ -46,6 +46,28 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
             cancellationToken
         );
 
+    public Task<IReadOnlyList<Domain.CookLog.CookLogEntry>> ListForPlannedMealsAsync(
+        Guid householdId,
+        IReadOnlyList<Guid> plannedMealIds,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            async () =>
+            {
+                var rows = await db
+                    .CookLogEntries.AsNoTracking()
+                    .Where(e =>
+                        e.HouseholdId == householdId
+                        && e.PlannedMealId != null
+                        && plannedMealIds.Contains(e.PlannedMealId.Value)
+                    )
+                    .ToListAsync(cancellationToken);
+                return await ComposeAsync(householdId, rows, cancellationToken);
+            },
+            cancellationToken
+        );
+
     public async Task<IReadOnlyList<RecipeLastCooked>> ListLastCookedAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
@@ -180,7 +202,8 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
                 [
                     .. verdicts[r.Id]
                         .Select(v => new EaterVerdict(v.EaterId, v.EaterName, v.Verdict, v.Note)),
-                ]
+                ],
+                r.PlannedMealId
             )),
         ];
     }
@@ -197,6 +220,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
             Note = entry.Note,
             RecordedBy = entry.RecordedBy,
             RecordedAt = entry.RecordedAt,
+            PlannedMealId = entry.PlannedMealId,
         };
 
     private static CookLogVerdict RowOf(Guid householdId, Guid entryId, EaterVerdict verdict) =>

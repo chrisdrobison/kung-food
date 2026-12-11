@@ -173,6 +173,47 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
             )
         );
 
+    /// <summary>Says a planned recipe meal was not cooked, or takes that back.</summary>
+    /// <remarks>
+    /// The client passes its own date as `today`, because the server does not know what day it is where the household lives.
+    /// A meal can be skipped on its day or after it. A meal with a cook log entry cannot be skipped. Skipping a skipped meal, or
+    /// taking back a skip that is not there, changes nothing.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
+    /// <param name="mealId">The planned meal's id.</param>
+    /// <param name="request">Whether it was not cooked, and the caller's date.</param>
+    /// <response code="200">The week as it is now.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such meal in that week of its plan (`no-such-planned-meal`).</response>
+    /// <response code="409">The meal is eating out or leftovers (`planned-meal-not-a-recipe-meal`), its day is after `today` (`planned-meal-in-the-future`), or it already has a cook log entry (`planned-meal-already-recorded`).</response>
+    [HttpPut($"{Week}/meals/{{mealId:guid}}/skipped", Name = "SkipPlannedMeal")]
+    [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<WeekPlanDetail>> Skip(
+        Guid householdId,
+        DateOnly monday,
+        Guid mealId,
+        PlannedMealSkip request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<WeekPlanView>>(
+                new SkipPlannedMeal(
+                    HttpContext.Caller(),
+                    monday,
+                    mealId,
+                    request.Skipped,
+                    request.Today
+                ),
+                cancellationToken
+            )
+        );
+
     /// <summary>Puts the recipes of a week's meals on the shopping list.</summary>
     /// <remarks>
     /// One change to the list, so its version rises by one and the household's devices get one notice. A recipe planned more than once
@@ -326,6 +367,27 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                     Problems.NoSuchPlannedMeal.Status,
                     Problems.NoSuchPlannedMeal.Refusing(
                         "There is no meal with that id planned in that week of this household."
+                    )
+                );
+            case PlannedMealNotRecipeMeal:
+                return StatusCode(
+                    Problems.PlannedMealNotRecipeMeal.Status,
+                    Problems.PlannedMealNotRecipeMeal.Refusing(
+                        "Only a recipe meal can be skipped, not eating out or leftovers."
+                    )
+                );
+            case PlannedMealInTheFuture:
+                return StatusCode(
+                    Problems.PlannedMealInTheFuture.Status,
+                    Problems.PlannedMealInTheFuture.Refusing(
+                        "A meal can be skipped on its day or after it, not before."
+                    )
+                );
+            case PlannedMealAlreadyRecorded:
+                return StatusCode(
+                    Problems.PlannedMealAlreadyRecorded.Status,
+                    Problems.PlannedMealAlreadyRecorded.Refusing(
+                        "The meal already has a cook log entry, so it cannot also be skipped."
                     )
                 );
             case NoRecipeMealsToShop:

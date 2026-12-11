@@ -14,6 +14,10 @@ public sealed class CookLogSteps(AppScreens screens, EaterSeeder eaters)
     public Task WhenIRecordACook(string lovedBy, string refusedBy) =>
         screens.CookLog.RecordAsync(lovedBy, refusedBy);
 
+    [When("I save the cook form with {string} loving it and {string} refusing it")]
+    public Task WhenISaveTheForm(string lovedBy, string refusedBy) =>
+        screens.CookLog.SaveVerdictsAsync(lovedBy, refusedBy);
+
     [Then("the recipe says it was cooked once, today")]
     public Task ThenTheRecipeSaysCookedOnce() => screens.CookLog.ShouldSayCookedOnceTodayAsync();
 

@@ -1,3 +1,4 @@
+using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
 using KungFood.Domain.Text;
 using KungFood.Kitchen;
@@ -126,6 +127,45 @@ public static class WeekPlanRules
             : null;
 
     /// <summary>
+    /// Why the meal cannot be skipped (<paramref name="skipping"/>) or have its skip undone, or null. <paramref name="today"/> is the caller's
+    /// own date: a meal can be skipped on its day or after it, never before.
+    /// </summary>
+    public static SkipProblem? ProblemWithSkipping(
+        PlannedMeal meal,
+        bool skipping,
+        DateOnly today
+    ) =>
+        meal.Kind != PlannedMealKind.Recipe ? SkipProblem.NotRecipeMeal
+        : skipping && meal.Day > today ? SkipProblem.Future
+        : null;
+
+    /// <summary>The recipe meal marked not cooked, as of <paramref name="at"/> unless it already was; null when the plan has no recipe meal with that id.</summary>
+    public static WeekPlan? Skip(WeekPlan plan, Guid mealId, DateTimeOffset at) =>
+        Find(plan, mealId) is { Kind: PlannedMealKind.Recipe }
+            ? plan with
+            {
+                Meals =
+                [
+                    .. plan.Meals.Select(m =>
+                        m.Id == mealId ? m with { SkippedAt = m.SkippedAt ?? at } : m
+                    ),
+                ],
+            }
+            : null;
+
+    /// <summary>The meal no longer marked not cooked; null when the plan has no such meal.</summary>
+    public static WeekPlan? Unskip(WeekPlan plan, Guid mealId) =>
+        Find(plan, mealId) is null
+            ? null
+            : plan with
+            {
+                Meals =
+                [
+                    .. plan.Meals.Select(m => m.Id == mealId ? m with { SkippedAt = null } : m),
+                ],
+            };
+
+    /// <summary>
     /// The first thing wrong with the plan's leftovers, or null when all are right: each is of a recipe meal of the plan and
     /// follows it, on a later day or later in the same day.
     /// </summary>
@@ -145,12 +185,14 @@ public static class WeekPlanRules
 
     /// <summary>
     /// The plan as it is read. A recipe not in <paramref name="titles"/> is gone. Planned eaters who are no longer in
-    /// <paramref name="roster"/> are left out.
+    /// <paramref name="roster"/> are left out. A recipe meal with an entry in <paramref name="answers"/> (by planned meal id) is cooked,
+    /// else skipped when it was, else without an outcome.
     /// </summary>
     public static WeekPlanView View(
         WeekPlan plan,
         IReadOnlyList<Eater> roster,
-        IReadOnlyDictionary<Guid, string> titles
+        IReadOnlyDictionary<Guid, string> titles,
+        IReadOnlyDictionary<Guid, CookLogEntry> answers
     ) =>
         new(
             plan.Monday,
@@ -165,6 +207,10 @@ public static class WeekPlanRules
                             : meal;
                     var recipeId = source?.Kind == PlannedMealKind.Recipe ? source.RecipeId : null;
                     var gone = recipeId is { } id && !titles.ContainsKey(id);
+                    var entry =
+                        meal.Kind == PlannedMealKind.Recipe
+                            ? answers.GetValueOrDefault(meal.Id)
+                            : null;
                     var title =
                         recipeId is not { } known ? null
                         : titles.TryGetValue(known, out var current) ? current
@@ -183,7 +229,25 @@ public static class WeekPlanRules
                                 .OrderBy(m => m.Day)
                                 .ThenBy(m => m.Position)
                                 .Select(m => m.Id),
-                        ]
+                        ],
+                        entry is not null ? PlannedOutcome.Cooked
+                            : meal is { Kind: PlannedMealKind.Recipe, SkippedAt: not null }
+                                ? PlannedOutcome.Skipped
+                            : PlannedOutcome.None,
+                        entry is null
+                            ? null
+                            : entry with
+                            {
+                                Verdicts =
+                                [
+                                    .. entry
+                                        .Verdicts.OrderBy(
+                                            v => v.EaterName,
+                                            StringComparer.InvariantCultureIgnoreCase
+                                        )
+                                        .ThenBy(v => v.EaterId),
+                                ],
+                            }
                     );
                 }),
             ],

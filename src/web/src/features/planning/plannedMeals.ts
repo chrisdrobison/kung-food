@@ -1,4 +1,4 @@
-import type { PlannedMealDetail } from '@/api'
+import type { PlannedMealDetail, WeekPlanDetail } from '@/api'
 
 export const byPlace = (a: PlannedMealDetail, b: PlannedMealDetail) => a.day.localeCompare(b.day) || Number(a.position) - Number(b.position)
 
@@ -27,4 +27,20 @@ export function allowedPlaces(meal: PlannedMealDetail, meals: PlannedMealDetail[
   if (leftovers.some((other) => other.day < day)) return []
   const first = others.findIndex((other) => other.leftoversOf === meal.id)
   return first < 0 ? every : every.filter((at) => at <= first)
+}
+
+/** Whether a meal asks "How did it go?": a recipe meal with its recipe, on `today` (the device's date) or earlier, with nothing recorded for it. */
+export const asks = (meal: PlannedMealDetail, today: string) =>
+  meal.kind === 'Recipe' && !meal.recipeGone && meal.day <= today && meal.outcome.kind === 'None'
+
+/** How many meals of the week ask. */
+export const waitingIn = (week: WeekPlanDetail | null, today: string) => (week?.meals ?? []).filter((meal) => asks(meal, today)).length
+
+/** "2 meals are waiting for an answer: 1 this week, 1 last week." in the words that are true of the counts. */
+export function waitingWords(thisWeek: number, lastWeek: number) {
+  const total = thisWeek + lastWeek
+  const meals = total === 1 ? '1 meal is' : `${total} meals are`
+  if (thisWeek > 0 && lastWeek > 0) return `${meals} waiting for an answer: ${thisWeek} this week, ${lastWeek} last week.`
+  if (lastWeek > 0) return `${meals} waiting for an answer from last week.`
+  return `${meals} waiting for an answer.`
 }

@@ -20,4 +20,7 @@ public sealed class CookLogEntry
     public Guid RecordedBy { get; set; }
 
     public DateTimeOffset RecordedAt { get; set; }
+
+    /// <summary>The planned meal the entry answers. Not a foreign key: removing the meal from the plan keeps the entry.</summary>
+    public Guid? PlannedMealId { get; set; }
 }

@@ -30,6 +30,17 @@ export function usePlanWeek(monday: Ref<string>) {
     }
   }
 
+  // Reads the week again without clearing it, so a row that was just answered shows its new state in place.
+  async function refresh() {
+    const asked = monday.value
+    try {
+      const read = await source.loadWeek(asked)
+      if (asked === monday.value) week.value = read
+    } catch {
+      // The week as it was stays; the next change or visit reads it again.
+    }
+  }
+
   // Whether the change was kept; a refusal or a lost connection is told in `problem` and the week stays as it was.
   async function change(action: (asked: string) => Promise<WeekPlanDetail>) {
     if (working.value) return false
@@ -64,10 +75,12 @@ export function usePlanWeek(monday: Ref<string>) {
     problem,
     working,
     load,
+    refresh,
     add: (meal: NewPlannedMeal) => change((asked) => source.addMeal(asked, meal)),
     edit: (mealId: string, changes: Parameters<typeof source.changeMeal>[2]) => change((asked) => source.changeMeal(asked, mealId, changes)),
     place: (mealId: string, day: string, position: number) => change((asked) => source.placeMeal(asked, mealId, day, position)),
     remove: (mealId: string) => change((asked) => source.removeMeal(asked, mealId)),
+    skip: (mealId: string, skipped: boolean, today: string) => change((asked) => source.skipMeal(asked, mealId, skipped, today)),
     shop,
   }
 }
