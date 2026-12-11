@@ -56,7 +56,7 @@ public static class ShoppingListRules
                     )
                 );
         }
-        return new ShoppingList(items);
+        return list with { Items = items };
     }
 
     public static bool HasRecipe(ShoppingList list, Guid recipeId) =>
@@ -64,16 +64,20 @@ public static class ShoppingListRules
 
     /// <summary>The list without the recipe's contributions; an item left with none goes.</summary>
     public static ShoppingList WithoutRecipe(ShoppingList list, Guid recipeId) =>
-        new([
-            .. list
-                .Items.Select(i =>
-                    i with
-                    {
-                        Contributions = [.. i.Contributions.Where(c => c.RecipeId != recipeId)],
-                    }
-                )
-                .Where(i => i.Contributions.Count > 0),
-        ]);
+        list with
+        {
+            Items =
+            [
+                .. list
+                    .Items.Select(i =>
+                        i with
+                        {
+                            Contributions = [.. i.Contributions.Where(c => c.RecipeId != recipeId)],
+                        }
+                    )
+                    .Where(i => i.Contributions.Count > 0),
+            ],
+        };
 
     /// <summary>The recipe's earlier contributions replaced by the entries, so adding a recipe again never counts it twice.</summary>
     public static ShoppingList ReplaceRecipe(
@@ -86,45 +90,58 @@ public static class ShoppingListRules
     /// <summary>The list with the item checked or unchecked; null when it has no such item.</summary>
     public static ShoppingList? SetChecked(ShoppingList list, Guid itemId, bool isChecked) =>
         list.Items.Any(i => i.Id == itemId)
-            ? new ShoppingList([
-                .. list.Items.Select(i => i.Id == itemId ? i with { Checked = isChecked } : i),
-            ])
+            ? list with
+            {
+                Items =
+                [
+                    .. list.Items.Select(i => i.Id == itemId ? i with { Checked = isChecked } : i),
+                ],
+            }
             : null;
 
     /// <summary>The list without the item; null when it has no such item.</summary>
     public static ShoppingList? Delete(ShoppingList list, Guid itemId) =>
         list.Items.Any(i => i.Id == itemId)
-            ? new ShoppingList([.. list.Items.Where(i => i.Id != itemId)])
+            ? list with
+            {
+                Items = [.. list.Items.Where(i => i.Id != itemId)],
+            }
             : null;
 
     public static ShoppingList ClearChecked(ShoppingList list) =>
-        new([.. list.Items.Where(i => !i.Checked)]);
+        list with
+        {
+            Items = [.. list.Items.Where(i => !i.Checked)],
+        };
 
     /// <summary>
     /// The list grouped by aisle in the catalogue's order, the items the catalogue does not know last; within an aisle unchecked
     /// items first, each by name. An item whose food the catalogue no longer has is read as unknown.
     /// </summary>
     public static ShoppingListView View(ShoppingList list, FoodCatalogue catalogue) =>
-        new([
-            .. list
-                .Items.Select(item =>
-                {
-                    var food = item.FoodId is null ? null : catalogue.Find(item.FoodId);
-                    return (Item: item, Food: food, Amount: AmountOf(item, food));
-                })
-                .GroupBy(i => i.Food?.Aisle)
-                .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key.Value)
-                .Select(g => new ShoppingAisle(
-                    g.Key,
-                    [
-                        .. g.OrderBy(i => i.Item.Checked)
-                            .ThenBy(i => i.Item.Text, StringComparer.InvariantCultureIgnoreCase)
-                            .ThenBy(i => i.Item.AddedAt)
-                            .ThenBy(i => i.Item.Id)
-                            .Select(i => new ShoppingItemView(i.Item, i.Amount)),
-                    ]
-                )),
-        ]);
+        new(
+            [
+                .. list
+                    .Items.Select(item =>
+                    {
+                        var food = item.FoodId is null ? null : catalogue.Find(item.FoodId);
+                        return (Item: item, Food: food, Amount: AmountOf(item, food));
+                    })
+                    .GroupBy(i => i.Food?.Aisle)
+                    .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key.Value)
+                    .Select(g => new ShoppingAisle(
+                        g.Key,
+                        [
+                            .. g.OrderBy(i => i.Item.Checked)
+                                .ThenBy(i => i.Item.Text, StringComparer.InvariantCultureIgnoreCase)
+                                .ThenBy(i => i.Item.AddedAt)
+                                .ThenBy(i => i.Item.Id)
+                                .Select(i => new ShoppingItemView(i.Item, i.Amount)),
+                        ]
+                    )),
+            ],
+            list.Version
+        );
 
     private static ShoppingAmount AmountOf(ShoppingItem item, Food? food) =>
         ShoppingSum.Of(

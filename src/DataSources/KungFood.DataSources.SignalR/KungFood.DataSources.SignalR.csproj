@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../KungFood.Domain/KungFood.Domain.csproj" />
+    <ProjectReference Include="../../KungFood.Kitchen/KungFood.Kitchen.csproj" />
+    <ProjectReference Include="../../KungFood.Repositories/KungFood.Repositories.csproj" />
+  </ItemGroup>
+</Project>

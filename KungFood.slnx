@@ -22,6 +22,7 @@
     <Project Path="src/DataSources/KungFood.DataSources.Postgres/KungFood.DataSources.Postgres.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.RecipePages/KungFood.DataSources.RecipePages.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.S3/KungFood.DataSources.S3.csproj" />
+    <Project Path="src/DataSources/KungFood.DataSources.SignalR/KungFood.DataSources.SignalR.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/food-weights/FoodWeights.csproj" />

@@ -34,7 +34,7 @@ public class ShoppingOverTheApi
         await Assert.That(StatusOf(read)).IsEqualTo(StatusCodes.Status200OK);
         await Assert
             .That(JsonSerializer.Serialize(ValueOf(read), Json))
-            .IsEqualTo("""{"aisles":[]}""");
+            .IsEqualTo("""{"aisles":[],"version":0}""");
     }
 
     [Test]

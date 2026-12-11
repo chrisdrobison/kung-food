@@ -54,8 +54,14 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
                     );
                 }
                 await db.SaveChangesAsync(cancellationToken);
+                await db
+                    .ShoppingLists.Where(l => l.HouseholdId == householdId)
+                    .ExecuteUpdateAsync(
+                        l => l.SetProperty(x => x.Version, x => x.Version + 1),
+                        cancellationToken
+                    );
                 Forget();
-                return changed;
+                return changed with { Version = changed.Version + 1 };
             },
             cancellationToken
         );
@@ -77,16 +83,24 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
                 .OrderBy(c => c.Position)
                 .ToListAsync(cancellationToken)
         ).ToLookup(c => c.ItemId);
-        return new Domain.Shopping.ShoppingList([
-            .. items.Select(i => new Domain.Shopping.ShoppingItem(
-                i.Id,
-                i.FoodId,
-                i.Text,
-                i.Checked,
-                i.AddedAt,
-                [.. contributions[i.Id].Select(ToDomain)]
-            )),
-        ]);
+        var version = await db
+            .ShoppingLists.AsNoTracking()
+            .Where(l => l.HouseholdId == householdId)
+            .Select(l => l.Version)
+            .FirstOrDefaultAsync(cancellationToken);
+        return new Domain.Shopping.ShoppingList(
+            [
+                .. items.Select(i => new Domain.Shopping.ShoppingItem(
+                    i.Id,
+                    i.FoodId,
+                    i.Text,
+                    i.Checked,
+                    i.AddedAt,
+                    [.. contributions[i.Id].Select(ToDomain)]
+                )),
+            ],
+            version
+        );
     }
 
     // The deletes above bypass the change tracker, which may still hold these rows from an earlier read or add.

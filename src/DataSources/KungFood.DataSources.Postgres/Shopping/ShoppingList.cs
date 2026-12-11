@@ -6,4 +6,6 @@ public sealed class ShoppingList
     public Guid HouseholdId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    public long Version { get; set; }
 }

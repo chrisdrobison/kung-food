@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ShoppingItemDetail, ShoppingListDetail } from '@/api'
+import { useLiveStore } from '@/features/live/useLiveStore'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
@@ -65,6 +66,7 @@ beforeEach(async () => {
       { aisle: 'BakingAndSweeteners', items: [flour] },
       { items: [glitter] },
     ],
+    version: 1,
   }
   localStorage.clear()
   await clearOffline()
@@ -100,7 +102,7 @@ describe('the shopping page', () => {
   })
 
   it('says plainly that the list is empty', async () => {
-    list = { aisles: [] }
+    list = { aisles: [], version: 1 }
     const app = await open('/shopping')
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-empty]')).not.toBeNull())
@@ -112,7 +114,7 @@ describe('the shopping page', () => {
     const app = await open('/shopping', {
       [`PUT ${listPath}/items/${lemons.id}/checked`]: async (request) => {
         sent = await request.json()
-        list = { aisles: [{ aisle: 'Produce', items: [{ ...lemons, checked: true }] }] }
+        list = { aisles: [{ aisle: 'Produce', items: [{ ...lemons, checked: true }] }], version: 2 }
         return Response.json(list)
       },
     })
@@ -130,7 +132,7 @@ describe('the shopping page', () => {
     const app = await open('/shopping', {
       [`POST ${listPath}/items`]: async (request) => {
         sent = await request.json()
-        list = { aisles: [{ aisle: 'Beverages', items: [{ ...lemons, id: 'x', text: 'Oat milk', foodId: 'oat-milk' }] }] }
+        list = { aisles: [{ aisle: 'Beverages', items: [{ ...lemons, id: 'x', text: 'Oat milk', foodId: 'oat-milk' }] }], version: 2 }
         return Response.json(list)
       },
     })
@@ -172,6 +174,31 @@ describe('the shopping page', () => {
     await vi.waitFor(() => expect(calls).toEqual(['recipe', 'item', 'checked']))
   })
 
+  it('shows nothing about the live connection when all is well', async () => {
+    const app = await open('/shopping')
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+
+    expect(app.root.querySelector('[data-shopping-live-down]')).toBeNull()
+  })
+
+  it('says changes from others may be late when the live connection is down, and Refresh reads the list again', async () => {
+    const app = await open('/shopping')
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+    const reads = () => app.requests.filter((request) => request.method === 'GET' && request.url.endsWith('/shopping-list')).length
+    list = { ...list, aisles: [{ aisle: 'Produce', items: [lemons] }], version: 5 }
+
+    useLiveStore().late = true
+
+    await vi.waitFor(() => expect(text(app.root.querySelector('[data-shopping-live-down]'))).toContain('Changes from others may be late.'))
+    const before = reads()
+    app.root.querySelector<HTMLButtonElement>('[data-shopping-refresh]')!.click()
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(1))
+    expect(reads()).toBe(before + 1)
+
+    useLiveStore().late = false
+    await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-live-down]')).toBeNull())
+  })
+
   it('has a navigation entry named Shopping', async () => {
     const app = await open('/shopping')
 
@@ -196,7 +223,7 @@ describe('adding a recipe to the shopping list', () => {
     const app = await open(`/recipes/${soupId}`, {
       [`PUT ${listPath}/recipes/${soupId}`]: async (request) => {
         sent = (await request.json()) as typeof sent
-        return Response.json({ aisles: [{ aisle: 'Produce', items: [lemons] }] })
+        return Response.json({ aisles: [{ aisle: 'Produce', items: [lemons] }], version: 2 })
       },
     })
     await vi.waitFor(() => expect(app.root.querySelector('[data-add-to-shopping]')).not.toBeNull())

@@ -8,12 +8,15 @@ namespace KungFood.Web.Mapping;
 internal static class ShoppingMapping
 {
     public static ShoppingListDetail ToDetail(this ShoppingListView view) =>
-        new([
-            .. view.Aisles.Select(a => new ShoppingAisleDetail(
-                [.. a.Items.Select(ToDetail)],
-                a.Aisle?.ToString()
-            )),
-        ]);
+        new(
+            [
+                .. view.Aisles.Select(a => new ShoppingAisleDetail(
+                    [.. a.Items.Select(ToDetail)],
+                    a.Aisle?.ToString()
+                )),
+            ],
+            view.Version
+        );
 
     public static AddRecipeToShoppingList ToCommand(
         this AddRecipeToShoppingListRequest request,
