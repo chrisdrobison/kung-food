@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Wolverine;
 using LiveRecipesController = KungFood.Web.Controllers.RecipesController;
+using LiveShoppingController = KungFood.Web.Controllers.ShoppingController;
 using LiveWeekPlansController = KungFood.Web.Controllers.WeekPlansController;
 
 namespace KungFood.Web.Tests;
@@ -40,7 +41,7 @@ public class WeekPlansOverTheApi
         await Assert
             .That(JsonSerializer.Serialize(ValueOf(read), Json))
             .IsEqualTo(
-                $$"""{"week":"2026-12-14","eaters":[{"id":"{{Account}}","name":"Sam"},{"id":"{{Robin}}","name":"Robin"}],"meals":[]}"""
+                $$"""{"week":"2026-12-14","eaters":[{"id":"{{Account}}","name":"Sam"},{"id":"{{Robin}}","name":"Robin"}],"meals":[],"addedToShoppingAt":null}"""
             );
     }
 
@@ -374,8 +375,156 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
+    public async Task Adding_the_week_to_the_shopping_list_is_a_200_that_sums_a_recipe_planned_twice_and_says_when_the_week_was_added()
+    {
+        using var site = Site();
+        var bread = await MakeRecipe(site, "Bread", Flour(2));
+        var tuesday = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{bread}}"}""")
+        )
+            .Meals.Single();
+        var friday = ValueOf(
+            await Add(
+                site,
+                $$$"""{"day":"2026-12-18","kind":"Recipe","recipeId":"{{{bread}}}","scale":{"numerator":2,"denominator":1}}"""
+            )
+        )
+            .Meals.Single(m => m.Day == Friday);
+
+        var added = await AddToShoppingList(site, tuesday.Id, friday.Id);
+
+        var answer = ValueOf(added);
+        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert.That(answer.RecipesAdded).IsEqualTo(1);
+        await Assert.That(answer.ReplacedRecipeIds).IsEmpty();
+        await Assert.That(answer.ShoppingListVersion).IsEqualTo(1);
+        await Assert.That(answer.Week.AddedToShoppingAt).IsNotNull();
+        var list = ValueOf(await Listed(site));
+        var flour = list.Aisles.SelectMany(a => a.Items).Single();
+        await Assert.That(flour.Contributions.Single().Scale).IsEqualTo(new Fraction(3, 1));
+        await Assert.That(list.Version).IsEqualTo(1);
+        await Assert
+            .That(
+                ValueOf(
+                    await Plans(site).Get(Household, Week, CancellationToken.None)
+                ).AddedToShoppingAt
+            )
+            .IsEqualTo(answer.Week.AddedToShoppingAt);
+    }
+
+    [Test]
+    public async Task Adding_a_recipe_that_is_already_on_the_list_names_it_as_replaced()
+    {
+        using var site = Site();
+        var bread = await MakeRecipe(site, "Bread", Flour(2));
+        var meal = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{bread}}"}""")
+        )
+            .Meals.Single();
+
+        await AddToShoppingList(site, meal.Id);
+        var again = await AddToShoppingList(site, meal.Id);
+
+        await Assert.That(ValueOf(again).ReplacedRecipeIds).IsEquivalentTo([bread]);
+        await Assert.That(ValueOf(again).ShoppingListVersion).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Naming_no_recipe_meal_is_a_400_and_a_meal_the_week_does_not_have_is_a_404_and_the_list_stays_empty()
+    {
+        using var site = Site();
+        var eatingOut = ValueOf(await Add(site, """{"day":"2026-12-16","kind":"EatingOut"}"""))
+            .Meals.Single();
+
+        var nothing = await AddToShoppingList(site);
+        var skipped = await AddToShoppingList(site, eatingOut.Id);
+        var unknown = await AddToShoppingList(site, Guid.NewGuid());
+        var notMonday = await Plans(site)
+            .AddToShoppingList(
+                Household,
+                Tuesday,
+                Body<AddWeekToShoppingListRequest>($$"""{"mealIds":["{{eatingOut.Id}}"]}"""),
+                CancellationToken.None
+            );
+
+        await Assert.That(StatusOf(nothing)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert
+            .That(ProblemOf(nothing).Type)
+            .IsEqualTo("urn:kungfood:problem:no-recipe-meals-to-shop");
+        await Assert.That(StatusOf(skipped)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert.That(StatusOf(unknown)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert
+            .That(ProblemOf(unknown).Type)
+            .IsEqualTo("urn:kungfood:problem:no-such-planned-meal");
+        await Assert.That(StatusOf(notMonday)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert.That(ValueOf(await Listed(site)).Version).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Another_household_cannot_add_our_week_to_a_list_and_our_list_is_unchanged()
+    {
+        using var site = Site();
+        var bread = await MakeRecipe(site, "Bread", Flour(2));
+        var meal = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{bread}}"}""")
+        )
+            .Meals.Single();
+
+        var theirs = await Plans(site, Elsewhere)
+            .AddToShoppingList(
+                Elsewhere,
+                Week,
+                Body<AddWeekToShoppingListRequest>($$"""{"mealIds":["{{meal.Id}}"]}"""),
+                CancellationToken.None
+            );
+
+        await Assert.That(StatusOf(theirs)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert.That(ValueOf(await Listed(site)).Version).IsEqualTo(0);
+        await Assert
+            .That(
+                ValueOf(
+                    await Plans(site).Get(Household, Week, CancellationToken.None)
+                ).AddedToShoppingAt
+            )
+            .IsNull();
+    }
+
+    private static object Flour(long cups) =>
+        new
+        {
+            text = $"{cups} cups flour",
+            quantity = new { numerator = cups, denominator = 1 },
+            unit = "cup",
+            food = "flour",
+        };
+
+    private static Task<ActionResult<WeekAddedToShoppingListDetail>> AddToShoppingList(
+        WebApplicationFactory<Program> site,
+        params Guid[] mealIds
+    ) =>
+        Plans(site)
+            .AddToShoppingList(
+                Household,
+                Week,
+                new AddWeekToShoppingListRequest(mealIds),
+                CancellationToken.None
+            );
+
+    private static Task<ActionResult<ShoppingListDetail>> Listed(
+        WebApplicationFactory<Program> site
+    )
+    {
+        var http = HttpOf(site, Household);
+        return new LiveShoppingController(http.RequestServices.GetRequiredService<IMessageBus>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = http },
+        }.Get(Household, CancellationToken.None);
+    }
+
+    [Test]
     [Arguments("GET", "/week-plans/2026-12-14")]
     [Arguments("POST", "/week-plans/2026-12-14/meals")]
+    [Arguments("POST", "/week-plans/2026-12-14/shopping-list")]
     [Arguments("PUT", "/week-plans/2026-12-14/meals/{id}")]
     [Arguments("PUT", "/week-plans/2026-12-14/meals/{id}/place")]
     [Arguments("DELETE", "/week-plans/2026-12-14/meals/{id}")]
@@ -403,12 +552,21 @@ public class WeekPlansOverTheApi
         string body
     ) => Plans(site).Add(Household, Week, Body<NewPlannedMeal>(body), CancellationToken.None);
 
-    private static async Task<Guid> MakeRecipe(WebApplicationFactory<Program> site, string title)
+    private static async Task<Guid> MakeRecipe(
+        WebApplicationFactory<Program> site,
+        string title,
+        params object[] lines
+    )
     {
         var created = await Recipes(site)
             .Create(
                 Household,
-                Body<NewRecipe>(JsonSerializer.Serialize(new { title }, Json)),
+                Body<NewRecipe>(
+                    JsonSerializer.Serialize(
+                        new { title, ingredientGroups = new[] { new { lines } } },
+                        Json
+                    )
+                ),
                 CancellationToken.None
             );
         return ValueOf<RecipeDetail>(created).Id;

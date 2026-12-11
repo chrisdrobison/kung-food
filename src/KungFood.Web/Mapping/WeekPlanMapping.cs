@@ -11,7 +11,16 @@ internal static class WeekPlanMapping
         new(
             view.Monday,
             [.. view.Eaters.Select(e => new PlannedEaterDetail(e.Id, e.Name))],
-            [.. view.Meals.Select(ToDetail)]
+            [.. view.Meals.Select(ToDetail)],
+            view.AddedToShoppingAt
+        );
+
+    public static WeekAddedToShoppingListDetail ToDetail(this WeekAddedToShoppingList added) =>
+        new(
+            added.RecipesAdded,
+            added.ReplacedRecipeIds,
+            added.ShoppingListVersion,
+            added.Week.ToDetail()
         );
 
     public static AddPlannedMeal ToCommand(

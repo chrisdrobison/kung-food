@@ -5,9 +5,11 @@ import type { NewPlannedMeal } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import PlanAddDialog from '@/features/planning/PlanAddDialog.vue'
 import PlannedMealRow from '@/features/planning/PlannedMealRow.vue'
+import PlanShoppingButton from '@/features/planning/PlanShoppingButton.vue'
 import { needsConnection } from '@/features/planning/planningSource'
 import { usePlanWeek } from '@/features/planning/usePlanWeek'
-import { addDays, dayInWords, isDate, isMonday, localDate, mondayOf, weekDays, weekInWords } from '@/features/planning/weekDates'
+import { useShoppingList } from '@/features/shopping/useShoppingList'
+import { addDays, addedWords, dayInWords, isDate, isMonday, localDate, mondayOf, weekDays, weekInWords } from '@/features/planning/weekDates'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 
@@ -27,7 +29,9 @@ const monday = computed(() => {
 const thisWeek = computed(() => mondayOf(today.value))
 const days = computed(() => weekDays(monday.value))
 
-const { week, status, problem, load, add, edit, place, remove } = usePlanWeek(monday)
+const { week, status, problem, load, add, edit, place, remove, shop } = usePlanWeek(monday)
+const shopping = useShoppingList()
+const shopOpen = ref(false)
 
 const adding = ref<string | null>(null)
 const root = ref<HTMLElement | null>(null)
@@ -42,6 +46,7 @@ watch(
   { immediate: true },
 )
 
+watch(shopOpen, (now) => now && (problem.value = null))
 watch(monday, () => online.value && void load())
 watch(online, (now) => {
   if (now && status.value !== 'ready') void load()
@@ -60,6 +65,13 @@ async function addMeal(meal: NewPlannedMeal) {
   const kept = await add(meal)
   if (kept) await focusAdd(meal.day)
   return kept
+}
+
+// The list the page holds for /shopping is older than what the server has now, so it is read again.
+async function shopWeek(mealIds: string[]) {
+  const answer = await shop(mealIds)
+  if (answer && shopping.list.value) void shopping.refresh()
+  return answer
 }
 
 async function focusAdd(day: string) {
@@ -103,8 +115,10 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
 
       <div v-else-if="week" class="mt-4 space-y-4 sm:max-w-xl">
         <p v-if="!online" class="text-ink-muted" data-plan-offline>You are offline. This is the week as last read; changing it needs a connection.</p>
-        <AppAlert v-if="problem && !adding" data-plan-problem>{{ problem }}</AppAlert>
+        <AppAlert v-if="problem && !adding && !shopOpen" data-plan-problem>{{ problem }}</AppAlert>
         <p v-if="week.meals.length === 0" class="text-ink-muted" data-plan-empty>Nothing is planned this week. Add a meal to any day.</p>
+        <PlanShoppingButton v-model:open="shopOpen" :week="week" :today="today" :online="online" :add="shopWeek" :problem="problem" />
+        <p v-if="week.addedToShoppingAt" class="text-ink-muted" data-plan-shopped>Added to the shopping list on {{ addedWords(week.addedToShoppingAt) }}.</p>
 
         <ol class="grid gap-4">
           <li

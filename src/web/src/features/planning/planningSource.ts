@@ -1,5 +1,6 @@
 import {
   addPlannedMeal,
+  addWeekToShoppingList,
   changePlannedMeal,
   getRecipePlanned,
   getWeekPlan,
@@ -7,6 +8,7 @@ import {
   removePlannedMeal,
   type Fraction,
   type NewPlannedMeal,
+  type WeekAddedToShoppingListDetail,
   type WeekPlanDetail,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
@@ -41,6 +43,11 @@ export async function placeMeal(monday: string, mealId: string, day: string, pos
 export async function removeMeal(monday: string, mealId: string): Promise<WeekPlanDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await removePlannedMeal({ path: { householdId, monday, mealId } })).data
+}
+
+export async function addWeekToShopping(monday: string, mealIds: string[]): Promise<WeekAddedToShoppingListDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await addWeekToShoppingList({ path: { householdId, monday }, body: { mealIds } })).data
 }
 
 /** The first day on or after `from` the recipe is planned, or null. */

@@ -66,7 +66,7 @@ The MCP Apps extension lets a tool return an interactive view that Claude and Ch
 
 ## Meal planner
 
-Built ([ADR 0051](../decisions/0051-week-plan-by-hand.md), issue 207): a week plan by hand. One plan per household and week, named by its Monday, with meals (a recipe at an exact scale, or eating out) per day, who eats, a note, moved by mouse, touch and keyboard, online only. Not built: everything below (filter, score, solve, explain, the proposal and its swap, lock and accept, leftovers as paired meals), the shopping list from a plan, the "How did it go?" prompt, live updates, the calendar feed and the MCP tools.
+Built ([ADR 0051](../decisions/0051-week-plan-by-hand.md), issue 207): a week plan by hand. One plan per household and week, named by its Monday, with meals (a recipe at an exact scale, or eating out) per day, who eats, a note, moved by mouse, touch and keyboard, online only. Also built ([ADR 0052](../decisions/0052-shopping-list-from-a-week.md), issue 209): the recipes of a week go on the shopping list in one step, a recipe planned more than once at the sum of its scales, and the week remembers when it was added. Not built: everything below (filter, score, solve, explain, the proposal and its swap, lock and accept, leftovers as paired meals), pantry subtraction and keeping the list in step with the plan, the "How did it go?" prompt, live updates, the calendar feed and the MCP tools.
 
 ### Approach: generate, solve, explain
 

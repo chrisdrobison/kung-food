@@ -8,4 +8,6 @@ public sealed class WeekPlan
     public DateOnly Monday { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset? AddedToShoppingAt { get; set; }
 }

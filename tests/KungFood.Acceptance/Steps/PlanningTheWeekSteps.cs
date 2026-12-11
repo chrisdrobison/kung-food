@@ -9,6 +9,15 @@ public sealed class PlanningTheWeekSteps(AppScreens screens)
     [When("I open my plan")]
     public Task WhenIOpenMyPlan() => screens.Plan.OpenAsync();
 
+    [When("I go to next week on my plan")]
+    public Task WhenIGoToNextWeek() => screens.Plan.GoToNextWeekAsync();
+
+    [When("I add the planned week to the shopping list")]
+    public Task WhenIAddTheWeek() => screens.Plan.AddTheWeekToTheShoppingListAsync();
+
+    [When("I follow the link to the shopping list")]
+    public Task WhenIFollowTheLink() => screens.Plan.FollowTheShoppingListLinkAsync();
+
     [When("I plan {string} on {string}")]
     public Task WhenIPlanOn(string title, string day) => screens.Plan.AddRecipeAsync(title, day);
 

@@ -168,6 +168,38 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
             )
         );
 
+    /// <summary>Puts the recipes of a week's meals on the shopping list.</summary>
+    /// <remarks>
+    /// One change to the list, so its version rises by one and the household's devices get one notice. A recipe planned more than once
+    /// goes on at the exact sum of those meals' scales and replaces any earlier share of it. Eating-out meals and meals whose recipe
+    /// was deleted are skipped. The week remembers when it was added.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
+    /// <param name="request">The ids of the planned meals to add.</param>
+    /// <response code="200">How many recipes went on, which replaced an earlier share, the list's new version and the week.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), or no named meal is a recipe meal with a recipe (`no-recipe-meals-to-shop`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or a named meal is not in that week of its plan (`no-such-planned-meal`).</response>
+    [HttpPost($"{Week}/shopping-list", Name = "AddWeekToShoppingList")]
+    [ProducesResponseType<WeekAddedToShoppingListDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<WeekAddedToShoppingListDetail>> AddToShoppingList(
+        Guid householdId,
+        DateOnly monday,
+        AddWeekToShoppingListRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var added = await bus.InvokeAsync<Result<WeekAddedToShoppingList>>(
+            new AddWeekToShoppingList(HttpContext.Caller(), monday, request.MealIds),
+            cancellationToken
+        );
+        return added.IsSuccess ? Ok(added.Value.ToDetail()) : Refused(added.Errors[0]);
+    }
+
     /// <summary>Says when a recipe is next planned.</summary>
     /// <remarks>
     /// The client passes its own date as `from`, because the server does not know what day it is where the household lives.
@@ -272,6 +304,13 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                     Problems.NoSuchPlannedMeal.Status,
                     Problems.NoSuchPlannedMeal.Refusing(
                         "There is no meal with that id planned in that week of this household."
+                    )
+                );
+            case NoRecipeMealsToShop:
+                return StatusCode(
+                    Problems.NoRecipeMealsToShop.Status,
+                    Problems.NoRecipeMealsToShop.Refusing(
+                        "Name at least one recipe meal of the week whose recipe still exists."
                     )
                 );
             case NoSuchRecipe:

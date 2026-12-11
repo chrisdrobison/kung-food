@@ -91,6 +91,13 @@ public static class WeekPlanRules
         );
     }
 
+    /// <summary>The plan remembering that the week was put on the shopping list at <paramref name="at"/>.</summary>
+    public static WeekPlan AddedToShopping(WeekPlan plan, DateTimeOffset at) =>
+        plan with
+        {
+            AddedToShoppingAt = at,
+        };
+
     /// <summary>Takes the meal off the plan and closes the gap; null when the plan has no such meal.</summary>
     public static WeekPlan? Remove(WeekPlan plan, Guid mealId) =>
         Find(plan, mealId) is null
@@ -129,7 +136,8 @@ public static class WeekPlanRules
                         eating.Count == roster.Count
                     );
                 }),
-            ]
+            ],
+            plan.AddedToShoppingAt
         );
 
     // By day, then position, with the positions of each day renumbered from 0.

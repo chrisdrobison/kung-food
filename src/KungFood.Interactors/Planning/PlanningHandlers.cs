@@ -3,7 +3,9 @@ using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
+using KungFood.Domain.Live;
 using KungFood.Domain.Planning;
+using KungFood.Domain.Shopping;
 using KungFood.Repositories;
 using Wolverine.Attributes;
 
@@ -211,6 +213,94 @@ public static class PlanningHandlers
             : Result.Ok(
                 await ViewAsync(kept, householdId, households, eaters, recipes, cancellationToken)
             );
+    }
+
+    public static async Task<Result<WeekAddedToShoppingList>> Handle(
+        AddWeekToShoppingList command,
+        IWeekPlanRepository plans,
+        IShoppingListRepository lists,
+        IHouseholdNotices notices,
+        IRecipeRepository recipes,
+        IFoodCatalogue foods,
+        IHouseholdRepository households,
+        IEaterRepository eaters,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (WeekPlanRules.ProblemWithWeek(command.Monday) is { } problem)
+            return Result.Fail<WeekAddedToShoppingList>(new WeekInvalid(problem));
+
+        var plan = await plans.GetAsync(householdId, command.Monday, cancellationToken);
+        if (command.MealIds.Any(id => WeekPlanRules.Find(plan, id) is null))
+            return Result.Fail<WeekAddedToShoppingList>(new NoSuchPlannedMeal());
+
+        var catalogue = await foods.GetAsync(cancellationToken);
+        var shares = new List<(Guid RecipeId, IReadOnlyList<ShoppingEntry> Entries)>();
+        foreach (var share in WeekShopping.Shares(plan, command.MealIds))
+            if (
+                await recipes.FindAsync(householdId, share.RecipeId, cancellationToken) is
+                { } recipe
+            )
+                shares.Add(
+                    (
+                        recipe.Id,
+                        ShoppingEntries.FromRecipe(
+                            recipe,
+                            share.Scale,
+                            new HashSet<Guid>(),
+                            catalogue
+                        )
+                    )
+                );
+        if (shares.Count == 0)
+            return Result.Fail<WeekAddedToShoppingList>(new NoRecipeMealsToShop());
+
+        var now = clock.GetUtcNow();
+        IReadOnlyList<Guid> replaced = [];
+        var kept = await lists.UpdateAsync(
+            householdId,
+            list =>
+            {
+                replaced =
+                [
+                    .. shares
+                        .Select(s => s.RecipeId)
+                        .Where(id => ShoppingListRules.HasRecipe(list, id)),
+                ];
+                return ShoppingListRules.ReplaceRecipes(list, shares, now);
+            },
+            cancellationToken
+        );
+        await notices.ChangedAsync(
+            householdId,
+            LiveEntity.ShoppingList,
+            kept!.Version,
+            cancellationToken
+        );
+
+        var marked = await plans.UpdateAsync(
+            householdId,
+            command.Monday,
+            week => WeekPlanRules.AddedToShopping(week, now),
+            cancellationToken
+        );
+        return Result.Ok(
+            new WeekAddedToShoppingList(
+                shares.Count,
+                replaced,
+                kept.Version,
+                await ViewAsync(
+                    marked!,
+                    householdId,
+                    households,
+                    eaters,
+                    recipes,
+                    cancellationToken
+                )
+            )
+        );
     }
 
     public static async Task<Result<DateOnly?>> Handle(

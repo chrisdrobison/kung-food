@@ -6,5 +6,6 @@ namespace KungFood.Domain.Planning;
 public sealed record WeekPlanView(
     DateOnly Monday,
     IReadOnlyList<Eater> Eaters,
-    IReadOnlyList<PlannedMealView> Meals
+    IReadOnlyList<PlannedMealView> Meals,
+    DateTimeOffset? AddedToShoppingAt
 );

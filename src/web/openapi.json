@@ -5182,6 +5182,101 @@
         }
       }
     },
+    "/api/households/{householdId}/week-plans/{monday}/shopping-list": {
+      "post": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Puts the recipes of a week\u0027s meals on the shopping list.",
+        "description": "One change to the list, so its version rises by one and the household\u0027s devices get one notice. A recipe planned more than once\ngoes on at the exact sum of those meals\u0027 scales and replaces any earlier share of it. Eating-out meals and meals whose recipe\nwas deleted are skipped. The week remembers when it was added.",
+        "operationId": "AddWeekToShoppingList",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "monday",
+            "in": "path",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The ids of the planned meals to add.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWeekToShoppingListRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWeekToShoppingListRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWeekToShoppingListRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "How many recipes went on, which replaced an earlier share, the list\u0027s new version and the week.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekAddedToShoppingListDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), or no named meal is a recipe meal with a recipe (\u0060no-recipe-meals-to-shop\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or a named meal is not in that week of its plan (\u0060no-such-planned-meal\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/recipes/{recipeId}/planned": {
       "get": {
         "tags": [
@@ -5323,6 +5418,23 @@
           }
         },
         "description": "A recipe to put on the shopping list, or to put there again."
+      },
+      "AddWeekToShoppingListRequest": {
+        "required": [
+          "mealIds"
+        ],
+        "type": "object",
+        "properties": {
+          "mealIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of the planned meals to add, at least one. Their recipes go on once each, at the sum of their scales."
+          }
+        },
+        "description": "The meals of a week to put on the shopping list."
       },
       "ArchiveRestoreDetail": {
         "required": [
@@ -9358,11 +9470,54 @@
           }
         }
       },
+      "WeekAddedToShoppingListDetail": {
+        "required": [
+          "recipesAdded",
+          "replacedRecipeIds",
+          "shoppingListVersion",
+          "week"
+        ],
+        "type": "object",
+        "properties": {
+          "recipesAdded": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many recipes went on the list.",
+            "format": "int32"
+          },
+          "replacedRecipeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The recipes among them that were already on the list and had their share replaced."
+          },
+          "shoppingListVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The shopping list\u0027s version after the change.",
+            "format": "int64"
+          },
+          "week": {
+            "description": "The week as it is now, with the time it was added.",
+            "$ref": "#/components/schemas/WeekPlanDetail"
+          }
+        },
+        "description": "What adding a week to the shopping list did."
+      },
       "WeekPlanDetail": {
         "required": [
           "week",
           "eaters",
-          "meals"
+          "meals",
+          "addedToShoppingAt"
         ],
         "type": "object",
         "properties": {
@@ -9384,6 +9539,14 @@
               "$ref": "#/components/schemas/PlannedMealDetail"
             },
             "description": "The week\u0027s meals by day, then position. Empty for a week nobody planned."
+          },
+          "addedToShoppingAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the week was last put on the shopping list, or none.",
+            "format": "date-time"
           }
         },
         "description": "A household\u0027s plan for one week."

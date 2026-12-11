@@ -37,7 +37,12 @@ const wednesday = '2026-12-16'
 const friday = '2026-12-18'
 
 let current: WeekPlanDetail
-const plan = (meals: PlannedMealDetail[], date = monday): WeekPlanDetail => ({ week: date, eaters: [sam, robin], meals })
+const plan = (meals: PlannedMealDetail[], date = monday, addedToShoppingAt: string | null = null): WeekPlanDetail => ({
+  week: date,
+  eaters: [sam, robin],
+  meals,
+  addedToShoppingAt,
+})
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 const answers = (extra: Answers = {}): Answers => ({

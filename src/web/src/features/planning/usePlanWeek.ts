@@ -1,5 +1,5 @@
 import { ref, type Ref } from 'vue'
-import type { NewPlannedMeal, WeekPlanDetail } from '@/api'
+import type { NewPlannedMeal, WeekAddedToShoppingListDetail, WeekPlanDetail } from '@/api'
 import * as source from './planningSource'
 
 /** One week's plan as the page shows it. Every change answers with the whole week, which replaces what is held. */
@@ -48,6 +48,16 @@ export function usePlanWeek(monday: Ref<string>) {
     }
   }
 
+  // What adding the week to the shopping list did, or null when it did not go through (the reason is in `problem`).
+  async function shop(mealIds: string[]) {
+    const done: { answer: WeekAddedToShoppingListDetail | null } = { answer: null }
+    const kept = await change(async (asked) => {
+      done.answer = await source.addWeekToShopping(asked, mealIds)
+      return done.answer.week
+    })
+    return kept ? done.answer : null
+  }
+
   return {
     week,
     status,
@@ -58,5 +68,6 @@ export function usePlanWeek(monday: Ref<string>) {
     edit: (mealId: string, changes: Parameters<typeof source.changeMeal>[2]) => change((asked) => source.changeMeal(asked, mealId, changes)),
     place: (mealId: string, day: string, position: number) => change((asked) => source.placeMeal(asked, mealId, day, position)),
     remove: (mealId: string) => change((asked) => source.removeMeal(asked, mealId)),
+    shop,
   }
 }
