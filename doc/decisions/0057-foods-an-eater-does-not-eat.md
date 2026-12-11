@@ -4,7 +4,7 @@ Date: 2026-12-11. Status: accepted.
 
 ## Context
 
-Issue 219. The planner's first hard constraint is what a person will not or must not eat ([plan 05](../plans/05-ai-mcp-and-planning.md), Filter). This slice lets a member keep, for each eater, a list of catalogue foods that eater does not eat, marked as an allergy or as avoided; names the conflicts on a recipe's page; and makes Suggest meals ([ADR 0055](0055-suggest-meals-by-code.md)) leave out any recipe with such a food. It is code only, with no model. It is not a safety system: it checks the ingredient lines the catalogue recognises and nothing else, and every place that shows it says so. Out of scope: diet labels and food groups, "may contain" and traces, warnings on the week plan, the shopping list and cook mode, who eats each night, a model reading unmatched lines, exclusions applying only to the eaters of a meal.
+Issue 219. The planner's first hard constraint is what a person will not or must not eat ([plan 05](../plans/05-ai-mcp-and-planning.md), Filter). This slice lets a member keep, for each eater, a list of catalogue foods that eater does not eat, marked as an allergy or as avoided; names the conflicts on a recipe's page; and makes Suggest meals ([ADR 0055](0055-suggest-meals-by-code.md)) leave out any recipe with such a food. It is code only, with no model. It is not a safety system: it checks the ingredient lines the catalogue recognises and nothing else, and every place that shows it says so. Out of scope: diet labels and food groups, "may contain" and traces, warnings on the shopping list and cook mode (the week plan's are built: [ADR 0059](0059-food-warnings-on-the-week-plan.md)), who eats each night, a model reading unmatched lines, exclusions applying only to the eaters of a meal.
 
 ## Decision
 
@@ -33,7 +33,7 @@ Issue 219. The planner's first hard constraint is what a person will not or must
 
 ## Left for later
 
-Diet labels and food groups (vegetarian, nut free, halal), "may contain" and traces, warnings on the week plan, the shopping list and cook mode, who eats each night, a model reading lines the catalogue did not match (it would be a proposal the member approves), exclusions applying only to the eaters of a meal, a catalogue hierarchy, listing and adding eaters with no login in the web app, and putting eaters and their lists in the archive.
+Diet labels and food groups (vegetarian, nut free, halal), "may contain" and traces, warnings on the shopping list and cook mode (the week plan's are built: [ADR 0059](0059-food-warnings-on-the-week-plan.md)), who eats each night, a model reading lines the catalogue did not match (it would be a proposal the member approves), exclusions applying only to the eaters of a meal, a catalogue hierarchy, listing and adding eaters with no login in the web app, and putting eaters and their lists in the archive.
 
 ## Not chosen
 

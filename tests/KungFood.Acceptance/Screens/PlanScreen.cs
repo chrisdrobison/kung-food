@@ -299,6 +299,35 @@ public sealed class PlanScreen(Device device)
         await Expect(device.Page.Locator("[data-recipe-planned]"))
             .ToContainTextAsync($"Planned for {day}");
 
+    public async Task ShouldWarnAsync(string title, string warning) =>
+        await Expect(
+                MealOf(title).Locator("[data-planned-conflict]").Filter(new() { HasText = warning })
+            )
+            .ToHaveCountAsync(1);
+
+    public async Task ShouldNotWarnAsync(string title)
+    {
+        await Expect(MealOf(title)).ToBeVisibleAsync();
+        await Expect(MealOf(title).Locator("[data-planned-conflicts]")).ToHaveCountAsync(0);
+    }
+
+    public async Task ShouldSayTheWarningsAreNoPromiseAsync() =>
+        await Expect(Page.Locator("[data-plan-conflicts-limit]"))
+            .ToContainTextAsync("not a promise that a recipe is safe");
+
+    public async Task TakeAnEaterOffAsync(string title, string eater)
+    {
+        await MealOf(title).Locator("[data-planned-edit]").ClickAsync();
+        await Dialog.GetByRole(AriaRole.Checkbox, new() { Name = eater }).ClickAsync();
+        await device.Page.RunAndWaitForResponseAsync(
+            () => Dialog.Locator("[data-plan-edit-save]").ClickAsync(),
+            response =>
+                response.Url.Contains("/meals/", StringComparison.Ordinal)
+                && response.Request.Method == "PUT"
+        );
+        await Expect(Dialog).ToBeHiddenAsync();
+    }
+
     private ILocator ProposedToday(string date) =>
         Dialog.Locator($"[data-plan-proposed-day][data-day='{date}']");
 

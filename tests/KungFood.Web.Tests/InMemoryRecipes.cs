@@ -86,6 +86,17 @@ internal sealed class InMemoryRecipes : IRecipeRepository
                 ),
         ]);
 
+    public async Task<IReadOnlyList<RecipeLineText>> ListIngredientLinesOfAsync(
+        Guid householdId,
+        IReadOnlyCollection<Guid> recipeIds,
+        CancellationToken cancellationToken = default
+    ) =>
+        [
+            .. (await ListIngredientLinesAsync(householdId, cancellationToken)).Where(l =>
+                recipeIds.Contains(l.RecipeId)
+            ),
+        ];
+
     public Task<bool> ExistsAsync(
         Guid householdId,
         Guid recipeId,

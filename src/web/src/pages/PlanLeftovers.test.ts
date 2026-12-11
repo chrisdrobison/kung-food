@@ -27,6 +27,7 @@ const meal = (id: string, day: string, position: number, over: Partial<PlannedMe
   scale: frac(1),
   eaterIds: [sam.id],
   everyone: true,
+  foodConflicts: [],
   outcome: { kind: 'None' },
   recipeId: soupId,
   title: 'Lentil soup',
@@ -37,7 +38,7 @@ const leftovers = (id: string, day: string, of: string, over: Partial<PlannedMea
 const source = (leftoverIds: string[], over: Partial<PlannedMealDetail> = {}) => meal('m1', tuesday, 0, { leftoverIds, ...over })
 
 let current: WeekPlanDetail
-const plan = (meals: PlannedMealDetail[]): WeekPlanDetail => ({ week: monday, eaters: [sam], meals, addedToShoppingAt: null })
+const plan = (meals: PlannedMealDetail[]): WeekPlanDetail => ({ week: monday, eaters: [sam], meals, addedToShoppingAt: null, householdAvoidsFoods: false })
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 async function open(extra: Answers = {}) {

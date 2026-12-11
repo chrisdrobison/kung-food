@@ -9,6 +9,7 @@ import { parseScale } from '@/features/recipe/recipeView'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import PlannedMealConflicts from './PlannedMealConflicts.vue'
 import PlanMealDialog from './PlanMealDialog.vue'
 import PlanMoveDialog from './PlanMoveDialog.vue'
 import { asks, byPlace, mealName } from './plannedMeals'
@@ -98,6 +99,7 @@ async function take() {
         Eating: {{ eaterNames.length > 0 ? eaterNames.join(', ') : 'nobody listed' }}
       </p>
       <p v-if="meal.note" class="text-sm break-words text-ink-muted" data-planned-note>{{ meal.note }}</p>
+      <PlannedMealConflicts :name="name" :conflicts="meal.foodConflicts" />
     </div>
     <div v-if="asking" class="space-y-1" data-planned-ask>
       <p class="font-medium">How did it go?</p>

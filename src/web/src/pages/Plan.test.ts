@@ -26,6 +26,7 @@ const meal = (id: string, day: string, position: number, over: Partial<PlannedMe
   scale: frac(1),
   eaterIds: [sam.id, robin.id],
   everyone: true,
+  foodConflicts: [],
   outcome: { kind: 'None' },
   recipeId: soupId,
   title: 'Lentil soup',
@@ -43,6 +44,7 @@ const plan = (meals: PlannedMealDetail[], date = monday, addedToShoppingAt: stri
   eaters: [sam, robin],
   meals,
   addedToShoppingAt,
+  householdAvoidsFoods: false,
 })
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>

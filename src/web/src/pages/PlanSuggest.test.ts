@@ -28,11 +28,12 @@ const planned = (id: string, day: string): PlannedMealDetail => ({
   scale: { numerator: 1, denominator: 1 },
   eaterIds: [sam.id],
   everyone: true,
+  foodConflicts: [],
   outcome: { kind: 'None' },
   recipeId: soupId,
   title: 'Lentil soup',
 })
-const plan = (meals: PlannedMealDetail[]): WeekPlanDetail => ({ week: '2026-12-14', eaters: [sam], meals, addedToShoppingAt: null })
+const plan = (meals: PlannedMealDetail[]): WeekPlanDetail => ({ week: '2026-12-14', eaters: [sam], meals, addedToShoppingAt: null, householdAvoidsFoods: false })
 const recipe = (recipeId: string, title: string, reasons: string[] = ['Never cooked']): ProposedRecipeDetail => ({ recipeId, title, reasons })
 
 let current: WeekPlanDetail

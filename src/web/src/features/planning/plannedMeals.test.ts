@@ -11,6 +11,7 @@ const meal = (over: Partial<PlannedMealDetail> = {}): PlannedMealDetail => ({
   scale: { numerator: 1, denominator: 1 },
   eaterIds: [],
   everyone: true,
+  foodConflicts: [],
   outcome: { kind: 'None' },
   ...over,
 })

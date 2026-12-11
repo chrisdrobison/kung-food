@@ -41,7 +41,7 @@ public class WeekPlansOverTheApi
         await Assert
             .That(JsonSerializer.Serialize(ValueOf(read), Json))
             .IsEqualTo(
-                $$"""{"week":"2026-12-14","eaters":[{"id":"{{Account}}","name":"Sam"},{"id":"{{Robin}}","name":"Robin"}],"meals":[],"addedToShoppingAt":null}"""
+                $$"""{"week":"2026-12-14","eaters":[{"id":"{{Account}}","name":"Sam"},{"id":"{{Robin}}","name":"Robin"}],"meals":[],"addedToShoppingAt":null,"householdAvoidsFoods":false}"""
             );
     }
 
@@ -61,10 +61,43 @@ public class WeekPlansOverTheApi
         await Assert
             .That(JsonSerializer.Serialize(meal with { Id = Guid.Empty }, Json))
             .IsEqualTo(
-                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-15","position":0,"kind":"Recipe","recipeGone":false,"scale":{"numerator":2,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true,"outcome":{"kind":"None"},"recipeId":"{{chili}}","title":"Chili","note":"Hot"}"""
+                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-15","position":0,"kind":"Recipe","recipeGone":false,"scale":{"numerator":2,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true,"foodConflicts":[],"outcome":{"kind":"None"},"recipeId":"{{chili}}","title":"Chili","note":"Hot"}"""
             );
         var again = ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None));
         await Assert.That(again.Meals.Single().Id).IsEqualTo(meal.Id);
+    }
+
+    [Test]
+    public async Task A_meal_names_the_foods_its_eaters_do_not_eat_and_the_week_says_someone_keeps_foods()
+    {
+        using var site = Site();
+        site.Services.GetRequiredService<HouseholdOfTwo>().RobinFoods =
+        [
+            new EaterFoodExclusion("peanut", Domain.Eaters.FoodExclusionKind.Allergy),
+        ];
+        var satay = await MakeRecipe(
+            site,
+            "Satay",
+            new { text = "1/2 cup peanuts" },
+            new { text = "2 apples" }
+        );
+
+        var added = await Add(
+            site,
+            $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{satay}}"}"""
+        );
+
+        var week = ValueOf(added);
+        var line = ValueOf(await Recipes(site).Get(Household, satay, CancellationToken.None))
+            .IngredientGroups![0]
+            .Lines[0]
+            .Id;
+        await Assert.That(week.HouseholdAvoidsFoods).IsTrue();
+        await Assert
+            .That(JsonSerializer.Serialize(week.Meals.Single().FoodConflicts, Json))
+            .IsEqualTo(
+                $$"""[{"eaterId":"{{Robin}}","eaterName":"Robin","food":"peanut","foodName":"Peanut","kind":"Allergy","lineIds":["{{line}}"]}]"""
+            );
     }
 
     [Test]
@@ -85,7 +118,7 @@ public class WeekPlansOverTheApi
                 )
             )
             .IsEqualTo(
-                $$$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-16","position":0,"kind":"EatingOut","recipeGone":false,"scale":{"numerator":1,"denominator":1},"eaterIds":["{{{Account}}}","{{{Robin}}}"],"everyone":true,"outcome":{"kind":"None"}}"""
+                $$$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-16","position":0,"kind":"EatingOut","recipeGone":false,"scale":{"numerator":1,"denominator":1},"eaterIds":["{{{Account}}}","{{{Robin}}}"],"everyone":true,"foodConflicts":[],"outcome":{"kind":"None"}}"""
             );
     }
 
@@ -542,7 +575,7 @@ public class WeekPlansOverTheApi
         await Assert
             .That(JsonSerializer.Serialize(leftovers with { Id = Guid.Empty }, Json))
             .IsEqualTo(
-                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-17","position":0,"kind":"Leftovers","recipeGone":false,"scale":{"numerator":1,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true,"outcome":{"kind":"None"},"recipeId":"{{dal}}","title":"Dal","leftoversOf":"{{source.Id}}","sourceDay":"2026-12-15"}"""
+                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-17","position":0,"kind":"Leftovers","recipeGone":false,"scale":{"numerator":1,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true,"foodConflicts":[],"outcome":{"kind":"None"},"recipeId":"{{dal}}","title":"Dal","leftoversOf":"{{source.Id}}","sourceDay":"2026-12-15"}"""
             );
         var raised = meals.Single(m => m.Id == source.Id);
         await Assert.That(raised.Scale).IsEqualTo(new Fraction(2, 1));
@@ -1060,6 +1093,8 @@ public class WeekPlansOverTheApi
     // Sam the member and Robin, an eater with no login, in the one household the spec uses; any other household has nobody.
     private sealed class HouseholdOfTwo : IHouseholdRepository, IEaterRepository
     {
+        public IReadOnlyList<EaterFoodExclusion> RobinFoods { get; set; } = [];
+
         public Task<Household?> FindAsync(
             Guid householdId,
             CancellationToken cancellationToken = default
@@ -1098,7 +1133,7 @@ public class WeekPlansOverTheApi
         ) =>
             Task.FromResult<IReadOnlyList<Eater>>(
                 householdId == WeekPlansOverTheApi.Household
-                    ? [new Eater(Robin, "Robin", null, [])]
+                    ? [new Eater(Robin, "Robin", null, []) { FoodExclusions = RobinFoods }]
                     : []
             );
 

@@ -277,6 +277,39 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
             ).Select(r => new RecipeLineText(r.RecipeId, r.LineId, r.Text, r.Food)),
         ];
 
+    public async Task<IReadOnlyList<RecipeLineText>> ListIngredientLinesOfAsync(
+        Guid householdId,
+        IReadOnlyCollection<Guid> recipeIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (recipeIds.Count == 0)
+            return [];
+        var asked = recipeIds.ToArray();
+        return
+        [
+            .. (
+                await db.InHouseholdAsync(
+                    householdId,
+                    () =>
+                        db
+                            .Database.SqlQuery<RecipeLineRow>(
+                                $"""
+                                SELECT g."RecipeId", l."Id" AS "LineId", l."Text", l."Food"
+                                FROM "RecipeIngredientGroups" g
+                                JOIN "RecipeIngredientLines" l
+                                  ON l."HouseholdId" = g."HouseholdId" AND l."GroupId" = g."Id"
+                                WHERE g."HouseholdId" = {householdId} AND g."RecipeId" = ANY({asked})
+                                ORDER BY g."RecipeId", g."Position", l."Position"
+                                """
+                            )
+                            .ToListAsync(cancellationToken),
+                    cancellationToken
+                )
+            ).Select(r => new RecipeLineText(r.RecipeId, r.LineId, r.Text, r.Food)),
+        ];
+    }
+
     public Task<bool> ExistsAsync(
         Guid householdId,
         Guid recipeId,

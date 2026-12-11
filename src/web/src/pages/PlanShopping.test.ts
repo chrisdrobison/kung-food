@@ -23,6 +23,7 @@ const meal = (id: string, day: string, position: number, over: Partial<PlannedMe
   scale: frac(1),
   eaterIds: [sam.id],
   everyone: true,
+  foodConflicts: [],
   outcome: { kind: 'None' },
   recipeId: soupId,
   title: 'Lentil soup',
@@ -41,6 +42,7 @@ const plan = (meals: PlannedMealDetail[], addedToShoppingAt: string | null = nul
   eaters: [sam],
   meals,
   addedToShoppingAt,
+  householdAvoidsFoods: false,
 })
 const listWith = (...recipeIds: string[]): ShoppingListDetail => ({
   version: 4,
