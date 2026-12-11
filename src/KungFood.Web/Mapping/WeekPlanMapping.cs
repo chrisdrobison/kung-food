@@ -32,14 +32,20 @@ internal static class WeekPlanMapping
             caller,
             monday,
             request.Day,
-            request.Kind == PlannedMealType.Recipe
-                ? Domain.Planning.PlannedMealKind.Recipe
-                : Domain.Planning.PlannedMealKind.EatingOut,
+            request.Kind switch
+            {
+                PlannedMealType.Recipe => Domain.Planning.PlannedMealKind.Recipe,
+                PlannedMealType.Leftovers => Domain.Planning.PlannedMealKind.Leftovers,
+                _ => Domain.Planning.PlannedMealKind.EatingOut,
+            },
             request.RecipeId,
             request.Scale?.Numerator,
             request.Scale?.Denominator,
             request.EaterIds,
-            request.Note
+            request.Note,
+            request.LeftoversOf,
+            request.SourceScale?.Numerator,
+            request.SourceScale?.Denominator
         );
 
     public static ChangePlannedMeal ToCommand(
@@ -63,15 +69,21 @@ internal static class WeekPlanMapping
             view.Meal.Id,
             view.Meal.Day,
             view.Meal.Position,
-            view.Meal.Kind == Domain.Planning.PlannedMealKind.Recipe
-                ? PlannedMealType.Recipe
-                : PlannedMealType.EatingOut,
+            view.Meal.Kind switch
+            {
+                Domain.Planning.PlannedMealKind.Recipe => PlannedMealType.Recipe,
+                Domain.Planning.PlannedMealKind.Leftovers => PlannedMealType.Leftovers,
+                _ => PlannedMealType.EatingOut,
+            },
             view.RecipeGone,
             new Fraction((long)view.Meal.Scale.Numerator, (long)view.Meal.Scale.Denominator),
             view.EaterIds,
             view.Everyone,
-            view.Meal.RecipeId,
+            view.RecipeId,
             view.Title,
-            view.Meal.Note
+            view.Meal.Note,
+            view.Meal.LeftoversOf,
+            view.SourceDay,
+            view.LeftoverIds is { Count: > 0 } ? view.LeftoverIds : null
         );
 }

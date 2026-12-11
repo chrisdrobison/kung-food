@@ -3,11 +3,16 @@ namespace KungFood.Domain.Planning;
 /// <summary>
 /// A planned meal as it is read. <paramref name="Title"/> is the recipe's current title, or the one kept when planned once <paramref name="RecipeGone"/>;
 /// null for eating out. <paramref name="EaterIds"/> are the planned eaters who are still in the household; <paramref name="Everyone"/> says they are all of it.
+/// For leftovers, <paramref name="Title"/>, <paramref name="RecipeId"/> and <paramref name="RecipeGone"/> are those of the meal they are of, and
+/// <paramref name="SourceDay"/> is the day it is cooked. For a recipe meal, <paramref name="LeftoverIds"/> are the leftovers of it.
 /// </summary>
 public sealed record PlannedMealView(
     PlannedMeal Meal,
     string? Title,
     bool RecipeGone,
     IReadOnlyList<Guid> EaterIds,
-    bool Everyone
+    bool Everyone,
+    Guid? RecipeId = null,
+    DateOnly? SourceDay = null,
+    IReadOnlyList<Guid>? LeftoverIds = null
 );

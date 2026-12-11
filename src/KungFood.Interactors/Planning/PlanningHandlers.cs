@@ -53,12 +53,26 @@ public static class PlanningHandlers
             return Result.Fail<WeekPlanView>(new WeekInvalid(problem));
         if (!WeekPlanRules.IsInWeek(command.Monday, command.Day))
             return Result.Fail<WeekPlanView>(new PlannedPlaceInvalid(true));
-        if ((command.Kind == PlannedMealKind.Recipe) != (command.RecipeId is not null))
+        var sourceScaleGiven =
+            command.SourceScaleNumerator is not null || command.SourceScaleDenominator is not null;
+        if (!KindFits(command, sourceScaleGiven))
             return Result.Fail<WeekPlanView>(new PlannedMealKindInvalid());
         if (CookLogRules.ScaleOf(command.ScaleNumerator, command.ScaleDenominator) is not { } scale)
             return Result.Fail<WeekPlanView>(
                 new PlannedMealScaleInvalid(CookLogRules.ScalePartMax)
             );
+        Kitchen.Rational? sourceScale = null;
+        if (sourceScaleGiven)
+        {
+            sourceScale = CookLogRules.ScaleOf(
+                command.SourceScaleNumerator,
+                command.SourceScaleDenominator
+            );
+            if (sourceScale is null)
+                return Result.Fail<WeekPlanView>(
+                    new PlannedMealScaleInvalid(CookLogRules.ScalePartMax)
+                );
+        }
         var note = WeekPlanRules.CleanNote(command.Note);
         if (note is { Length: > WeekPlanRules.NoteMaxLength })
             return Result.Fail<WeekPlanView>(
@@ -87,21 +101,36 @@ public static class PlanningHandlers
             recipe?.Title,
             command.Kind == PlannedMealKind.Recipe ? scale : Kitchen.Rational.One,
             eating.Value,
-            note
+            note,
+            command.LeftoversOf
         );
-        var full = false;
+        IError? refusal = null;
         var kept = await plans.UpdateAsync(
             householdId,
             command.Monday,
             plan =>
             {
-                full = WeekPlanRules.CountOn(plan, command.Day) >= WeekPlanRules.MaxMealsPerDay;
-                return full ? null : WeekPlanRules.Add(plan, meal);
+                if (WeekPlanRules.CountOn(plan, command.Day) >= WeekPlanRules.MaxMealsPerDay)
+                {
+                    refusal = new PlanDayFull(WeekPlanRules.MaxMealsPerDay);
+                    return null;
+                }
+                var added = WeekPlanRules.Add(plan, meal);
+                if (command.Kind != PlannedMealKind.Leftovers)
+                    return added;
+                if (WeekPlanRules.ProblemWithLeftovers(added) is { } problem)
+                {
+                    refusal = Refusing(problem, false);
+                    return null;
+                }
+                return sourceScale is { } raised
+                    ? WeekPlanRules.SetScale(added, command.LeftoversOf!.Value, raised)
+                    : added;
             },
             cancellationToken
         );
         return kept is null
-            ? Result.Fail<WeekPlanView>(new PlanDayFull(WeekPlanRules.MaxMealsPerDay))
+            ? Result.Fail<WeekPlanView>(refusal!)
             : Result.Ok(
                 await ViewAsync(kept, householdId, households, eaters, recipes, cancellationToken)
             );
@@ -164,26 +193,39 @@ public static class PlanningHandlers
         if (command.Position < 0)
             return Result.Fail<WeekPlanView>(new PlannedPlaceInvalid(false));
 
-        var full = false;
+        IError refusal = new NoSuchPlannedMeal();
         var kept = await plans.UpdateAsync(
             householdId,
             command.Monday,
             plan =>
             {
-                full =
-                    WeekPlanRules.Find(plan, command.MealId) is { } meal
-                    && meal.Day != command.Day
-                    && WeekPlanRules.CountOn(plan, command.Day) >= WeekPlanRules.MaxMealsPerDay;
-                return full
-                    ? null
-                    : WeekPlanRules.Place(plan, command.MealId, command.Day, command.Position);
+                if (WeekPlanRules.Find(plan, command.MealId) is not { } meal)
+                    return null;
+                if (
+                    meal.Day != command.Day
+                    && WeekPlanRules.CountOn(plan, command.Day) >= WeekPlanRules.MaxMealsPerDay
+                )
+                {
+                    refusal = new PlanDayFull(WeekPlanRules.MaxMealsPerDay);
+                    return null;
+                }
+                var placed = WeekPlanRules.Place(
+                    plan,
+                    command.MealId,
+                    command.Day,
+                    command.Position
+                );
+                if (placed is not null && WeekPlanRules.ProblemWithLeftovers(placed) is { } problem)
+                {
+                    refusal = Refusing(problem, meal.Kind != PlannedMealKind.Leftovers);
+                    return null;
+                }
+                return placed;
             },
             cancellationToken
         );
         if (kept is null)
-            return Result.Fail<WeekPlanView>(
-                full ? new PlanDayFull(WeekPlanRules.MaxMealsPerDay) : new NoSuchPlannedMeal()
-            );
+            return Result.Fail<WeekPlanView>(refusal);
         return Result.Ok(
             await ViewAsync(kept, householdId, households, eaters, recipes, cancellationToken)
         );
@@ -318,6 +360,26 @@ public static class PlanningHandlers
             await plans.NextPlannedAsync(householdId, query.RecipeId, query.From, cancellationToken)
         );
     }
+
+    private static bool KindFits(AddPlannedMeal command, bool sourceScaleGiven) =>
+        command.Kind switch
+        {
+            PlannedMealKind.Recipe => command.RecipeId is not null
+                && command.LeftoversOf is null
+                && !sourceScaleGiven,
+            PlannedMealKind.EatingOut => command.RecipeId is null
+                && command.LeftoversOf is null
+                && !sourceScaleGiven,
+            _ => command.RecipeId is null && command.LeftoversOf is not null,
+        };
+
+    private static IError Refusing(LeftoversProblem problem, bool sourceMoved) =>
+        problem switch
+        {
+            LeftoversProblem.SourceMissing => new NoSuchPlannedMeal(),
+            LeftoversProblem.SourceNotRecipe => new LeftoversSourceInvalid(),
+            _ => new LeftoversBeforeSource(sourceMoved),
+        };
 
     private static async Task<IReadOnlyList<Eater>> RosterAsync(
         Guid householdId,

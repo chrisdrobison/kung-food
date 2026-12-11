@@ -1210,7 +1210,7 @@ export type NewPlannedMeal = {
      */
     day: string;
     /**
-     * A recipe, which needs `recipeId`, or eating out, which must not have one.
+     * A recipe, which needs `recipeId`; eating out, which must not have one; or leftovers, which need `leftoversOf` and no `recipeId`.
      */
     kind: PlannedMealType;
     /**
@@ -1226,6 +1226,11 @@ export type NewPlannedMeal = {
      * A short note, at most 200 characters. Omitted or blank means none.
      */
     note?: null | string;
+    /**
+     * For leftovers, the id of a recipe meal of the same week they are of; they must come after it, on a later day or later in the same day. Not for other kinds.
+     */
+    leftoversOf?: null | string;
+    sourceScale?: null | Fraction;
 };
 
 /**
@@ -1378,15 +1383,15 @@ export type PlannedMealDetail = {
      */
     position: number | string;
     /**
-     * A recipe or eating out.
+     * A recipe, eating out, or leftovers of an earlier recipe meal.
      */
     kind: PlannedMealType;
     /**
-     * True for a recipe meal whose recipe was deleted. The meal stays and only a removal is left.
+     * True for a recipe meal, or leftovers of one, whose recipe was deleted. The meal stays and only a removal is left.
      */
     recipeGone: boolean;
     /**
-     * The factor the recipe is cooked at, exact. 1 for eating out.
+     * The factor the recipe is cooked at, exact. 1 for eating out and for leftovers.
      */
     scale: Fraction;
     /**
@@ -1398,17 +1403,29 @@ export type PlannedMealDetail = {
      */
     everyone: boolean;
     /**
-     * The recipe's id. Absent for eating out.
+     * The recipe's id; for leftovers, the recipe of the meal they are of. Absent for eating out.
      */
     recipeId?: null | string;
     /**
-     * The recipe's title: its current one, or the one kept when the meal was planned once RecipeGone. Absent for eating out.
+     * The recipe's title: its current one, or the one kept when the meal was planned once RecipeGone; for leftovers, that of the meal they are of. Absent for eating out.
      */
     title?: null | string;
     /**
      * The meal's note. Absent when none.
      */
     note?: null | string;
+    /**
+     * For leftovers, the id of the recipe meal they are of. Absent for other meals.
+     */
+    leftoversOf?: null | string;
+    /**
+     * For leftovers, the day the meal they are of is cooked, `yyyy-MM-dd`. Absent for other meals.
+     */
+    sourceDay?: null | string;
+    /**
+     * For a recipe meal with leftovers, their ids by day then position; they go with it when it is removed. Absent when it has none, and for other meals.
+     */
+    leftoverIds?: null | Array<string>;
 };
 
 /**
@@ -1428,7 +1445,7 @@ export type PlannedMealPlace = {
 /**
  * What a planned meal is.
  */
-export type PlannedMealType = 'Recipe' | 'EatingOut';
+export type PlannedMealType = 'Recipe' | 'EatingOut' | 'Leftovers';
 
 export type ProblemDetails = {
     type?: null | string;
@@ -4808,7 +4825,7 @@ export type AddPlannedMealData = {
 
 export type AddPlannedMealErrors = {
     /**
-     * The week is not a Monday (`week-invalid`), the day is not in it (`planned-place-invalid`), the kind and recipe do not go together (`planned-meal-kind-invalid`), the scale is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`) or the eaters are not valid (`planned-meal-eaters-invalid`). Or the request header is missing.
+     * The week is not a Monday (`week-invalid`), the day is not in it (`planned-place-invalid`), the kind, recipe, `leftoversOf` and `sourceScale` do not go together (`planned-meal-kind-invalid`), the scale or `sourceScale` is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`), the eaters are not valid (`planned-meal-eaters-invalid`), or the meal the leftovers are of is eating out or leftovers (`leftovers-source-invalid`). Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -4816,11 +4833,11 @@ export type AddPlannedMealErrors = {
      */
     401: ProblemDetails;
     /**
-     * There is no such household, or no such recipe in it.
+     * There is no such household, no such recipe in it, or no such meal to be the leftovers' source in that week (`no-such-planned-meal`).
      */
     404: ProblemDetails;
     /**
-     * The day already holds 12 meals (`plan-day-full`).
+     * The day already holds 12 meals (`plan-day-full`), or the leftovers would not come after their meal (`leftovers-before-source`).
      */
     409: ProblemDetails;
 };
@@ -4968,7 +4985,7 @@ export type PlacePlannedMealErrors = {
      */
     404: ProblemDetails;
     /**
-     * The day it moves to already holds 12 meals (`plan-day-full`).
+     * The day it moves to already holds 12 meals (`plan-day-full`), or the move would put leftovers before their meal (`leftovers-before-source`, `reason` says which was moved).
      */
     409: ProblemDetails;
 };

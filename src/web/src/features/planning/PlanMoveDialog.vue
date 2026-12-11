@@ -5,6 +5,7 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import { allowedPlaces, byPlace, mealName } from './plannedMeals'
 import { dayInWords, weekDays } from './weekDates'
 
 const props = defineProps<{
@@ -21,18 +22,28 @@ const day = ref(props.meal.day)
 const position = ref('0')
 const working = ref(false)
 
-const dayOptions = computed(() => weekDays(props.monday).map((date) => ({ label: dayInWords(date), value: date })))
+// Days where no place keeps leftovers after their meal are left out; the server still decides.
+const dayOptions = computed(() =>
+  weekDays(props.monday)
+    .filter((date) => allowedPlaces(props.meal, props.meals, date).length > 0)
+    .map((date) => ({ label: dayInWords(date), value: date })),
+)
 
 // The meals of the chosen day without this one: the place is counted among them.
-const others = computed(() =>
-  props.meals
-    .filter((other) => other.day === day.value && other.id !== props.meal.id)
-    .sort((a, b) => Number(a.position) - Number(b.position)),
-)
-const positionOptions = computed(() => [
-  { label: others.value.length === 0 ? 'The only meal of the day' : 'First', value: '0' },
-  ...others.value.map((other, at) => ({ label: `After ${other.title ?? 'Eating out'}`, value: String(at + 1) })),
-])
+const others = computed(() => props.meals.filter((other) => other.day === day.value && other.id !== props.meal.id).sort(byPlace))
+const positionOptions = computed(() => {
+  const allowed = allowedPlaces(props.meal, props.meals, day.value)
+  return [
+    { label: others.value.length === 0 ? 'The only meal of the day' : 'First', value: '0' },
+    ...others.value.map((other, at) => ({ label: `After ${mealName(other)}`, value: String(at + 1) })),
+  ].filter((option) => allowed.includes(Number(option.value)))
+})
+
+// The wanted place when the day is chosen, or the nearest one that is allowed.
+const nearest = (wanted: number) => {
+  const allowed = allowedPlaces(props.meal, props.meals, day.value)
+  return String(allowed.includes(wanted) ? wanted : wanted > Math.max(...allowed) ? Math.max(...allowed) : Math.min(...allowed))
+}
 
 watch(
   open,
@@ -44,7 +55,7 @@ watch(
   { immediate: true },
 )
 watch(day, (now) => {
-  position.value = now === props.meal.day ? String(Number(props.meal.position)) : String(others.value.length)
+  position.value = nearest(now === props.meal.day ? Number(props.meal.position) : others.value.length)
 })
 
 async function submit() {
@@ -59,7 +70,7 @@ async function submit() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" title="Move this meal" :description="meal.title ?? 'Eating out'">
+  <AppDialog v-model:open="open" title="Move this meal" :description="mealName(meal)">
     <form id="plan-move-form" class="space-y-4" data-plan-move-form @submit.prevent="submit">
       <AppSelect v-model="day" label="Day" :options="dayOptions" name="day" data-plan-move-day />
       <AppSelect v-model="position" label="Place in the day" :options="positionOptions" name="position" data-plan-move-position />

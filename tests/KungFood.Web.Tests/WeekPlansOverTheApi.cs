@@ -522,6 +522,220 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
+    public async Task Leftovers_name_their_source_and_raise_its_scale_in_the_same_change()
+    {
+        using var site = Site();
+        var dal = await MakeRecipe(site, "Dal");
+        var source = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{dal}}"}""")
+        )
+            .Meals.Single();
+
+        var added = await Add(
+            site,
+            $$$"""{"day":"2026-12-17","kind":"Leftovers","leftoversOf":"{{{source.Id}}}","sourceScale":{"numerator":2,"denominator":1}}"""
+        );
+
+        var meals = ValueOf(added).Meals;
+        var leftovers = meals.Single(m => m.Kind == PlannedMealType.Leftovers);
+        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert
+            .That(JsonSerializer.Serialize(leftovers with { Id = Guid.Empty }, Json))
+            .IsEqualTo(
+                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-17","position":0,"kind":"Leftovers","recipeGone":false,"scale":{"numerator":1,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true,"recipeId":"{{dal}}","title":"Dal","leftoversOf":"{{source.Id}}","sourceDay":"2026-12-15"}"""
+            );
+        var raised = meals.Single(m => m.Id == source.Id);
+        await Assert.That(raised.Scale).IsEqualTo(new Fraction(2, 1));
+        await Assert.That(raised.LeftoverIds).IsEquivalentTo([leftovers.Id]);
+    }
+
+    [Test]
+    public async Task Leftovers_without_a_source_scale_leave_the_source_alone()
+    {
+        using var site = Site();
+        var dal = await MakeRecipe(site, "Dal");
+        var source = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{dal}}"}""")
+        )
+            .Meals.Single();
+
+        var added = await Add(
+            site,
+            $$"""{"day":"2026-12-17","kind":"Leftovers","leftoversOf":"{{source.Id}}"}"""
+        );
+
+        await Assert
+            .That(ValueOf(added).Meals.Single(m => m.Id == source.Id).Scale)
+            .IsEqualTo(new Fraction(1, 1));
+    }
+
+    [Test]
+    public async Task Leftovers_that_break_a_rule_are_refused_with_their_problem_and_plan_nothing()
+    {
+        using var site = Site();
+        var dal = await MakeRecipe(site, "Dal");
+        var source = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{dal}}"}""")
+        )
+            .Meals.Single();
+        var eatingOut = ValueOf(await Add(site, """{"day":"2026-12-16","kind":"EatingOut"}"""))
+            .Meals.Single(m => m.Kind == PlannedMealType.EatingOut);
+
+        var before = await Add(
+            site,
+            $$$"""{"day":"2026-12-14","kind":"Leftovers","leftoversOf":"{{{source.Id}}}","sourceScale":{"numerator":2,"denominator":1}}"""
+        );
+        var ofEatingOut = await Add(
+            site,
+            $$"""{"day":"2026-12-17","kind":"Leftovers","leftoversOf":"{{eatingOut.Id}}"}"""
+        );
+        var ofNothing = await Add(
+            site,
+            $$"""{"day":"2026-12-17","kind":"Leftovers","leftoversOf":"{{Guid.NewGuid()}}"}"""
+        );
+        var withoutSource = await Add(site, """{"day":"2026-12-17","kind":"Leftovers"}""");
+        var badScale = await Add(
+            site,
+            $$$"""{"day":"2026-12-17","kind":"Leftovers","leftoversOf":"{{{source.Id}}}","sourceScale":{"numerator":0,"denominator":1}}"""
+        );
+
+        await Assert.That(StatusOf(before)).IsEqualTo(StatusCodes.Status409Conflict);
+        await Assert
+            .That(ProblemOf(before).Type)
+            .IsEqualTo("urn:kungfood:problem:leftovers-before-source");
+        await Assert
+            .That(ProblemOf(before).Extensions["reason"])
+            .IsEqualTo("leftovers-before-source");
+        await Assert.That(StatusOf(ofEatingOut)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert
+            .That(ProblemOf(ofEatingOut).Type)
+            .IsEqualTo("urn:kungfood:problem:leftovers-source-invalid");
+        await Assert.That(StatusOf(ofNothing)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert
+            .That(ProblemOf(ofNothing).Type)
+            .IsEqualTo("urn:kungfood:problem:no-such-planned-meal");
+        await Assert
+            .That(ProblemOf(withoutSource).Type)
+            .IsEqualTo("urn:kungfood:problem:planned-meal-kind-invalid");
+        await Assert
+            .That(ProblemOf(badScale).Type)
+            .IsEqualTo("urn:kungfood:problem:planned-meal-scale-invalid");
+        var week = ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None));
+        await Assert.That(week.Meals.Count).IsEqualTo(2);
+        await Assert
+            .That(week.Meals.Single(m => m.Id == source.Id).Scale)
+            .IsEqualTo(new Fraction(1, 1));
+    }
+
+    [Test]
+    public async Task Moving_leftovers_before_their_meal_or_the_meal_after_them_is_a_409_with_which_was_moved()
+    {
+        using var site = Site();
+        var dal = await MakeRecipe(site, "Dal");
+        var source = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{dal}}"}""")
+        )
+            .Meals.Single();
+        var leftovers = ValueOf(
+            await Add(
+                site,
+                $$"""{"day":"2026-12-17","kind":"Leftovers","leftoversOf":"{{source.Id}}"}"""
+            )
+        )
+            .Meals.Single(m => m.Kind == PlannedMealType.Leftovers);
+
+        var early = await Plans(site)
+            .Place(
+                Household,
+                Week,
+                leftovers.Id,
+                Body<PlannedMealPlace>("""{"day":"2026-12-14","position":0}"""),
+                CancellationToken.None
+            );
+        var late = await Plans(site)
+            .Place(
+                Household,
+                Week,
+                source.Id,
+                Body<PlannedMealPlace>("""{"day":"2026-12-18","position":0}"""),
+                CancellationToken.None
+            );
+        var fine = await Plans(site)
+            .Place(
+                Household,
+                Week,
+                leftovers.Id,
+                Body<PlannedMealPlace>("""{"day":"2026-12-16","position":0}"""),
+                CancellationToken.None
+            );
+
+        await Assert.That(StatusOf(early)).IsEqualTo(StatusCodes.Status409Conflict);
+        await Assert
+            .That(ProblemOf(early).Type)
+            .IsEqualTo("urn:kungfood:problem:leftovers-before-source");
+        await Assert
+            .That(ProblemOf(early).Extensions["reason"])
+            .IsEqualTo("leftovers-before-source");
+        await Assert.That(StatusOf(late)).IsEqualTo(StatusCodes.Status409Conflict);
+        await Assert.That(ProblemOf(late).Extensions["reason"]).IsEqualTo("source-after-leftovers");
+        await Assert.That(StatusOf(fine)).IsEqualTo(StatusCodes.Status200OK);
+    }
+
+    [Test]
+    public async Task Removing_a_meal_takes_its_leftovers_with_it()
+    {
+        using var site = Site();
+        var dal = await MakeRecipe(site, "Dal");
+        var source = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{dal}}"}""")
+        )
+            .Meals.Single();
+        await Add(
+            site,
+            $$"""{"day":"2026-12-17","kind":"Leftovers","leftoversOf":"{{source.Id}}"}"""
+        );
+        await Add(
+            site,
+            $$"""{"day":"2026-12-18","kind":"Leftovers","leftoversOf":"{{source.Id}}"}"""
+        );
+
+        var removed = await Plans(site).Remove(Household, Week, source.Id, CancellationToken.None);
+
+        await Assert.That(StatusOf(removed)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert.That(ValueOf(removed).Meals).IsEmpty();
+    }
+
+    [Test]
+    public async Task Another_household_adding_leftovers_of_our_meal_gets_a_404()
+    {
+        using var site = Site();
+        var dal = await MakeRecipe(site, "Dal");
+        var source = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{dal}}"}""")
+        )
+            .Meals.Single();
+
+        var theirs = await Plans(site, Elsewhere)
+            .Add(
+                Elsewhere,
+                Week,
+                Body<NewPlannedMeal>(
+                    $$$"""{"day":"2026-12-17","kind":"Leftovers","leftoversOf":"{{{source.Id}}}","sourceScale":{"numerator":2,"denominator":1}}"""
+                ),
+                CancellationToken.None
+            );
+
+        await Assert.That(StatusOf(theirs)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert
+            .That(
+                ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None))
+                    .Meals.Single()
+                    .Scale
+            )
+            .IsEqualTo(new Fraction(1, 1));
+    }
+
+    [Test]
     [Arguments("GET", "/week-plans/2026-12-14")]
     [Arguments("POST", "/week-plans/2026-12-14/meals")]
     [Arguments("POST", "/week-plans/2026-12-14/shopping-list")]

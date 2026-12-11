@@ -211,6 +211,96 @@ public class WeekPlanOverTheApi
         }
     }
 
+    [Test]
+    public async Task Leftovers_keep_their_link_and_the_raised_scale_and_go_with_their_meal()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var dal = await MakeRecipe(browser, household, "Dal");
+        var url = $"/api/households/{household}/week-plans/{Monday}";
+        var planned = await browser.Post(
+            $"{url}/meals",
+            new
+            {
+                day = Tuesday,
+                kind = "Recipe",
+                recipeId = dal,
+            }
+        );
+        var source = Meals(await planned.Content.ReadFromJsonAsync<JsonElement>())
+            .Single()
+            .GetProperty("id")
+            .GetGuid();
+
+        var first = await browser.Post(
+            $"{url}/meals",
+            new
+            {
+                day = Friday,
+                kind = "Leftovers",
+                leftoversOf = source,
+                sourceScale = new { numerator = 2, denominator = 1 },
+            }
+        );
+        var second = await browser.Post(
+            $"{url}/meals",
+            new
+            {
+                day = Friday,
+                kind = "Leftovers",
+                leftoversOf = source,
+            }
+        );
+        var early = await browser.Post(
+            $"{url}/meals",
+            new
+            {
+                day = Monday,
+                kind = "Leftovers",
+                leftoversOf = source,
+            }
+        );
+
+        await Assert.That(first.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(second.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(early.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+        var reloaded = Meals(
+            await (await browser.Get(url)).Content.ReadFromJsonAsync<JsonElement>()
+        );
+        var kept = reloaded.Single(m => m.GetProperty("id").GetGuid() == source);
+        await Assert
+            .That(kept.GetProperty("scale").GetProperty("numerator").GetInt64())
+            .IsEqualTo(2L);
+        await Assert.That(kept.GetProperty("leftoverIds").GetArrayLength()).IsEqualTo(2);
+        var leftovers = reloaded
+            .Where(m => m.GetProperty("kind").GetString() == "Leftovers")
+            .ToList();
+        await Assert.That(leftovers.Count).IsEqualTo(2);
+        foreach (var meal in leftovers)
+        {
+            await Assert.That(meal.GetProperty("leftoversOf").GetGuid()).IsEqualTo(source);
+            await Assert.That(meal.GetProperty("sourceDay").GetString()).IsEqualTo(Tuesday);
+            await Assert.That(meal.GetProperty("title").GetString()).IsEqualTo("Dal");
+            await Assert.That(meal.GetProperty("recipeId").GetGuid()).IsEqualTo(dal);
+        }
+        await Assert
+            .That(leftovers.Select(m => m.GetProperty("position").GetInt32()))
+            .IsEquivalentTo(new[] { 0, 1 });
+
+        var late = await browser.Put(
+            $"{url}/meals/{source}/place",
+            new { day = Friday, position = 1 }
+        );
+        await Assert.That(late.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+
+        var removed = await browser.Delete($"{url}/meals/{source}");
+        await Assert.That(removed.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(Meals(await (await browser.Get(url)).Content.ReadFromJsonAsync<JsonElement>()))
+            .IsEmpty();
+    }
+
     private static List<JsonElement> Meals(JsonElement week) =>
         [.. week.GetProperty("meals").EnumerateArray()];
 

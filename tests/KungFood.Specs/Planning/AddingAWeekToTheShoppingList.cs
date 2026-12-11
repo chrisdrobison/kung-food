@@ -217,6 +217,62 @@ public class AddingAWeekToTheShoppingList
     }
 
     [Test]
+    public async Task Leftovers_are_skipped_and_the_recipe_goes_on_at_the_scale_of_the_meal_it_was_raised_to()
+    {
+        var (system, sam) = await StartAsync();
+        await using var _ = system;
+        var bread = await Shop.MakeRecipe(
+            system,
+            sam,
+            "Bread",
+            Shop.Line("2 cups flour", 2, "cup", "flour")
+        );
+        await PlanRecipe(system, sam, bread, Day(1));
+        await PlanLeftovers(
+            system,
+            sam,
+            MealOn(await Read(system, sam), Day(1), 0).Meal.Id,
+            Day(3),
+            2,
+            1
+        );
+
+        var added = await AddWeek(system, sam, await MealIds(system, sam));
+
+        var flour = Shop.ItemFor(await Shop.Listed(system, sam), "flour");
+        await Assert.That(added.Value.RecipesAdded).IsEqualTo(1);
+        await Assert.That(flour.Item.Contributions.Single().Scale).IsEqualTo(new Rational(2));
+        await Assert
+            .That(flour.Amount.Parts.Single())
+            .IsEqualTo(Quantity.Exact(new Rational(4), Unit.Cup));
+    }
+
+    [Test]
+    public async Task Naming_only_leftovers_adds_nothing()
+    {
+        var (system, sam) = await StartAsync();
+        await using var _ = system;
+        var bread = await Shop.MakeRecipe(
+            system,
+            sam,
+            "Bread",
+            Shop.Line("2 cups flour", 2, "cup", "flour")
+        );
+        await PlanRecipe(system, sam, bread, Day(1));
+        await PlanLeftovers(
+            system,
+            sam,
+            MealOn(await Read(system, sam), Day(1), 0).Meal.Id,
+            Day(3)
+        );
+        var leftovers = MealOn(await Read(system, sam), Day(3), 0).Meal.Id;
+
+        var added = await AddWeek(system, sam, [leftovers]);
+
+        await Assert.That(added.HasError<NoRecipeMealsToShop>()).IsTrue();
+    }
+
+    [Test]
     public async Task Nothing_to_add_is_refused_and_changes_neither_the_list_nor_the_week()
     {
         var (system, sam) = await StartAsync();

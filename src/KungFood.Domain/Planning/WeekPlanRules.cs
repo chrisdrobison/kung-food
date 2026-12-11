@@ -36,6 +36,9 @@ public static class WeekPlanRules
     public static PlannedMeal? Find(WeekPlan plan, Guid mealId) =>
         plan.Meals.FirstOrDefault(m => m.Id == mealId);
 
+    private static bool Follows(PlannedMeal later, PlannedMeal earlier) =>
+        later.Day > earlier.Day || (later.Day == earlier.Day && later.Position > earlier.Position);
+
     /// <summary>Puts the meal at the end of its day.</summary>
     public static WeekPlan Add(WeekPlan plan, PlannedMeal meal) =>
         Tidy(plan with { Meals = [.. plan.Meals, meal with { Position = int.MaxValue }] });
@@ -98,11 +101,47 @@ public static class WeekPlanRules
             AddedToShoppingAt = at,
         };
 
-    /// <summary>Takes the meal off the plan and closes the gap; null when the plan has no such meal.</summary>
+    /// <summary>Takes the meal and any leftovers of it off the plan and closes the gaps; null when the plan has no such meal.</summary>
     public static WeekPlan? Remove(WeekPlan plan, Guid mealId) =>
         Find(plan, mealId) is null
             ? null
-            : Tidy(plan with { Meals = [.. plan.Meals.Where(m => m.Id != mealId)] });
+            : Tidy(
+                plan with
+                {
+                    Meals = [.. plan.Meals.Where(m => m.Id != mealId && m.LeftoversOf != mealId)],
+                }
+            );
+
+    /// <summary>How many leftovers are of the meal, and so go with it when it is removed.</summary>
+    public static int LeftoversCount(WeekPlan plan, Guid mealId) =>
+        plan.Meals.Count(m => m.LeftoversOf == mealId);
+
+    /// <summary>The recipe meal's scale replaced; null when the plan has no recipe meal with that id.</summary>
+    public static WeekPlan? SetScale(WeekPlan plan, Guid mealId, Rational scale) =>
+        Find(plan, mealId) is { Kind: PlannedMealKind.Recipe }
+            ? plan with
+            {
+                Meals = [.. plan.Meals.Select(m => m.Id == mealId ? m with { Scale = scale } : m)],
+            }
+            : null;
+
+    /// <summary>
+    /// The first thing wrong with the plan's leftovers, or null when all are right: each is of a recipe meal of the plan and
+    /// follows it, on a later day or later in the same day.
+    /// </summary>
+    public static LeftoversProblem? ProblemWithLeftovers(WeekPlan plan)
+    {
+        foreach (var meal in plan.Meals.Where(m => m.Kind == PlannedMealKind.Leftovers))
+        {
+            if (meal.LeftoversOf is not { } sourceId || Find(plan, sourceId) is not { } source)
+                return LeftoversProblem.SourceMissing;
+            if (source.Kind != PlannedMealKind.Recipe)
+                return LeftoversProblem.SourceNotRecipe;
+            if (!Follows(meal, source))
+                return LeftoversProblem.BeforeSource;
+        }
+        return null;
+    }
 
     /// <summary>
     /// The plan as it is read. A recipe not in <paramref name="titles"/> is gone. Planned eaters who are no longer in
@@ -120,20 +159,31 @@ public static class WeekPlanRules
                 .. plan.Meals.Select(meal =>
                 {
                     var eating = roster.Select(e => e.Id).Where(meal.EaterIds.Contains).ToList();
-                    var gone =
-                        meal.Kind == PlannedMealKind.Recipe
-                        && !(meal.RecipeId is { } id && titles.ContainsKey(id));
+                    var source =
+                        meal.Kind == PlannedMealKind.Leftovers && meal.LeftoversOf is { } of
+                            ? Find(plan, of)
+                            : meal;
+                    var recipeId = source?.Kind == PlannedMealKind.Recipe ? source.RecipeId : null;
+                    var gone = recipeId is { } id && !titles.ContainsKey(id);
                     var title =
-                        meal.Kind != PlannedMealKind.Recipe ? null
-                        : meal.RecipeId is { } known && titles.TryGetValue(known, out var current)
-                            ? current
-                        : meal.RecipeTitle;
+                        recipeId is not { } known ? null
+                        : titles.TryGetValue(known, out var current) ? current
+                        : source!.RecipeTitle;
                     return new PlannedMealView(
                         meal,
                         title,
                         gone,
                         eating,
-                        eating.Count == roster.Count
+                        eating.Count == roster.Count,
+                        recipeId,
+                        meal.Kind == PlannedMealKind.Leftovers ? source?.Day : null,
+                        [
+                            .. plan
+                                .Meals.Where(m => m.LeftoversOf == meal.Id)
+                                .OrderBy(m => m.Day)
+                                .ThenBy(m => m.Position)
+                                .Select(m => m.Id),
+                        ]
                     );
                 }),
             ],
