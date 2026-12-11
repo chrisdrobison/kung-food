@@ -47,16 +47,17 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <summary>Puts a meal at the end of a day.</summary>
     /// <remarks>
     /// A recipe meal keeps the recipe's title as it is now, so the meal can still be named if the recipe is deleted. Eaters left out
-    /// means everyone in the household now. A day holds at most 12 meals.
+    /// means everyone in the household now. A day holds at most 12 meals. A leftovers meal names the recipe meal of the same week it
+    /// is of in `leftoversOf` and has no recipe; `sourceScale`, when given, sets that meal's scale in the same change.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
     /// <param name="request">The day, the kind, and for a recipe its id and scale; who eats; a note.</param>
     /// <response code="200">The week as it is now.</response>
-    /// <response code="400">The week is not a Monday (`week-invalid`), the day is not in it (`planned-place-invalid`), the kind and recipe do not go together (`planned-meal-kind-invalid`), the scale is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`) or the eaters are not valid (`planned-meal-eaters-invalid`). Or the request header is missing.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), the day is not in it (`planned-place-invalid`), the kind, recipe, `leftoversOf` and `sourceScale` do not go together (`planned-meal-kind-invalid`), the scale or `sourceScale` is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`), the eaters are not valid (`planned-meal-eaters-invalid`), or the meal the leftovers are of is eating out or leftovers (`leftovers-source-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
-    /// <response code="404">There is no such household, or no such recipe in it.</response>
-    /// <response code="409">The day already holds 12 meals (`plan-day-full`).</response>
+    /// <response code="404">There is no such household, no such recipe in it, or no such meal to be the leftovers' source in that week (`no-such-planned-meal`).</response>
+    /// <response code="409">The day already holds 12 meals (`plan-day-full`), or the leftovers would not come after their meal (`leftovers-before-source`).</response>
     [HttpPost($"{Week}/meals", Name = "AddPlannedMeal")]
     [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
@@ -106,7 +107,10 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         );
 
     /// <summary>Moves a planned meal to a day and a place in it.</summary>
-    /// <remarks>The position counts the day without the meal, so the same call reorders a day and moves between days. Positions stay without gaps in both days.</remarks>
+    /// <remarks>
+    /// The position counts the day without the meal, so the same call reorders a day and moves between days. Positions stay without gaps in both days.
+    /// Leftovers must stay after the meal they are of, and a meal cannot move after its leftovers.
+    /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
     /// <param name="mealId">The planned meal's id.</param>
@@ -115,7 +119,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <response code="400">The week is not a Monday (`week-invalid`), or the day is not in the week or the position is below 0 (`planned-place-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such meal in that week of its plan (`no-such-planned-meal`).</response>
-    /// <response code="409">The day it moves to already holds 12 meals (`plan-day-full`).</response>
+    /// <response code="409">The day it moves to already holds 12 meals (`plan-day-full`), or the move would put leftovers before their meal (`leftovers-before-source`, `reason` says which was moved).</response>
     [HttpPut($"{Week}/meals/{{mealId:guid}}/place", Name = "PlacePlannedMeal")]
     [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
@@ -143,6 +147,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         );
 
     /// <summary>Takes a planned meal off the plan.</summary>
+    /// <remarks>The leftovers of a meal go with it, in the same change.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
     /// <param name="mealId">The planned meal's id.</param>
@@ -299,6 +304,23 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                     Problems.PlanDayFull.Status,
                     Problems.PlanDayFull.Refusing($"A day holds at most {refusal.Limit} meals.")
                 );
+            case LeftoversSourceInvalid:
+                return StatusCode(
+                    Problems.LeftoversSourceInvalid.Status,
+                    Problems.LeftoversSourceInvalid.Refusing(
+                        "Leftovers can only be of a recipe meal, not of eating out or of other leftovers."
+                    )
+                );
+            case LeftoversBeforeSource refusal:
+                var order = Problems.LeftoversBeforeSource.Refusing(
+                    refusal.SourceMoved
+                        ? "A meal cannot come after its leftovers: move the leftovers later first."
+                        : "Leftovers must come on a later day than the meal they are of, or later on the same day."
+                );
+                order.Extensions["reason"] = refusal.SourceMoved
+                    ? "source-after-leftovers"
+                    : "leftovers-before-source";
+                return StatusCode(Problems.LeftoversBeforeSource.Status, order);
             case NoSuchPlannedMeal:
                 return StatusCode(
                     Problems.NoSuchPlannedMeal.Status,

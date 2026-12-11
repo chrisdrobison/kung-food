@@ -48,7 +48,7 @@ Terms are defined in the [glossary](../GLOSSARY.md).
 2. Stored quantities are exact and unrounded. Rounding is a display concern.
 3. Removing an ingredient group never deletes its lines silently; they move to the adjacent group.
 4. A step can only link to ingredient lines of its own recipe. Enforced in the domain: a link whose line is not in the recipe, or whose span is outside the text or overlaps another, is `RecipeInvalid`.
-5. A leftovers meal must follow the meal it comes from, and the source meal's scale must cover it.
+5. A leftovers meal must follow the meal it comes from, and the source meal's scale must cover it. Built by hand ([ADR 0053](../decisions/0053-leftovers-in-the-week-plan.md)): the source is a recipe meal of the same week, the order is enforced by `WeekPlanRules.ProblemWithLeftovers`, and the scale is offered to the member and not checked; the solver slice computes it and keeps the whole invariant.
 6. Everything is scoped to a household. A message carries a `Caller` that only a membership check can make, and a repository method takes the household id; architecture tests fail on one that does not, with Postgres row-level security as a second line ([ADR 0007](../decisions/0007-household-scoping.md), [ADR 0013](../decisions/0013-row-level-security.md)).
 7. Accepting a proposal is one transaction and produces one undoable change.
 

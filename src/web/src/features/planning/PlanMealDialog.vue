@@ -9,6 +9,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import { mealName } from './plannedMeals'
 
 
 const noteMaxLength = 200
@@ -69,7 +70,7 @@ async function submit() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" title="Change this meal" :description="meal.title ?? 'Eating out'">
+  <AppDialog v-model:open="open" title="Change this meal" :description="mealName(meal)">
     <form id="plan-edit-form" class="space-y-4" data-plan-edit-form novalidate @submit.prevent="submit">
       <div v-if="isRecipe">
         <AppField v-model="scaleInput" label="Scale" name="scale" :error="scaleError" data-plan-edit-scale />

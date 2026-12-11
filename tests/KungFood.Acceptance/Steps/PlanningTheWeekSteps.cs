@@ -28,6 +28,26 @@ public sealed class PlanningTheWeekSteps(AppScreens screens)
     [When("I plan the recipe for {string} of this week")]
     public Task WhenIPlanTheRecipeFor(string day) => screens.Plan.PlanTheOpenRecipeAsync(day);
 
+    [When("I plan leftovers of {string} on {string} at the offered scale")]
+    public Task WhenIPlanLeftoversAtTheOfferedScale(string title, string day) =>
+        screens.Plan.PlanLeftoversAsync(title, day, false);
+
+    [When("I plan leftovers of {string} on {string} leaving the scale as it is")]
+    public Task WhenIPlanLeftoversLeavingTheScale(string title, string day) =>
+        screens.Plan.PlanLeftoversAsync(title, day, true);
+
+    [When("I move the leftovers of {string} to {string}")]
+    public Task WhenIMoveTheLeftovers(string title, string day) =>
+        screens.Plan.MoveLeftoversAsync(title, day);
+
+    [Then("{string} lists the leftovers of {string} cooked on {string}")]
+    public Task ThenListsTheLeftovers(string day, string title, string cooked) =>
+        screens.Plan.ShouldListLeftoversAsync(day, title, cooked);
+
+    [Then("moving the leftovers of {string} does not offer {string}")]
+    public Task ThenMovingTheLeftoversDoesNotOffer(string title, string day) =>
+        screens.Plan.ShouldNotOfferLeftoversMoveAsync(title, day);
+
     [Then("{string} lists the meal {string} for everyone")]
     public Task ThenListsTheMealForEveryone(string day, string title) =>
         screens.Plan.ShouldListForEveryoneAsync(day, title);

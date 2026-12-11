@@ -239,6 +239,18 @@ internal static class Problems
         StatusCodes.Status409Conflict
     );
 
+    internal static readonly Problem LeftoversSourceInvalid = new(
+        "urn:kungfood:problem:leftovers-source-invalid",
+        "The meal cannot have leftovers",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem LeftoversBeforeSource = new(
+        "urn:kungfood:problem:leftovers-before-source",
+        "Leftovers must come after their meal",
+        StatusCodes.Status409Conflict
+    );
+
     internal static readonly Problem NoSuchPlannedMeal = new(
         "urn:kungfood:problem:no-such-planned-meal",
         "No such planned meal",

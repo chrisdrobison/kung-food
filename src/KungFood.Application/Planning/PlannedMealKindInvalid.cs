@@ -2,6 +2,6 @@ using FluentResults;
 
 namespace KungFood.Application.Planning;
 
-/// <summary>A recipe meal has no recipe, or an eating-out meal has one.</summary>
+/// <summary>The recipe, the meal it is leftovers of and the source scale do not go with the kind of meal.</summary>
 public sealed class PlannedMealKindInvalid()
     : Error("the kind of meal and its recipe do not go together");

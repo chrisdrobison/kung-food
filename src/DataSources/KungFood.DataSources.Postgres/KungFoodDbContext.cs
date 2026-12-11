@@ -503,7 +503,7 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 );
                 table.HasCheckConstraint(
                     "CK_PlannedMeals_Kind",
-                    "(\"Kind\" = 'Recipe' AND \"RecipeId\" IS NOT NULL) OR (\"Kind\" = 'EatingOut' AND \"RecipeId\" IS NULL)"
+                    "(\"Kind\" = 'Recipe' AND \"RecipeId\" IS NOT NULL AND \"LeftoversOf\" IS NULL) OR (\"Kind\" = 'EatingOut' AND \"RecipeId\" IS NULL AND \"LeftoversOf\" IS NULL) OR (\"Kind\" = 'Leftovers' AND \"RecipeId\" IS NULL AND \"LeftoversOf\" IS NOT NULL)"
                 );
                 table.HasCheckConstraint(
                     "CK_PlannedMeals_Scale",

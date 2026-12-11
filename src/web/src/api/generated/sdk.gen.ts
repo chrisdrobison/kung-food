@@ -598,7 +598,8 @@ export const getWeekPlan = <ThrowOnError extends boolean = true>(options: Option
  * Puts a meal at the end of a day.
  *
  * A recipe meal keeps the recipe's title as it is now, so the meal can still be named if the recipe is deleted. Eaters left out
- * means everyone in the household now. A day holds at most 12 meals.
+ * means everyone in the household now. A day holds at most 12 meals. A leftovers meal names the recipe meal of the same week it
+ * is of in `leftoversOf` and has no recipe; `sourceScale`, when given, sets that meal's scale in the same change.
  */
 export const addPlannedMeal = <ThrowOnError extends boolean = true>(options: Options<AddPlannedMealData, ThrowOnError>): RequestResult<AddPlannedMealResponses, AddPlannedMealErrors, ThrowOnError> => (options.client ?? client).post<AddPlannedMealResponses, AddPlannedMealErrors, ThrowOnError>({
     url: '/api/households/{householdId}/week-plans/{monday}/meals',
@@ -611,6 +612,8 @@ export const addPlannedMeal = <ThrowOnError extends boolean = true>(options: Opt
 
 /**
  * Takes a planned meal off the plan.
+ *
+ * The leftovers of a meal go with it, in the same change.
  */
 export const removePlannedMeal = <ThrowOnError extends boolean = true>(options: Options<RemovePlannedMealData, ThrowOnError>): RequestResult<RemovePlannedMealResponses, RemovePlannedMealErrors, ThrowOnError> => (options.client ?? client).delete<RemovePlannedMealResponses, RemovePlannedMealErrors, ThrowOnError>({ url: '/api/households/{householdId}/week-plans/{monday}/meals/{mealId}', ...options });
 
@@ -632,6 +635,7 @@ export const changePlannedMeal = <ThrowOnError extends boolean = true>(options: 
  * Moves a planned meal to a day and a place in it.
  *
  * The position counts the day without the meal, so the same call reorders a day and moves between days. Positions stay without gaps in both days.
+ * Leftovers must stay after the meal they are of, and a meal cannot move after its leftovers.
  */
 export const placePlannedMeal = <ThrowOnError extends boolean = true>(options: Options<PlacePlannedMealData, ThrowOnError>): RequestResult<PlacePlannedMealResponses, PlacePlannedMealErrors, ThrowOnError> => (options.client ?? client).put<PlacePlannedMealResponses, PlacePlannedMealErrors, ThrowOnError>({
     url: '/api/households/{householdId}/week-plans/{monday}/meals/{mealId}/place',

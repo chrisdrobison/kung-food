@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { NewPlannedMeal } from '@/api'
+import type { NewPlannedMeal, PlannedMealDetail } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import PlanAddDialog from '@/features/planning/PlanAddDialog.vue'
+import PlanLeftoversDialog from '@/features/planning/PlanLeftoversDialog.vue'
 import PlannedMealRow from '@/features/planning/PlannedMealRow.vue'
 import PlanShoppingButton from '@/features/planning/PlanShoppingButton.vue'
 import { needsConnection } from '@/features/planning/planningSource'
@@ -34,6 +35,7 @@ const shopping = useShoppingList()
 const shopOpen = ref(false)
 
 const adding = ref<string | null>(null)
+const leftovers = ref<{ day?: string; source?: PlannedMealDetail } | null>(null)
 const root = ref<HTMLElement | null>(null)
 
 // A week that is not a Monday, or not a date, is the week of that date, or the current one.
@@ -115,7 +117,7 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
 
       <div v-else-if="week" class="mt-4 space-y-4 sm:max-w-xl">
         <p v-if="!online" class="text-ink-muted" data-plan-offline>You are offline. This is the week as last read; changing it needs a connection.</p>
-        <AppAlert v-if="problem && !adding && !shopOpen" data-plan-problem>{{ problem }}</AppAlert>
+        <AppAlert v-if="problem && !adding && !leftovers && !shopOpen" data-plan-problem>{{ problem }}</AppAlert>
         <p v-if="week.meals.length === 0" class="text-ink-muted" data-plan-empty>Nothing is planned this week. Add a meal to any day.</p>
         <PlanShoppingButton v-model:open="shopOpen" :week="week" :today="today" :online="online" :add="shopWeek" :problem="problem" />
         <p v-if="week.addedToShoppingAt" class="text-ink-muted" data-plan-shopped>Added to the shopping list on {{ addedWords(week.addedToShoppingAt) }}.</p>
@@ -144,6 +146,7 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
                 :edit="(changes) => edit(meal.id, changes)"
                 :place="(target, position) => afterTaken(day, () => place(meal.id, target, position))"
                 :remove="() => afterTaken(day, () => remove(meal.id))"
+                @leftovers="((problem = null), (leftovers = { source: meal }))"
                 :online="online"
               />
             </ul>
@@ -164,9 +167,21 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
       v-if="adding"
       :open="true"
       :day="adding"
+      :meals="week?.meals ?? []"
       :add="addMeal"
       :problem="problem"
+      @leftovers="((problem = null), (leftovers = { day: adding! }), (adding = null))"
       @update:open="(now) => !now && (adding = null)"
+    />
+    <PlanLeftoversDialog
+      v-if="leftovers && week"
+      :open="true"
+      :week="week"
+      :source="leftovers.source"
+      :day="leftovers.day"
+      :add="addMeal"
+      :problem="problem"
+      @update:open="(now) => !now && (leftovers = null)"
     />
   </div>
 </template>

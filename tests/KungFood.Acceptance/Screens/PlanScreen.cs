@@ -115,6 +115,68 @@ public sealed class PlanScreen(Device device)
         await Expect(Dialog).ToBeHiddenAsync();
     }
 
+    public async Task PlanLeftoversAsync(string title, string day, bool keepScale)
+    {
+        await RecipeMealOf(title).Locator("[data-planned-leftovers]").ClickAsync();
+        await Expect(Dialog.Locator("[data-plan-leftovers-form]")).ToBeVisibleAsync();
+        var choice = Dialog.Locator("[data-plan-leftovers-day] select");
+        var value = await choice
+            .Locator("option")
+            .Filter(new() { HasText = day })
+            .First.GetAttributeAsync("value");
+        await choice.SelectOptionAsync(value!);
+        if (keepScale)
+            await Dialog
+                .Locator("[data-plan-leftovers-keep-scale]")
+                .GetByRole(AriaRole.Checkbox)
+                .ClickAsync();
+        await device.Page.RunAndWaitForResponseAsync(
+            () => Dialog.Locator("[data-plan-leftovers-confirm]").ClickAsync(),
+            response =>
+                response.Url.EndsWith("/meals", StringComparison.Ordinal)
+                && response.Request.Method == "POST"
+        );
+        await Expect(Dialog).ToBeHiddenAsync();
+    }
+
+    public async Task MoveLeftoversAsync(string title, string day)
+    {
+        await LeftoversOf(title).Locator("[data-planned-move]").ClickAsync();
+        var choice = Dialog.GetByLabel("Day", new() { Exact = true });
+        var value = await choice
+            .Locator("option")
+            .Filter(new() { HasText = day })
+            .First.GetAttributeAsync("value");
+        await choice.SelectOptionAsync(value!);
+        await device.Page.RunAndWaitForResponseAsync(
+            () => Dialog.Locator("[data-plan-move-confirm]").ClickAsync(),
+            response =>
+                response.Url.EndsWith("/place", StringComparison.Ordinal)
+                && response.Request.Method == "PUT"
+        );
+        await Expect(Dialog).ToBeHiddenAsync();
+    }
+
+    public async Task ShouldListLeftoversAsync(string day, string title, string cooked)
+    {
+        var meal = DayOf(day)
+            .Locator("[data-planned-meal][data-kind='Leftovers']")
+            .Filter(new() { HasText = $"Leftovers of {title}" });
+        await Expect(meal).ToBeVisibleAsync();
+        await Expect(meal.Locator("[data-planned-leftovers-of]"))
+            .ToContainTextAsync($"Cooked on {cooked}");
+    }
+
+    public async Task ShouldNotOfferLeftoversMoveAsync(string title, string day)
+    {
+        await LeftoversOf(title).Locator("[data-planned-move]").ClickAsync();
+        await Expect(Dialog.Locator("[data-plan-move-form]")).ToBeVisibleAsync();
+        await Expect(Dialog.Locator("[data-plan-move-day] option").Filter(new() { HasText = day }))
+            .ToHaveCountAsync(0);
+        await device.Page.Keyboard.PressAsync("Escape");
+        await Expect(Dialog).ToBeHiddenAsync();
+    }
+
     public async Task ShouldListForEveryoneAsync(string day, string title)
     {
         var meal = DayOf(day).Locator("[data-planned-meal]").Filter(new() { HasText = title });
@@ -139,6 +201,13 @@ public sealed class PlanScreen(Device device)
     private ILocator DayOf(string day) =>
         Page.Locator("[data-plan-day]")
             .Filter(new() { Has = device.Page.GetByRole(AriaRole.Heading, new() { Name = day }) });
+
+    private ILocator RecipeMealOf(string title) =>
+        Page.Locator("[data-planned-meal][data-kind='Recipe']").Filter(new() { HasText = title });
+
+    private ILocator LeftoversOf(string title) =>
+        Page.Locator("[data-planned-meal][data-kind='Leftovers']")
+            .Filter(new() { HasText = $"Leftovers of {title}" });
 
     private ILocator MealOf(string title) =>
         Page.Locator("[data-planned-meal]").Filter(new() { HasText = title });

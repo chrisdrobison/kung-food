@@ -66,6 +66,31 @@ internal static class PlanningScenes
             )
         );
 
+    public static Task<Result<WeekPlanView>> PlanLeftovers(
+        SpecSystem system,
+        SignedUpAccount who,
+        Guid sourceMealId,
+        DateOnly day,
+        long? sourceNumerator = null,
+        long? sourceDenominator = null
+    ) =>
+        system.Send<Result<WeekPlanView>>(
+            new AddPlannedMeal(
+                who.Caller,
+                Week,
+                day,
+                PlannedMealKind.Leftovers,
+                null,
+                null,
+                null,
+                null,
+                null,
+                sourceMealId,
+                sourceNumerator,
+                sourceDenominator
+            )
+        );
+
     public static async Task<WeekPlanView> Read(
         SpecSystem system,
         SignedUpAccount who,
