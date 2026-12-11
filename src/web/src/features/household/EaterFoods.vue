@@ -1,30 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import type { EaterSummary } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
-import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import EaterFoodsEditor from './EaterFoodsEditor.vue'
-import { loadEaters, needsConnection } from './eaterFoodsSource'
+import { needsConnection } from './eaterFoodsSource'
 import { conflictsLimit, foodCoversOnlyItself } from './foodLimits'
+import type { Roster } from './useEaters'
 
-const props = defineProps<{ offline?: boolean }>()
+const props = defineProps<{ roster: Roster; offline?: boolean }>()
 
 const online = useOnline()
-const eaters = ref<EaterSummary[] | null>(null)
-const failure = ref<string | null>(null)
-
-onMounted(async () => {
-  try {
-    eaters.value = await loadEaters()
-  } catch (error) {
-    failure.value = failureOf(error).message
-  }
-})
-
-const replace = (saved: EaterSummary) => {
-  eaters.value = (eaters.value ?? []).map((eater) => (eater.id === saved.id ? saved : eater))
-}
 </script>
 
 <template>
@@ -37,10 +21,10 @@ const replace = (saved: EaterSummary) => {
     <p class="mt-2 text-ink-muted" data-conflicts-limit>{{ conflictsLimit }} {{ foodCoversOnlyItself }}</p>
     <p v-if="props.offline || !online" class="mt-2 text-ink-muted" data-eater-foods-offline>{{ needsConnection }}</p>
 
-    <AppAlert v-if="failure" tone="caution" class="mt-4" data-eater-foods-load-failed>{{ failure }}</AppAlert>
-    <p v-else-if="!eaters" class="mt-4 text-ink-muted">Loading…</p>
+    <AppAlert v-if="roster.failure" tone="caution" class="mt-4" data-eater-foods-load-failed>{{ roster.failure }}</AppAlert>
+    <p v-else-if="!roster.eaters" class="mt-4 text-ink-muted">Loading…</p>
     <div v-else class="mt-2 divide-y divide-line">
-      <EaterFoodsEditor v-for="eater in eaters" :key="eater.id" :eater="eater" :offline="!!props.offline || !online" @saved="replace" />
+      <EaterFoodsEditor v-for="eater in roster.eaters" :key="eater.id" :eater="eater" :offline="!!props.offline || !online" @saved="roster.put" />
     </div>
   </section>
 </template>

@@ -20,6 +20,7 @@ withDefaults(
     max?: number | string
     step?: number
     inputmode?: 'numeric' | 'decimal'
+    inputAttrs?: Record<string, string>
   }>(),
   { type: 'text' },
 )
@@ -39,6 +40,7 @@ withDefaults(
       :max="max"
       :step="step"
       :inputmode="inputmode"
+      v-bind="inputAttrs"
       :size="compact ? 'md' : 'xl'"
       class="w-full"
       :ui="{ base: 'min-h-11' }"

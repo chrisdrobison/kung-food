@@ -68,6 +68,10 @@ The editor edits this structure directly:
 
 Built (issue 186, [ADR 0041](../decisions/0041-cookbooks.md)). A cookbook is a named, ordered collection of a household's recipes: a name of 1 to 80 characters (unique in the household by `TextKey`, case and accent blind), an optional description of up to 500, and up to 500 recipes in the cookbook's own order. A recipe can be in many cookbooks and does not know them, so recipe versions are unchanged. A cookbook can be created, renamed, described, deleted (the recipes stay), filled from the cookbook page or the recipe page and put in order by drag or by keyboard; deleting a recipe takes it out of every cookbook. Online only. Not built: sections, covers, sharing, filtering the recipe list by cookbook, searching cookbook names, export.
 
+## Eaters
+
+Built (issues 219 and 221, [ADR 0057](../decisions/0057-foods-an-eater-does-not-eat.md), [ADR 0058](../decisions/0058-eaters-in-the-web-app.md)). Every member is an eater, and an eater with no login, such as a child, is added, renamed and removed on `/account` under "People who eat here". Removing one deletes their foods and leaves their cook log verdicts under their name. Dietary flags are kept and not shown or used. Not built: diet labels, age or portion size, turning an eater into a member.
+
 ## Cook log
 
 Built (issue 194, [ADR 0045](../decisions/0045-cook-log.md)). See the ADR for the rules; the summary on a recipe is computed from its entries, never stored.

@@ -3,6 +3,8 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import DownloadEverything from '@/features/export/DownloadEverything.vue'
 import EaterFoods from '@/features/household/EaterFoods.vue'
+import EatersSection from '@/features/household/EatersSection.vue'
+import { useEaters } from '@/features/household/useEaters'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { googleProblemIn, linkGoogleUrl } from '@/features/session/googleSignIn'
 import { useProvidersStore } from '@/features/session/useProvidersStore'
@@ -17,6 +19,7 @@ const session = useSessionStore()
 const providers = useProvidersStore()
 const methods = useSignInMethodsStore()
 const household = useHouseholdStore()
+const roster = useEaters()
 const route = useRoute()
 const notice = ref<HTMLElement | null>(null)
 const signOutFailure = ref<string | null>(null)
@@ -35,6 +38,7 @@ async function signOut() {
 onMounted(async () => {
   void providers.load()
   void household.resolve().catch(() => undefined)
+  void roster.load()
   await methods.load()
   await nextTick()
   const message = notice.value?.querySelector<HTMLElement>('[role]')
@@ -91,7 +95,9 @@ onMounted(async () => {
         </ul>
       </section>
 
-      <EaterFoods :offline="methods.failed" />
+      <EatersSection :roster="roster" :offline="methods.failed" />
+
+      <EaterFoods :roster="roster" :offline="methods.failed" />
 
       <section aria-labelledby="appearance" class="rounded-lg border border-line bg-surface p-4 sm:p-6">
         <h2 id="appearance" class="text-lg font-semibold">Appearance</h2>

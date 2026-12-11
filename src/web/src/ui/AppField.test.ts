@@ -18,6 +18,13 @@ describe('AppField', () => {
     expect(wrapper.root.querySelector('input')?.getAttribute('data-testid')).toBe('email-input')
   })
 
+  it('puts the attributes it is given on the input, not on the wrapper', () => {
+    const wrapper = field({ inputAttrs: { 'data-hook': 'x' } })
+    const marked = wrapper.root.querySelectorAll('[data-hook="x"]')
+    expect(marked).toHaveLength(1)
+    expect(marked[0]?.tagName).toBe('INPUT')
+  })
+
   it('names the input by its visible label', () => {
     const wrapper = field({})
     const input = wrapper.root.querySelector('input')!

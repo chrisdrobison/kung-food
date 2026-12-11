@@ -18,6 +18,17 @@ public sealed class CookLogScreen(Device device)
         await SaveVerdictsAsync(lovedBy, refusedBy);
     }
 
+    public async Task OpenFormAsync() => await Main.Locator("[data-cooked-this]").ClickAsync();
+
+    public async Task ShouldHaveARowForAsync(string eater) =>
+        await Expect(VerdictOf(eater)).ToBeVisibleAsync();
+
+    public async Task CloseFormAsync()
+    {
+        await Form.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
+        await Expect(Form).ToHaveCountAsync(0);
+    }
+
     public async Task SaveVerdictsAsync(string lovedBy, string refusedBy)
     {
         await VerdictOf(lovedBy).SelectOptionAsync("Loved");
