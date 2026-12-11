@@ -15,7 +15,7 @@ Tests of the API host, run in process through `Microsoft.AspNetCore.Mvc.Testing`
 
 One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocumentation.cs`. `BuiltSite.cs` builds the host.
 
-`RecipePhotosOverTheApi.cs` drives the photo controller with the real image processor on fixtures: the 202, the problems, the served variant's headers, the wire JSON with and without a photo, and another household's 404.
+`RecipePhotosOverTheApi.cs` drives the photo controller with the real image processor on fixtures: the 202, the problems, the served variant's headers, the wire JSON with and without a photo, and another household's 404. `BuiltSite` sets the AVIF effort to 0, the fastest: these tests need the variants to exist, several are made at once, and the encoder itself is the Imaging tier's subject.
 
 ## Run
 

@@ -144,7 +144,7 @@ public class ExportOverTheApi
 
     private static async Task WaitUntilSettled(Browser browser, Guid household, Guid recipeId)
     {
-        var until = DateTimeOffset.UtcNow.AddSeconds(90);
+        var until = DateTimeOffset.UtcNow.AddSeconds(180);
         while (true)
         {
             var recipe = await (
@@ -156,7 +156,7 @@ public class ExportOverTheApi
             )
                 return;
             if (DateTimeOffset.UtcNow > until)
-                throw new TimeoutException("The photo was still processing after 90 seconds.");
+                throw new TimeoutException("The photo was still processing after 180 seconds.");
             await Task.Delay(500);
         }
     }

@@ -1,4 +1,11 @@
 using Aspire.Hosting.Testing;
+using KungFood.Application.RecipePhotos;
+using KungFood.Domain.Blobs;
+using KungFood.Domain.Households;
+using KungFood.Domain.Images;
+using KungFood.Domain.RecipePhotos;
+using KungFood.Repositories;
+using KungFood.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Wolverine;
@@ -82,6 +89,53 @@ public class WolverineCheck
         await WaitUntil(() => second.Log.Handled.Contains(id));
 
         await Assert.That(second.Log.Handled).IsEquivalentTo([id]);
+    }
+
+    [Test]
+    public async Task A_photo_whose_sizes_were_being_made_when_the_host_stopped_is_made_after_the_restart()
+    {
+        var connectionString = await Prepare();
+        var caller = new Caller(Guid.NewGuid(), Guid.NewGuid());
+        var photos = new InMemoryRecipePhotoRepository(EveryRecipeExists.Create());
+        var blobs = new InMemoryBlobStore();
+        var photo = new RecipePhoto(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            await blobs.StoreAsync(caller.HouseholdId, new Blob([1, 2, 3], "image/jpeg")),
+            ImageFormat.Jpeg,
+            400,
+            300,
+            RecipePhotoState.Processing,
+            caller.AccountId,
+            DateTimeOffset.UnixEpoch
+        );
+        await photos.ReplaceAsync(caller.HouseholdId, photo);
+        Action<IServiceCollection> With(IImageProcessor images) =>
+            services =>
+            {
+                services.AddSingleton<IRecipePhotoRepository>(photos);
+                services.AddSingleton<IBlobStore>(blobs);
+                services.AddSingleton(images);
+            };
+
+        var held = new HeldImageProcessor(held: true);
+        await using (var first = await MessagingHost.Start(connectionString, With(held)))
+        {
+            await first
+                .Host.Services.GetRequiredService<IMessageBus>()
+                .PublishAsync(new MakePhotoVariants(caller, photo.RecipeId, photo.Id));
+            await held.Started.WaitAsync(Timeout);
+        }
+
+        await using var second = await MessagingHost.Start(
+            connectionString,
+            With(new HeldImageProcessor(held: false))
+        );
+        RecipePhoto? Kept() =>
+            photos.FindAsync(caller.HouseholdId, photo.RecipeId).GetAwaiter().GetResult();
+        await WaitUntil(() => Kept()!.State != RecipePhotoState.Processing);
+
+        await Assert.That(Kept()!.State).IsEqualTo(RecipePhotoState.Ready);
     }
 
     [Test]

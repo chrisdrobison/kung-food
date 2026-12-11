@@ -26,6 +26,8 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
         builder.UseSetting("ConnectionStrings:kungfood", "Host=localhost;Database=unused");
         builder.UseSetting("Passkeys:ServerDomain", ServerDomain);
         builder.UseSetting("Passkeys:Origins:0", Origin);
+        // The fastest AVIF effort: these tests need the variants to exist, and many are made at once. Imaging tests cover the encoder.
+        builder.UseSetting("ImageProcessing:AvifEffort", "0");
         builder.ConfigureServices(services =>
         {
             services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear());
