@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import DownloadEverything from '@/features/export/DownloadEverything.vue'
+import EaterFoods from '@/features/household/EaterFoods.vue'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { googleProblemIn, linkGoogleUrl } from '@/features/session/googleSignIn'
 import { useProvidersStore } from '@/features/session/useProvidersStore'
@@ -89,6 +90,8 @@ onMounted(async () => {
           </li>
         </ul>
       </section>
+
+      <EaterFoods :offline="methods.failed" />
 
       <section aria-labelledby="appearance" class="rounded-lg border border-line bg-surface p-4 sm:p-6">
         <h2 id="appearance" class="text-lg font-semibold">Appearance</h2>

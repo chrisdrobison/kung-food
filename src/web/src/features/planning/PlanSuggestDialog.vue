@@ -37,6 +37,12 @@ const error = ref<string | null>(null)
 const nothing = ref(false)
 const noMore = ref(false)
 const announcement = ref('')
+const leftOut = ref(0)
+const leftOutWords = computed(() =>
+  leftOut.value === 1
+    ? '1 recipe was left out because someone does not eat an ingredient.'
+    : `${leftOut.value} recipes were left out because someone does not eat an ingredient.`,
+)
 
 const picks = computed(() => (proposed.value ?? []).flatMap((entry) => (entry.pick ? [{ day: entry.day, recipeId: entry.pick.recipeId }] : [])))
 
@@ -47,6 +53,7 @@ async function ask(forDays: string[], others: boolean) {
   announcement.value = 'Looking for meals…'
   try {
     const answer = await props.propose(forDays, seen.value.slice(-withoutLimit))
+    leftOut.value = Number(answer.leftOut) || 0
     const found = answer.days.some((entry) => entry.pick)
     if (!found) {
       if (others) noMore.value = true
@@ -115,14 +122,16 @@ async function confirm() {
         </ul>
         <p v-if="working" class="text-ink-muted" data-plan-suggest-loading>Looking for meals…</p>
         <p v-if="nothing" class="break-words" data-plan-suggest-empty>
-          There is no recipe to suggest. Every recipe is already planned this week, or there are none yet.
+          There is no recipe to suggest.<template v-if="leftOut === 0"> Every recipe is already planned this week, or there are none yet.</template>
         </p>
+        <p v-if="nothing && leftOut > 0" class="break-words" data-plan-suggest-left-out :data-count="leftOut">{{ leftOutWords }}</p>
       </template>
 
       <template v-else>
         <p v-if="working" class="text-ink-muted" data-plan-suggest-loading>Looking for other meals…</p>
         <p v-if="noMore" class="break-words" data-plan-suggest-nomore>There are no other recipes to suggest.</p>
         <p v-if="proposed.length === 0" class="text-ink-muted">Every day was left out.</p>
+        <p v-if="leftOut > 0" class="break-words text-ink-muted" data-plan-suggest-left-out :data-count="leftOut">{{ leftOutWords }}</p>
         <section v-for="entry in proposed" :key="entry.day" class="space-y-2" data-plan-proposed-day :data-day="entry.day">
           <div class="flex items-start justify-between gap-2">
             <h3 class="min-w-0 font-semibold">{{ dayInWords(entry.day) }}</h3>

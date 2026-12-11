@@ -65,6 +65,12 @@ internal static class Problems
         StatusCodes.Status409Conflict
     );
 
+    internal static readonly Problem EaterFoodsInvalid = new(
+        "urn:kungfood:problem:eater-foods-invalid",
+        "The foods the eater does not eat are not valid",
+        StatusCodes.Status400BadRequest
+    );
+
     internal static readonly Problem RecipeInvalid = new(
         "urn:kungfood:problem:recipe-invalid",
         "The recipe has a part that is missing or not valid",

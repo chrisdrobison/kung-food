@@ -43,6 +43,15 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>
+    /// The text and food of every ingredient line of every recipe of the household, in one read, in recipe order within each recipe.
+    /// What the catalogue matcher needs and nothing else.
+    /// </summary>
+    Task<IReadOnlyList<RecipeLineText>> ListIngredientLinesAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>Whether the household has a recipe with this id.</summary>
     Task<bool> ExistsAsync(
         Guid householdId,

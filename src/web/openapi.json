@@ -1965,6 +1965,101 @@
         }
       }
     },
+    "/api/households/{householdId}/eaters/{eaterId}/foods": {
+      "put": {
+        "tags": [
+          "Eaters"
+        ],
+        "summary": "Replaces the foods an eater does not eat.",
+        "description": "The list is checked whole and kept whole or not at all: an empty list clears it. A food is a catalogue food by its id (see the foods\nsearch) and covers exactly that food. The planner leaves out recipes with a line the catalogue matches to a listed food, and the recipe\npage names them. Only the catalogue\u0027s matches count, so no warning is not a promise that a recipe is safe.",
+        "operationId": "SetEaterFoods",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eaterId",
+            "in": "path",
+            "description": "The eater\u0027s id. A member\u0027s is their account id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The foods and why.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EaterFoodsChanges"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EaterFoodsChanges"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/EaterFoodsChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The eater as changed, with the foods allergies first, then by name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EaterSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "More than 50 foods (\u0060reason\u0060 \u0060too-many\u0060), a food twice (\u0060food-repeated\u0060) or a food the catalogue does not have (\u0060unknown-food\u0060), with the food\u0027s id as \u0060food\u0060, as \u0060eater-foods-invalid\u0060. A missing or unknown kind is a malformed request. Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household or eater in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/recipes/{recipeId}/export": {
       "get": {
         "tags": [
@@ -2058,6 +2153,71 @@
                 "schema": {
                   "type": "string",
                   "format": "byte"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/foods": {
+      "get": {
+        "tags": [
+          "Foods"
+        ],
+        "summary": "Finds catalogue foods by name.",
+        "description": "A food is found by its name or any other name it goes by: names that are the text come first, then those that start with it, then\nthose with a word that starts with it, then those that contain it. Case, accents and plurals do not matter.",
+        "operationId": "SearchFoods",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "What to search for. Absent or blank finds nothing.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most 20 foods, best match first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KnownFoodDetail"
+                  }
                 }
               }
             }
@@ -6400,12 +6560,76 @@
         },
         "description": "What an eater becomes: both fields replace what is there."
       },
+      "EaterFoodDetail": {
+        "required": [
+          "food",
+          "name",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "food": {
+            "type": "string",
+            "description": "The catalogue food\u0027s id, such as \u0060peanut\u0060."
+          },
+          "name": {
+            "type": "string",
+            "description": "The food\u0027s name in the catalogue, or its id when the catalogue no longer has it."
+          },
+          "kind": {
+            "description": "Why the eater does not eat it.",
+            "$ref": "#/components/schemas/FoodExclusionKind"
+          }
+        },
+        "description": "A food an eater does not eat."
+      },
+      "EaterFoodRequest": {
+        "required": [
+          "food",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "food": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The catalogue food\u0027s id, such as \u0060peanut\u0060, as the foods search gives it."
+          },
+          "kind": {
+            "description": "Why. Required; a missing or unknown kind is refused as a malformed request.",
+            "$ref": "#/components/schemas/FoodExclusionKind"
+          }
+        },
+        "description": "A food of the catalogue an eater does not eat. It covers exactly that food, not foods made from it."
+      },
+      "EaterFoodsChanges": {
+        "required": [
+          "foods"
+        ],
+        "type": "object",
+        "properties": {
+          "foods": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EaterFoodRequest"
+            },
+            "description": "At most 50, each catalogue food once. Empty or omitted means none."
+          }
+        },
+        "description": "The foods an eater does not eat. The list replaces what is there."
+      },
       "EaterSummary": {
         "required": [
           "id",
           "name",
           "hasLogin",
-          "dietaryFlags"
+          "dietaryFlags",
+          "foods"
         ],
         "type": "object",
         "properties": {
@@ -6428,6 +6652,13 @@
               "$ref": "#/components/schemas/DietaryFlag"
             },
             "description": "The diets and avoidances they keep, without repeats."
+          },
+          "foods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EaterFoodDetail"
+            },
+            "description": "The catalogue foods they do not eat: allergies first, then by name."
           }
         },
         "description": "Someone who eats in a household."
@@ -6463,6 +6694,14 @@
           }
         },
         "description": "Which outside sign-in providers this server has been set up for."
+      },
+      "FoodExclusionKind": {
+        "enum": [
+          "Allergy",
+          "Avoids"
+        ],
+        "type": "string",
+        "description": "Why an eater does not eat a food."
       },
       "FoundRecipeDetail": {
         "required": [
@@ -9062,9 +9301,69 @@
                 "$ref": "#/components/schemas/CookLogSummaryDetail"
               }
             ]
+          },
+          "foodConflicts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecipeFoodConflictDetail"
+            },
+            "description": "Foods on the recipe\u0027s lines that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Only the catalogue\u0027s matches count, so an empty list is not a promise that the recipe is safe. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change."
+          },
+          "householdAvoidsFoods": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether any eater of the household has a food they do not eat, so the page can say what its warnings cannot promise. Present with \u0060foodConflicts\u0060."
           }
         },
         "description": "A recipe with its groups, lines and steps in the order they were given."
+      },
+      "RecipeFoodConflictDetail": {
+        "required": [
+          "eaterId",
+          "eaterName",
+          "food",
+          "foodName",
+          "kind",
+          "lineIds"
+        ],
+        "type": "object",
+        "properties": {
+          "eaterId": {
+            "type": "string",
+            "description": "The eater\u0027s id.",
+            "format": "uuid"
+          },
+          "eaterName": {
+            "type": "string",
+            "description": "What the household calls them."
+          },
+          "food": {
+            "type": "string",
+            "description": "The catalogue food\u0027s id."
+          },
+          "foodName": {
+            "type": "string",
+            "description": "The food\u0027s name in the catalogue."
+          },
+          "kind": {
+            "description": "Why they do not eat it.",
+            "$ref": "#/components/schemas/FoodExclusionKind"
+          },
+          "lineIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The recipe\u0027s ingredient lines the catalogue matched to the food, in recipe order."
+          }
+        },
+        "description": "An eater who does not eat a food that some lines of a recipe are about."
       },
       "RecipeListItem": {
         "required": [
@@ -10126,7 +10425,8 @@
       },
       "WeekProposalDetail": {
         "required": [
-          "days"
+          "days",
+          "leftOut"
         ],
         "type": "object",
         "properties": {
@@ -10136,6 +10436,15 @@
               "$ref": "#/components/schemas/ProposedDayDetail"
             },
             "description": "One entry for each day asked for."
+          },
+          "leftOut": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many recipes that could have been proposed were left out because an eater of the household does not eat a food the catalogue found in them. Recipes already planned that week or named in \u0060without\u0060 are not counted. Kept to the foods the catalogue recognises, so it is no promise about the rest.",
+            "format": "int32"
           }
         },
         "description": "The meals proposed for the days asked for, in date order. Nothing of it is stored."
@@ -10234,6 +10543,9 @@
     },
     {
       "name": "Export"
+    },
+    {
+      "name": "Foods"
     },
     {
       "name": "Google"

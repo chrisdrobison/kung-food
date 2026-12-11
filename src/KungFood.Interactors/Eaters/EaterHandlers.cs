@@ -14,24 +14,34 @@ public static class EaterHandlers
         ListEaters query,
         IHouseholdRepository households,
         IEaterRepository eaters,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
-    ) =>
-        await RosterAsync(query.Caller.HouseholdId, households, eaters, cancellationToken)
-            is { } roster
-            ? Result.Ok(roster)
+    )
+    {
+        var catalogue = await foods.GetAsync(cancellationToken);
+        return
+            await RosterAsync(query.Caller.HouseholdId, households, eaters, cancellationToken)
+                is { } roster
+            ? Result.Ok<IReadOnlyList<Eater>>([.. roster.Select(e => e.Named(catalogue))])
             : Result.Fail<IReadOnlyList<Eater>>(new NoSuchHousehold());
+    }
 
     public static async Task<Result<Eater>> Handle(
         GetEater query,
         IHouseholdRepository households,
         IEaterRepository eaters,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
-    ) =>
-        await RosterAsync(query.Caller.HouseholdId, households, eaters, cancellationToken)
-            is { } roster
-        && roster.FirstOrDefault(e => e.Id == query.EaterId) is { } eater
-            ? Result.Ok(eater)
+    )
+    {
+        var catalogue = await foods.GetAsync(cancellationToken);
+        return
+            await RosterAsync(query.Caller.HouseholdId, households, eaters, cancellationToken)
+                is { } roster
+            && roster.FirstOrDefault(e => e.Id == query.EaterId) is { } eater
+            ? Result.Ok(eater.Named(catalogue))
             : Result.Fail<Eater>(new NoSuchEater());
+    }
 
     public static async Task<Result<Eater>> Handle(
         AddEater command,
@@ -57,6 +67,7 @@ public static class EaterHandlers
         UpdateEater command,
         IHouseholdRepository households,
         IEaterRepository eaters,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
     {
@@ -83,6 +94,30 @@ public static class EaterHandlers
             Name = name,
             DietaryFlags = EaterRules.CleanFlags(command.DietaryFlags),
         };
+        await eaters.SaveAsync(householdId, updated, cancellationToken);
+        return Result.Ok(updated.Named(await foods.GetAsync(cancellationToken)));
+    }
+
+    public static async Task<Result<Eater>> Handle(
+        SetEaterFoods command,
+        IHouseholdRepository households,
+        IEaterRepository eaters,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await RosterAsync(householdId, households, eaters, cancellationToken) is not { } roster
+            || roster.FirstOrDefault(e => e.Id == command.EaterId) is not { } current
+        )
+            return Result.Fail<Eater>(new NoSuchEater());
+
+        var catalogue = await foods.GetAsync(cancellationToken);
+        if (EaterFoodRules.FaultIn(command.Foods, catalogue) is { } fault)
+            return Result.Fail<Eater>(new EaterFoodsInvalid(fault));
+
+        var updated = (current with { FoodExclusions = [.. command.Foods] }).Named(catalogue);
         await eaters.SaveAsync(householdId, updated, cancellationToken);
         return Result.Ok(updated);
     }

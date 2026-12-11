@@ -201,6 +201,143 @@ public class EatersOverTheApi
     }
 
     [Test]
+    public async Task The_foods_an_eater_does_not_eat_are_kept_listed_replaced_and_found_by_search()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var robin = await Add(browser, household, "Robin");
+        var url = $"/api/households/{household}/eaters/{robin.Id}/foods";
+
+        var found = await browser.Get($"/api/households/{household}/foods?q=scallion");
+        var set = await browser.Put(
+            url,
+            new
+            {
+                foods = new[]
+                {
+                    new { food = "green-onion", kind = "Avoids" },
+                    new { food = "peanut", kind = "Allergy" },
+                },
+            }
+        );
+        var listed = await Eaters(browser, household);
+
+        await Assert.That(found.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(
+                (await found.Content.ReadFromJsonAsync<List<JsonElement>>())!.Select(f =>
+                    f.GetProperty("id").GetString()
+                )
+            )
+            .Contains("green-onion");
+        await Assert.That(set.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(listed.Single(e => e.Id == robin.Id).Foods!.Select(f => (f.Food, f.Name, f.Kind)))
+            .IsEquivalentTo([
+                ("peanut", "Peanut", "Allergy"),
+                ("green-onion", "Green onion", "Avoids"),
+            ]);
+
+        var cleared = await browser.Put(url, new { foods = Array.Empty<object>() });
+
+        await Assert.That(cleared.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That((await Eaters(browser, household)).Single(e => e.Id == robin.Id).Foods)
+            .IsEmpty();
+    }
+
+    [Test]
+    public async Task A_list_with_an_unknown_food_a_repeat_or_too_many_is_refused_and_nothing_changes()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var robin = await Add(browser, household, "Robin");
+        var url = $"/api/households/{household}/eaters/{robin.Id}/foods";
+        await browser.Put(url, new { foods = new[] { new { food = "peanut", kind = "Allergy" } } });
+
+        var unknown = await browser.Put(
+            url,
+            new { foods = new[] { new { food = "not-a-food", kind = "Avoids" } } }
+        );
+        var twice = await browser.Put(
+            url,
+            new
+            {
+                foods = new[]
+                {
+                    new { food = "mushroom", kind = "Avoids" },
+                    new { food = "mushroom", kind = "Allergy" },
+                },
+            }
+        );
+        var tooMany = await browser.Put(
+            url,
+            new
+            {
+                foods = Enumerable
+                    .Range(0, 51)
+                    .Select(i => new { food = $"f{i}", kind = "Avoids" }),
+            }
+        );
+        var badKind = await browser.Put(
+            url,
+            new { foods = new[] { new { food = "mushroom", kind = "Dislikes" } } }
+        );
+
+        await AssertProblem(unknown, HttpStatusCode.BadRequest, "eater-foods-invalid");
+        await AssertProblem(twice, HttpStatusCode.BadRequest, "eater-foods-invalid");
+        await AssertProblem(tooMany, HttpStatusCode.BadRequest, "eater-foods-invalid");
+        await Assert.That(badKind.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await Assert
+            .That(
+                (await Eaters(browser, household))
+                    .Single(e => e.Id == robin.Id)
+                    .Foods!.Single()
+                    .Food
+            )
+            .IsEqualTo("peanut");
+    }
+
+    [Test]
+    public async Task Another_household_cannot_set_or_see_the_foods_an_eater_does_not_eat()
+    {
+        using var samsBrowser = NewBrowser();
+        using var alexsBrowser = NewBrowser();
+        await Register(samsBrowser, "Sam");
+        await Register(alexsBrowser, "Alex");
+        var samsHousehold = await HouseholdOf(samsBrowser);
+        var alexsHousehold = await HouseholdOf(alexsBrowser);
+        var robin = await Add(samsBrowser, samsHousehold, "Robin");
+        await samsBrowser.Put(
+            $"/api/households/{samsHousehold}/eaters/{robin.Id}/foods",
+            new { foods = new[] { new { food = "peanut", kind = "Allergy" } } }
+        );
+
+        var intoSams = await alexsBrowser.Put(
+            $"/api/households/{samsHousehold}/eaters/{robin.Id}/foods",
+            new { foods = Array.Empty<object>() }
+        );
+        var throughOwn = await alexsBrowser.Put(
+            $"/api/households/{alexsHousehold}/eaters/{robin.Id}/foods",
+            new { foods = Array.Empty<object>() }
+        );
+        var searchSams = await alexsBrowser.Get($"/api/households/{samsHousehold}/foods?q=peanut");
+
+        await AssertProblem(intoSams, HttpStatusCode.NotFound, "no-such-household");
+        await AssertProblem(throughOwn, HttpStatusCode.NotFound, "no-such-eater");
+        await AssertProblem(searchSams, HttpStatusCode.NotFound, "no-such-household");
+        await Assert
+            .That(
+                (await Eaters(samsBrowser, samsHousehold))
+                    .Single(e => e.Id == robin.Id)
+                    .Foods!.Count
+            )
+            .IsEqualTo(1);
+    }
+
+    [Test]
     public async Task A_signed_out_request_for_eaters_is_refused()
     {
         using var browser = NewBrowser();

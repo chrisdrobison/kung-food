@@ -16,8 +16,11 @@ public sealed class FoodCatalogue
     /// <summary>Bump when a rule above or a word list changes, so what was matched before is matched again.</summary>
     public const int MatcherVersion = 1;
 
+    public const int SearchLimit = 20;
+
     private readonly Dictionary<string, Food> _byId;
     private readonly Dictionary<string, Food> _byName = [];
+    private readonly List<(string Key, Food Food)> _names = [];
 
     public FoodCatalogue(IEnumerable<Food> foods)
     {
@@ -39,6 +42,7 @@ public sealed class FoodCatalogue
                         $"The name '{name}' of '{food.Id}' is also a name of '{owner.Id}'."
                     );
                 _byName[key] = food;
+                _names.Add((key, food));
             }
         }
     }
@@ -48,6 +52,38 @@ public sealed class FoodCatalogue
     public IReadOnlyList<Food> Foods { get; }
 
     public Food? Find(string id) => _byId.GetValueOrDefault(id);
+
+    /// <summary>
+    /// The foods one of whose names is the text, starts with it, has a word that starts with it or contains it, in that order, then by
+    /// name. Case, accents and plurals do not matter. At most <see cref="SearchLimit"/>; blank text finds none.
+    /// </summary>
+    public IReadOnlyList<Food> Search(string? text)
+    {
+        var query = FoodKey.Of(text ?? "");
+        if (query.Length == 0)
+            return [];
+
+        return
+        [
+            .. _names
+                .Select(n => (n.Food, Rank: RankOf(n.Key, query)))
+                .Where(n => n.Rank >= 0)
+                .GroupBy(n => n.Food.Id)
+                .Select(g => (Food: g.First().Food, Rank: g.Min(n => n.Rank)))
+                .OrderBy(n => n.Rank)
+                .ThenBy(n => n.Food.Name, StringComparer.InvariantCultureIgnoreCase)
+                .ThenBy(n => n.Food.Id, StringComparer.Ordinal)
+                .Select(n => n.Food)
+                .Take(SearchLimit),
+        ];
+    }
+
+    private static int RankOf(string key, string query) =>
+        key == query ? 0
+        : key.StartsWith(query, StringComparison.Ordinal) ? 1
+        : key.Contains(' ' + query, StringComparison.Ordinal) ? 2
+        : key.Contains(query, StringComparison.Ordinal) ? 3
+        : -1;
 
     /// <summary>The food a line's food text is about, or null when the catalogue does not know it or is in doubt.</summary>
     public Food? Match(string? foodText)

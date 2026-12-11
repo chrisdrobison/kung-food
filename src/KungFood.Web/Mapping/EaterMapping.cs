@@ -9,8 +9,43 @@ internal static class EaterMapping
             eater.Id,
             eater.Name,
             eater.IsMember,
-            [.. eater.DietaryFlags.Select(f => Enum.Parse<DietaryFlag>(f.ToString()))]
+            [.. eater.DietaryFlags.Select(f => Enum.Parse<DietaryFlag>(f.ToString()))],
+            [
+                .. eater.FoodExclusions.Select(f => new EaterFoodDetail(
+                    f.FoodId,
+                    f.FoodName,
+                    f.Kind.ToContract()
+                )),
+            ]
         );
+
+    public static FoodExclusionKind ToContract(this Domain.Eaters.FoodExclusionKind kind) =>
+        Enum.Parse<FoodExclusionKind>(kind.ToString());
+
+    public static IReadOnlyList<Domain.Eaters.EaterFoodExclusion> ToDomain(
+        this IReadOnlyList<EaterFoodRequest>? foods
+    ) =>
+        [
+            .. (foods ?? []).Select(f => new Domain.Eaters.EaterFoodExclusion(
+                f.Food ?? "",
+                Enum.Parse<Domain.Eaters.FoodExclusionKind>(f.Kind.ToString())
+            )),
+        ];
+
+    public static RecipeFoodConflictDetail ToDetail(
+        this Domain.Eaters.RecipeFoodConflict conflict
+    ) =>
+        new(
+            conflict.EaterId,
+            conflict.EaterName,
+            conflict.FoodId,
+            conflict.FoodName,
+            conflict.Kind.ToContract(),
+            conflict.LineIds
+        );
+
+    public static KnownFoodDetail ToDetail(this Domain.Foods.Food food) =>
+        new(food.Id, food.Name, food.Category.ToString(), food.Aisle.ToString());
 
     public static IReadOnlyList<Domain.Eaters.DietaryFlag> ToDomain(
         this IReadOnlyList<DietaryFlag>? flags

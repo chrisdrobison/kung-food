@@ -4,9 +4,11 @@ using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.CookLog;
+using KungFood.Domain.Eaters;
 using KungFood.Domain.Imports;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
+using KungFood.Interactors.Eaters;
 using KungFood.Kitchen;
 using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
@@ -72,28 +74,37 @@ public static class RecipesHandlers
         IRecipePhotoRepository photos,
         ICookLogRepository cookLog,
         IFoodCatalogue foods,
+        IHouseholdRepository households,
+        IEaterRepository eaters,
         CancellationToken cancellationToken
-    ) =>
-        await recipes.FindAsync(query.Caller.HouseholdId, query.RecipeId, cancellationToken)
-            is { } recipe
-            ? Result.Ok(
-                recipe.WithKnownFoods(await foods.GetAsync(cancellationToken)) with
-                {
-                    Photo = await photos.FindAsync(
-                        query.Caller.HouseholdId,
-                        query.RecipeId,
-                        cancellationToken
-                    ),
-                    CookLog = CookLogRules.Summarise(
-                        await cookLog.ListAsync(
-                            query.Caller.HouseholdId,
-                            query.RecipeId,
-                            cancellationToken
-                        )
-                    ),
-                }
-            )
-            : Result.Fail<Recipe>(new NoSuchRecipe());
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        if (
+            await recipes.FindAsync(householdId, query.RecipeId, cancellationToken) is not { } found
+        )
+            return Result.Fail<Recipe>(new NoSuchRecipe());
+
+        var catalogue = await foods.GetAsync(cancellationToken);
+        var recipe = found.WithKnownFoods(catalogue);
+        var roster = await EaterRoster.ReadAsync(
+            householdId,
+            households,
+            eaters,
+            cancellationToken
+        );
+        return Result.Ok(
+            recipe with
+            {
+                Photo = await photos.FindAsync(householdId, query.RecipeId, cancellationToken),
+                CookLog = CookLogRules.Summarise(
+                    await cookLog.ListAsync(householdId, query.RecipeId, cancellationToken)
+                ),
+                FoodConflicts = FoodConflicts.For(found.MatchedLines(catalogue), roster),
+                HouseholdAvoidsFoods = roster.Any(e => e.FoodExclusions.Count > 0),
+            }
+        );
+    }
 
     public static async Task<(Result<Recipe>, OutgoingMessages)> Handle(
         CreateRecipe command,

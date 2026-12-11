@@ -267,10 +267,9 @@ describe('the waiting banner', () => {
     current = plan([meal('m1', yesterday), meal('later', tomorrow, { position: 1 })])
     last = plan([meal('l1', '2026-12-08')], lastMonday)
     const app = await open()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-waiting]')).not.toBeNull())
+    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-waiting]')?.getAttribute('data-count')).toBe('2'))
 
     const banner = app.root.querySelector('[data-plan-waiting]')!
-    expect(banner.getAttribute('data-count')).toBe('2')
     expect(text(banner)).toContain('2 meals are waiting for an answer: 1 this week, 1 last week.')
     const link = banner.querySelector('[data-plan-waiting-last-week]')!
     expect(link.getAttribute('href')).toBe(`/plan/${lastMonday}`)

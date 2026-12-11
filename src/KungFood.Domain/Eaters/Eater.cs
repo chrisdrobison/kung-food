@@ -15,7 +15,13 @@ public sealed record Eater(
 {
     public bool IsMember => AccountId is not null;
 
-    /// <summary>A member as an eater, with the flags kept for them or none.</summary>
+    /// <summary>The foods the eater does not eat. At most <see cref="EaterFoodRules.MaxPerEater"/>, each food once.</summary>
+    public IReadOnlyList<EaterFoodExclusion> FoodExclusions { get; init; } = [];
+
+    /// <summary>A member as an eater, with the flags and foods kept for them or none.</summary>
     public static Eater Of(Member member, Eater? kept) =>
-        new(member.AccountId, member.DisplayName, member.AccountId, kept?.DietaryFlags ?? []);
+        new(member.AccountId, member.DisplayName, member.AccountId, kept?.DietaryFlags ?? [])
+        {
+            FoodExclusions = kept?.FoodExclusions ?? [],
+        };
 }

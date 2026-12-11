@@ -150,6 +150,24 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(e => e.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
+            eater
+                .HasMany(e => e.FoodExclusions)
+                .WithOne()
+                .HasForeignKey(f => new { f.HouseholdId, f.EaterId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EaterFoodExclusion>(exclusion =>
+        {
+            exclusion.ToTable("EaterFoodExclusions");
+            exclusion.HasKey(f => new
+            {
+                f.HouseholdId,
+                f.EaterId,
+                f.FoodId,
+            });
+            exclusion.Property(f => f.FoodId).HasMaxLength(100);
+            exclusion.Property(f => f.Kind).HasConversion<string>().HasMaxLength(10);
         });
 
         modelBuilder.Entity<Recipe>(recipe =>

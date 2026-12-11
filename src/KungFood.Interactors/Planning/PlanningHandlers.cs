@@ -3,8 +3,10 @@ using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
+using KungFood.Domain.Foods;
 using KungFood.Domain.Live;
 using KungFood.Domain.Planning;
+using KungFood.Domain.Recipes;
 using KungFood.Domain.Shopping;
 using KungFood.Repositories;
 using Wolverine.Attributes;
@@ -449,6 +451,7 @@ public static class PlanningHandlers
         IEaterRepository eaters,
         IRecipeRepository recipes,
         ICookLogRepository cookLog,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
     {
@@ -471,6 +474,12 @@ public static class PlanningHandlers
         var listed = await recipes.ListAsync(householdId, null, cancellationToken);
         var lastCooked = await cookLog.ListLastCookedAsync(householdId, cancellationToken);
         var verdicts = await cookLog.ListLatestVerdictsAsync(householdId, cancellationToken);
+        var foodsByRecipe = roster.Any(e => e.FoodExclusions.Count > 0)
+            ? FoodsByRecipe(
+                await recipes.ListIngredientLinesAsync(householdId, cancellationToken),
+                await foods.GetAsync(cancellationToken)
+            )
+            : [];
 
         return Result.Ok(
             WeekProposer.Propose(
@@ -490,7 +499,9 @@ public static class PlanningHandlers
                     PlannedRecipes(lastWeek),
                     query.Days,
                     query.Today,
-                    query.Without.ToHashSet()
+                    query.Without.ToHashSet(),
+                    foodsByRecipe,
+                    roster
                 )
             )
         );
@@ -608,6 +619,17 @@ public static class PlanningHandlers
             LeftoversProblem.SourceNotRecipe => new LeftoversSourceInvalid(),
             _ => new LeftoversBeforeSource(sourceMoved),
         };
+
+    private static Dictionary<Guid, IReadOnlyList<LineFood>> FoodsByRecipe(
+        IReadOnlyList<RecipeLineText> lines,
+        FoodCatalogue catalogue
+    ) =>
+        lines
+            .GroupBy(l => l.RecipeId)
+            .ToDictionary(
+                g => g.Key,
+                g => RecipeFoods.MatchedLines(g.Select(l => (l.LineId, l.Text, l.Food)), catalogue)
+            );
 
     private static async Task<IReadOnlyList<Eater>> RosterAsync(
         Guid householdId,

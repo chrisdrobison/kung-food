@@ -11,4 +11,6 @@ public sealed class Eater
     public Guid? AccountId { get; set; }
 
     public string[] DietaryFlags { get; set; } = [];
+
+    public List<EaterFoodExclusion> FoodExclusions { get; set; } = [];
 }
