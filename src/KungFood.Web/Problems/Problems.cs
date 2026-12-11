@@ -245,6 +245,12 @@ internal static class Problems
         StatusCodes.Status404NotFound
     );
 
+    internal static readonly Problem NoRecipeMealsToShop = new(
+        "urn:kungfood:problem:no-recipe-meals-to-shop",
+        "No recipe meals to put on the shopping list",
+        StatusCodes.Status400BadRequest
+    );
+
     internal static readonly Problem ArchiveInvalid = new(
         "urn:kungfood:problem:archive-invalid",
         "That is not an archive that can be brought in",

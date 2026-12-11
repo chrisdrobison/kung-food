@@ -34,6 +34,16 @@ export type AddRecipeToShoppingListRequest = {
 };
 
 /**
+ * The meals of a week to put on the shopping list.
+ */
+export type AddWeekToShoppingListRequest = {
+    /**
+     * The ids of the planned meals to add, at least one. Their recipes go on once each, at the sum of their scales.
+     */
+    mealIds: Array<string>;
+};
+
+/**
  * An archive being brought into a household.
  */
 export type ArchiveRestoreDetail = {
@@ -2057,6 +2067,28 @@ export type UpdatedStepGroup = {
 };
 
 /**
+ * What adding a week to the shopping list did.
+ */
+export type WeekAddedToShoppingListDetail = {
+    /**
+     * How many recipes went on the list.
+     */
+    recipesAdded: number | string;
+    /**
+     * The recipes among them that were already on the list and had their share replaced.
+     */
+    replacedRecipeIds: Array<string>;
+    /**
+     * The shopping list's version after the change.
+     */
+    shoppingListVersion: number | string;
+    /**
+     * The week as it is now, with the time it was added.
+     */
+    week: WeekPlanDetail;
+};
+
+/**
  * A household's plan for one week.
  */
 export type WeekPlanDetail = {
@@ -2072,6 +2104,10 @@ export type WeekPlanDetail = {
      * The week's meals by day, then position. Empty for a week nobody planned.
      */
     meals: Array<PlannedMealDetail>;
+    /**
+     * When the week was last put on the shopping list, or none.
+     */
+    addedToShoppingAt: null | string;
 };
 
 /**
@@ -4947,6 +4983,51 @@ export type PlacePlannedMealResponses = {
 };
 
 export type PlacePlannedMealResponse = PlacePlannedMealResponses[keyof PlacePlannedMealResponses];
+
+export type AddWeekToShoppingListData = {
+    /**
+     * The ids of the planned meals to add.
+     */
+    body: AddWeekToShoppingListRequest;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The week's Monday, `yyyy-MM-dd`.
+         */
+        monday: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/week-plans/{monday}/shopping-list';
+};
+
+export type AddWeekToShoppingListErrors = {
+    /**
+     * The week is not a Monday (`week-invalid`), or no named meal is a recipe meal with a recipe (`no-recipe-meals-to-shop`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or a named meal is not in that week of its plan (`no-such-planned-meal`).
+     */
+    404: ProblemDetails;
+};
+
+export type AddWeekToShoppingListError = AddWeekToShoppingListErrors[keyof AddWeekToShoppingListErrors];
+
+export type AddWeekToShoppingListResponses = {
+    /**
+     * How many recipes went on, which replaced an earlier share, the list's new version and the week.
+     */
+    200: WeekAddedToShoppingListDetail;
+};
+
+export type AddWeekToShoppingListResponse = AddWeekToShoppingListResponses[keyof AddWeekToShoppingListResponses];
 
 export type GetRecipePlannedData = {
     body?: never;

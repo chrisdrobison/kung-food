@@ -56,3 +56,10 @@ export function plannedWords(date: string, today: string) {
   const ahead = (parse(date) - parse(today)) / dayMs
   return ahead > 6 ? dayInWords(date) : weekdayName(date)
 }
+
+/** When the week was put on the shopping list, as this device reads the time: "Wednesday 16 December at 14:05". */
+export function addedWords(at: string) {
+  const when = new Date(at)
+  const day = when.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+  return `${day} at ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+}

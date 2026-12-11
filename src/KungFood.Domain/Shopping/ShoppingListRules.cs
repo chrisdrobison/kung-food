@@ -107,6 +107,16 @@ public static class ShoppingListRules
         DateTimeOffset now
     ) => Add(WithoutRecipe(list, recipeId), entries, now);
 
+    /// <summary>Each recipe's earlier contributions replaced by its entries, one recipe after another, as one new list.</summary>
+    public static ShoppingList ReplaceRecipes(
+        ShoppingList list,
+        IEnumerable<(Guid RecipeId, IReadOnlyList<ShoppingEntry> Entries)> recipes,
+        DateTimeOffset now
+    ) =>
+        recipes.Aggregate(list, (current, recipe) =>
+            ReplaceRecipe(current, recipe.RecipeId, recipe.Entries, now)
+        );
+
     /// <summary>The list with the item checked or unchecked; null when it has no such item.</summary>
     public static ShoppingList? SetChecked(ShoppingList list, Guid itemId, bool isChecked) =>
         list.Items.Any(i => i.Id == itemId)

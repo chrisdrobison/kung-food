@@ -42,6 +42,10 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
                     $"""INSERT INTO "WeekPlans" ("HouseholdId", "Monday", "CreatedAt") VALUES ({householdId}, {monday}, now()) ON CONFLICT DO NOTHING""",
                     cancellationToken
                 );
+                await db.Database.ExecuteSqlAsync(
+                    $"""UPDATE "WeekPlans" SET "AddedToShoppingAt" = {changed.AddedToShoppingAt} WHERE "HouseholdId" = {householdId} AND "Monday" = {monday}""",
+                    cancellationToken
+                );
                 await db
                     .PlannedMeals.Where(m => m.HouseholdId == householdId && m.Monday == monday)
                     .ExecuteDeleteAsync(cancellationToken);
@@ -84,7 +88,12 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
             .OrderBy(m => m.Day)
             .ThenBy(m => m.Position)
             .ToListAsync(cancellationToken);
-        return new Domain.Planning.WeekPlan(monday, [.. rows.Select(ToDomain)]);
+        var addedAt = await db
+            .WeekPlans.AsNoTracking()
+            .Where(p => p.HouseholdId == householdId && p.Monday == monday)
+            .Select(p => p.AddedToShoppingAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        return new Domain.Planning.WeekPlan(monday, [.. rows.Select(ToDomain)], addedAt);
     }
 
     // The delete above bypasses the change tracker, which may still hold these rows from an earlier read or add.

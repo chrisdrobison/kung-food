@@ -21,6 +21,42 @@ public sealed class PlanScreen(Device device)
         await Expect(Page.Locator("[data-plan-day]")).ToHaveCountAsync(7);
     }
 
+    public async Task GoToNextWeekAsync()
+    {
+        var week = Page.Locator("[data-plan-week]");
+        var current = await week.GetAttributeAsync("data-week");
+        await device.Page.RunAndWaitForResponseAsync(
+            () => Page.Locator("[data-plan-next]").ClickAsync(),
+            response =>
+                response.Url.Contains("/week-plans/", StringComparison.Ordinal)
+                && response.Request.Method == "GET"
+        );
+        await Expect(week).Not.ToHaveAttributeAsync("data-week", current!);
+        await Expect(Page.Locator("[data-plan-empty]")).ToBeVisibleAsync();
+    }
+
+    public async Task AddTheWeekToTheShoppingListAsync()
+    {
+        await Page.Locator("[data-plan-shop]").ClickAsync();
+        var confirm = Dialog.Locator("[data-plan-shop-confirm]");
+        await Expect(confirm).ToBeEnabledAsync();
+        await device.Page.RunAndWaitForResponseAsync(
+            () => confirm.ClickAsync(),
+            response =>
+                response.Url.EndsWith("/shopping-list", StringComparison.Ordinal)
+                && response.Request.Method == "POST"
+        );
+        await Expect(Dialog.Locator("[data-plan-shop-done]")).ToBeVisibleAsync();
+    }
+
+    public async Task FollowTheShoppingListLinkAsync()
+    {
+        await Dialog.Locator("[data-plan-shop-link]").ClickAsync();
+        await Expect(device.Page).ToHaveURLAsync(new Regex("/shopping$"));
+        await Expect(device.Page.Locator("[data-shopping-page]")).ToBeVisibleAsync();
+        await Expect(Dialog).ToBeHiddenAsync();
+    }
+
     public async Task AddRecipeAsync(string title, string day)
     {
         await DayOf(day).Locator("[data-plan-add]").ClickAsync();
