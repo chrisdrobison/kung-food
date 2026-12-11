@@ -18,6 +18,16 @@ public sealed class CookLogSteps(AppScreens screens, EaterSeeder eaters)
     public Task WhenISaveTheForm(string lovedBy, string refusedBy) =>
         screens.CookLog.SaveVerdictsAsync(lovedBy, refusedBy);
 
+    [When("I open the cook form")]
+    public Task WhenIOpenTheCookForm() => screens.CookLog.OpenFormAsync();
+
+    [Then("the cook form has a verdict row for {string}")]
+    public Task ThenTheFormHasARowFor(string eater) =>
+        screens.CookLog.ShouldHaveARowForAsync(eater);
+
+    [When("I close the cook form")]
+    public Task WhenICloseTheCookForm() => screens.CookLog.CloseFormAsync();
+
     [Then("the recipe says it was cooked once, today")]
     public Task ThenTheRecipeSaysCookedOnce() => screens.CookLog.ShouldSayCookedOnceTodayAsync();
 
