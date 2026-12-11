@@ -17,6 +17,7 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
+# Every job runs a target of the Cake build (build/build.cs) through build.ps1, the same way a local run does.
 jobs:
   build:
     name: Build
@@ -30,10 +31,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      - run: dotnet restore KungFood.slnx
-      - run: dotnet build KungFood.slnx --no-restore --configuration Release
+      - run: ./build.ps1 Build --configuration Release
 
   architecture-tests:
     name: Architecture tests
@@ -47,11 +47,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      # The tests read every project's restored package graph, so restore the whole solution.
-      - run: dotnet restore KungFood.slnx
-      - run: dotnet test --project tests/KungFood.Architecture.Tests --configuration Release --report-trx --results-directory TestResults/architecture
+      - run: ./build.ps1 Test-Architecture --configuration Release
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -71,13 +69,35 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      - run: dotnet test --project tests/KungFood.Kitchen.Tests --configuration Release --report-trx --results-directory TestResults/kitchen
+      - run: ./build.ps1 Test-Kitchen --configuration Release
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-results-kitchen
+          path: TestResults/
+          if-no-files-found: ignore
+
+  food-weights-tests:
+    name: Food weights tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: ./build.ps1 Test-FoodWeights --configuration Release
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-food-weights
           path: TestResults/
           if-no-files-found: ignore
 
@@ -93,9 +113,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      - run: dotnet test --project tests/KungFood.Specs --configuration Release --report-trx --results-directory TestResults/specs
+      - run: ./build.ps1 Test-Specs --configuration Release
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -115,9 +135,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      - run: dotnet test --project tests/KungFood.Imaging.Tests --configuration Release --report-trx --results-directory TestResults/imaging
+      - run: ./build.ps1 Test-Imaging --configuration Release
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -137,9 +157,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      - run: dotnet test --project tests/KungFood.RecipePages.Tests --configuration Release --report-trx --results-directory TestResults/recipe-pages
+      - run: ./build.ps1 Test-RecipePages --configuration Release
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -159,9 +179,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      - run: dotnet test --project tests/KungFood.Documents.Tests --configuration Release --report-trx --results-directory TestResults/documents
+      - run: ./build.ps1 Test-Documents --configuration Release
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -181,9 +201,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      - run: dotnet test --project tests/KungFood.PageFetcher.Tests --configuration Release --report-trx --results-directory TestResults/page-fetcher
+      - run: ./build.ps1 Test-PageFetcher --configuration Release
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -203,9 +223,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      - run: dotnet test --project tests/KungFood.Models.Tests --configuration Release --report-trx --results-directory TestResults/models
+      - run: ./build.ps1 Test-Models --configuration Release
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -225,9 +245,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      - run: dotnet test --project tests/KungFood.Web.Tests --configuration Release --report-trx --results-directory TestResults/web-host
+      - run: ./build.ps1 Test-Web --configuration Release
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -252,12 +272,9 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      - name: Install web app packages
-        run: npm ci
-        working-directory: src/web
-      - run: dotnet test --project tests/KungFood.Integration.Tests --configuration Release --report-trx --results-directory TestResults/integration
+      - run: ./build.ps1 Test-Integration --configuration Release
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -269,31 +286,26 @@ jobs:
     name: Web checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: src/web
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
       - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
           cache-dependency-path: src/web/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run lint:rule-check
-      - run: npm run typecheck
-      - run: npm run build
-      - run: npm run check:tokens
-      - run: npm run check:contrast
-      - run: npm run check:icons
-      - run: npm run check:pwa
-      - run: npm run check:api
-      - run: npm run test
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: ./build.ps1 Web-Checks
       - name: Summarise Vitest results
         if: always()
         run: |
-          report=test-results/vitest.junit.xml
+          report=src/web/test-results/vitest.junit.xml
           [ -f "$report" ] || exit 0
           counts=$(grep -m1 -o '<testsuites[^>]*>' "$report")
           tests=$(echo "$counts" | sed -E 's/.* tests="([0-9]+)".*/\1/')
@@ -311,8 +323,6 @@ jobs:
     name: Acceptance journey
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      CONFIGURATION: Release
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -326,18 +336,15 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
       - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
-      - name: Install web app packages
-        run: npm ci
-        working-directory: src/web
       - name: Install Chromium
-        run: tests/KungFood.Acceptance/install-browser.sh --with-deps
-      - run: dotnet test --project tests/KungFood.Acceptance --configuration Release --report-trx --results-directory TestResults/acceptance
+        run: ./build.ps1 Install-Browser --configuration Release --with-deps
+      - run: ./build.ps1 Test-Acceptance --configuration Release
       - name: Summarise the acceptance journey
         if: always()
         run: |

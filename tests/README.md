@@ -1,6 +1,6 @@
 # Tests
 
-Test behaviour, not code ([hard rule 2](../CLAUDE.md#hard-rules)). The tiers, fastest first. All run with TUnit through `dotnet test --project <folder>`.
+Test behaviour, not code ([hard rule 2](../CLAUDE.md#hard-rules)). The tiers, fastest first. All run with TUnit. Each tier is a target of the Cake build (`./build.ps1 Test-Specs`, `./build.ps1 --description` lists them; [ADR 0056](../doc/decisions/0056-one-cake-build.md)), and CI runs the same targets.
 
 | Tier | Project | Needs Docker | What it proves |
 |---|---|---|---|
