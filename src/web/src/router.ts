@@ -19,12 +19,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/recipes/:recipeId/history', name: 'recipe-history', component: () => import('./pages/RecipeHistoryPage.vue'), props: true },
   { path: '/cookbooks', name: 'cookbooks', component: () => import('./pages/CookbooksPage.vue') },
   { path: '/cookbooks/:cookbookId', name: 'cookbook', component: () => import('./pages/CookbookPage.vue') },
-  {
-    path: '/plan',
-    name: 'plan',
-    component: () => import('./pages/PlaceholderPage.vue'),
-    meta: { title: 'Plan', description: 'The week plan will be built here.' },
-  },
+  { path: '/plan/:week?', name: 'plan', component: () => import('./pages/PlanPage.vue') },
   {
     path: '/pantry',
     name: 'pantry',

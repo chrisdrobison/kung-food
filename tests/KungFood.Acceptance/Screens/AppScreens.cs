@@ -26,6 +26,8 @@ public sealed class AppScreens(Device device)
 
     public ShoppingScreen Shopping { get; } = new(device);
 
+    public PlanScreen Plan { get; } = new(device);
+
     public RecipeEditorScreen Editor { get; } = new(device);
 
     public RecipeHistoryScreen History { get; } = new(device);

@@ -1,0 +1,546 @@
+using System.Net;
+using System.Text.Json;
+using KungFood.Contracts;
+using KungFood.Domain.Eaters;
+using KungFood.Domain.Households;
+using KungFood.Repositories;
+using KungFood.Testing;
+using KungFood.Web.Auth;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Wolverine;
+using LiveRecipesController = KungFood.Web.Controllers.RecipesController;
+using LiveWeekPlansController = KungFood.Web.Controllers.WeekPlansController;
+
+namespace KungFood.Web.Tests;
+
+// The real controllers and handlers behind the API host, with recipes and week plans held in memory and a household of two eaters.
+public class WeekPlansOverTheApi
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly Guid Household = Guid.NewGuid();
+    private static readonly Guid Account = Guid.NewGuid();
+    private static readonly Guid Robin = Guid.NewGuid();
+    private static readonly Guid Elsewhere = Guid.NewGuid();
+    private static readonly DateOnly Week = new(2026, 12, 14);
+    private static readonly DateOnly Tuesday = new(2026, 12, 15);
+    private static readonly DateOnly Friday = new(2026, 12, 18);
+
+    [Test]
+    public async Task A_week_nobody_planned_reads_as_an_empty_200_with_the_households_eaters()
+    {
+        using var site = Site();
+
+        var read = await Plans(site).Get(Household, Week, CancellationToken.None);
+
+        await Assert.That(StatusOf(read)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert
+            .That(JsonSerializer.Serialize(ValueOf(read), Json))
+            .IsEqualTo(
+                $$"""{"week":"2026-12-14","eaters":[{"id":"{{Account}}","name":"Sam"},{"id":"{{Robin}}","name":"Robin"}],"meals":[]}"""
+            );
+    }
+
+    [Test]
+    public async Task Adding_a_recipe_to_Tuesday_is_a_200_that_shows_the_whole_week_with_everyone_eating()
+    {
+        using var site = Site();
+        var chili = await MakeRecipe(site, "Chili");
+
+        var added = await Add(
+            site,
+            $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{chili}}","scale":{"numerator":2,"denominator":1},"note":" Hot "}"""
+        );
+
+        var meal = ValueOf(added).Meals.Single();
+        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert
+            .That(JsonSerializer.Serialize(meal with { Id = Guid.Empty }, Json))
+            .IsEqualTo(
+                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-15","position":0,"kind":"Recipe","recipeGone":false,"scale":{"numerator":2,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true,"recipeId":"{{chili}}","title":"Chili","note":"Hot"}"""
+            );
+        var again = ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None));
+        await Assert.That(again.Meals.Single().Id).IsEqualTo(meal.Id);
+    }
+
+    [Test]
+    public async Task Eating_out_has_no_recipe_id_and_no_title()
+    {
+        using var site = Site();
+
+        var added = await Add(site, """{"day":"2026-12-16","kind":"EatingOut"}""");
+
+        await Assert
+            .That(
+                JsonSerializer.Serialize(
+                    ValueOf(added).Meals.Single() with
+                    {
+                        Id = Guid.Empty,
+                    },
+                    Json
+                )
+            )
+            .IsEqualTo(
+                $$"""{"id":"00000000-0000-0000-0000-000000000000","day":"2026-12-16","position":0,"kind":"EatingOut","recipeGone":false,"scale":{"numerator":1,"denominator":1},"eaterIds":["{{Account}}","{{Robin}}"],"everyone":true}"""
+            );
+    }
+
+    [Test]
+    public async Task Changing_a_meal_replaces_its_scale_eaters_and_note()
+    {
+        using var site = Site();
+        var chili = await MakeRecipe(site, "Chili");
+        var meal = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{chili}}"}""")
+        )
+            .Meals.Single();
+
+        var changed = await Plans(site)
+            .Change(
+                Household,
+                Week,
+                meal.Id,
+                Body<PlannedMealChanges>(
+                    $$"""{"scale":{"numerator":3,"denominator":2},"eaterIds":["{{Robin}}"],"note":"Mild"}"""
+                ),
+                CancellationToken.None
+            );
+
+        var shown = ValueOf(changed).Meals.Single();
+        await Assert.That(StatusOf(changed)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert.That(shown.Scale).IsEqualTo(new Fraction(3, 2));
+        await Assert.That(shown.EaterIds).IsEquivalentTo([Robin]);
+        await Assert.That(shown.Everyone).IsFalse();
+        await Assert.That(shown.Note).IsEqualTo("Mild");
+    }
+
+    [Test]
+    public async Task Moving_a_meal_places_it_on_another_day_and_removing_one_takes_it_off()
+    {
+        using var site = Site();
+        var chili = await MakeRecipe(site, "Chili");
+        var soup = await MakeRecipe(site, "Soup");
+        var first = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{chili}}"}""")
+        )
+            .Meals.Single();
+        await Add(site, $$"""{"day":"2026-12-18","kind":"Recipe","recipeId":"{{soup}}"}""");
+
+        var moved = await Plans(site)
+            .Place(
+                Household,
+                Week,
+                first.Id,
+                Body<PlannedMealPlace>("""{"day":"2026-12-18","position":0}"""),
+                CancellationToken.None
+            );
+        var removed = await Plans(site).Remove(Household, Week, first.Id, CancellationToken.None);
+
+        await Assert.That(StatusOf(moved)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert
+            .That(ValueOf(moved).Meals.Select(m => (m.Title!, m.Day, m.Position)))
+            .IsEquivalentTo([("Chili", Friday, 0), ("Soup", Friday, 1)]);
+        await Assert.That(StatusOf(removed)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert.That(ValueOf(removed).Meals.Select(m => m.Title!)).IsEquivalentTo(["Soup"]);
+    }
+
+    [Test]
+    public async Task A_meal_whose_recipe_was_deleted_stays_and_says_so()
+    {
+        using var site = Site();
+        var chili = await MakeRecipe(site, "Chili");
+        await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{chili}}"}""");
+
+        await Recipes(site).Delete(Household, chili, CancellationToken.None);
+
+        var meal = ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None))
+            .Meals.Single();
+        await Assert.That(meal.RecipeGone).IsTrue();
+        await Assert.That(meal.Title).IsEqualTo("Chili");
+        await Assert.That(meal.RecipeId).IsEqualTo(chili);
+    }
+
+    [Test]
+    public async Task A_day_that_is_not_a_Monday_is_a_400_week_invalid_with_its_reason()
+    {
+        using var site = Site();
+
+        var read = await Plans(site).Get(Household, Tuesday, CancellationToken.None);
+
+        await Assert.That(StatusOf(read)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert.That(ProblemOf(read).Type).IsEqualTo("urn:kungfood:problem:week-invalid");
+        await Assert.That(ProblemOf(read).Extensions["reason"]).IsEqualTo("not-monday");
+    }
+
+    [Test]
+    [Arguments("""{"day":"2026-12-21","kind":"EatingOut"}""", "planned-place-invalid")]
+    [Arguments("""{"day":"2026-12-15","kind":"Recipe"}""", "planned-meal-kind-invalid")]
+    [Arguments(
+        """{"day":"2026-12-15","kind":"EatingOut","note":"%LONG%"}""",
+        "planned-meal-note-too-long"
+    )]
+    [Arguments(
+        """{"day":"2026-12-15","kind":"EatingOut","eaterIds":[]}""",
+        "planned-meal-eaters-invalid"
+    )]
+    [Arguments(
+        """{"day":"2026-12-15","kind":"EatingOut","eaterIds":["00000000-0000-0000-0000-000000000001"]}""",
+        "planned-meal-eaters-invalid"
+    )]
+    [Arguments(
+        """{"day":"2026-12-15","kind":"EatingOut","scale":{"numerator":0,"denominator":1}}""",
+        "planned-meal-scale-invalid"
+    )]
+    public async Task A_meal_that_breaks_a_rule_is_a_400_with_its_problem_and_plans_nothing(
+        string body,
+        string problem
+    )
+    {
+        using var site = Site();
+
+        var added = await Add(site, body.Replace("%LONG%", new string('x', 201)));
+
+        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert.That(ProblemOf(added).Type).IsEqualTo($"urn:kungfood:problem:{problem}");
+        await Assert
+            .That(ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None)).Meals)
+            .IsEmpty();
+    }
+
+    [Test]
+    public async Task A_recipe_that_is_not_in_the_household_is_a_404()
+    {
+        using var site = Site();
+
+        var added = await Add(
+            site,
+            $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{Guid.NewGuid()}}"}"""
+        );
+
+        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert.That(ProblemOf(added).Type).IsEqualTo("urn:kungfood:problem:no-such-recipe");
+    }
+
+    [Test]
+    public async Task A_thirteenth_meal_on_a_day_is_a_409()
+    {
+        using var site = Site();
+        for (var meal = 0; meal < 12; meal++)
+            await Add(site, """{"day":"2026-12-15","kind":"EatingOut"}""");
+
+        var added = await Add(site, """{"day":"2026-12-15","kind":"EatingOut"}""");
+
+        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status409Conflict);
+        await Assert.That(ProblemOf(added).Type).IsEqualTo("urn:kungfood:problem:plan-day-full");
+    }
+
+    [Test]
+    public async Task Changing_moving_or_removing_a_meal_that_is_not_there_is_a_404_and_a_bad_place_is_a_400()
+    {
+        using var site = Site();
+        var meal = ValueOf(await Add(site, """{"day":"2026-12-15","kind":"EatingOut"}"""))
+            .Meals.Single();
+        var missing = Guid.NewGuid();
+
+        var changed = await Plans(site)
+            .Change(
+                Household,
+                Week,
+                missing,
+                Body<PlannedMealChanges>("{}"),
+                CancellationToken.None
+            );
+        var moved = await Plans(site)
+            .Place(
+                Household,
+                Week,
+                missing,
+                Body<PlannedMealPlace>("""{"day":"2026-12-16","position":0}"""),
+                CancellationToken.None
+            );
+        var removed = await Plans(site).Remove(Household, Week, missing, CancellationToken.None);
+        var outside = await Plans(site)
+            .Place(
+                Household,
+                Week,
+                meal.Id,
+                Body<PlannedMealPlace>("""{"day":"2026-12-21","position":0}"""),
+                CancellationToken.None
+            );
+        var below = await Plans(site)
+            .Place(
+                Household,
+                Week,
+                meal.Id,
+                Body<PlannedMealPlace>("""{"day":"2026-12-16","position":-1}"""),
+                CancellationToken.None
+            );
+
+        await Assert.That(StatusOf(changed)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert
+            .That(ProblemOf(changed).Type)
+            .IsEqualTo("urn:kungfood:problem:no-such-planned-meal");
+        await Assert.That(StatusOf(moved)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert.That(StatusOf(removed)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert.That(StatusOf(outside)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert.That(ProblemOf(outside).Extensions["reason"]).IsEqualTo("day-outside-week");
+        await Assert.That(ProblemOf(below).Extensions["reason"]).IsEqualTo("position-below-zero");
+    }
+
+    [Test]
+    public async Task Another_household_neither_reads_nor_changes_the_plan_nor_plans_our_recipe()
+    {
+        using var site = Site();
+        var chili = await MakeRecipe(site, "Chili");
+        var meal = ValueOf(
+            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{chili}}"}""")
+        )
+            .Meals.Single();
+        var theirs = Plans(site, Elsewhere);
+
+        var read = await theirs.Get(Elsewhere, Week, CancellationToken.None);
+        var added = await theirs.Add(
+            Elsewhere,
+            Week,
+            Body<NewPlannedMeal>(
+                $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{chili}}"}"""
+            ),
+            CancellationToken.None
+        );
+        var changed = await theirs.Change(
+            Elsewhere,
+            Week,
+            meal.Id,
+            Body<PlannedMealChanges>("{}"),
+            CancellationToken.None
+        );
+        var moved = await theirs.Place(
+            Elsewhere,
+            Week,
+            meal.Id,
+            Body<PlannedMealPlace>("""{"day":"2026-12-16","position":0}"""),
+            CancellationToken.None
+        );
+        var removed = await theirs.Remove(Elsewhere, Week, meal.Id, CancellationToken.None);
+        var planned = await theirs.GetPlanned(Elsewhere, chili, Week, CancellationToken.None);
+
+        await Assert.That(ValueOf(read).Meals).IsEmpty();
+        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert.That(StatusOf(changed)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert.That(StatusOf(moved)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert.That(StatusOf(removed)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert.That(StatusOf(planned)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert
+            .That(
+                ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None))
+                    .Meals.Single()
+                    .Id
+            )
+            .IsEqualTo(meal.Id);
+    }
+
+    [Test]
+    public async Task The_next_planned_day_of_a_recipe_is_the_first_on_or_after_the_date_given_or_none()
+    {
+        using var site = Site();
+        var chili = await MakeRecipe(site, "Chili");
+        var soup = await MakeRecipe(site, "Soup");
+        await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{chili}}"}""");
+        await Add(site, $$"""{"day":"2026-12-18","kind":"Recipe","recipeId":"{{chili}}"}""");
+
+        var onTuesday = await Plans(site)
+            .GetPlanned(Household, chili, Tuesday, CancellationToken.None);
+        var afterTuesday = await Plans(site)
+            .GetPlanned(Household, chili, Tuesday.AddDays(1), CancellationToken.None);
+        var afterFriday = await Plans(site)
+            .GetPlanned(Household, chili, Friday.AddDays(1), CancellationToken.None);
+        var neverPlanned = await Plans(site)
+            .GetPlanned(Household, soup, Week, CancellationToken.None);
+        var unknown = await Plans(site)
+            .GetPlanned(Household, Guid.NewGuid(), Week, CancellationToken.None);
+
+        await Assert
+            .That(JsonSerializer.Serialize(ValueOf(onTuesday), Json))
+            .IsEqualTo("""{"on":"2026-12-15"}""");
+        await Assert.That(ValueOf(afterTuesday).On).IsEqualTo(Friday);
+        await Assert
+            .That(JsonSerializer.Serialize(ValueOf(afterFriday), Json))
+            .IsEqualTo("""{"on":null}""");
+        await Assert.That(ValueOf(neverPlanned).On).IsNull();
+        await Assert.That(StatusOf(unknown)).IsEqualTo(StatusCodes.Status404NotFound);
+    }
+
+    [Test]
+    [Arguments("GET", "/week-plans/2026-12-14")]
+    [Arguments("POST", "/week-plans/2026-12-14/meals")]
+    [Arguments("PUT", "/week-plans/2026-12-14/meals/{id}")]
+    [Arguments("PUT", "/week-plans/2026-12-14/meals/{id}/place")]
+    [Arguments("DELETE", "/week-plans/2026-12-14/meals/{id}")]
+    [Arguments("GET", "/recipes/{id}/planned?from=2026-12-14")]
+    public async Task Every_week_plan_endpoint_refuses_a_signed_out_request(
+        string method,
+        string path
+    )
+    {
+        using var site = new BuiltSite();
+        using var client = site.CreateClient();
+        var request = new HttpRequestMessage(
+            new HttpMethod(method),
+            $"/api/households/{Guid.NewGuid()}{path.Replace("{id}", Guid.NewGuid().ToString())}"
+        );
+        request.Headers.Add("X-KF-Request", "1");
+
+        var response = await client.SendAsync(request);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+    }
+
+    private static Task<ActionResult<WeekPlanDetail>> Add(
+        WebApplicationFactory<Program> site,
+        string body
+    ) => Plans(site).Add(Household, Week, Body<NewPlannedMeal>(body), CancellationToken.None);
+
+    private static async Task<Guid> MakeRecipe(WebApplicationFactory<Program> site, string title)
+    {
+        var created = await Recipes(site)
+            .Create(
+                Household,
+                Body<NewRecipe>(JsonSerializer.Serialize(new { title }, Json)),
+                CancellationToken.None
+            );
+        return ValueOf<RecipeDetail>(created).Id;
+    }
+
+    private static WebApplicationFactory<Program> Site() =>
+        new BuiltSite().WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IRecipeRepository>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.RemoveAll<IRecipePhotoRepository>();
+                services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
+                services.RemoveAll<IImportRepository>();
+                services.AddSingleton<IImportRepository, InMemoryImports>();
+                services.RemoveAll<IHouseholdRepository>();
+                services.RemoveAll<IEaterRepository>();
+                services.AddSingleton<HouseholdOfTwo>();
+                services.AddSingleton<IHouseholdRepository>(sp =>
+                    sp.GetRequiredService<HouseholdOfTwo>()
+                );
+                services.AddSingleton<IEaterRepository>(sp =>
+                    sp.GetRequiredService<HouseholdOfTwo>()
+                );
+            })
+        );
+
+    private static DefaultHttpContext HttpOf(WebApplicationFactory<Program> site, Guid household)
+    {
+        var http = new DefaultHttpContext
+        {
+            RequestServices = site.Services.CreateScope().ServiceProvider,
+        };
+        http.Features.Set(new CallerFeature(new Caller(Account, household)));
+        return http;
+    }
+
+    private static LiveWeekPlansController Plans(
+        WebApplicationFactory<Program> site,
+        Guid? household = null
+    )
+    {
+        var http = HttpOf(site, household ?? Household);
+        return new LiveWeekPlansController(http.RequestServices.GetRequiredService<IMessageBus>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = http },
+        };
+    }
+
+    private static LiveRecipesController Recipes(WebApplicationFactory<Program> site)
+    {
+        var http = HttpOf(site, Household);
+        return new LiveRecipesController(http.RequestServices.GetRequiredService<IMessageBus>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = http },
+        };
+    }
+
+    private static T Body<T>(string json) => JsonSerializer.Deserialize<T>(json, Json)!;
+
+    private static ProblemDetails ProblemOf<T>(ActionResult<T> result) =>
+        (ProblemDetails)((ObjectResult)result.Result!).Value!;
+
+    private static T ValueOf<T>(ActionResult<T> result) =>
+        ((ObjectResult)result.Result!).Value is ProblemDetails problem
+            ? throw new InvalidOperationException($"{problem.Status}: {problem.Detail}")
+            : (T)((ObjectResult)result.Result!).Value!;
+
+    private static int StatusOf<T>(ActionResult<T> result) =>
+        ((ObjectResult)result.Result!).StatusCode ?? StatusCodes.Status200OK;
+
+    // Sam the member and Robin, an eater with no login, in the one household the spec uses; any other household has nobody.
+    private sealed class HouseholdOfTwo : IHouseholdRepository, IEaterRepository
+    {
+        public Task<Household?> FindAsync(
+            Guid householdId,
+            CancellationToken cancellationToken = default
+        ) =>
+            Task.FromResult<Household?>(
+                new Household(
+                    householdId,
+                    "Test",
+                    householdId == WeekPlansOverTheApi.Household
+                        ?
+                        [
+                            new Member(
+                                Account,
+                                "Sam",
+                                KungFood.Domain.Households.HouseholdRole.Owner
+                            ),
+                        ]
+                        : []
+                )
+            );
+
+        public Task<bool> IsMemberAsync(
+            Guid householdId,
+            Guid accountId,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(true);
+
+        public Task<IReadOnlyList<Household>> ForAccountAsync(
+            Guid accountId,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Eater>> ListAsync(
+            Guid householdId,
+            CancellationToken cancellationToken = default
+        ) =>
+            Task.FromResult<IReadOnlyList<Eater>>(
+                householdId == WeekPlansOverTheApi.Household
+                    ? [new Eater(Robin, "Robin", null, [])]
+                    : []
+            );
+
+        public Task<Eater?> FindAsync(
+            Guid householdId,
+            Guid eaterId,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException();
+
+        public Task SaveAsync(
+            Guid householdId,
+            Eater eater,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException();
+
+        public Task<bool> RemoveAsync(
+            Guid householdId,
+            Guid eaterId,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException();
+    }
+}

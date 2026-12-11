@@ -1,0 +1,288 @@
+using FluentResults;
+using KungFood.Application.Planning;
+using KungFood.Application.Recipes;
+using KungFood.Contracts;
+using KungFood.Domain.Planning;
+using KungFood.Web.Auth;
+using KungFood.Web.Mapping;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Wolverine;
+
+namespace KungFood.Web.Controllers;
+
+/// <summary>A household's week plans: the meals planned by hand on the days of a week, which starts on a Monday.</summary>
+[ApiController]
+[Route("/api/households/{householdId:guid}")]
+[Authorize(Policy = HouseholdMemberPolicy.Name)]
+public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
+{
+    private const string Week = "week-plans/{monday}";
+
+    /// <summary>Reads a week's plan.</summary>
+    /// <remarks>A week nobody planned reads as an empty one; its plan is made by the first meal added.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
+    /// <response code="200">The week's meals by day, then position, with the household's eaters.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), or cannot be read as a date.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household.</response>
+    [HttpGet(Week, Name = "GetWeekPlan")]
+    [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<WeekPlanDetail>> Get(
+        Guid householdId,
+        DateOnly monday,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<WeekPlanView>>(
+                new GetWeekPlan(HttpContext.Caller(), monday),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Puts a meal at the end of a day.</summary>
+    /// <remarks>
+    /// A recipe meal keeps the recipe's title as it is now, so the meal can still be named if the recipe is deleted. Eaters left out
+    /// means everyone in the household now. A day holds at most 12 meals.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
+    /// <param name="request">The day, the kind, and for a recipe its id and scale; who eats; a note.</param>
+    /// <response code="200">The week as it is now.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), the day is not in it (`planned-place-invalid`), the kind and recipe do not go together (`planned-meal-kind-invalid`), the scale is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`) or the eaters are not valid (`planned-meal-eaters-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such recipe in it.</response>
+    /// <response code="409">The day already holds 12 meals (`plan-day-full`).</response>
+    [HttpPost($"{Week}/meals", Name = "AddPlannedMeal")]
+    [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<WeekPlanDetail>> Add(
+        Guid householdId,
+        DateOnly monday,
+        NewPlannedMeal request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<WeekPlanView>>(
+                request.ToCommand(HttpContext.Caller(), monday),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Changes a planned meal's scale, eaters and note.</summary>
+    /// <remarks>All three replace what is there; leaving one out means 1, everyone, and no note. The scale of an eating-out meal stays 1.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
+    /// <param name="mealId">The planned meal's id.</param>
+    /// <param name="request">The new scale, eaters and note.</param>
+    /// <response code="200">The week as it is now.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), the scale is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`) or the eaters are not valid (`planned-meal-eaters-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such meal in that week of its plan (`no-such-planned-meal`).</response>
+    [HttpPut($"{Week}/meals/{{mealId:guid}}", Name = "ChangePlannedMeal")]
+    [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<WeekPlanDetail>> Change(
+        Guid householdId,
+        DateOnly monday,
+        Guid mealId,
+        PlannedMealChanges request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<WeekPlanView>>(
+                request.ToCommand(HttpContext.Caller(), monday, mealId),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Moves a planned meal to a day and a place in it.</summary>
+    /// <remarks>The position counts the day without the meal, so the same call reorders a day and moves between days. Positions stay without gaps in both days.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
+    /// <param name="mealId">The planned meal's id.</param>
+    /// <param name="request">The day and the position.</param>
+    /// <response code="200">The week as it is now.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), or the day is not in the week or the position is below 0 (`planned-place-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such meal in that week of its plan (`no-such-planned-meal`).</response>
+    /// <response code="409">The day it moves to already holds 12 meals (`plan-day-full`).</response>
+    [HttpPut($"{Week}/meals/{{mealId:guid}}/place", Name = "PlacePlannedMeal")]
+    [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<WeekPlanDetail>> Place(
+        Guid householdId,
+        DateOnly monday,
+        Guid mealId,
+        PlannedMealPlace request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<WeekPlanView>>(
+                new PlacePlannedMeal(
+                    HttpContext.Caller(),
+                    monday,
+                    mealId,
+                    request.Day,
+                    request.Position
+                ),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Takes a planned meal off the plan.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
+    /// <param name="mealId">The planned meal's id.</param>
+    /// <response code="200">The week as it is now.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such meal in that week of its plan (`no-such-planned-meal`).</response>
+    [HttpDelete($"{Week}/meals/{{mealId:guid}}", Name = "RemovePlannedMeal")]
+    [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<WeekPlanDetail>> Remove(
+        Guid householdId,
+        DateOnly monday,
+        Guid mealId,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<WeekPlanView>>(
+                new RemovePlannedMeal(HttpContext.Caller(), monday, mealId),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Says when a recipe is next planned.</summary>
+    /// <remarks>
+    /// The client passes its own date as `from`, because the server does not know what day it is where the household lives.
+    /// A recipe planned on `from` itself counts. A recipe that was never planned, or only before `from`, has no date.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <param name="from">The earliest day to look at, <c>yyyy-MM-dd</c>.</param>
+    /// <response code="200">The first planned day, or none.</response>
+    /// <response code="400">`from` cannot be read as a date.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such recipe in it.</response>
+    [HttpGet("recipes/{recipeId:guid}/planned", Name = "GetRecipePlanned")]
+    [ProducesResponseType<RecipePlannedDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<RecipePlannedDetail>> GetPlanned(
+        Guid householdId,
+        Guid recipeId,
+        [FromQuery] DateOnly from,
+        CancellationToken cancellationToken
+    )
+    {
+        var next = await bus.InvokeAsync<Result<DateOnly?>>(
+            new GetNextPlanned(HttpContext.Caller(), recipeId, from),
+            cancellationToken
+        );
+        return next.IsSuccess ? Ok(new RecipePlannedDetail(next.Value)) : Refused(next.Errors[0]);
+    }
+
+    private ActionResult<WeekPlanDetail> Answer(Result<WeekPlanView> result) =>
+        result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+
+    private ActionResult Refused(IError error)
+    {
+        switch (error)
+        {
+            case WeekInvalid refusal:
+                var week = Problems.WeekInvalid.Refusing(
+                    refusal.Problem == WeekProblem.NotMonday
+                        ? "A week is named by its Monday."
+                        : "The week is outside the dates kept."
+                );
+                week.Extensions["reason"] =
+                    refusal.Problem == WeekProblem.NotMonday ? "not-monday" : "out-of-range";
+                return StatusCode(Problems.WeekInvalid.Status, week);
+            case PlannedPlaceInvalid refusal:
+                var place = Problems.PlannedPlaceInvalid.Refusing(
+                    refusal.DayOutsideWeek
+                        ? "The day must be one of the seven days of the week."
+                        : "The position must be 0 or more."
+                );
+                place.Extensions["reason"] = refusal.DayOutsideWeek
+                    ? "day-outside-week"
+                    : "position-below-zero";
+                return StatusCode(Problems.PlannedPlaceInvalid.Status, place);
+            case PlannedMealKindInvalid:
+                return StatusCode(
+                    Problems.PlannedMealKindInvalid.Status,
+                    Problems.PlannedMealKindInvalid.Refusing(
+                        "A recipe meal needs a recipe, and an eating-out meal has none."
+                    )
+                );
+            case PlannedMealScaleInvalid refusal:
+                return StatusCode(
+                    Problems.PlannedMealScaleInvalid.Status,
+                    Problems.PlannedMealScaleInvalid.Refusing(
+                        $"The scale must be above 0, with a numerator and a denominator of at most {refusal.Limit}."
+                    )
+                );
+            case PlannedMealNoteTooLong refusal:
+                return StatusCode(
+                    Problems.PlannedMealNoteTooLong.Status,
+                    Problems.PlannedMealNoteTooLong.Refusing(
+                        $"A note is at most {refusal.Limit} characters."
+                    )
+                );
+            case PlannedMealEatersInvalid refusal:
+                var eaters = Problems.PlannedMealEatersInvalid.Refusing(
+                    refusal.Problem switch
+                    {
+                        PlannedMealEatersProblem.Empty => "At least one eater must be eating.",
+                        PlannedMealEatersProblem.Unknown => "An eater is not in this household.",
+                        _ => "An eater is named twice.",
+                    }
+                );
+                eaters.Extensions["reason"] = refusal.Problem switch
+                {
+                    PlannedMealEatersProblem.Empty => "empty",
+                    PlannedMealEatersProblem.Unknown => "unknown",
+                    _ => "repeated",
+                };
+                return StatusCode(Problems.PlannedMealEatersInvalid.Status, eaters);
+            case PlanDayFull refusal:
+                return StatusCode(
+                    Problems.PlanDayFull.Status,
+                    Problems.PlanDayFull.Refusing($"A day holds at most {refusal.Limit} meals.")
+                );
+            case NoSuchPlannedMeal:
+                return StatusCode(
+                    Problems.NoSuchPlannedMeal.Status,
+                    Problems.NoSuchPlannedMeal.Refusing(
+                        "There is no meal with that id planned in that week of this household."
+                    )
+                );
+            case NoSuchRecipe:
+                return StatusCode(
+                    Problems.NoSuchRecipe.Status,
+                    Problems.NoSuchRecipe.Refusing(
+                        "There is no recipe with that id in this household."
+                    )
+                );
+            default:
+                return StatusCode(StatusCodes.Status500InternalServerError);
+        }
+    }
+}

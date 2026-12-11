@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210215414_AddShoppingListVersion";
+    public override string LastMigrationId => "20261211122444_AddWeekPlans";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -678,6 +678,86 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("HouseholdId", "At");
 
                 b.ToTable("ModelCalls");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Planning.PlannedMeal", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date");
+
+                b.PrimitiveCollection<Guid[]>("EaterIds")
+                    .IsRequired()
+                    .HasColumnType("uuid[]");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateOnly>("Monday")
+                    .HasColumnType("date");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.Property<Guid?>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("RecipeTitle")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<BigInteger>("ScaleDenominator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger>("ScaleNumerator")
+                    .HasColumnType("numeric");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "RecipeId", "Day");
+
+                b.HasIndex("HouseholdId", "Monday", "Day", "Position");
+
+                b.ToTable("PlannedMeals", t =>
+                    {
+                        t.HasCheckConstraint("CK_PlannedMeals_Day", "\"Day\" >= \"Monday\" AND \"Day\" <= \"Monday\" + 6");
+
+                        t.HasCheckConstraint("CK_PlannedMeals_Kind", "(\"Kind\" = 'Recipe' AND \"RecipeId\" IS NOT NULL) OR (\"Kind\" = 'EatingOut' AND \"RecipeId\" IS NULL)");
+
+                        t.HasCheckConstraint("CK_PlannedMeals_Position", "\"Position\" >= 0");
+
+                        t.HasCheckConstraint("CK_PlannedMeals_Scale", "\"ScaleNumerator\" > 0 AND \"ScaleDenominator\" > 0");
+                    });
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Planning.WeekPlan", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateOnly>("Monday")
+                    .HasColumnType("date");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("HouseholdId", "Monday");
+
+                b.ToTable("WeekPlans", t =>
+                    {
+                        t.HasCheckConstraint("CK_WeekPlans_Monday", "EXTRACT(ISODOW FROM \"Monday\") = 1");
+                    });
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.RecipePhotos.RecipePhoto", b =>
@@ -1340,6 +1420,24 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Models.ModelCall", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Planning.PlannedMeal", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Planning.WeekPlan", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "Monday")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Planning.WeekPlan", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
                     .WithMany()

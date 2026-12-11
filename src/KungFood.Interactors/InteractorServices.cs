@@ -34,6 +34,7 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<ICookbookRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<ICookLogRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IShoppingListRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IWeekPlanRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IImportRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IArchiveRestoreRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IPageFetcher>();

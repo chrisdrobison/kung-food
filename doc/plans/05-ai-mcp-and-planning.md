@@ -66,6 +66,8 @@ The MCP Apps extension lets a tool return an interactive view that Claude and Ch
 
 ## Meal planner
 
+Built ([ADR 0051](../decisions/0051-week-plan-by-hand.md), issue 207): a week plan by hand. One plan per household and week, named by its Monday, with meals (a recipe at an exact scale, or eating out) per day, who eats, a note, moved by mouse, touch and keyboard, online only. Not built: everything below (filter, score, solve, explain, the proposal and its swap, lock and accept, leftovers as paired meals), the shopping list from a plan, the "How did it go?" prompt, live updates, the calendar feed and the MCP tools.
+
 ### Approach: generate, solve, explain
 
 An LLM asked to plan a week from 400 recipes forgets constraints and repeats itself. A solver alone cannot explain itself or handle "something cosy". We use each for what it is good at.

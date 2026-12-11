@@ -1,0 +1,20 @@
+using KungFood.Kitchen;
+
+namespace KungFood.Domain.Planning;
+
+/// <summary>
+/// One meal on a day of a week plan. <paramref name="Position"/> is its place in the day from 0 without gaps.
+/// A recipe meal keeps <paramref name="RecipeTitle"/> as it was when planned, so a deleted recipe can still be named; it has no foreign key to the recipe.
+/// <paramref name="Scale"/> is the exact factor the recipe is cooked at (1 for eating out). <paramref name="EaterIds"/> are the eaters eating, as chosen when planned.
+/// </summary>
+public sealed record PlannedMeal(
+    Guid Id,
+    DateOnly Day,
+    int Position,
+    PlannedMealKind Kind,
+    Guid? RecipeId,
+    string? RecipeTitle,
+    Rational Scale,
+    IReadOnlyList<Guid> EaterIds,
+    string? Note
+);

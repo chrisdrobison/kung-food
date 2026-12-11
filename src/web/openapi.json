@@ -4701,6 +4701,569 @@
           }
         }
       }
+    },
+    "/api/households/{householdId}/week-plans/{monday}": {
+      "get": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Reads a week\u0027s plan.",
+        "description": "A week nobody planned reads as an empty one; its plan is made by the first meal added.",
+        "operationId": "GetWeekPlan",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "monday",
+            "in": "path",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The week\u0027s meals by day, then position, with the household\u0027s eaters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), or cannot be read as a date.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/week-plans/{monday}/meals": {
+      "post": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Puts a meal at the end of a day.",
+        "description": "A recipe meal keeps the recipe\u0027s title as it is now, so the meal can still be named if the recipe is deleted. Eaters left out\nmeans everyone in the household now. A day holds at most 12 meals.",
+        "operationId": "AddPlannedMeal",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "monday",
+            "in": "path",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The day, the kind, and for a recipe its id and scale; who eats; a note.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPlannedMeal"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPlannedMeal"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPlannedMeal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The week as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), the day is not in it (\u0060planned-place-invalid\u0060), the kind and recipe do not go together (\u0060planned-meal-kind-invalid\u0060), the scale is not above 0 (\u0060planned-meal-scale-invalid\u0060), the note is too long (\u0060planned-meal-note-too-long\u0060) or the eaters are not valid (\u0060planned-meal-eaters-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The day already holds 12 meals (\u0060plan-day-full\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/week-plans/{monday}/meals/{mealId}": {
+      "put": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Changes a planned meal\u0027s scale, eaters and note.",
+        "description": "All three replace what is there; leaving one out means 1, everyone, and no note. The scale of an eating-out meal stays 1.",
+        "operationId": "ChangePlannedMeal",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "monday",
+            "in": "path",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "mealId",
+            "in": "path",
+            "description": "The planned meal\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new scale, eaters and note.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedMealChanges"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedMealChanges"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedMealChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The week as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), the scale is not above 0 (\u0060planned-meal-scale-invalid\u0060), the note is too long (\u0060planned-meal-note-too-long\u0060) or the eaters are not valid (\u0060planned-meal-eaters-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such meal in that week of its plan (\u0060no-such-planned-meal\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Takes a planned meal off the plan.",
+        "operationId": "RemovePlannedMeal",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "monday",
+            "in": "path",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "mealId",
+            "in": "path",
+            "description": "The planned meal\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The week as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The week is not a Monday (\u0060week-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such meal in that week of its plan (\u0060no-such-planned-meal\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/week-plans/{monday}/meals/{mealId}/place": {
+      "put": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Moves a planned meal to a day and a place in it.",
+        "description": "The position counts the day without the meal, so the same call reorders a day and moves between days. Positions stay without gaps in both days.",
+        "operationId": "PlacePlannedMeal",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "monday",
+            "in": "path",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "mealId",
+            "in": "path",
+            "description": "The planned meal\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The day and the position.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedMealPlace"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedMealPlace"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedMealPlace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The week as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), or the day is not in the week or the position is below 0 (\u0060planned-place-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such meal in that week of its plan (\u0060no-such-planned-meal\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The day it moves to already holds 12 meals (\u0060plan-day-full\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/recipes/{recipeId}/planned": {
+      "get": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Says when a recipe is next planned.",
+        "description": "The client passes its own date as \u0060from\u0060, because the server does not know what day it is where the household lives.\nA recipe planned on \u0060from\u0060 itself counts. A recipe that was never planned, or only before \u0060from\u0060, has no date.",
+        "operationId": "GetRecipePlanned",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The earliest day to look at, \u0060yyyy-MM-dd\u0060.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The first planned day, or none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipePlannedDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "\u0060from\u0060 cannot be read as a date.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6934,6 +7497,62 @@
           }
         }
       },
+      "NewPlannedMeal": {
+        "required": [
+          "day",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The calendar date, \u0060yyyy-MM-dd\u0060, a day of the week in the address.",
+            "format": "date"
+          },
+          "kind": {
+            "description": "A recipe, which needs \u0060recipeId\u0060, or eating out, which must not have one.",
+            "$ref": "#/components/schemas/PlannedMealType"
+          },
+          "recipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe\u0027s id.",
+            "format": "uuid"
+          },
+          "scale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The factor the recipe is cooked at, exact. Omitted means 1. Above 0, each part at most 1,000,000.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "eaterIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Who is eating. Omitted means all the household\u0027s eaters. At least one, each in the household."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A short note, at most 200 characters. Omitted or blank means none."
+          }
+        },
+        "description": "A meal to put at the end of a day."
+      },
       "NewRecipe": {
         "required": [
           "title",
@@ -7176,6 +7795,171 @@
           }
         },
         "description": "One size a photo is available at, in both AVIF and WebP."
+      },
+      "PlannedEaterDetail": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "Someone who eats in the household, as a week plan names them."
+      },
+      "PlannedMealChanges": {
+        "type": "object",
+        "properties": {
+          "scale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The factor the recipe is cooked at, exact. Omitted means 1. Above 0, each part at most 1,000,000.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "eaterIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Who is eating. Omitted means all the household\u0027s eaters. At least one, each in the household."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A short note, at most 200 characters. Omitted or blank means none."
+          }
+        },
+        "description": "What a planned meal becomes: all three replace what is there."
+      },
+      "PlannedMealDetail": {
+        "required": [
+          "id",
+          "day",
+          "position",
+          "kind",
+          "recipeGone",
+          "scale",
+          "eaterIds",
+          "everyone"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The planned meal\u0027s id.",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "string",
+            "description": "The calendar date it is planned for, \u0060yyyy-MM-dd\u0060, a day of the week.",
+            "format": "date"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its place in the day, from 0 without gaps.",
+            "format": "int32"
+          },
+          "kind": {
+            "description": "A recipe or eating out.",
+            "$ref": "#/components/schemas/PlannedMealType"
+          },
+          "recipeGone": {
+            "type": "boolean",
+            "description": "True for a recipe meal whose recipe was deleted. The meal stays and only a removal is left."
+          },
+          "scale": {
+            "description": "The factor the recipe is cooked at, exact. 1 for eating out.",
+            "$ref": "#/components/schemas/Fraction"
+          },
+          "eaterIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The planned eaters who are still in the household, by the order of the week\u0027s \u0060eaters\u0060."
+          },
+          "everyone": {
+            "type": "boolean",
+            "description": "True when EaterIds is all the household\u0027s eaters."
+          },
+          "recipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe\u0027s id. Absent for eating out.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe\u0027s title: its current one, or the one kept when the meal was planned once RecipeGone. Absent for eating out."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The meal\u0027s note. Absent when none."
+          }
+        },
+        "description": "A meal planned for a day."
+      },
+      "PlannedMealPlace": {
+        "required": [
+          "day",
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The calendar date, \u0060yyyy-MM-dd\u0060, a day of the meal\u0027s week.",
+            "format": "date"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The place the meal takes in that day, counting the day without it, from 0. A position past the end puts it last.",
+            "format": "int32"
+          }
+        },
+        "description": "Where a planned meal goes."
+      },
+      "PlannedMealType": {
+        "enum": [
+          "Recipe",
+          "EatingOut"
+        ],
+        "type": "string",
+        "description": "What a planned meal is."
       },
       "ProblemDetails": {
         "type": "object",
@@ -7760,6 +8544,23 @@
           }
         },
         "description": "A recipe\u0027s photo. It is kept beside the recipe and is not part of its versions."
+      },
+      "RecipePlannedDetail": {
+        "required": [
+          "on"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day on or after the given date on which any week plan of the household has the recipe, \u0060yyyy-MM-dd\u0060. Null when there is none.",
+            "format": "date"
+          }
+        },
+        "description": "When a recipe is next planned."
       },
       "RecipeProvenanceDetail": {
         "required": [
@@ -8557,6 +9358,36 @@
           }
         }
       },
+      "WeekPlanDetail": {
+        "required": [
+          "week",
+          "eaters",
+          "meals"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "format": "date"
+          },
+          "eaters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedEaterDetail"
+            },
+            "description": "The household\u0027s eaters now: members first, then eaters with no login."
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedMealDetail"
+            },
+            "description": "The week\u0027s meals by day, then position. Empty for a week nobody planned."
+          }
+        },
+        "description": "A household\u0027s plan for one week."
+      },
       "YieldDetail": {
         "required": [
           "amount",
@@ -8641,6 +9472,9 @@
     },
     {
       "name": "Shopping"
+    },
+    {
+      "name": "WeekPlans"
     }
   ]
 }

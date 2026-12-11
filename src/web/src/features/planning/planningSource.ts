@@ -1,0 +1,55 @@
+import {
+  addPlannedMeal,
+  changePlannedMeal,
+  getRecipePlanned,
+  getWeekPlan,
+  placePlannedMeal,
+  removePlannedMeal,
+  type Fraction,
+  type NewPlannedMeal,
+  type WeekPlanDetail,
+} from '@/api'
+import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import { failureOf } from '@/features/recipe/recipeSource'
+
+export const needsConnection = 'The week plan needs a connection.'
+
+export async function loadWeek(monday: string, signal?: AbortSignal): Promise<WeekPlanDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await getWeekPlan({ path: { householdId, monday }, signal })).data
+}
+
+export async function addMeal(monday: string, meal: NewPlannedMeal): Promise<WeekPlanDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await addPlannedMeal({ path: { householdId, monday }, body: meal })).data
+}
+
+export async function changeMeal(
+  monday: string,
+  mealId: string,
+  changes: { scale: Fraction; eaterIds: string[]; note: string | null },
+): Promise<WeekPlanDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await changePlannedMeal({ path: { householdId, monday, mealId }, body: changes })).data
+}
+
+export async function placeMeal(monday: string, mealId: string, day: string, position: number): Promise<WeekPlanDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await placePlannedMeal({ path: { householdId, monday, mealId }, body: { day, position } })).data
+}
+
+export async function removeMeal(monday: string, mealId: string): Promise<WeekPlanDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await removePlannedMeal({ path: { householdId, monday, mealId } })).data
+}
+
+/** The first day on or after `from` the recipe is planned, or null. */
+export async function loadNextPlanned(recipeId: string, from: string): Promise<string | null> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await getRecipePlanned({ path: { householdId, recipeId }, query: { from } })).data.on ?? null
+}
+
+export const failureMessage = (error: unknown) => {
+  const failure = failureOf(error)
+  return failure.kind === 'unreachable' ? needsConnection : failure.message
+}

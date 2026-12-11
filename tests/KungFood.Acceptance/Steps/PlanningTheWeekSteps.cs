@@ -1,0 +1,36 @@
+using KungFood.Acceptance.Screens;
+using Reqnroll;
+
+namespace KungFood.Acceptance.Steps;
+
+[Binding]
+public sealed class PlanningTheWeekSteps(AppScreens screens)
+{
+    [When("I open my plan")]
+    public Task WhenIOpenMyPlan() => screens.Plan.OpenAsync();
+
+    [When("I plan {string} on {string}")]
+    public Task WhenIPlanOn(string title, string day) => screens.Plan.AddRecipeAsync(title, day);
+
+    [When("I move the meal {string} to {string} with the keyboard")]
+    public Task WhenIMoveWithTheKeyboard(string title, string day) =>
+        screens.Plan.MoveWithTheKeyboardAsync(title, day);
+
+    [When("I plan the recipe for {string} of this week")]
+    public Task WhenIPlanTheRecipeFor(string day) => screens.Plan.PlanTheOpenRecipeAsync(day);
+
+    [Then("{string} lists the meal {string} for everyone")]
+    public Task ThenListsTheMealForEveryone(string day, string title) =>
+        screens.Plan.ShouldListForEveryoneAsync(day, title);
+
+    [Then("{string} lists the meal {string} at {string}")]
+    public Task ThenListsTheMealAt(string day, string title, string scale) =>
+        screens.Plan.ShouldListAtScaleAsync(day, title, scale);
+
+    [Then("{string} lists no meals")]
+    public Task ThenListsNoMeals(string day) => screens.Plan.ShouldListNoMealsAsync(day);
+
+    [Then("the recipe says it is planned for {string}")]
+    public Task ThenTheRecipeSaysItIsPlanned(string day) =>
+        screens.Plan.ShouldSayPlannedForAsync(day);
+}

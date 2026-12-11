@@ -197,6 +197,54 @@ internal static class Problems
         StatusCodes.Status400BadRequest
     );
 
+    internal static readonly Problem WeekInvalid = new(
+        "urn:kungfood:problem:week-invalid",
+        "The week is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem PlannedPlaceInvalid = new(
+        "urn:kungfood:problem:planned-place-invalid",
+        "The place for the meal is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem PlannedMealKindInvalid = new(
+        "urn:kungfood:problem:planned-meal-kind-invalid",
+        "The kind of meal is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem PlannedMealScaleInvalid = new(
+        "urn:kungfood:problem:planned-meal-scale-invalid",
+        "The scale is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem PlannedMealNoteTooLong = new(
+        "urn:kungfood:problem:planned-meal-note-too-long",
+        "The note is too long",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem PlannedMealEatersInvalid = new(
+        "urn:kungfood:problem:planned-meal-eaters-invalid",
+        "The eaters are not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem PlanDayFull = new(
+        "urn:kungfood:problem:plan-day-full",
+        "The day is full",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem NoSuchPlannedMeal = new(
+        "urn:kungfood:problem:no-such-planned-meal",
+        "No such planned meal",
+        StatusCodes.Status404NotFound
+    );
+
     internal static readonly Problem ArchiveInvalid = new(
         "urn:kungfood:problem:archive-invalid",
         "That is not an archive that can be brought in",
