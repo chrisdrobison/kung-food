@@ -82,5 +82,7 @@ export function usePlanWeek(monday: Ref<string>) {
     remove: (mealId: string) => change((asked) => source.removeMeal(asked, mealId)),
     skip: (mealId: string, skipped: boolean, today: string) => change((asked) => source.skipMeal(asked, mealId, skipped, today)),
     shop,
+    propose: (days: string[], today: string, without: string[]) => source.proposeMeals(monday.value, days, today, without),
+    accept: (picks: { day: string; recipeId: string }[]) => change((asked) => source.acceptProposal(asked, picks)),
   }
 }

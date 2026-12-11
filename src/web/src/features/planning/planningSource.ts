@@ -1,15 +1,18 @@
 import {
   addPlannedMeal,
+  acceptWeekProposal,
   addWeekToShoppingList,
   changePlannedMeal,
   getRecipePlanned,
   getWeekPlan,
   placePlannedMeal,
+  proposeWeek,
   removePlannedMeal,
   skipPlannedMeal,
   type Fraction,
   type NewPlannedMeal,
   type WeekAddedToShoppingListDetail,
+  type WeekProposalDetail,
   type WeekPlanDetail,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
@@ -54,6 +57,16 @@ export async function skipMeal(monday: string, mealId: string, skipped: boolean,
 export async function addWeekToShopping(monday: string, mealIds: string[]): Promise<WeekAddedToShoppingListDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await addWeekToShoppingList({ path: { householdId, monday }, body: { mealIds } })).data
+}
+
+export async function proposeMeals(monday: string, days: string[], today: string, without: string[]): Promise<WeekProposalDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await proposeWeek({ path: { householdId, monday }, body: { days, today, without } })).data
+}
+
+export async function acceptProposal(monday: string, picks: { day: string; recipeId: string }[]): Promise<WeekPlanDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await acceptWeekProposal({ path: { householdId, monday }, body: { picks } })).data
 }
 
 /** The first day on or after `from` the recipe is planned, or null. */

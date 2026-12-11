@@ -1,0 +1,276 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PlannedMealDetail, ProposedRecipeDetail, WeekPlanDetail, WeekProposalDetail } from '@/api'
+import { clearOffline } from '@/features/offline/offlineStore'
+import { cook, problem } from '@/test/authFakes'
+import { stubContainerWidth } from '@/test/containerWidth'
+import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { household, householdId, soupId } from '@/test/recipeFakes'
+import { stubViewport } from '@/test/viewport'
+
+const base = `/api/households/${householdId}`
+const weekPath = `${base}/week-plans/2026-12-14`
+const sam = { id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'Sam' }
+const wednesday = '2026-12-16'
+const thursday = '2026-12-17'
+const friday = '2026-12-18'
+const dalId = '66666666-0000-4000-8000-000000000001'
+const breadId = '66666666-0000-4000-8000-000000000002'
+const stewId = '66666666-0000-4000-8000-000000000003'
+const pieId = '66666666-0000-4000-8000-000000000004'
+
+const planned = (id: string, day: string): PlannedMealDetail => ({
+  id,
+  day,
+  position: 0,
+  kind: 'Recipe',
+  recipeGone: false,
+  scale: { numerator: 1, denominator: 1 },
+  eaterIds: [sam.id],
+  everyone: true,
+  outcome: { kind: 'None' },
+  recipeId: soupId,
+  title: 'Lentil soup',
+})
+const plan = (meals: PlannedMealDetail[]): WeekPlanDetail => ({ week: '2026-12-14', eaters: [sam], meals, addedToShoppingAt: null })
+const recipe = (recipeId: string, title: string, reasons: string[] = ['Never cooked']): ProposedRecipeDetail => ({ recipeId, title, reasons })
+
+let current: WeekPlanDetail
+type Answers = Record<string, (request: Request) => Response | Promise<Response>>
+async function open(extra: Answers = {}) {
+  stubViewport(1360)
+  stubContainerWidth(1120)
+  return mountRoutedApp(
+    '/plan',
+    {
+      'GET /api/auth/me': () => Response.json(cook),
+      'GET /api/households': () => Response.json([household]),
+      [`GET ${weekPath}`]: () => Response.json(current),
+      ...extra,
+    },
+    true,
+  )
+}
+
+const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
+const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+const button = (app: Awaited<ReturnType<typeof open>>) => app.root.querySelector<HTMLButtonElement>('[data-plan-suggest]')!
+const hook = (name: string) => dialog()!.querySelector<HTMLButtonElement>(`[data-plan-${name}]`)!
+const hooks = (name: string) => [...dialog()!.querySelectorAll<HTMLElement>(`[data-plan-${name}]`)]
+const dayBox = (day: string) => dialog()!.querySelector<HTMLElement>(`[data-plan-suggest-day][data-day="${day}"] [role="checkbox"]`)!
+const ticks = () => hooks('suggest-day').map((row) => row.querySelector('[role="checkbox"]')!.getAttribute('aria-checked') === 'true')
+const proposedDay = (day: string) => dialog()!.querySelector<HTMLElement>(`[data-plan-proposed-day][data-day="${day}"]`)!
+
+async function openDialog(app: Awaited<ReturnType<typeof open>>) {
+  await vi.waitFor(() => expect(button(app).disabled).toBe(false))
+  button(app).click()
+  await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-suggest-dialog]')).not.toBeNull())
+}
+
+async function suggest(app: Awaited<ReturnType<typeof open>>) {
+  await openDialog(app)
+  hook('suggest-go').click()
+  await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull())
+}
+
+const proposal = (): WeekProposalDetail => ({
+  days: [
+    { day: wednesday, pick: recipe(dalId, 'Dal', ['Ada and Sam loved it', 'Not cooked for 6 weeks']), alternates: [recipe(breadId, 'Soda bread'), recipe(stewId, 'Stew')] },
+    { day: thursday, pick: recipe(pieId, 'Pie'), alternates: [] },
+  ],
+})
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
+  localStorage.clear()
+  await clearOffline()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('suggesting meals for the week', () => {
+  it('lists the days from today on, ticks the empty ones and leaves a day with a meal unticked', async () => {
+    current = plan([planned('m1', friday)])
+    const app = await open()
+    await openDialog(app)
+
+    expect(hooks('suggest-day').map((row) => row.getAttribute('data-day'))).toEqual(['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'])
+    expect(ticks()).toEqual([true, true, false, true, true])
+    expect(text(hooks('suggest-day')[2])).toContain('1 meal planned')
+  })
+
+  it('is off with the reason offline and when every day of the shown week is past', async () => {
+    current = plan([])
+    const app = await open()
+    await vi.waitFor(() => expect(button(app).disabled).toBe(false))
+    vi.stubGlobal('navigator', { ...navigator, onLine: false })
+    window.dispatchEvent(new Event('offline'))
+    await vi.waitFor(() => expect(button(app).disabled).toBe(true))
+    expect(text(app.root.querySelector('[data-plan-suggest-reason]'))).toBe('Suggesting meals needs a connection.')
+  })
+
+  it('is off with words when the week is over', async () => {
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 0))
+    current = plan([])
+    const app = await open({
+      [`GET ${base}/week-plans/2026-12-14`]: () => Response.json(current),
+      [`GET ${base}/week-plans/2026-12-07`]: () => Response.json({ ...current, week: '2026-12-07' }),
+    })
+    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-week]')).not.toBeNull())
+    app.root.querySelector<HTMLButtonElement>('[data-plan-prev]')!.click()
+    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-suggest]')).not.toBeNull())
+    expect(button(app).disabled).toBe(true)
+    expect(text(app.root.querySelector('[data-plan-suggest-reason]'))).toContain('This week is over')
+  })
+
+  it('sends the ticked days with today and shows each pick with its reasons and its alternates', async () => {
+    current = plan([planned('m1', friday)])
+    let sent: unknown = null
+    const app = await open({
+      [`POST ${weekPath}/proposal`]: async (request) => {
+        sent = await request.json()
+        return Response.json(proposal())
+      },
+    })
+    await openDialog(app)
+
+    dayBox(thursday).click()
+    await vi.waitFor(() => expect(ticks()).toEqual([true, false, false, true, true]))
+    hook('suggest-go').click()
+    await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull())
+
+    expect(sent).toEqual({ days: [wednesday, '2026-12-19', '2026-12-20'], today: wednesday, without: [] })
+    const day = proposedDay(wednesday)
+    expect(day.querySelector('[data-plan-proposed-pick]')!.getAttribute('data-recipe-id')).toBe(dalId)
+    expect(text(day.querySelector('[data-plan-proposed-pick] a'))).toBe('Dal')
+    expect(day.querySelector('[data-plan-proposed-pick] a')!.getAttribute('href')).toBe(`/recipes/${dalId}`)
+    expect([...day.querySelectorAll('[data-plan-proposed-reason]')].map(text)).toEqual(['Ada and Sam loved it', 'Not cooked for 6 weeks'])
+    expect([...day.querySelectorAll('[data-plan-proposed-alternate]')].map((row) => row.getAttribute('data-recipe-id'))).toEqual([breadId, stewId])
+  })
+
+  it('names the recipe and the day on every control that uses an alternate or leaves a day out', async () => {
+    current = plan([])
+    const app = await open({ [`POST ${weekPath}/proposal`]: () => Response.json(proposal()) })
+    await suggest(app)
+
+    const labels = hooks('proposed-use').map((control) => control.getAttribute('aria-label'))
+    expect(labels).toEqual(['Use Soda bread on Wednesday 16 December', 'Use Stew on Wednesday 16 December'])
+    expect(hooks('proposed-drop').map((control) => control.getAttribute('aria-label'))).toEqual([
+      'Leave out Dal on Wednesday 16 December',
+      'Leave out Pie on Thursday 17 December',
+    ])
+  })
+
+  it('swaps an alternate with the days pick', async () => {
+    current = plan([])
+    const app = await open({ [`POST ${weekPath}/proposal`]: () => Response.json(proposal()) })
+    await suggest(app)
+
+    proposedDay(wednesday).querySelectorAll<HTMLButtonElement>('[data-plan-proposed-use]')[0]!.click()
+
+    await vi.waitFor(() => expect(proposedDay(wednesday).querySelector('[data-plan-proposed-pick]')!.getAttribute('data-recipe-id')).toBe(breadId))
+    expect([...proposedDay(wednesday).querySelectorAll('[data-plan-proposed-alternate]')].map((row) => row.getAttribute('data-recipe-id'))).toEqual([dalId, stewId])
+  })
+
+  it('drops a day and adds only the rest, sending the picks as they stand', async () => {
+    current = plan([])
+    let sent: unknown = null
+    const added = plan([{ ...planned('n1', wednesday), recipeId: breadId, title: 'Soda bread' }])
+    const app = await open({
+      [`POST ${weekPath}/proposal`]: () => Response.json(proposal()),
+      [`POST ${weekPath}/proposal/accepted`]: async (request) => {
+        sent = await request.json()
+        return Response.json(added)
+      },
+    })
+    await suggest(app)
+
+    proposedDay(wednesday).querySelectorAll<HTMLButtonElement>('[data-plan-proposed-use]')[0]!.click()
+    await vi.waitFor(() => expect(proposedDay(wednesday).querySelector('[data-plan-proposed-pick]')!.getAttribute('data-recipe-id')).toBe(breadId))
+    proposedDay(thursday).querySelector<HTMLButtonElement>('[data-plan-proposed-drop]')!.click()
+    await vi.waitFor(() => expect(dialog()!.querySelector(`[data-plan-proposed-day][data-day="${thursday}"]`)).toBeNull())
+    hook('suggest-accept').click()
+
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull())
+    expect(sent).toEqual({ picks: [{ day: wednesday, recipeId: breadId }] })
+    await vi.waitFor(() => expect(app.root.textContent).toContain('Soda bread'))
+  })
+
+  it('asks for others leaving out every recipe shown so far, picks and alternates', async () => {
+    current = plan([])
+    const sent: unknown[] = []
+    const app = await open({
+      [`POST ${weekPath}/proposal`]: async (request) => {
+        sent.push(await request.json())
+        return Response.json(sent.length === 1 ? proposal() : { days: [{ day: wednesday, pick: recipe('77777777-0000-4000-8000-000000000001', 'Rice'), alternates: [] }] })
+      },
+    })
+    await suggest(app)
+
+    hook('suggest-others').click()
+    await vi.waitFor(() => expect(proposedDay(wednesday).querySelector('[data-plan-proposed-pick] a')!.textContent).toBe('Rice'))
+    expect((sent[1] as { without: string[]; days: string[] }).without).toEqual([dalId, breadId, stewId, pieId])
+    expect((sent[1] as { days: string[] }).days).toEqual([wednesday, thursday])
+  })
+
+  it('says so when no recipe can be suggested', async () => {
+    current = plan([])
+    const app = await open({ [`POST ${weekPath}/proposal`]: () => Response.json({ days: [{ day: wednesday, pick: null, alternates: [] }] }) })
+    await openDialog(app)
+
+    hook('suggest-go').click()
+    await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-suggest-empty]')).not.toBeNull())
+    expect(dialog()!.querySelector('[data-plan-proposed-day]')).toBeNull()
+  })
+
+  it('shows a day with no recipe left as such', async () => {
+    current = plan([])
+    const app = await open({
+      [`POST ${weekPath}/proposal`]: () =>
+        Response.json({ days: [{ day: wednesday, pick: recipe(dalId, 'Dal'), alternates: [] }, { day: thursday, pick: null, alternates: [] }] }),
+    })
+    await suggest(app)
+
+    expect(proposedDay(thursday).querySelector('[data-plan-proposed-none]')).not.toBeNull()
+    expect(hooks('suggest-accept')).toHaveLength(1)
+  })
+
+  it('shows a refusal of the proposal in the sheet', async () => {
+    current = plan([])
+    const app = await open({ [`POST ${weekPath}/proposal`]: () => problem(400, 'proposal-days-invalid', 'Name at least one day.') })
+    await openDialog(app)
+
+    hook('suggest-go').click()
+
+    await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-problem]')).not.toBeNull())
+    expect(dialog()!.querySelector('[data-plan-proposed-day]')).toBeNull()
+  })
+
+  it('shows a refusal of the add in the sheet and keeps it open', async () => {
+    current = plan([])
+    const app = await open({
+      [`POST ${weekPath}/proposal`]: () => Response.json(proposal()),
+      [`POST ${weekPath}/proposal/accepted`]: () => problem(409, 'plan-day-full', 'A day holds at most 12 meals.'),
+    })
+    await suggest(app)
+
+    hook('suggest-accept').click()
+
+    await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-problem]')).not.toBeNull())
+    expect(text(dialog()!.querySelector('[data-plan-problem]'))).toContain('12 meals')
+    expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull()
+  })
+
+  it('announces that it is looking and what it found', async () => {
+    current = plan([])
+    const app = await open({ [`POST ${weekPath}/proposal`]: () => Response.json(proposal()) })
+    await suggest(app)
+
+    expect(dialog()!.querySelector('[role="status"]')!.textContent).toBe('Showing suggested meals.')
+  })
+})

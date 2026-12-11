@@ -287,6 +287,24 @@ internal static class Problems
         StatusCodes.Status400BadRequest
     );
 
+    internal static readonly Problem ProposalDaysInvalid = new(
+        "urn:kungfood:problem:proposal-days-invalid",
+        "The days to propose meals for are not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem ProposalWithoutTooLong = new(
+        "urn:kungfood:problem:proposal-without-too-long",
+        "Too many recipes to leave out",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem ProposalPicksInvalid = new(
+        "urn:kungfood:problem:proposal-picks-invalid",
+        "The recipes to add are not valid",
+        StatusCodes.Status400BadRequest
+    );
+
     internal static readonly Problem ArchiveInvalid = new(
         "urn:kungfood:problem:archive-invalid",
         "That is not an archive that can be brought in",

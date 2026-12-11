@@ -36,6 +36,12 @@ public interface ICookLogRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Each eater's newest verdict on each of the household's recipes, in no promised order. An eater who never gave one on a recipe has none for it.</summary>
+    Task<IReadOnlyList<RecipeEaterVerdict>> ListLatestVerdictsAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>
     /// Adds the entry with its verdicts. Nothing is kept when the household has no such recipe. An entry names its planned meal
     /// at most once in a household; a second one fails.
