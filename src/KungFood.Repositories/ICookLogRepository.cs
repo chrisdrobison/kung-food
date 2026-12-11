@@ -23,13 +23,23 @@ public interface ICookLogRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>The household's entries that answer one of the planned meals, with their verdicts. A meal with no entry gives none.</summary>
+    Task<IReadOnlyList<CookLogEntry>> ListForPlannedMealsAsync(
+        Guid householdId,
+        IReadOnlyList<Guid> plannedMealIds,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>The newest date cooked of each of the household's recipes that has an entry.</summary>
     Task<IReadOnlyList<RecipeLastCooked>> ListLastCookedAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Adds the entry with its verdicts. Nothing is kept when the household has no such recipe.</summary>
+    /// <summary>
+    /// Adds the entry with its verdicts. Nothing is kept when the household has no such recipe. An entry names its planned meal
+    /// at most once in a household; a second one fails.
+    /// </summary>
     Task AddAsync(
         Guid householdId,
         CookLogEntry entry,

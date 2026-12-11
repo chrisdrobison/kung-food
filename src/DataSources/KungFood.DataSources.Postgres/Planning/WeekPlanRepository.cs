@@ -125,6 +125,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
             EaterIds = [.. meal.EaterIds],
             Note = meal.Note,
             LeftoversOf = meal.LeftoversOf,
+            SkippedAt = meal.SkippedAt,
         };
 
     private static Domain.Planning.PlannedMeal ToDomain(PlannedMeal row) =>
@@ -138,6 +139,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
             new Rational(row.ScaleNumerator, row.ScaleDenominator),
             row.EaterIds,
             row.Note,
-            row.LeftoversOf
+            row.LeftoversOf,
+            row.SkippedAt
         );
 }

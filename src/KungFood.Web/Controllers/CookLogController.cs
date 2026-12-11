@@ -1,8 +1,10 @@
 using FluentResults;
 using KungFood.Application.CookLog;
+using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
 using KungFood.Contracts;
 using KungFood.Domain.CookLog;
+using KungFood.Domain.Planning;
 using KungFood.Web.Auth;
 using KungFood.Web.Mapping;
 using Microsoft.AspNetCore.Authorization;
@@ -46,19 +48,23 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
     /// <remarks>
     /// The date is the member's own calendar date; the server applies no time zone to it and refuses one more than a day after its own UTC date.
     /// An eater in `verdicts` must belong to the household; the eater's name is kept with the verdict.
+    /// With `plannedMeal`, the entry answers that planned meal of the household's week plan: it must be a recipe meal of this recipe with no entry yet.
+    /// The dates need not match. A planned meal that was skipped is no longer skipped.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="recipeId">The recipe's id.</param>
     /// <param name="request">The date cooked, scale, note and verdicts.</param>
     /// <response code="201">The new entry.</response>
-    /// <response code="400">The date is missing, in the future or before 1900 (`cook-log-date-invalid`), the scale is not above 0 (`cook-log-scale-invalid`), a note is too long (`cook-log-note-too-long`), or a verdict names an eater who is not in the household or names one twice (`cook-log-verdict-invalid`). Or the request header is missing.</response>
+    /// <response code="400">The date is missing, in the future or before 1900 (`cook-log-date-invalid`), the scale is not above 0 (`cook-log-scale-invalid`), a note is too long (`cook-log-note-too-long`), a verdict names an eater who is not in the household or names one twice (`cook-log-verdict-invalid`), or the planned meal's week is not a Monday (`week-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
-    /// <response code="404">There is no such household, or no such recipe in it.</response>
+    /// <response code="404">There is no such household, or no such recipe in it, or no such planned meal in that week of its plan (`no-such-planned-meal`).</response>
+    /// <response code="409">The planned meal is not a recipe meal (`planned-meal-not-a-recipe-meal`), is of another recipe (`planned-meal-other-recipe`) or already has an entry (`planned-meal-already-recorded`). Nothing is recorded.</response>
     [HttpPost(Name = "RecordCookLogEntry")]
     [ProducesResponseType<CookLogEntryDetail>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult<CookLogEntryDetail>> Record(
         Guid householdId,
         Guid recipeId,
@@ -67,7 +73,12 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
     )
     {
         var recorded = await bus.InvokeAsync<Result<CookLogEntry>>(
-            new RecordCookLogEntry(HttpContext.Caller(), recipeId, request.ToDraft()),
+            new RecordCookLogEntry(
+                HttpContext.Caller(),
+                recipeId,
+                request.ToDraft(),
+                request.ToReference()
+            ),
             cancellationToken
         );
         return recorded.IsSuccess
@@ -187,6 +198,43 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
                     Problems.NoSuchCookLogEntry.Status,
                     Problems.NoSuchCookLogEntry.Refusing(
                         "There is no cook log entry with that id on this recipe."
+                    )
+                );
+            case WeekInvalid refusal:
+                var week = Problems.WeekInvalid.Refusing(
+                    refusal.Problem == WeekProblem.NotMonday
+                        ? "A week is named by its Monday."
+                        : "The week is outside the dates kept."
+                );
+                week.Extensions["reason"] =
+                    refusal.Problem == WeekProblem.NotMonday ? "not-monday" : "out-of-range";
+                return StatusCode(Problems.WeekInvalid.Status, week);
+            case NoSuchPlannedMeal:
+                return StatusCode(
+                    Problems.NoSuchPlannedMeal.Status,
+                    Problems.NoSuchPlannedMeal.Refusing(
+                        "There is no meal with that id planned in that week of this household."
+                    )
+                );
+            case PlannedMealNotRecipeMeal:
+                return StatusCode(
+                    Problems.PlannedMealNotRecipeMeal.Status,
+                    Problems.PlannedMealNotRecipeMeal.Refusing(
+                        "Eating out and leftovers have no cook to record."
+                    )
+                );
+            case PlannedMealOtherRecipe:
+                return StatusCode(
+                    Problems.PlannedMealOtherRecipe.Status,
+                    Problems.PlannedMealOtherRecipe.Refusing(
+                        "The planned meal is of another recipe than the one being recorded."
+                    )
+                );
+            case PlannedMealAlreadyRecorded:
+                return StatusCode(
+                    Problems.PlannedMealAlreadyRecorded.Status,
+                    Problems.PlannedMealAlreadyRecorded.Refusing(
+                        "The planned meal already has a cook log entry. Delete it first to record another."
                     )
                 );
             case NoSuchRecipe:

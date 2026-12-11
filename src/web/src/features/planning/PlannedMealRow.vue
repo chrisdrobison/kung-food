@@ -2,14 +2,16 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Fraction, PlannedMealDetail, WeekPlanDetail } from '@/api'
-import { scaleText } from '@/features/cookLog/cookLog'
+import CookLogDialog from '@/features/cookLog/CookLogDialog.vue'
+import { scaleText, verdictTone } from '@/features/cookLog/cookLog'
 import { factorWords } from '@/features/recipe/servings'
 import { parseScale } from '@/features/recipe/recipeView'
 import AppButton from '@/ui/AppButton.vue'
+import AppChip from '@/ui/AppChip.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import PlanMealDialog from './PlanMealDialog.vue'
 import PlanMoveDialog from './PlanMoveDialog.vue'
-import { byPlace, mealName } from './plannedMeals'
+import { asks, byPlace, mealName } from './plannedMeals'
 import { dayInWords } from './weekDates'
 
 const props = defineProps<{
@@ -19,16 +21,22 @@ const props = defineProps<{
   edit: (changes: { scale: Fraction; eaterIds: string[]; note: string | null }) => Promise<boolean>
   place: (day: string, position: number) => Promise<boolean>
   remove: () => Promise<boolean>
+  skip: (skipped: boolean) => Promise<boolean>
+  today: string
   online: boolean
 }>()
-const emit = defineEmits<{ leftovers: [] }>()
+const emit = defineEmits<{ leftovers: []; answered: [] }>()
 
 const editing = ref(false)
 const moving = ref(false)
 const removing = ref(false)
 const confirming = ref(false)
+const recording = ref(false)
+const skipping = ref(false)
 
 const name = computed(() => mealName(props.meal))
+const asking = computed(() => asks(props.meal, props.today))
+const cooked = computed(() => (props.meal.outcome.kind === 'Cooked' ? props.meal.outcome : null))
 const leftoverCount = computed(() => props.meal.leftoverIds?.length ?? 0)
 const leftoverDays = computed(() =>
   props.week.meals
@@ -43,6 +51,15 @@ const scaleWords = computed(() => {
 const eaterNames = computed(() =>
   props.meal.eaterIds.map((id) => props.week.eaters.find((eater) => eater.id === id)?.name).filter((eaterName) => eaterName !== undefined),
 )
+
+async function answerSkip(skipped: boolean) {
+  skipping.value = true
+  try {
+    await props.skip(skipped)
+  } finally {
+    skipping.value = false
+  }
+}
 
 // A meal with leftovers asks first, because they go with it.
 function ask() {
@@ -81,6 +98,50 @@ async function take() {
         Eating: {{ eaterNames.length > 0 ? eaterNames.join(', ') : 'nobody listed' }}
       </p>
       <p v-if="meal.note" class="text-sm break-words text-ink-muted" data-planned-note>{{ meal.note }}</p>
+    </div>
+    <div v-if="asking" class="space-y-1" data-planned-ask>
+      <p class="font-medium">How did it go?</p>
+      <div class="flex flex-wrap gap-1">
+        <AppButton
+          variant="secondary"
+          label="Record it"
+          :aria-label="`Record it for ${name}`"
+          :disabled="!online"
+          data-planned-record
+          @click="recording = true"
+        />
+        <AppButton
+          variant="quiet"
+          label="Did not cook it"
+          :aria-label="`Did not cook it: ${name}`"
+          :loading="skipping"
+          :disabled="!online"
+          data-planned-skip
+          @click="answerSkip(true)"
+        />
+      </div>
+    </div>
+    <div v-else-if="cooked" class="space-y-1" data-planned-cooked>
+      <p class="font-medium">
+        Cooked<span v-if="cooked.cookedOn && cooked.cookedOn !== meal.day" class="font-normal text-ink-muted"> on {{ dayInWords(cooked.cookedOn) }}</span>
+      </p>
+      <ul v-if="(cooked.verdicts ?? []).length > 0" class="flex flex-wrap gap-2" aria-label="Verdicts">
+        <li v-for="verdict in cooked.verdicts" :key="verdict.eaterId" data-planned-verdict :data-eater-id="verdict.eaterId" :data-verdict="verdict.verdict">
+          <AppChip :label="`${verdict.eaterName}: ${verdict.verdict}`" :tone="verdictTone(verdict.verdict)" />
+        </li>
+      </ul>
+    </div>
+    <div v-else-if="meal.outcome.kind === 'Skipped'" class="flex flex-wrap items-center gap-1" data-planned-skipped>
+      <p class="font-medium">Not cooked</p>
+      <AppButton
+        variant="quiet"
+        label="Undo"
+        :aria-label="`Undo, ${name} was not cooked`"
+        :loading="skipping"
+        :disabled="!online"
+        data-planned-unskip
+        @click="answerSkip(false)"
+      />
     </div>
     <div class="flex flex-wrap gap-1">
       <template v-if="!meal.recipeGone">
@@ -131,6 +192,16 @@ async function take() {
         <AppButton :label="leftoverCount === 1 ? 'Remove both' : `Remove all ${leftoverCount + 1}`" data-plan-remove-confirm-yes @click="take" />
       </template>
     </AppDialog>
+    <CookLogDialog
+      v-if="recording && meal.recipeId"
+      v-model:open="recording"
+      :recipe-id="meal.recipeId"
+      :scale="scaleText(meal.scale)"
+      :cooked-on="meal.day"
+      :eater-ids="meal.eaterIds"
+      :planned-meal="{ week: week.week, mealId: meal.id }"
+      @saved="emit('answered')"
+    />
     <PlanMealDialog v-if="editing" v-model:open="editing" :meal="meal" :eaters="week.eaters" :save="edit" :problem="problem" />
     <PlanMoveDialog v-if="moving" v-model:open="moving" :meal="meal" :monday="week.week" :meals="week.meals" :place="place" :problem="problem" />
   </li>

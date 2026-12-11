@@ -1310,7 +1310,7 @@
           "CookLog"
         ],
         "summary": "Records that the recipe was cooked.",
-        "description": "The date is the member\u0027s own calendar date; the server applies no time zone to it and refuses one more than a day after its own UTC date.\nAn eater in \u0060verdicts\u0060 must belong to the household; the eater\u0027s name is kept with the verdict.",
+        "description": "The date is the member\u0027s own calendar date; the server applies no time zone to it and refuses one more than a day after its own UTC date.\nAn eater in \u0060verdicts\u0060 must belong to the household; the eater\u0027s name is kept with the verdict.\nWith \u0060plannedMeal\u0060, the entry answers that planned meal of the household\u0027s week plan: it must be a recipe meal of this recipe with no entry yet.\nThe dates need not match. A planned meal that was skipped is no longer skipped.",
         "operationId": "RecordCookLogEntry",
         "parameters": [
           {
@@ -1367,7 +1367,7 @@
             }
           },
           "400": {
-            "description": "The date is missing, in the future or before 1900 (\u0060cook-log-date-invalid\u0060), the scale is not above 0 (\u0060cook-log-scale-invalid\u0060), a note is too long (\u0060cook-log-note-too-long\u0060), or a verdict names an eater who is not in the household or names one twice (\u0060cook-log-verdict-invalid\u0060). Or the request header is missing.",
+            "description": "The date is missing, in the future or before 1900 (\u0060cook-log-date-invalid\u0060), the scale is not above 0 (\u0060cook-log-scale-invalid\u0060), a note is too long (\u0060cook-log-note-too-long\u0060), a verdict names an eater who is not in the household or names one twice (\u0060cook-log-verdict-invalid\u0060), or the planned meal\u0027s week is not a Monday (\u0060week-invalid\u0060). Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -1387,7 +1387,17 @@
             }
           },
           "404": {
-            "description": "There is no such household, or no such recipe in it.",
+            "description": "There is no such household, or no such recipe in it, or no such planned meal in that week of its plan (\u0060no-such-planned-meal\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The planned meal is not a recipe meal (\u0060planned-meal-not-a-recipe-meal\u0060), is of another recipe (\u0060planned-meal-other-recipe\u0060) or already has an entry (\u0060planned-meal-already-recorded\u0060). Nothing is recorded.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -5183,6 +5193,121 @@
         }
       }
     },
+    "/api/households/{householdId}/week-plans/{monday}/meals/{mealId}/skipped": {
+      "put": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Says a planned recipe meal was not cooked, or takes that back.",
+        "description": "The client passes its own date as \u0060today\u0060, because the server does not know what day it is where the household lives.\nA meal can be skipped on its day or after it. A meal with a cook log entry cannot be skipped. Skipping a skipped meal, or\ntaking back a skip that is not there, changes nothing.",
+        "operationId": "SkipPlannedMeal",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "monday",
+            "in": "path",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "mealId",
+            "in": "path",
+            "description": "The planned meal\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Whether it was not cooked, and the caller\u0027s date.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedMealSkip"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedMealSkip"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedMealSkip"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The week as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The week is not a Monday (\u0060week-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such meal in that week of its plan (\u0060no-such-planned-meal\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The meal is eating out or leftovers (\u0060planned-meal-not-a-recipe-meal\u0060), its day is after \u0060today\u0060 (\u0060planned-meal-in-the-future\u0060), or it already has a cook log entry (\u0060planned-meal-already-recorded\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/week-plans/{monday}/shopping-list": {
       "post": {
         "tags": [
@@ -5894,6 +6019,26 @@
           }
         },
         "description": "An eater\u0027s newest verdict on a recipe."
+      },
+      "CookLogPlannedMeal": {
+        "required": [
+          "week",
+          "mealId"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "description": "The Monday of the week the meal is planned in, \u0060yyyy-MM-dd\u0060.",
+            "format": "date"
+          },
+          "mealId": {
+            "type": "string",
+            "description": "The planned meal\u0027s id.",
+            "format": "uuid"
+          }
+        },
+        "description": "The planned meal a new cook log entry answers."
       },
       "CookLogSummaryDetail": {
         "required": [
@@ -7434,6 +7579,17 @@
               "$ref": "#/components/schemas/CookLogVerdictRequest"
             },
             "description": "One verdict per eater who gave one, each eater at most once. An eater with no verdict is left out."
+          },
+          "plannedMeal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The planned recipe meal of this recipe the entry answers, when recorded from the week plan. It must be in the household\u0027s plan for that week, with no entry yet. A meal that was skipped is no longer skipped once it is recorded.",
+                "$ref": "#/components/schemas/CookLogPlannedMeal"
+              }
+            ]
           }
         },
         "description": "A time the recipe was cooked."
@@ -7989,7 +8145,8 @@
           "recipeGone",
           "scale",
           "eaterIds",
-          "everyone"
+          "everyone",
+          "outcome"
         ],
         "type": "object",
         "properties": {
@@ -8035,6 +8192,10 @@
           "everyone": {
             "type": "boolean",
             "description": "True when EaterIds is all the household\u0027s eaters."
+          },
+          "outcome": {
+            "description": "How the meal went. None for eating out and leftovers, and for a recipe meal nobody answered.",
+            "$ref": "#/components/schemas/PlannedOutcomeDetail"
           },
           "recipeId": {
             "type": [
@@ -8112,6 +8273,25 @@
         },
         "description": "Where a planned meal goes."
       },
+      "PlannedMealSkip": {
+        "required": [
+          "skipped",
+          "today"
+        ],
+        "type": "object",
+        "properties": {
+          "skipped": {
+            "type": "boolean",
+            "description": "True to say the meal was not cooked, false to take that back."
+          },
+          "today": {
+            "type": "string",
+            "description": "The caller\u0027s own date, \u0060yyyy-MM-dd\u0060. Needed to skip: a meal cannot be skipped before its day. The server does not know what day it is where the household lives.",
+            "format": "date"
+          }
+        },
+        "description": "Whether a planned meal was not cooked."
+      },
       "PlannedMealType": {
         "enum": [
           "Recipe",
@@ -8120,6 +8300,54 @@
         ],
         "type": "string",
         "description": "What a planned meal is."
+      },
+      "PlannedOutcomeDetail": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "None, cooked or skipped.",
+            "$ref": "#/components/schemas/PlannedOutcomeKind"
+          },
+          "entryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When cooked, the id of the cook log entry on the meal\u0027s recipe. Absent otherwise.",
+            "format": "uuid"
+          },
+          "cookedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When cooked, the entry\u0027s date, \u0060yyyy-MM-dd\u0060. Absent otherwise.",
+            "format": "date"
+          },
+          "verdicts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CookLogVerdictDetail"
+            },
+            "description": "When cooked, the entry\u0027s verdicts by eater name, as the cook log has them now. Absent otherwise."
+          }
+        },
+        "description": "How a planned meal went."
+      },
+      "PlannedOutcomeKind": {
+        "enum": [
+          "None",
+          "Cooked",
+          "Skipped"
+        ],
+        "type": "string",
+        "description": "How a planned meal went."
       },
       "ProblemDetails": {
         "type": "object",

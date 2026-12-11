@@ -140,6 +140,40 @@ describe('the cook log on a recipe', () => {
     expect(app.requests.some((request) => request.method === 'POST')).toBe(false)
   })
 
+  it('clears the scale message when the scale is changed', async () => {
+    const app = await open()
+    app.root.querySelector<HTMLButtonElement>('[data-cooked-this]')!.click()
+    await vi.waitFor(() => expect(sheet()).not.toBeNull())
+    const field = sheet()!.querySelector<HTMLInputElement>('input[name="cook-scale"]')!
+    field.value = 'lots'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    sheet()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
+    await vi.waitFor(() => expect(text(sheet())).toContain('whole number or a fraction'))
+
+    field.value = '2'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+
+    await vi.waitFor(() => expect(text(sheet())).not.toContain('whole number or a fraction'))
+  })
+
+  it('names no planned meal when recorded from the recipe page', async () => {
+    let sent: Record<string, unknown> = {}
+    const app = await open({
+      [`POST ${logPath}`]: async (request) => {
+        sent = (await request.json()) as Record<string, unknown>
+        return Response.json(entry, { status: 201 })
+      },
+    })
+    app.root.querySelector<HTMLButtonElement>('[data-cooked-this]')!.click()
+    await vi.waitFor(() => expect(sheet()!.querySelectorAll('[data-verdict-eater]')).toHaveLength(2))
+    expect(sheet()!.querySelector('[data-verdict-add]')).toBeNull()
+
+    sheet()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
+
+    await vi.waitFor(() => expect(Object.keys(sent).length).toBeGreaterThan(0))
+    expect('plannedMeal' in sent).toBe(false)
+  })
+
   it('shows on the recipe list when a recipe was last cooked, and nothing for one never cooked', async () => {
     const item = { id: soupId, title: 'Lentil soup', createdAt: '2026-12-01T10:00:00Z', tags: [] as string[] }
     const never = { ...item, id: '22222222-0000-4000-8000-000000000009', title: 'Soda bread' }

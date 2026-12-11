@@ -20,6 +20,7 @@ public static class PlanningHandlers
         IHouseholdRepository households,
         IEaterRepository eaters,
         IRecipeRepository recipes,
+        ICookLogRepository cookLog,
         CancellationToken cancellationToken
     )
     {
@@ -34,6 +35,7 @@ public static class PlanningHandlers
                 households,
                 eaters,
                 recipes,
+                cookLog,
                 cancellationToken
             )
         );
@@ -45,6 +47,7 @@ public static class PlanningHandlers
         IHouseholdRepository households,
         IEaterRepository eaters,
         IRecipeRepository recipes,
+        ICookLogRepository cookLog,
         CancellationToken cancellationToken
     )
     {
@@ -132,7 +135,15 @@ public static class PlanningHandlers
         return kept is null
             ? Result.Fail<WeekPlanView>(refusal!)
             : Result.Ok(
-                await ViewAsync(kept, householdId, households, eaters, recipes, cancellationToken)
+                await ViewAsync(
+                    kept,
+                    householdId,
+                    households,
+                    eaters,
+                    recipes,
+                    cookLog,
+                    cancellationToken
+                )
             );
     }
 
@@ -142,6 +153,7 @@ public static class PlanningHandlers
         IHouseholdRepository households,
         IEaterRepository eaters,
         IRecipeRepository recipes,
+        ICookLogRepository cookLog,
         CancellationToken cancellationToken
     )
     {
@@ -172,7 +184,15 @@ public static class PlanningHandlers
         return kept is null
             ? Result.Fail<WeekPlanView>(new NoSuchPlannedMeal())
             : Result.Ok(
-                await ViewAsync(kept, householdId, households, eaters, recipes, cancellationToken)
+                await ViewAsync(
+                    kept,
+                    householdId,
+                    households,
+                    eaters,
+                    recipes,
+                    cookLog,
+                    cancellationToken
+                )
             );
     }
 
@@ -182,6 +202,7 @@ public static class PlanningHandlers
         IHouseholdRepository households,
         IEaterRepository eaters,
         IRecipeRepository recipes,
+        ICookLogRepository cookLog,
         CancellationToken cancellationToken
     )
     {
@@ -227,7 +248,15 @@ public static class PlanningHandlers
         if (kept is null)
             return Result.Fail<WeekPlanView>(refusal);
         return Result.Ok(
-            await ViewAsync(kept, householdId, households, eaters, recipes, cancellationToken)
+            await ViewAsync(
+                kept,
+                householdId,
+                households,
+                eaters,
+                recipes,
+                cookLog,
+                cancellationToken
+            )
         );
     }
 
@@ -237,6 +266,7 @@ public static class PlanningHandlers
         IHouseholdRepository households,
         IEaterRepository eaters,
         IRecipeRepository recipes,
+        ICookLogRepository cookLog,
         CancellationToken cancellationToken
     )
     {
@@ -253,7 +283,72 @@ public static class PlanningHandlers
         return kept is null
             ? Result.Fail<WeekPlanView>(new NoSuchPlannedMeal())
             : Result.Ok(
-                await ViewAsync(kept, householdId, households, eaters, recipes, cancellationToken)
+                await ViewAsync(
+                    kept,
+                    householdId,
+                    households,
+                    eaters,
+                    recipes,
+                    cookLog,
+                    cancellationToken
+                )
+            );
+    }
+
+    public static async Task<Result<WeekPlanView>> Handle(
+        SkipPlannedMeal command,
+        IWeekPlanRepository plans,
+        IHouseholdRepository households,
+        IEaterRepository eaters,
+        IRecipeRepository recipes,
+        ICookLogRepository cookLog,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (WeekPlanRules.ProblemWithWeek(command.Monday) is { } problem)
+            return Result.Fail<WeekPlanView>(new WeekInvalid(problem));
+
+        var current = await plans.GetAsync(householdId, command.Monday, cancellationToken);
+        if (WeekPlanRules.Find(current, command.MealId) is not { } meal)
+            return Result.Fail<WeekPlanView>(new NoSuchPlannedMeal());
+        if (WeekPlanRules.ProblemWithSkipping(meal, command.Skipped, command.Today) is { } refusal)
+            return Result.Fail<WeekPlanView>(
+                refusal == SkipProblem.NotRecipeMeal
+                    ? new PlannedMealNotRecipeMeal()
+                    : new PlannedMealInTheFuture()
+            );
+        if (
+            command.Skipped
+            && (
+                await cookLog.ListForPlannedMealsAsync(householdId, [meal.Id], cancellationToken)
+            ).Count > 0
+        )
+            return Result.Fail<WeekPlanView>(new PlannedMealAlreadyRecorded());
+
+        var now = clock.GetUtcNow();
+        var kept = await plans.UpdateAsync(
+            householdId,
+            command.Monday,
+            plan =>
+                command.Skipped
+                    ? WeekPlanRules.Skip(plan, command.MealId, now)
+                    : WeekPlanRules.Unskip(plan, command.MealId),
+            cancellationToken
+        );
+        return kept is null
+            ? Result.Fail<WeekPlanView>(new NoSuchPlannedMeal())
+            : Result.Ok(
+                await ViewAsync(
+                    kept,
+                    householdId,
+                    households,
+                    eaters,
+                    recipes,
+                    cookLog,
+                    cancellationToken
+                )
             );
     }
 
@@ -266,6 +361,7 @@ public static class PlanningHandlers
         IFoodCatalogue foods,
         IHouseholdRepository households,
         IEaterRepository eaters,
+        ICookLogRepository cookLog,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -339,6 +435,7 @@ public static class PlanningHandlers
                     households,
                     eaters,
                     recipes,
+                    cookLog,
                     cancellationToken
                 )
             )
@@ -422,9 +519,27 @@ public static class PlanningHandlers
         IHouseholdRepository households,
         IEaterRepository eaters,
         IRecipeRepository recipes,
+        ICookLogRepository cookLog,
         CancellationToken cancellationToken
     )
     {
+        var recipeMeals = plan
+            .Meals.Where(m => m.Kind == PlannedMealKind.Recipe)
+            .Select(m => m.Id)
+            .ToList();
+        var answers =
+            recipeMeals.Count > 0
+                ? (
+                    await cookLog.ListForPlannedMealsAsync(
+                        householdId,
+                        recipeMeals,
+                        cancellationToken
+                    )
+                )
+                    .Where(e => e.PlannedMealId is not null)
+                    .GroupBy(e => e.PlannedMealId!.Value)
+                    .ToDictionary(g => g.Key, g => g.First())
+                : [];
         var titles = plan.Meals.Any(m => m.RecipeId is not null)
             ? (await recipes.ListAsync(householdId, null, cancellationToken)).ToDictionary(
                 r => r.Id,
@@ -434,7 +549,8 @@ public static class PlanningHandlers
         return WeekPlanRules.View(
             plan,
             await RosterAsync(householdId, households, eaters, cancellationToken),
-            titles
+            titles,
+            answers
         );
     }
 }

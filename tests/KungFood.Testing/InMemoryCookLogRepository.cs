@@ -28,6 +28,22 @@ public sealed class InMemoryCookLogRepository(IRecipeRepository recipes) : ICook
             e.Id == entryId
         );
 
+    public async Task<IReadOnlyList<CookLogEntry>> ListForPlannedMealsAsync(
+        Guid householdId,
+        IReadOnlyList<Guid> plannedMealIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        List<CookLogEntry> found = [];
+        foreach (
+            var entry in Snapshot(householdId)
+                .Where(e => e.PlannedMealId is { } id && plannedMealIds.Contains(id))
+        )
+            if (await recipes.ExistsAsync(householdId, entry.RecipeId, cancellationToken))
+                found.Add(entry);
+        return found;
+    }
+
     public async Task<IReadOnlyList<RecipeLastCooked>> ListLastCookedAsync(
         Guid householdId,
         CancellationToken cancellationToken = default

@@ -295,6 +295,20 @@ export type CookLogLatestVerdictDetail = {
 };
 
 /**
+ * The planned meal a new cook log entry answers.
+ */
+export type CookLogPlannedMeal = {
+    /**
+     * The Monday of the week the meal is planned in, `yyyy-MM-dd`.
+     */
+    week: string;
+    /**
+     * The planned meal's id.
+     */
+    mealId: string;
+};
+
+/**
  * What a recipe's cook log comes to. A recipe never cooked has none.
  */
 export type CookLogSummaryDetail = {
@@ -1121,6 +1135,7 @@ export type NewCookLogEntry = {
      * One verdict per eater who gave one, each eater at most once. An eater with no verdict is left out.
      */
     verdicts: null | Array<CookLogVerdictRequest>;
+    plannedMeal?: null | CookLogPlannedMeal;
 };
 
 /**
@@ -1403,6 +1418,10 @@ export type PlannedMealDetail = {
      */
     everyone: boolean;
     /**
+     * How the meal went. None for eating out and leftovers, and for a recipe meal nobody answered.
+     */
+    outcome: PlannedOutcomeDetail;
+    /**
      * The recipe's id; for leftovers, the recipe of the meal they are of. Absent for eating out.
      */
     recipeId?: null | string;
@@ -1443,9 +1462,50 @@ export type PlannedMealPlace = {
 };
 
 /**
+ * Whether a planned meal was not cooked.
+ */
+export type PlannedMealSkip = {
+    /**
+     * True to say the meal was not cooked, false to take that back.
+     */
+    skipped: boolean;
+    /**
+     * The caller's own date, `yyyy-MM-dd`. Needed to skip: a meal cannot be skipped before its day. The server does not know what day it is where the household lives.
+     */
+    today: string;
+};
+
+/**
  * What a planned meal is.
  */
 export type PlannedMealType = 'Recipe' | 'EatingOut' | 'Leftovers';
+
+/**
+ * How a planned meal went.
+ */
+export type PlannedOutcomeDetail = {
+    /**
+     * None, cooked or skipped.
+     */
+    kind: PlannedOutcomeKind;
+    /**
+     * When cooked, the id of the cook log entry on the meal's recipe. Absent otherwise.
+     */
+    entryId?: null | string;
+    /**
+     * When cooked, the entry's date, `yyyy-MM-dd`. Absent otherwise.
+     */
+    cookedOn?: null | string;
+    /**
+     * When cooked, the entry's verdicts by eater name, as the cook log has them now. Absent otherwise.
+     */
+    verdicts?: null | Array<CookLogVerdictDetail>;
+};
+
+/**
+ * How a planned meal went.
+ */
+export type PlannedOutcomeKind = 'None' | 'Cooked' | 'Skipped';
 
 export type ProblemDetails = {
     type?: null | string;
@@ -2924,7 +2984,7 @@ export type RecordCookLogEntryData = {
 
 export type RecordCookLogEntryErrors = {
     /**
-     * The date is missing, in the future or before 1900 (`cook-log-date-invalid`), the scale is not above 0 (`cook-log-scale-invalid`), a note is too long (`cook-log-note-too-long`), or a verdict names an eater who is not in the household or names one twice (`cook-log-verdict-invalid`). Or the request header is missing.
+     * The date is missing, in the future or before 1900 (`cook-log-date-invalid`), the scale is not above 0 (`cook-log-scale-invalid`), a note is too long (`cook-log-note-too-long`), a verdict names an eater who is not in the household or names one twice (`cook-log-verdict-invalid`), or the planned meal's week is not a Monday (`week-invalid`). Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -2932,9 +2992,13 @@ export type RecordCookLogEntryErrors = {
      */
     401: ProblemDetails;
     /**
-     * There is no such household, or no such recipe in it.
+     * There is no such household, or no such recipe in it, or no such planned meal in that week of its plan (`no-such-planned-meal`).
      */
     404: ProblemDetails;
+    /**
+     * The planned meal is not a recipe meal (`planned-meal-not-a-recipe-meal`), is of another recipe (`planned-meal-other-recipe`) or already has an entry (`planned-meal-already-recorded`). Nothing is recorded.
+     */
+    409: ProblemDetails;
 };
 
 export type RecordCookLogEntryError = RecordCookLogEntryErrors[keyof RecordCookLogEntryErrors];
@@ -5000,6 +5064,59 @@ export type PlacePlannedMealResponses = {
 };
 
 export type PlacePlannedMealResponse = PlacePlannedMealResponses[keyof PlacePlannedMealResponses];
+
+export type SkipPlannedMealData = {
+    /**
+     * Whether it was not cooked, and the caller's date.
+     */
+    body: PlannedMealSkip;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The week's Monday, `yyyy-MM-dd`.
+         */
+        monday: string;
+        /**
+         * The planned meal's id.
+         */
+        mealId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/week-plans/{monday}/meals/{mealId}/skipped';
+};
+
+export type SkipPlannedMealErrors = {
+    /**
+     * The week is not a Monday (`week-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such meal in that week of its plan (`no-such-planned-meal`).
+     */
+    404: ProblemDetails;
+    /**
+     * The meal is eating out or leftovers (`planned-meal-not-a-recipe-meal`), its day is after `today` (`planned-meal-in-the-future`), or it already has a cook log entry (`planned-meal-already-recorded`).
+     */
+    409: ProblemDetails;
+};
+
+export type SkipPlannedMealError = SkipPlannedMealErrors[keyof SkipPlannedMealErrors];
+
+export type SkipPlannedMealResponses = {
+    /**
+     * The week as it is now.
+     */
+    200: WeekPlanDetail;
+};
+
+export type SkipPlannedMealResponse = SkipPlannedMealResponses[keyof SkipPlannedMealResponses];
 
 export type AddWeekToShoppingListData = {
     /**

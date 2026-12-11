@@ -1,8 +1,10 @@
 using FluentResults;
 using KungFood.Application.CookLog;
+using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
+using KungFood.Domain.Planning;
 using KungFood.Kitchen;
 using KungFood.Repositories;
 using Wolverine.Attributes;
@@ -30,6 +32,7 @@ public static class CookLogHandlers
     public static async Task<Result<CookLogEntry>> Handle(
         RecordCookLogEntry command,
         ICookLogRepository cookLog,
+        IWeekPlanRepository plans,
         IRecipeRepository recipes,
         IHouseholdRepository households,
         IEaterRepository eaters,
@@ -64,8 +67,32 @@ public static class CookLogHandlers
         if (built.IsFailed)
             return built;
 
-        await cookLog.AddAsync(householdId, built.Value, cancellationToken);
-        return built;
+        PlannedMeal? answered = null;
+        if (command.PlannedMeal is { } reference)
+        {
+            var checkedMeal = await CheckPlannedMealAsync(
+                reference,
+                command.RecipeId,
+                householdId,
+                plans,
+                cookLog,
+                cancellationToken
+            );
+            if (checkedMeal.IsFailed)
+                return checkedMeal.ToResult<CookLogEntry>();
+            answered = checkedMeal.Value;
+        }
+
+        var entry = built.Value with { PlannedMealId = answered?.Id };
+        await cookLog.AddAsync(householdId, entry, cancellationToken);
+        if (answered is { SkippedAt: not null })
+            await plans.UpdateAsync(
+                householdId,
+                command.PlannedMeal!.Week,
+                plan => WeekPlanRules.Unskip(plan, answered.Id),
+                cancellationToken
+            );
+        return Result.Ok(entry);
     }
 
     public static async Task<Result<CookLogEntry>> Handle(
@@ -128,6 +155,35 @@ public static class CookLogHandlers
         )
             ? Result.Ok()
             : Result.Fail(new NoSuchCookLogEntry());
+    }
+
+    // The planned meal must be a recipe meal of this recipe in the household's plan for that week, with no entry yet.
+    private static async Task<Result<PlannedMeal>> CheckPlannedMealAsync(
+        PlannedMealReference reference,
+        Guid recipeId,
+        Guid householdId,
+        IWeekPlanRepository plans,
+        ICookLogRepository cookLog,
+        CancellationToken cancellationToken
+    )
+    {
+        if (WeekPlanRules.ProblemWithWeek(reference.Week) is { } problem)
+            return Result.Fail<PlannedMeal>(new WeekInvalid(problem));
+
+        var plan = await plans.GetAsync(householdId, reference.Week, cancellationToken);
+        if (WeekPlanRules.Find(plan, reference.MealId) is not { } meal)
+            return Result.Fail<PlannedMeal>(new NoSuchPlannedMeal());
+        if (meal.Kind != PlannedMealKind.Recipe)
+            return Result.Fail<PlannedMeal>(new PlannedMealNotRecipeMeal());
+        if (meal.RecipeId != recipeId)
+            return Result.Fail<PlannedMeal>(new PlannedMealOtherRecipe());
+        if (
+            (
+                await cookLog.ListForPlannedMealsAsync(householdId, [meal.Id], cancellationToken)
+            ).Count > 0
+        )
+            return Result.Fail<PlannedMeal>(new PlannedMealAlreadyRecorded());
+        return Result.Ok(meal);
     }
 
     // The entry as the draft makes it, keeping what is already on `basis` (id, recipe, who recorded it and when).

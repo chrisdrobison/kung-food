@@ -27,7 +27,7 @@ Issue 194. The planner (phase 2) needs to know what a household cooked, when, at
 
 ## Left for later
 
-Per-eater ratings over time in the planner, a "How did it go?" prompt after a planned meal, export and archive of the log, search over entry notes, and a cook log page across recipes.
+Per-eater ratings over time in the planner, a "How did it go?" prompt after a planned meal (built in [ADR 0054](0054-how-did-it-go.md)), export and archive of the log, search over entry notes, and a cook log page across recipes.
 
 ## Not chosen
 

@@ -94,7 +94,7 @@ The same engine sits behind the MCP tools. The user's model calls `get_planning_
 
 The cook log. Each cooked meal records a verdict per eater and a note. After a planned meal's date passes, the app asks one question: "How did it go?"
 
-Built (issue 194, [ADR 0045](../decisions/0045-cook-log.md)): recording a cook by hand, with a date, a scale, a note and a verdict per eater (Loved, Liked, Tolerated, Refused), shown on the recipe with each eater's latest verdict. Not built: the "How did it go?" prompt, which needs the planner.
+Built (issue 194, [ADR 0045](../decisions/0045-cook-log.md)): recording a cook by hand, with a date, a scale, a note and a verdict per eater (Loved, Liked, Tolerated, Refused), shown on the recipe with each eater's latest verdict. "How did it go?" is built on `/plan` ([ADR 0054](../decisions/0054-how-did-it-go.md), issue 213): after a planned recipe meal's day it asks, and Record it makes a cook log entry that remembers the meal while Did not cook it marks the meal not cooked, with an Undo; the plan says how many meals wait in this week and the last. Not built: a prompt outside `/plan`, linking from cook mode, verdicts for leftovers and eating out, and using verdicts to plan.
 
 ## AI cookbook organisation
 

@@ -79,6 +79,17 @@ internal static class WeekPlanMapping
             new Fraction((long)view.Meal.Scale.Numerator, (long)view.Meal.Scale.Denominator),
             view.EaterIds,
             view.Everyone,
+            view.Outcome switch
+            {
+                PlannedOutcome.Cooked when view.Entry is { } entry => new PlannedOutcomeDetail(
+                    PlannedOutcomeKind.Cooked,
+                    entry.Id,
+                    entry.CookedOn,
+                    [.. entry.Verdicts.Select(v => v.ToDetail())]
+                ),
+                PlannedOutcome.Skipped => new PlannedOutcomeDetail(PlannedOutcomeKind.Skipped),
+                _ => new PlannedOutcomeDetail(PlannedOutcomeKind.None),
+            },
             view.RecipeId,
             view.Title,
             view.Meal.Note,

@@ -26,6 +26,7 @@ const meal = (id: string, day: string, position: number, over: Partial<PlannedMe
   scale: frac(1),
   eaterIds: [sam.id, robin.id],
   everyone: true,
+  outcome: { kind: 'None' },
   recipeId: soupId,
   title: 'Lentil soup',
   ...over,
