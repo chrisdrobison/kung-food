@@ -43,7 +43,7 @@ Bringing an archive back in (the same feature file): the zip just downloaded is 
 The first run on a machine needs Chromium (Playwright's own build, Chromium only, about 600 MB on disk with its headless shell, cached in `~/Library/Caches/ms-playwright` on macOS and `~/.cache/ms-playwright` on Linux; nothing is committed):
 
 ```
-tests/KungFood.Acceptance/install-browser.sh              # add --with-deps on a bare Linux machine
+./build.ps1 Install-Browser              # add --with-deps on a bare Linux machine
 ```
 
 Run it again after a Playwright package bump.
@@ -53,8 +53,8 @@ Run it again after a Playwright package bump.
 Docker must be running, and the web packages installed (`npm ci` in `src/web`). The AppHost starts once per run, and `Support/WarmUp.cs` then opens the sign-in screen once in a browser, because the Vite dev server counts as running before it has served the app; no scenario starts before that visit succeeds.
 
 ```
-dotnet test --project tests/KungFood.Acceptance
-ACCEPTANCE_HEADED=1 dotnet test --project tests/KungFood.Acceptance   # watch the browser
+./build.ps1 Test-Acceptance
+ACCEPTANCE_HEADED=1 ./build.ps1 Test-Acceptance   # watch the browser
 ```
 
 A failed scenario leaves `failure.png` and `trace.zip` under `TestResults/acceptance-artifacts/<scenario>/` at the repository root. Open the trace with `pwsh tests/KungFood.Acceptance/bin/Debug/net11.0/playwright.ps1 show-trace <trace.zip>`.

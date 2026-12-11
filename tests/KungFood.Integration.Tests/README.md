@@ -24,5 +24,5 @@ Recipe photos: `Recipes/RecipePhotosOverTheApi.cs` adds a photo over the real AP
 Docker must be running. The `web` resource runs `npm`, so install the web packages first (`npm ci` in `src/web`).
 
 ```
-dotnet test --project tests/KungFood.Integration.Tests
+./build.ps1 Test-Integration
 ```

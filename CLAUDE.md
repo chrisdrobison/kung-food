@@ -38,33 +38,40 @@ Read only what the task needs.
 15. HTTP endpoints are controllers; every action declares its responses with `ActionResult<T>` and `[ProducesResponseType<T>]`; the OpenAPI golden file (`src/web/openapi.json`) is updated in the same change.
 16. Access checks at the HTTP edge are ASP.NET Core authorization policies, named by a constant and applied with `[Authorize(Policy = ...)]`. A policy's handler asks through the message bus; the decision stays in an interactor. Every action names a policy or `[AllowAnonymous]`. No hand-written access checks in controller actions.
 17. The root of `src/KungFood.Web` holds `Program.cs` and `AssemblyInfo.cs` only. Every other file goes in a folder named for what it holds (`Mapping/`, `Problems/`, `Hosting/`, `Auth/`, `Controllers/`).
+18. A check exists once, as a target in `build/build.cs`. CI jobs and local runs both call it through `build.ps1`; a new check is a new target, then a CI job that names it. No `dotnet test`, `dotnet build` or `npm run` lines in `.github/workflows/`.
 
 ## Commands
 
-From the repository root. Docker must be running for the AppHost and the integration tests.
+From the repository root. Every check is a target of the Cake build in `build/build.cs`, run through `build.ps1`. CI runs the same targets, so run a check this way, not with a hand-typed `dotnet test` or `npm` line. Docker must be running for `Run`, `Test-Integration` and `Test-Acceptance`.
 
 ```
-dotnet build KungFood.slnx                              # keep at 0 warnings; formats C# with CSharpier (a Release build fails on unformatted code instead)
-dotnet run --project src/KungFood.AppHost               # start the system
-dotnet test --project tests/KungFood.Architecture.Tests # layout rules
-dotnet test --project tests/KungFood.Kitchen.Tests      # quantity maths, golden tables, food weighing rules
-dotnet test --project tests/KungFood.FoodWeights.Tests  # USDA weights script on an invented USDA-shaped folder, no Docker
-dotnet run --project tools/food-weights -- <usda folder>  # rewrite food-weights.json from USDA SR Legacy files (not in the repo; see tools/food-weights/README.md)
-dotnet test --project tests/KungFood.Specs              # use cases, in-memory fakes
-dotnet test --project tests/KungFood.Imaging.Tests      # image processor on real photos, no Docker
-dotnet test --project tests/KungFood.PageFetcher.Tests  # page fetcher guards against a local server, no Docker
-dotnet test --project tests/KungFood.RecipePages.Tests  # recipe page reader on saved pages, no Docker
-dotnet test --project tests/KungFood.Documents.Tests    # PDF and Word text reader on files the tests build, no Docker
-dotnet test --project tests/KungFood.Models.Tests       # model gateway and providers against stand-ins, no Docker, no model call
-dotnet test --project tests/KungFood.Web.Tests          # API host in process
-dotnet test --project tests/KungFood.Integration.Tests  # real Postgres and blob store, Docker
-tests/KungFood.Acceptance/install-browser.sh            # once: Chromium for the acceptance tier
-dotnet test --project tests/KungFood.Acceptance         # Gherkin journeys in a browser; Docker, ACCEPTANCE_HEADED=1 shows it
+./build.ps1 --description      # list every target
+./build.ps1                    # Default: Build, every tier without Docker, the web checks
+./build.ps1 Build              # keep at 0 warnings; formats C# with CSharpier (--configuration Release fails on unformatted code instead)
+./build.ps1 Run                # start the system with the AppHost
+./build.ps1 Test-Architecture  # layout rules
+./build.ps1 Test-Kitchen       # quantity maths, golden tables, food weighing rules
+./build.ps1 Test-FoodWeights   # USDA weights script on an invented USDA-shaped folder
+./build.ps1 Test-Specs         # use cases, in-memory fakes
+./build.ps1 Test-Imaging       # image processor on real photos
+./build.ps1 Test-PageFetcher   # page fetcher guards against a local server
+./build.ps1 Test-RecipePages   # recipe page reader on saved pages
+./build.ps1 Test-Documents     # PDF and Word text reader on files the tests build
+./build.ps1 Test-Models        # model gateway and providers against stand-ins, no model call
+./build.ps1 Test-Web           # API host in process; --update-golden rewrites src/web/openapi.json (fails once on purpose)
+./build.ps1 Test-Fast          # all of the tiers above
+./build.ps1 Web-Checks         # npm ci, lint, typecheck, build, the check:* scripts and Vitest in src/web
+./build.ps1 Generate-Api       # regenerate the API client after an API change
+./build.ps1 Test-Integration   # real Postgres and blob store; Docker, and no system running
+./build.ps1 Install-Browser    # once: Chromium for the acceptance tier
+./build.ps1 Test-Acceptance    # Gherkin journeys in a browser; Docker, ACCEPTANCE_HEADED=1 shows it
+./build.ps1 Test-Docker        # Integration, then Acceptance
+./build.ps1 All                # everything CI runs
 dotnet ef migrations add <Name> --project src/DataSources/KungFood.DataSources.Postgres --startup-project src/KungFood.Migrator --output-dir Migrations
-UPDATE_GOLDEN=1 dotnet test --project tests/KungFood.Web.Tests  # rewrites src/web/openapi.json; fails once on purpose
-(cd src/web && npm run generate:api)                    # regenerate the API client after an API change
-(cd src/web && npm ci && npm run lint && npm run lint:rule-check && npm run typecheck && npm run build && npm run check:tokens && npm run check:contrast && npm run check:icons && npm run check:pwa && npm run check:api && npm run test)
+dotnet run --project tools/food-weights -- <usda folder>  # rewrite food-weights.json from USDA SR Legacy files (not in the repo; see tools/food-weights/README.md)
 ```
+
+`Test-Models` and `Test-Web` hide the machine's AWS credentials themselves. `Test-Integration` and `Test-Acceptance` refuse to start beside a running AppHost system; run them one at a time.
 
 ## Working with models
 
