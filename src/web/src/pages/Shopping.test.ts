@@ -2,8 +2,8 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ShoppingItemDetail, ShoppingListDetail } from '@/api'
 import { useLiveStore } from '@/features/live/useLiveStore'
-import { clearOffline } from '@/features/offline/offlineStore'
-import { cook } from '@/test/authFakes'
+import { clearOffline, writeOffline } from '@/features/offline/offlineStore'
+import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
@@ -144,7 +144,7 @@ describe('the shopping page', () => {
     app.root.querySelector<HTMLButtonElement>('[data-shopping-add-submit]')!.click()
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-aisle="Beverages"]')).not.toBeNull())
-    expect(sent).toEqual({ text: 'oat milk' })
+    expect(sent).toEqual({ text: 'oat milk', id: expect.stringMatching(/^[0-9a-f-]{36}$/) })
     expect(input.value).toBe('')
   })
 
@@ -253,5 +253,128 @@ describe('adding a recipe to the shopping list', () => {
 
     expect(app.root.querySelector<HTMLButtonElement>('[data-add-to-shopping]')!.disabled).toBe(true)
     expect(app.root.querySelector('[data-add-to-shopping-offline]')).not.toBeNull()
+  })
+})
+
+describe('the shopping page without a connection', () => {
+  const goOffline = (offline: boolean) => {
+    vi.stubGlobal('navigator', { ...navigator, onLine: !offline })
+    window.dispatchEvent(new Event(offline ? 'offline' : 'online'))
+  }
+  const tick = (app: Awaited<ReturnType<typeof open>>, foodId: string) =>
+    app.root.querySelector<HTMLElement>(`[data-food-id="${foodId}"] [data-shopping-check] [role="checkbox"]`)!.click()
+  const addByHand = (app: Awaited<ReturnType<typeof open>>, typed: string) => {
+    const input = app.root.querySelector<HTMLInputElement>('input[name="shopping-item"]')!
+    input.value = typed
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    app.root.querySelector<HTMLButtonElement>('[data-shopping-add-submit]')!.click()
+  }
+  const waiting = (app: Awaited<ReturnType<typeof open>>) => app.root.querySelector('[data-shopping-waiting]')?.getAttribute('data-count')
+
+  it('keeps the list usable and says in one line that it is the copy from the device', async () => {
+    const app = await open('/shopping')
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+
+    goOffline(true)
+
+    await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-device-copy]')).not.toBeNull())
+    expect(app.root.querySelectorAll('[data-shopping-offline]')).toHaveLength(1)
+    expect(app.root.querySelector('[data-shopping-device-copy]')?.hasAttribute('data-shopping-offline')).toBe(true)
+    expect(text(app.root.querySelector('[data-shopping-device-copy]'))).toContain('copy from this device, last in step')
+    expect(app.root.querySelector('[data-shopping-live-down]')).toBeNull()
+    expect(app.root.querySelector<HTMLButtonElement>('[data-shopping-add-submit]')!.disabled).toBe(false)
+    expect(app.root.querySelector<HTMLButtonElement>('[data-food-id="lemon"] [data-shopping-delete]')!.disabled).toBe(false)
+    expect(app.root.querySelector<HTMLButtonElement>('[data-shopping-remove-recipe]')!.disabled).toBe(true)
+    expect(app.root.querySelector<HTMLButtonElement>('[data-shopping-clear]')!.disabled).toBe(true)
+    expect(app.root.querySelector('[data-shopping-clear]')?.getAttribute('aria-describedby')).toBe(
+      app.root.querySelector('[data-shopping-offline]')?.id,
+    )
+  })
+
+  it('shows a tick and an added item at once, counts them as waiting, and sends them when the connection returns', async () => {
+    const sent: string[] = []
+    const app = await open('/shopping', {
+      [`PUT ${listPath}/items/${lemons.id}/checked`]: () => {
+        sent.push('tick')
+        return Response.json(list)
+      },
+      [`POST ${listPath}/items`]: async (request) => {
+        const body = (await request.json()) as { text: string; id: string }
+        sent.push(`add ${body.text}`)
+        list = { aisles: [{ items: [{ ...glitter, id: body.id, text: 'limes', checked: false }] }], version: 3 }
+        return Response.json(list)
+      },
+    })
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+    goOffline(true)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-offline]')).not.toBeNull())
+
+    tick(app, 'lemon')
+    await vi.waitFor(() => expect(waiting(app)).toBe('1'))
+    addByHand(app, 'limes')
+    await vi.waitFor(() => expect(waiting(app)).toBe('2'))
+
+    expect(app.root.querySelector('[data-food-id="lemon"]')?.getAttribute('data-checked')).toBe('true')
+    expect(text(app.root.querySelector('[data-aisle="Other"]'))).toContain('limes')
+    expect(sent).toEqual([])
+
+    goOffline(false)
+
+    await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-waiting]')).toBeNull())
+    expect(sent).toEqual(['tick', 'add limes'])
+    expect(app.root.querySelector('[data-shopping-sent]')).not.toBeNull()
+    expect(app.root.querySelector('[data-shopping-offline]')).toBeNull()
+  })
+
+  it('opens from the copy kept on the device when the app starts offline', async () => {
+    await writeOffline('household', householdId)
+    await writeOffline(`shopping:${householdId}`, { list, syncedAt: '2026-12-10T09:30:00.000Z' })
+    vi.stubGlobal('navigator', { ...navigator, onLine: false })
+
+    const app = await open('/shopping')
+
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+    expect(app.root.querySelectorAll('[data-shopping-offline]')).toHaveLength(1)
+    expect(app.requests.some((request) => request.url.includes('shopping-list'))).toBe(false)
+  })
+
+  it('names a change the server refuses and still sends the rest', async () => {
+    const sent: string[] = []
+    const app = await open('/shopping', {
+      [`PUT ${listPath}/items/${lemons.id}/checked`]: () => {
+        sent.push('tick')
+        return Response.json(list)
+      },
+      [`POST ${listPath}/items`]: () => problem(400, 'shopping-text-invalid', 'An item is at most 1000 characters.'),
+    })
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+    goOffline(true)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-offline]')).not.toBeNull())
+    addByHand(app, 'limes')
+    await vi.waitFor(() => expect(waiting(app)).toBe('1'))
+    tick(app, 'lemon')
+    await vi.waitFor(() => expect(waiting(app)).toBe('2'))
+
+    goOffline(false)
+
+    await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-dropped]')).not.toBeNull())
+    expect(text(app.root.querySelector('[data-shopping-dropped]'))).toContain('Adding "limes": An item is at most 1000 characters.')
+    expect(sent).toEqual(['tick'])
+    expect(app.root.querySelector('[data-shopping-waiting]')).toBeNull()
+  })
+
+  it('leaves nothing on the device after signing out', async () => {
+    const app = await open('/shopping')
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+    goOffline(true)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-offline]')).not.toBeNull())
+    tick(app, 'lemon')
+    await vi.waitFor(() => expect(waiting(app)).toBe('1'))
+
+    await clearOffline()
+
+    const { readCopy, readQueue } = await import('@/features/shopping/shoppingDevice')
+    expect(await readCopy(householdId)).toBeUndefined()
+    expect(await readQueue(householdId)).toBeUndefined()
   })
 })

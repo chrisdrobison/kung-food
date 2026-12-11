@@ -1250,6 +1250,10 @@ export type NewShoppingItem = {
      * A line such as `oat milk` or `2 lemons`, at most 1000 characters. It is read by the ingredient line parser and matched to the catalogue by code.
      */
     text: null | string;
+    /**
+     * An id made by the sender, a GUID. When the household's list already has an item or a line with this id, nothing changes and the list is returned as it is, so sending the same item twice adds it once. When left out, the server makes the id.
+     */
+    id?: null | string;
 };
 
 export type NewStep = {
@@ -4394,7 +4398,7 @@ export type AddRecipeToShoppingListResponse = AddRecipeToShoppingListResponses[k
 
 export type AddShoppingItemData = {
     /**
-     * The text.
+     * The text, and an id made by the sender.
      */
     body: NewShoppingItem;
     path: {
@@ -4409,7 +4413,7 @@ export type AddShoppingItemData = {
 
 export type AddShoppingItemErrors = {
     /**
-     * The text is missing or too long (`shopping-text-invalid`). Or the request header is missing.
+     * The text is missing or too long (`shopping-text-invalid`), or the id is not a GUID (`shopping-item-id-invalid`). Or the request header is missing.
      */
     400: ProblemDetails;
     /**

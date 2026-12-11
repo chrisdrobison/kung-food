@@ -552,7 +552,9 @@ export const addRecipeToShoppingList = <ThrowOnError extends boolean = true>(opt
 /**
  * Adds an item by hand.
  *
- * The text is read by the ingredient line parser and matched to the catalogue by code; no model is used.
+ * The text is read by the ingredient line parser and matched to the catalogue by code; no model is used. When the request has an `id`
+ * and the household's list already has an item or a line with it, nothing changes and the list is returned as it is, so sending the
+ * same item again (after a lost answer, or when a device replays what it kept offline) adds it once.
  */
 export const addShoppingItem = <ThrowOnError extends boolean = true>(options: Options<AddShoppingItemData, ThrowOnError>): RequestResult<AddShoppingItemResponses, AddShoppingItemErrors, ThrowOnError> => (options.client ?? client).post<AddShoppingItemResponses, AddShoppingItemErrors, ThrowOnError>({
     url: '/api/households/{householdId}/shopping-list/items',

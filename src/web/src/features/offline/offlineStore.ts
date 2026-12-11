@@ -3,6 +3,7 @@ const storeName = 'entries'
 const ownerKey = 'owner'
 
 let epoch = 0
+const clearedListeners = new Set<() => void>()
 let queue: Promise<unknown> = Promise.resolve()
 
 const serial = <T>(work: () => Promise<T>) => {
@@ -76,9 +77,16 @@ export const removeOffline = (key: string, since = epoch) =>
     }
   })
 
+/** Calls `listener` whenever everything kept was removed, so a feature can drop what it holds in memory. Returns how to stop. */
+export function onOfflineCleared(listener: () => void) {
+  clearedListeners.add(listener)
+  return () => clearedListeners.delete(listener)
+}
+
 /** Removes everything kept for offline use. Call on sign-out. */
 export function clearOffline() {
   epoch++
+  for (const listener of [...clearedListeners]) listener()
   return serial(async () => {
     try {
       await transact('readwrite', (store) => store.clear())
@@ -96,6 +104,7 @@ export function bindOfflineAccount(accountId: string) {
       if (owner === accountId) return
       if (owner !== undefined) {
         epoch++
+        for (const listener of [...clearedListeners]) listener()
         await transact('readwrite', (store) => store.clear())
       }
       await transact('readwrite', (store) => store.put(accountId, ownerKey))

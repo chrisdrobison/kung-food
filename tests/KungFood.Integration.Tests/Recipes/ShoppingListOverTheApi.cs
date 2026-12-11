@@ -107,6 +107,44 @@ public class ShoppingListOverTheApi
     }
 
     [Test]
+    public async Task An_item_sent_twice_with_the_same_id_is_kept_once_and_a_line_that_joined_is_recognised()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var pie = await MakeRecipe(browser, household, "Pie", "200 g flour", 200, "g", "flour");
+        var url = $"/api/households/{household}/shopping-list";
+        await browser.Put($"{url}/recipes/{pie}", new { });
+        var oatMilk = Guid.NewGuid();
+        var lemons = Guid.NewGuid();
+
+        var first = await browser.Post($"{url}/items", new { text = "oat milk", id = oatMilk });
+        var again = await browser.Post($"{url}/items", new { text = "oat milk", id = oatMilk });
+        var joined = await browser.Post($"{url}/items", new { text = "300 g flour", id = lemons });
+        var joinedAgain = await browser.Post(
+            $"{url}/items",
+            new { text = "300 g flour", id = lemons }
+        );
+        var bad = await browser.Post($"{url}/items", new { text = "flour", id = "nope" });
+
+        await Assert.That(first.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var afterFirst = await first.Content.ReadFromJsonAsync<JsonElement>();
+        var afterAgain = await again.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(afterAgain.GetProperty("version").GetInt64())
+            .IsEqualTo(afterFirst.GetProperty("version").GetInt64());
+        var final = await joinedAgain.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(joined.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(Items(final).Count).IsEqualTo(2);
+        await Assert
+            .That(Items(final).Count(i => i.GetProperty("id").GetGuid() == oatMilk))
+            .IsEqualTo(1);
+        var flourItem = Items(final).Single(i => i.GetProperty("foodId").GetString() == "flour");
+        await Assert.That(flourItem.GetProperty("contributions").GetArrayLength()).IsEqualTo(2);
+        await Assert.That(bad.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
     public async Task Another_household_gets_404_on_every_endpoint_and_sees_an_empty_list_of_its_own()
     {
         using var samsBrowser = NewBrowser();

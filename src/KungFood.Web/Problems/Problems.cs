@@ -191,6 +191,12 @@ internal static class Problems
         StatusCodes.Status400BadRequest
     );
 
+    internal static readonly Problem ShoppingItemIdInvalid = new(
+        "urn:kungfood:problem:shopping-item-id-invalid",
+        "The id of the item is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
     internal static readonly Problem ArchiveInvalid = new(
         "urn:kungfood:problem:archive-invalid",
         "That is not an archive that can be brought in",

@@ -4393,7 +4393,7 @@
           "Shopping"
         ],
         "summary": "Adds an item by hand.",
-        "description": "The text is read by the ingredient line parser and matched to the catalogue by code; no model is used.",
+        "description": "The text is read by the ingredient line parser and matched to the catalogue by code; no model is used. When the request has an \u0060id\u0060\nand the household\u0027s list already has an item or a line with it, nothing changes and the list is returned as it is, so sending the\nsame item again (after a lost answer, or when a device replays what it kept offline) adds it once.",
         "operationId": "AddShoppingItem",
         "parameters": [
           {
@@ -4408,7 +4408,7 @@
           }
         ],
         "requestBody": {
-          "description": "The text.",
+          "description": "The text, and an id made by the sender.",
           "content": {
             "application/json": {
               "schema": {
@@ -4440,7 +4440,7 @@
             }
           },
           "400": {
-            "description": "The text is missing or too long (\u0060shopping-text-invalid\u0060). Or the request header is missing.",
+            "description": "The text is missing or too long (\u0060shopping-text-invalid\u0060), or the id is not a GUID (\u0060shopping-item-id-invalid\u0060). Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -7067,6 +7067,13 @@
               "string"
             ],
             "description": "A line such as \u0060oat milk\u0060 or \u00602 lemons\u0060, at most 1000 characters. It is read by the ingredient line parser and matched to the catalogue by code."
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An id made by the sender, a GUID. When the household\u0027s list already has an item or a line with this id, nothing changes and the list is returned as it is, so sending the same item twice adds it once. When left out, the server makes the id."
           }
         },
         "description": "An item to add by hand."

@@ -78,6 +78,13 @@ public static class ShoppingHandlers
         CancellationToken cancellationToken
     )
     {
+        Guid? itemId = null;
+        if (command.ItemId is not null)
+        {
+            if (!Guid.TryParse(command.ItemId, out var parsed) || parsed == Guid.Empty)
+                return Result.Fail<ShoppingListView>(new ShoppingItemIdInvalid());
+            itemId = parsed;
+        }
         if (ShoppingListRules.TextProblem(command.Text) is { } problem)
             return Result.Fail<ShoppingListView>(
                 new ShoppingTextInvalid(problem, ShoppingListRules.TextMaxLength)
@@ -88,9 +95,19 @@ public static class ShoppingHandlers
         var now = clock.GetUtcNow();
         var kept = await lists.UpdateAsync(
             command.Caller.HouseholdId,
-            list => ShoppingListRules.Add(list, [entry], now),
+            list =>
+                itemId is { } id
+                    ? ShoppingListRules.AddOnce(list, id, entry, now)
+                    : ShoppingListRules.Add(list, [entry], now),
             cancellationToken
         );
+        if (kept is null)
+            return Result.Ok(
+                ShoppingListRules.View(
+                    await lists.GetAsync(command.Caller.HouseholdId, cancellationToken),
+                    catalogue
+                )
+            );
         await notices.ChangedAsync(
             command.Caller.HouseholdId,
             LiveEntity.ShoppingList,

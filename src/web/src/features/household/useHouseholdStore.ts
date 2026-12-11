@@ -38,5 +38,10 @@ export const useHouseholdStore = defineStore('household', () => {
     return first.id
   }
 
-  return { householdId, resolve }
+  /** The household without asking the server: the one held, or the one kept on the device. Null when neither is known. */
+  async function known(): Promise<string | null> {
+    return householdId.value ?? (await readOffline<string>(cacheKey)) ?? null
+  }
+
+  return { householdId, resolve, known }
 })
