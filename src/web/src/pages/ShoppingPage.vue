@@ -15,7 +15,25 @@ import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 
 const KEY = 'kf-shopping-units'
 const online = useOnline()
-const { list, status, problem, load, follow, refresh, addByHand, setChecked, removeItem, removeRecipe, clearChecked } = useShoppingList()
+const {
+  list,
+  status,
+  problem,
+  fromDevice,
+  syncedAt,
+  waiting,
+  sent,
+  dropped,
+  forgetDropped,
+  load,
+  follow,
+  refresh,
+  addByHand,
+  setChecked,
+  removeItem,
+  removeRecipe,
+  clearChecked,
+} = useShoppingList()
 const live = useLiveStore()
 let unfollow: (() => void) | null = null
 
@@ -46,6 +64,11 @@ const unitChoices = [
 const text = ref('')
 const working = ref(false)
 
+const lastInStep = computed(() =>
+  syncedAt.value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(syncedAt.value)) : null,
+)
+const onlineOnlyId = 'shopping-online-only'
+
 const items = computed(() => (list.value?.aisles ?? []).flatMap((aisle) => aisle.items))
 const hasChecked = computed(() => items.value.some((item) => item.checked))
 const hasEstimate = computed(() => items.value.some((item) => item.amount.estimate))
@@ -66,8 +89,7 @@ async function add() {
 
 onMounted(() => {
   unfollow = follow()
-  if (online.value) void load()
-  else status.value = 'idle'
+  void load()
 })
 onBeforeUnmount(() => unfollow?.())
 watch(online, (now) => {
@@ -95,14 +117,31 @@ watch(online, (now) => {
           <div class="min-w-0 flex-1">
             <AppField v-model="text" label="Add an item" name="shopping-item" autocomplete="off" data-shopping-add />
           </div>
-          <AppButton type="submit" label="Add" :loading="working" :disabled="!online" data-shopping-add-submit />
+          <AppButton type="submit" label="Add" :loading="working" data-shopping-add-submit />
         </form>
         <AppAlert v-if="problem" data-shopping-problem>{{ problem }}</AppAlert>
-        <p v-if="!online" class="text-ink-muted" data-shopping-offline>{{ needsConnection }}</p>
+        <p v-if="!online" :id="onlineOnlyId" class="text-ink-muted" data-shopping-offline data-shopping-device-copy>
+          Offline. This is the copy from this device, last in step {{ lastInStep }}. Adding a recipe, removing a recipe's share and Clear
+          checked need a connection.
+        </p>
+        <p v-else-if="fromDevice" class="text-ink-muted" data-shopping-device-copy>
+          Could not reach Kung Food. This is the copy from this device, last in step {{ lastInStep }}.
+        </p>
         <p v-else-if="live.late" class="flex items-center gap-3 text-ink-muted" data-shopping-live-down>
           Changes from others may be late.
           <AppButton variant="quiet" label="Refresh" data-shopping-refresh @click="refresh" />
         </p>
+
+        <p v-if="waiting > 0" class="text-ink-muted" data-shopping-waiting :data-count="waiting">
+          {{ waiting === 1 ? '1 change is' : `${waiting} changes are` }} waiting to be sent.
+        </p>
+        <p v-else-if="sent" class="text-ink-muted" data-shopping-sent>Your changes were sent.</p>
+        <AppAlert v-if="dropped.length > 0" title="Some changes were not sent" data-shopping-dropped>
+          <ul class="list-disc pl-5">
+            <li v-for="(change, index) in dropped" :key="index" data-shopping-dropped-change>{{ change.label }}: {{ change.reason }}</li>
+          </ul>
+          <AppButton variant="quiet" label="Dismiss" data-shopping-dropped-dismiss @click="forgetDropped" />
+        </AppAlert>
 
         <p v-if="items.length === 0" class="text-ink-muted" data-shopping-empty>
           Your shopping list is empty. Add an item above, or open a recipe and choose Add to shopping list.
@@ -118,7 +157,9 @@ watch(online, (now) => {
                 :key="item.id"
                 :item="item"
                 :system="system"
-                :busy="working || !online"
+                :busy="working"
+                :offline="!online"
+                :note-id="onlineOnlyId"
                 @check="(checked) => run(() => setChecked(item.id, checked))"
                 @delete="run(() => removeItem(item.id))"
                 @remove-recipe="(recipeId) => run(() => removeRecipe(recipeId))"
@@ -126,7 +167,15 @@ watch(online, (now) => {
             </ul>
           </section>
           <p v-if="hasEstimate" class="text-sm text-ink-muted" data-weight-note>{{ weightNote }}</p>
-          <AppButton v-if="hasChecked" variant="secondary" label="Clear checked" :disabled="working || !online" data-shopping-clear @click="run(clearChecked)" />
+          <AppButton
+            v-if="hasChecked"
+            variant="secondary"
+            label="Clear checked"
+            :disabled="working || !online"
+            :aria-describedby="online ? undefined : onlineOnlyId"
+            data-shopping-clear
+            @click="run(clearChecked)"
+          />
         </template>
       </div>
     </template>

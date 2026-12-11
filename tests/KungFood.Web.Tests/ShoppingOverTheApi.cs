@@ -163,6 +163,60 @@ public class ShoppingOverTheApi
     }
 
     [Test]
+    public async Task An_item_added_twice_with_the_same_id_is_one_item_and_the_second_answer_is_the_same_list()
+    {
+        using var site = Site();
+        var id = Guid.NewGuid();
+        var body = $$"""{"text":"oat milk","id":"{{id}}"}""";
+
+        var first = await Shopping(site)
+            .AddItem(Household, Body<NewShoppingItem>(body), CancellationToken.None);
+        var again = await Shopping(site)
+            .AddItem(Household, Body<NewShoppingItem>(body), CancellationToken.None);
+
+        await Assert.That(StatusOf(again)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert.That(ValueOf(again).Aisles.Single().Items.Single().Id).IsEqualTo(id);
+        await Assert.That(ValueOf(again).Version).IsEqualTo(ValueOf(first).Version);
+    }
+
+    [Test]
+    public async Task An_item_added_without_an_id_still_gets_one_from_the_server()
+    {
+        using var site = Site();
+
+        var added = await Shopping(site)
+            .AddItem(
+                Household,
+                Body<NewShoppingItem>("""{"text":"oat milk"}"""),
+                CancellationToken.None
+            );
+
+        await Assert
+            .That(ValueOf(added).Aisles.Single().Items.Single().Id)
+            .IsNotEqualTo(Guid.Empty);
+    }
+
+    [Test]
+    public async Task An_id_that_is_not_a_guid_is_a_400_with_its_own_problem()
+    {
+        using var site = Site();
+
+        var added = await Shopping(site)
+            .AddItem(
+                Household,
+                Body<NewShoppingItem>("""{"text":"oat milk","id":"nope"}"""),
+                CancellationToken.None
+            );
+        var read = await Shopping(site).Get(Household, CancellationToken.None);
+
+        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert
+            .That(ProblemOf(added).Type)
+            .IsEqualTo("urn:kungfood:problem:shopping-item-id-invalid");
+        await Assert.That(ValueOf(read).Aisles).IsEmpty();
+    }
+
+    [Test]
     public async Task An_item_the_catalogue_does_not_know_is_in_an_aisle_with_no_name_after_the_others()
     {
         using var site = Site();

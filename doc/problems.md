@@ -34,6 +34,7 @@ A test fails when `src/KungFood.Web` names a type that is not listed here, and w
 | `urn:kungfood:problem:recipe-not-on-shopping-list` | 404 | `DELETE .../shopping-list/recipes/{recipeId}` named a recipe that has no contribution on the household's list. Nothing changed. Another household's list is the same response. |
 | `urn:kungfood:problem:shopping-scale-invalid` | 400 | The scale of a recipe to put on the shopping list is not an exact fraction above 0 with a numerator and a denominator of at most 1,000,000, or only one part was given. Nothing is added. |
 | `urn:kungfood:problem:shopping-text-invalid` | 400 | The text of an item to add by hand is missing or blank (`reason` is `missing`) or over 1000 characters once trimmed (`too-long`). Nothing is added. |
+| `urn:kungfood:problem:shopping-item-id-invalid` | 400 | The `id` given with an item to add by hand is not a non-empty GUID. Nothing is added. |
 | `urn:kungfood:problem:recipe-changed` | 409 | An update to a recipe, or a restore of one of its versions, sent a `version` that is no longer the recipe's: someone else saved first. Nothing changed; read the recipe again and redo the edit. |
 | `urn:kungfood:problem:no-such-recipe` | 404 | The household has no recipe with that id, whether reading, editing or deleting it. Another household's recipe is the same response, and so is a recipe that was already deleted. |
 | `urn:kungfood:problem:no-such-recipe-version` | 404 | The recipe has no saved version with that number, for a comparison or a restore. A recipe saved before history was kept has none. |

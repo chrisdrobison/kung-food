@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace KungFood.Acceptance.Support;
@@ -6,6 +7,8 @@ namespace KungFood.Acceptance.Support;
 public sealed class Device
 {
     public const float PatienceMs = 20_000;
+
+    private static readonly Regex ShoppingListApi = new("/api/households/[^/]+/shopping-list");
 
     private IBrowserContext _context = null!;
 
@@ -34,6 +37,14 @@ public sealed class Device
         Page = await _context.NewPageAsync();
         await VirtualAuthenticator.AttachAsync(_context, Page);
     }
+
+    public Task SetOfflineAsync(bool offline) => _context.SetOfflineAsync(offline);
+
+    // The page and the live connection still work: only the shopping list's requests cannot get through.
+    public Task CutOffShoppingListAsync() =>
+        _context.RouteAsync(ShoppingListApi, route => route.AbortAsync());
+
+    public Task RestoreShoppingListAsync() => _context.UnrouteAsync(ShoppingListApi);
 
     public async Task FinishAsync(string scenario, bool failed)
     {

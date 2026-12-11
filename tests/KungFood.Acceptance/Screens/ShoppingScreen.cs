@@ -63,9 +63,41 @@ public sealed class ShoppingScreen(Device device)
     public async Task AddItemAsync(string text)
     {
         await device.Page.GetByLabel("Add an item").FillAsync(text);
+        await device.Page.RunAndWaitForResponseAsync(
+            () =>
+                Page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync(),
+            response =>
+                response.Url.EndsWith("/shopping-list/items", StringComparison.Ordinal)
+                && response.Request.Method == "POST"
+        );
+        await ShouldShowItemAsync(text);
+    }
+
+    public async Task AddItemWithoutAConnectionAsync(string text)
+    {
+        await device.Page.GetByLabel("Add an item").FillAsync(text);
         await Page.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
-        await Expect(Page.Locator("[data-shopping-item]").Filter(new() { HasText = text }))
-            .ToBeVisibleAsync();
+        await ShouldShowItemAsync(text);
+    }
+
+    public async Task TickWithoutAConnectionAsync(string foodId)
+    {
+        var box = ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]");
+        await box.CheckAsync();
+        await Expect(box).ToBeCheckedAsync();
+    }
+
+    public async Task ShouldSayChangesAreWaitingAsync(int count) =>
+        await Expect(Page.Locator("[data-shopping-waiting]"))
+            .ToHaveAttributeAsync("data-count", count.ToString());
+
+    public async Task ShouldHaveNoChangesWaitingAsync() =>
+        await Expect(Page.Locator("[data-shopping-waiting]")).ToHaveCountAsync(0);
+
+    public async Task ReopenAsync()
+    {
+        await device.Page.ReloadAsync();
+        await Expect(Page).ToBeVisibleAsync();
     }
 
     public async Task ShouldShowItemAsync(string text) =>

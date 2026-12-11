@@ -7,7 +7,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import { amountShown, recipesOf } from './shoppingAmount'
 
-const props = defineProps<{ item: ShoppingItemDetail; system: UnitSystem; busy?: boolean }>()
+const props = defineProps<{ item: ShoppingItemDetail; system: UnitSystem; busy?: boolean; offline?: boolean; noteId?: string }>()
 const emit = defineEmits<{ check: [checked: boolean]; delete: []; removeRecipe: [recipeId: string] }>()
 
 const amount = computed(() => amountShown(props.item.amount, props.system))
@@ -34,7 +34,14 @@ const recipes = computed(() => recipesOf(props.item))
         >{{ amount.text }}</span
       >
       <span v-else-if="amount.text" class="shrink-0 font-medium tabular-nums" data-shopping-amount>{{ amount.text }}</span>
-      <AppButton variant="quiet" label="Delete" :aria-label="`Delete ${item.text}`" :disabled="busy" data-shopping-delete @click="emit('delete')" />
+      <AppButton
+        variant="quiet"
+        label="Delete"
+        :aria-label="`Delete ${item.text}`"
+        :disabled="busy"
+        data-shopping-delete
+        @click="emit('delete')"
+      />
     </div>
     <p v-if="recipes.length > 0" class="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted" data-shopping-recipes>
       <span>For</span>
@@ -44,7 +51,8 @@ const recipes = computed(() => recipesOf(props.item))
           variant="quiet"
           label="Remove"
           :aria-label="`Remove ${recipe.title} from the shopping list`"
-          :disabled="busy"
+          :disabled="busy || offline"
+          :aria-describedby="offline ? noteId : undefined"
           data-shopping-remove-recipe
           @click="emit('removeRecipe', recipe.id)"
         />

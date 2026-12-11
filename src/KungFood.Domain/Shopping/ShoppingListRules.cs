@@ -30,7 +30,8 @@ public static class ShoppingListRules
     public static ShoppingList Add(
         ShoppingList list,
         IEnumerable<ShoppingEntry> entries,
-        DateTimeOffset now
+        DateTimeOffset now,
+        Guid? newItemId = null
     )
     {
         List<ShoppingItem> items = [.. list.Items];
@@ -47,7 +48,7 @@ public static class ShoppingListRules
             else
                 items.Add(
                     new ShoppingItem(
-                        Guid.CreateVersion7(),
+                        newItemId ?? Guid.CreateVersion7(),
                         entry.FoodId,
                         entry.Text,
                         false,
@@ -58,6 +59,25 @@ public static class ShoppingListRules
         }
         return list with { Items = items };
     }
+
+    /// <summary>
+    /// Adds the entry under an id made by the sender: the id of the new item, or of the line when it joins an existing item. Null when
+    /// the list already has that id, so sending the same entry again changes nothing.
+    /// </summary>
+    public static ShoppingList? AddOnce(
+        ShoppingList list,
+        Guid id,
+        ShoppingEntry entry,
+        DateTimeOffset now
+    ) =>
+        list.Items.Any(i => i.Id == id || i.Contributions.Any(c => c.Id == id))
+            ? null
+            : Add(
+                list,
+                [entry with { Contribution = entry.Contribution with { Id = id } }],
+                now,
+                id
+            );
 
     public static bool HasRecipe(ShoppingList list, Guid recipeId) =>
         list.Items.Any(i => i.Contributions.Any(c => c.RecipeId == recipeId));

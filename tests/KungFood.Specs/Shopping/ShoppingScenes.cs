@@ -50,8 +50,9 @@ internal static class ShoppingScenes
     public static Task<Result<ShoppingListView>> AddByHand(
         SpecSystem system,
         SignedUpAccount who,
-        string? text
-    ) => system.Send<Result<ShoppingListView>>(new AddShoppingItem(who.Caller, text));
+        string? text,
+        string? itemId = null
+    ) => system.Send<Result<ShoppingListView>>(new AddShoppingItem(who.Caller, text, itemId));
 
     public static async Task<ShoppingListView> Listed(SpecSystem system, SignedUpAccount who) =>
         (await system.Send<Result<ShoppingListView>>(new GetShoppingList(who.Caller))).Value;

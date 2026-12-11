@@ -94,11 +94,15 @@ public sealed class ShoppingController(IMessageBus bus) : ControllerBase
         );
 
     /// <summary>Adds an item by hand.</summary>
-    /// <remarks>The text is read by the ingredient line parser and matched to the catalogue by code; no model is used.</remarks>
+    /// <remarks>
+    /// The text is read by the ingredient line parser and matched to the catalogue by code; no model is used. When the request has an `id`
+    /// and the household's list already has an item or a line with it, nothing changes and the list is returned as it is, so sending the
+    /// same item again (after a lost answer, or when a device replays what it kept offline) adds it once.
+    /// </remarks>
     /// <param name="householdId">The household's id.</param>
-    /// <param name="request">The text.</param>
+    /// <param name="request">The text, and an id made by the sender.</param>
     /// <response code="200">The list as it is now.</response>
-    /// <response code="400">The text is missing or too long (`shopping-text-invalid`). Or the request header is missing.</response>
+    /// <response code="400">The text is missing or too long (`shopping-text-invalid`), or the id is not a GUID (`shopping-item-id-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household.</response>
     [HttpPost("items", Name = "AddShoppingItem")]
@@ -113,7 +117,7 @@ public sealed class ShoppingController(IMessageBus bus) : ControllerBase
     ) =>
         Answer(
             await bus.InvokeAsync<Result<ShoppingListView>>(
-                new AddShoppingItem(HttpContext.Caller(), request.Text),
+                new AddShoppingItem(HttpContext.Caller(), request.Text, request.Id),
                 cancellationToken
             )
         );
@@ -213,6 +217,11 @@ public sealed class ShoppingController(IMessageBus bus) : ControllerBase
                 text.Extensions["reason"] =
                     refusal.Problem == ShoppingTextProblem.Missing ? "missing" : "too-long";
                 return StatusCode(Problems.ShoppingTextInvalid.Status, text);
+            case ShoppingItemIdInvalid:
+                return StatusCode(
+                    Problems.ShoppingItemIdInvalid.Status,
+                    Problems.ShoppingItemIdInvalid.Refusing("The id of an item must be a GUID.")
+                );
             case NoSuchShoppingItem:
                 return StatusCode(
                     Problems.NoSuchShoppingItem.Status,

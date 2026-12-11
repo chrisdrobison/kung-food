@@ -1,4 +1,5 @@
 import {
+  ApiProblem,
   addRecipeToShoppingList,
   addShoppingItem,
   clearCheckedShoppingItems,
@@ -29,9 +30,9 @@ export async function takeRecipeOffList(recipeId: string): Promise<ShoppingListD
   return (await removeRecipeFromShoppingList({ path: { householdId, recipeId } })).data
 }
 
-export async function addByHand(text: string): Promise<ShoppingListDetail> {
+export async function addByHand(text: string, id?: string): Promise<ShoppingListDetail> {
   const householdId = await useHouseholdStore().resolve()
-  return (await addShoppingItem({ path: { householdId }, body: { text } })).data
+  return (await addShoppingItem({ path: { householdId }, body: { text, id } })).data
 }
 
 export async function setChecked(itemId: string, checked: boolean): Promise<ShoppingListDetail> {
@@ -48,6 +49,13 @@ export async function clearChecked(): Promise<ShoppingListDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await clearCheckedShoppingItems({ path: { householdId } })).data
 }
+
+/** The server could not be reached, or failed itself: the change may be sent again later. */
+export const mayRetry = (error: unknown) => !(error instanceof ApiProblem) || error.status >= 500
+
+/** The server says the item is not on the list: a tick or delete of it is already as good as done. */
+export const isGone = (error: unknown) =>
+  error instanceof ApiProblem && error.status === 404 && error.type === 'urn:kungfood:problem:no-such-shopping-item'
 
 export const failureMessage = (error: unknown) => {
   const failure = failureOf(error)

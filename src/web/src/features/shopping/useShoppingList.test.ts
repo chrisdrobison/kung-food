@@ -11,6 +11,8 @@ vi.mock('./shoppingSource', () => ({
   loadShoppingList: vi.fn(),
   setChecked: vi.fn(),
   failureMessage: (error: unknown) => String(error),
+  mayRetry: () => false,
+  isGone: () => false,
   needsConnection: '',
 }))
 
