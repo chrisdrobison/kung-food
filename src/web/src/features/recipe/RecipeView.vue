@@ -17,6 +17,7 @@ import DeleteRecipe from './delete/DeleteRecipe.vue'
 import DownloadRecipe from '../export/DownloadRecipe.vue'
 import RecipePhotoArea from './photo/RecipePhotoArea.vue'
 import RecipeFactsRow from './RecipeFactsRow.vue'
+import RecipeFoodConflicts from './RecipeFoodConflicts.vue'
 import ServingsStepper from './ServingsStepper.vue'
 import IngredientAmount from './IngredientAmount.vue'
 import { foodNote, ingredientLabel, ingredientShown, parseScale, scaleOptions, stepPieces, unitOptions, weightNote, type Ingredient, type Recipe } from './recipeView'
@@ -126,6 +127,7 @@ const panels = [
     </p>
     <RecipeFactsRow :recipe="recipe" :factor="factor" />
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
+    <RecipeFoodConflicts :conflicts="recipe.foodConflicts" :household-avoids-foods="recipe.householdAvoidsFoods" />
     <AppPanels :panels="panels">
       <template #ingredients>
         <div class="mb-5 grid gap-3 sm:max-w-md">

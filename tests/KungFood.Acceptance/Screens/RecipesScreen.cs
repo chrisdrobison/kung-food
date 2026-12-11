@@ -30,6 +30,10 @@ public sealed class RecipesScreen(Device device)
             .ToBeVisibleAsync();
     }
 
+    public async Task ShouldWarnAsync(string warning) =>
+        await Expect(Main.Locator("[data-recipe-conflict]").Filter(new() { HasText = warning }))
+            .ToHaveCountAsync(1);
+
     public async Task ShouldBeEmptyWithAWayToAddAsync()
     {
         await Expect(Main).ToContainTextAsync("No recipes yet");

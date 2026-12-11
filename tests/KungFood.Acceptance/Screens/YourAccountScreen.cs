@@ -15,6 +15,11 @@ public sealed class YourAccountScreen(Device device)
     public async Task ShouldShowGoogleLinkedAsync()
     {
         await Expect(SignInMethods).ToContainTextAsync("Linked");
-        await Expect(device.Page.GetByRole(AriaRole.Status)).ToContainTextAsync("Google is linked");
+        await Expect(
+                device
+                    .Page.GetByRole(AriaRole.Status)
+                    .Filter(new() { HasText = "Google is linked" })
+            )
+            .ToBeVisibleAsync();
     }
 }

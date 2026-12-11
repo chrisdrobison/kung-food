@@ -36,4 +36,10 @@ public sealed record Recipe(
 
     /// <summary>Read from the recipe's cook log when a handler reads the recipe. Like the photo it is not part of any version.</summary>
     public CookLogSummary? CookLog { get; init; }
+
+    /// <summary>Foods on its lines that an eater does not eat, worked out when a handler reads the recipe. Null when it was not worked out; never stored.</summary>
+    public IReadOnlyList<Eaters.RecipeFoodConflict>? FoodConflicts { get; init; }
+
+    /// <summary>Whether any current eater of the household has a food they do not eat; worked out with <see cref="FoodConflicts"/>.</summary>
+    public bool? HouseholdAvoidsFoods { get; init; }
 }

@@ -128,6 +128,38 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
         return updated.IsSuccess ? Ok(updated.Value.ToSummary()) : Refused(updated);
     }
 
+    /// <summary>Replaces the foods an eater does not eat.</summary>
+    /// <remarks>
+    /// The list is checked whole and kept whole or not at all: an empty list clears it. A food is a catalogue food by its id (see the foods
+    /// search) and covers exactly that food. The planner leaves out recipes with a line the catalogue matches to a listed food, and the recipe
+    /// page names them. Only the catalogue's matches count, so no warning is not a promise that a recipe is safe.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="eaterId">The eater's id. A member's is their account id.</param>
+    /// <param name="request">The foods and why.</param>
+    /// <response code="200">The eater as changed, with the foods allergies first, then by name.</response>
+    /// <response code="400">More than 50 foods (`reason` `too-many`), a food twice (`food-repeated`) or a food the catalogue does not have (`unknown-food`), with the food's id as `food`, as `eater-foods-invalid`. A missing or unknown kind is a malformed request. Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household or eater in it.</response>
+    [HttpPut("{eaterId:guid}/foods", Name = "SetEaterFoods")]
+    [ProducesResponseType<EaterSummary>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<EaterSummary>> SetFoods(
+        Guid householdId,
+        Guid eaterId,
+        EaterFoodsChanges request,
+        CancellationToken cancellationToken
+    )
+    {
+        var set = await bus.InvokeAsync<Result<Eater>>(
+            new SetEaterFoods(HttpContext.Caller(), eaterId, request.Foods.ToDomain()),
+            cancellationToken
+        );
+        return set.IsSuccess ? Ok(set.Value.ToSummary()) : Refused(set);
+    }
+
     /// <summary>Removes an eater who has no login.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="eaterId">The eater's id.</param>
@@ -168,6 +200,7 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
                     $"An eater's name is at most {refusal.Limit} characters."
                 )
             ),
+            EaterFoodsInvalid refusal => FoodsRefused(refusal),
             NoSuchEater => StatusCode(
                 Problems.NoSuchEater.Status,
                 Problems.NoSuchEater.Refusing("There is no eater with that id in this household.")
@@ -184,4 +217,26 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
             ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };
+
+    private ObjectResult FoodsRefused(EaterFoodsInvalid refusal)
+    {
+        var problem = Problems.EaterFoodsInvalid.Refusing(
+            refusal.Problem switch
+            {
+                EaterFoodsProblem.TooMany =>
+                    $"An eater can have at most {EaterFoodRules.MaxPerEater} foods they do not eat.",
+                EaterFoodsProblem.FoodRepeated => "A food can be listed once for an eater.",
+                _ => "The catalogue has no food with that id.",
+            }
+        );
+        problem.Extensions["reason"] = refusal.Problem switch
+        {
+            EaterFoodsProblem.TooMany => "too-many",
+            EaterFoodsProblem.FoodRepeated => "food-repeated",
+            _ => "unknown-food",
+        };
+        if (refusal.FoodId is not null)
+            problem.Extensions["food"] = refusal.FoodId;
+        return StatusCode(Problems.EaterFoodsInvalid.Status, problem);
+    }
 }

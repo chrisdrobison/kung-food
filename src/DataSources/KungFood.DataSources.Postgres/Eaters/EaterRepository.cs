@@ -16,6 +16,7 @@ internal sealed class EaterRepository(KungFoodDbContext db) : IEaterRepository
                     () =>
                         db
                             .Eaters.AsNoTracking()
+                            .Include(e => e.FoodExclusions)
                             .Where(e => e.HouseholdId == householdId)
                             .OrderBy(e => e.Id)
                             .ToListAsync(cancellationToken),
@@ -35,6 +36,7 @@ internal sealed class EaterRepository(KungFoodDbContext db) : IEaterRepository
                 () =>
                     db
                         .Eaters.AsNoTracking()
+                        .Include(e => e.FoodExclusions)
                         .FirstOrDefaultAsync(
                             e => e.HouseholdId == householdId && e.Id == eaterId,
                             cancellationToken
@@ -54,12 +56,30 @@ internal sealed class EaterRepository(KungFoodDbContext db) : IEaterRepository
             {
                 var row = eater.ToRow(householdId);
                 if (
-                    await db.Eaters.FindAsync([householdId, eater.Id], cancellationToken) is
+                    await db
+                        .Eaters.Include(e => e.FoodExclusions)
+                        .FirstOrDefaultAsync(
+                            e => e.HouseholdId == householdId && e.Id == eater.Id,
+                            cancellationToken
+                        ) is
                     { } existing
                 )
+                {
                     db.Entry(existing).CurrentValues.SetValues(row);
+                    var kept = row.FoodExclusions.ToDictionary(f => f.FoodId);
+                    foreach (var old in existing.FoodExclusions.ToList())
+                        if (kept.TryGetValue(old.FoodId, out var changed))
+                            old.Kind = changed.Kind;
+                        else
+                            db.Remove(old);
+                    var had = existing.FoodExclusions.Select(f => f.FoodId).ToHashSet();
+                    foreach (var added in row.FoodExclusions.Where(f => !had.Contains(f.FoodId)))
+                        existing.FoodExclusions.Add(added);
+                }
                 else
+                {
                     db.Eaters.Add(row);
+                }
 
                 return await db.SaveChangesAsync(cancellationToken);
             },

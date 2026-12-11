@@ -24,13 +24,16 @@ internal static class WeekPlanMapping
         );
 
     public static WeekProposalDetail ToDetail(this WeekProposal proposal) =>
-        new([
-            .. proposal.Days.Select(d => new ProposedDayDetail(
-                d.Day,
-                d.Pick is { } pick ? ToDetail(pick) : null,
-                [.. d.Alternates.Select(ToDetail)]
-            )),
-        ]);
+        new(
+            [
+                .. proposal.Days.Select(d => new ProposedDayDetail(
+                    d.Day,
+                    d.Pick is { } pick ? ToDetail(pick) : null,
+                    [.. d.Alternates.Select(ToDetail)]
+                )),
+            ],
+            proposal.LeftOut
+        );
 
     private static ProposedRecipeDetail ToDetail(ProposedRecipe recipe) =>
         new(recipe.RecipeId, recipe.Title, recipe.Reasons);

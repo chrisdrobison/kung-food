@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211160659_AddPlannedMealOutcome";
+    public override string LastMigrationId => "20261211201947_AddEaterFoodExclusions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -349,6 +349,28 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("HouseholdId", "Id");
 
                 b.ToTable("Eaters");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Eaters.EaterFoodExclusion", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("EaterId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("FoodId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.HasKey("HouseholdId", "EaterId", "FoodId");
+
+                b.ToTable("EaterFoodExclusions");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.Food", b =>
@@ -1382,6 +1404,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Eaters.EaterFoodExclusion", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Eaters.Eater", null)
+                    .WithMany("FoodExclusions")
+                    .HasForeignKey("HouseholdId", "EaterId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.FoodName", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Foods.Food", null)
@@ -1581,6 +1612,11 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ExternalLogins");
 
                 b.Navigation("Passkeys");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Eaters.Eater", b =>
+            {
+                b.Navigation("FoodExclusions");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.Food", b =>

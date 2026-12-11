@@ -127,6 +127,17 @@ public sealed class PlanScreen(Device device)
         await Expect(alternate).ToContainTextAsync(reason);
     }
 
+    public async Task ShouldNotSuggestForTodayAsync(string title)
+    {
+        var day = ProposedToday(await TodayAsync());
+        await Expect(day).ToBeVisibleAsync();
+        await Expect(day.Filter(new() { HasText = title })).ToHaveCountAsync(0);
+    }
+
+    public async Task ShouldSayLeftOutAsync(int count) =>
+        await Expect(Dialog.Locator("[data-plan-suggest-left-out]"))
+            .ToHaveAttributeAsync("data-count", count.ToString());
+
     public async Task AddTheSuggestedMealsAsync()
     {
         await device.Page.RunAndWaitForResponseAsync(

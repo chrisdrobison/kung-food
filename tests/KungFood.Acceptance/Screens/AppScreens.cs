@@ -38,6 +38,8 @@ public sealed class AppScreens(Device device)
 
     public AccountMenu Account { get; } = new(device);
 
+    public EaterFoodsScreen EaterFoods { get; } = new(device);
+
     public YourAccountScreen YourAccount { get; } = new(device);
 
     public GoogleScreen Google { get; } = new(device);

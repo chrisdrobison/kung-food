@@ -17,6 +17,8 @@ Yield, times and notes (issue 172, [ADR 0035](../decisions/0035-yield-times-and-
 erDiagram
     Household ||--o{ Member : has
     Household ||--o{ Eater : feeds
+    Eater ||--o{ EaterFoodExclusion : "does not eat"
+    EaterFoodExclusion }o--|| Food : names
     Household ||--o{ Recipe : owns
     Household ||--o{ PantryItem : stocks
     Household ||--o{ WeekPlan : plans

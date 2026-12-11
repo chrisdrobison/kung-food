@@ -372,13 +372,67 @@ public class WeekPlanOverTheApi
         await Assert.That(meals.All(m => m.GetProperty("everyone").GetBoolean())).IsTrue();
     }
 
+    [Test]
+    public async Task A_recipe_with_a_food_an_eater_does_not_eat_is_named_on_its_page_and_left_out_of_the_proposal()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var apple = await MakeRecipe(browser, household, "Apple pie");
+        var satay = await MakeRecipe(browser, household, "Satay", "1/2 cup roasted peanuts");
+        var sam = (
+            await (
+                await browser.Get($"/api/households/{household}/eaters")
+            ).Content.ReadFromJsonAsync<List<JsonElement>>()
+        )!
+            .Single()
+            .GetProperty("id")
+            .GetGuid();
+        var set = await browser.Put(
+            $"/api/households/{household}/eaters/{sam}/foods",
+            new { foods = new[] { new { food = "peanut", kind = "Allergy" } } }
+        );
+        var url = $"/api/households/{household}/week-plans/{Monday}";
+
+        var read = await (
+            await browser.Get($"/api/households/{household}/recipes/{satay}")
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        var proposed = await browser.Post(
+            $"{url}/proposal",
+            new
+            {
+                days = new[] { Tuesday },
+                today = Monday,
+                without = Array.Empty<Guid>(),
+            }
+        );
+
+        await Assert.That(set.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var conflict = read.GetProperty("foodConflicts").EnumerateArray().Single();
+        await Assert.That(conflict.GetProperty("eaterName").GetString()).IsEqualTo("Sam");
+        await Assert.That(conflict.GetProperty("food").GetString()).IsEqualTo("peanut");
+        await Assert.That(conflict.GetProperty("kind").GetString()).IsEqualTo("Allergy");
+        var body = await proposed.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(body.GetProperty("leftOut").GetInt32()).IsEqualTo(1);
+        var day = body.GetProperty("days").EnumerateArray().Single();
+        await Assert
+            .That(day.GetProperty("pick").GetProperty("recipeId").GetGuid())
+            .IsEqualTo(apple);
+        await Assert.That(day.GetProperty("alternates").GetArrayLength()).IsEqualTo(0);
+    }
+
     private static async Task<JsonElement> ReadWeek(Browser browser, string url) =>
         await (await browser.Get(url)).Content.ReadFromJsonAsync<JsonElement>();
 
     private static List<JsonElement> Meals(JsonElement week) =>
         [.. week.GetProperty("meals").EnumerateArray()];
 
-    private static async Task<Guid> MakeRecipe(Browser browser, Guid household, string title)
+    private static async Task<Guid> MakeRecipe(
+        Browser browser,
+        Guid household,
+        string title,
+        string line = "200 g flour"
+    )
     {
         var created = await browser.Post(
             $"/api/households/{household}/recipes",
@@ -394,10 +448,10 @@ public class WeekPlanOverTheApi
                         {
                             new
                             {
-                                text = "200 g flour",
+                                text = line,
                                 quantity = new { numerator = 200, denominator = 1 },
                                 unit = "g",
-                                food = "flour",
+                                food = line == "200 g flour" ? "flour" : (string?)null,
                             },
                         },
                     },

@@ -73,6 +73,19 @@ internal sealed class InMemoryRecipes : IRecipeRepository
                 )),
         ]);
 
+    public Task<IReadOnlyList<RecipeLineText>> ListIngredientLinesAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult<IReadOnlyList<RecipeLineText>>([
+            .. _kept
+                .Where(k => k.Key.Household == householdId)
+                .SelectMany(k =>
+                    k.Value.IngredientGroups.SelectMany(g => g.Lines)
+                        .Select(l => new RecipeLineText(k.Value.Id, l.Id, l.Text, l.Food))
+                ),
+        ]);
+
     public Task<bool> ExistsAsync(
         Guid householdId,
         Guid recipeId,

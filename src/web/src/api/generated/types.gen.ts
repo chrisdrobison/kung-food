@@ -401,6 +401,48 @@ export type EaterChanges = {
 };
 
 /**
+ * A food an eater does not eat.
+ */
+export type EaterFoodDetail = {
+    /**
+     * The catalogue food's id, such as `peanut`.
+     */
+    food: string;
+    /**
+     * The food's name in the catalogue, or its id when the catalogue no longer has it.
+     */
+    name: string;
+    /**
+     * Why the eater does not eat it.
+     */
+    kind: FoodExclusionKind;
+};
+
+/**
+ * A food of the catalogue an eater does not eat. It covers exactly that food, not foods made from it.
+ */
+export type EaterFoodRequest = {
+    /**
+     * The catalogue food's id, such as `peanut`, as the foods search gives it.
+     */
+    food: null | string;
+    /**
+     * Why. Required; a missing or unknown kind is refused as a malformed request.
+     */
+    kind: FoodExclusionKind;
+};
+
+/**
+ * The foods an eater does not eat. The list replaces what is there.
+ */
+export type EaterFoodsChanges = {
+    /**
+     * At most 50, each catalogue food once. Empty or omitted means none.
+     */
+    foods: null | Array<EaterFoodRequest>;
+};
+
+/**
  * Someone who eats in a household.
  */
 export type EaterSummary = {
@@ -420,6 +462,10 @@ export type EaterSummary = {
      * The diets and avoidances they keep, without repeats.
      */
     dietaryFlags: Array<DietaryFlag>;
+    /**
+     * The catalogue foods they do not eat: allergies first, then by name.
+     */
+    foods: Array<EaterFoodDetail>;
 };
 
 /**
@@ -445,6 +491,11 @@ export type ExternalProviders = {
      */
     google: boolean;
 };
+
+/**
+ * Why an eater does not eat a food.
+ */
+export type FoodExclusionKind = 'Allergy' | 'Avoids';
 
 /**
  * A recipe found in a document that holds several.
@@ -1705,6 +1756,44 @@ export type RecipeDetail = {
      */
     tags?: null | Array<string>;
     cookLog?: null | CookLogSummaryDetail;
+    /**
+     * Foods on the recipe's lines that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Only the catalogue's matches count, so an empty list is not a promise that the recipe is safe. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change.
+     */
+    foodConflicts?: null | Array<RecipeFoodConflictDetail>;
+    /**
+     * Whether any eater of the household has a food they do not eat, so the page can say what its warnings cannot promise. Present with `foodConflicts`.
+     */
+    householdAvoidsFoods?: null | boolean;
+};
+
+/**
+ * An eater who does not eat a food that some lines of a recipe are about.
+ */
+export type RecipeFoodConflictDetail = {
+    /**
+     * The eater's id.
+     */
+    eaterId: string;
+    /**
+     * What the household calls them.
+     */
+    eaterName: string;
+    /**
+     * The catalogue food's id.
+     */
+    food: string;
+    /**
+     * The food's name in the catalogue.
+     */
+    foodName: string;
+    /**
+     * Why they do not eat it.
+     */
+    kind: FoodExclusionKind;
+    /**
+     * The recipe's ingredient lines the catalogue matched to the food, in recipe order.
+     */
+    lineIds: Array<string>;
 };
 
 /**
@@ -2252,6 +2341,10 @@ export type WeekProposalDetail = {
      * One entry for each day asked for.
      */
     days: Array<ProposedDayDetail>;
+    /**
+     * How many recipes that could have been proposed were left out because an eater of the household does not eat a food the catalogue found in them. Recipes already planned that week or named in `without` are not counted. Kept to the foods the catalogue recognises, so it is no promise about the rest.
+     */
+    leftOut: number | string;
 };
 
 /**
@@ -3400,6 +3493,51 @@ export type UpdateEaterResponses = {
 
 export type UpdateEaterResponse = UpdateEaterResponses[keyof UpdateEaterResponses];
 
+export type SetEaterFoodsData = {
+    /**
+     * The foods and why.
+     */
+    body: EaterFoodsChanges;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The eater's id. A member's is their account id.
+         */
+        eaterId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/eaters/{eaterId}/foods';
+};
+
+export type SetEaterFoodsErrors = {
+    /**
+     * More than 50 foods (`reason` `too-many`), a food twice (`food-repeated`) or a food the catalogue does not have (`unknown-food`), with the food's id as `food`, as `eater-foods-invalid`. A missing or unknown kind is a malformed request. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household or eater in it.
+     */
+    404: ProblemDetails;
+};
+
+export type SetEaterFoodsError = SetEaterFoodsErrors[keyof SetEaterFoodsErrors];
+
+export type SetEaterFoodsResponses = {
+    /**
+     * The eater as changed, with the foods allergies first, then by name.
+     */
+    200: EaterSummary;
+};
+
+export type SetEaterFoodsResponse = SetEaterFoodsResponses[keyof SetEaterFoodsResponses];
+
 export type ExportRecipeData = {
     body?: never;
     path: {
@@ -3471,6 +3609,45 @@ export type ExportHouseholdResponses = {
 };
 
 export type ExportHouseholdResponse = ExportHouseholdResponses[keyof ExportHouseholdResponses];
+
+export type SearchFoodsData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: {
+        /**
+         * What to search for. Absent or blank finds nothing.
+         */
+        q?: string;
+    };
+    url: '/api/households/{householdId}/foods';
+};
+
+export type SearchFoodsErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type SearchFoodsError = SearchFoodsErrors[keyof SearchFoodsErrors];
+
+export type SearchFoodsResponses = {
+    /**
+     * At most 20 foods, best match first.
+     */
+    200: Array<KnownFoodDetail>;
+};
+
+export type SearchFoodsResponse = SearchFoodsResponses[keyof SearchFoodsResponses];
 
 export type BeginGoogleSignInData = {
     body?: never;

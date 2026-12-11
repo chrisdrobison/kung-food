@@ -1,3 +1,5 @@
+using KungFood.Domain.Eaters;
+
 namespace KungFood.Domain.Planning;
 
 /// <summary>
@@ -27,11 +29,13 @@ public static class WeekProposer
     public static WeekProposal Propose(WeekProposalFacts facts)
     {
         var verdicts = facts.Verdicts.ToLookup(v => v.RecipeId);
-        var left = facts
+        var open = facts
             .Recipes.Where(r =>
                 !facts.PlannedThisWeek.Contains(r.Id) && !facts.Without.Contains(r.Id)
             )
             .ToList();
+        var left = open.Where(r => !Excluded(r)).ToList();
+        var leftOut = open.Count - left.Count;
 
         List<ProposedDay> days = [];
         foreach (var day in facts.Days.Order())
@@ -45,7 +49,11 @@ public static class WeekProposer
             var proposed = ranked.Select(Proposed).ToList();
             days.Add(new ProposedDay(day, proposed.FirstOrDefault(), [.. proposed.Skip(1)]));
         }
-        return new WeekProposal(days);
+        return new WeekProposal(days, leftOut);
+
+        bool Excluded(ProposalRecipe recipe) =>
+            facts.FoodsByRecipe.TryGetValue(recipe.Id, out var foods)
+            && FoodConflicts.Any(foods, facts.Eaters);
 
         int Score(ProposalRecipe recipe, DateOnly day) =>
             verdicts[recipe.Id].Sum(v => WeekProposalScoring.ForVerdict(v.Verdict))

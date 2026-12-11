@@ -779,7 +779,7 @@ public class WeekPlansOverTheApi
         await Assert
             .That(JsonSerializer.Serialize(ValueOf(proposed), Json))
             .IsEqualTo(
-                $$"""{"days":[{"day":"2026-12-16","pick":{"recipeId":"{{apple}}","title":"Apple pie","reasons":["Never cooked"]},"alternates":[{"recipeId":"{{bean}}","title":"Bean stew","reasons":["Never cooked"]}]},{"day":"2026-12-17","pick":null,"alternates":[]}]}"""
+                $$"""{"days":[{"day":"2026-12-16","pick":{"recipeId":"{{apple}}","title":"Apple pie","reasons":["Never cooked"]},"alternates":[{"recipeId":"{{bean}}","title":"Bean stew","reasons":["Never cooked"]}]},{"day":"2026-12-17","pick":null,"alternates":[]}],"leftOut":0}"""
             );
         await Assert
             .That(ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None)).Meals)

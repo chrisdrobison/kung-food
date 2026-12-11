@@ -107,10 +107,10 @@ describe('account page', () => {
     app.stop()
   })
 
-  it('has Appearance, Your data and Sign out sections under the page heading, after the sign-in methods', async () => {
+  it('has the foods someone does not eat, Appearance, Your data and Sign out sections under the page heading, after the sign-in methods', async () => {
     const app = await mountRoutedApp('/account', signedIn(passkeyOnly), true)
     const headings = [...app.root.querySelectorAll('main h1, main h2')].map((h) => `${h.tagName} ${h.textContent}`)
-    expect(headings).toEqual(['H1 Your account', 'H2 Ways to sign in', 'H2 Appearance', 'H2 Your data', 'H2 Sign out'])
+    expect(headings).toEqual(['H1 Your account', 'H2 Ways to sign in', 'H2 Foods someone does not eat', 'H2 Appearance', 'H2 Your data', 'H2 Sign out'])
     app.stop()
   })
 

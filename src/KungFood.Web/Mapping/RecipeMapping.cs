@@ -46,7 +46,9 @@ internal static class RecipeMapping
             recipe.TotalMinutes,
             recipe.Notes.Count > 0 ? recipe.Notes : null,
             recipe.Tags.Count > 0 ? recipe.Tags : null,
-            recipe.CookLog?.ToDetail()
+            recipe.CookLog?.ToDetail(),
+            recipe.FoodConflicts is { } conflicts ? [.. conflicts.Select(c => c.ToDetail())] : null,
+            recipe.HouseholdAvoidsFoods
         );
 
     internal static YieldDetail ToDetail(this Domain.Recipes.RecipeYield yield) =>
