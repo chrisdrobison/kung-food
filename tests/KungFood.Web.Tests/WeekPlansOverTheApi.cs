@@ -739,6 +739,8 @@ public class WeekPlansOverTheApi
     [Arguments("GET", "/week-plans/2026-12-14")]
     [Arguments("POST", "/week-plans/2026-12-14/meals")]
     [Arguments("POST", "/week-plans/2026-12-14/shopping-list")]
+    [Arguments("POST", "/week-plans/2026-12-14/proposal")]
+    [Arguments("POST", "/week-plans/2026-12-14/proposal/accepted")]
     [Arguments("PUT", "/week-plans/2026-12-14/meals/{id}")]
     [Arguments("PUT", "/week-plans/2026-12-14/meals/{id}/place")]
     [Arguments("DELETE", "/week-plans/2026-12-14/meals/{id}")]
@@ -760,6 +762,209 @@ public class WeekPlansOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
     }
+
+    [Test]
+    public async Task A_proposal_names_a_pick_and_alternates_for_each_day_with_reasons_and_changes_nothing()
+    {
+        using var site = Site();
+        var apple = await MakeRecipe(site, "Apple pie");
+        var bean = await MakeRecipe(site, "Bean stew");
+
+        var proposed = await Propose(
+            site,
+            """{"days":["2026-12-16","2026-12-17"],"today":"2026-12-15"}"""
+        );
+
+        await Assert.That(StatusOf(proposed)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert
+            .That(JsonSerializer.Serialize(ValueOf(proposed), Json))
+            .IsEqualTo(
+                $$"""{"days":[{"day":"2026-12-16","pick":{"recipeId":"{{apple}}","title":"Apple pie","reasons":["Never cooked"]},"alternates":[{"recipeId":"{{bean}}","title":"Bean stew","reasons":["Never cooked"]}]},{"day":"2026-12-17","pick":null,"alternates":[]}]}"""
+            );
+        await Assert
+            .That(ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None)).Meals)
+            .IsEmpty();
+    }
+
+    [Test]
+    public async Task A_proposal_leaves_out_the_recipes_in_without()
+    {
+        using var site = Site();
+        var apple = await MakeRecipe(site, "Apple pie");
+        await MakeRecipe(site, "Bean stew");
+
+        var proposed = await Propose(
+            site,
+            $$"""{"days":["2026-12-16"],"today":"2026-12-15","without":["{{apple}}"]}"""
+        );
+
+        await Assert.That(ValueOf(proposed).Days.Single().Pick!.Title).IsEqualTo("Bean stew");
+    }
+
+    [Test]
+    [Arguments("""{"days":[],"today":"2026-12-15"}""")]
+    [Arguments("""{"days":["2026-12-16","2026-12-16"],"today":"2026-12-15"}""")]
+    [Arguments("""{"days":["2026-12-21"],"today":"2026-12-15"}""")]
+    [Arguments("""{"days":["2026-12-14"],"today":"2026-12-15"}""")]
+    public async Task Days_that_are_none_repeated_outside_the_week_or_before_today_are_a_400(
+        string body
+    )
+    {
+        using var site = Site();
+
+        var proposed = await Propose(site, body);
+
+        await Assert.That(StatusOf(proposed)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert
+            .That(ProblemOf(proposed).Type)
+            .IsEqualTo("urn:kungfood:problem:proposal-days-invalid");
+    }
+
+    [Test]
+    public async Task A_proposal_for_a_week_that_is_not_a_monday_is_a_week_invalid_400_and_over_a_hundred_to_leave_out_is_a_400()
+    {
+        using var site = Site();
+
+        var tuesday = await Plans(site)
+            .Propose(
+                Household,
+                Tuesday,
+                Body<WeekProposalRequest>("""{"days":["2026-12-16"],"today":"2026-12-15"}"""),
+                CancellationToken.None
+            );
+        var without = string.Join(
+            ",",
+            Enumerable.Range(0, 101).Select(_ => $"\"{Guid.NewGuid()}\"")
+        );
+        var many = await Propose(
+            site,
+            $$"""{"days":["2026-12-16"],"today":"2026-12-15","without":[{{without}}]}"""
+        );
+
+        await Assert.That(ProblemOf(tuesday).Type).IsEqualTo("urn:kungfood:problem:week-invalid");
+        await Assert.That(StatusOf(many)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert
+            .That(ProblemOf(many).Type)
+            .IsEqualTo("urn:kungfood:problem:proposal-without-too-long");
+    }
+
+    [Test]
+    public async Task Accepting_picks_adds_recipe_meals_at_the_end_of_their_days_and_answers_the_week()
+    {
+        using var site = Site();
+        var apple = await MakeRecipe(site, "Apple pie");
+        var bean = await MakeRecipe(site, "Bean stew");
+        await Add(site, """{"day":"2026-12-16","kind":"EatingOut"}""");
+
+        var accepted = await Accept(
+            site,
+            $$"""{"picks":[{"day":"2026-12-16","recipeId":"{{apple}}"},{"day":"2026-12-17","recipeId":"{{bean}}"}]}"""
+        );
+
+        var meals = ValueOf(accepted).Meals;
+        await Assert.That(StatusOf(accepted)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert
+            .That(meals.Select(m => (m.Day.Day, m.Position, m.Title)))
+            .IsEquivalentTo([(16, 0, (string?)null), (16, 1, "Apple pie"), (17, 0, "Bean stew")]);
+        await Assert
+            .That(meals.Where(m => m.Title is not null).Select(m => (m.Scale, m.Everyone, m.Note)))
+            .IsEquivalentTo([
+                (new Fraction(1, 1), true, (string?)null),
+                (new Fraction(1, 1), true, (string?)null),
+            ]);
+    }
+
+    [Test]
+    public async Task Accepting_refuses_an_unknown_recipe_with_a_404_and_adds_none()
+    {
+        using var site = Site();
+        var apple = await MakeRecipe(site, "Apple pie");
+
+        var accepted = await Accept(
+            site,
+            $$"""{"picks":[{"day":"2026-12-16","recipeId":"{{apple}}"},{"day":"2026-12-17","recipeId":"{{Guid.NewGuid()}}"}]}"""
+        );
+
+        await Assert.That(StatusOf(accepted)).IsEqualTo(StatusCodes.Status404NotFound);
+        await Assert
+            .That(ProblemOf(accepted).Type)
+            .IsEqualTo("urn:kungfood:problem:no-such-recipe");
+        await Assert
+            .That(ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None)).Meals)
+            .IsEmpty();
+    }
+
+    [Test]
+    public async Task Accepting_refuses_no_picks_and_a_recipe_twice_with_a_400_and_a_day_outside_the_week_as_a_place_problem()
+    {
+        using var site = Site();
+        var apple = await MakeRecipe(site, "Apple pie");
+
+        var none = await Accept(site, """{"picks":[]}""");
+        var twice = await Accept(
+            site,
+            $$"""{"picks":[{"day":"2026-12-16","recipeId":"{{apple}}"},{"day":"2026-12-17","recipeId":"{{apple}}"}]}"""
+        );
+        var outside = await Accept(
+            site,
+            $$"""{"picks":[{"day":"2026-12-21","recipeId":"{{apple}}"}]}"""
+        );
+
+        await Assert.That(StatusOf(none)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert
+            .That(ProblemOf(none).Type)
+            .IsEqualTo("urn:kungfood:problem:proposal-picks-invalid");
+        await Assert.That(ProblemOf(none).Extensions["reason"]?.ToString()).IsEqualTo("empty");
+        await Assert
+            .That(ProblemOf(twice).Extensions["reason"]?.ToString())
+            .IsEqualTo("recipe-repeated");
+        await Assert
+            .That(ProblemOf(outside).Type)
+            .IsEqualTo("urn:kungfood:problem:planned-place-invalid");
+    }
+
+    [Test]
+    public async Task Accepting_into_a_full_day_is_a_409_and_adds_none()
+    {
+        using var site = Site();
+        var apple = await MakeRecipe(site, "Apple pie");
+        var bean = await MakeRecipe(site, "Bean stew");
+        for (var meal = 0; meal < 12; meal++)
+            await Add(site, """{"day":"2026-12-17","kind":"EatingOut"}""");
+
+        var accepted = await Accept(
+            site,
+            $$"""{"picks":[{"day":"2026-12-16","recipeId":"{{apple}}"},{"day":"2026-12-17","recipeId":"{{bean}}"}]}"""
+        );
+
+        await Assert.That(StatusOf(accepted)).IsEqualTo(StatusCodes.Status409Conflict);
+        await Assert.That(ProblemOf(accepted).Type).IsEqualTo("urn:kungfood:problem:plan-day-full");
+        await Assert
+            .That(
+                ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None))
+                    .Meals.Count(m => m.Day == new DateOnly(2026, 12, 16))
+            )
+            .IsEqualTo(0);
+    }
+
+    private static Task<ActionResult<WeekProposalDetail>> Propose(
+        WebApplicationFactory<Program> site,
+        string body
+    ) =>
+        Plans(site)
+            .Propose(Household, Week, Body<WeekProposalRequest>(body), CancellationToken.None);
+
+    private static Task<ActionResult<WeekPlanDetail>> Accept(
+        WebApplicationFactory<Program> site,
+        string body
+    ) =>
+        Plans(site)
+            .AcceptProposal(
+                Household,
+                Week,
+                Body<AcceptWeekProposalRequest>(body),
+                CancellationToken.None
+            );
 
     private static Task<ActionResult<WeekPlanDetail>> Add(
         WebApplicationFactory<Program> site,

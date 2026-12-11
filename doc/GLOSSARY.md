@@ -104,7 +104,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Planned meal | One slot in a week plan: a recipe at a scale, or "eating out" (built by hand, [0051](decisions/0051-week-plan-by-hand.md)), or leftovers of an earlier recipe meal of the week (built by hand, [0053](decisions/0053-leftovers-in-the-week-plan.md)). |
 | Planned meal outcome | How a planned recipe meal went: none, cooked (a cook log entry that remembers the meal, [0054](decisions/0054-how-did-it-go.md)) or skipped ("Did not cook it", undoable). A meal asks "How did it go?" when its day is today or earlier on the device and it has no outcome. |
 | Eating out | A planned meal with no recipe and scale 1: a place in the plan with who eats and a note. |
-| Week plan | A household's planned meals for a week, named by its Monday. A member can fill it by hand; the planner will propose it, and accepting it will produce the shopping list. A member can already put its recipes on the shopping list in one step ([0052](decisions/0052-shopping-list-from-a-week.md)), and the week remembers when. |
+| Week plan | A household's planned meals for a week, named by its Monday. A member can fill it by hand or ask for suggested meals for its empty days ([0055](decisions/0055-suggest-meals-by-code.md)); the full planner will propose the whole week, and accepting it will produce the shopping list. A member can already put its recipes on the shopping list in one step ([0052](decisions/0052-shopping-list-from-a-week.md)), and the week remembers when. |
 
 ## Pantry and shopping
 
@@ -125,7 +125,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Budget cap | What one household may spend on model calls in a calendar month (UTC), in US dollars; default $1.00, set by the operator. At or over it a call is refused with a reason before anything is sent. Type: `ModelBudget`. |
 | Capability | A job asked of a model, such as extracting a recipe. A caller names a capability, never a model; a routing table in configuration maps it to a model and its price on the configured provider. Type: `ModelCapability`. |
 | Model gateway | The port (`IModelGateway`) for server-side AI jobs. A job names a capability, not a model; the answer is typed and checked against the schema of its type, or the model is unavailable. |
-| Proposal | An AI-produced change awaiting approval: import draft, pantry items, week plan, cookbook reorganisation, density estimate. Has a diff, accept, edit, reject, and undo after accept. AI output is saved only this way. |
+| Proposal | A change awaiting approval: import draft, pantry items, week plan, cookbook reorganisation, density estimate. Has a diff, accept, edit, reject, and undo after accept. AI output is saved only this way. The suggested meals for a week's empty days are a proposal made by code, not AI ([0055](decisions/0055-suggest-meals-by-code.md)): shown, never stored, and added only on accept. |
 
 ## Architecture
 

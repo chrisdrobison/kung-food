@@ -5403,6 +5403,206 @@
         }
       }
     },
+    "/api/households/{householdId}/week-plans/{monday}/proposal": {
+      "post": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Proposes recipes for days of a week.",
+        "description": "Chosen by code from the household\u0027s recipes, what each eater last said of them, when each was last cooked and what the week and\nthe week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an\nanswer. A recipe already planned in the week is never proposed, nor one in \u0060without\u0060. The same facts always give the same answer.\nIt changes nothing, and is a POST only because of its body. The client passes its own date as \u0060today\u0060.",
+        "operationId": "ProposeWeek",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "monday",
+            "in": "path",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The days to fill, the caller\u0027s date, and recipes to leave out.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekProposalRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekProposalRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The days in date order, each with a pick and alternates and the reasons for each; a day no recipe is left for has none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekProposalDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), no day is named, a day is named twice, is not in the week or is before \u0060today\u0060 (\u0060proposal-days-invalid\u0060), or \u0060without\u0060 names more than 100 recipes (\u0060proposal-without-too-long\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/week-plans/{monday}/proposal/accepted": {
+      "post": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Adds the recipes of a proposal to a week.",
+        "description": "Each pick becomes a recipe meal at the end of its day, at scale 1, for everyone in the household, with no note, all in one change:\nif one cannot be added none is. The picks need not have come from a proposal, and a recipe already planned that week may be added again.",
+        "operationId": "AcceptWeekProposal",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "monday",
+            "in": "path",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The days and recipes to add, one to 100, each recipe once.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptWeekProposalRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptWeekProposalRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptWeekProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The week as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), a day is not in it (\u0060planned-place-invalid\u0060), or there is no pick, more than 100, or a recipe twice (\u0060proposal-picks-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it (\u0060no-such-recipe\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A day would hold more than 12 meals (\u0060plan-day-full\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/recipes/{recipeId}/planned": {
       "get": {
         "tags": [
@@ -5489,6 +5689,22 @@
   },
   "components": {
     "schemas": {
+      "AcceptWeekProposalRequest": {
+        "required": [
+          "picks"
+        ],
+        "type": "object",
+        "properties": {
+          "picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalPickRequest"
+            },
+            "description": "One to 100 picks, each a different recipe. Each becomes a recipe meal at the end of its day."
+          }
+        },
+        "description": "The recipes to add to a week."
+      },
       "AccountSummary": {
         "required": [
           "id",
@@ -8387,6 +8603,87 @@
           }
         }
       },
+      "ProposalPickRequest": {
+        "required": [
+          "day",
+          "recipeId"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The calendar date, \u0060yyyy-MM-dd\u0060, a day of the week.",
+            "format": "date"
+          },
+          "recipeId": {
+            "type": "string",
+            "description": "The recipe\u0027s id.",
+            "format": "uuid"
+          }
+        },
+        "description": "A recipe to put on a day."
+      },
+      "ProposedDayDetail": {
+        "required": [
+          "day",
+          "pick",
+          "alternates"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The calendar date, \u0060yyyy-MM-dd\u0060.",
+            "format": "date"
+          },
+          "pick": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The recipe proposed for the day; left out when no recipe is left.",
+                "$ref": "#/components/schemas/ProposedRecipeDetail"
+              }
+            ]
+          },
+          "alternates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposedRecipeDetail"
+            },
+            "description": "Up to two more recipes that could take the day; none when no recipe is left."
+          }
+        },
+        "description": "What is proposed for one day."
+      },
+      "ProposedRecipeDetail": {
+        "required": [
+          "recipeId",
+          "title",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "recipeId": {
+            "type": "string",
+            "description": "The recipe\u0027s id.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "The recipe\u0027s title."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "At most three short phrases saying why it was proposed, in plain words."
+          }
+        },
+        "description": "A recipe proposed for a day."
+      },
       "RecipeChangeDetail": {
         "required": [
           "kind",
@@ -9826,6 +10123,56 @@
           }
         },
         "description": "A household\u0027s plan for one week."
+      },
+      "WeekProposalDetail": {
+        "required": [
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposedDayDetail"
+            },
+            "description": "One entry for each day asked for."
+          }
+        },
+        "description": "The meals proposed for the days asked for, in date order. Nothing of it is stored."
+      },
+      "WeekProposalRequest": {
+        "required": [
+          "days",
+          "today"
+        ],
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "The days to fill, \u0060yyyy-MM-dd\u0060: at least one, each a different day of the week and not before \u0060today\u0060."
+          },
+          "today": {
+            "type": "string",
+            "description": "The caller\u0027s own date, \u0060yyyy-MM-dd\u0060. The server does not know what day it is where the household lives.",
+            "format": "date"
+          },
+          "without": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Recipes to leave out, at most 100; the ones an earlier answer showed, when asking for others."
+          }
+        },
+        "description": "What to propose meals for."
       },
       "YieldDetail": {
         "required": [

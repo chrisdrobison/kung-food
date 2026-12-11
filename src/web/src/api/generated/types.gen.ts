@@ -5,6 +5,16 @@ export type ClientOptions = {
 };
 
 /**
+ * The recipes to add to a week.
+ */
+export type AcceptWeekProposalRequest = {
+    /**
+     * One to 100 picks, each a different recipe. Each becomes a recipe meal at the end of its day.
+     */
+    picks: Array<ProposalPickRequest>;
+};
+
+/**
  * The signed-in account.
  */
 export type AccountSummary = {
@@ -1516,6 +1526,53 @@ export type ProblemDetails = {
 };
 
 /**
+ * A recipe to put on a day.
+ */
+export type ProposalPickRequest = {
+    /**
+     * The calendar date, `yyyy-MM-dd`, a day of the week.
+     */
+    day: string;
+    /**
+     * The recipe's id.
+     */
+    recipeId: string;
+};
+
+/**
+ * What is proposed for one day.
+ */
+export type ProposedDayDetail = {
+    /**
+     * The calendar date, `yyyy-MM-dd`.
+     */
+    day: string;
+    pick: null | ProposedRecipeDetail;
+    /**
+     * Up to two more recipes that could take the day; none when no recipe is left.
+     */
+    alternates: Array<ProposedRecipeDetail>;
+};
+
+/**
+ * A recipe proposed for a day.
+ */
+export type ProposedRecipeDetail = {
+    /**
+     * The recipe's id.
+     */
+    recipeId: string;
+    /**
+     * The recipe's title.
+     */
+    title: string;
+    /**
+     * At most three short phrases saying why it was proposed, in plain words.
+     */
+    reasons: Array<string>;
+};
+
+/**
  * One difference between two versions of a recipe. Kind says which of the other members are set;
  * the rest are null. Quantities are exact fractions, never rounded.
  */
@@ -2185,6 +2242,34 @@ export type WeekPlanDetail = {
      * When the week was last put on the shopping list, or none.
      */
     addedToShoppingAt: null | string;
+};
+
+/**
+ * The meals proposed for the days asked for, in date order. Nothing of it is stored.
+ */
+export type WeekProposalDetail = {
+    /**
+     * One entry for each day asked for.
+     */
+    days: Array<ProposedDayDetail>;
+};
+
+/**
+ * What to propose meals for.
+ */
+export type WeekProposalRequest = {
+    /**
+     * The days to fill, `yyyy-MM-dd`: at least one, each a different day of the week and not before `today`.
+     */
+    days: Array<string>;
+    /**
+     * The caller's own date, `yyyy-MM-dd`. The server does not know what day it is where the household lives.
+     */
+    today: string;
+    /**
+     * Recipes to leave out, at most 100; the ones an earlier answer showed, when asking for others.
+     */
+    without?: null | Array<string>;
 };
 
 /**
@@ -5162,6 +5247,100 @@ export type AddWeekToShoppingListResponses = {
 };
 
 export type AddWeekToShoppingListResponse = AddWeekToShoppingListResponses[keyof AddWeekToShoppingListResponses];
+
+export type ProposeWeekData = {
+    /**
+     * The days to fill, the caller's date, and recipes to leave out.
+     */
+    body: WeekProposalRequest;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The week's Monday, `yyyy-MM-dd`.
+         */
+        monday: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/week-plans/{monday}/proposal';
+};
+
+export type ProposeWeekErrors = {
+    /**
+     * The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today` (`proposal-days-invalid`), or `without` names more than 100 recipes (`proposal-without-too-long`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type ProposeWeekError = ProposeWeekErrors[keyof ProposeWeekErrors];
+
+export type ProposeWeekResponses = {
+    /**
+     * The days in date order, each with a pick and alternates and the reasons for each; a day no recipe is left for has none.
+     */
+    200: WeekProposalDetail;
+};
+
+export type ProposeWeekResponse = ProposeWeekResponses[keyof ProposeWeekResponses];
+
+export type AcceptWeekProposalData = {
+    /**
+     * The days and recipes to add, one to 100, each recipe once.
+     */
+    body: AcceptWeekProposalRequest;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The week's Monday, `yyyy-MM-dd`.
+         */
+        monday: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/week-plans/{monday}/proposal/accepted';
+};
+
+export type AcceptWeekProposalErrors = {
+    /**
+     * The week is not a Monday (`week-invalid`), a day is not in it (`planned-place-invalid`), or there is no pick, more than 100, or a recipe twice (`proposal-picks-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it (`no-such-recipe`).
+     */
+    404: ProblemDetails;
+    /**
+     * A day would hold more than 12 meals (`plan-day-full`).
+     */
+    409: ProblemDetails;
+};
+
+export type AcceptWeekProposalError = AcceptWeekProposalErrors[keyof AcceptWeekProposalErrors];
+
+export type AcceptWeekProposalResponses = {
+    /**
+     * The week as it is now.
+     */
+    200: WeekPlanDetail;
+};
+
+export type AcceptWeekProposalResponse = AcceptWeekProposalResponses[keyof AcceptWeekProposalResponses];
 
 export type GetRecipePlannedData = {
     body?: never;

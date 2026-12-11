@@ -111,6 +111,72 @@ public class CookLogUnderRowLevelSecurity
     }
 
     [Test]
+    public async Task The_latest_verdict_of_each_eater_on_each_recipe_is_read_in_one_call_and_another_household_sees_none()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
+        var log = scope.ServiceProvider.GetRequiredService<ICookLogRepository>();
+        var (stew, soup) = (Soup("Stew"), Soup("Soup"));
+        await recipes.AddAsync(seeded.HouseholdA, stew, seeded.AccountA);
+        await recipes.AddAsync(seeded.HouseholdA, soup, seeded.AccountA);
+        var (robin, ada) = (Guid.NewGuid(), Guid.NewGuid());
+        await log.AddAsync(
+            seeded.HouseholdA,
+            Entry(
+                stew.Id,
+                new DateOnly(2026, 11, 1),
+                1,
+                seeded.AccountA,
+                new EaterVerdict(robin, "Robin", Verdict.Loved, null),
+                new EaterVerdict(ada, "Ada", Verdict.Refused, null)
+            )
+        );
+        await log.AddAsync(
+            seeded.HouseholdA,
+            Entry(
+                stew.Id,
+                new DateOnly(2026, 12, 3),
+                1,
+                seeded.AccountA,
+                new EaterVerdict(robin, "Robin", Verdict.Tolerated, null)
+            )
+        );
+        await log.AddAsync(
+            seeded.HouseholdA,
+            Entry(
+                stew.Id,
+                new DateOnly(2026, 11, 20),
+                1,
+                seeded.AccountA,
+                new EaterVerdict(robin, "Robin", Verdict.Liked, null)
+            )
+        );
+        await log.AddAsync(
+            seeded.HouseholdA,
+            Entry(
+                soup.Id,
+                new DateOnly(2026, 12, 5),
+                1,
+                seeded.AccountA,
+                new EaterVerdict(robin, "Robin", Verdict.Refused, null)
+            )
+        );
+
+        var latest = await log.ListLatestVerdictsAsync(seeded.HouseholdA);
+
+        await Assert
+            .That(latest.Select(v => (v.RecipeId, v.EaterId, v.Verdict, v.CookedOn)))
+            .IsEquivalentTo([
+                (stew.Id, robin, Verdict.Tolerated, new DateOnly(2026, 12, 3)),
+                (stew.Id, ada, Verdict.Refused, new DateOnly(2026, 11, 1)),
+                (soup.Id, robin, Verdict.Refused, new DateOnly(2026, 12, 5)),
+            ]);
+        await Assert.That(await log.ListLatestVerdictsAsync(seeded.HouseholdB)).IsEmpty();
+    }
+
+    [Test]
     public async Task Removing_a_recipe_removes_its_entries_and_verdicts_and_leaves_other_recipes_alone()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);

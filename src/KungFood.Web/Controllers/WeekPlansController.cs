@@ -246,6 +246,81 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         return added.IsSuccess ? Ok(added.Value.ToDetail()) : Refused(added.Errors[0]);
     }
 
+    /// <summary>Proposes recipes for days of a week.</summary>
+    /// <remarks>
+    /// Chosen by code from the household's recipes, what each eater last said of them, when each was last cooked and what the week and
+    /// the week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an
+    /// answer. A recipe already planned in the week is never proposed, nor one in `without`. The same facts always give the same answer.
+    /// It changes nothing, and is a POST only because of its body. The client passes its own date as `today`.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
+    /// <param name="request">The days to fill, the caller's date, and recipes to leave out.</param>
+    /// <response code="200">The days in date order, each with a pick and alternates and the reasons for each; a day no recipe is left for has none.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today` (`proposal-days-invalid`), or `without` names more than 100 recipes (`proposal-without-too-long`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household.</response>
+    [HttpPost($"{Week}/proposal", Name = "ProposeWeek")]
+    [ProducesResponseType<WeekProposalDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<WeekProposalDetail>> Propose(
+        Guid householdId,
+        DateOnly monday,
+        WeekProposalRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var proposed = await bus.InvokeAsync<Result<WeekProposal>>(
+            new ProposeWeek(
+                HttpContext.Caller(),
+                monday,
+                request.Days,
+                request.Today,
+                request.Without ?? []
+            ),
+            cancellationToken
+        );
+        return proposed.IsSuccess ? Ok(proposed.Value.ToDetail()) : Refused(proposed.Errors[0]);
+    }
+
+    /// <summary>Adds the recipes of a proposal to a week.</summary>
+    /// <remarks>
+    /// Each pick becomes a recipe meal at the end of its day, at scale 1, for everyone in the household, with no note, all in one change:
+    /// if one cannot be added none is. The picks need not have come from a proposal, and a recipe already planned that week may be added again.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
+    /// <param name="request">The days and recipes to add, one to 100, each recipe once.</param>
+    /// <response code="200">The week as it is now.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), a day is not in it (`planned-place-invalid`), or there is no pick, more than 100, or a recipe twice (`proposal-picks-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such recipe in it (`no-such-recipe`).</response>
+    /// <response code="409">A day would hold more than 12 meals (`plan-day-full`).</response>
+    [HttpPost($"{Week}/proposal/accepted", Name = "AcceptWeekProposal")]
+    [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<WeekPlanDetail>> AcceptProposal(
+        Guid householdId,
+        DateOnly monday,
+        AcceptWeekProposalRequest request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<WeekPlanView>>(
+                new AcceptWeekProposal(
+                    HttpContext.Caller(),
+                    monday,
+                    [.. request.Picks.Select(p => new ProposalPick(p.Day, p.RecipeId))]
+                ),
+                cancellationToken
+            )
+        );
+
     /// <summary>Says when a recipe is next planned.</summary>
     /// <remarks>
     /// The client passes its own date as `from`, because the server does not know what day it is where the household lives.
@@ -397,6 +472,37 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                         "Name at least one recipe meal of the week whose recipe still exists."
                     )
                 );
+            case ProposalDaysInvalid:
+                return StatusCode(
+                    Problems.ProposalDaysInvalid.Status,
+                    Problems.ProposalDaysInvalid.Refusing(
+                        "Name at least one day, each once, from today on and within the week."
+                    )
+                );
+            case ProposalWithoutTooLong refusal:
+                return StatusCode(
+                    Problems.ProposalWithoutTooLong.Status,
+                    Problems.ProposalWithoutTooLong.Refusing(
+                        $"At most {refusal.Limit} recipes can be left out."
+                    )
+                );
+            case ProposalPicksInvalid refusal:
+                var picks = Problems.ProposalPicksInvalid.Refusing(
+                    refusal.Problem switch
+                    {
+                        ProposalPicksProblem.Empty => "Name at least one recipe to add.",
+                        ProposalPicksProblem.TooMany =>
+                            $"At most {WeekProposer.MaxPicks} recipes can be added at once.",
+                        _ => "A recipe can be added once in one change.",
+                    }
+                );
+                picks.Extensions["reason"] = refusal.Problem switch
+                {
+                    ProposalPicksProblem.Empty => "empty",
+                    ProposalPicksProblem.TooMany => "too-many",
+                    _ => "recipe-repeated",
+                };
+                return StatusCode(Problems.ProposalPicksInvalid.Status, picks);
             case NoSuchRecipe:
                 return StatusCode(
                     Problems.NoSuchRecipe.Status,

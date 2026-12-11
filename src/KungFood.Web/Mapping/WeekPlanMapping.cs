@@ -23,6 +23,18 @@ internal static class WeekPlanMapping
             added.Week.ToDetail()
         );
 
+    public static WeekProposalDetail ToDetail(this WeekProposal proposal) =>
+        new([
+            .. proposal.Days.Select(d => new ProposedDayDetail(
+                d.Day,
+                d.Pick is { } pick ? ToDetail(pick) : null,
+                [.. d.Alternates.Select(ToDetail)]
+            )),
+        ]);
+
+    private static ProposedRecipeDetail ToDetail(ProposedRecipe recipe) =>
+        new(recipe.RecipeId, recipe.Title, recipe.Reasons);
+
     public static AddPlannedMeal ToCommand(
         this NewPlannedMeal request,
         Domain.Households.Caller caller,

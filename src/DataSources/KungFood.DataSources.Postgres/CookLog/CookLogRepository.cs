@@ -88,6 +88,47 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
             ).Select(g => new RecipeLastCooked(g.RecipeId, g.Last)),
         ];
 
+    public async Task<IReadOnlyList<RecipeEaterVerdict>> ListLatestVerdictsAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        [
+            .. (
+                await db.InHouseholdAsync(
+                    householdId,
+                    () =>
+                        (
+                            from verdict in db.CookLogVerdicts.AsNoTracking()
+                            join entry in db.CookLogEntries.AsNoTracking()
+                                on new { verdict.HouseholdId, verdict.EntryId } equals new
+                                {
+                                    entry.HouseholdId,
+                                    EntryId = entry.Id,
+                                }
+                            where entry.HouseholdId == householdId
+                            select new
+                            {
+                                entry.RecipeId,
+                                verdict.EaterId,
+                                verdict.Verdict,
+                                entry.CookedOn,
+                                entry.RecordedAt,
+                                EntryId = entry.Id,
+                            }
+                        ).ToListAsync(cancellationToken),
+                    cancellationToken
+                )
+            )
+                .GroupBy(v => (v.RecipeId, v.EaterId))
+                .Select(g =>
+                    g.OrderByDescending(v => v.CookedOn)
+                        .ThenByDescending(v => v.RecordedAt)
+                        .ThenByDescending(v => v.EntryId)
+                        .First()
+                )
+                .Select(v => new RecipeEaterVerdict(v.RecipeId, v.EaterId, v.Verdict, v.CookedOn)),
+        ];
+
     public Task AddAsync(
         Guid householdId,
         Domain.CookLog.CookLogEntry entry,

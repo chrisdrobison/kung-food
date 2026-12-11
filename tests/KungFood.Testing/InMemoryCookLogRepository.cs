@@ -56,6 +56,33 @@ public sealed class InMemoryCookLogRepository(IRecipeRepository recipes) : ICook
         return last;
     }
 
+    public async Task<IReadOnlyList<RecipeEaterVerdict>> ListLatestVerdictsAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        List<RecipeEaterVerdict> latest = [];
+        foreach (var group in Snapshot(householdId).GroupBy(e => e.RecipeId))
+        {
+            if (!await recipes.ExistsAsync(householdId, group.Key, cancellationToken))
+                continue;
+            Dictionary<Guid, RecipeEaterVerdict> newest = [];
+            foreach (var entry in CookLogRules.NewestFirst(group))
+            foreach (var verdict in entry.Verdicts)
+                newest.TryAdd(
+                    verdict.EaterId,
+                    new RecipeEaterVerdict(
+                        group.Key,
+                        verdict.EaterId,
+                        verdict.Verdict,
+                        entry.CookedOn
+                    )
+                );
+            latest.AddRange(newest.Values);
+        }
+        return latest;
+    }
+
     public async Task AddAsync(
         Guid householdId,
         CookLogEntry entry,

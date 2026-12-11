@@ -1,0 +1,26 @@
+using KungFood.Acceptance.Screens;
+using Reqnroll;
+
+namespace KungFood.Acceptance.Steps;
+
+[Binding]
+public sealed class SuggestingMealsSteps(AppScreens screens)
+{
+    [When("I ask for suggested meals for the empty days")]
+    public Task WhenIAskForSuggestedMeals() => screens.Plan.SuggestMealsAsync();
+
+    [Then("the suggestion for today is {string}, because it says {string}")]
+    public Task ThenTheSuggestionForToday(string title, string reason) =>
+        screens.Plan.ShouldSuggestForTodayAsync(title, reason);
+
+    [Then("{string} is offered as another choice for today, saying {string}")]
+    public Task ThenIsOffered(string title, string reason) =>
+        screens.Plan.ShouldOfferForTodayAsync(title, reason);
+
+    [When("I add the suggested meals to my plan")]
+    public Task WhenIAddTheSuggestedMeals() => screens.Plan.AddTheSuggestedMealsAsync();
+
+    [Then("today lists the meal {string} for everyone")]
+    public Task ThenTodayListsTheMeal(string title) =>
+        screens.Plan.ShouldListTodayForEveryoneAsync(title);
+}

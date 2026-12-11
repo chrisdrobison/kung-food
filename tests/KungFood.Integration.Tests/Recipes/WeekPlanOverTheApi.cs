@@ -301,6 +301,80 @@ public class WeekPlanOverTheApi
             .IsEmpty();
     }
 
+    [Test]
+    public async Task A_proposal_names_what_the_cook_log_says_and_accepting_it_adds_the_meals_in_one_change()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var apple = await MakeRecipe(browser, household, "Apple pie");
+        var bread = await MakeRecipe(browser, household, "Bread");
+        var eaters = await (
+            await browser.Get($"/api/households/{household}/eaters")
+        ).Content.ReadFromJsonAsync<List<JsonElement>>();
+        var sam = eaters!.Single().GetProperty("id").GetGuid();
+        var cooked = await browser.Post(
+            $"/api/households/{household}/recipes/{bread}/cook-log",
+            new
+            {
+                cookedOn = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd"),
+                verdicts = new[] { new { eaterId = sam, verdict = "Loved" } },
+            }
+        );
+        var url = $"/api/households/{household}/week-plans/{Monday}";
+
+        var proposed = await browser.Post(
+            $"{url}/proposal",
+            new
+            {
+                days = new[] { Tuesday },
+                today = Monday,
+                without = Array.Empty<Guid>(),
+            }
+        );
+
+        await Assert.That(cooked.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        await Assert.That(proposed.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var day = (await proposed.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("days")
+            .EnumerateArray()
+            .Single();
+        await Assert
+            .That(day.GetProperty("pick").GetProperty("recipeId").GetGuid())
+            .IsEqualTo(apple);
+        var alternate = day.GetProperty("alternates").EnumerateArray().Single();
+        await Assert.That(alternate.GetProperty("recipeId").GetGuid()).IsEqualTo(bread);
+        await Assert
+            .That(
+                alternate.GetProperty("reasons").EnumerateArray().Select(r => r.GetString()).First()
+            )
+            .IsEqualTo("Sam loved it");
+        await Assert.That(Meals(await ReadWeek(browser, url))).IsEmpty();
+
+        var accepted = await browser.Post(
+            $"{url}/proposal/accepted",
+            new
+            {
+                picks = new[]
+                {
+                    new { day = Tuesday, recipeId = apple },
+                    new { day = Friday, recipeId = bread },
+                },
+            }
+        );
+
+        await Assert.That(accepted.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var meals = Meals(await ReadWeek(browser, url));
+        await Assert.That(meals.Count).IsEqualTo(2);
+        await Assert
+            .That(meals.Select(m => m.GetProperty("title").GetString()!))
+            .IsEquivalentTo(["Apple pie", "Bread"]);
+        await Assert.That(meals.All(m => m.GetProperty("everyone").GetBoolean())).IsTrue();
+    }
+
+    private static async Task<JsonElement> ReadWeek(Browser browser, string url) =>
+        await (await browser.Get(url)).Content.ReadFromJsonAsync<JsonElement>();
+
     private static List<JsonElement> Meals(JsonElement week) =>
         [.. week.GetProperty("meals").EnumerateArray()];
 
