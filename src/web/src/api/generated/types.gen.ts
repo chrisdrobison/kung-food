@@ -1192,6 +1192,33 @@ export type NewIngredientLine = {
 };
 
 /**
+ * A meal to put at the end of a day.
+ */
+export type NewPlannedMeal = {
+    /**
+     * The calendar date, `yyyy-MM-dd`, a day of the week in the address.
+     */
+    day: string;
+    /**
+     * A recipe, which needs `recipeId`, or eating out, which must not have one.
+     */
+    kind: PlannedMealType;
+    /**
+     * The recipe's id.
+     */
+    recipeId?: null | string;
+    scale?: null | Fraction;
+    /**
+     * Who is eating. Omitted means all the household's eaters. At least one, each in the household.
+     */
+    eaterIds?: null | Array<string>;
+    /**
+     * A short note, at most 200 characters. Omitted or blank means none.
+     */
+    note?: null | string;
+};
+
+/**
  * A recipe to create, already split into its structured parts.
  */
 export type NewRecipe = {
@@ -1300,6 +1327,98 @@ export type PhotoVariantDetail = {
      */
     height: number | string;
 };
+
+/**
+ * Someone who eats in the household, as a week plan names them.
+ */
+export type PlannedEaterDetail = {
+    id: string;
+    name: string;
+};
+
+/**
+ * What a planned meal becomes: all three replace what is there.
+ */
+export type PlannedMealChanges = {
+    scale?: null | Fraction;
+    /**
+     * Who is eating. Omitted means all the household's eaters. At least one, each in the household.
+     */
+    eaterIds?: null | Array<string>;
+    /**
+     * A short note, at most 200 characters. Omitted or blank means none.
+     */
+    note?: null | string;
+};
+
+/**
+ * A meal planned for a day.
+ */
+export type PlannedMealDetail = {
+    /**
+     * The planned meal's id.
+     */
+    id: string;
+    /**
+     * The calendar date it is planned for, `yyyy-MM-dd`, a day of the week.
+     */
+    day: string;
+    /**
+     * Its place in the day, from 0 without gaps.
+     */
+    position: number | string;
+    /**
+     * A recipe or eating out.
+     */
+    kind: PlannedMealType;
+    /**
+     * True for a recipe meal whose recipe was deleted. The meal stays and only a removal is left.
+     */
+    recipeGone: boolean;
+    /**
+     * The factor the recipe is cooked at, exact. 1 for eating out.
+     */
+    scale: Fraction;
+    /**
+     * The planned eaters who are still in the household, by the order of the week's `eaters`.
+     */
+    eaterIds: Array<string>;
+    /**
+     * True when EaterIds is all the household's eaters.
+     */
+    everyone: boolean;
+    /**
+     * The recipe's id. Absent for eating out.
+     */
+    recipeId?: null | string;
+    /**
+     * The recipe's title: its current one, or the one kept when the meal was planned once RecipeGone. Absent for eating out.
+     */
+    title?: null | string;
+    /**
+     * The meal's note. Absent when none.
+     */
+    note?: null | string;
+};
+
+/**
+ * Where a planned meal goes.
+ */
+export type PlannedMealPlace = {
+    /**
+     * The calendar date, `yyyy-MM-dd`, a day of the meal's week.
+     */
+    day: string;
+    /**
+     * The place the meal takes in that day, counting the day without it, from 0. A position past the end puts it last.
+     */
+    position: number | string;
+};
+
+/**
+ * What a planned meal is.
+ */
+export type PlannedMealType = 'Recipe' | 'EatingOut';
 
 export type ProblemDetails = {
     type?: null | string;
@@ -1525,6 +1644,16 @@ export type RecipePhotoDetail = {
      * A sentence saying why the photo could not be prepared; null unless the state is failed.
      */
     failureReason: null | string;
+};
+
+/**
+ * When a recipe is next planned.
+ */
+export type RecipePlannedDetail = {
+    /**
+     * The first day on or after the given date on which any week plan of the household has the recipe, `yyyy-MM-dd`. Null when there is none.
+     */
+    on: null | string;
 };
 
 /**
@@ -1925,6 +2054,24 @@ export type UpdatedStepGroup = {
      * The steps in order. Omitted means none.
      */
     steps: null | Array<UpdatedStep>;
+};
+
+/**
+ * A household's plan for one week.
+ */
+export type WeekPlanDetail = {
+    /**
+     * The week's Monday, `yyyy-MM-dd`.
+     */
+    week: string;
+    /**
+     * The household's eaters now: members first, then eaters with no login.
+     */
+    eaters: Array<PlannedEaterDetail>;
+    /**
+     * The week's meals by day, then position. Empty for a week nobody planned.
+     */
+    meals: Array<PlannedMealDetail>;
 };
 
 /**
@@ -4561,3 +4708,289 @@ export type ClearCheckedShoppingItemsResponses = {
 };
 
 export type ClearCheckedShoppingItemsResponse = ClearCheckedShoppingItemsResponses[keyof ClearCheckedShoppingItemsResponses];
+
+export type GetWeekPlanData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The week's Monday, `yyyy-MM-dd`.
+         */
+        monday: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/week-plans/{monday}';
+};
+
+export type GetWeekPlanErrors = {
+    /**
+     * The week is not a Monday (`week-invalid`), or cannot be read as a date.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type GetWeekPlanError = GetWeekPlanErrors[keyof GetWeekPlanErrors];
+
+export type GetWeekPlanResponses = {
+    /**
+     * The week's meals by day, then position, with the household's eaters.
+     */
+    200: WeekPlanDetail;
+};
+
+export type GetWeekPlanResponse = GetWeekPlanResponses[keyof GetWeekPlanResponses];
+
+export type AddPlannedMealData = {
+    /**
+     * The day, the kind, and for a recipe its id and scale; who eats; a note.
+     */
+    body: NewPlannedMeal;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The week's Monday, `yyyy-MM-dd`.
+         */
+        monday: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/week-plans/{monday}/meals';
+};
+
+export type AddPlannedMealErrors = {
+    /**
+     * The week is not a Monday (`week-invalid`), the day is not in it (`planned-place-invalid`), the kind and recipe do not go together (`planned-meal-kind-invalid`), the scale is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`) or the eaters are not valid (`planned-meal-eaters-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The day already holds 12 meals (`plan-day-full`).
+     */
+    409: ProblemDetails;
+};
+
+export type AddPlannedMealError = AddPlannedMealErrors[keyof AddPlannedMealErrors];
+
+export type AddPlannedMealResponses = {
+    /**
+     * The week as it is now.
+     */
+    200: WeekPlanDetail;
+};
+
+export type AddPlannedMealResponse = AddPlannedMealResponses[keyof AddPlannedMealResponses];
+
+export type RemovePlannedMealData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The week's Monday, `yyyy-MM-dd`.
+         */
+        monday: string;
+        /**
+         * The planned meal's id.
+         */
+        mealId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/week-plans/{monday}/meals/{mealId}';
+};
+
+export type RemovePlannedMealErrors = {
+    /**
+     * The week is not a Monday (`week-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such meal in that week of its plan (`no-such-planned-meal`).
+     */
+    404: ProblemDetails;
+};
+
+export type RemovePlannedMealError = RemovePlannedMealErrors[keyof RemovePlannedMealErrors];
+
+export type RemovePlannedMealResponses = {
+    /**
+     * The week as it is now.
+     */
+    200: WeekPlanDetail;
+};
+
+export type RemovePlannedMealResponse = RemovePlannedMealResponses[keyof RemovePlannedMealResponses];
+
+export type ChangePlannedMealData = {
+    /**
+     * The new scale, eaters and note.
+     */
+    body: PlannedMealChanges;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The week's Monday, `yyyy-MM-dd`.
+         */
+        monday: string;
+        /**
+         * The planned meal's id.
+         */
+        mealId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/week-plans/{monday}/meals/{mealId}';
+};
+
+export type ChangePlannedMealErrors = {
+    /**
+     * The week is not a Monday (`week-invalid`), the scale is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`) or the eaters are not valid (`planned-meal-eaters-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such meal in that week of its plan (`no-such-planned-meal`).
+     */
+    404: ProblemDetails;
+};
+
+export type ChangePlannedMealError = ChangePlannedMealErrors[keyof ChangePlannedMealErrors];
+
+export type ChangePlannedMealResponses = {
+    /**
+     * The week as it is now.
+     */
+    200: WeekPlanDetail;
+};
+
+export type ChangePlannedMealResponse = ChangePlannedMealResponses[keyof ChangePlannedMealResponses];
+
+export type PlacePlannedMealData = {
+    /**
+     * The day and the position.
+     */
+    body: PlannedMealPlace;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The week's Monday, `yyyy-MM-dd`.
+         */
+        monday: string;
+        /**
+         * The planned meal's id.
+         */
+        mealId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/week-plans/{monday}/meals/{mealId}/place';
+};
+
+export type PlacePlannedMealErrors = {
+    /**
+     * The week is not a Monday (`week-invalid`), or the day is not in the week or the position is below 0 (`planned-place-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such meal in that week of its plan (`no-such-planned-meal`).
+     */
+    404: ProblemDetails;
+    /**
+     * The day it moves to already holds 12 meals (`plan-day-full`).
+     */
+    409: ProblemDetails;
+};
+
+export type PlacePlannedMealError = PlacePlannedMealErrors[keyof PlacePlannedMealErrors];
+
+export type PlacePlannedMealResponses = {
+    /**
+     * The week as it is now.
+     */
+    200: WeekPlanDetail;
+};
+
+export type PlacePlannedMealResponse = PlacePlannedMealResponses[keyof PlacePlannedMealResponses];
+
+export type GetRecipePlannedData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: {
+        /**
+         * The earliest day to look at, `yyyy-MM-dd`.
+         */
+        from?: string;
+    };
+    url: '/api/households/{householdId}/recipes/{recipeId}/planned';
+};
+
+export type GetRecipePlannedErrors = {
+    /**
+     * `from` cannot be read as a date.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetRecipePlannedError = GetRecipePlannedErrors[keyof GetRecipePlannedErrors];
+
+export type GetRecipePlannedResponses = {
+    /**
+     * The first planned day, or none.
+     */
+    200: RecipePlannedDetail;
+};
+
+export type GetRecipePlannedResponse = GetRecipePlannedResponses[keyof GetRecipePlannedResponses];

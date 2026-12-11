@@ -40,6 +40,8 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
             services.AddScoped<ICookLogRepository, InMemoryCookLogRepository>();
             services.RemoveAll<IShoppingListRepository>();
             services.AddSingleton<IShoppingListRepository, InMemoryShoppingListRepository>();
+            services.RemoveAll<IWeekPlanRepository>();
+            services.AddSingleton<IWeekPlanRepository, InMemoryWeekPlanRepository>();
         });
     }
 

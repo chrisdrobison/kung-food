@@ -1,0 +1,158 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import type { NewPlannedMeal } from '@/api'
+import { useOnline } from '@/features/export/useOnline'
+import PlanAddDialog from '@/features/planning/PlanAddDialog.vue'
+import PlannedMealRow from '@/features/planning/PlannedMealRow.vue'
+import { needsConnection } from '@/features/planning/planningSource'
+import { usePlanWeek } from '@/features/planning/usePlanWeek'
+import { addDays, dayInWords, isDate, isMonday, localDate, mondayOf, weekDays, weekInWords } from '@/features/planning/weekDates'
+import AppAlert from '@/ui/AppAlert.vue'
+import AppButton from '@/ui/AppButton.vue'
+
+const route = useRoute()
+const router = useRouter()
+const online = useOnline()
+
+const asked = computed(() => {
+  const week = route.params.week
+  return typeof week === 'string' ? week : undefined
+})
+const today = ref(localDate())
+const monday = computed(() => {
+  if (asked.value === undefined || !isDate(asked.value)) return mondayOf(today.value)
+  return mondayOf(asked.value)
+})
+const thisWeek = computed(() => mondayOf(today.value))
+const days = computed(() => weekDays(monday.value))
+
+const { week, status, problem, load, add, edit, place, remove } = usePlanWeek(monday)
+
+const adding = ref<string | null>(null)
+const root = ref<HTMLElement | null>(null)
+
+// A week that is not a Monday, or not a date, is the week of that date, or the current one.
+watch(
+  [asked, monday],
+  () => {
+    if (asked.value !== undefined && (!isDate(asked.value) || !isMonday(asked.value)))
+      void router.replace({ name: 'plan', params: { week: monday.value } })
+  },
+  { immediate: true },
+)
+
+watch(monday, () => online.value && void load())
+watch(online, (now) => {
+  if (now && status.value !== 'ready') void load()
+})
+onMounted(() => {
+  today.value = localDate()
+  if (online.value) void load()
+})
+
+const mealsOf = (day: string) =>
+  (week.value?.meals ?? []).filter((meal) => meal.day === day).sort((a, b) => Number(a.position) - Number(b.position))
+
+const go = (target: string) => router.push({ name: 'plan', params: { week: target } })
+
+async function addMeal(meal: NewPlannedMeal) {
+  const kept = await add(meal)
+  if (kept) await focusAdd(meal.day)
+  return kept
+}
+
+async function focusAdd(day: string) {
+  await nextTick()
+  root.value?.querySelector<HTMLElement>(`[data-plan-day][data-date="${day}"] [data-plan-add]`)?.focus()
+}
+
+async function afterTaken(day: string, action: () => Promise<boolean>) {
+  const kept = await action()
+  if (kept) await focusAdd(day)
+  return kept
+}
+</script>
+
+<template>
+  <div ref="root" class="p-4 md:p-6" data-plan-page>
+    <h1 class="text-2xl font-semibold">Plan</h1>
+    <div class="mt-2 h-1 w-12 rounded-full bg-highlight" />
+
+    <div class="mt-4 flex flex-wrap items-center gap-2" data-plan-week :data-week="monday">
+      <AppButton variant="secondary" label="Previous week" data-plan-prev @click="go(addDays(monday, -7))" />
+      <p class="min-w-0 flex-1 text-center text-lg font-semibold" data-plan-week-title>{{ weekInWords(monday) }}</p>
+      <AppButton variant="secondary" label="Next week" data-plan-next @click="go(addDays(monday, 7))" />
+      <AppButton
+        variant="quiet"
+        label="This week"
+        :disabled="monday === thisWeek"
+        data-plan-this-week
+        @click="go(thisWeek)"
+      />
+    </div>
+
+    <p v-if="!online && status !== 'ready'" class="mt-4 text-ink-muted" data-plan-offline>{{ needsConnection }}</p>
+
+    <template v-else>
+      <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading the plan…</p>
+      <div v-else-if="status === 'failed'" class="mt-4 space-y-3 sm:max-w-xl">
+        <AppAlert title="Could not load the plan" data-plan-problem>{{ problem }}</AppAlert>
+        <AppButton variant="secondary" label="Try again" @click="load" />
+      </div>
+
+      <div v-else-if="week" class="mt-4 space-y-4 sm:max-w-xl">
+        <p v-if="!online" class="text-ink-muted" data-plan-offline>You are offline. This is the week as last read; changing it needs a connection.</p>
+        <AppAlert v-if="problem && !adding" data-plan-problem>{{ problem }}</AppAlert>
+        <p v-if="week.meals.length === 0" class="text-ink-muted" data-plan-empty>Nothing is planned this week. Add a meal to any day.</p>
+
+        <ol class="grid gap-4">
+          <li
+            v-for="day in days"
+            :key="day"
+            class="space-y-2 rounded-lg border p-3"
+            :class="day === today ? 'border-primary' : 'border-line'"
+            data-plan-day
+            :data-date="day"
+            :data-today="day === today ? 'true' : undefined"
+          >
+            <h2 class="text-lg font-semibold">
+              {{ dayInWords(day) }}
+              <span v-if="day === today" class="ml-1 text-sm font-normal text-ink-muted" data-plan-today>Today</span>
+            </h2>
+            <ul v-if="mealsOf(day).length > 0" class="grid gap-2">
+              <PlannedMealRow
+                v-for="meal in mealsOf(day)"
+                :key="meal.id"
+                :meal="meal"
+                :week="week"
+                :problem="problem"
+                :edit="(changes) => edit(meal.id, changes)"
+                :place="(target, position) => afterTaken(day, () => place(meal.id, target, position))"
+                :remove="() => afterTaken(day, () => remove(meal.id))"
+                :online="online"
+              />
+            </ul>
+            <AppButton
+              variant="secondary"
+              label="Add a meal"
+              :aria-label="`Add a meal on ${dayInWords(day)}`"
+              :disabled="!online"
+              data-plan-add
+              @click="((problem = null), (adding = day))"
+            />
+          </li>
+        </ol>
+      </div>
+    </template>
+
+    <PlanAddDialog
+      v-if="adding"
+      :open="true"
+      :day="adding"
+      :add="addMeal"
+      :problem="problem"
+      @update:open="(now) => !now && (adding = null)"
+    />
+  </div>
+</template>

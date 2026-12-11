@@ -1,0 +1,109 @@
+using System.Text.RegularExpressions;
+using KungFood.Acceptance.Support;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace KungFood.Acceptance.Screens;
+
+public sealed class PlanScreen(Device device)
+{
+    private ILocator Page => device.Page.Locator("[data-plan-page]");
+
+    private ILocator Dialog => device.Page.GetByRole(AriaRole.Dialog);
+
+    public async Task OpenAsync()
+    {
+        await device
+            .Page.GetByRole(AriaRole.Link, new() { Name = "Plan", Exact = true })
+            .Locator("visible=true")
+            .ClickAsync();
+        await Expect(device.Page).ToHaveURLAsync(new Regex("/plan"));
+        await Expect(Page.Locator("[data-plan-day]")).ToHaveCountAsync(7);
+    }
+
+    public async Task AddRecipeAsync(string title, string day)
+    {
+        await DayOf(day).Locator("[data-plan-add]").ClickAsync();
+        await device.Page.RunAndWaitForResponseAsync(
+            () =>
+                Dialog
+                    .Locator("[data-plan-add-result]")
+                    .Filter(new() { HasText = title })
+                    .ClickAsync(),
+            response =>
+                response.Url.EndsWith("/meals", StringComparison.Ordinal)
+                && response.Request.Method == "POST"
+        );
+        await Expect(Dialog).ToBeHiddenAsync();
+    }
+
+    public async Task MoveWithTheKeyboardAsync(string title, string day)
+    {
+        var move = MealOf(title).Locator("[data-planned-move]");
+        await move.FocusAsync();
+        await device.Page.Keyboard.PressAsync("Enter");
+        await Expect(Dialog).ToBeVisibleAsync();
+        var choice = Dialog.GetByLabel("Day", new() { Exact = true });
+        await choice.FocusAsync();
+        await device.Page.Keyboard.TypeAsync(day);
+        await device.Page.RunAndWaitForResponseAsync(
+            async () =>
+            {
+                await Dialog.Locator("[data-plan-move-confirm]").FocusAsync();
+                await device.Page.Keyboard.PressAsync("Enter");
+            },
+            response =>
+                response.Url.EndsWith("/place", StringComparison.Ordinal)
+                && response.Request.Method == "PUT"
+        );
+        await Expect(Dialog).ToBeHiddenAsync();
+    }
+
+    public async Task PlanTheOpenRecipeAsync(string day)
+    {
+        await device.Page.Locator("[data-plan-this]").ClickAsync();
+        var choice = Dialog.GetByLabel("Day", new() { Exact = true });
+        var value = await choice
+            .Locator("option")
+            .Filter(new() { HasText = day })
+            .First.GetAttributeAsync("value");
+        await choice.SelectOptionAsync(value!);
+        await device.Page.RunAndWaitForResponseAsync(
+            () => Dialog.Locator("[data-plan-this-confirm]").ClickAsync(),
+            response =>
+                response.Url.EndsWith("/meals", StringComparison.Ordinal)
+                && response.Request.Method == "POST"
+        );
+        await Expect(Dialog.Locator("[data-plan-this-done]")).ToBeVisibleAsync();
+        await device.Page.Keyboard.PressAsync("Escape");
+        await Expect(Dialog).ToBeHiddenAsync();
+    }
+
+    public async Task ShouldListForEveryoneAsync(string day, string title)
+    {
+        var meal = DayOf(day).Locator("[data-planned-meal]").Filter(new() { HasText = title });
+        await Expect(meal).ToBeVisibleAsync();
+        await Expect(meal.Locator("[data-planned-eaters]")).ToHaveCountAsync(0);
+    }
+
+    public async Task ShouldListAtScaleAsync(string day, string title, string scale)
+    {
+        var meal = DayOf(day).Locator("[data-planned-meal]").Filter(new() { HasText = title });
+        await Expect(meal).ToBeVisibleAsync();
+        await Expect(meal.Locator("[data-planned-scale]")).ToHaveTextAsync(scale);
+    }
+
+    public async Task ShouldListNoMealsAsync(string day) =>
+        await Expect(DayOf(day).Locator("[data-planned-meal]")).ToHaveCountAsync(0);
+
+    public async Task ShouldSayPlannedForAsync(string day) =>
+        await Expect(device.Page.Locator("[data-recipe-planned]"))
+            .ToContainTextAsync($"Planned for {day}");
+
+    private ILocator DayOf(string day) =>
+        Page.Locator("[data-plan-day]")
+            .Filter(new() { Has = device.Page.GetByRole(AriaRole.Heading, new() { Name = day }) });
+
+    private ILocator MealOf(string title) =>
+        Page.Locator("[data-planned-meal]").Filter(new() { HasText = title });
+}

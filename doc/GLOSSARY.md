@@ -101,8 +101,9 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Term | Meaning |
 |---|---|
 | Leftovers | A planned meal that eats what an earlier planned meal cooked. It must follow its source meal, and the source meal's scale must cover it. |
-| Planned meal | One slot in a week plan: a recipe at a scale, or leftovers of another planned meal, or "eating out". |
-| Week plan | A household's planned meals for a week. The planner proposes it; accepting it produces the shopping list. |
+| Planned meal | One slot in a week plan: a recipe at a scale, or "eating out" (built by hand, [0051](decisions/0051-week-plan-by-hand.md)), or leftovers of another planned meal (not built). |
+| Eating out | A planned meal with no recipe and scale 1: a place in the plan with who eats and a note. |
+| Week plan | A household's planned meals for a week, named by its Monday. A member can fill it by hand; the planner will propose it, and accepting it will produce the shopping list. |
 
 ## Pantry and shopping
 

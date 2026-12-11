@@ -8,6 +8,7 @@ using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
 using KungFood.DataSources.Postgres.Models;
+using KungFood.DataSources.Postgres.Planning;
 using KungFood.DataSources.Postgres.RecipePhotos;
 using KungFood.DataSources.Postgres.Recipes;
 using KungFood.DataSources.Postgres.Shopping;
@@ -56,6 +57,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<ShoppingItem> ShoppingItems => Set<ShoppingItem>();
 
     public DbSet<ShoppingContribution> ShoppingContributions => Set<ShoppingContribution>();
+
+    public DbSet<WeekPlan> WeekPlans => Set<WeekPlan>();
+
+    public DbSet<PlannedMeal> PlannedMeals => Set<PlannedMeal>();
 
     public DbSet<Foods.Food> Foods => Set<Foods.Food>();
 
@@ -469,6 +474,65 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<ShoppingItem>()
                 .WithMany()
                 .HasForeignKey(c => new { c.HouseholdId, c.ItemId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WeekPlan>(plan =>
+        {
+            plan.ToTable("WeekPlans", table =>
+                table.HasCheckConstraint(
+                    "CK_WeekPlans_Monday",
+                    "EXTRACT(ISODOW FROM \"Monday\") = 1"
+                )
+            );
+            plan.HasKey(p => new { p.HouseholdId, p.Monday });
+            plan.HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(p => p.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PlannedMeal>(meal =>
+        {
+            meal.ToTable("PlannedMeals", table =>
+            {
+                table.HasCheckConstraint("CK_PlannedMeals_Position", "\"Position\" >= 0");
+                table.HasCheckConstraint(
+                    "CK_PlannedMeals_Day",
+                    "\"Day\" >= \"Monday\" AND \"Day\" <= \"Monday\" + 6"
+                );
+                table.HasCheckConstraint(
+                    "CK_PlannedMeals_Kind",
+                    "(\"Kind\" = 'Recipe' AND \"RecipeId\" IS NOT NULL) OR (\"Kind\" = 'EatingOut' AND \"RecipeId\" IS NULL)"
+                );
+                table.HasCheckConstraint(
+                    "CK_PlannedMeals_Scale",
+                    "\"ScaleNumerator\" > 0 AND \"ScaleDenominator\" > 0"
+                );
+            });
+            meal.HasKey(m => new { m.HouseholdId, m.Id });
+            meal.Property(m => m.Kind).HasConversion<string>().HasMaxLength(20);
+            meal.Property(m => m.RecipeTitle)
+                .HasMaxLength(Domain.Recipes.RecipeRules.TitleMaxLength);
+            meal.Property(m => m.Note).HasMaxLength(Domain.Planning.WeekPlanRules.NoteMaxLength);
+            meal.Property(m => m.ScaleNumerator).HasColumnType("numeric");
+            meal.Property(m => m.ScaleDenominator).HasColumnType("numeric");
+            meal.HasIndex(m => new
+            {
+                m.HouseholdId,
+                m.Monday,
+                m.Day,
+                m.Position,
+            });
+            meal.HasIndex(m => new
+            {
+                m.HouseholdId,
+                m.RecipeId,
+                m.Day,
+            });
+            meal.HasOne<WeekPlan>()
+                .WithMany()
+                .HasForeignKey(m => new { m.HouseholdId, m.Monday })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

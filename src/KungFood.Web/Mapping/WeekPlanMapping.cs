@@ -1,0 +1,68 @@
+using KungFood.Application.Planning;
+using KungFood.Contracts;
+using KungFood.Domain.Planning;
+using KungFood.Kitchen;
+
+namespace KungFood.Web.Mapping;
+
+internal static class WeekPlanMapping
+{
+    public static WeekPlanDetail ToDetail(this WeekPlanView view) =>
+        new(
+            view.Monday,
+            [.. view.Eaters.Select(e => new PlannedEaterDetail(e.Id, e.Name))],
+            [.. view.Meals.Select(ToDetail)]
+        );
+
+    public static AddPlannedMeal ToCommand(
+        this NewPlannedMeal request,
+        Domain.Households.Caller caller,
+        DateOnly monday
+    ) =>
+        new(
+            caller,
+            monday,
+            request.Day,
+            request.Kind == PlannedMealType.Recipe
+                ? Domain.Planning.PlannedMealKind.Recipe
+                : Domain.Planning.PlannedMealKind.EatingOut,
+            request.RecipeId,
+            request.Scale?.Numerator,
+            request.Scale?.Denominator,
+            request.EaterIds,
+            request.Note
+        );
+
+    public static ChangePlannedMeal ToCommand(
+        this PlannedMealChanges request,
+        Domain.Households.Caller caller,
+        DateOnly monday,
+        Guid mealId
+    ) =>
+        new(
+            caller,
+            monday,
+            mealId,
+            request.Scale?.Numerator,
+            request.Scale?.Denominator,
+            request.EaterIds,
+            request.Note
+        );
+
+    private static PlannedMealDetail ToDetail(PlannedMealView view) =>
+        new(
+            view.Meal.Id,
+            view.Meal.Day,
+            view.Meal.Position,
+            view.Meal.Kind == Domain.Planning.PlannedMealKind.Recipe
+                ? PlannedMealType.Recipe
+                : PlannedMealType.EatingOut,
+            view.RecipeGone,
+            new Fraction((long)view.Meal.Scale.Numerator, (long)view.Meal.Scale.Denominator),
+            view.EaterIds,
+            view.Everyone,
+            view.Meal.RecipeId,
+            view.Title,
+            view.Meal.Note
+        );
+}

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppButton from '@/ui/AppButton.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import { equals, ratioToString, servingsFactor, type Ratio } from '@/kitchen'
+import PlanThisButton from '../planning/PlanThisButton.vue'
+import RecipePlannedLine from '../planning/RecipePlannedLine.vue'
 import AddToShoppingButton from '../shopping/AddToShoppingButton.vue'
 import RecipeCookbooks from '../cookbook/RecipeCookbooks.vue'
 import CookedThisButton from '../cookLog/CookedThisButton.vue'
@@ -28,6 +30,8 @@ const { scale, units } = useRecipeView(props.recipe.id)
 useWakeLock()
 useCookLog(props.recipe.id, props.recipe.cookLog ?? null)
 const timerRunning = hasRunningTimer(props.recipe.id, props.recipe.edits)
+
+const plannedAgain = ref(0)
 
 const factor = computed(() => parseScale(scale.value))
 
@@ -111,7 +115,9 @@ const panels = [
       />
       <CookedThisButton :recipe-id="recipe.id" :scale="scale" :offline="offline" />
       <AddToShoppingButton :recipe="recipe" :scale="scale" :units="units" :offline="offline" />
+      <PlanThisButton :recipe-id="recipe.id" :title="recipe.title" :scale="scale" :offline="offline" @planned="plannedAgain += 1" />
     </div>
+    <RecipePlannedLine :recipe-id="recipe.id" :offline="offline" :refresh="plannedAgain" />
     <RecipeCookbooks :recipe-id="recipe.id" :title="recipe.title" :offline="offline" />
     <p v-if="timerRunning" class="mt-2" data-cook-timer-note>
       A cook mode timer is still running.
