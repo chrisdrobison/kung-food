@@ -71,6 +71,12 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
         CancellationToken cancellationToken
     )
     {
+        // The version is read first: a change that lands between these reads then leaves a version too old, never too new.
+        var version = await db
+            .ShoppingLists.AsNoTracking()
+            .Where(l => l.HouseholdId == householdId)
+            .Select(l => l.Version)
+            .FirstOrDefaultAsync(cancellationToken);
         var items = await db
             .ShoppingItems.AsNoTracking()
             .Where(i => i.HouseholdId == householdId)
@@ -83,11 +89,6 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
                 .OrderBy(c => c.Position)
                 .ToListAsync(cancellationToken)
         ).ToLookup(c => c.ItemId);
-        var version = await db
-            .ShoppingLists.AsNoTracking()
-            .Where(l => l.HouseholdId == householdId)
-            .Select(l => l.Version)
-            .FirstOrDefaultAsync(cancellationToken);
         return new Domain.Shopping.ShoppingList(
             [
                 .. items.Select(i => new Domain.Shopping.ShoppingItem(
