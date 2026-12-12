@@ -123,7 +123,8 @@ public abstract class CookbookRepositoryContract
         await repository.AddAsync(household, first);
 
         var added = await repository.AddAsync(household, sameKey);
-        var addedElsewhere = await repository.AddAsync(other, sameKey);
+        var elsewhere = Book("cafe  nights");
+        var addedElsewhere = await repository.AddAsync(other, elsewhere);
 
         await Assert.That(added).IsFalse();
         await Assert.That(addedElsewhere).IsTrue();
@@ -140,7 +141,7 @@ public abstract class CookbookRepositoryContract
             .IsEqualTo(first.Id);
         await Assert
             .That(await repository.FindIdByNameKeyAsync(other, sameKey.NameKey))
-            .IsEqualTo(sameKey.Id);
+            .IsEqualTo(elsewhere.Id);
         await Assert.That(await repository.FindIdByNameKeyAsync(household, "sundays")).IsNull();
     }
 
@@ -467,7 +468,6 @@ public abstract class CookbookRepositoryContract
         await Assert.That(await repository.ListForRecipeAsync(household, gone)).IsEmpty();
     }
 
-    // Postgres numbers a new place by the count of places, so a gap left by the removal makes it tie with the last one.
     [Test]
     public async Task A_recipe_added_after_another_was_removed_from_the_household_still_goes_to_the_end()
     {

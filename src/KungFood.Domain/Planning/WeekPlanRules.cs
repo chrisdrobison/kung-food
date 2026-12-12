@@ -16,7 +16,7 @@ public static class WeekPlanRules
     public const int NoteMaxLength = 200;
 
     public static readonly DateOnly EarliestMonday = new(1900, 1, 1);
-    public static readonly DateOnly LatestMonday = new(2999, 12, 27);
+    public static readonly DateOnly LatestMonday = new(2999, 12, 23);
 
     /// <summary>The Monday of the week the day is in.</summary>
     public static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
