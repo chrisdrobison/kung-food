@@ -9,7 +9,7 @@ import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppCheckboxGroup, { type CheckboxOption } from '@/ui/AppCheckboxGroup.vue'
 import { loadTokens, makeToken, revokeToken } from './connectClaudeSource'
-import { claudeCodeCommand, lastUsedWords, madeWords, needsConnection, permissionLabel, permissionNote, permissionWords, planPermission, serverAddress, shoppingPermission } from './connectClaudeText'
+import { claudeCodeCommand, lastUsedWords, madeWords, needsConnection, permissionLabel, permissionNote, permissionWords, planPermission, recipesPermission, serverAddress, shoppingPermission } from './connectClaudeText'
 
 const limit = 10
 const online = useOnline()
@@ -24,6 +24,7 @@ const permissionOptions: CheckboxOption[] = [
   { label: 'Read only', value: readOnly, fixed: true, description: 'Every token can read.' },
   { label: 'Change the shopping list', value: shoppingPermission, attrs: { 'data-mcp-permission-shopping': '' } },
   { label: 'Change the meal plan', value: planPermission, attrs: { 'data-mcp-permission-plan': '' } },
+  { label: 'Add and change recipes', value: recipesPermission, attrs: { 'data-mcp-permission-recipes': '' } },
 ]
 const nameError = ref<string | undefined>()
 const revealed = ref<MadeAccessToken | null>(null)
@@ -179,7 +180,7 @@ onMounted(() => online.value && void load())
 
       <AppAlert tone="caution" class="mt-6" data-mcp-warning>
         Whoever holds a token can read this household's recipes, meal plan and shopping list. One made to change the shopping list can also add to the
-        shopping list, check items off and remove them, and one made to change the meal plan can add meals to it (it cannot move or remove them). Keep it as private as a password. If it leaks, revoke it below: it stops working at once.
+        shopping list, check items off and remove them, and one made to change the meal plan can add meals to it (it cannot move or remove them). One made to add and change recipes can make recipes and change them; every change is kept as a version you can restore, and it cannot delete a recipe. Keep it as private as a password. If it leaks, revoke it below: it stops working at once.
       </AppAlert>
 
       <h3 class="mt-6 font-medium">Your tokens</h3>

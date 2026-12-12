@@ -55,7 +55,13 @@ const stepOf = (step: StepDetail): Step => ({
 
 // A recipe cached before provenance existed has no provenance member.
 const sourceOf = (detail: RecipeDetail): RecipeSource | null =>
-  detail.provenance?.kind === 'Text'
+  detail.provenance?.kind === 'Assistant'
+    ? {
+        kind: 'assistant',
+        tokenName: detail.provenance.assistantTokenName ?? '',
+        ...(linkable(detail.provenance.sourceUrl) ? { link: { url: detail.provenance.sourceUrl, host: hostOf(detail.provenance.sourceUrl) } } : {}),
+      }
+    : detail.provenance?.kind === 'Text'
     ? { kind: 'pasted' }
     : detail.provenance?.kind === 'File'
       ? { kind: 'file', fileName: detail.provenance.fileName ?? '' }
@@ -64,7 +70,7 @@ const sourceOf = (detail: RecipeDetail): RecipeSource | null =>
       : null
 
 const importOf = (detail: RecipeDetail): RecipeImport | null =>
-  detail.provenance
+  detail.provenance?.importId
     ? {
         importId: detail.provenance.importId,
         ...(detail.provenance.kind === 'Text' ? { pasted: true } : {}),

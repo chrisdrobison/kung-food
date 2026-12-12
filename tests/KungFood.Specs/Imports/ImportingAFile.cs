@@ -281,7 +281,7 @@ public class ImportingAFile
             .Provenance!;
         await Assert.That(provenance.SourceUrl).IsNull();
         await Assert.That(provenance.Method).IsEqualTo(ExtractedMethod.DocumentText);
-        await Assert.That(provenance.Kind).IsEqualTo(ImportSourceKind.File);
+        await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.File);
         await Assert.That(provenance.FileName).IsEqualTo("stew.pdf");
         await Assert.That(provenance.ImportId).IsEqualTo(import.Id);
     }

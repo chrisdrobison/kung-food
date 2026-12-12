@@ -83,6 +83,49 @@ describe('the source of an imported recipe', () => {
     expect(source.querySelector('a, b')).toBeNull()
   })
 
+  it('says an assistant saved the recipe, naming its token as text, with no import behind it', async () => {
+    const byAssistant = {
+      ...soup,
+      provenance: {
+        sourceUrl: null,
+        method: 'AssistantSaved' as const,
+        importId: null,
+        importedAt: '2026-12-08T10:00:01Z',
+        parserVersion: 2,
+        kind: 'Assistant' as const,
+        assistantTokenName: '<b>Claude Code</b> on my laptop',
+      },
+    }
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(byAssistant) })
+
+    const source = app.root.querySelector('[data-recipe-source-assistant]')!
+    expect(source.textContent?.replace(/\s+/g, ' ').trim()).toBe('Saved by an assistant (token: <b>Claude Code</b> on my laptop)')
+    expect(source.hasAttribute('data-recipe-source')).toBe(true)
+    expect(source.querySelector('a, b')).toBeNull()
+  })
+
+  it('adds the address the assistant gave, as a link that opens in a new tab', async () => {
+    const byAssistant = {
+      ...soup,
+      provenance: {
+        sourceUrl: 'https://www.recipes.example/lentil-soup',
+        method: 'AssistantSaved' as const,
+        importId: null,
+        importedAt: '2026-12-08T10:00:01Z',
+        parserVersion: 2,
+        kind: 'Assistant' as const,
+        assistantTokenName: 'Laptop',
+      },
+    }
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(byAssistant) })
+
+    const source = app.root.querySelector('[data-recipe-source-assistant]')!
+    const link = source.querySelector<HTMLAnchorElement>('a')!
+    expect(source.textContent?.replace(/\s+/g, ' ').trim()).toContain('Saved by an assistant (token: Laptop) from recipes.example')
+    expect(link.getAttribute('href')).toBe('https://www.recipes.example/lentil-soup')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+
   it('is not shown for a recipe written by hand', async () => {
     const app = await openRecipe(1360, 1120)
 
