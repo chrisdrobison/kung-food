@@ -5,6 +5,222 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/households/{householdId}/access-tokens": {
+      "get": {
+        "tags": [
+          "AccessTokens"
+        ],
+        "summary": "Lists the signed-in member\u0027s access tokens in this household, newest first.",
+        "description": "Only the member\u0027s own tokens are listed, and never their secrets.",
+        "operationId": "ListAccessTokens",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member\u0027s tokens.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccessTokenDetail"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "AccessTokens"
+        ],
+        "summary": "Makes an access token.",
+        "description": "The secret is in this answer only. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member\nthrough \u0060/mcp\u0060, until it is revoked. A member has at most 10 in a household.",
+        "operationId": "MakeAccessToken",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The token\u0027s name.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAccessToken"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAccessToken"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAccessToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The token, with its secret.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeAccessToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is not 1 to 60 characters without control characters (\u0060access-token-name-invalid\u0060), or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The member already has 10 tokens in this household (\u0060access-token-limit-reached\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/access-tokens/{tokenId}": {
+      "delete": {
+        "tags": [
+          "AccessTokens"
+        ],
+        "summary": "Revokes one of the member\u0027s own access tokens; it stops working at once.",
+        "operationId": "RevokeAccessToken",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "tokenId",
+            "in": "path",
+            "description": "The token\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The token is revoked."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the member has no such token (\u0060no-such-access-token\u0060). Another member\u0027s token reads the same.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/archive-restores": {
       "post": {
         "tags": [
@@ -6162,6 +6378,39 @@
         },
         "description": "The recipes to add to a week."
       },
+      "AccessTokenDetail": {
+        "required": [
+          "id",
+          "name",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The token\u0027s id, used to revoke it.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the member called it."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was made.",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was last used, to within a minute. Absent until it is first used.",
+            "format": "date-time"
+          }
+        },
+        "description": "An access token a member made. It never carries the secret."
+      },
       "AccountSummary": {
         "required": [
           "id",
@@ -8284,6 +8533,52 @@
           }
         },
         "description": "A food of the shared catalogue that an ingredient line is about."
+      },
+      "MadeAccessToken": {
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "secret"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The token\u0027s id, used to revoke it.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the member called it."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was made.",
+            "format": "date-time"
+          },
+          "secret": {
+            "type": "string",
+            "description": "The token, \u0060kf_\u0060 and 43 URL-safe characters. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member."
+          }
+        },
+        "description": "An access token just made, with its secret, shown once. It cannot be read again."
+      },
+      "NewAccessToken": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the token is for, such as \u0060Claude Code on my laptop\u0060: 1 to 60 characters, no control characters."
+          }
+        },
+        "description": "An access token to make."
       },
       "NewAccount": {
         "required": [
@@ -10882,6 +11177,9 @@
     }
   },
   "tags": [
+    {
+      "name": "AccessTokens"
+    },
     {
       "name": "ArchiveRestores"
     },

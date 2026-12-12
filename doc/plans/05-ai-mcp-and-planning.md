@@ -36,6 +36,8 @@ Issue 165, [ADR 0031](../decisions/0031-reading-scans-and-photos-with-a-model.md
 
 ## MCP server
 
+Built ([ADR 0061](../decisions/0061-mcp-server-with-access-tokens.md), issue 227): Streamable HTTP, stateless, at `/mcp`, with `search_recipes`, `get_recipe` (scale as an exact fraction, servings, units US, Metric or Weight), `get_week_plan` and `get_shopping_list`, all read-only with titles, descriptions, hints and output schemas, reached with a member-made access token in `Authorization: Bearer` (made on `/account`, shown once, only its hash kept). Not built: OAuth (shape item 2 below), the other tools in the table, tools that change data.
+
 ### Shape
 
 1. Streamable HTTP, stateless, at `/mcp` on the main host.

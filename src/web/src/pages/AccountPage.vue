@@ -6,6 +6,7 @@ import EaterFoods from '@/features/household/EaterFoods.vue'
 import EatersSection from '@/features/household/EatersSection.vue'
 import { useEaters } from '@/features/household/useEaters'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import ConnectClaudeSection from '@/features/mcp/ConnectClaudeSection.vue'
 import { googleProblemIn, linkGoogleUrl } from '@/features/session/googleSignIn'
 import { useProvidersStore } from '@/features/session/useProvidersStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
@@ -103,6 +104,8 @@ onMounted(async () => {
         <h2 id="appearance" class="text-lg font-semibold">Appearance</h2>
         <AppThemeToggle class="mt-4" />
       </section>
+
+      <ConnectClaudeSection />
 
       <DownloadEverything :offline="methods.failed" />
 

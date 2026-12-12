@@ -15,6 +15,28 @@ export type AcceptWeekProposalRequest = {
 };
 
 /**
+ * An access token a member made. It never carries the secret.
+ */
+export type AccessTokenDetail = {
+    /**
+     * The token's id, used to revoke it.
+     */
+    id: string;
+    /**
+     * What the member called it.
+     */
+    name: string;
+    /**
+     * When it was made.
+     */
+    createdAt: string;
+    /**
+     * When it was last used, to within a minute. Absent until it is first used.
+     */
+    lastUsedAt?: null | string;
+};
+
+/**
  * The signed-in account.
  */
 export type AccountSummary = {
@@ -1181,6 +1203,38 @@ export type KnownFoodDetail = {
      * The shop aisle the food is usually in, such as `Produce`.
      */
     aisle: string;
+};
+
+/**
+ * An access token just made, with its secret, shown once. It cannot be read again.
+ */
+export type MadeAccessToken = {
+    /**
+     * The token's id, used to revoke it.
+     */
+    id: string;
+    /**
+     * What the member called it.
+     */
+    name: string;
+    /**
+     * When it was made.
+     */
+    createdAt: string;
+    /**
+     * The token, `kf_` and 43 URL-safe characters. Whoever holds it can read the household's recipes, plan and shopping list as this member.
+     */
+    secret: string;
+};
+
+/**
+ * An access token to make.
+ */
+export type NewAccessToken = {
+    /**
+     * What the token is for, such as `Claude Code on my laptop`: 1 to 60 characters, no control characters.
+     */
+    name: null | string;
 };
 
 /**
@@ -2416,6 +2470,127 @@ export type YieldDetail = {
      */
     unit: null | string;
 };
+
+export type ListAccessTokensData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/access-tokens';
+};
+
+export type ListAccessTokensErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type ListAccessTokensError = ListAccessTokensErrors[keyof ListAccessTokensErrors];
+
+export type ListAccessTokensResponses = {
+    /**
+     * The member's tokens.
+     */
+    200: Array<AccessTokenDetail>;
+};
+
+export type ListAccessTokensResponse = ListAccessTokensResponses[keyof ListAccessTokensResponses];
+
+export type MakeAccessTokenData = {
+    /**
+     * The token's name.
+     */
+    body: NewAccessToken;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/access-tokens';
+};
+
+export type MakeAccessTokenErrors = {
+    /**
+     * The name is not 1 to 60 characters without control characters (`access-token-name-invalid`), or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * The member already has 10 tokens in this household (`access-token-limit-reached`).
+     */
+    409: ProblemDetails;
+};
+
+export type MakeAccessTokenError = MakeAccessTokenErrors[keyof MakeAccessTokenErrors];
+
+export type MakeAccessTokenResponses = {
+    /**
+     * The token, with its secret.
+     */
+    201: MadeAccessToken;
+};
+
+export type MakeAccessTokenResponse = MakeAccessTokenResponses[keyof MakeAccessTokenResponses];
+
+export type RevokeAccessTokenData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The token's id.
+         */
+        tokenId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/access-tokens/{tokenId}';
+};
+
+export type RevokeAccessTokenErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the member has no such token (`no-such-access-token`). Another member's token reads the same.
+     */
+    404: ProblemDetails;
+};
+
+export type RevokeAccessTokenError = RevokeAccessTokenErrors[keyof RevokeAccessTokenErrors];
+
+export type RevokeAccessTokenResponses = {
+    /**
+     * The token is revoked.
+     */
+    204: void;
+};
+
+export type RevokeAccessTokenResponse = RevokeAccessTokenResponses[keyof RevokeAccessTokenResponses];
 
 export type ListArchiveRestoresData = {
     body?: never;

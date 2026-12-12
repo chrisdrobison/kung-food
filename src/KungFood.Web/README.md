@@ -23,6 +23,8 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 
 A folder's namespace follows its name (`KungFood.Web.Auth`, `.Controllers`, `.Mapping`, `.Hosting`); `Problems/` stays in `KungFood.Web`, because a namespace `KungFood.Web.Problems` would hide the static class `Problems`.
 
+`Mcp/` holds the MCP server's tools (`RecipeTools`, `PlanTools`, `ShoppingTools`), their text writers (`*Reply`) and `Outputs/`, the structured content each tool returns ([ADR 0061](../../doc/decisions/0061-mcp-server-with-access-tokens.md)). A tool only sends an existing query through the bus with the caller the access token resolved to and maps the answer; it has no logic of its own, and a bad input is a tool error, not an exception. `/mcp` is authenticated by the `AccessToken` scheme in `Auth/AccessTokenAuthentication.cs` and nothing else: the `McpAccess` policy names that scheme, so the session cookie never reaches it, and every failure is one 401 with `WWW-Authenticate: Bearer`. `Hosting/McpHosting.cs` wires it.
+
 `Imports/ImportFileSizeLimitAttribute.cs` is the size limit on an uploaded import file.
 
 A refusal on the Google routes is a problem to a script and a redirect to `/sign-in?problem=<slug>` (`/account?problem=<slug>` when linking) to a browser navigation, which sends `Accept: text/html` ([ADR 0015](../../doc/decisions/0015-google-sign-in.md), decision 13).

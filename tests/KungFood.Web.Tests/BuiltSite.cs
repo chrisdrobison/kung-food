@@ -46,6 +46,8 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
             services.AddSingleton<IShoppingListRepository, InMemoryShoppingListRepository>();
             services.RemoveAll<ICalendarFeedRepository>();
             services.AddSingleton<ICalendarFeedRepository, InMemoryCalendarFeedRepository>();
+            services.RemoveAll<IAccessTokenRepository>();
+            services.AddSingleton<IAccessTokenRepository, InMemoryAccessTokenRepository>();
             services.RemoveAll<IWeekPlanRepository>();
             services.AddSingleton<IWeekPlanRepository, InMemoryWeekPlanRepository>();
         });
