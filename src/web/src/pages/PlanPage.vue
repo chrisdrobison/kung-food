@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { NewPlannedMeal, PlannedMealDetail, WeekPlanDetail } from '@/api'
+import CalendarFeedSection from '@/features/calendar/CalendarFeedSection.vue'
 import { useOnline } from '@/features/export/useOnline'
 import { conflictsLimit } from '@/features/household/foodLimits'
 import PlanAddDialog from '@/features/planning/PlanAddDialog.vue'
@@ -218,6 +219,8 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
         <p v-if="week.householdAvoidsFoods" class="text-sm text-ink-muted" data-plan-conflicts-limit>{{ conflictsLimit }}</p>
       </div>
     </template>
+
+    <CalendarFeedSection class="mt-8 sm:max-w-xl" />
 
     <PlanAddDialog
       v-if="adding"

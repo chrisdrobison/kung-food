@@ -76,6 +76,35 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
             cancellationToken
         );
 
+    public Task<IReadOnlyList<Domain.Planning.WeekPlan>> ListAsync(
+        Guid householdId,
+        DateOnly firstMonday,
+        DateOnly lastMonday,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync<IReadOnlyList<Domain.Planning.WeekPlan>>(
+            householdId,
+            async () =>
+                [
+                    .. (
+                        await db
+                            .PlannedMeals.AsNoTracking()
+                            .Where(m =>
+                                m.HouseholdId == householdId
+                                && m.Monday >= firstMonday
+                                && m.Monday <= lastMonday
+                            )
+                            .OrderBy(m => m.Day)
+                            .ThenBy(m => m.Position)
+                            .ToListAsync(cancellationToken)
+                    )
+                        .GroupBy(m => m.Monday)
+                        .OrderBy(g => g.Key)
+                        .Select(g => new Domain.Planning.WeekPlan(g.Key, [.. g.Select(ToDomain)])),
+                ],
+            cancellationToken
+        );
+
     private async Task<Domain.Planning.WeekPlan> ReadAsync(
         Guid householdId,
         DateOnly monday,

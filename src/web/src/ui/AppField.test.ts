@@ -80,3 +80,13 @@ describe('AppField', () => {
     expect(updates).toEqual(['a@b.c'])
   })
 })
+
+describe('AppField read-only', () => {
+  it('shows a value that can be selected but not edited', () => {
+    const wrapper = mountApp(() => h(AppField, { label: 'Address', readonly: true, modelValue: 'https://example.test/x' }))
+    const input = wrapper.root.querySelector('input')!
+    expect(input.readOnly).toBe(true)
+    expect(input.disabled).toBe(false)
+    expect(input.value).toBe('https://example.test/x')
+  })
+})

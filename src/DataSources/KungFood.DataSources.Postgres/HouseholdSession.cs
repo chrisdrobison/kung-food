@@ -8,6 +8,7 @@ internal static class HouseholdSession
     private const string Household = "kungfood.household_id";
     private const string Account = "kungfood.account_id";
     private const string InvitationTokenHash = "kungfood.invitation_token_hash";
+    private const string CalendarSecretHash = "kungfood.calendar_secret_hash";
 
     public static Task<T> InHouseholdAsync<T>(
         this KungFoodDbContext db,
@@ -33,6 +34,20 @@ internal static class HouseholdSession
             db,
             InvitationTokenHash,
             Convert.ToHexStringLower(tokenHash),
+            work,
+            cancellationToken
+        );
+
+    public static Task<T> ForCalendarSecretAsync<T>(
+        this KungFoodDbContext db,
+        byte[] secretHash,
+        Func<Task<T>> work,
+        CancellationToken cancellationToken
+    ) =>
+        RunAsync(
+            db,
+            CalendarSecretHash,
+            Convert.ToHexStringLower(secretHash),
             work,
             cancellationToken
         );

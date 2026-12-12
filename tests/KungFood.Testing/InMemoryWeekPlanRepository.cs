@@ -57,4 +57,25 @@ public sealed class InMemoryWeekPlanRepository : IWeekPlanRepository
                     .Min()
             );
     }
+
+    public Task<IReadOnlyList<WeekPlan>> ListAsync(
+        Guid householdId,
+        DateOnly firstMonday,
+        DateOnly lastMonday,
+        CancellationToken cancellationToken = default
+    )
+    {
+        lock (_lock)
+            return Task.FromResult<IReadOnlyList<WeekPlan>>([
+                .. _kept
+                    .Where(k =>
+                        k.Key.Household == householdId
+                        && k.Key.Monday >= firstMonday
+                        && k.Key.Monday <= lastMonday
+                        && k.Value.Meals.Count > 0
+                    )
+                    .Select(k => k.Value)
+                    .OrderBy(plan => plan.Monday),
+            ]);
+    }
 }

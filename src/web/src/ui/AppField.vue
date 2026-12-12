@@ -12,6 +12,7 @@ withDefaults(
     required?: boolean
     type?: 'text' | 'email' | 'password' | 'number' | 'search' | 'tel' | 'url' | 'date'
     disabled?: boolean
+    readonly?: boolean
     autocomplete?: string
     name?: string
     dataTestid?: string
@@ -33,6 +34,7 @@ withDefaults(
       :type="type"
       :required="required"
       :disabled="disabled"
+      :readonly="readonly"
       :autocomplete="autocomplete"
       :name="name"
       :data-testid="dataTestid"

@@ -55,6 +55,10 @@ internal static class AccountsAndHouseholds
         services.AddSingleton<IWeekPlanRepository>(sp =>
             sp.GetRequiredService<InMemoryWeekPlanRepository>()
         );
+        services.AddSingleton<InMemoryCalendarFeedRepository>();
+        services.AddSingleton<ICalendarFeedRepository>(sp =>
+            sp.GetRequiredService<InMemoryCalendarFeedRepository>()
+        );
         services.AddSingleton<InMemoryHouseholdNotices>();
         services.AddSingleton<IHouseholdNotices>(sp =>
             sp.GetRequiredService<InMemoryHouseholdNotices>()
