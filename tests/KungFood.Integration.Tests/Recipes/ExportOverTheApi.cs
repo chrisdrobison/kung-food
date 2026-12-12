@@ -7,6 +7,7 @@ using Aspire.Hosting.Testing;
 using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.Passkeys;
 using KungFood.Testing;
+using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.Recipes;
 
@@ -82,6 +83,49 @@ public class ExportOverTheApi
     }
 
     [Test]
+    public async Task A_recipe_in_two_cookbooks_is_listed_in_both_in_each_cookbook_s_order_and_another_household_s_cookbook_is_left_out()
+    {
+        using var sam = NewBrowser();
+        using var alex = NewBrowser();
+        await Register(sam, "Sam");
+        await Register(alex, "Alex");
+        var household = await HouseholdOf(sam);
+        var elsewhere = await HouseholdOf(alex);
+        var chili = await CreateRecipe(sam, household, "Chili");
+        var pie = await CreateRecipe(sam, household, "Pie");
+        var weeknights = await Collect(sam, household, "Weeknights", chili, pie);
+        await Collect(sam, household, "Holidays", pie);
+        await sam.Put(
+            $"/api/households/{household}/cookbooks/{weeknights}/order",
+            new { recipeIds = new[] { pie, chili } }
+        );
+        await Collect(alex, elsewhere, "Alex only", await CreateRecipe(alex, elsewhere, "Stew"));
+
+        var response = await sam.Get($"/api/households/{household}/export");
+
+        using var zip = new ZipArchive(await response.Content.ReadAsStreamAsync());
+        using var manifest = JsonDocument.Parse(Read(zip.GetEntry("manifest.json")!));
+        await Assert
+            .That(manifest.RootElement.GetProperty("counts").GetProperty("cookbooks").GetInt32())
+            .IsEqualTo(2);
+        using var cookbooks = JsonDocument.Parse(Read(zip.GetEntry("cookbooks.json")!));
+        var books = cookbooks.RootElement.GetProperty("cookbooks").EnumerateArray().ToList();
+        await Assert
+            .That(
+                books.Select(b =>
+                    $"{b.GetProperty("name").GetString()}: {string.Join(", ", b.GetProperty("recipes").EnumerateArray().Select(r => r.GetProperty("title").GetString()))}"
+                )
+            )
+            .IsEquivalentTo(
+                ["Holidays: Pie", "Weeknights: Pie, Chili"],
+                CollectionOrdering.Matching
+            );
+        var paths = zip.Entries.Select(e => e.FullName).ToList();
+        foreach (var recipe in books[1].GetProperty("recipes").EnumerateArray())
+            await Assert.That(paths).Contains(recipe.GetProperty("path").GetString()!);
+    }
+
+    [Test]
     public async Task One_recipe_downloads_as_JSON_LD_and_another_household_and_a_signed_out_request_are_refused()
     {
         using var owner = NewBrowser();
@@ -110,6 +154,20 @@ public class ExportOverTheApi
         await Assert.That(theirs.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(theirArchive.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(anonymous.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+    }
+
+    private static async Task<Guid> Collect(
+        Browser browser,
+        Guid household,
+        string name,
+        params Guid[] recipes
+    )
+    {
+        var made = await browser.Post($"/api/households/{household}/cookbooks", new { name });
+        var id = (await made.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        foreach (var recipe in recipes)
+            await browser.Put($"/api/households/{household}/cookbooks/{id}/recipes/{recipe}", null);
+        return id;
     }
 
     private static byte[] Read(ZipArchiveEntry entry)

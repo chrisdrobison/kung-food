@@ -147,8 +147,10 @@ public class FoodCatalogueInPostgres
             .IsEqualTo(new RecipeMatch(RecipeMatchKind.Ingredient, "2 green onions, sliced"));
     }
 
+    // Alone, after every other test: the rebuild locks the ingredient tables whole and each recipe's row,
+    // and a recipe deleted meanwhile deadlocks with it (40P01).
     [Test]
-    [NotInParallel("food-seed")]
+    [NotInParallel]
     public async Task A_recipe_saved_before_the_seed_changed_is_found_after_the_migrator_runs()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);

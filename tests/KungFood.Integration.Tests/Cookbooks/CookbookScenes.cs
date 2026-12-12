@@ -1,0 +1,51 @@
+using FluentResults;
+using KungFood.Application.Cookbooks;
+using KungFood.Application.Recipes;
+using KungFood.Domain.Cookbooks;
+using KungFood.Domain.Households;
+using KungFood.Domain.Recipes;
+using KungFood.Integration.Tests.UseCases;
+
+namespace KungFood.Integration.Tests.Cookbooks;
+
+// What the cookbook tests do over and over, each through the bus.
+internal static class CookbookScenes
+{
+    public static async Task<Recipe> MakeRecipe(
+        this UseCaseSystem app,
+        Caller who,
+        string title,
+        params string[] tags
+    ) =>
+        (
+            await app.Send<Result<Recipe>>(
+                new CreateRecipe(who, title, [], [], Facts: new RecipeFactsDraft(Tags: tags))
+            )
+        ).Value;
+
+    public static async Task<Cookbook> MakeCookbook(
+        this UseCaseSystem app,
+        Caller who,
+        string name,
+        string? description = null
+    ) => (await app.Send<Result<Cookbook>>(new CreateCookbook(who, name, description))).Value;
+
+    public static Task<Result> Add(
+        this UseCaseSystem app,
+        Caller who,
+        Cookbook cookbook,
+        Recipe recipe
+    ) => app.Send<Result>(new AddRecipeToCookbook(who, cookbook.Id, recipe.Id));
+
+    public static async Task<CookbookContents> Opened(
+        this UseCaseSystem app,
+        Caller who,
+        Cookbook cookbook
+    ) => (await app.Send<Result<CookbookContents>>(new GetCookbook(who, cookbook.Id))).Value;
+
+    public static Task<IReadOnlyList<CookbookListing>> Listed(this UseCaseSystem app, Caller who) =>
+        app.Send<IReadOnlyList<CookbookListing>>(new ListCookbooks(who));
+
+    public static string Titles(this CookbookContents contents) =>
+        string.Join(", ", contents.Recipes.Select(r => r.Title));
+}

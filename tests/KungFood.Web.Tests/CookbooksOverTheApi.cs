@@ -1,591 +1,419 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
-using KungFood.Contracts;
-using KungFood.Domain.Households;
+using FluentResults;
+using KungFood.Application.Cookbooks;
+using KungFood.Application.Recipes;
+using KungFood.Domain.Cookbooks;
 using KungFood.Domain.Recipes;
-using KungFood.Repositories;
-using KungFood.Testing;
-using KungFood.Web.Auth;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Wolverine;
-using LiveCookbooksController = KungFood.Web.Controllers.CookbooksController;
-using LiveRecipesController = KungFood.Web.Controllers.RecipesController;
 
 namespace KungFood.Web.Tests;
 
-// The real controllers and handlers behind the API host, with recipes and cookbooks held in memory.
+// The cookbook endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
+// What a cookbook does is tested on Postgres, in KungFood.Integration.Tests/Cookbooks.
 public class CookbooksOverTheApi
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Guid Household = Guid.NewGuid();
-    private static readonly Guid Account = Guid.NewGuid();
-    private static readonly Guid Elsewhere = Guid.NewGuid();
+    private static readonly Guid Sam = Guid.NewGuid();
+    private static readonly Guid Stranger = Guid.NewGuid();
+    private static readonly Guid CookbookId = Guid.NewGuid();
+    private static readonly Guid RecipeId = Guid.NewGuid();
+    private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
+    private static readonly string Root = $"/api/households/{Household}";
 
-    [Test]
-    public async Task Creating_a_cookbook_is_a_201_with_its_location_and_no_recipes_and_no_description_member_when_there_is_none()
+    private static readonly Cookbook Weeknights = new(
+        CookbookId,
+        "Weeknights",
+        null,
+        Day,
+        Day,
+        [RecipeId]
+    );
+
+    private static EdgeOnlySite Site()
     {
-        using var site = Site();
-
-        var created = await Cookbooks(site)
-            .Create(
-                Household,
-                Body<NewCookbook>("""{"name":"  Week   nights "}"""),
-                CancellationToken.None
-            );
-
-        var route = (CreatedAtRouteResult)created.Result!;
-        var item = ValueOf<CookbookListItem>(created);
-        await Assert.That(StatusOf(created)).IsEqualTo(StatusCodes.Status201Created);
-        await Assert.That(route.RouteName).IsEqualTo("GetCookbook");
-        await Assert.That(route.RouteValues!["cookbookId"]).IsEqualTo(item.Id);
-        await Assert.That(item.Name).IsEqualTo("Week nights");
-        await Assert.That(item.RecipeCount).IsEqualTo(0);
-        await Assert
-            .That(JsonSerializer.Serialize(item, Json))
-            .IsEqualTo($$"""{"id":"{{item.Id}}","name":"Week nights","recipeCount":0}""");
+        var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+        return site;
     }
 
     [Test]
-    public async Task The_list_has_each_cookbook_with_its_description_and_recipe_count_by_name()
+    public async Task The_list_is_a_200_of_each_cookbook_with_its_recipe_count_and_its_description_only_when_it_has_one()
     {
         using var site = Site();
-        var cookbooks = Cookbooks(site);
-        var pie = await MakeRecipe(site, "Pie");
-        var holidays = await MakeCookbook(
-            cookbooks,
-            """{"name":"Holidays","description":"Big meals"}"""
-        );
-        await MakeCookbook(cookbooks, """{"name":"Weeknights"}""");
-        await Assert
-            .That(await cookbooks.AddRecipe(Household, holidays.Id, pie, CancellationToken.None))
-            .IsTypeOf<NoContentResult>();
+        var holidays = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<ListCookbooks>(q => q.Caller.HouseholdId == Household)
+            .RespondWith<IReadOnlyList<CookbookListing>>([
+                new CookbookListing(holidays, "Holidays", "Big meals", 1),
+                new CookbookListing(CookbookId, "Weeknights", null, 0),
+            ]);
 
-        var listed = ValueOf<IReadOnlyList<CookbookListItem>>(
-            await cookbooks.List(Household, CancellationToken.None)
-        );
+        var response = await site.Client(Sam).GetAsync($"{Root}/cookbooks");
 
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
-            .That(JsonSerializer.Serialize(listed, Json))
+            .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""[{"id":"{{holidays.Id}}","name":"Holidays","recipeCount":1,"description":"Big meals"},{"id":"{{listed[1].Id}}","name":"Weeknights","recipeCount":0}]"""
+                $$"""[{"id":"{{holidays}}","name":"Holidays","recipeCount":1,"description":"Big meals"},{"id":"{{CookbookId}}","name":"Weeknights","recipeCount":0}]"""
             );
     }
 
     [Test]
-    public async Task Reading_a_cookbook_gives_its_recipes_in_its_order_shaped_as_the_recipe_list()
+    public async Task Reading_a_cookbook_is_a_200_of_its_recipes_in_the_order_given_shaped_as_the_recipe_list()
     {
         using var site = Site();
-        var cookbooks = Cookbooks(site);
-        var cookbook = await MakeCookbook(cookbooks, """{"name":"Weeknights"}""");
-        var chili = await MakeRecipe(site, "Chili", "spicy");
-        var beans = await MakeRecipe(site, "Beans");
-        await cookbooks.AddRecipe(Household, cookbook.Id, chili, CancellationToken.None);
-        await cookbooks.AddRecipe(Household, cookbook.Id, beans, CancellationToken.None);
+        var beans = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<GetCookbook>(q =>
+                q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
+            )
+            .RespondWith(
+                Result.Ok(
+                    new CookbookContents(
+                        Weeknights with
+                        {
+                            Description = "Fast",
+                        },
+                        [
+                            new RecipeListing(RecipeId, "Chili", Day, Tags: ["spicy"]),
+                            new RecipeListing(beans, "Beans", Day),
+                        ]
+                    )
+                )
+            );
 
-        var read = ValueOf<CookbookDetail>(
-            await cookbooks.Get(Household, cookbook.Id, CancellationToken.None)
-        );
+        var response = await site.Client(Sam).GetAsync($"{Root}/cookbooks/{CookbookId}");
 
-        await Assert.That(read.Recipes.Select(r => r.Id)).IsEquivalentTo([chili, beans]);
-        await Assert.That(read.Recipes[0].Tags).IsEquivalentTo(["spicy"]);
-        await Assert.That(read.Recipes[0].Title).IsEqualTo("Chili");
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var read = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert
-            .That(JsonSerializer.Serialize(read, Json))
-            .StartsWith(
-                $$"""{"id":"{{cookbook.Id}}","name":"Weeknights","recipes":[{"id":"{{chili}}","title":"Chili","""
+            .That(read.EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo(["id", "name", "recipes", "description"]);
+        await Assert.That(read.GetProperty("id").GetGuid()).IsEqualTo(CookbookId);
+        await Assert.That(read.GetProperty("name").GetString()).IsEqualTo("Weeknights");
+        await Assert.That(read.GetProperty("description").GetString()).IsEqualTo("Fast");
+        var recipes = read.GetProperty("recipes");
+        await Assert
+            .That(recipes.EnumerateArray().Select(r => r.GetProperty("id").GetGuid()))
+            .IsEquivalentTo([RecipeId, beans], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(recipes[0].GetProperty("title").GetString()).IsEqualTo("Chili");
+        await Assert.That(recipes[0].GetProperty("tags")[0].GetString()).IsEqualTo("spicy");
+    }
+
+    [Test]
+    public async Task Creating_a_cookbook_is_a_201_with_its_location_and_no_description_member_when_there_is_none()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<CreateCookbook>(c =>
+                c.Caller.HouseholdId == Household
+                && c.Name == "  Week   nights "
+                && c.Description == "Fast"
+            )
+            .RespondWith(Result.Ok(Weeknights with { RecipeIds = [] }));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/cookbooks",
+                new { name = "  Week   nights ", description = "Fast" }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        await Assert
+            .That(response.Headers.Location!.AbsolutePath)
+            .IsEqualTo($"{Root}/cookbooks/{CookbookId}");
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo($$"""{"id":"{{CookbookId}}","name":"Weeknights","recipeCount":0}""");
+    }
+
+    [Test]
+    public async Task A_body_without_a_name_is_sent_on_as_an_empty_name_for_the_rules_to_refuse()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<CreateCookbook>(c => c.Name == "" && c.Description is null)
+            .RespondWith(Result.Fail<Cookbook>(new CookbookNameInvalid(CookbookNameProblem.Blank)));
+
+        var response = await site.Client(Sam).PostAsJsonAsync($"{Root}/cookbooks", new { });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task Changing_a_cookbook_is_a_200_of_the_cookbook_as_changed()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<UpdateCookbook>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.Name == "Midweek"
+                && c.Description == "Mine"
+            )
+            .RespondWith(Result.Ok(Weeknights with { Name = "Midweek", Description = "Mine" }));
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/cookbooks/{CookbookId}",
+                new { name = "Midweek", description = "Mine" }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"id":"{{CookbookId}}","name":"Midweek","recipeCount":1,"description":"Mine"}"""
             );
     }
 
     [Test]
-    [Arguments("""{"name":""}""", "cookbook-name-invalid", "blank", 400)]
-    [Arguments("""{"name":"   "}""", "cookbook-name-invalid", "blank", 400)]
-    [Arguments("""{}""", "cookbook-name-invalid", "blank", 400)]
-    public async Task A_blank_name_is_the_cookbook_name_invalid_problem_with_its_reason(
-        string body,
+    [Arguments("DeleteCookbook")]
+    [Arguments("AddRecipeToCookbook")]
+    [Arguments("RemoveRecipeFromCookbook")]
+    public async Task A_change_that_has_nothing_to_show_is_a_204_with_no_body(string endpoint)
+    {
+        using var site = Site();
+        Answer(site, endpoint, null);
+
+        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert.That(await response.Content.ReadAsStringAsync()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Setting_the_order_is_a_204_and_sends_the_ids_on_in_the_order_given()
+    {
+        using var site = Site();
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        site.Bus.WhenInvokedMessageOf<SetCookbookOrder>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.RecipeIds.SequenceEqual([second, first])
+            )
+            .RespondWith(Result.Ok());
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/cookbooks/{CookbookId}/order",
+                new { recipeIds = new[] { second, first } }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+    }
+
+    [Test]
+    public async Task An_order_without_ids_is_sent_on_as_an_empty_order_for_the_rules_to_refuse()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<SetCookbookOrder>(c => c.RecipeIds.Count == 0)
+            .RespondWith(Result.Fail(new CookbookOrderMismatch()));
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync($"{Root}/cookbooks/{CookbookId}/order", new { });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+    }
+
+    [Test]
+    public async Task The_cookbooks_of_a_recipe_are_a_200_of_ids_and_names_in_the_order_given()
+    {
+        using var site = Site();
+        var holidays = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<ListCookbooksOfRecipe>(q =>
+                q.Caller.HouseholdId == Household && q.RecipeId == RecipeId
+            )
+            .RespondWith(
+                Result.Ok<IReadOnlyList<CookbookRef>>([
+                    new CookbookRef(holidays, "Holidays"),
+                    new CookbookRef(CookbookId, "Weeknights"),
+                ])
+            );
+
+        var response = await site.Client(Sam).GetAsync($"{Root}/recipes/{RecipeId}/cookbooks");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""[{"id":"{{holidays}}","name":"Holidays"},{"id":"{{CookbookId}}","name":"Weeknights"}]"""
+            );
+    }
+
+    [Test]
+    [Arguments("GetCookbook", "no-such-cookbook", 404, null)]
+    [Arguments("CreateCookbook", "cookbook-name-invalid", 400, "blank")]
+    [Arguments("CreateCookbook", "cookbook-name-invalid", 400, "too-long")]
+    [Arguments("CreateCookbook", "cookbook-description-too-long", 400, null)]
+    [Arguments("CreateCookbook", "cookbook-name-taken", 409, null)]
+    [Arguments("UpdateCookbook", "no-such-cookbook", 404, null)]
+    [Arguments("UpdateCookbook", "cookbook-name-invalid", 400, "blank")]
+    [Arguments("UpdateCookbook", "cookbook-name-invalid", 400, "too-long")]
+    [Arguments("UpdateCookbook", "cookbook-description-too-long", 400, null)]
+    [Arguments("UpdateCookbook", "cookbook-name-taken", 409, null)]
+    [Arguments("DeleteCookbook", "no-such-cookbook", 404, null)]
+    [Arguments("AddRecipeToCookbook", "no-such-cookbook", 404, null)]
+    [Arguments("AddRecipeToCookbook", "no-such-recipe", 404, null)]
+    [Arguments("AddRecipeToCookbook", "cookbook-full", 409, null)]
+    [Arguments("RemoveRecipeFromCookbook", "no-such-cookbook", 404, null)]
+    [Arguments("SetCookbookOrder", "no-such-cookbook", 404, null)]
+    [Arguments("SetCookbookOrder", "cookbook-order-mismatch", 409, null)]
+    [Arguments("ListCookbooksOfRecipe", "no-such-recipe", 404, null)]
+    public async Task Each_refusal_is_its_problem_with_its_status(
+        string endpoint,
         string slug,
-        string reason,
-        int status
+        int status,
+        string? reason
     )
     {
         using var site = Site();
+        Answer(site, endpoint, Refusal(slug, reason));
 
-        var refused = await Cookbooks(site)
-            .Create(Household, Body<NewCookbook>(body), CancellationToken.None);
+        var response = await site.Client(Sam).SendAsync(Request(endpoint));
 
-        var problem = ProblemOf(refused);
-        await Assert.That(StatusOf(refused)).IsEqualTo(status);
-        await Assert.That(problem.Type).IsEqualTo($"urn:kungfood:problem:{slug}");
-        await Assert.That(problem.Extensions["reason"]).IsEqualTo(reason);
-    }
-
-    [Test]
-    public async Task A_name_over_eighty_characters_is_a_400_too_long_and_eighty_is_fine()
-    {
-        using var site = Site();
-        var cookbooks = Cookbooks(site);
-
-        var over = await cookbooks.Create(
-            Household,
-            Body<NewCookbook>($$"""{"name":"{{new string('n', 81)}}"}"""),
-            CancellationToken.None
-        );
-        var edge = await cookbooks.Create(
-            Household,
-            Body<NewCookbook>($$"""{"name":"{{new string('n', 80)}}"}"""),
-            CancellationToken.None
-        );
-
-        await Assert.That(StatusOf(over)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert.That((int)response.StatusCode).IsEqualTo(status);
         await Assert
-            .That(ProblemOf(over).Type)
-            .IsEqualTo("urn:kungfood:problem:cookbook-name-invalid");
-        await Assert.That(ProblemOf(over).Extensions["reason"]).IsEqualTo("too-long");
-        await Assert.That(StatusOf(edge)).IsEqualTo(StatusCodes.Status201Created);
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo($"urn:kungfood:problem:{slug}");
+        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
+        await Assert
+            .That(problem.TryGetProperty("reason", out var given) ? given.GetString() : null)
+            .IsEqualTo(reason);
     }
 
     [Test]
-    public async Task A_description_over_five_hundred_characters_is_a_400()
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_cookbook_endpoint_refuses_a_signed_out_request(string endpoint)
     {
         using var site = Site();
 
-        var refused = await Cookbooks(site)
-            .Create(
-                Household,
-                Body<NewCookbook>($$"""{"name":"x","description":"{{new string('d', 501)}}"}"""),
-                CancellationToken.None
-            );
-
-        await Assert.That(StatusOf(refused)).IsEqualTo(StatusCodes.Status400BadRequest);
-        await Assert
-            .That(ProblemOf(refused).Type)
-            .IsEqualTo("urn:kungfood:problem:cookbook-description-too-long");
-    }
-
-    [Test]
-    public async Task A_name_another_cookbook_has_ignoring_case_and_accents_is_a_409_on_create_and_on_rename()
-    {
-        using var site = Site();
-        var cookbooks = Cookbooks(site);
-        await MakeCookbook(cookbooks, """{"name":"Crème brûlée"}""");
-        var other = await MakeCookbook(cookbooks, """{"name":"Other"}""");
-
-        var created = await cookbooks.Create(
-            Household,
-            Body<NewCookbook>("""{"name":"CREME BRULEE"}"""),
-            CancellationToken.None
-        );
-        var renamed = await cookbooks.Update(
-            Household,
-            other.Id,
-            Body<CookbookChanges>("""{"name":"creme brulee"}"""),
-            CancellationToken.None
-        );
-        var same = await cookbooks.Update(
-            Household,
-            other.Id,
-            Body<CookbookChanges>("""{"name":"OTHER","description":"Mine"}"""),
-            CancellationToken.None
-        );
-
-        foreach (var refused in new[] { created, renamed })
-        {
-            await Assert.That(StatusOf(refused)).IsEqualTo(StatusCodes.Status409Conflict);
-            await Assert
-                .That(ProblemOf(refused).Type)
-                .IsEqualTo("urn:kungfood:problem:cookbook-name-taken");
-        }
-        var updated = ValueOf<CookbookListItem>(same);
-        await Assert.That(updated.Name).IsEqualTo("OTHER");
-        await Assert.That(updated.Description).IsEqualTo("Mine");
-    }
-
-    [Test]
-    public async Task Adding_a_recipe_is_a_204_twice_and_a_recipe_or_cookbook_that_is_not_there_is_a_404()
-    {
-        using var site = Site();
-        var cookbooks = Cookbooks(site);
-        var cookbook = await MakeCookbook(cookbooks, """{"name":"Weeknights"}""");
-        var pie = await MakeRecipe(site, "Pie");
-
-        var first = await cookbooks.AddRecipe(Household, cookbook.Id, pie, CancellationToken.None);
-        var second = await cookbooks.AddRecipe(Household, cookbook.Id, pie, CancellationToken.None);
-        var noRecipe = await cookbooks.AddRecipe(
-            Household,
-            cookbook.Id,
-            Guid.NewGuid(),
-            CancellationToken.None
-        );
-        var noCookbook = await cookbooks.AddRecipe(
-            Household,
-            Guid.NewGuid(),
-            pie,
-            CancellationToken.None
-        );
-
-        await Assert.That(first).IsTypeOf<NoContentResult>();
-        await Assert.That(second).IsTypeOf<NoContentResult>();
-        await Assert.That(StatusOf(noRecipe)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert
-            .That(ProblemOf(noRecipe).Type)
-            .IsEqualTo("urn:kungfood:problem:no-such-recipe");
-        await Assert.That(StatusOf(noCookbook)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert
-            .That(ProblemOf(noCookbook).Type)
-            .IsEqualTo("urn:kungfood:problem:no-such-cookbook");
-        await Assert
-            .That(
-                ValueOf<CookbookDetail>(
-                    await cookbooks.Get(Household, cookbook.Id, CancellationToken.None)
-                ).Recipes.Count
-            )
-            .IsEqualTo(1);
-    }
-
-    [Test]
-    public async Task Removing_a_recipe_is_a_204_whether_or_not_it_was_there_and_keeps_the_recipe()
-    {
-        using var site = Site();
-        var cookbooks = Cookbooks(site);
-        var cookbook = await MakeCookbook(cookbooks, """{"name":"Weeknights"}""");
-        var pie = await MakeRecipe(site, "Pie");
-        await cookbooks.AddRecipe(Household, cookbook.Id, pie, CancellationToken.None);
-
-        var first = await cookbooks.RemoveRecipe(
-            Household,
-            cookbook.Id,
-            pie,
-            CancellationToken.None
-        );
-        var second = await cookbooks.RemoveRecipe(
-            Household,
-            cookbook.Id,
-            pie,
-            CancellationToken.None
-        );
-        var noCookbook = await cookbooks.RemoveRecipe(
-            Household,
-            Guid.NewGuid(),
-            pie,
-            CancellationToken.None
-        );
-
-        await Assert.That(first).IsTypeOf<NoContentResult>();
-        await Assert.That(second).IsTypeOf<NoContentResult>();
-        await Assert.That(StatusOf(noCookbook)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert
-            .That(
-                await site
-                    .Services.GetRequiredService<IRecipeRepository>()
-                    .ExistsAsync(Household, pie)
-            )
-            .IsTrue();
-    }
-
-    [Test]
-    public async Task Setting_the_order_is_a_204_and_an_order_that_is_not_the_cookbook_s_recipes_is_a_409_that_changes_nothing()
-    {
-        using var site = Site();
-        var cookbooks = Cookbooks(site);
-        var cookbook = await MakeCookbook(cookbooks, """{"name":"Weeknights"}""");
-        var a = await MakeRecipe(site, "A");
-        var b = await MakeRecipe(site, "B");
-        await cookbooks.AddRecipe(Household, cookbook.Id, a, CancellationToken.None);
-        await cookbooks.AddRecipe(Household, cookbook.Id, b, CancellationToken.None);
-
-        var ordered = await cookbooks.SetOrder(
-            Household,
-            cookbook.Id,
-            Body<CookbookOrder>($$"""{"recipeIds":["{{b}}","{{a}}"]}"""),
-            CancellationToken.None
-        );
-        var mismatch = await cookbooks.SetOrder(
-            Household,
-            cookbook.Id,
-            Body<CookbookOrder>($$"""{"recipeIds":["{{b}}"]}"""),
-            CancellationToken.None
-        );
-        var omitted = await cookbooks.SetOrder(
-            Household,
-            cookbook.Id,
-            Body<CookbookOrder>("{}"),
-            CancellationToken.None
-        );
-
-        await Assert.That(ordered).IsTypeOf<NoContentResult>();
-        foreach (var refused in new[] { mismatch, omitted })
-        {
-            await Assert.That(StatusOf(refused)).IsEqualTo(StatusCodes.Status409Conflict);
-            await Assert
-                .That(ProblemOf(refused).Type)
-                .IsEqualTo("urn:kungfood:problem:cookbook-order-mismatch");
-        }
-        var read = ValueOf<CookbookDetail>(
-            await cookbooks.Get(Household, cookbook.Id, CancellationToken.None)
-        );
-        await Assert.That(read.Recipes.Select(r => r.Id)).IsEquivalentTo([b, a]);
-    }
-
-    [Test]
-    public async Task A_cookbook_holding_five_hundred_recipes_refuses_another_with_a_409()
-    {
-        using var site = Site();
-        var cookbooks = Cookbooks(site);
-        var cookbook = await MakeCookbook(cookbooks, """{"name":"Everything"}""");
-        var repository = site.Services.GetRequiredService<IRecipeRepository>();
-        var cookbookRepository = site.Services.GetRequiredService<ICookbookRepository>();
-        for (var i = 0; i < 500; i++)
-        {
-            var recipe = new Recipe(
-                Guid.NewGuid(),
-                $"R{i}",
-                [],
-                [],
-                DateTimeOffset.UnixEpoch,
-                DateTimeOffset.UnixEpoch,
-                1
-            );
-            await repository.AddAsync(Household, recipe, Account);
-            await cookbookRepository.AddRecipeAsync(
-                Household,
-                cookbook.Id,
-                recipe.Id,
-                DateTimeOffset.UnixEpoch
-            );
-        }
-        var one = await MakeRecipe(site, "One too many");
-
-        var refused = await cookbooks.AddRecipe(
-            Household,
-            cookbook.Id,
-            one,
-            CancellationToken.None
-        );
-
-        await Assert.That(StatusOf(refused)).IsEqualTo(StatusCodes.Status409Conflict);
-        await Assert.That(ProblemOf(refused).Type).IsEqualTo("urn:kungfood:problem:cookbook-full");
-    }
-
-    [Test]
-    public async Task Deleting_a_cookbook_is_a_204_keeps_its_recipes_and_a_second_delete_is_a_404()
-    {
-        using var site = Site();
-        var cookbooks = Cookbooks(site);
-        var cookbook = await MakeCookbook(cookbooks, """{"name":"Weeknights"}""");
-        var pie = await MakeRecipe(site, "Pie");
-        await cookbooks.AddRecipe(Household, cookbook.Id, pie, CancellationToken.None);
-
-        var deleted = await cookbooks.Delete(Household, cookbook.Id, CancellationToken.None);
-        var again = await cookbooks.Delete(Household, cookbook.Id, CancellationToken.None);
-
-        await Assert.That(deleted).IsTypeOf<NoContentResult>();
-        await Assert.That(StatusOf(again)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert.That(ProblemOf(again).Type).IsEqualTo("urn:kungfood:problem:no-such-cookbook");
-        await Assert
-            .That(
-                await site
-                    .Services.GetRequiredService<IRecipeRepository>()
-                    .ExistsAsync(Household, pie)
-            )
-            .IsTrue();
-    }
-
-    [Test]
-    public async Task The_cookbooks_of_a_recipe_are_listed_by_name_and_a_deleted_recipe_leaves_every_cookbook()
-    {
-        using var site = Site();
-        var cookbooks = Cookbooks(site);
-        var weeknights = await MakeCookbook(cookbooks, """{"name":"Weeknights"}""");
-        var holidays = await MakeCookbook(cookbooks, """{"name":"Holidays"}""");
-        var pie = await MakeRecipe(site, "Pie");
-        await cookbooks.AddRecipe(Household, weeknights.Id, pie, CancellationToken.None);
-        await cookbooks.AddRecipe(Household, holidays.Id, pie, CancellationToken.None);
-
-        var of = ValueOf<IReadOnlyList<RecipeCookbookItem>>(
-            await cookbooks.ListOfRecipe(Household, pie, CancellationToken.None)
-        );
-        await Recipes(site).Delete(Household, pie, CancellationToken.None);
-        var after = ValueOf<CookbookDetail>(
-            await cookbooks.Get(Household, holidays.Id, CancellationToken.None)
-        );
-        var gone = await cookbooks.ListOfRecipe(Household, pie, CancellationToken.None);
-
-        await Assert
-            .That(JsonSerializer.Serialize(of, Json))
-            .IsEqualTo(
-                $$"""[{"id":"{{holidays.Id}}","name":"Holidays"},{"id":"{{weeknights.Id}}","name":"Weeknights"}]"""
-            );
-        await Assert.That(after.Recipes).IsEmpty();
-        await Assert.That(StatusOf(gone)).IsEqualTo(StatusCodes.Status404NotFound);
-    }
-
-    [Test]
-    public async Task Another_household_sees_no_cookbooks_and_gets_a_404_for_every_one_of_this_household_s()
-    {
-        using var site = Site();
-        var cookbook = await MakeCookbook(Cookbooks(site), """{"name":"Weeknights"}""");
-        var pie = await MakeRecipe(site, "Pie");
-        var theirs = Cookbooks(site, Elsewhere);
-
-        var listed = ValueOf<IReadOnlyList<CookbookListItem>>(
-            await theirs.List(Elsewhere, CancellationToken.None)
-        );
-        var refusals = new[]
-        {
-            StatusOf(await theirs.Get(Elsewhere, cookbook.Id, CancellationToken.None)),
-            StatusOf(
-                await theirs.Update(
-                    Elsewhere,
-                    cookbook.Id,
-                    Body<CookbookChanges>("""{"name":"x"}"""),
-                    CancellationToken.None
-                )
-            ),
-            StatusOf(await theirs.Delete(Elsewhere, cookbook.Id, CancellationToken.None)),
-            StatusOf(await theirs.AddRecipe(Elsewhere, cookbook.Id, pie, CancellationToken.None)),
-            StatusOf(
-                await theirs.RemoveRecipe(Elsewhere, cookbook.Id, pie, CancellationToken.None)
-            ),
-            StatusOf(
-                await theirs.SetOrder(
-                    Elsewhere,
-                    cookbook.Id,
-                    Body<CookbookOrder>("""{"recipeIds":[]}"""),
-                    CancellationToken.None
-                )
-            ),
-            StatusOf(await theirs.ListOfRecipe(Elsewhere, pie, CancellationToken.None)),
-        };
-
-        await Assert.That(listed).IsEmpty();
-        await Assert
-            .That(refusals)
-            .IsEquivalentTo(Enumerable.Repeat(StatusCodes.Status404NotFound, 7));
-        await Assert
-            .That(
-                ValueOf<IReadOnlyList<CookbookListItem>>(
-                    await Cookbooks(site).List(Household, CancellationToken.None)
-                ).Count
-            )
-            .IsEqualTo(1);
-    }
-
-    [Test]
-    [Arguments("GET", "cookbooks")]
-    [Arguments("POST", "cookbooks")]
-    [Arguments("GET", "cookbooks/{c}")]
-    [Arguments("PUT", "cookbooks/{c}")]
-    [Arguments("DELETE", "cookbooks/{c}")]
-    [Arguments("PUT", "cookbooks/{c}/recipes/{r}")]
-    [Arguments("DELETE", "cookbooks/{c}/recipes/{r}")]
-    [Arguments("PUT", "cookbooks/{c}/order")]
-    [Arguments("GET", "recipes/{r}/cookbooks")]
-    public async Task Every_cookbook_endpoint_refuses_a_signed_out_request(
-        string method,
-        string path
-    )
-    {
-        using var site = new BuiltSite();
-        using var client = site.CreateClient();
-        var request = new HttpRequestMessage(
-            new HttpMethod(method),
-            $"/api/households/{Guid.NewGuid()}/{path.Replace("{c}", Guid.NewGuid().ToString()).Replace("{r}", Guid.NewGuid().ToString())}"
-        );
-        request.Headers.Add("X-KF-Request", "1");
-
-        var response = await client.SendAsync(request);
+        var response = await site.Client().SendAsync(Request(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
-    private static async Task<CookbookListItem> MakeCookbook(
-        LiveCookbooksController cookbooks,
-        string body
-    ) =>
-        ValueOf<CookbookListItem>(
-            await cookbooks.Create(Household, Body<NewCookbook>(body), CancellationToken.None)
-        );
-
-    private static async Task<Guid> MakeRecipe(
-        WebApplicationFactory<Program> site,
-        string title,
-        params string[] tags
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_cookbook_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_cookbooks(
+        string endpoint
     )
     {
-        var created = await Recipes(site)
-            .Create(
-                Household,
-                Body<NewRecipe>(JsonSerializer.Serialize(new { title, tags }, Json)),
-                CancellationToken.None
-            );
-        return ValueOf<RecipeDetail>(created).Id;
+        using var site = Site();
+
+        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:no-such-household");
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
     }
 
-    private static WebApplicationFactory<Program> Site() =>
-        new BuiltSite().WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
-                services.RemoveAll<IRecipePhotoRepository>();
-                services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
-                services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
-                services.RemoveAll<ICookbookRepository>();
-                services.AddSingleton<ICookbookRepository, InMemoryCookbookRepository>();
-            })
-        );
+    public static IEnumerable<string> Endpoints() =>
+        [
+            "ListCookbooks",
+            "GetCookbook",
+            "CreateCookbook",
+            "UpdateCookbook",
+            "DeleteCookbook",
+            "AddRecipeToCookbook",
+            "RemoveRecipeFromCookbook",
+            "SetCookbookOrder",
+            "ListCookbooksOfRecipe",
+        ];
 
-    private static DefaultHttpContext HttpOf(WebApplicationFactory<Program> site, Guid household)
+    private static HttpRequestMessage Request(string endpoint)
     {
-        var http = new DefaultHttpContext
+        var book = $"{Root}/cookbooks/{CookbookId}";
+        var (method, path, body) = endpoint switch
         {
-            RequestServices = site.Services.CreateScope().ServiceProvider,
+            "ListCookbooks" => (HttpMethod.Get, $"{Root}/cookbooks", null),
+            "GetCookbook" => (HttpMethod.Get, book, null),
+            "CreateCookbook" => (HttpMethod.Post, $"{Root}/cookbooks", new { name = "x" }),
+            "UpdateCookbook" => (HttpMethod.Put, book, new { name = "x" }),
+            "DeleteCookbook" => (HttpMethod.Delete, book, null),
+            "AddRecipeToCookbook" => (HttpMethod.Put, $"{book}/recipes/{RecipeId}", null),
+            "RemoveRecipeFromCookbook" => (HttpMethod.Delete, $"{book}/recipes/{RecipeId}", null),
+            "SetCookbookOrder" => (
+                HttpMethod.Put,
+                $"{book}/order",
+                (object?)new { recipeIds = new[] { RecipeId } }
+            ),
+            "ListCookbooksOfRecipe" => (
+                HttpMethod.Get,
+                $"{Root}/recipes/{RecipeId}/cookbooks",
+                null
+            ),
+            _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         };
-        http.Features.Set(new CallerFeature(new Caller(Account, household)));
-        return http;
+        return new HttpRequestMessage(method, path)
+        {
+            Content = body is null ? null : JsonContent.Create(body),
+        };
     }
 
-    private static LiveCookbooksController Cookbooks(
-        WebApplicationFactory<Program> site,
-        Guid? household = null
-    )
+    // The answer the endpoint's message gets: the refusal, or success when there is none.
+    private static void Answer(EdgeOnlySite site, string endpoint, IError? refusal)
     {
-        var http = HttpOf(site, household ?? Household);
-        return new LiveCookbooksController(http.RequestServices.GetRequiredService<IMessageBus>())
+        var plain = refusal is null ? Result.Ok() : Result.Fail(refusal);
+        var book = refusal is null ? Result.Ok(Weeknights) : Result.Fail<Cookbook>(refusal);
+        switch (endpoint)
         {
-            ControllerContext = new ControllerContext { HttpContext = http },
-        };
+            case "GetCookbook":
+                site.Bus.WhenInvokedMessageOf<GetCookbook>()
+                    .RespondWith(Result.Fail<CookbookContents>(refusal!));
+                break;
+            case "CreateCookbook":
+                site.Bus.WhenInvokedMessageOf<CreateCookbook>().RespondWith(book);
+                break;
+            case "UpdateCookbook":
+                site.Bus.WhenInvokedMessageOf<UpdateCookbook>().RespondWith(book);
+                break;
+            case "DeleteCookbook":
+                site.Bus.WhenInvokedMessageOf<DeleteCookbook>(c => c.CookbookId == CookbookId)
+                    .RespondWith(plain);
+                break;
+            case "AddRecipeToCookbook":
+                site.Bus.WhenInvokedMessageOf<AddRecipeToCookbook>(c =>
+                        c.CookbookId == CookbookId && c.RecipeId == RecipeId
+                    )
+                    .RespondWith(plain);
+                break;
+            case "RemoveRecipeFromCookbook":
+                site.Bus.WhenInvokedMessageOf<RemoveRecipeFromCookbook>(c =>
+                        c.CookbookId == CookbookId && c.RecipeId == RecipeId
+                    )
+                    .RespondWith(plain);
+                break;
+            case "SetCookbookOrder":
+                site.Bus.WhenInvokedMessageOf<SetCookbookOrder>().RespondWith(plain);
+                break;
+            case "ListCookbooksOfRecipe":
+                site.Bus.WhenInvokedMessageOf<ListCookbooksOfRecipe>()
+                    .RespondWith(Result.Fail<IReadOnlyList<CookbookRef>>(refusal!));
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(endpoint));
+        }
     }
 
-    private static LiveRecipesController Recipes(WebApplicationFactory<Program> site)
-    {
-        var http = HttpOf(site, Household);
-        return new LiveRecipesController(http.RequestServices.GetRequiredService<IMessageBus>())
+    private static IError Refusal(string slug, string? reason) =>
+        slug switch
         {
-            ControllerContext = new ControllerContext { HttpContext = http },
+            "no-such-cookbook" => new NoSuchCookbook(),
+            "no-such-recipe" => new NoSuchRecipe(),
+            "cookbook-name-invalid" => new CookbookNameInvalid(
+                reason == "blank" ? CookbookNameProblem.Blank : CookbookNameProblem.TooLong
+            ),
+            "cookbook-description-too-long" => new CookbookDescriptionTooLong(
+                CookbookRules.DescriptionMaxLength
+            ),
+            "cookbook-name-taken" => new CookbookNameTaken(),
+            "cookbook-order-mismatch" => new CookbookOrderMismatch(),
+            "cookbook-full" => new CookbookFull(CookbookRules.MaxRecipes),
+            _ => throw new ArgumentOutOfRangeException(nameof(slug)),
         };
-    }
-
-    private static T Body<T>(string json) => JsonSerializer.Deserialize<T>(json, Json)!;
-
-    private static ProblemDetails ProblemOf(ActionResult result) =>
-        (ProblemDetails)((ObjectResult)result).Value!;
-
-    private static ProblemDetails ProblemOf<T>(ActionResult<T> result) =>
-        (ProblemDetails)((ObjectResult)result.Result!).Value!;
-
-    private static T ValueOf<T>(ActionResult<T> result) =>
-        ((ObjectResult)result.Result!).Value is ProblemDetails problem
-            ? throw new InvalidOperationException($"{problem.Status}: {problem.Detail}")
-            : (T)((ObjectResult)result.Result!).Value!;
-
-    private static int StatusOf(ActionResult result) =>
-        ((ObjectResult)result).StatusCode ?? StatusCodes.Status200OK;
-
-    private static int StatusOf<T>(ActionResult<T> result) =>
-        ((ObjectResult)result.Result!).StatusCode ?? StatusCodes.Status200OK;
 }

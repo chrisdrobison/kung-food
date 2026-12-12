@@ -4,6 +4,8 @@ A spec sends a command or query through the real Wolverine bus to the real handl
 
 Run it with `./build.ps1 Test-Specs`. The other tiers are `Test-Architecture` and, with Docker, `Test-Integration`; `./build.ps1 Test-Fast` runs every tier that needs no Docker.
 
+`Rules/<Slice>/` holds the tests of pure rules: they call `KungFood.Domain` directly, with no system (`Rules/Cookbooks/CookbookNames.cs`). A migrated slice has only those here; its use cases are tested on Postgres ([tests README](../README.md#one-home-per-behaviour)).
+
 ## Writing one
 
 1. Name it as behaviour: `An_update_with_a_bad_name_changes_nothing`.

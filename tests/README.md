@@ -7,19 +7,51 @@ Test behaviour, not code ([hard rule 2](../CLAUDE.md#hard-rules)). The tiers, fa
 | Architecture | [`KungFood.Architecture.Tests`](KungFood.Architecture.Tests/README.md) | no | The dependency and layout rules hold |
 | Kitchen | [`KungFood.Kitchen.Tests`](KungFood.Kitchen.Tests/README.md) | no | Quantity maths, golden tables, properties |
 | Food weights | [`KungFood.FoodWeights.Tests`](KungFood.FoodWeights.Tests/README.md) | no | The USDA weights script on an invented USDA-shaped folder |
-| Specs | [`KungFood.Specs`](KungFood.Specs/README.md) | no | Use cases through the bus, with in-memory fakes |
+| Specs | [`KungFood.Specs`](KungFood.Specs/README.md) | no | Pure rules of the domain; use cases through the bus with in-memory fakes, for slices not yet moved to Postgres |
 | Imaging | [`KungFood.Imaging.Tests`](KungFood.Imaging.Tests/README.md) | no | The image processor on real photos and hostile files: upright variants, colour, limits |
 | Models | [`KungFood.Models.Tests`](KungFood.Models.Tests/README.md) | no | The model gateway and the provider libraries against a stand-in chat client and a local chat-completions server (`KungFood.StandIns`): typed and non-conforming answers, unavailable, usage and price, the two answers an import asks for, no model call |
 | Page fetcher | [`KungFood.PageFetcher.Tests`](KungFood.PageFetcher.Tests/README.md) | no | The page fetcher's guards: address classification, redirects, size, time, content type and robots.txt, against a local server |
 | Recipe pages | [`KungFood.RecipePages.Tests`](KungFood.RecipePages.Tests/README.md) | no | The recipe page reader on saved pages: JSON-LD in its awkward shapes, microdata, pages with no recipe, hostile text |
 | Documents | [`KungFood.Documents.Tests`](KungFood.Documents.Tests/README.md) | no | The PDF and Word text reader on files the tests build: lines in order, tables, no text layer, damaged, password, page, text and zip-bomb limits |
 | Web host | [`KungFood.Web.Tests`](KungFood.Web.Tests/README.md) | no | The API host in process: routes, protection, OpenAPI |
-| Integration | [`KungFood.Integration.Tests`](KungFood.Integration.Tests/README.md) | yes | Adapters and flows against the AppHost's real Postgres and blob store |
+| Integration | [`KungFood.Integration.Tests`](KungFood.Integration.Tests/README.md) | yes | Use cases, adapters and flows against the AppHost's real Postgres and blob store |
 | Acceptance | [`KungFood.Acceptance`](KungFood.Acceptance/README.md) | yes, and Chromium | A person's journey in a real browser against the whole system the AppHost starts |
 
 [`KungFood.Testing`](KungFood.Testing/README.md) is a library, not a tier: fakes and port contracts shared by Specs, Imaging and Integration. `KungFood.StandIns` is the other library: stand-ins for outside services (an OpenID Connect provider playing Google, and a small web site serving the pages a test gives it, which the API fetches over loopback), shared by Integration and Acceptance. It references nothing of ours. [`KungFood.Imaging.Measurement`](KungFood.Imaging.Measurement/README.md) is a console harness for time and memory, not a test project. Photos for the image tests are in [`fixtures/images`](fixtures/images/SOURCES.md).
 
 The web app has its own tier: Vitest for stores, the Kitchen port, pages and `ui/` components, run by the `Web-Checks` target ([web README](../src/web/README.md)). It writes a JUnit report that CI uploads. The commands for every tier are in [CLAUDE.md](../CLAUDE.md#commands).
+
+## One home per behaviour
+
+A behaviour is tested once, in the tier where the test is worth most. Repository fakes are being retired slice by slice. Migrated: Cookbooks.
+
+| Behaviour | Its one home | Fakes |
+|---|---|---|
+| A pure rule (a function in `KungFood.Domain` or `KungFood.Kitchen`, no IO) | `KungFood.Specs/Rules/<Slice>/`, calling the domain directly (Kitchen: `KungFood.Kitchen.Tests`) | none |
+| A use case (a command or query through the bus over stored data) | `KungFood.Integration.Tests/<Slice>/`, the real handlers on real Postgres | none for our repositories |
+| The HTTP edge (route, access policy, binding, status and problem per refusal, wire shape) | `KungFood.Web.Tests`, one test per endpoint and mapping, over `EdgeOnlySite` | the bus answers what the test says |
+| A journey | Acceptance | none |
+
+A use case test shares `UseCaseSystem` (the API's handlers, bus and Postgres adapters, without HTTP), makes its own household and sets its own time in whole seconds:
+
+```csharp
+[ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
+public required UseCaseSystem App { get; init; }
+
+[Test]
+public async Task Two_households_may_each_have_a_cookbook_of_the_same_name()
+{
+    var (sam, alex) = await App.TwoHouseholdsAsync();
+
+    var first = await App.Send<Result<Cookbook>>(new CreateCookbook(sam, "Weeknights", null));
+    var second = await App.Send<Result<Cookbook>>(new CreateCookbook(alex, "weeknights", null));
+
+    await Assert.That(first.IsSuccess).IsTrue();
+    await Assert.That(second.IsSuccess).IsTrue();
+}
+```
+
+Assert on results and later queries, never on tables. What only an adapter can show behind the handlers' own checks (an index in a race, forced row-level security) stays an adapter test beside them. A fake remains only for what a test cannot run for real: a model, the page fetcher, the clock.
 
 ## Rules
 
@@ -30,7 +62,7 @@ In-memory repositories (Specs and Web.Tests) answer a search with `KungFood.Test
 
 `KungFood.Testing.RecipeTagApproximation` answers the household's tag list for the in-memory repositories, and `RecipeSearchApproximation` also filters by tag keys and matches a tag before an ingredient. Containment, the GIN index and row-level security of tags are proved in Integration (`RecipeTagsUnderRowLevelSecurity`, `RecipesOverTheApi`), and the tags journey in Acceptance (`TaggingRecipes.feature`).
 
-`KungFood.Testing.InMemoryCookbookRepository` keeps cookbooks for Specs and Web.Tests; it reads through the recipe repository so a deleted recipe leaves every cookbook, as the cascade does. Row-level security, the unique name index and both cascades are proved in Integration (`CookbooksUnderRowLevelSecurity`), and the journey in Acceptance (`CollectingRecipesInCookbooks.feature`) ([ADR 0041](../doc/decisions/0041-cookbooks.md)).
+Cookbooks ([ADR 0041](../doc/decisions/0041-cookbooks.md)) are tested as [One home per behaviour](#one-home-per-behaviour) says: rules in `KungFood.Specs/Rules/Cookbooks/`, use cases in `KungFood.Integration.Tests/Cookbooks/`, the endpoints in `KungFood.Web.Tests/CookbooksOverTheApi.cs`, the journey in `CollectingRecipesInCookbooks.feature`. `KungFood.Testing.NoCookbooks` (no household has a cookbook, none can be made) stands in for the port in Specs and Web.Tests until Export and Archives move; their cookbook tests are already on Postgres (`Recipes/ExportOverTheApi.cs`, `Recipes/ArchiveRestoresOverTheApi.cs`).
 
 Cook log (issue 194, [ADR 0045](../doc/decisions/0045-cook-log.md)): `KungFood.Testing.InMemoryCookLogRepository` keeps entries for Specs and Web.Tests and forgets them when their recipe is gone, as the cascade does. `KungFood.Specs/CookLog/` records, reads, changes and separates households; Postgres, row-level security and the cascade are proved in Integration (`CookLogUnderRowLevelSecurity`, `CookLogOverTheApi`), and the journey in Acceptance (`KeepingACookLog.feature`). Suggesting meals ([ADR 0055](../doc/decisions/0055-suggest-meals-by-code.md)) is in `KungFood.Specs/Planning/SuggestingMeals.cs` and `AcceptingAProposal.cs`, `KungFood.Web.Tests/WeekPlansOverTheApi.cs`, `KungFood.Integration.Tests` (`CookLogUnderRowLevelSecurity` for the latest verdicts, `WeekPlanOverTheApi`) and `SuggestingMeals.feature`. Answering a planned meal ([ADR 0054](../doc/decisions/0054-how-did-it-go.md)) is in `KungFood.Specs/Planning/AnsweringAPlannedMeal.cs`, `KungFood.Web.Tests/AnsweringPlannedMealsOverTheApi.cs`, `KungFood.Integration.Tests/Recipes/AnsweringAPlannedMealOverTheApi.cs` and `AnsweringAPlannedMeal.feature`.
 

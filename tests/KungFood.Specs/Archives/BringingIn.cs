@@ -1,11 +1,9 @@
 using FluentResults;
 using KungFood.Application.Archives;
-using KungFood.Application.Cookbooks;
 using KungFood.Application.Export;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Archives;
 using KungFood.Domain.Blobs;
-using KungFood.Domain.Cookbooks;
 using KungFood.Domain.Images;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
@@ -67,21 +65,6 @@ internal static class BringingIn
                     new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero)
                 )
             );
-    }
-
-    public static async Task<Cookbook> Collect(
-        SpecSystem system,
-        SignedUpAccount who,
-        string name,
-        params Recipe[] recipes
-    )
-    {
-        var book = (
-            await system.Send<Result<Cookbook>>(new CreateCookbook(who.Caller, name, null))
-        ).Value;
-        foreach (var recipe in recipes)
-            await system.Send<Result>(new AddRecipeToCookbook(who.Caller, book.Id, recipe.Id));
-        return book;
     }
 
     public static async Task<Archived> Download(SpecSystem system, SignedUpAccount who)

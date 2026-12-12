@@ -1,11 +1,9 @@
 using FluentResults;
 using KungFood.Application.Archives;
-using KungFood.Application.Cookbooks;
 using KungFood.Application.Export;
 using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Archives;
-using KungFood.Domain.Cookbooks;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
 using KungFood.Specs.Eaters;
@@ -31,14 +29,12 @@ public class BringingAnArchiveBackIn
         await BringingIn.Keep(system, sam, pie);
         await BringingIn.Keep(system, sam, toast);
         await BringingIn.Photograph(system, sam, pie);
-        await BringingIn.Collect(system, sam, "Weeknights", toast, pie);
-        await BringingIn.Collect(system, sam, "Holidays", pie);
         var original = await BringingIn.Download(system, sam);
         return (system, lee, ArchiveFiles.Zip(original), original);
     }
 
     [Test]
-    public async Task A_households_archive_brought_into_an_empty_household_adds_every_recipe_photo_and_cookbook_and_each_recipe_exports_as_before()
+    public async Task A_households_archive_brought_into_an_empty_household_adds_every_recipe_and_photo_and_each_recipe_exports_as_before()
     {
         var (system, lee, zip, original) = await HouseholdArchiveAsync();
         await using var _ = system;
@@ -51,9 +47,6 @@ public class BringingAnArchiveBackIn
         await Assert.That(summary.AlreadyHere).IsEqualTo(0);
         await Assert.That(summary.PhotosAdded).IsEqualTo(1);
         await Assert.That(summary.Unreadable).IsEmpty();
-        await Assert
-            .That(summary.CookbooksMade)
-            .IsEquivalentTo(["Holidays", "Weeknights"], CollectionOrdering.Matching);
         await Assert.That(restore.RecipesTotal).IsEqualTo(2);
         await Assert.That(restore.RecipesDone).IsEqualTo(2);
 
@@ -74,19 +67,6 @@ public class BringingAnArchiveBackIn
         await Assert
             .That(again.Bytes(again.Paths.Single(p => p.StartsWith("photos/"))))
             .IsEquivalentTo(BringingIn.PhotoBytes);
-        var weeknights = again
-            .Json("cookbooks.json")
-            .GetProperty("cookbooks")
-            .EnumerateArray()
-            .Single(b => b.GetProperty("name").GetString() == "Weeknights");
-        await Assert
-            .That(
-                weeknights
-                    .GetProperty("recipes")
-                    .EnumerateArray()
-                    .Select(r => r.GetProperty("title").GetString()!)
-            )
-            .IsEquivalentTo(["Toast", "Grand-mère's Apple Pie"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -203,8 +183,6 @@ public class BringingAnArchiveBackIn
         await Assert.That(second.Summary!.Added).IsEqualTo(0);
         await Assert.That(second.Summary.AlreadyHere).IsEqualTo(2);
         await Assert.That(second.Summary.PhotosAdded).IsEqualTo(0);
-        await Assert.That(second.Summary.CookbooksMade).IsEmpty();
-        await Assert.That(second.Summary.CookbooksFilled).IsEmpty();
         await Assert.That((await BringingIn.RecipesOf(system, lee)).Count).IsEqualTo(2);
         var after = await BringingIn.Download(system, lee);
         await Assert.That(after.Paths).IsEquivalentTo(before.Paths, CollectionOrdering.Matching);
@@ -234,72 +212,6 @@ public class BringingAnArchiveBackIn
         await Assert.That(restore.Summary!.Added).IsEqualTo(2);
         await Assert.That(restore.Summary.AlreadyHere).IsEqualTo(0);
         await Assert.That((await BringingIn.RecipesOf(system, lee)).Count).IsEqualTo(3);
-    }
-
-    [Test]
-    public async Task A_recipe_already_here_is_not_changed_and_still_joins_its_cookbook()
-    {
-        var (system, lee, zip, _) = await HouseholdArchiveAsync();
-        await using var _ = system;
-        var first = await BringingIn.Run(system, lee, zip);
-        var listing = (await BringingIn.RecipesOf(system, lee)).Single(r => r.Title == "Toast");
-        var weeknights = (
-            await system.Send<IReadOnlyList<CookbookListing>>(new ListCookbooks(lee.Caller))
-        ).Single(c => c.Name == "Weeknights");
-        await system.Send<Result>(
-            new RemoveRecipeFromCookbook(lee.Caller, weeknights.Id, listing.Id)
-        );
-
-        var second = await BringingIn.Run(system, lee, zip);
-
-        await Assert.That(first.Summary!.Added).IsEqualTo(2);
-        await Assert.That(second.Summary!.AlreadyHere).IsEqualTo(2);
-        await Assert.That((await BringingIn.RecipesOf(system, lee)).Count).IsEqualTo(2);
-        await Assert.That(second.Summary.CookbooksFilled).IsEquivalentTo(["Weeknights"]);
-        var book = (
-            await system.Send<Result<CookbookContents>>(new GetCookbook(lee.Caller, weeknights.Id))
-        ).Value;
-        await Assert
-            .That(book.Recipes.Select(r => r.Title))
-            .IsEquivalentTo(["Grand-mère's Apple Pie", "Toast"], CollectionOrdering.Matching);
-    }
-
-    [Test]
-    public async Task A_cookbook_that_exists_gets_only_the_recipes_it_lacks_at_its_end()
-    {
-        var (system, lee, zip, _) = await HouseholdArchiveAsync();
-        await using var _ = system;
-        var mine = (
-            await system.Send<Result<Recipe>>(
-                new CreateRecipe(
-                    lee.Caller,
-                    "Lee's Chili",
-                    [
-                        new IngredientGroupDraft(
-                            null,
-                            [new IngredientLineDraft("beans", null, null, null, null, null)]
-                        ),
-                    ],
-                    [new StepGroupDraft(null, [new("Simmer.")])]
-                )
-            )
-        ).Value;
-        var book = await BringingIn.Collect(system, lee, "WEEKNIGHTS", mine);
-
-        var restore = await BringingIn.Run(system, lee, zip);
-
-        await Assert.That(restore.Summary!.CookbooksMade).IsEquivalentTo(["Holidays"]);
-        await Assert.That(restore.Summary.CookbooksFilled).IsEquivalentTo(["WEEKNIGHTS"]);
-        var contents = (
-            await system.Send<Result<CookbookContents>>(new GetCookbook(lee.Caller, book.Id))
-        ).Value;
-        await Assert
-            .That(contents.Recipes.Select(r => r.Title))
-            .IsEquivalentTo(
-                ["Lee's Chili", "Toast", "Grand-mère's Apple Pie"],
-                CollectionOrdering.Matching
-            );
-        await Assert.That(contents.Cookbook.Name).IsEqualTo("WEEKNIGHTS");
     }
 
     [Test]

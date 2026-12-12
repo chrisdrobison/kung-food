@@ -1,10 +1,8 @@
 using System.Text.Json;
 using FluentResults;
-using KungFood.Application.Cookbooks;
 using KungFood.Application.Export;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
-using KungFood.Domain.Cookbooks;
 using KungFood.Domain.Images;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
@@ -104,21 +102,6 @@ public class DownloadingTheHousehold
             );
     }
 
-    private static async Task<Cookbook> Collect(
-        SpecSystem system,
-        SignedUpAccount who,
-        string name,
-        params Recipe[] recipes
-    )
-    {
-        var book = (
-            await system.Send<Result<Cookbook>>(new CreateCookbook(who.Caller, name, null))
-        ).Value;
-        foreach (var recipe in recipes)
-            await system.Send<Result>(new AddRecipeToCookbook(who.Caller, book.Id, recipe.Id));
-        return book;
-    }
-
     private static string Stem(Recipe recipe) =>
         $"{ExportNamesOf(recipe.Title)}-{recipe.Id.ToString("N")[..8]}";
 
@@ -151,8 +134,6 @@ public class DownloadingTheHousehold
         var beans = await Make(system, sam, "Beans");
         await Photograph(system, sam, pie);
         await Photograph(system, sam, chili, RecipePhotoState.Processing);
-        await Collect(system, sam, "Weeknights", chili, pie);
-        await Collect(system, sam, "Holidays", pie);
 
         var archive = await Download(system, sam);
 
@@ -191,7 +172,6 @@ public class DownloadingTheHousehold
         await Assert.That(counts.GetProperty("versions").GetInt32()).IsEqualTo(5);
         await Assert.That(counts.GetProperty("photos").GetInt32()).IsEqualTo(1);
         await Assert.That(counts.GetProperty("photosSkipped").GetInt32()).IsEqualTo(1);
-        await Assert.That(counts.GetProperty("cookbooks").GetInt32()).IsEqualTo(2);
         await Assert.That(archive.Bytes($"photos/{Stem(pie)}.jpg")).IsEquivalentTo(PhotoBytes);
         await Assert
             .That(archive.Json($"recipes/{Stem(pie)}.jsonld").GetProperty("image").GetString())
@@ -239,51 +219,6 @@ public class DownloadingTheHousehold
     }
 
     [Test]
-    public async Task A_recipe_in_two_cookbooks_is_listed_in_both_in_each_cookbooks_order()
-    {
-        var (system, sam) = await StartAsync();
-        await using var _ = system;
-        var pie = await Make(system, sam, "Pie");
-        var chili = await Make(system, sam, "Chili");
-        var weeknights = await Collect(system, sam, "Weeknights", chili, pie);
-        var holidays = await Collect(system, sam, "Holidays", pie);
-        await system.Send<Result>(
-            new SetCookbookOrder(sam.Caller, weeknights.Id, [pie.Id, chili.Id])
-        );
-
-        var archive = await Download(system, sam);
-
-        var books = archive
-            .Json("cookbooks.json")
-            .GetProperty("cookbooks")
-            .EnumerateArray()
-            .ToList();
-        await Assert
-            .That(books.Select(b => b.GetProperty("name").GetString()!))
-            .IsEquivalentTo(["Holidays", "Weeknights"], CollectionOrdering.Matching);
-        await Assert
-            .That(
-                books[1]
-                    .GetProperty("recipes")
-                    .EnumerateArray()
-                    .Select(r => r.GetProperty("path").GetString()!)
-            )
-            .IsEquivalentTo(
-                [$"recipes/{Stem(pie)}.jsonld", $"recipes/{Stem(chili)}.jsonld"],
-                CollectionOrdering.Matching
-            );
-        await Assert
-            .That(
-                books[0]
-                    .GetProperty("recipes")
-                    .EnumerateArray()
-                    .Select(r => r.GetProperty("title").GetString()!)
-            )
-            .IsEquivalentTo(["Pie"]);
-        await Assert.That(holidays.Name).IsEqualTo("Holidays");
-    }
-
-    [Test]
     public async Task A_household_with_no_recipes_still_downloads_with_a_manifest_of_zeros()
     {
         var (system, sam) = await StartAsync();
@@ -305,7 +240,7 @@ public class DownloadingTheHousehold
     }
 
     [Test]
-    public async Task An_archive_never_holds_another_households_recipes_photos_versions_or_cookbooks()
+    public async Task An_archive_never_holds_another_households_recipes_photos_or_versions()
     {
         var (system, sam) = await StartAsync();
         await using var _ = system;
@@ -313,7 +248,6 @@ public class DownloadingTheHousehold
         var mine = await Make(system, sam, "Pie");
         var theirs = await Make(system, alex, "Secret Stew");
         await Photograph(system, alex, theirs);
-        await Collect(system, alex, "Alex only", theirs);
 
         var archive = await Download(system, sam);
 
@@ -322,8 +256,6 @@ public class DownloadingTheHousehold
         await Assert.That(archive.Paths.Any(p => p.StartsWith("photos/"))).IsFalse();
         var counts = archive.Json("manifest.json").GetProperty("counts");
         await Assert.That(counts.GetProperty("recipes").GetInt32()).IsEqualTo(1);
-        await Assert.That(counts.GetProperty("cookbooks").GetInt32()).IsEqualTo(0);
-        await Assert.That(archive.Text("cookbooks.json")).DoesNotContain("Alex only");
     }
 
     [Test]

@@ -15,6 +15,8 @@ Tests of the API host, run in process through `Microsoft.AspNetCore.Mvc.Testing`
 
 One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocumentation.cs`. `BuiltSite.cs` builds the host.
 
+`EdgeOnlySite.cs` is the host with nothing behind it: Wolverine's `TestMessageContext` is the bus and answers each message with what the test told it, and a request is signed in by `TestAccountAuthentication`. A migrated slice's endpoints are tested over it, one test per endpoint and mapping (`CookbooksOverTheApi.cs`); what the slice does is not tested here ([tests README](../README.md#one-home-per-behaviour)).
+
 `RecipePhotosOverTheApi.cs` drives the photo controller with the real image processor on fixtures: the 202, the problems, the served variant's headers, the wire JSON with and without a photo, and another household's 404. `BuiltSite` sets the AVIF effort to 0, the fastest: these tests need the variants to exist, several are made at once, and the encoder itself is the Imaging tier's subject.
 
 ## Run

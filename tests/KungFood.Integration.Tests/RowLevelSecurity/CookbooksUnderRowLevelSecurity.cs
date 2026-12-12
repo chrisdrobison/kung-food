@@ -1,193 +1,53 @@
+using FluentResults;
+using KungFood.Application.Cookbooks;
 using KungFood.Domain.Cookbooks;
-using KungFood.Domain.Recipes;
-using KungFood.Repositories;
-using Microsoft.Extensions.DependencyInjection;
+using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.RowLevelSecurity;
 
 public class CookbooksUnderRowLevelSecurity
 {
-    private static readonly DateTimeOffset Saved = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
-
-    [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]
-    public required RunningSystem System { get; init; }
+    [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
+    public required UseCaseSystem App { get; init; }
 
     [Test]
-    public async Task A_cookbook_keeps_its_recipes_in_the_order_they_were_added_and_set()
+    [Arguments("Cookbooks")]
+    [Arguments("CookbookRecipes")]
+    public async Task The_application_role_reads_a_household_s_rows_only_when_the_session_names_that_household(
+        string table
+    )
     {
-        var seeded = await Databases.SeedTwoHouseholds(System);
-        await using var services = await ApplicationHost.Build(System);
-        await using var scope = services.CreateAsyncScope();
-        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var cookbooks = scope.ServiceProvider.GetRequiredService<ICookbookRepository>();
-        var (first, second, third) = (Soup("First"), Soup("Second"), Soup("Third"));
-        foreach (var recipe in new[] { first, second, third })
-            await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
-        var cookbook = Book("Weeknights");
-        await cookbooks.AddAsync(seeded.HouseholdA, cookbook);
-
-        await cookbooks.AddRecipeAsync(seeded.HouseholdA, cookbook.Id, second.Id, Saved);
-        await cookbooks.AddRecipeAsync(seeded.HouseholdA, cookbook.Id, first.Id, Saved);
-        await cookbooks.AddRecipeAsync(seeded.HouseholdA, cookbook.Id, third.Id, Saved);
-        await cookbooks.AddRecipeAsync(seeded.HouseholdA, cookbook.Id, first.Id, Saved);
-
-        await Assert
-            .That(
-                (
-                    await cookbooks.FindAsync(seeded.HouseholdA, cookbook.Id)
-                )!.RecipeIds.SequenceEqual([second.Id, first.Id, third.Id])
+        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var cookbook = (
+            await App.Send<Result<Cookbook>>(new CreateCookbook(sam, "Weeknights", null))
+        ).Value;
+        var recipe = (
+            await App.Send<Result<Domain.Recipes.Recipe>>(
+                new Application.Recipes.CreateRecipe(sam, "Pie", [], [])
             )
-            .IsTrue();
+        ).Value;
+        await App.Send<Result>(new AddRecipeToCookbook(sam, cookbook.Id, recipe.Id));
+        var mine = $"""SELECT count(*) FROM "{table}" WHERE "HouseholdId" = @household""";
 
-        await cookbooks.SetOrderAsync(
-            seeded.HouseholdA,
-            cookbook.Id,
-            [third.Id, second.Id, first.Id],
-            Saved.AddMinutes(1)
-        );
-        await cookbooks.RemoveRecipeAsync(
-            seeded.HouseholdA,
-            cookbook.Id,
-            second.Id,
-            Saved.AddMinutes(2)
-        );
-
-        var read = await cookbooks.FindAsync(seeded.HouseholdA, cookbook.Id);
-        await Assert.That(read!.RecipeIds.SequenceEqual([third.Id, first.Id])).IsTrue();
-        await using var admin = await Databases.Open(System, Databases.AdminResource);
+        await Assert.That(await Count(mine, sam.HouseholdId, session: null)).IsEqualTo(0L);
         await Assert
-            .That(
-                await Databases.Scalar<int>(
-                    admin,
-                    "SELECT max(\"Position\") FROM \"CookbookRecipes\" WHERE \"CookbookId\" = @id",
-                    ("id", cookbook.Id)
-                )
-            )
-            .IsEqualTo(1);
-        var listed = await cookbooks.ListAsync(seeded.HouseholdA);
-        await Assert.That(listed.Single(c => c.Id == cookbook.Id).RecipeCount).IsEqualTo(2);
-        var of = await cookbooks.ListForRecipeAsync(seeded.HouseholdA, first.Id);
-        await Assert.That(of.Select(c => c.Id)).IsEquivalentTo([cookbook.Id]);
+            .That(await Count(mine, sam.HouseholdId, session: alex.HouseholdId))
+            .IsEqualTo(0L);
+        await Assert
+            .That(await Count(mine, sam.HouseholdId, session: sam.HouseholdId))
+            .IsEqualTo(1L);
     }
 
-    [Test]
-    public async Task Another_household_sees_none_of_it_and_cannot_change_it()
+    private async Task<long> Count(string sql, Guid household, Guid? session)
     {
-        var seeded = await Databases.SeedTwoHouseholds(System);
-        await using var services = await ApplicationHost.Build(System);
-        await using var scope = services.CreateAsyncScope();
-        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var cookbooks = scope.ServiceProvider.GetRequiredService<ICookbookRepository>();
-        var recipe = Soup("Soup");
-        await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
-        var cookbook = Book("Weeknights");
-        await cookbooks.AddAsync(seeded.HouseholdA, cookbook);
-        await cookbooks.AddRecipeAsync(seeded.HouseholdA, cookbook.Id, recipe.Id, Saved);
-
-        await cookbooks.AddRecipeAsync(seeded.HouseholdB, cookbook.Id, recipe.Id, Saved);
-        var removed = await cookbooks.RemoveAsync(seeded.HouseholdB, cookbook.Id);
-        var renamed = await cookbooks.UpdateDetailsAsync(
-            seeded.HouseholdB,
-            cookbook with
-            {
-                Name = "Stolen",
-            }
-        );
-
-        await Assert.That(await cookbooks.FindAsync(seeded.HouseholdB, cookbook.Id)).IsNull();
-        await Assert.That(await cookbooks.ListAsync(seeded.HouseholdB)).IsEmpty();
-        await Assert
-            .That(await cookbooks.ListForRecipeAsync(seeded.HouseholdB, recipe.Id))
-            .IsEmpty();
-        await Assert.That(removed).IsFalse();
-        await Assert.That(renamed).IsFalse();
-        var kept = await cookbooks.FindAsync(seeded.HouseholdA, cookbook.Id);
-        await Assert.That(kept!.Name).IsEqualTo("Weeknights");
-        await Assert.That(kept.RecipeIds).IsEquivalentTo([recipe.Id]);
-        await using var app = await Databases.Open(System, Databases.AppResource);
-        await Assert
-            .That(await Databases.Scalar<long>(app, "SELECT count(*) FROM \"Cookbooks\""))
-            .IsEqualTo(0L);
-        await Assert
-            .That(await Databases.Scalar<long>(app, "SELECT count(*) FROM \"CookbookRecipes\""))
-            .IsEqualTo(0L);
-    }
-
-    [Test]
-    public async Task Removing_a_recipe_takes_it_out_of_every_cookbook_and_removing_a_cookbook_keeps_its_recipes()
-    {
-        var seeded = await Databases.SeedTwoHouseholds(System);
-        await using var services = await ApplicationHost.Build(System);
-        await using var scope = services.CreateAsyncScope();
-        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var cookbooks = scope.ServiceProvider.GetRequiredService<ICookbookRepository>();
-        var (gone, kept) = (Soup("Gone"), Soup("Kept"));
-        await recipes.AddAsync(seeded.HouseholdA, gone, seeded.AccountA);
-        await recipes.AddAsync(seeded.HouseholdA, kept, seeded.AccountA);
-        var (weeknights, sundays) = (Book("Weeknights"), Book("Sundays"));
-        await cookbooks.AddAsync(seeded.HouseholdA, weeknights);
-        await cookbooks.AddAsync(seeded.HouseholdA, sundays);
-        foreach (var cookbook in new[] { weeknights, sundays })
-        {
-            await cookbooks.AddRecipeAsync(seeded.HouseholdA, cookbook.Id, gone.Id, Saved);
-            await cookbooks.AddRecipeAsync(seeded.HouseholdA, cookbook.Id, kept.Id, Saved);
-        }
-
-        await recipes.RemoveAsync(seeded.HouseholdA, gone.Id);
-
-        foreach (var cookbook in new[] { weeknights, sundays })
-            await Assert
-                .That((await cookbooks.FindAsync(seeded.HouseholdA, cookbook.Id))!.RecipeIds)
-                .IsEquivalentTo([kept.Id]);
-        await using var admin = await Databases.Open(System, Databases.AdminResource);
-        await Assert
-            .That(
-                await Databases.Scalar<long>(
-                    admin,
-                    "SELECT count(*) FROM \"CookbookRecipes\" WHERE \"RecipeId\" = @id",
-                    ("id", gone.Id)
-                )
-            )
-            .IsEqualTo(0L);
-
-        var removed = await cookbooks.RemoveAsync(seeded.HouseholdA, weeknights.Id);
-
-        await Assert.That(removed).IsTrue();
-        await Assert.That(await cookbooks.FindAsync(seeded.HouseholdA, weeknights.Id)).IsNull();
-        await Assert.That(await recipes.FindAsync(seeded.HouseholdA, kept.Id)).IsNotNull();
-        await Assert
-            .That(
-                await Databases.Scalar<long>(
-                    admin,
-                    "SELECT count(*) FROM \"CookbookRecipes\" WHERE \"CookbookId\" = @id",
-                    ("id", weeknights.Id)
-                )
-            )
-            .IsEqualTo(0L);
-        await Assert
-            .That((await cookbooks.FindAsync(seeded.HouseholdA, sundays.Id))!.RecipeIds)
-            .IsEquivalentTo([kept.Id]);
-    }
-
-    private static Cookbook Book(string name) => new(Guid.NewGuid(), name, null, Saved, Saved, []);
-
-    private static Recipe Soup(string title)
-    {
-        var line = new IngredientLine(Guid.NewGuid(), "water", null, "water", null);
-        return new Recipe(
-            Guid.NewGuid(),
-            title,
-            [new IngredientGroup(Guid.NewGuid(), null, [line])],
-            [
-                new StepGroup(
-                    Guid.NewGuid(),
-                    null,
-                    [new Step(Guid.NewGuid(), "Boil the water.", [])]
-                ),
-            ],
-            Saved,
-            Saved,
-            1
-        );
+        await using var app = await Databases.Open(App.System, Databases.AppResource);
+        await using var transaction = await app.BeginTransactionAsync();
+        if (session is { } named)
+            await Databases.Run(
+                app,
+                "SELECT set_config('kungfood.household_id', @session, true)",
+                ("session", named.ToString())
+            );
+        return await Databases.Scalar<long>(app, sql, ("household", household));
     }
 }

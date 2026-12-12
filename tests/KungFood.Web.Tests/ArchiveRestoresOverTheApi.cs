@@ -23,7 +23,7 @@ using LiveRecipesController = KungFood.Web.Controllers.RecipesController;
 
 namespace KungFood.Web.Tests;
 
-// The real controllers and handlers behind the API host, with recipes, cookbooks, blobs and restores held in memory.
+// The real controllers and handlers behind the API host, with recipes, blobs and restores held in memory and no cookbooks.
 public class ArchiveRestoresOverTheApi
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -385,7 +385,7 @@ public class ArchiveRestoresOverTheApi
                 services.RemoveAll<IImportRepository>();
                 services.AddSingleton<IImportRepository, InMemoryImports>();
                 services.RemoveAll<ICookbookRepository>();
-                services.AddSingleton<ICookbookRepository, InMemoryCookbookRepository>();
+                services.AddSingleton<ICookbookRepository, NoCookbooks>();
                 services.RemoveAll<IHouseholdRepository>();
                 services.AddSingleton<IHouseholdRepository>(
                     new NamedHouseholds("The Test household")
