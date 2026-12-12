@@ -487,4 +487,38 @@ public class SuggestingMeals
         await Assert.That(Titles(proposal.Days[0])).IsEquivalentTo(["Aa mine", "Bb mine"]);
         await Assert.That(proposal.Days[0].Pick!.Reasons).IsEquivalentTo(["Cooked 7 days ago"]);
     }
+
+    [Test]
+    public async Task With_no_days_named_every_empty_day_from_today_on_is_proposed_for()
+    {
+        var (system, sam) = await Household();
+        await using var _ = system;
+        await Recipes(system, sam, "Apple pie", "Chili", "Dal", "Eggs", "Fish");
+        await PlanEatingOut(system, sam, Day(3));
+
+        var proposal = (
+            await system.Send<Result<WeekProposal>>(
+                new ProposeWeek(sam.Caller, Week, null, Day(2), [])
+            )
+        ).Value;
+
+        await Assert
+            .That(proposal.Days.Select(d => d.Day))
+            .IsEquivalentTo([Day(2), Day(4), Day(5), Day(6)]);
+    }
+
+    [Test]
+    public async Task With_no_days_named_and_none_empty_from_today_on_the_proposal_is_empty_not_an_error()
+    {
+        var (system, sam) = await Household();
+        await using var _ = system;
+        await Recipes(system, sam, "Dal");
+
+        var proposal = await system.Send<Result<WeekProposal>>(
+            new ProposeWeek(sam.Caller, Week, null, Day(10), [])
+        );
+
+        await Assert.That(proposal.IsSuccess).IsTrue();
+        await Assert.That(proposal.Value.Days).IsEmpty();
+    }
 }

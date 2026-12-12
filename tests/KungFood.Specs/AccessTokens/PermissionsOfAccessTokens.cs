@@ -95,4 +95,85 @@ public class PermissionsOfAccessTokens
         await Assert.That(readOnly.HasError<AccessTokenPermissionMissing>()).IsTrue();
         await Assert.That(changing.IsSuccess).IsTrue();
     }
+
+    [Test]
+    public async Task A_token_may_hold_both_permissions_or_only_the_one_for_the_meal_plan()
+    {
+        await using var system = await AccountsAndHouseholds.StartAsync();
+        var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
+        const AccessTokenPermissions both =
+            AccessTokenPermissions.ChangeShoppingList | AccessTokenPermissions.ChangeWeekPlan;
+
+        var planner = (
+            await system.Send<Result<IssuedAccessToken>>(
+                new MakeAccessToken(sam.Caller, "Planner", AccessTokenPermissions.ChangeWeekPlan)
+            )
+        ).Value;
+        var everything = (
+            await system.Send<Result<IssuedAccessToken>>(
+                new MakeAccessToken(sam.Caller, "Everything", both)
+            )
+        ).Value;
+
+        var resolvedPlanner = await system.Send<Result<AccessTokenOwner>>(
+            new ResolveAccessToken(planner.Secret)
+        );
+        var resolvedBoth = await system.Send<Result<AccessTokenOwner>>(
+            new ResolveAccessToken(everything.Secret)
+        );
+        await Assert.That((int)resolvedPlanner.Value.Permissions).IsEqualTo(2);
+        await Assert.That((int)resolvedBoth.Value.Permissions).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task A_check_passes_only_when_every_permission_it_needs_is_held()
+    {
+        await using var system = await AccountsAndHouseholds.StartAsync();
+
+        async Task<bool> Passes(AccessTokenPermissions held, AccessTokenPermissions needed) =>
+            (await system.Send<Result>(new CheckAccessTokenPermission(held, needed))).IsSuccess;
+
+        await Assert
+            .That(
+                await Passes(
+                    AccessTokenPermissions.ChangeShoppingList,
+                    AccessTokenPermissions.ChangeWeekPlan
+                )
+            )
+            .IsFalse();
+        await Assert
+            .That(
+                await Passes(
+                    AccessTokenPermissions.ChangeWeekPlan,
+                    AccessTokenPermissions.ChangeShoppingList
+                )
+            )
+            .IsFalse();
+        await Assert
+            .That(
+                await Passes(
+                    AccessTokenPermissions.ChangeShoppingList
+                        | AccessTokenPermissions.ChangeWeekPlan,
+                    AccessTokenPermissions.ChangeWeekPlan
+                )
+            )
+            .IsTrue();
+    }
+
+    [Test]
+    public async Task A_value_with_a_defined_permission_and_an_undefined_one_is_refused()
+    {
+        await using var system = await AccountsAndHouseholds.StartAsync();
+        var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
+
+        var made = await system.Send<Result<IssuedAccessToken>>(
+            new MakeAccessToken(
+                sam.Caller,
+                "Odd",
+                AccessTokenPermissions.ChangeWeekPlan | (AccessTokenPermissions)4
+            )
+        );
+
+        await Assert.That(made.HasError<AccessTokenPermissionInvalid>()).IsTrue();
+    }
 }

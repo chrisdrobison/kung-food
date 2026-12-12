@@ -36,7 +36,7 @@ Issue 165, [ADR 0031](../decisions/0031-reading-scans-and-photos-with-a-model.md
 
 ## MCP server
 
-Built ([ADR 0061](../decisions/0061-mcp-server-with-access-tokens.md), issue 227): Streamable HTTP, stateless, at `/mcp`, with `search_recipes`, `get_recipe` (scale as an exact fraction, servings, units US, Metric or Weight), `get_week_plan` and `get_shopping_list`, all read-only with titles, descriptions, hints and output schemas, reached with a member-made access token in `Authorization: Bearer` (made on `/account`, shown once, only its hash kept). Also built ([ADR 0062](../decisions/0062-mcp-shopping-list-changes.md), issue 229): a token carries a permission, read only or read and change the shopping list, and a token with the second sees `update_shopping_list` (add by text, check, uncheck and remove by item id, up to 50 entries in order; removing is held unless the call says `confirm: true`). A read-only token is not shown the tool and is refused if it calls it. Not built: OAuth (shape item 2 below), the other tools in the table, other tools that change data.
+Built ([ADR 0061](../decisions/0061-mcp-server-with-access-tokens.md), issue 227): Streamable HTTP, stateless, at `/mcp`, with `search_recipes`, `get_recipe` (scale as an exact fraction, servings, units US, Metric or Weight), `get_week_plan` and `get_shopping_list`, all read-only with titles, descriptions, hints and output schemas, reached with a member-made access token in `Authorization: Bearer` (made on `/account`, shown once, only its hash kept). Also built ([ADR 0062](../decisions/0062-mcp-shopping-list-changes.md), issue 229): a token carries a permission, read only or read and change the shopping list, and a token with the second sees `update_shopping_list` (add by text, check, uncheck and remove by item id, up to 50 entries in order; removing is held unless the call says `confirm: true`). A read-only token is not shown the tool and is refused if it calls it. Also built ([ADR 0063](../decisions/0063-mcp-week-plan-tools.md), issue 231): permissions are a set, every token sees `propose_week_plan` (the app's own proposal by code, nothing saved) and a token with `ChangeWeekPlan` also sees `commit_week_plan` (add meals only, one change, all or nothing). Not built: OAuth (shape item 2 below), the other tools in the table, other tools that change data.
 
 ### Shape
 
@@ -51,7 +51,7 @@ Built ([ADR 0061](../decisions/0061-mcp-server-with-access-tokens.md), issue 227
 | Area | Tools |
 |---|---|
 | Recipes | `search_recipes`, `get_recipe` (with scale and unit options), `save_recipe` (structured create or update), `import_recipe` (URL or text, returns a draft), `log_cook` |
-| Planning | `get_planning_context` (eaters, verdicts, recency, pantry, calendar constraints), `propose_week_plan`, `validate_plan`, `commit_week_plan`, `get_week_plan` |
+| Planning | `get_planning_context` (eaters, verdicts, recency, pantry, calendar constraints), `propose_week_plan` (built, [ADR 0063](../decisions/0063-mcp-week-plan-tools.md)), `validate_plan`, `commit_week_plan` (built, add only), `get_week_plan` |
 | Pantry | `get_pantry`, `update_pantry` (batch), `what_can_i_make` |
 | Shopping | `get_shopping_list`, `update_shopping_list` (batch add, check, uncheck, remove; built, [ADR 0062](../decisions/0062-mcp-shopping-list-changes.md)) |
 | Cookbooks | `list_cookbooks`, `propose_cookbook_changes` |
@@ -90,7 +90,7 @@ An LLM asked to plan a week from 400 recipes forgets constraints and repeats its
 
 ### Driven from Claude or ChatGPT
 
-The same engine sits behind the MCP tools. The user's model calls `get_planning_context`, then `propose_week_plan` with constraints, discusses the result, and calls `commit_week_plan`. Its own suggestions go through `validate_plan`, so a plan made in chat obeys the same rules as one made in the app.
+The same engine sits behind the MCP tools. The user's model calls `get_planning_context`, then `propose_week_plan` with constraints, discusses the result, and calls `commit_week_plan`. Today `propose_week_plan` takes only a week and days and `commit_week_plan` only adds. Its own suggestions go through `validate_plan`, so a plan made in chat obeys the same rules as one made in the app.
 
 ### What makes it improve
 

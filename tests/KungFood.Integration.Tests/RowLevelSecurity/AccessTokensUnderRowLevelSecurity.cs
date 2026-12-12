@@ -81,6 +81,39 @@ public class AccessTokensUnderRowLevelSecurity
     }
 
     [Test]
+    public async Task A_token_that_may_change_the_meal_plan_or_both_keeps_that_through_the_database()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var tokens = scope.ServiceProvider.GetRequiredService<IAccessTokenRepository>();
+        var plannerHash = AccessTokenRules.HashOf(AccessTokenRules.NewSecret())!;
+        var bothHash = AccessTokenRules.HashOf(AccessTokenRules.NewSecret())!;
+        var planner = Token(seeded.HouseholdA, seeded.AccountA) with
+        {
+            Permissions = AccessTokenPermissions.ChangeWeekPlan,
+        };
+        var both = Token(seeded.HouseholdA, seeded.AccountA) with
+        {
+            Permissions =
+                AccessTokenPermissions.ChangeShoppingList | AccessTokenPermissions.ChangeWeekPlan,
+        };
+        await tokens.AddAsync(seeded.HouseholdA, planner, plannerHash, 10);
+        await tokens.AddAsync(seeded.HouseholdA, both, bothHash, 10);
+
+        var foundPlanner = await tokens.FindAsync(plannerHash);
+        var foundBoth = await tokens.FindAsync(bothHash);
+        var listed = await tokens.ListAsync(seeded.HouseholdA, seeded.AccountA);
+        var otherHousehold = await tokens.ListAsync(seeded.HouseholdB, seeded.AccountA);
+
+        await Assert.That((int)foundPlanner!.Permissions).IsEqualTo(2);
+        await Assert.That((int)foundBoth!.Permissions).IsEqualTo(3);
+        await Assert.That((int)listed.Single(t => t.Id == planner.Id).Permissions).IsEqualTo(2);
+        await Assert.That((int)listed.Single(t => t.Id == both.Id).Permissions).IsEqualTo(3);
+        await Assert.That(otherHousehold).IsEmpty();
+    }
+
+    [Test]
     public async Task A_token_row_inserted_without_a_permission_as_every_token_before_this_column_is_read_only()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);

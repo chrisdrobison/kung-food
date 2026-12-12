@@ -437,6 +437,8 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                     ? "source-after-leftovers"
                     : "leftovers-before-source";
                 return StatusCode(Problems.LeftoversBeforeSource.Status, order);
+            case ProposalPicksRefused refusal:
+                return Refused(refusal.Refusals[0].Error);
             case NoSuchPlannedMeal:
                 return StatusCode(
                     Problems.NoSuchPlannedMeal.Status,

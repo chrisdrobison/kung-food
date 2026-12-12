@@ -38,6 +38,19 @@ public static class CookLogRules
             : null;
     }
 
+    /// <summary>The scale a person typed ("3/2", "0.5") as an exact fraction, 1 when nothing is typed; null when it is not a number above 0 within range.</summary>
+    public static Rational? ScaleOf(string? typed)
+    {
+        if (typed is null)
+            return Rational.One;
+        return
+            IngredientLineParser.ParseAmount(typed) is { Sign: > 0 } amount
+            && amount.Numerator <= ScalePartMax
+            && amount.Denominator <= ScalePartMax
+            ? amount
+            : null;
+    }
+
     /// <summary>Newest first: by date cooked, then by when it was recorded, then by id.</summary>
     public static IReadOnlyList<CookLogEntry> NewestFirst(IEnumerable<CookLogEntry> entries) =>
         [

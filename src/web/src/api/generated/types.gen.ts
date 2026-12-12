@@ -31,19 +31,14 @@ export type AccessTokenDetail = {
      */
     createdAt: string;
     /**
-     * What it may do besides reading.
+     * What it may do besides reading: any of `ChangeShoppingList` and `ChangeWeekPlan`; none when it only reads.
      */
-    permission: AccessTokenPermission;
+    permissions: Array<string>;
     /**
      * When it was last used, to within a minute. Absent until it is first used.
      */
     lastUsedAt?: null | string;
 };
-
-/**
- * What an access token may do. Every token can read the household's recipes, plan and shopping list; this is what more it can do. Chosen when the token is made and never changed.
- */
-export type AccessTokenPermission = 'ReadOnly' | 'ChangeShoppingList';
 
 /**
  * The signed-in account.
@@ -1231,11 +1226,11 @@ export type MadeAccessToken = {
      */
     createdAt: string;
     /**
-     * What it may do besides reading.
+     * What it may do besides reading: any of `ChangeShoppingList` and `ChangeWeekPlan`; none when it only reads.
      */
-    permission: AccessTokenPermission;
+    permissions: Array<string>;
     /**
-     * The token, `kf_` and 43 URL-safe characters. Whoever holds it can read the household's recipes, plan and shopping list as this member, and do what its permission adds.
+     * The token, `kf_` and 43 URL-safe characters. Whoever holds it can read the household's recipes, plan and shopping list as this member, and do what its permissions add.
      */
     secret: string;
 };
@@ -1249,9 +1244,9 @@ export type NewAccessToken = {
      */
     name: null | string;
     /**
-     * What the token may do besides reading. Read only when left out. It cannot be changed later.
+     * What the token may do besides reading: any of `ChangeShoppingList` and `ChangeWeekPlan`, each once. Read only when left out or empty. They cannot be changed later.
      */
-    permission?: AccessTokenPermission;
+    permissions?: null | Array<string>;
 };
 
 /**

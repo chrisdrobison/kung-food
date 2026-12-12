@@ -3,6 +3,9 @@ using FluentResults;
 using KungFood.Application.Planning;
 using KungFood.Domain.Planning;
 using KungFood.Web.Auth;
+using KungFood.Web.Mcp.Inputs;
+using KungFood.Web.Mcp.Outputs;
+using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Wolverine;
@@ -12,6 +15,10 @@ namespace KungFood.Web.Mcp;
 [McpServerToolType]
 internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, TimeProvider clock)
 {
+    private const int MaxMeals = 21;
+    private const string OutsideWeeks =
+        "That date is outside the weeks the plan can hold (1900 to 2999).";
+
     [McpServerTool(
         Name = "get_week_plan",
         Title = "Read a week's meal plan",
@@ -46,8 +53,177 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             new GetWeekPlan(http.HttpContext!.Caller(), WeekPlanRules.MondayOf(day)),
             cancellationToken
         );
-        return read.IsFailed
-            ? McpReply.Error("That date is outside the weeks the plan can hold (1900 to 2999).")
-            : WeekPlanReply.From(read.Value);
+        return read.IsFailed ? McpReply.Error(OutsideWeeks) : WeekPlanReply.From(read.Value);
+    }
+
+    [McpServerTool(
+        Name = "propose_week_plan",
+        Title = "Propose meals for a week",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false,
+        OutputSchemaType = typeof(Outputs.WeekProposalOutput),
+        UseStructuredContent = true
+    )]
+    [Description(
+        "Proposes a recipe, with up to two alternates and short reasons, for each empty day of a week from today on, as the app's Suggest meals does. "
+            + "The picks come from the app's own planner: each eater's latest verdict on a recipe, how long since it was cooked and what last week held; "
+            + "recipes with a food someone does not eat are left out and counted. Nothing is saved. You may put your own choices into commit_week_plan instead of the picks. Read-only."
+    )]
+    public async Task<CallToolResult> ProposeWeekPlan(
+        [Description(
+            "Any date in the week, as yyyy-MM-dd. Omit for the current week (by the server's UTC date)."
+        )]
+            string? date = null,
+        [Description(
+            "The days of that week to fill, as yyyy-MM-dd, none before today. Omit for every day of the week from today on that has no meal."
+        )]
+            IReadOnlyList<string>? days = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var anchor = today;
+        if (date is not null && !DateOnly.TryParseExact(date.Trim(), "yyyy-MM-dd", out anchor))
+            return McpReply.Error(
+                "date must be a calendar date written yyyy-MM-dd, such as 2026-12-14."
+            );
+        List<DateOnly>? named = null;
+        if (days is not null)
+        {
+            named = [];
+            foreach (var text in days)
+            {
+                if (!DateOnly.TryParseExact(text?.Trim(), "yyyy-MM-dd", out var one))
+                    return McpReply.Error(
+                        $"\"{text}\" is not a calendar date written yyyy-MM-dd; days are dates of the week."
+                    );
+                named.Add(one);
+            }
+        }
+
+        var monday = WeekPlanRules.MondayOf(anchor);
+        var proposed = await bus.InvokeAsync<Result<WeekProposal>>(
+            new ProposeWeek(http.HttpContext!.Caller(), monday, named, today, []),
+            cancellationToken
+        );
+        return proposed.HasError<WeekInvalid>() ? McpReply.Error(OutsideWeeks)
+            : proposed.HasError<ProposalDaysInvalid>()
+                ? McpReply.Error(
+                    "days must be 1 or more different days of that week (Monday to Sunday), none before today."
+                )
+            : proposed.IsFailed ? McpReply.Error(proposed.Errors[0].Message)
+            : WeekProposalReply.From(monday, proposed.Value);
+    }
+
+    [McpServerTool(
+        Name = "commit_week_plan",
+        Title = "Add meals to a week's plan",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = false,
+        OpenWorld = false,
+        OutputSchemaType = typeof(Outputs.WeekPlanCommitOutput),
+        UseStructuredContent = true
+    )]
+    [Authorize(Policy = McpAccessPolicy.ChangeWeekPlan)]
+    [Description(
+        "Adds 1 to 21 recipe meals to the household's meal plan for one week, as ordinary meals at the end of their days, in one change that is all or nothing. "
+            + "Each entry names a day of that week and a recipe, and may give a scale (exact, such as 1/2 or 1.5; default 1), who eats (eater ids from get_week_plan; default everyone) and a note. "
+            + "If any entry cannot be added, nothing is added and the answer names each refused entry and why. "
+            + "On success it answers what was added and the week as it now stands, with any food a meal's eaters do not eat; such a conflict is shown, never a reason to refuse. "
+            + "It only adds: it never moves, changes or removes a meal, and a recipe may be added once per call. Add only what the person has agreed to; ask first when unsure."
+    )]
+    public async Task<CallToolResult> CommitWeekPlan(
+        [Description("Any date in the week to add to, as yyyy-MM-dd.")] string date,
+        [Description("The meals to add, 1 to 21.")] IReadOnlyList<WeekMealEntry> meals,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!DateOnly.TryParseExact(date?.Trim(), "yyyy-MM-dd", out var anchor))
+            return McpReply.Error(
+                "date must be a calendar date written yyyy-MM-dd, such as 2026-12-14."
+            );
+        var monday = WeekPlanRules.MondayOf(anchor);
+        meals ??= [];
+
+        List<ProposalPick> picks = [];
+        List<RefusedMealOutput> unreadable = [];
+        for (var index = 0; index < meals.Count; index++)
+        {
+            var entry = meals[index];
+            var eaters = new List<Guid>();
+            var unreadableEaters = entry.EaterIds?.Any(e => !Guid.TryParse(e, out _)) == true;
+            if (entry.EaterIds is not null && !unreadableEaters)
+                eaters.AddRange(entry.EaterIds.Select(Guid.Parse));
+            if (!DateOnly.TryParseExact(entry.Day?.Trim(), "yyyy-MM-dd", out var day))
+                unreadable.Add(
+                    new RefusedMealOutput(
+                        index + 1,
+                        entry.Day,
+                        entry.RecipeId,
+                        "day must be a calendar date written yyyy-MM-dd."
+                    )
+                );
+            else if (!Guid.TryParse(entry.RecipeId, out var recipeId))
+                unreadable.Add(
+                    new RefusedMealOutput(
+                        index + 1,
+                        entry.Day,
+                        entry.RecipeId,
+                        "recipeId is not a recipe id; use an id from search_recipes or propose_week_plan."
+                    )
+                );
+            else if (unreadableEaters)
+                unreadable.Add(
+                    new RefusedMealOutput(
+                        index + 1,
+                        entry.Day,
+                        entry.RecipeId,
+                        "an eater id is not an id; use the ids get_week_plan gives."
+                    )
+                );
+            else
+                picks.Add(
+                    new ProposalPick(
+                        day,
+                        recipeId,
+                        entry.Scale,
+                        entry.EaterIds is null ? null : eaters,
+                        entry.Note
+                    )
+                );
+        }
+        if (unreadable.Count > 0)
+            return WeekPlanCommitReply.Refused(unreadable);
+
+        var added = await bus.InvokeAsync<Result<WeekPlanView>>(
+            new AcceptWeekProposal(http.HttpContext!.Caller(), monday, picks, MaxMeals),
+            cancellationToken
+        );
+        if (added.IsSuccess)
+            return WeekPlanCommitReply.Added(picks, added.Value);
+        return added.Errors[0] switch
+        {
+            ProposalPicksRefused refusal => WeekPlanCommitReply.Refused([
+                .. refusal.Refusals.Select(r =>
+                    WeekPlanCommitReply.Refusal(
+                        r,
+                        monday,
+                        meals[r.Index].Day,
+                        meals[r.Index].RecipeId
+                    )
+                ),
+            ]),
+            ProposalPicksInvalid { Problem: ProposalPicksProblem.RecipeRepeated } => McpReply.Error(
+                "A recipe can be added once per call; send the same recipe again in a separate call. Nothing was added."
+            ),
+            ProposalPicksInvalid => McpReply.Error(
+                $"A call takes 1 to {MaxMeals} meals; send the meals in smaller calls. Nothing was added."
+            ),
+            WeekInvalid => McpReply.Error(OutsideWeeks),
+            var other => McpReply.Error(other.Message),
+        };
     }
 }

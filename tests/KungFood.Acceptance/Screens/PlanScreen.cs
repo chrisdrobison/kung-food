@@ -21,7 +21,7 @@ public sealed class PlanScreen(Device device)
         await Expect(Page.Locator("[data-plan-day]")).ToHaveCountAsync(7);
     }
 
-    public async Task GoToNextWeekAsync()
+    public async Task GoToNextWeekAsync(bool expectEmpty = true)
     {
         var week = Page.Locator("[data-plan-week]");
         var current = await week.GetAttributeAsync("data-week");
@@ -32,7 +32,8 @@ public sealed class PlanScreen(Device device)
                 && response.Request.Method == "GET"
         );
         await Expect(week).Not.ToHaveAttributeAsync("data-week", current!);
-        await Expect(Page.Locator("[data-plan-empty]")).ToBeVisibleAsync();
+        if (expectEmpty)
+            await Expect(Page.Locator("[data-plan-empty]")).ToBeVisibleAsync();
     }
 
     public async Task AddTheWeekToTheShoppingListAsync()

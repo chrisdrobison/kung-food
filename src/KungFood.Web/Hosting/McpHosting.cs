@@ -31,6 +31,14 @@ internal static class McpHosting
                     .AddRequirements(
                         new McpPermissionRequirement(AccessTokenPermissions.ChangeShoppingList)
                     )
+            )
+            .AddPolicy(McpAccessPolicy.ChangeWeekPlan, policy =>
+                policy
+                    .AddAuthenticationSchemes(AccessTokenAuthentication.SchemeName)
+                    .RequireAuthenticatedUser()
+                    .AddRequirements(
+                        new McpPermissionRequirement(AccessTokenPermissions.ChangeWeekPlan)
+                    )
             );
         builder.Services.AddScoped<IAuthorizationHandler, McpPermissionHandler>();
         builder
@@ -43,8 +51,9 @@ internal static class McpHosting
                     Version = "1",
                 };
                 options.ServerInstructions =
-                    "Kung Food is a household's recipes, meal plan and shopping list. Most tools only read and change nothing. "
+                    "Kung Food is a household's recipes, meal plan and shopping list. Most tools only read and change nothing; propose_week_plan reads and saves nothing. "
                     + "update_shopping_list, listed only for a token made to change the shopping list, adds, checks off and removes items; it removes only when the person has agreed. "
+                    + "commit_week_plan, listed only for a token made to change the meal plan, adds meals to a week and never moves or removes one; add only what the person has agreed to. "
                     + "Amounts come already worked out for the scale and units asked for: use them as given.";
             })
             .WithHttpTransport(options => options.Stateless = true)

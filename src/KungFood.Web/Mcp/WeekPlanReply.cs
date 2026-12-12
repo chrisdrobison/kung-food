@@ -10,6 +10,12 @@ internal static class WeekPlanReply
 {
     public static CallToolResult From(WeekPlanView plan)
     {
+        var output = Output(plan);
+        return McpReply.Success(Text(output), output);
+    }
+
+    public static WeekPlanOutput Output(WeekPlanView plan)
+    {
         var names = plan.Eaters.ToDictionary(e => e.Id, e => e.Name);
         var days = Enumerable
             .Range(0, 7)
@@ -25,13 +31,13 @@ internal static class WeekPlanReply
                 ]
             ))
             .ToList();
-        var output = new WeekPlanOutput(
+        return new WeekPlanOutput(
             plan.Monday.ToString("yyyy-MM-dd"),
             [.. plan.Eaters.Select(e => e.Name)],
+            [.. plan.Eaters.Select(e => new EaterRefOutput(e.Id, e.Name))],
             days,
             plan.HouseholdAvoidsFoods
         );
-        return McpReply.Success(Text(output), output);
     }
 
     private static PlanMealOutput Meal(PlannedMealView view, Dictionary<Guid, string> names) =>
@@ -68,11 +74,14 @@ internal static class WeekPlanReply
             view.RecipeGone
         );
 
-    private static string Text(WeekPlanOutput plan)
+    public static string Text(WeekPlanOutput plan)
     {
         var text = new StringBuilder();
         text.AppendLine(
             $"Week of {plan.Week} (Monday to Sunday). Eaters: {string.Join(", ", plan.Eaters)}."
+        );
+        text.AppendLine(
+            $"Eater ids: {string.Join("; ", plan.EaterRefs.Select(e => $"{e.Name} = {e.Id}"))}."
         );
         foreach (var day in plan.Days)
         {
