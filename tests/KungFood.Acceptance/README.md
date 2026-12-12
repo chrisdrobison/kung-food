@@ -1,6 +1,6 @@
 # KungFood.Acceptance
 
-A few journeys, written in Gherkin in the glossary's words and run in a real Chromium against the whole system the AppHost starts. Reqnroll.TUnit turns the `.feature` files into TUnit tests, so `dotnet test` runs them like every other tier.
+A few journeys, written in Gherkin in the glossary's words and run in a real Chromium against the whole system the AppHost starts. Reqnroll.TUnit turns the `.feature` files into TUnit tests, so they run like every other tier.
 
 Google sign-in has its own feature (`Features/SigningInWithGoogle.feature`): a new visitor continues with Google and lands signed in, and a person with a passkey account links Google, signs out and continues with Google into the same account. The system always starts with Google set up against `StandInGoogle` (`KungFood.StandIns`), a stand-in provider whose authorize page is a small form where the person says which Google account is signing in, so every scenario sees the sign-in screens of a configured server. Real Google is never called.
 
@@ -54,7 +54,7 @@ Run it again after a Playwright package bump.
 
 ## Run
 
-Docker must be running, and the web packages installed (`npm ci` in `src/web`). The AppHost starts once per run, and `Support/WarmUp.cs` then opens the sign-in screen once in a browser, because the Vite dev server counts as running before it has served the app; no scenario starts before that visit succeeds.
+Docker must be running; the target installs the web packages. The AppHost starts once per run, and `Support/WarmUp.cs` then opens the sign-in screen once in a browser, because the Vite dev server counts as running before it has served the app; no scenario starts before that visit succeeds.
 
 ```
 ./build.ps1 Test-Acceptance

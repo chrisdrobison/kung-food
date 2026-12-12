@@ -17,13 +17,7 @@ One contract and one fake per port with an adapter, in the project root. `ImageF
 
 ## Run
 
-Through the projects that use it:
-
-```
-dotnet test --project tests/KungFood.Specs
-dotnet test --project tests/KungFood.Imaging.Tests
-dotnet test --project tests/KungFood.Integration.Tests
-```
+Through the tiers that use it: `./build.ps1 Test-Specs`, `./build.ps1 Test-Imaging` and `./build.ps1 Test-Integration`.
 
 `RecipeSearchApproximation` is the substring search the in-memory recipe repositories answer `SearchAsync` with. It is an honest approximation, not a model of Postgres: no typo tolerance and no stemming.
 

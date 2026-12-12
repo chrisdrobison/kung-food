@@ -20,7 +20,7 @@ No project reference (`DependencyRules`). It adds projects by path, for example 
 
 ```
 dotnet run --project src/KungFood.AppHost
-dotnet test --project tests/KungFood.Integration.Tests
+./build.ps1 Test-Integration
 ```
 
 Both need Docker. `Properties/launchSettings.json` gives an IDE an `http` profile to run; the dashboard is then at `http://localhost:15170`. The API's profile in `KungFood.Web` names no address, so under the AppHost it keeps a random port.

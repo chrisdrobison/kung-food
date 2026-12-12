@@ -19,5 +19,5 @@ Keep to what every host needs. Feature code and data source setup do not belong 
 None of its own. `KungFood.Web.Tests` checks that the health endpoints answer:
 
 ```
-dotnet test --project tests/KungFood.Web.Tests
+./build.ps1 Test-Web
 ```

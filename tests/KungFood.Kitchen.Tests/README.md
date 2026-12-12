@@ -20,5 +20,5 @@ Tests of the Kitchen engine: the golden tables, and property tests over scaling,
 ## Run
 
 ```
-dotnet test --project tests/KungFood.Kitchen.Tests
+./build.ps1 Test-Kitchen
 ```

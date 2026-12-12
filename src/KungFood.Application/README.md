@@ -22,5 +22,5 @@ The messages of the system: commands, queries, their results and the refusals a 
 No project of its own. Specs send these messages:
 
 ```
-dotnet test --project tests/KungFood.Specs
+./build.ps1 Test-Specs
 ```

@@ -34,5 +34,5 @@ A flat folder, one type per file: `Quantity.cs`, `Rational.cs`, `UsVolumeDisplay
 ## Tests
 
 ```
-dotnet test --project tests/KungFood.Kitchen.Tests
+./build.ps1 Test-Kitchen
 ```

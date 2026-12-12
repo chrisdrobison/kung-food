@@ -19,5 +19,5 @@ One file per behaviour: `FetchingAPage.cs` (good pages, redirects, content type,
 ## Run
 
 ```
-dotnet test --project tests/KungFood.PageFetcher.Tests
+./build.ps1 Test-PageFetcher
 ```
