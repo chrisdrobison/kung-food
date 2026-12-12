@@ -217,10 +217,15 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                         HouseholdId = householdId,
                         CookbookId = cookbookId,
                         RecipeId = recipeId,
-                        Position = await db.CookbookRecipes.CountAsync(
-                            r => r.HouseholdId == householdId && r.CookbookId == cookbookId,
-                            cancellationToken
-                        ),
+                        Position =
+                            (
+                                await db
+                                    .CookbookRecipes.Where(r =>
+                                        r.HouseholdId == householdId && r.CookbookId == cookbookId
+                                    )
+                                    .MaxAsync(r => (int?)r.Position, cancellationToken)
+                                ?? -1
+                            ) + 1,
                     }
                 );
                 await db.SaveChangesAsync(cancellationToken);

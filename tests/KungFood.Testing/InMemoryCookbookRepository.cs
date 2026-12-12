@@ -151,7 +151,13 @@ public sealed class InMemoryCookbookRepository(IRecipeRepository recipes) : ICoo
         CancellationToken cancellationToken = default
     )
     {
-        Change(householdId, cookbookId, at, ids => [.. recipeIds, .. ids.Except(recipeIds)]);
+        Change(
+            householdId,
+            cookbookId,
+            at,
+            ids => [.. recipeIds, .. ids.Except(recipeIds)],
+            alwaysStamp: true
+        );
         return Task.CompletedTask;
     }
 
@@ -181,7 +187,8 @@ public sealed class InMemoryCookbookRepository(IRecipeRepository recipes) : ICoo
         Guid householdId,
         Guid cookbookId,
         DateTimeOffset at,
-        Func<IReadOnlyList<Guid>, IReadOnlyList<Guid>> change
+        Func<IReadOnlyList<Guid>, IReadOnlyList<Guid>> change,
+        bool alwaysStamp = false
     )
     {
         lock (_lock)
@@ -189,15 +196,21 @@ public sealed class InMemoryCookbookRepository(IRecipeRepository recipes) : ICoo
             var index = _kept.FindIndex(k =>
                 k.Household == householdId && k.Cookbook.Id == cookbookId
             );
-            if (index >= 0)
-                _kept[index] = (
-                    householdId,
-                    _kept[index].Cookbook with
-                    {
-                        RecipeIds = change(_kept[index].Cookbook.RecipeIds),
-                        UpdatedAt = at,
-                    }
-                );
+            if (index < 0)
+                return;
+
+            var changed = change(_kept[index].Cookbook.RecipeIds);
+            if (!alwaysStamp && changed.SequenceEqual(_kept[index].Cookbook.RecipeIds))
+                return;
+
+            _kept[index] = (
+                householdId,
+                _kept[index].Cookbook with
+                {
+                    RecipeIds = changed,
+                    UpdatedAt = at,
+                }
+            );
         }
     }
 

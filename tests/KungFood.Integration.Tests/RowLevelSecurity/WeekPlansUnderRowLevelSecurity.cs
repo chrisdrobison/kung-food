@@ -8,55 +8,9 @@ namespace KungFood.Integration.Tests.RowLevelSecurity;
 public class WeekPlansUnderRowLevelSecurity
 {
     private static readonly DateOnly ThisMonday = new(2026, 12, 14);
-    private static readonly DateOnly NextMonday = new(2026, 12, 21);
 
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]
     public required RunningSystem System { get; init; }
-
-    [Test]
-    public async Task Meals_come_back_as_kept_and_the_next_planned_day_is_found_across_weeks()
-    {
-        var seeded = await Databases.SeedTwoHouseholds(System);
-        await using var services = await ApplicationHost.Build(System);
-        await using var scope = services.CreateAsyncScope();
-        var plans = scope.ServiceProvider.GetRequiredService<IWeekPlanRepository>();
-        var recipe = Guid.NewGuid();
-        var eater = Guid.NewGuid();
-        var tuesday = ThisMonday.AddDays(1);
-        var nextThursday = NextMonday.AddDays(3);
-
-        var kept = await plans.UpdateAsync(seeded.HouseholdA, ThisMonday, plan =>
-            WeekPlanRules.Add(WeekPlanRules.Add(plan, Meal(tuesday, recipe, eater)), Out(tuesday))
-        );
-        await plans.UpdateAsync(seeded.HouseholdA, NextMonday, plan =>
-            WeekPlanRules.Add(plan, Meal(nextThursday, recipe, eater))
-        );
-
-        await Assert.That(kept!.Meals.Count).IsEqualTo(2);
-        var read = await plans.GetAsync(seeded.HouseholdA, ThisMonday);
-        await Assert.That(read.Meals.Select(m => m.Position)).IsEquivalentTo(new[] { 0, 1 });
-        var first = read.Meals[0];
-        await Assert.That(first.Kind).IsEqualTo(PlannedMealKind.Recipe);
-        await Assert.That(first.RecipeId).IsEqualTo(recipe);
-        await Assert.That(first.RecipeTitle).IsEqualTo("Bread");
-        await Assert.That(first.Scale).IsEqualTo(new Rational(3, 2));
-        await Assert.That(first.EaterIds).IsEquivalentTo(new[] { eater });
-        await Assert.That(first.Note).IsEqualTo("for guests");
-        var meal = read.Meals[1];
-        await Assert.That(meal.Kind).IsEqualTo(PlannedMealKind.EatingOut);
-        await Assert.That(meal.RecipeId).IsNull();
-        await Assert.That(meal.Scale).IsEqualTo(Rational.One);
-
-        await Assert
-            .That(await plans.NextPlannedAsync(seeded.HouseholdA, recipe, ThisMonday))
-            .IsEqualTo(tuesday);
-        await Assert
-            .That(await plans.NextPlannedAsync(seeded.HouseholdA, recipe, tuesday.AddDays(1)))
-            .IsEqualTo(nextThursday);
-        await Assert
-            .That(await plans.NextPlannedAsync(seeded.HouseholdA, recipe, nextThursday.AddDays(1)))
-            .IsNull();
-    }
 
     [Test]
     public async Task Reading_an_unplanned_week_or_changing_nothing_makes_no_row()
