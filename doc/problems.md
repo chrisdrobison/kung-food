@@ -82,6 +82,9 @@ A test fails when `src/KungFood.Web` names a type that is not listed here, and w
 | `urn:kungfood:problem:calendar-feed-already-on` | 409 | A member tried to turn on the calendar feed while it is on. Make a new address instead. |
 | `urn:kungfood:problem:calendar-feed-off` | 409 | A member tried to make a new address for a calendar feed that is off. |
 | `urn:kungfood:problem:no-such-calendar-feed` | 404 | The address of a calendar feed is unknown, was replaced, or its feed was turned off, or is not shaped like one of ours. All of these give this one response. |
+| `urn:kungfood:problem:access-token-name-invalid` | 400 | A member made an access token with a name that is blank, over 60 characters or has a control character. |
+| `urn:kungfood:problem:access-token-limit-reached` | 409 | A member already has 10 access tokens in the household. Revoke one first. |
+| `urn:kungfood:problem:no-such-access-token` | 404 | A member revoked a token that does not exist, was revoked already, or is another member's. |
 | `urn:kungfood:problem:passkey-rejected` | 400 | The passkey could not be verified. A registration that is refused leaves no account or passkey behind. |
 | `urn:kungfood:problem:sign-in-failed` | 401 | The passkey did not sign anyone in. |
 | `urn:kungfood:problem:external-sign-in-not-configured` | 404 | A Google endpoint was called on a server with no Google client configured. `GET /api/auth/providers` says whether Google is available. |

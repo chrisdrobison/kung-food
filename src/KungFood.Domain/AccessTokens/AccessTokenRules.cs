@@ -1,0 +1,44 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace KungFood.Domain.AccessTokens;
+
+public static class AccessTokenRules
+{
+    public const string Prefix = "kf_";
+    public const int MaxPerMember = 10;
+    public const int NameMaxLength = 60;
+    public static readonly TimeSpan LastUsedInterval = TimeSpan.FromMinutes(1);
+
+    private const int SecretBytes = 32;
+    private const int SecretLength = 43;
+
+    /// <summary>A new secret: the prefix and 256 random bits, URL-safe.</summary>
+    public static string NewSecret() =>
+        Prefix
+        + Convert
+            .ToBase64String(RandomNumberGenerator.GetBytes(SecretBytes))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+
+    /// <summary>The SHA-256 of the secret, which is all that is stored. Null for text that cannot be a secret we issued.</summary>
+    public static byte[]? HashOf(string? secret) =>
+        secret is not null
+        && secret.Length == Prefix.Length + SecretLength
+        && secret.StartsWith(Prefix, StringComparison.Ordinal)
+        && secret.AsSpan(Prefix.Length).IndexOfAnyExcept(UrlSafe) < 0
+            ? SHA256.HashData(Encoding.ASCII.GetBytes(secret))
+            : null;
+
+    /// <summary>The name trimmed, or null when it is blank, too long or has a control character.</summary>
+    public static string? NameOf(string? name) =>
+        name?.Trim() is { Length: > 0 and <= NameMaxLength } trimmed && !trimmed.Any(char.IsControl)
+            ? trimmed
+            : null;
+
+    private static readonly System.Buffers.SearchValues<char> UrlSafe =
+        System.Buffers.SearchValues.Create(
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        );
+}

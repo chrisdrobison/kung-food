@@ -1,3 +1,4 @@
+using KungFood.DataSources.Postgres.AccessTokens;
 using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.ArchiveRestores;
 using KungFood.DataSources.Postgres.Calendar;
@@ -45,6 +46,7 @@ public static class PostgresServices
         builder.Services.AddScoped<IShoppingListRepository, ShoppingListRepository>();
         builder.Services.AddScoped<IWeekPlanRepository, WeekPlanRepository>();
         builder.Services.AddScoped<ICalendarFeedRepository, CalendarFeedRepository>();
+        builder.Services.AddScoped<IAccessTokenRepository, AccessTokenRepository>();
         builder.Services.AddScoped<IImportRepository, ImportRepository>();
         builder.Services.AddScoped<IArchiveRestoreRepository, ArchiveRestoreRepository>();
         builder.Services.AddScoped<IModelUsageRepository, ModelUsageRepository>();

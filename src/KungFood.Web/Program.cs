@@ -44,6 +44,7 @@ switch (ModelsOptions.From(builder.Configuration).Provider)
 builder.AddKungFoodInteractors(options => options.UseKungFoodPostgres(builder.Configuration));
 builder.AddApi();
 builder.AddAuth();
+builder.AddMcp();
 
 var app = builder.Build();
 
@@ -53,6 +54,7 @@ app.UseAuth();
 
 app.MapDefaultEndpoints();
 app.MapApi();
+app.MapMcpEndpoint();
 app.MapKungFoodLive("/api/households/{householdId:guid}/live")
     .RequireAuthorization(HouseholdMemberPolicy.Name);
 app.MapWebApp();

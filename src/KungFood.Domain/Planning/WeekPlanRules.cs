@@ -18,6 +18,9 @@ public static class WeekPlanRules
     public static readonly DateOnly EarliestMonday = new(1900, 1, 1);
     public static readonly DateOnly LatestMonday = new(2999, 12, 27);
 
+    /// <summary>The Monday of the week the day is in.</summary>
+    public static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+
     public static WeekPlan Empty(DateOnly monday) => new(monday, []);
 
     /// <summary>The problem with a week's name, or null when it is a Monday in the range kept.</summary>

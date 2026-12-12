@@ -467,6 +467,24 @@ internal static class Problems
         StatusCodes.Status404NotFound
     );
 
+    internal static readonly Problem AccessTokenNameInvalid = new(
+        "urn:kungfood:problem:access-token-name-invalid",
+        "The access token's name is not valid",
+        StatusCodes.Status400BadRequest
+    );
+
+    internal static readonly Problem AccessTokenLimitReached = new(
+        "urn:kungfood:problem:access-token-limit-reached",
+        "Too many access tokens",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem NoSuchAccessToken = new(
+        "urn:kungfood:problem:no-such-access-token",
+        "No such access token",
+        StatusCodes.Status404NotFound
+    );
+
     internal static readonly Problem PasskeyRejected = new(
         "urn:kungfood:problem:passkey-rejected",
         "The passkey was not accepted",

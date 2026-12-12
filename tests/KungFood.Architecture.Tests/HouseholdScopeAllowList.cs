@@ -1,3 +1,4 @@
+using KungFood.Application.AccessTokens;
 using KungFood.Application.Accounts;
 using KungFood.Application.Calendar;
 using KungFood.Application.Households;
@@ -37,6 +38,8 @@ public static class HouseholdScopeAllowList
                 "Made by someone who is not a member yet; the token names the household, and accepting is what makes them one.",
             [typeof(ReadCalendarFeed)] =
                 "Made by a calendar app that is not signed in; the secret in the address names the household and is the only credential.",
+            [typeof(ResolveAccessToken)] =
+                "Made by an assistant that is not signed in; the secret in the Authorization header names the member and household and is the only credential.",
         };
 
     public static IReadOnlyList<PortExemption> Ports { get; } =
@@ -96,6 +99,11 @@ public static class HouseholdScopeAllowList
             typeof(ICalendarFeedRepository),
             nameof(ICalendarFeedRepository.FindHouseholdAsync),
             "Finds the feed by the hash of its secret, which names the household, for a calendar app that is not signed in."
+        ),
+        new(
+            typeof(IAccessTokenRepository),
+            nameof(IAccessTokenRepository.FindAsync),
+            "Finds the token by the hash of its secret, which names the member and household, for an assistant that is not signed in."
         ),
     ];
 }

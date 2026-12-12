@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212061726_AddCalendarFeeds";
+    public override string LastMigrationId => "20261212140000_AddAccessTokens";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -33,6 +33,45 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.AccessTokens.AccessToken", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)");
+
+                b.Property<byte[]>("SecretHash")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId");
+
+                b.HasIndex("SecretHash")
+                    .IsUnique();
+
+                b.HasIndex("HouseholdId", "AccountId");
+
+                b.ToTable("AccessTokens");
+            });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.Account", b =>
             {
@@ -1338,6 +1377,21 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("HouseholdId");
 
                 b.ToTable("ShoppingLists");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.AccessTokens.AccessToken", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.ExternalLogin", b =>

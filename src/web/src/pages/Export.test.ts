@@ -100,7 +100,7 @@ describe('downloading everything', () => {
     return app
   }
 
-  it('is a section called Your data between Appearance and Sign out with a link to the archive', async () => {
+  it('is a section called Your data between Connect Claude and Sign out with a link to the archive', async () => {
     const app = await openAccount()
     await vi.waitFor(() => expect(app.root.querySelector('a[data-download-everything]')).not.toBeNull())
     const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
@@ -111,7 +111,7 @@ describe('downloading everything', () => {
     expect(link.getAttribute('href')).toBe(`/api/households/${householdId}/export`)
     expect(link.hasAttribute('download')).toBe(true)
     expect(section.textContent).toContain('every recipe as a JSON-LD file')
-    expect(headings.indexOf('Your data')).toBe(headings.indexOf('Appearance') + 1)
+    expect(headings.indexOf('Your data')).toBe(headings.indexOf('Connect Claude') + 1)
     expect(headings.indexOf('Sign out')).toBe(headings.indexOf('Your data') + 1)
     app.stop()
   })

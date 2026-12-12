@@ -1,3 +1,4 @@
+using KungFood.DataSources.Postgres.AccessTokens;
 using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.ArchiveRestores;
 using KungFood.DataSources.Postgres.Calendar;
@@ -64,6 +65,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<PlannedMeal> PlannedMeals => Set<PlannedMeal>();
 
     public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
+
+    public DbSet<AccessToken> AccessTokens => Set<AccessToken>();
 
     public DbSet<Foods.Food> Foods => Set<Foods.Food>();
 
@@ -675,6 +678,25 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             feed.HasOne<Household>()
                 .WithOne()
                 .HasForeignKey<CalendarFeed>(f => f.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AccessToken>(token =>
+        {
+            token.ToTable("AccessTokens");
+            token.HasKey(t => t.Id);
+            token.Property(t => t.Name).HasMaxLength(60);
+            token.HasIndex(t => t.SecretHash).IsUnique();
+            token.HasIndex(t => new { t.HouseholdId, t.AccountId });
+            token
+                .HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(t => t.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+            token
+                .HasOne<Account>()
+                .WithMany()
+                .HasForeignKey(t => t.AccountId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

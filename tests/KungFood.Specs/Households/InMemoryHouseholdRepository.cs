@@ -20,6 +20,15 @@ public sealed class InMemoryHouseholdRepository : IHouseholdRepository
         };
     }
 
+    public void Leave(Guid householdId, Guid accountId)
+    {
+        var index = _households.FindIndex(h => h.Id == householdId);
+        _households[index] = _households[index] with
+        {
+            Members = [.. _households[index].Members.Where(m => m.AccountId != accountId)],
+        };
+    }
+
     public Task<Household?> FindAsync(
         Guid householdId,
         CancellationToken cancellationToken = default

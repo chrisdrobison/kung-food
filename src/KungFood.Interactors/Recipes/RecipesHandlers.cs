@@ -106,6 +106,71 @@ public static class RecipesHandlers
         );
     }
 
+    public static async Task<Result<ScaledRecipe>> Handle(
+        GetScaledRecipe query,
+        IRecipeRepository recipes,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            await recipes.FindAsync(query.Caller.HouseholdId, query.RecipeId, cancellationToken)
+            is not { } found
+        )
+            return Result.Fail<ScaledRecipe>(new NoSuchRecipe());
+
+        var factor = ScaleFactor(found, query);
+        if (factor.IsFailed)
+            return factor.ToResult<ScaledRecipe>();
+
+        var recipe = found.WithKnownFoods(await foods.GetAsync(cancellationToken));
+        return Result.Ok(RecipeScaling.Scale(recipe, factor.Value, query.Units));
+    }
+
+    private static Result<Rational> ScaleFactor(Recipe recipe, GetScaledRecipe query)
+    {
+        if (query.Scale is not null && query.Servings is not null)
+            return Result.Fail<Rational>(
+                new RecipeScaleInvalid("Give a scale or a number of servings, not both.")
+            );
+        if (query.Servings is not null)
+        {
+            if (recipe.Yield is not { Amount: { } baseAmount })
+                return Result.Fail<Rational>(
+                    new RecipeScaleInvalid(
+                        "This recipe's yield has no amount, so it cannot be scaled by servings. Give a scale such as 3/2 instead."
+                    )
+                );
+            if (
+                IngredientLineParser.ParseAmount(query.Servings) is not { } wanted
+                || wanted.Sign <= 0
+            )
+                return Result.Fail<Rational>(
+                    new RecipeScaleInvalid("Servings must be a number above 0, such as 6 or 4.5.")
+                );
+            var byServings = ServingsScale.Factor(baseAmount, wanted);
+            return RecipeScaling.IsAllowed(byServings)
+                ? Result.Ok(byServings)
+                : Result.Fail<Rational>(
+                    new RecipeScaleInvalid(
+                        "That number of servings is too far from the recipe's yield."
+                    )
+                );
+        }
+
+        if (query.Scale is null)
+            return Result.Ok(Rational.One);
+        return
+            IngredientLineParser.ParseAmount(query.Scale) is { } scale
+            && RecipeScaling.IsAllowed(scale)
+            ? Result.Ok(scale)
+            : Result.Fail<Rational>(
+                new RecipeScaleInvalid(
+                    "The scale must be an exact amount above 0 and at most a million, such as 3/2, 2 or 1.5."
+                )
+            );
+    }
+
     public static async Task<(Result<Recipe>, OutgoingMessages)> Handle(
         CreateRecipe command,
         IRecipeRepository recipes,
