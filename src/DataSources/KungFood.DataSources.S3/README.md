@@ -19,7 +19,7 @@ The blob store adapter over any S3-compatible service. In development it talks t
 ## Tests
 
 ```
-dotnet test --project tests/KungFood.Integration.Tests
+./build.ps1 Test-Integration
 ```
 
 It needs Docker.

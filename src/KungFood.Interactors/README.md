@@ -27,5 +27,5 @@ A slice that has rules of its own keeps them in `<Slice>/README.md` beside its h
 Write the spec first ([Specs README](../../tests/KungFood.Specs/README.md)):
 
 ```
-dotnet test --project tests/KungFood.Specs
+./build.ps1 Test-Specs
 ```

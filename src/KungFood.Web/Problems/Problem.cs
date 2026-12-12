@@ -2,8 +2,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace KungFood.Web;
 
-/// <summary>One refusal's stable name, its summary and its status.</summary>
-internal sealed record Problem(string Type, string Title, int Status)
+/// <summary>One refusal's stable name, its summary, its status and when it is raised.</summary>
+/// <param name="RaisedWhen">What makes the API refuse, for <c>doc/problems.md</c>; never sent to a client.</param>
+internal sealed record Problem(string Type, string Title, int Status, string RaisedWhen)
 {
     /// <summary>The part of <see cref="Type"/> after the last colon.</summary>
     internal string Slug => Type[(Type.LastIndexOf(':') + 1)..];

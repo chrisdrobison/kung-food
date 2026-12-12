@@ -22,7 +22,7 @@ The photo of a recipe is `Recipes/RecipePhotoDetail.cs` (with `PhotoState` and `
 `OpenApiContract` in `KungFood.Web.Tests` fails when `openapi.json` is out of date:
 
 ```
-dotnet test --project tests/KungFood.Web.Tests
+./build.ps1 Test-Web
 ```
 
 `Recipes/YieldDetail.cs` is a recipe's yield; `RecipeDetail`, `NewRecipe` and `UpdatedRecipe` carry an optional `yield`, `prepMinutes`, `cookMinutes`, `totalMinutes` and `notes`, and `ImportDraftDetail` a structured `parsedYield` and its times in minutes ([ADR 0035](../../doc/decisions/0035-yield-times-and-notes.md)).

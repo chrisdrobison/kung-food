@@ -29,7 +29,7 @@ The `ImageProcessing` section, bound to `ImageProcessingOptions`: `MaxInputBytes
 The shared `ImageProcessorContract` from `KungFood.Testing` runs against this adapter in `tests/KungFood.Imaging.Tests`, which also tests the limits. No Docker.
 
 ```
-dotnet test --project tests/KungFood.Imaging.Tests
+./build.ps1 Test-Imaging
 ```
 
 To measure time and memory on this machine, in Release:

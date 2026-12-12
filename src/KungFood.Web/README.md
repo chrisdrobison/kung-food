@@ -13,7 +13,7 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 3. Only `Program.cs` names a data source, and nothing here names EF Core or Npgsql (`IdentityBoundaryRules`, `TransportRules`).
 4. ASP.NET Core Identity and the OpenID Connect handler stay in `Auth/` ([ADR 0006](../../doc/decisions/0006-identity-stays-in-the-transport.md), [ADR 0015](../../doc/decisions/0015-google-sign-in.md)).
    The Google routes are GET navigations, so the `X-KF-Request` rule never applies to them; the handler's state and correlation cookie are their forgery defence. Any other write route needs the header.
-5. Each refusal from `KungFood.Application` becomes a problem listed in [doc/problems.md](../../doc/problems.md) (`ProblemRules`).
+5. Each refusal from `KungFood.Application` becomes a problem listed in [doc/problems.md](../../doc/problems.md) (`ProblemRules`; the file is generated, `./build.ps1 Generate-Problems`).
 6. The committed OpenAPI document `src/web/openapi.json` matches what this project serves (`OpenApiContract`).
 7. The root holds `Program.cs` and `AssemblyInfo.cs` only. Every other file goes in a folder named for what it holds (`WebLayoutRules`, hard rule 17).
 
@@ -58,8 +58,8 @@ dotnet user-secrets set "Parameters:google-client-secret" "<client secret>" --pr
 ## Tests
 
 ```
-dotnet test --project tests/KungFood.Web.Tests
-dotnet test --project tests/KungFood.Architecture.Tests
+./build.ps1 Test-Web
+./build.ps1 Test-Architecture
 ```
 
 `Mapping/RecipeMapping.cs` carries a recipe's yield, times and notes both ways and `Mapping/RecipeHistoryMapping.cs` the history kinds for them; a bad value is a problem naming the field ([ADR 0035](../../doc/decisions/0035-yield-times-and-notes.md)).

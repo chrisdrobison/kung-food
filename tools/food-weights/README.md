@@ -8,6 +8,8 @@ USDA FoodData Central, SR Legacy (April 2018), public domain (CC0 1.0): `FoodDat
 
 ## Run
 
+The tool is run by hand, not by a build target; its tests run with `./build.ps1 Test-FoodWeights`.
+
 ```
 dotnet run --project tools/food-weights -- <usda folder>
 ```
