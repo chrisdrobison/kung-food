@@ -19,10 +19,22 @@ public static class WeekProposer
         && days.Distinct().Count() == days.Count
         && days.All(d => WeekPlanRules.IsInWeek(monday, d) && d >= today);
 
+    /// <summary>The days of the week from <paramref name="today"/> on that hold no meal.</summary>
+    public static IReadOnlyList<DateOnly> EmptyDays(WeekPlan plan, DateOnly today) =>
+        [
+            .. Enumerable
+                .Range(0, 7)
+                .Select(plan.Monday.AddDays)
+                .Where(day => day >= today && WeekPlanRules.CountOn(plan, day) == 0),
+        ];
+
     /// <summary>The first thing wrong with a list of picks to add, or null.</summary>
-    public static ProposalPicksProblem? ProblemWithPicks(IReadOnlyList<Guid> recipeIds) =>
+    public static ProposalPicksProblem? ProblemWithPicks(
+        IReadOnlyList<Guid> recipeIds,
+        int max = MaxPicks
+    ) =>
         recipeIds.Count == 0 ? ProposalPicksProblem.Empty
-        : recipeIds.Count > MaxPicks ? ProposalPicksProblem.TooMany
+        : recipeIds.Count > max ? ProposalPicksProblem.TooMany
         : recipeIds.Distinct().Count() != recipeIds.Count ? ProposalPicksProblem.RecipeRepeated
         : null;
 

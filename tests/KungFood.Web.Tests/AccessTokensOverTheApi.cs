@@ -55,7 +55,7 @@ public class AccessTokensOverTheApi
     }
 
     [Test]
-    public async Task A_token_is_read_only_unless_made_to_change_the_shopping_list_and_the_list_says_which()
+    public async Task A_token_is_read_only_unless_given_permissions_and_the_list_names_them()
     {
         using var site = new BuiltSite();
 
@@ -66,34 +66,47 @@ public class AccessTokensOverTheApi
             await Tokens(site)
                 .Make(
                     Household,
-                    new NewAccessToken("Shopper", AccessTokenPermission.ChangeShoppingList),
+                    new NewAccessToken("Shopper", ["ChangeShoppingList"]),
+                    CancellationToken.None
+                )
+        );
+        var both = ValueOf(
+            await Tokens(site)
+                .Make(
+                    Household,
+                    new NewAccessToken("Both", ["ChangeShoppingList", "ChangeWeekPlan"]),
                     CancellationToken.None
                 )
         );
 
         var listed = ValueOf(await Tokens(site).List(Household, CancellationToken.None));
-        await Assert.That(plain.Permission).IsEqualTo(AccessTokenPermission.ReadOnly);
-        await Assert.That(shopper.Permission).IsEqualTo(AccessTokenPermission.ChangeShoppingList);
+        await Assert.That(plain.Permissions).IsEmpty();
+        await Assert.That(shopper.Permissions).IsEquivalentTo(["ChangeShoppingList"]);
         await Assert
-            .That(listed.Single(t => t.Id == plain.Id).Permission)
-            .IsEqualTo(AccessTokenPermission.ReadOnly);
+            .That(both.Permissions)
+            .IsEquivalentTo(["ChangeShoppingList", "ChangeWeekPlan"]);
+        await Assert.That(listed.Single(t => t.Id == plain.Id).Permissions).IsEmpty();
         await Assert
-            .That(listed.Single(t => t.Id == shopper.Id).Permission)
-            .IsEqualTo(AccessTokenPermission.ChangeShoppingList);
+            .That(listed.Single(t => t.Id == both.Id).Permissions)
+            .IsEquivalentTo(["ChangeShoppingList", "ChangeWeekPlan"]);
         await Assert
             .That(JsonSerializer.Serialize(listed.Single(t => t.Id == shopper.Id), Json))
-            .Contains("\"permission\":\"ChangeShoppingList\"");
+            .Contains("\"permissions\":[\"ChangeShoppingList\"]");
     }
 
     [Test]
-    public async Task A_permission_nobody_defined_is_a_400_and_makes_no_token()
+    [Arguments("ChangeEverything")]
+    [Arguments("ReadOnly")]
+    [Arguments("1")]
+    [Arguments("changeweekplan")]
+    public async Task A_permission_nobody_defined_is_a_400_and_makes_no_token(string name)
     {
         using var site = new BuiltSite();
 
         var made = await Tokens(site)
             .Make(
                 Household,
-                new NewAccessToken("Odd", (AccessTokenPermission)7),
+                new NewAccessToken("Odd", ["ChangeShoppingList", name]),
                 CancellationToken.None
             );
 
@@ -104,6 +117,21 @@ public class AccessTokensOverTheApi
         await Assert
             .That(ValueOf(await Tokens(site).List(Household, CancellationToken.None)))
             .IsEmpty();
+    }
+
+    [Test]
+    public async Task A_permission_named_twice_is_a_400()
+    {
+        using var site = new BuiltSite();
+
+        var made = await Tokens(site)
+            .Make(
+                Household,
+                new NewAccessToken("Twice", ["ChangeWeekPlan", "ChangeWeekPlan"]),
+                CancellationToken.None
+            );
+
+        await Assert.That(StatusOf(made)).IsEqualTo(StatusCodes.Status400BadRequest);
     }
 
     [Test]

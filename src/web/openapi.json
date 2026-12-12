@@ -6383,7 +6383,7 @@
           "id",
           "name",
           "createdAt",
-          "permission"
+          "permissions"
         ],
         "type": "object",
         "properties": {
@@ -6401,9 +6401,12 @@
             "description": "When it was made.",
             "format": "date-time"
           },
-          "permission": {
-            "description": "What it may do besides reading.",
-            "$ref": "#/components/schemas/AccessTokenPermission"
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060 and \u0060ChangeWeekPlan\u0060; none when it only reads."
           },
           "lastUsedAt": {
             "type": [
@@ -6415,14 +6418,6 @@
           }
         },
         "description": "An access token a member made. It never carries the secret."
-      },
-      "AccessTokenPermission": {
-        "enum": [
-          "ReadOnly",
-          "ChangeShoppingList"
-        ],
-        "type": "string",
-        "description": "What an access token may do. Every token can read the household\u0027s recipes, plan and shopping list; this is what more it can do. Chosen when the token is made and never changed."
       },
       "AccountSummary": {
         "required": [
@@ -8552,7 +8547,7 @@
           "id",
           "name",
           "createdAt",
-          "permission",
+          "permissions",
           "secret"
         ],
         "type": "object",
@@ -8571,13 +8566,16 @@
             "description": "When it was made.",
             "format": "date-time"
           },
-          "permission": {
-            "description": "What it may do besides reading.",
-            "$ref": "#/components/schemas/AccessTokenPermission"
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060 and \u0060ChangeWeekPlan\u0060; none when it only reads."
           },
           "secret": {
             "type": "string",
-            "description": "The token, \u0060kf_\u0060 and 43 URL-safe characters. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member, and do what its permission adds."
+            "description": "The token, \u0060kf_\u0060 and 43 URL-safe characters. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member, and do what its permissions add."
           }
         },
         "description": "An access token just made, with its secret, shown once. It cannot be read again."
@@ -8595,9 +8593,15 @@
             ],
             "description": "What the token is for, such as \u0060Claude Code on my laptop\u0060: 1 to 60 characters, no control characters."
           },
-          "permission": {
-            "description": "What the token may do besides reading. Read only when left out. It cannot be changed later.",
-            "$ref": "#/components/schemas/AccessTokenPermission"
+          "permissions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "What the token may do besides reading: any of \u0060ChangeShoppingList\u0060 and \u0060ChangeWeekPlan\u0060, each once. Read only when left out or empty. They cannot be changed later."
           }
         },
         "description": "An access token to make."

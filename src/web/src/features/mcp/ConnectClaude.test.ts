@@ -27,8 +27,8 @@ async function open(extra: Record<string, Answer> = {}) {
     [`GET ${tokensPath}`]: () => Response.json(tokens),
     [`POST ${tokensPath}`]: async (request) => {
       const body = await request.json()
-      sent.push(`POST ${body.name} ${body.permission}`)
-      const row = { id: made, name: String(body.name), createdAt: '2026-12-16T10:00:00Z', permission: body.permission }
+      sent.push(`POST ${body.name} [${(body.permissions ?? []).join(',')}]`)
+      const row = { id: made, name: String(body.name), createdAt: '2026-12-16T10:00:00Z', permissions: body.permissions ?? [] }
       tokens = [...tokens, row]
       return Response.json({ ...row, secret }, { status: 201 })
     },
@@ -56,8 +56,10 @@ const hook = (app: Mounted, name: string) => section(app).querySelector<HTMLElem
 const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
 const inDialog = (name: string) => dialog()!.querySelector<HTMLButtonElement>(`[data-mcp-${name}]`)!
-const radio = (app: Mounted, which: 'read' | 'change') =>
-  hook(app, `permission-${which}`)!.closest('label')!.querySelector<HTMLElement>('[role="radio"]')!
+const box = (app: Mounted, which: 'shopping' | 'plan') =>
+  hook(app, `permission-${which}`)!.closest('[data-slot="item"]')!.querySelector<HTMLElement>('[role="checkbox"]')!
+const readOnlyBox = (app: Mounted) => hook(app, 'permission')!.querySelector<HTMLElement>('[role="checkbox"]')!
+const tick = (app: Mounted, which: 'shopping' | 'plan') => click(hook(app, `permission-${which}`))
 const click = (element: Element | null | undefined) => (element as HTMLElement).click()
 
 async function makeOne(app: Mounted, name = 'Claude Code on my laptop') {
@@ -71,7 +73,7 @@ async function makeOne(app: Mounted, name = 'Claude Code on my laptop') {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
-  tokens = [{ id: first, name: 'Old laptop', createdAt: '2026-12-01T09:00:00Z', lastUsedAt: '2026-12-10T09:00:00Z', permission: 'ReadOnly' }]
+  tokens = [{ id: first, name: 'Old laptop', createdAt: '2026-12-01T09:00:00Z', lastUsedAt: '2026-12-10T09:00:00Z', permissions: [] }]
   sent = []
   localStorage.clear()
   stubViewport(1280)
@@ -88,7 +90,7 @@ afterEach(() => {
 
 describe('the Connect Claude section on the account page', () => {
   it('lists each token by name with when it was made and last used, or that it was never used, and never a secret', async () => {
-    tokens = [...tokens, { id: made, name: 'Phone', createdAt: '2026-12-15T09:00:00Z', lastUsedAt: null, permission: 'ChangeShoppingList' }]
+    tokens = [...tokens, { id: made, name: 'Phone', createdAt: '2026-12-15T09:00:00Z', lastUsedAt: null, permissions: ['ChangeShoppingList'] }]
     const app = await open()
 
     const rows = [...section(app).querySelectorAll('[data-mcp-token-row]')]
@@ -111,40 +113,84 @@ describe('the Connect Claude section on the account page', () => {
     const app = await open()
 
     expect(text(hook(app, 'warning'))).toContain('can also add to the shopping list, check items off and remove them')
+    expect(text(hook(app, 'warning'))).toContain('add meals to it (it cannot move or remove them)')
     expect(text(hook(app, 'explanation'))).not.toContain('It can only read')
   })
 
-  it('offers a named choice of what a token may do, read only first and chosen', async () => {
+  it('offers a named group of what a token may do: read only always on, then two choices both off', async () => {
     const app = await open()
 
     const group = hook(app, 'permission')!
-    expect(group.getAttribute('role')).toBe('radiogroup')
     expect(group.getAttribute('aria-label')).toBe('What the token may do')
-    expect(text(hook(app, 'permission-read'))).toBe('Read only')
-    expect(text(hook(app, 'permission-change'))).toBe('Read and change the shopping list')
-    expect(radio(app, 'read').getAttribute('aria-checked')).toBe('true')
-    expect(radio(app, 'change').getAttribute('aria-checked')).toBe('false')
+    expect(text(hook(app, 'permission-shopping'))).toBe('Change the shopping list')
+    expect(text(hook(app, 'permission-plan'))).toBe('Change the meal plan')
+    expect(readOnlyBox(app).getAttribute('aria-checked')).toBe('true')
+    expect(readOnlyBox(app).hasAttribute('disabled')).toBe(true)
+    expect(box(app, 'shopping').getAttribute('aria-checked')).toBe('false')
+    expect(box(app, 'plan').getAttribute('aria-checked')).toBe('false')
     expect(text(hook(app, 'permission-note'))).toContain('can only read: it changes nothing')
   })
 
-  it('says what a token that changes the shopping list can do when that is chosen, and sends the choice', async () => {
+  it('says what a token that changes the shopping list can do when that is ticked, and sends the choice', async () => {
     const app = await open()
 
-    click(hook(app, 'permission-change'))
-    await vi.waitFor(() => expect(radio(app, 'change').getAttribute('aria-checked')).toBe('true'))
+    tick(app, 'shopping')
+    await vi.waitFor(() => expect(box(app, 'shopping').getAttribute('aria-checked')).toBe('true'))
     expect(text(hook(app, 'permission-note'))).toContain('add items, check them off and remove them')
     expect(text(hook(app, 'permission-note'))).not.toContain('changes nothing')
+    expect(text(hook(app, 'permission-note'))).not.toContain('meal plan')
     await makeOne(app)
 
-    expect(sent).toEqual(['POST Claude Code on my laptop ChangeShoppingList'])
+    expect(sent).toEqual(['POST Claude Code on my laptop [ChangeShoppingList]'])
   })
 
-  it('shows each token\'s permission in the list', async () => {
-    tokens = [...tokens, { id: made, name: 'Phone', createdAt: '2026-12-15T09:00:00Z', lastUsedAt: null, permission: 'ChangeShoppingList' }]
+  it('says a token that changes the meal plan can only add to it, and sends the choice', async () => {
+    const app = await open()
+
+    tick(app, 'plan')
+    await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
+    expect(text(hook(app, 'permission-note'))).toContain('add meals to the meal plan')
+    expect(text(hook(app, 'permission-note'))).toContain('cannot move or remove them')
+    expect(text(hook(app, 'permission-note'))).not.toContain('shopping list')
+    await makeOne(app)
+
+    expect(sent).toEqual(['POST Claude Code on my laptop [ChangeWeekPlan]'])
+  })
+
+  it('sends both permissions when both are ticked, and each can be unticked again', async () => {
+    const app = await open()
+
+    tick(app, 'plan')
+    await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
+    tick(app, 'shopping')
+    await vi.waitFor(() => expect(box(app, 'shopping').getAttribute('aria-checked')).toBe('true'))
+    expect(text(hook(app, 'permission-note'))).toContain('shopping list')
+    expect(text(hook(app, 'permission-note'))).toContain('meal plan')
+    tick(app, 'plan')
+    await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('false'))
+    tick(app, 'plan')
+    await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
+    await makeOne(app)
+
+    expect(sent).toEqual(['POST Claude Code on my laptop [ChangeShoppingList,ChangeWeekPlan]'])
+  })
+
+  it('shows each token\'s permissions in words in the list', async () => {
+    tokens = [
+      ...tokens,
+      { id: made, name: 'Phone', createdAt: '2026-12-15T09:00:00Z', lastUsedAt: null, permissions: ['ChangeShoppingList'] },
+      { id: '7d6b0b1e-0000-4000-8000-000000000003', name: 'Planner', createdAt: '2026-12-15T09:00:00Z', permissions: ['ChangeWeekPlan'] },
+      { id: '7d6b0b1e-0000-4000-8000-000000000004', name: 'Both', createdAt: '2026-12-15T09:00:00Z', permissions: ['ChangeShoppingList', 'ChangeWeekPlan'] },
+    ]
     const app = await open()
 
     const rows = [...section(app).querySelectorAll('[data-mcp-token-row]')]
-    expect(rows.map((r) => text(r.querySelector('[data-mcp-token-permission]')))).toEqual(['Read only', 'Can change the shopping list'])
+    expect(rows.map((r) => text(r.querySelector('[data-mcp-token-permission]')))).toEqual([
+      'Read only',
+      'Can change the shopping list',
+      'Can add to the meal plan',
+      'Can change the shopping list and the meal plan',
+    ])
   })
 
   it('makes a token and shows it once with the server address and the Claude Code command to copy', async () => {
@@ -152,7 +198,7 @@ describe('the Connect Claude section on the account page', () => {
 
     await makeOne(app)
 
-    expect(sent).toEqual(['POST Claude Code on my laptop ReadOnly'])
+    expect(sent).toEqual(['POST Claude Code on my laptop []'])
     expect((hook(app, 'token') as HTMLInputElement).value).toBe(secret)
     expect((hook(app, 'token') as HTMLInputElement).readOnly).toBe(true)
     expect((hook(app, 'address') as HTMLInputElement).value).toBe(`${window.location.origin}/mcp`)
@@ -261,7 +307,7 @@ describe('the Connect Claude section on the account page', () => {
       id: `7d6b0b1e-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`,
       name: `Token ${i}`,
       createdAt: '2026-12-01T09:00:00Z',
-      permission: 'ReadOnly' as const,
+      permissions: [] as string[],
     }))
     const app = await open()
 

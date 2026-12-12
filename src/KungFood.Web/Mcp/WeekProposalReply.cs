@@ -1,0 +1,62 @@
+using System.Text;
+using KungFood.Domain.Planning;
+using KungFood.Web.Mcp.Outputs;
+using ModelContextProtocol.Protocol;
+
+namespace KungFood.Web.Mcp;
+
+internal static class WeekProposalReply
+{
+    private const string Limits =
+        "Only the ingredient lines the catalogue recognises are checked against what each eater does not eat, so a pick is not promised safe.";
+
+    public static CallToolResult From(DateOnly monday, WeekProposal proposal)
+    {
+        var output = new WeekProposalOutput(
+            monday.ToString("yyyy-MM-dd"),
+            [
+                .. proposal.Days.Select(d => new ProposedDayOutput(
+                    d.Day.ToString("yyyy-MM-dd"),
+                    d.Day.DayOfWeek.ToString(),
+                    d.Pick is null ? null : Recipe(d.Pick),
+                    [.. d.Alternates.Select(Recipe)]
+                )),
+            ],
+            proposal.LeftOut,
+            Limits
+        );
+        return McpReply.Success(Text(output), output);
+    }
+
+    private static ProposedRecipeOutput Recipe(ProposedRecipe recipe) =>
+        new(recipe.RecipeId, recipe.Title, recipe.Reasons);
+
+    private static string Text(WeekProposalOutput proposal)
+    {
+        var text = new StringBuilder();
+        text.AppendLine($"Proposal for the week of {proposal.Week}; nothing has been planned.");
+        if (proposal.Days.Count == 0)
+            text.AppendLine("There is no empty day left in this week to propose for.");
+        foreach (var day in proposal.Days)
+        {
+            text.AppendLine($"{day.Weekday} {day.Date}:");
+            text.AppendLine(
+                day.Pick is null ? "  no recipe left to propose" : $"  pick: {Line(day.Pick)}"
+            );
+            foreach (var other in day.Alternates)
+                text.AppendLine($"  alternate: {Line(other)}");
+        }
+        if (proposal.LeftOut > 0)
+            text.AppendLine(
+                proposal.LeftOut == 1
+                    ? "1 recipe was left out because someone does not eat an ingredient."
+                    : $"{proposal.LeftOut} recipes were left out because someone does not eat an ingredient."
+            );
+        text.Append(proposal.Limits);
+        return text.ToString();
+    }
+
+    private static string Line(ProposedRecipeOutput recipe) =>
+        $"{recipe.Title} (id {recipe.Id})"
+        + (recipe.Reasons.Count > 0 ? $": {string.Join("; ", recipe.Reasons)}" : "");
+}

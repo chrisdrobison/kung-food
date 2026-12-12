@@ -11,12 +11,18 @@ public sealed class ConnectClaudeScreen(Device device)
 
     private ILocator Section => device.Page.Locator("[data-mcp]");
 
-    public async Task MakeAsync(string name, bool canChangeTheShoppingList = false)
+    public async Task MakeAsync(
+        string name,
+        bool canChangeTheShoppingList = false,
+        bool canChangeTheMealPlan = false
+    )
     {
         await Section.Locator("[data-mcp-name]").ScrollIntoViewIfNeededAsync();
         await Section.Locator("[data-mcp-name]").FillAsync(name);
         if (canChangeTheShoppingList)
-            await Section.Locator("[data-mcp-permission-change]").ClickAsync();
+            await Section.Locator("[data-mcp-permission-shopping]").ClickAsync();
+        if (canChangeTheMealPlan)
+            await Section.Locator("[data-mcp-permission-plan]").ClickAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () => Section.Locator("[data-mcp-make-button]").ClickAsync(),
             response =>
@@ -46,7 +52,35 @@ public sealed class ConnectClaudeScreen(Device device)
             );
     }
 
-    public async Task AddToTheShoppingListWithTheTokenAsync(string text)
+    public Task AddToTheShoppingListWithTheTokenAsync(string text) =>
+        CallAsync("update_shopping_list", new { changes = new[] { new { action = "add", text } } });
+
+    // The recipe is found by the assistant's own search, and the day is a Wednesday of the week after the browser's current one.
+    public async Task AddToNextWeeksPlanWithTheTokenAsync(string title)
+    {
+        var search = await CallAsync("search_recipes", new { query = title });
+        var recipeId = search
+            .GetProperty("structuredContent")
+            .GetProperty("recipes")[0]
+            .GetProperty("id")
+            .GetString();
+        var wednesday = await device.Page.EvaluateAsync<string>(
+            """
+            () => {
+              const day = new Date();
+              const monday = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 7 - ((day.getDay() + 6) % 7) + 2);
+              const pad = (n) => String(n).padStart(2, '0');
+              return `${monday.getFullYear()}-${pad(monday.getMonth() + 1)}-${pad(monday.getDate())}`;
+            }
+            """
+        );
+        await CallAsync(
+            "commit_week_plan",
+            new { date = wednesday, meals = new[] { new { day = wednesday, recipeId } } }
+        );
+    }
+
+    private async Task<JsonElement> CallAsync(string tool, object arguments)
     {
         var response = await device.Api.PostAsync(
             new Uri(new Uri(device.Page.Url), "/mcp").AbsoluteUri,
@@ -63,21 +97,26 @@ public sealed class ConnectClaudeScreen(Device device)
                     jsonrpc = "2.0",
                     id = 1,
                     method = "tools/call",
-                    @params = new
-                    {
-                        name = "update_shopping_list",
-                        arguments = new { changes = new[] { new { action = "add", text } } },
-                    },
+                    @params = new { name = tool, arguments },
                 },
             }
         );
         await Expect(response).ToBeOKAsync();
         var body = await response.TextAsync();
+        var json = body.Contains("data:", StringComparison.Ordinal)
+            ? body.Split('\n')
+                .First(l => l.StartsWith("data:", StringComparison.Ordinal))[5..]
+                .Trim()
+            : body;
+        using var document = JsonDocument.Parse(json);
+        var message = document.RootElement.Clone();
         if (
-            body.Contains("\"isError\":true", StringComparison.Ordinal)
-            || body.Contains("\"error\"", StringComparison.Ordinal)
+            message.TryGetProperty("error", out _)
+            || !message.TryGetProperty("result", out var result)
+            || (result.TryGetProperty("isError", out var failed) && failed.GetBoolean())
         )
-            throw new Exception($"The server refused the change: {body}");
+            throw new Exception($"The server refused {tool}: {body}");
+        return message.GetProperty("result");
     }
 
     public async Task ShouldRefuseWithoutATokenAsync()

@@ -15,10 +15,28 @@ export const lastUsedWords = (at: string | null | undefined) => (at ? `Last used
 
 export const permissionLabel = 'What the token may do'
 
-export const permissionWords = (permission: 'ReadOnly' | 'ChangeShoppingList') =>
-  permission === 'ChangeShoppingList' ? 'Can change the shopping list' : 'Read only'
+export const shoppingPermission = 'ChangeShoppingList'
+export const planPermission = 'ChangeWeekPlan'
 
-export const permissionNote = (permission: 'ReadOnly' | 'ChangeShoppingList') =>
-  permission === 'ChangeShoppingList'
-    ? 'It can read everything, and change the shopping list as you: add items, check them off and remove them. Claude is asked to check with you before it removes anything, but the token itself can remove.'
-    : 'It can only read: it changes nothing.'
+export const permissionWords = (permissions: readonly string[]) => {
+  const shopping = permissions.includes(shoppingPermission)
+  const plan = permissions.includes(planPermission)
+  if (shopping && plan) return 'Can change the shopping list and the meal plan'
+  if (shopping) return 'Can change the shopping list'
+  if (plan) return 'Can add to the meal plan'
+  return 'Read only'
+}
+
+const shoppingNote =
+  'change the shopping list as you: add items, check them off and remove them. Claude is asked to check with you before it removes anything, but the token itself can remove'
+const planNote =
+  'add meals to the meal plan as you; it cannot move or remove them. Claude is asked to check with you before it adds, but the token itself can add'
+
+export const permissionNote = (permissions: readonly string[]) => {
+  const shopping = permissions.includes(shoppingPermission)
+  const plan = permissions.includes(planPermission)
+  if (shopping && plan) return `It can read everything, ${shoppingNote}. It can also ${planNote}.`
+  if (shopping) return `It can read everything, and ${shoppingNote}.`
+  if (plan) return `It can read everything, and ${planNote}.`
+  return 'It can only read: it changes nothing.'
+}

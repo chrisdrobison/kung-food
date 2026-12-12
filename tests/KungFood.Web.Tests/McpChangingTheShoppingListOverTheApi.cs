@@ -63,37 +63,66 @@ public class McpChangingTheShoppingListOverTheApi
 
     private static object Act(string action, Guid id) => new { action, id = id.ToString() };
 
+    private static readonly string[] Reading =
+    [
+        "get_recipe",
+        "get_shopping_list",
+        "get_week_plan",
+        "propose_week_plan",
+        "search_recipes",
+    ];
+
+    private static string[] Names(McpAnswer a) =>
+        [
+            .. a
+                .Result.GetProperty("tools")
+                .EnumerateArray()
+                .Select(t => t.GetProperty("name").GetString()!)
+                .Order(),
+        ];
+
     [Test]
-    public async Task A_read_only_token_is_not_offered_the_tool_and_a_changing_token_is_with_the_destructive_hint()
+    public async Task Each_combination_of_permissions_is_offered_exactly_the_tools_it_may_use()
     {
         using var site = Site();
         using var client = site.CreateClient();
         var readOnly = await Token(site, AccessTokenPermissions.ReadOnly);
+        var shopping = await Changing(site);
+        var plan = await Token(site, AccessTokenPermissions.ChangeWeekPlan);
+        var both = await Token(
+            site,
+            AccessTokenPermissions.ChangeShoppingList | AccessTokenPermissions.ChangeWeekPlan
+        );
+
+        var seen = new Dictionary<string, string[]>();
+        foreach (
+            var (name, token) in new[]
+            {
+                ("ro", readOnly),
+                ("shop", shopping),
+                ("plan", plan),
+                ("both", both),
+            }
+        )
+            seen[name] = Names(await McpWire.PostAsync(client, $"Bearer {token}", "tools/list"));
+
+        await Assert.That(seen["ro"]).IsEquivalentTo(Reading);
+        await Assert.That(seen["shop"]).IsEquivalentTo([.. Reading, "update_shopping_list"]);
+        await Assert.That(seen["plan"]).IsEquivalentTo([.. Reading, "commit_week_plan"]);
+        await Assert
+            .That(seen["both"])
+            .IsEquivalentTo([.. Reading, "commit_week_plan", "update_shopping_list"]);
+    }
+
+    [Test]
+    public async Task The_shopping_tool_has_the_destructive_hint_and_its_inputs()
+    {
+        using var site = Site();
+        using var client = site.CreateClient();
         var changing = await Changing(site);
 
-        var seenByReadOnly = await McpWire.PostAsync(client, $"Bearer {readOnly}", "tools/list");
         var seenByChanging = await McpWire.PostAsync(client, $"Bearer {changing}", "tools/list");
 
-        string[] Names(McpAnswer a) =>
-            [
-                .. a
-                    .Result.GetProperty("tools")
-                    .EnumerateArray()
-                    .Select(t => t.GetProperty("name").GetString()!)
-                    .Order(),
-            ];
-        await Assert
-            .That(Names(seenByReadOnly))
-            .IsEquivalentTo(["get_recipe", "get_shopping_list", "get_week_plan", "search_recipes"]);
-        await Assert
-            .That(Names(seenByChanging))
-            .IsEquivalentTo([
-                "get_recipe",
-                "get_shopping_list",
-                "get_week_plan",
-                "search_recipes",
-                "update_shopping_list",
-            ]);
         var tool = seenByChanging
             .Result.GetProperty("tools")
             .EnumerateArray()
@@ -110,6 +139,21 @@ public class McpChangingTheShoppingListOverTheApi
         await Assert.That(action).Contains("\"changes\"");
         await Assert.That(action).Contains("\"confirm\"");
         await Assert.That(action).Contains("\"uncheck\"");
+    }
+
+    [Test]
+    public async Task A_token_that_may_only_change_the_meal_plan_cannot_call_the_shopping_tool()
+    {
+        using var site = Site();
+        using var client = site.CreateClient();
+        var plan = await Token(site, AccessTokenPermissions.ChangeWeekPlan);
+
+        var answer = await Update(client, plan, [Add("oat milk")]);
+
+        await Assert
+            .That(answer.Message!.Value.GetProperty("error").GetProperty("code").GetInt32())
+            .IsEqualTo(-32600);
+        await Assert.That(Items(await List(site))).IsEmpty();
     }
 
     [Test]

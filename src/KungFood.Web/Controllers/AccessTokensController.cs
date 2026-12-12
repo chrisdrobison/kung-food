@@ -68,7 +68,7 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
     )
     {
         var made = await bus.InvokeAsync<Result<IssuedAccessToken>>(
-            new MakeAccessToken(HttpContext.Caller(), request.Name, request.Permission.ToDomain()),
+            new MakeAccessToken(HttpContext.Caller(), request.Name, request.Permissions.ToDomain()),
             cancellationToken
         );
         return made.IsSuccess
@@ -113,7 +113,7 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
             AccessTokenPermissionInvalid => StatusCode(
                 Problems.AccessTokenPermissionInvalid.Status,
                 Problems.AccessTokenPermissionInvalid.Refusing(
-                    "A token's permission is ReadOnly or ChangeShoppingList."
+                    "A token's permissions are any of ChangeShoppingList and ChangeWeekPlan, each once."
                 )
             ),
             AccessTokenLimitReached => StatusCode(

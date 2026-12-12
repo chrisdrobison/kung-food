@@ -25,16 +25,17 @@ public class McpOverTheApi
     private static readonly Guid Household = Guid.NewGuid();
     private static readonly Guid Elsewhere = Guid.NewGuid();
     private static readonly Guid Account = Guid.NewGuid();
-    private static readonly string[] FourTools =
+    private static readonly string[] ReadTools =
     [
         "get_recipe",
         "get_shopping_list",
         "get_week_plan",
+        "propose_week_plan",
         "search_recipes",
     ];
 
     [Test]
-    public async Task The_tool_list_has_exactly_the_four_read_only_tools_each_with_a_title_a_description_and_the_hints()
+    public async Task The_tool_list_has_exactly_the_five_read_only_tools_each_with_a_title_a_description_and_the_hints()
     {
         using var site = Site();
         using var client = site.CreateClient();
@@ -46,7 +47,7 @@ public class McpOverTheApi
         await Assert.That(answer.Response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
             .That(tools.Select(t => t.GetProperty("name").GetString()!).Order())
-            .IsEquivalentTo(FourTools);
+            .IsEquivalentTo(ReadTools);
         foreach (var tool in tools)
         {
             var name = tool.GetProperty("name").GetString()!;
