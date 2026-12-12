@@ -33,6 +33,7 @@ let seqs = 0
 let hydrated: string | null = null
 let generation = 0
 let replaying: Promise<boolean> | null = null
+let askedAgain = false
 let sending: number | null = null
 let sentTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -223,13 +224,17 @@ export function useShoppingList() {
    * refusal drops it and names it; no answer, or a failing server, stops here and keeps the rest. Resolves true when the list was read.
    */
   function replay(): Promise<boolean> {
-    if (replaying) return replaying
+    if (replaying) {
+      askedAgain = true
+      return replaying
+    }
     if (offlineNow() || queue.length === 0 || !hydrated) return Promise.resolve(false)
+    askedAgain = false
     const running = locked(sendAll)
       .catch(() => false)
       .then((done) => {
         replaying = null
-        if (done && queue.length > 0) void replay()
+        if ((done || askedAgain) && queue.length > 0) void replay()
         settle()
         return done
       })

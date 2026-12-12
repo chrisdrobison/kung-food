@@ -32,6 +32,7 @@ const meal = (id: string, day: string, over: Partial<PlannedMealDetail> = {}): P
   scale: frac(2),
   eaterIds: [sam.id, robin.id],
   everyone: false,
+  foodConflicts: [],
   outcome: none,
   recipeId: soupId,
   title: 'Lentil soup',
@@ -47,6 +48,7 @@ const plan = (meals: PlannedMealDetail[], date = monday): WeekPlanDetail => ({
   ],
   meals,
   addedToShoppingAt: null,
+  householdAvoidsFoods: false,
 })
 
 let current: WeekPlanDetail

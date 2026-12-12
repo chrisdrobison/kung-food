@@ -23,6 +23,7 @@ public static class PlanningHandlers
         IEaterRepository eaters,
         IRecipeRepository recipes,
         ICookLogRepository cookLog,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
     {
@@ -38,6 +39,7 @@ public static class PlanningHandlers
                 eaters,
                 recipes,
                 cookLog,
+                foods,
                 cancellationToken
             )
         );
@@ -50,6 +52,7 @@ public static class PlanningHandlers
         IEaterRepository eaters,
         IRecipeRepository recipes,
         ICookLogRepository cookLog,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
     {
@@ -144,6 +147,7 @@ public static class PlanningHandlers
                     eaters,
                     recipes,
                     cookLog,
+                    foods,
                     cancellationToken
                 )
             );
@@ -156,6 +160,7 @@ public static class PlanningHandlers
         IEaterRepository eaters,
         IRecipeRepository recipes,
         ICookLogRepository cookLog,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
     {
@@ -193,6 +198,7 @@ public static class PlanningHandlers
                     eaters,
                     recipes,
                     cookLog,
+                    foods,
                     cancellationToken
                 )
             );
@@ -205,6 +211,7 @@ public static class PlanningHandlers
         IEaterRepository eaters,
         IRecipeRepository recipes,
         ICookLogRepository cookLog,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
     {
@@ -257,6 +264,7 @@ public static class PlanningHandlers
                 eaters,
                 recipes,
                 cookLog,
+                foods,
                 cancellationToken
             )
         );
@@ -269,6 +277,7 @@ public static class PlanningHandlers
         IEaterRepository eaters,
         IRecipeRepository recipes,
         ICookLogRepository cookLog,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
     {
@@ -292,6 +301,7 @@ public static class PlanningHandlers
                     eaters,
                     recipes,
                     cookLog,
+                    foods,
                     cancellationToken
                 )
             );
@@ -304,6 +314,7 @@ public static class PlanningHandlers
         IEaterRepository eaters,
         IRecipeRepository recipes,
         ICookLogRepository cookLog,
+        IFoodCatalogue foods,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -349,6 +360,7 @@ public static class PlanningHandlers
                     eaters,
                     recipes,
                     cookLog,
+                    foods,
                     cancellationToken
                 )
             );
@@ -438,6 +450,7 @@ public static class PlanningHandlers
                     eaters,
                     recipes,
                     cookLog,
+                    foods,
                     cancellationToken
                 )
             )
@@ -514,6 +527,7 @@ public static class PlanningHandlers
         IEaterRepository eaters,
         IRecipeRepository recipes,
         ICookLogRepository cookLog,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
     {
@@ -576,6 +590,7 @@ public static class PlanningHandlers
                     eaters,
                     recipes,
                     cookLog,
+                    foods,
                     cancellationToken
                 )
             );
@@ -673,6 +688,7 @@ public static class PlanningHandlers
         IEaterRepository eaters,
         IRecipeRepository recipes,
         ICookLogRepository cookLog,
+        IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
     {
@@ -699,11 +715,19 @@ public static class PlanningHandlers
                 r => r.Title
             )
             : [];
-        return WeekPlanRules.View(
-            plan,
-            await RosterAsync(householdId, households, eaters, cancellationToken),
-            titles,
-            answers
-        );
+        var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
+        var recipeIds = plan.Meals.Select(m => m.RecipeId).OfType<Guid>().Distinct().ToList();
+        var foodsByRecipe =
+            recipeIds.Count > 0 && roster.Any(e => e.FoodExclusions.Count > 0)
+                ? FoodsByRecipe(
+                    await recipes.ListIngredientLinesOfAsync(
+                        householdId,
+                        recipeIds,
+                        cancellationToken
+                    ),
+                    await foods.GetAsync(cancellationToken)
+                )
+                : [];
+        return WeekPlanRules.View(plan, roster, titles, answers, foodsByRecipe);
     }
 }

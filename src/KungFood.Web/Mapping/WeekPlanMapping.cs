@@ -12,7 +12,8 @@ internal static class WeekPlanMapping
             view.Monday,
             [.. view.Eaters.Select(e => new PlannedEaterDetail(e.Id, e.Name))],
             [.. view.Meals.Select(ToDetail)],
-            view.AddedToShoppingAt
+            view.AddedToShoppingAt,
+            view.HouseholdAvoidsFoods
         );
 
     public static WeekAddedToShoppingListDetail ToDetail(this WeekAddedToShoppingList added) =>
@@ -94,6 +95,7 @@ internal static class WeekPlanMapping
             new Fraction((long)view.Meal.Scale.Numerator, (long)view.Meal.Scale.Denominator),
             view.EaterIds,
             view.Everyone,
+            [.. view.FoodConflicts.Select(c => c.ToDetail())],
             view.Outcome switch
             {
                 PlannedOutcome.Cooked when view.Entry is { } entry => new PlannedOutcomeDetail(

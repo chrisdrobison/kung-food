@@ -52,6 +52,13 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>The same lines as <see cref="ListIngredientLinesAsync(Guid, CancellationToken)"/>, in one read, of only the household's recipes among <paramref name="recipeIds"/>.</summary>
+    Task<IReadOnlyList<RecipeLineText>> ListIngredientLinesOfAsync(
+        Guid householdId,
+        IReadOnlyCollection<Guid> recipeIds,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>Whether the household has a recipe with this id.</summary>
     Task<bool> ExistsAsync(
         Guid householdId,

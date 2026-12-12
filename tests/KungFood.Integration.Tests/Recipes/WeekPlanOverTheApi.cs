@@ -424,6 +424,64 @@ public class WeekPlanOverTheApi
     private static async Task<JsonElement> ReadWeek(Browser browser, string url) =>
         await (await browser.Get(url)).Content.ReadFromJsonAsync<JsonElement>();
 
+    [Test]
+    public async Task A_planned_meal_names_the_excluded_foods_of_its_eaters_and_only_theirs()
+    {
+        using var browser = NewBrowser();
+        await Register(browser, "Sam");
+        var household = await HouseholdOf(browser);
+        var robin = (
+            await (
+                await browser.Post($"/api/households/{household}/eaters", new { name = "Robin" })
+            ).Content.ReadFromJsonAsync<JsonElement>()
+        )
+            .GetProperty("id")
+            .GetGuid();
+        await browser.Put(
+            $"/api/households/{household}/eaters/{robin}/foods",
+            new { foods = new[] { new { food = "peanut", kind = "Allergy" } } }
+        );
+        var satay = await MakeRecipe(browser, household, "Satay", "1/2 cup peanuts");
+        var plain = await MakeRecipe(browser, household, "Plain", "2 apples");
+        var url = $"/api/households/{household}/week-plans/{Monday}";
+        await browser.Post(
+            $"{url}/meals",
+            new
+            {
+                day = Tuesday,
+                kind = "Recipe",
+                recipeId = satay,
+            }
+        );
+        await browser.Post(
+            $"{url}/meals",
+            new
+            {
+                day = Tuesday,
+                kind = "Recipe",
+                recipeId = plain,
+            }
+        );
+        await browser.Post($"{url}/meals", new { day = Friday, kind = "EatingOut" });
+
+        var week = await (await browser.Get(url)).Content.ReadFromJsonAsync<JsonElement>();
+
+        await Assert.That(week.GetProperty("householdAvoidsFoods").GetBoolean()).IsTrue();
+        var byTitle = Meals(week)
+            .ToDictionary(m => m.TryGetProperty("title", out var t) ? t.GetString()! : "Out");
+        var conflicts = byTitle["Satay"].GetProperty("foodConflicts").EnumerateArray().ToList();
+        await Assert.That(conflicts.Count).IsEqualTo(1);
+        await Assert.That(conflicts[0].GetProperty("eaterId").GetGuid()).IsEqualTo(robin);
+        await Assert.That(conflicts[0].GetProperty("food").GetString()).IsEqualTo("peanut");
+        await Assert.That(conflicts[0].GetProperty("kind").GetString()).IsEqualTo("Allergy");
+        await Assert
+            .That(byTitle["Plain"].GetProperty("foodConflicts").GetArrayLength())
+            .IsEqualTo(0);
+        await Assert
+            .That(byTitle["Out"].GetProperty("foodConflicts").GetArrayLength())
+            .IsEqualTo(0);
+    }
+
     private static List<JsonElement> Meals(JsonElement week) =>
         [.. week.GetProperty("meals").EnumerateArray()];
 

@@ -8601,6 +8601,7 @@
           "scale",
           "eaterIds",
           "everyone",
+          "foodConflicts",
           "outcome"
         ],
         "type": "object",
@@ -8647,6 +8648,13 @@
           "everyone": {
             "type": "boolean",
             "description": "True when EaterIds is all the household\u0027s eaters."
+          },
+          "foodConflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeFoodConflictDetail"
+            },
+            "description": "Foods of the meal\u0027s recipe, or for leftovers of the recipe of the meal they are of, that the meal\u0027s own eaters do not eat: allergies first, then foods avoided, by food then eater name. Only the catalogue\u0027s matches count, so an empty list is not a promise that the meal is safe. Empty for eating out and when the recipe is gone."
           },
           "outcome": {
             "description": "How the meal went. None for eating out and leftovers, and for a recipe meal nobody answered.",
@@ -10389,7 +10397,8 @@
           "week",
           "eaters",
           "meals",
-          "addedToShoppingAt"
+          "addedToShoppingAt",
+          "householdAvoidsFoods"
         ],
         "type": "object",
         "properties": {
@@ -10419,6 +10428,10 @@
             ],
             "description": "When the week was last put on the shopping list, or none.",
             "format": "date-time"
+          },
+          "householdAvoidsFoods": {
+            "type": "boolean",
+            "description": "Whether any eater of the household now has a food they do not eat, so the page can say what its warnings cannot promise."
           }
         },
         "description": "A household\u0027s plan for one week."

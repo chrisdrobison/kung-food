@@ -406,6 +406,33 @@ public class RecipesUnderRowLevelSecurity
         await Assert.That(other.Select(f => f.Title)).IsEquivalentTo(["Theirs"]);
     }
 
+    [Test]
+    public async Task The_ingredient_lines_of_only_the_asked_recipes_are_read_and_never_another_households()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
+        var asked = Sample("Asked");
+        var other = Sample("Other");
+        var theirs = Sample("Theirs");
+        await recipes.AddAsync(seeded.HouseholdA, asked, seeded.AccountA);
+        await recipes.AddAsync(seeded.HouseholdA, other, seeded.AccountA);
+        await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
+
+        var lines = await recipes.ListIngredientLinesOfAsync(
+            seeded.HouseholdA,
+            [asked.Id, theirs.Id]
+        );
+        var none = await recipes.ListIngredientLinesOfAsync(seeded.HouseholdA, []);
+
+        await Assert.That(lines.Select(l => l.RecipeId).Distinct()).IsEquivalentTo([asked.Id]);
+        await Assert
+            .That(lines.Select(l => l.Text))
+            .IsEquivalentTo(["1/3 cup olive oil", "1 1/2 tbsp lemon", "salt"]);
+        await Assert.That(none).IsEmpty();
+    }
+
     private static Recipe Sample(string title) =>
         new(
             Guid.NewGuid(),

@@ -346,6 +346,21 @@ describe('sending the queue when the connection returns', () => {
     await vi.waitFor(async () => expect((await readQueue('h1'))?.map((entry) => entry.kind)).toEqual(['add', 'delete']))
   })
 
+  it('sends again when the connection returns while a send that is about to fail is still running', async () => {
+    const { shopping, source } = await waitingChanges()
+    const pending = Promise.withResolvers<ShoppingListDetail>()
+    source.setChecked.mockImplementationOnce(() => pending.promise)
+
+    setOnline(true)
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(source.setChecked).toHaveBeenCalledTimes(1))
+    window.dispatchEvent(new Event('online'))
+    pending.reject(unreachable())
+
+    await vi.waitFor(() => expect(shopping.waiting.value).toBe(0))
+    expect(source.setChecked).toHaveBeenCalledTimes(2)
+  })
+
   it('drops a change the server refuses, names it, and still sends the rest', async () => {
     const { shopping, source } = await waitingChanges()
     source.addByHand.mockRejectedValue(await refusal(400, undefined, 'An item is at most 1000 characters.'))

@@ -1479,6 +1479,10 @@ export type PlannedMealDetail = {
      */
     everyone: boolean;
     /**
+     * Foods of the meal's recipe, or for leftovers of the recipe of the meal they are of, that the meal's own eaters do not eat: allergies first, then foods avoided, by food then eater name. Only the catalogue's matches count, so an empty list is not a promise that the meal is safe. Empty for eating out and when the recipe is gone.
+     */
+    foodConflicts: Array<RecipeFoodConflictDetail>;
+    /**
      * How the meal went. None for eating out and leftovers, and for a recipe meal nobody answered.
      */
     outcome: PlannedOutcomeDetail;
@@ -2331,6 +2335,10 @@ export type WeekPlanDetail = {
      * When the week was last put on the shopping list, or none.
      */
     addedToShoppingAt: null | string;
+    /**
+     * Whether any eater of the household now has a food they do not eat, so the page can say what its warnings cannot promise.
+     */
+    householdAvoidsFoods: boolean;
 };
 
 /**

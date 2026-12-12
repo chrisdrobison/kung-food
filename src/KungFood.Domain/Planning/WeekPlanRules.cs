@@ -1,5 +1,6 @@
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
+using KungFood.Domain.Recipes;
 using KungFood.Domain.Text;
 using KungFood.Kitchen;
 
@@ -185,14 +186,16 @@ public static class WeekPlanRules
 
     /// <summary>
     /// The plan as it is read. A recipe not in <paramref name="titles"/> is gone. Planned eaters who are no longer in
-    /// <paramref name="roster"/> are left out. A recipe meal with an entry in <paramref name="answers"/> (by planned meal id) is cooked,
+    /// <paramref name="roster"/> are left out. <paramref name="foods"/> are the matched foods of each recipe by id; a meal's food conflicts are those
+    /// of its recipe (for leftovers, of the meal they are of) with its own eaters only. A recipe meal with an entry in <paramref name="answers"/> (by planned meal id) is cooked,
     /// else skipped when it was, else without an outcome.
     /// </summary>
     public static WeekPlanView View(
         WeekPlan plan,
         IReadOnlyList<Eater> roster,
         IReadOnlyDictionary<Guid, string> titles,
-        IReadOnlyDictionary<Guid, CookLogEntry> answers
+        IReadOnlyDictionary<Guid, CookLogEntry> answers,
+        IReadOnlyDictionary<Guid, IReadOnlyList<LineFood>> foods
     ) =>
         new(
             plan.Monday,
@@ -221,6 +224,12 @@ public static class WeekPlanRules
                         gone,
                         eating,
                         eating.Count == roster.Count,
+                        recipeId is { } cooking && !gone
+                            ? FoodConflicts.For(
+                                foods.GetValueOrDefault(cooking) ?? [],
+                                [.. roster.Where(e => eating.Contains(e.Id))]
+                            )
+                            : [],
                         recipeId,
                         meal.Kind == PlannedMealKind.Leftovers ? source?.Day : null,
                         [
@@ -251,7 +260,8 @@ public static class WeekPlanRules
                     );
                 }),
             ],
-            plan.AddedToShoppingAt
+            plan.AddedToShoppingAt,
+            roster.Any(e => e.FoodExclusions.Count > 0)
         );
 
     // By day, then position, with the positions of each day renumbered from 0.
