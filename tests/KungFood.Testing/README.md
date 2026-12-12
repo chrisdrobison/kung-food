@@ -11,6 +11,10 @@ A library of in-memory fakes and port contracts, shared by Specs, Imaging and In
 1. A contract is an abstract class holding the tests every implementation of a port must pass (`BlobStoreContract`). The fake passes it in Specs and the real adapter passes it in Integration. `ImageProcessorContract` has no fake: its adapter needs no infrastructure, so it runs in `KungFood.Imaging.Tests`. It cannot name a decoder, so the subclass supplies one (`Decode`) and the contract compares pictures through `Raster`.
 2. A fake is a small working implementation of one port, in memory (`InMemoryBlobStore`, `InMemoryRecipePhotoRepository`, `InMemoryModelUsageRepository`, whose contract `ModelUsageRepositoryContract` the Postgres adapter also passes in Integration). Do not assert how it was called.
 
+## Contracts
+
+Four more ports have a contract, issue 238: `CookbookRepositoryContract`, `CookLogRepositoryContract`, `ShoppingListRepositoryContract` and `WeekPlanRepositoryContract`. Each is run in Specs against the fake (`InMemory<Port>Contract`, in the folder of its slice) and in Integration against the Postgres adapter (`Postgres<Port>Contract`, in `RowLevelSecurity/`, over `ContractHost`). The two that refer to recipes ask the subclass to make and remove a recipe, so the fake reads through the same recipe repository the cascade needs. A contract keeps times to whole seconds and states list order, household scope and the version rules; row-level security itself stays in the `*UnderRowLevelSecurity` tests.
+
 ## Where things go
 
 One contract and one fake per port with an adapter, in the project root. `ImageFixtures` reads the photos in `tests/fixtures/images`; `HostileImages` builds bomb-like inputs at run time. `DocumentFixtures` builds invented recipe PDFs and Word files, and hostile ones, at run time.

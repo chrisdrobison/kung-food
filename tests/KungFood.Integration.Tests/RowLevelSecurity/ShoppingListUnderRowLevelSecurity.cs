@@ -13,40 +13,6 @@ public class ShoppingListUnderRowLevelSecurity
     public required RunningSystem System { get; init; }
 
     [Test]
-    public async Task Items_and_their_contributions_come_back_as_kept_and_can_be_changed()
-    {
-        var seeded = await Databases.SeedTwoHouseholds(System);
-        await using var services = await ApplicationHost.Build(System);
-        await using var scope = services.CreateAsyncScope();
-        var shopping = scope.ServiceProvider.GetRequiredService<IShoppingListRepository>();
-        var recipe = Guid.NewGuid();
-
-        await Assert.That((await shopping.GetAsync(seeded.HouseholdA)).Items).IsEmpty();
-        await shopping.UpdateAsync(seeded.HouseholdA, list =>
-            ShoppingListRules.Add(list, [Flour(recipe, 200)], Saved)
-        );
-
-        var read = (await shopping.GetAsync(seeded.HouseholdA)).Items.Single();
-        await Assert.That(read.FoodId).IsEqualTo("flour");
-        await Assert.That(read.Checked).IsFalse();
-        var contribution = read.Contributions.Single();
-        await Assert.That(contribution.RecipeId).IsEqualTo(recipe);
-        await Assert.That(contribution.RecipeTitle).IsEqualTo("Bread");
-        await Assert.That(contribution.Quantity).IsEqualTo(Grams(200));
-
-        await shopping.UpdateAsync(seeded.HouseholdA, list =>
-            ShoppingListRules.SetChecked(list, read.Id, true)
-        );
-        await Assert
-            .That((await shopping.GetAsync(seeded.HouseholdA)).Items.Single().Checked)
-            .IsTrue();
-
-        var unchanged = await shopping.UpdateAsync(seeded.HouseholdA, _ => null);
-        await Assert.That(unchanged).IsNull();
-        await Assert.That((await shopping.GetAsync(seeded.HouseholdA)).Items.Count).IsEqualTo(1);
-    }
-
-    [Test]
     public async Task Another_household_sees_none_of_it_and_its_own_list_is_separate()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
