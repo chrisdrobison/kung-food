@@ -2,22 +2,30 @@ using KungFood.Domain.Imports;
 
 namespace KungFood.Domain.Recipes;
 
-/// <summary>Where a recipe came from and how it was read: the page's final address (null for pasted text and files), the method, the import that holds the snapshot, when the page was fetched or the text pasted, the parser rules used, and the model or models whose answers were kept in the draft the member confirmed (null when none), and the name of the uploaded file (null unless the recipe came from one).</summary>
+/// <summary>
+/// Where a recipe came from and how it was read: the page's final address (null for pasted text and files), the method, the import that holds the snapshot
+/// (null for a recipe an assistant wrote), when the page was fetched, the text pasted or the assistant saved it, the parser rules used, the model or models whose answers were kept
+/// in the draft the member confirmed (null when none), the name of the uploaded file (null unless the recipe came from one), and for a recipe an assistant wrote the name of the
+/// access token it used, as it was named then, and that token's id (which may no longer exist).
+/// </summary>
 public sealed record RecipeProvenance(
     Uri? SourceUrl,
     ExtractedMethod Method,
-    Guid ImportId,
+    Guid? ImportId,
     DateTimeOffset ImportedAt,
     int ParserVersion,
     string? AiModel = null,
-    string? FileName = null
+    string? FileName = null,
+    string? AssistantTokenName = null,
+    Guid? AssistantTokenId = null
 )
 {
-    public ImportSourceKind Kind =>
+    public RecipeSourceKind Kind =>
         Method switch
         {
-            ExtractedMethod.PastedText => ImportSourceKind.Text,
-            ExtractedMethod.DocumentText or ExtractedMethod.ImageRead => ImportSourceKind.File,
-            _ => ImportSourceKind.Url,
+            ExtractedMethod.PastedText => RecipeSourceKind.Text,
+            ExtractedMethod.DocumentText or ExtractedMethod.ImageRead => RecipeSourceKind.File,
+            ExtractedMethod.AssistantSaved => RecipeSourceKind.Assistant,
+            _ => RecipeSourceKind.Url,
         };
 }

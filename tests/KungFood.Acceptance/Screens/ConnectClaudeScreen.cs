@@ -14,7 +14,8 @@ public sealed class ConnectClaudeScreen(Device device)
     public async Task MakeAsync(
         string name,
         bool canChangeTheShoppingList = false,
-        bool canChangeTheMealPlan = false
+        bool canChangeTheMealPlan = false,
+        bool canChangeRecipes = false
     )
     {
         await Section.Locator("[data-mcp-name]").ScrollIntoViewIfNeededAsync();
@@ -23,6 +24,8 @@ public sealed class ConnectClaudeScreen(Device device)
             await Section.Locator("[data-mcp-permission-shopping]").ClickAsync();
         if (canChangeTheMealPlan)
             await Section.Locator("[data-mcp-permission-plan]").ClickAsync();
+        if (canChangeRecipes)
+            await Section.Locator("[data-mcp-permission-recipes]").ClickAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () => Section.Locator("[data-mcp-make-button]").ClickAsync(),
             response =>
@@ -54,6 +57,21 @@ public sealed class ConnectClaudeScreen(Device device)
 
     public Task AddToTheShoppingListWithTheTokenAsync(string text) =>
         CallAsync("update_shopping_list", new { changes = new[] { new { action = "add", text } } });
+
+    public Task SaveRecipeWithTheTokenAsync(string title, string ingredient, string step) =>
+        CallAsync(
+            "save_recipe",
+            new
+            {
+                title,
+                ingredientGroups = new[] { new { lines = new[] { ingredient } } },
+                stepGroups = new[] { new { steps = new[] { step } } },
+            }
+        );
+
+    public async Task ShouldShowTheAssistantSourceAsync(string tokenName) =>
+        await Expect(device.Page.Locator("[data-recipe-source-assistant]"))
+            .ToContainTextAsync($"Saved by an assistant (token: {tokenName})");
 
     // The recipe is found by the assistant's own search, and the day is a Wednesday of the week after the browser's current one.
     public async Task AddToNextWeeksPlanWithTheTokenAsync(string title)
