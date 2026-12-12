@@ -66,7 +66,7 @@
           "AccessTokens"
         ],
         "summary": "Makes an access token.",
-        "description": "The secret is in this answer only. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member\nthrough \u0060/mcp\u0060, until it is revoked. A member has at most 10 in a household.",
+        "description": "The secret is in this answer only. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member\nthrough \u0060/mcp\u0060, until it is revoked; with the permission \u0060ChangeShoppingList\u0060 it can also add to, check, uncheck and remove\nfrom the shopping list. The permission is chosen here and cannot be changed. A member has at most 10 in a household.",
         "operationId": "MakeAccessToken",
         "parameters": [
           {
@@ -81,7 +81,7 @@
           }
         ],
         "requestBody": {
-          "description": "The token\u0027s name.",
+          "description": "The token\u0027s name and permission.",
           "content": {
             "application/json": {
               "schema": {
@@ -113,7 +113,7 @@
             }
           },
           "400": {
-            "description": "The name is not 1 to 60 characters without control characters (\u0060access-token-name-invalid\u0060), or the request header is missing.",
+            "description": "The name is not 1 to 60 characters without control characters (\u0060access-token-name-invalid\u0060), the permission is not known (\u0060access-token-permission-invalid\u0060), or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -6382,7 +6382,8 @@
         "required": [
           "id",
           "name",
-          "createdAt"
+          "createdAt",
+          "permission"
         ],
         "type": "object",
         "properties": {
@@ -6400,6 +6401,10 @@
             "description": "When it was made.",
             "format": "date-time"
           },
+          "permission": {
+            "description": "What it may do besides reading.",
+            "$ref": "#/components/schemas/AccessTokenPermission"
+          },
           "lastUsedAt": {
             "type": [
               "null",
@@ -6410,6 +6415,14 @@
           }
         },
         "description": "An access token a member made. It never carries the secret."
+      },
+      "AccessTokenPermission": {
+        "enum": [
+          "ReadOnly",
+          "ChangeShoppingList"
+        ],
+        "type": "string",
+        "description": "What an access token may do. Every token can read the household\u0027s recipes, plan and shopping list; this is what more it can do. Chosen when the token is made and never changed."
       },
       "AccountSummary": {
         "required": [
@@ -8539,6 +8552,7 @@
           "id",
           "name",
           "createdAt",
+          "permission",
           "secret"
         ],
         "type": "object",
@@ -8557,9 +8571,13 @@
             "description": "When it was made.",
             "format": "date-time"
           },
+          "permission": {
+            "description": "What it may do besides reading.",
+            "$ref": "#/components/schemas/AccessTokenPermission"
+          },
           "secret": {
             "type": "string",
-            "description": "The token, \u0060kf_\u0060 and 43 URL-safe characters. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member."
+            "description": "The token, \u0060kf_\u0060 and 43 URL-safe characters. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member, and do what its permission adds."
           }
         },
         "description": "An access token just made, with its secret, shown once. It cannot be read again."
@@ -8576,6 +8594,10 @@
               "string"
             ],
             "description": "What the token is for, such as \u0060Claude Code on my laptop\u0060: 1 to 60 characters, no control characters."
+          },
+          "permission": {
+            "description": "What the token may do besides reading. Read only when left out. It cannot be changed later.",
+            "$ref": "#/components/schemas/AccessTokenPermission"
           }
         },
         "description": "An access token to make."

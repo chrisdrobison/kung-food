@@ -10,6 +10,12 @@ internal static class ShoppingReply
 {
     public static CallToolResult From(ShoppingListView list)
     {
+        var output = Output(list);
+        return McpReply.Success(Text(output), output);
+    }
+
+    public static ShoppingListOutput Output(ShoppingListView list)
+    {
         var aisles = list
             .Aisles.Select(a => new ShoppingAisleOutput(
                 a.Aisle is { } aisle ? Words(aisle.ToString()) : null,
@@ -17,8 +23,7 @@ internal static class ShoppingReply
             ))
             .ToList();
         var items = aisles.SelectMany(a => a.Items).ToList();
-        var output = new ShoppingListOutput(items.Count, items.Count(i => i.Checked), aisles);
-        return McpReply.Success(Text(output), output);
+        return new ShoppingListOutput(items.Count, items.Count(i => i.Checked), aisles);
     }
 
     private static ShoppingItemOutput Item(ShoppingItemView view) =>
@@ -47,7 +52,7 @@ internal static class ShoppingReply
     private static string Words(string name) =>
         string.Concat(name.Select((c, i) => i > 0 && char.IsUpper(c) ? $" {c}" : c.ToString()));
 
-    private static string Text(ShoppingListOutput list)
+    public static string Text(ShoppingListOutput list)
     {
         if (list.ItemCount == 0)
             return "The shopping list is empty.";
@@ -61,7 +66,7 @@ internal static class ShoppingReply
             text.AppendLine($"{aisle.Aisle ?? "Other"}:");
             foreach (var item in aisle.Items)
                 text.AppendLine(
-                    $"  [{(item.Checked ? "x" : " ")}] {item.Name}{(item.Amount is null ? "" : $": {item.Amount}")}{(item.Recipes.Count > 0 ? $" (for {string.Join(", ", item.Recipes)})" : "")}"
+                    $"  [{(item.Checked ? "x" : " ")}] {item.Name}{(item.Amount is null ? "" : $": {item.Amount}")}{(item.Recipes.Count > 0 ? $" (for {string.Join(", ", item.Recipes)})" : "")} [id {item.Id}]"
                 );
         }
         if (list.Aisles.Any(a => a.Items.Any(i => i.AmountIsEstimate)))

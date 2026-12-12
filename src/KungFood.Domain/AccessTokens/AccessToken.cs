@@ -2,7 +2,7 @@ namespace KungFood.Domain.AccessTokens;
 
 /// <summary>
 /// An access token a member made so an assistant can read the household's data as them. The secret is never part of it; only a hash is kept.
-/// <paramref name="LastUsedAt"/> is null until it is first used, and is kept to within a minute.
+/// <paramref name="LastUsedAt"/> is null until it is first used, and is kept to within a minute. <paramref name="Permissions"/> is fixed when it is made.
 /// </summary>
 public sealed record AccessToken(
     Guid Id,
@@ -10,5 +10,6 @@ public sealed record AccessToken(
     Guid HouseholdId,
     string Name,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? LastUsedAt
+    DateTimeOffset? LastUsedAt,
+    AccessTokenPermissions Permissions = AccessTokenPermissions.ReadOnly
 );

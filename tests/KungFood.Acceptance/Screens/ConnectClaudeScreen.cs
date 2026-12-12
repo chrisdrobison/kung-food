@@ -11,10 +11,12 @@ public sealed class ConnectClaudeScreen(Device device)
 
     private ILocator Section => device.Page.Locator("[data-mcp]");
 
-    public async Task MakeAsync(string name)
+    public async Task MakeAsync(string name, bool canChangeTheShoppingList = false)
     {
         await Section.Locator("[data-mcp-name]").ScrollIntoViewIfNeededAsync();
         await Section.Locator("[data-mcp-name]").FillAsync(name);
+        if (canChangeTheShoppingList)
+            await Section.Locator("[data-mcp-permission-change]").ClickAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () => Section.Locator("[data-mcp-make-button]").ClickAsync(),
             response =>
@@ -42,6 +44,40 @@ public sealed class ConnectClaudeScreen(Device device)
             throw new Exception(
                 $"The server listed {names.Count} tools, not {count}: {string.Join(", ", names)}."
             );
+    }
+
+    public async Task AddToTheShoppingListWithTheTokenAsync(string text)
+    {
+        var response = await device.Api.PostAsync(
+            new Uri(new Uri(device.Page.Url), "/mcp").AbsoluteUri,
+            new()
+            {
+                Headers = new Dictionary<string, string>
+                {
+                    ["Accept"] = "application/json, text/event-stream",
+                    ["Content-Type"] = "application/json",
+                    ["Authorization"] = $"Bearer {_token}",
+                },
+                DataObject = new
+                {
+                    jsonrpc = "2.0",
+                    id = 1,
+                    method = "tools/call",
+                    @params = new
+                    {
+                        name = "update_shopping_list",
+                        arguments = new { changes = new[] { new { action = "add", text } } },
+                    },
+                },
+            }
+        );
+        await Expect(response).ToBeOKAsync();
+        var body = await response.TextAsync();
+        if (
+            body.Contains("\"isError\":true", StringComparison.Ordinal)
+            || body.Contains("\"error\"", StringComparison.Ordinal)
+        )
+            throw new Exception($"The server refused the change: {body}");
     }
 
     public async Task ShouldRefuseWithoutATokenAsync()

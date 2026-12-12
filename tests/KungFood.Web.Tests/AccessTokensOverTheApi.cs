@@ -55,6 +55,58 @@ public class AccessTokensOverTheApi
     }
 
     [Test]
+    public async Task A_token_is_read_only_unless_made_to_change_the_shopping_list_and_the_list_says_which()
+    {
+        using var site = new BuiltSite();
+
+        var plain = ValueOf(
+            await Tokens(site).Make(Household, new NewAccessToken("Reader"), CancellationToken.None)
+        );
+        var shopper = ValueOf(
+            await Tokens(site)
+                .Make(
+                    Household,
+                    new NewAccessToken("Shopper", AccessTokenPermission.ChangeShoppingList),
+                    CancellationToken.None
+                )
+        );
+
+        var listed = ValueOf(await Tokens(site).List(Household, CancellationToken.None));
+        await Assert.That(plain.Permission).IsEqualTo(AccessTokenPermission.ReadOnly);
+        await Assert.That(shopper.Permission).IsEqualTo(AccessTokenPermission.ChangeShoppingList);
+        await Assert
+            .That(listed.Single(t => t.Id == plain.Id).Permission)
+            .IsEqualTo(AccessTokenPermission.ReadOnly);
+        await Assert
+            .That(listed.Single(t => t.Id == shopper.Id).Permission)
+            .IsEqualTo(AccessTokenPermission.ChangeShoppingList);
+        await Assert
+            .That(JsonSerializer.Serialize(listed.Single(t => t.Id == shopper.Id), Json))
+            .Contains("\"permission\":\"ChangeShoppingList\"");
+    }
+
+    [Test]
+    public async Task A_permission_nobody_defined_is_a_400_and_makes_no_token()
+    {
+        using var site = new BuiltSite();
+
+        var made = await Tokens(site)
+            .Make(
+                Household,
+                new NewAccessToken("Odd", (AccessTokenPermission)7),
+                CancellationToken.None
+            );
+
+        await Assert.That(StatusOf(made)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await Assert
+            .That(ProblemOf(made).Type)
+            .IsEqualTo("urn:kungfood:problem:access-token-permission-invalid");
+        await Assert
+            .That(ValueOf(await Tokens(site).List(Household, CancellationToken.None)))
+            .IsEmpty();
+    }
+
+    [Test]
     public async Task A_name_that_is_blank_is_a_400_and_the_eleventh_token_is_a_409()
     {
         using var site = new BuiltSite();

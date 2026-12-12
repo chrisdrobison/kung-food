@@ -10,3 +10,12 @@ Feature: Connecting Claude
     And asking the MCP server for its tools without a token is refused
     When I revoke the access token "Claude Code on my laptop"
     Then asking the MCP server for its tools with the token is refused
+
+  Scenario: A token made to change the shopping list adds an item that the shopping page then shows
+    Given "Casey Cook" has created an account and is signed in
+    When I open my account
+    And I make an access token named "Shopping helper" that can change the shopping list
+    Then asking the MCP server for its tools with the token lists 5 tools
+    When I ask the MCP server with the token to add "oat milk" to the shopping list
+    And I open my shopping list
+    Then the shopping list shows "oat milk"

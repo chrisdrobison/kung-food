@@ -29,7 +29,8 @@ export const listAccessTokens = <ThrowOnError extends boolean = true>(options: O
  * Makes an access token.
  *
  * The secret is in this answer only. Whoever holds it can read the household's recipes, plan and shopping list as this member
- * through `/mcp`, until it is revoked. A member has at most 10 in a household.
+ * through `/mcp`, until it is revoked; with the permission `ChangeShoppingList` it can also add to, check, uncheck and remove
+ * from the shopping list. The permission is chosen here and cannot be changed. A member has at most 10 in a household.
  */
 export const makeAccessToken = <ThrowOnError extends boolean = true>(options: Options<MakeAccessTokenData, ThrowOnError>): RequestResult<MakeAccessTokenResponses, MakeAccessTokenErrors, ThrowOnError> => (options.client ?? client).post<MakeAccessTokenResponses, MakeAccessTokenErrors, ThrowOnError>({
     url: '/api/households/{householdId}/access-tokens',

@@ -23,6 +23,7 @@ internal sealed class AccessTokenAuthentication(
 ) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "AccessToken";
+    public const string PermissionsClaim = "kungfood:token-permissions";
     private const string BearerPrefix = "Bearer ";
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -46,7 +47,10 @@ internal sealed class AccessTokenAuthentication(
 
         Context.Features.Set(new CallerFeature(caller.Value));
         var identity = new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, caller.Value.AccountId.ToString())],
+            [
+                new Claim(ClaimTypes.NameIdentifier, caller.Value.AccountId.ToString()),
+                new Claim(PermissionsClaim, ((int)owner.Value.Permissions).ToString()),
+            ],
             SchemeName
         );
         return AuthenticateResult.Success(

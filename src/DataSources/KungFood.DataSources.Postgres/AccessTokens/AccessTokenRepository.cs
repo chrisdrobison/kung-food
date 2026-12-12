@@ -24,8 +24,9 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
                 );
                 return await db.Database.ExecuteSqlAsync(
                     $"""
-                    INSERT INTO "AccessTokens" ("Id", "HouseholdId", "AccountId", "Name", "SecretHash", "CreatedAt")
-                    SELECT {token.Id}, {householdId}, {token.AccountId}, {token.Name}, {secretHash}, {token.CreatedAt}
+                    INSERT INTO "AccessTokens" ("Id", "HouseholdId", "AccountId", "Name", "SecretHash", "CreatedAt", "Permissions")
+                    SELECT {token.Id}, {householdId}, {token.AccountId}, {token.Name}, {secretHash}, {token.CreatedAt}, {(int)
+                        token.Permissions}
                     WHERE (SELECT count(*) FROM "AccessTokens" WHERE "HouseholdId" = {householdId} AND "AccountId" = {token.AccountId}) < {limit}
                     """,
                     cancellationToken
@@ -53,7 +54,8 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
                         t.HouseholdId,
                         t.Name,
                         t.CreatedAt,
-                        t.LastUsedAt
+                        t.LastUsedAt,
+                        (AccessTokenPermissions)t.Permissions
                     ))
                     .ToListAsync(cancellationToken),
             cancellationToken
@@ -86,7 +88,12 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
                 db
                     .AccessTokens.AsNoTracking()
                     .Where(t => t.SecretHash == secretHash)
-                    .Select(t => new AccessTokenOwner(t.Id, t.AccountId, t.HouseholdId))
+                    .Select(t => new AccessTokenOwner(
+                        t.Id,
+                        t.AccountId,
+                        t.HouseholdId,
+                        (AccessTokenPermissions)t.Permissions
+                    ))
                     .FirstOrDefaultAsync(cancellationToken),
             cancellationToken
         );
