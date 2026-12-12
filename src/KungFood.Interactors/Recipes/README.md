@@ -12,6 +12,7 @@ The recipe aggregate: create, read, update, list, search, tags, versions, delete
 6. `CreateRecipe` with an `importId` stamps `RecipeProvenance` from the import, never from the request (`AiModel` when a model filled anything), refuses an AI-filled draft as `ImportNeedsAiReview` unless `aiReviewed`, and marks the import saved in one conditional update.
 7. `DeleteRecipe` works in this order: find the import (`FindByRecipeAsync`), remove the recipe, `MarkRecipeDeletedAsync`, remove the snapshot blob. The stores share no transaction, so deleting again finishes a crashed delete. The server asks no confirmation and answers 204.
 8. `GetScaledRecipe` (the MCP `get_recipe`) scales with `RecipeScaling` over the Kitchen engine.
+9. `SaveRecipeFromAssistant` (the MCP `save_recipe`, [ADR 0064](../../../doc/decisions/0064-mcp-save-recipe.md)) reads each line with `ImportDraftLine.From` (`AssistantRecipeLines`), the yield with `YieldReader` and the address with `ImportRules.ParseSource`, runs `DuplicateCheck` for a new recipe, then calls the `CreateRecipe` or `UpdateRecipe` handler, so the recipe rules are the app's. A recipe it makes has a `RecipeProvenance` of kind `RecipeSourceKind.Assistant` with the token's name and id and no import; export writes both and restore keeps the name only.
 
 ## Where things are
 

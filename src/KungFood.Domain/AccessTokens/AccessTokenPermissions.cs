@@ -7,4 +7,5 @@ public enum AccessTokenPermissions
     ReadOnly = 0,
     ChangeShoppingList = 1,
     ChangeWeekPlan = 2,
+    ChangeRecipes = 4,
 }

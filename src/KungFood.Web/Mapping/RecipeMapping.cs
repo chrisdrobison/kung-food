@@ -35,8 +35,9 @@ internal static class RecipeMapping
                     provenance.ImportedAt,
                     provenance.ParserVersion,
                     provenance.AiModel,
-                    Enum.Parse<ImportSourceKind>(provenance.Kind.ToString()),
-                    provenance.FileName
+                    Enum.Parse<RecipeSourceKind>(provenance.Kind.ToString()),
+                    provenance.FileName,
+                    provenance.AssistantTokenName
                 )
                 : null,
             recipe.Photo?.ToDetail(),

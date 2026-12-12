@@ -276,7 +276,7 @@ public class ImportingPastedText
             .Provenance!;
         await Assert.That(provenance.SourceUrl).IsNull();
         await Assert.That(provenance.Method).IsEqualTo(ExtractedMethod.PastedText);
-        await Assert.That(provenance.Kind).IsEqualTo(ImportSourceKind.Text);
+        await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.Text);
         await Assert.That(provenance.ImportId).IsEqualTo(import.Id);
         await Assert.That(provenance.ImportedAt).IsEqualTo(import.Snapshot!.FetchedAt);
         await Assert.That(provenance.AiModel).IsNull();

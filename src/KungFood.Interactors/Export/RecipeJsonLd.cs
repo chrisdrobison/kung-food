@@ -100,13 +100,18 @@ internal static class RecipeJsonLd
                 writer.WriteString("sourceUrl", source.AbsoluteUri);
             writer.WriteString("kind", provenance.Kind.ToString());
             writer.WriteString("method", provenance.Method.ToString());
-            writer.WriteString("importId", provenance.ImportId);
+            if (provenance.ImportId is { } importId)
+                writer.WriteString("importId", importId);
             writer.WriteString("importedAt", ExportJson.Instant(provenance.ImportedAt));
             writer.WriteNumber("parserVersion", provenance.ParserVersion);
             if (provenance.AiModel is { } model)
                 writer.WriteString("aiModel", model);
             if (provenance.FileName is { } file)
                 writer.WriteString("fileName", file);
+            if (provenance.AssistantTokenName is { } token)
+                writer.WriteString("assistantTokenName", token);
+            if (provenance.AssistantTokenId is { } tokenId)
+                writer.WriteString("assistantTokenId", tokenId);
             writer.WriteEndObject();
         }
         writer.WriteEndObject();

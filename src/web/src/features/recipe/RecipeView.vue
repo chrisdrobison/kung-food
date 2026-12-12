@@ -84,7 +84,15 @@ const panels = [
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
         <h1 class="text-2xl font-semibold">{{ recipe.title }}</h1>
-        <p v-if="recipe.source?.kind === 'pasted'" class="mt-1 text-ink-muted" data-recipe-source>Imported from pasted text</p>
+        <p v-if="recipe.source?.kind === 'assistant'" class="mt-1 break-words text-ink-muted" data-recipe-source data-recipe-source-assistant>
+          Saved by an assistant{{ recipe.source.tokenName ? ` (token: ${recipe.source.tokenName})` : '' }}<template v-if="recipe.source.link">
+            from
+            <a :href="recipe.source.link.url" target="_blank" rel="noopener noreferrer" class="underline"
+              >{{ recipe.source.link.host }}<span class="sr-only"> (opens in a new tab)</span></a
+            ></template
+          >
+        </p>
+        <p v-else-if="recipe.source?.kind === 'pasted'" class="mt-1 text-ink-muted" data-recipe-source>Imported from pasted text</p>
         <p v-else-if="recipe.source?.kind === 'file'" class="mt-1 break-all text-ink-muted" data-recipe-source>
           Imported from {{ recipe.source.fileName ? `the file ${recipe.source.fileName}` : 'a file' }}
         </p>

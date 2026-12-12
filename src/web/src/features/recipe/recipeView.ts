@@ -58,8 +58,12 @@ export interface StepGroup {
   steps: Step[]
 }
 
-/** Where an imported recipe came from. */
-export type RecipeSource = { kind: 'page'; url: string; host: string } | { kind: 'pasted' } | { kind: 'file'; fileName: string }
+/** Where an imported recipe came from, or that an assistant wrote it through an access token. */
+export type RecipeSource =
+  | { kind: 'page'; url: string; host: string }
+  | { kind: 'pasted' }
+  | { kind: 'file'; fileName: string }
+  | { kind: 'assistant'; tokenName: string; link?: { url: string; host: string } }
 
 /** The import an imported recipe was saved from. */
 export interface RecipeImport {
