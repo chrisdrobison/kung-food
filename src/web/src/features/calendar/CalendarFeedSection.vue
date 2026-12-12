@@ -7,6 +7,7 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import AppInfo from '@/ui/AppInfo.vue'
 import { feedAddress, needsConnection, sinceWords, subscribeAddress } from './calendarFeedAddress'
 import { loadFeedStatus, replaceFeedAddress, turnFeedOff, turnFeedOn } from './calendarFeedSource'
 
@@ -74,7 +75,7 @@ const replace = () =>
   run(async () => {
     try {
       reveal(await replaceFeedAddress())
-      announcement.value = 'There is a new address, shown below. The old one no longer works.'
+      announcement.value = 'There is a new address. The old one no longer works.'
     } finally {
       replaceOpen.value = false
     }
@@ -117,7 +118,14 @@ onMounted(() => online.value && void load())
 
 <template>
   <section ref="root" aria-labelledby="calendar-feed" class="rounded-lg border border-line bg-surface p-4 sm:p-6" data-calendar-feed :data-state="state">
-    <h2 id="calendar-feed" class="text-lg font-semibold">Calendar feed</h2>
+    <div class="flex items-center gap-1">
+      <h2 id="calendar-feed" class="text-lg font-semibold">Calendar feed</h2>
+      <AppInfo label="About the calendar feed" data-calendar-about>
+        <p>Turn the feed on to get an address, then subscribe to it in Apple Calendar, Google Calendar or any app that reads a calendar feed.</p>
+        <p>Each meal shows as an all-day event, from four weeks back to twelve weeks ahead.</p>
+        <p>The address is shown once. If you lose it or it was shared by mistake, make a new address: the old one stops working at once.</p>
+      </AppInfo>
+    </div>
     <p class="sr-only" role="status" aria-live="polite" data-calendar-announcement>{{ announcement }}</p>
 
     <p v-if="state === 'offline'" class="mt-2 text-ink-muted" data-calendar-offline>{{ needsConnection }}</p>
@@ -129,15 +137,12 @@ onMounted(() => online.value && void load())
 
     <template v-else>
       <template v-if="state === 'off'">
-        <p class="mt-2 text-ink-muted" data-calendar-explanation>
-          See your planned meals in a calendar app. Turn the feed on to get an address, then subscribe to it in Apple Calendar, Google Calendar or any
-          app that reads a calendar feed. Each meal shows as an all-day event, from four weeks back to twelve weeks ahead.
-        </p>
+        <p class="text-ink-muted" data-calendar-explanation>See your planned meals in a calendar app.</p>
         <AppButton class="mt-4" label="Turn on" :disabled="!online" :loading="working" data-calendar-turn-on @click="turnOn" />
       </template>
 
       <template v-else>
-        <p v-if="status?.turnedOnAt" class="mt-2" data-calendar-since>On since {{ sinceWords(status.turnedOnAt) }}</p>
+        <p v-if="status?.turnedOnAt" data-calendar-since>On since {{ sinceWords(status.turnedOnAt) }}</p>
 
         <div v-if="revealed" class="mt-4 space-y-3" data-calendar-revealed>
           <AppField label="Calendar address" :model-value="revealed" readonly autocomplete="off" :input-attrs="{ 'data-calendar-address': '' }" />
@@ -152,14 +157,10 @@ onMounted(() => online.value && void load())
               data-calendar-subscribe
             />
           </div>
-          <p class="text-ink-muted" data-calendar-shown-once>
-            This address is shown only now. Copy it or subscribe before you leave; if you lose it, make a new address.
-          </p>
+          <p class="text-ink-muted" data-calendar-shown-once>The address is shown only now, so copy it or subscribe.</p>
         </div>
 
-        <AppAlert tone="caution" class="mt-4" data-calendar-warning>
-          Anyone who has the address can read your meal plan, with no sign-in. If it was shared by mistake, make a new address: the old one stops working at once.
-        </AppAlert>
+        <AppAlert tone="caution" class="mt-4" data-calendar-warning>Anyone with the address can read your meal plan, with no sign-in.</AppAlert>
 
         <div class="mt-4 flex flex-wrap gap-2">
           <AppButton
@@ -178,7 +179,7 @@ onMounted(() => online.value && void load())
 
     <AppDialog v-model:open="replaceOpen" title="Make a new address?">
       <div class="space-y-3" data-calendar-replace-confirm>
-        <p>The old address stops working at once. Every calendar app subscribed to it stops updating until you subscribe again with the new one.</p>
+        <p>The old address stops working at once, in every calendar app.</p>
       </div>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="working" data-calendar-replace-cancel @click="replaceOpen = false" />
@@ -188,7 +189,7 @@ onMounted(() => online.value && void load())
 
     <AppDialog v-model:open="offOpen" title="Turn the calendar feed off?">
       <div class="space-y-3" data-calendar-off-confirm>
-        <p>The address stops working and is forgotten. Calendar apps subscribed to it stop updating. You can turn the feed on again later, with a new address.</p>
+        <p>The address stops working and calendar apps stop updating.</p>
       </div>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="working" data-calendar-off-cancel @click="offOpen = false" />

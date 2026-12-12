@@ -14,7 +14,7 @@ interface Deps {
   forget?: (recipeId: string) => Promise<void>
 }
 
-const times = (count: number) => (count === 1 ? 'once' : `${count} times`)
+const history = (edits: number) => (edits > 0 ? `its history (${edits === 1 ? '1 edit' : `${edits} edits`})` : 'its history')
 
 /** Deleting a recipe: what the confirmation says, and the request that does it. */
 export function useDeleteRecipe(target: DeleteTarget, { remove = deleteRecipeOf, forget = forgetRecipe }: Deps = {}) {
@@ -23,15 +23,13 @@ export function useDeleteRecipe(target: DeleteTarget, { remove = deleteRecipeOf,
   const problem = ref<string | null>(null)
 
   const lost = computed(() => {
-    if (target.kept === 'page') return 'the recipe, its history and the saved copy of the page'
-    if (target.kept === 'file') return 'the recipe, its history and the text taken from the file'
-    if (target.kept === 'text') return 'the recipe, its history and the pasted text'
-    return 'the recipe and its history'
+    const kept = history(target.edits)
+    if (target.kept === 'page') return `The recipe, ${kept} and the saved copy of the page`
+    if (target.kept === 'file') return `The recipe, ${kept} and the text taken from the file`
+    if (target.kept === 'text') return `The recipe, ${kept} and the pasted text`
+    return `The recipe and ${kept}`
   })
-  const warning = computed(
-    () =>
-      `This deletes ${lost.value}.${target.edits > 0 ? ` The recipe was edited ${times(target.edits)} after it was first saved.` : ''} This cannot be undone.`,
-  )
+  const warning = computed(() => `${lost.value} are deleted for good.`)
 
   function ask() {
     problem.value = null

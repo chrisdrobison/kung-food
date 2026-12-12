@@ -15,39 +15,60 @@ export const lastUsedWords = (at: string | null | undefined) => (at ? `Last used
 
 export const permissionLabel = 'What the token may do'
 
+export const readPermission = 'ReadOnly'
 export const shoppingPermission = 'ChangeShoppingList'
 export const planPermission = 'ChangeWeekPlan'
 export const recipesPermission = 'ChangeRecipes'
 
-export const permissionWords = (permissions: readonly string[]) => {
-  const shopping = permissions.includes(shoppingPermission)
-  const plan = permissions.includes(planPermission)
-  const recipes = permissions.includes(recipesPermission)
-  const listAndPlan =
-    shopping && plan ? 'change the shopping list and the meal plan' : shopping ? 'change the shopping list' : plan ? 'add to the meal plan' : null
-  if (listAndPlan && recipes) return `Can ${listAndPlan}, and add and change recipes`
-  if (listAndPlan) return `Can ${listAndPlan}`
-  if (recipes) return 'Can add and change recipes'
-  return 'Read only'
+export interface TokenPermission {
+  value: string
+  label: string
+  /** A few words shown beside the checkbox. */
+  allows: string
+  /** The longer account, shown in the info popover after the label. */
+  detail: string
+  /** How a token's row names it after "Can"; absent for the permission every token has. */
+  can?: string
+  hook?: string
 }
 
-const shoppingNote =
-  'change the shopping list as you: add items, check them off and remove them. Claude is asked to check with you before it removes anything, but the token itself can remove'
-const planNote =
-  'add meals to the meal plan as you; it cannot move or remove them. Claude is asked to check with you before it adds, but the token itself can add'
-const recipesNote =
-  'add recipes and change them as you, replacing a whole recipe at a time; every change is kept as a version you can restore, and it cannot delete a recipe or change its photo. Claude is asked to check with you before it saves, but the token itself can save'
+/** One entry per permission: a new permission is one more entry and nothing else. */
+export const tokenPermissions: readonly TokenPermission[] = [
+  {
+    value: readPermission,
+    label: 'Read only',
+    allows: 'Recipes, meal plan and shopping list',
+    detail: 'every token can read this household’s recipes, meal plan and shopping list.',
+  },
+  {
+    value: shoppingPermission,
+    label: 'Change the shopping list',
+    allows: 'Add, check off and remove items',
+    detail: 'add items, check them off and remove them, as you. Claude is asked to check with you before it removes anything, but the token itself can remove.',
+    can: 'change the shopping list',
+    hook: 'data-mcp-permission-shopping',
+  },
+  {
+    value: planPermission,
+    label: 'Change the meal plan',
+    allows: 'Add meals, not move or remove them',
+    detail: 'add meals, as you; it cannot move or remove them. Claude is asked to check with you before it adds, but the token itself can add.',
+    can: 'add to the meal plan',
+    hook: 'data-mcp-permission-plan',
+  },
+  {
+    value: recipesPermission,
+    label: 'Add and change recipes',
+    allows: 'Save recipes, not delete them',
+    detail: 'add recipes and change them, as you, a whole recipe at a time; every change is kept as a version you can restore, and it cannot delete a recipe or change its photo. Claude is asked to check with you before it saves, but the token itself can save.',
+    can: 'add and change recipes',
+    hook: 'data-mcp-permission-recipes',
+  },
+]
 
-export const permissionNote = (permissions: readonly string[]) => {
-  const notes = [
-    permissions.includes(shoppingPermission) ? shoppingNote : null,
-    permissions.includes(planPermission) ? planNote : null,
-    permissions.includes(recipesPermission) ? recipesNote : null,
-  ].filter((note): note is string => note !== null)
-  if (notes.length === 0) return 'It can only read: it changes nothing.'
-  if (notes.length === 1) return `It can read everything, and ${notes[0]}.`
-  return `It can read everything, ${notes[0]}. ${notes
-    .slice(1)
-    .map((note) => `It can also ${note}.`)
-    .join(' ')}`
+const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
+
+export const permissionWords = (permissions: readonly string[]) => {
+  const can = tokenPermissions.filter((permission) => permission.can && permissions.includes(permission.value)).map((permission) => permission.can!)
+  return can.length > 0 ? `Can ${listed(can)}` : 'Read only'
 }

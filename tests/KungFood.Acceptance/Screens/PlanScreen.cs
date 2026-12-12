@@ -314,7 +314,7 @@ public sealed class PlanScreen(Device device)
 
     public async Task ShouldSayTheWarningsAreNoPromiseAsync() =>
         await Expect(Page.Locator("[data-plan-conflicts-limit]"))
-            .ToContainTextAsync("not a promise that a recipe is safe");
+            .ToContainTextAsync("not a promise of safety");
 
     public async Task TakeAnEaterOffAsync(string title, string eater)
     {

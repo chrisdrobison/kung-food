@@ -86,6 +86,7 @@ async function submit() {
   <div class="p-4 md:p-6">
     <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Import a recipe</h1>
     <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
+    <p class="mb-4 text-ink-muted" data-import-review-first>Nothing is saved until you have reviewed it.</p>
     <form ref="form" class="space-y-6 sm:max-w-xl" novalidate @submit.prevent="submit">
       <AppAlert v-if="alert" title="The import was not started">{{ alert }}</AppAlert>
       <AppSegmentedControl v-model="source" label="What to import from" :options="sources" />
@@ -95,7 +96,6 @@ async function submit() {
         label="Recipe web address"
         name="url"
         type="url"
-        hint="Paste the address of a page with a recipe on it. Nothing is saved until you have reviewed it."
         autocomplete="off"
         required
         :error="error"
@@ -106,7 +106,7 @@ async function submit() {
         label="Recipe file"
         name="file"
         accept=".pdf,.docx,.jpg,.jpeg,.png,.heic,.heif"
-        hint="Choose a PDF, a Word .docx file or a photo, up to 10 MB. A scan or a photo is read by an AI model, and the file is sent to it. Nothing is saved until you have reviewed it."
+        hint="PDF, Word .docx or photo, up to 10 MB. A scan or photo is sent to an AI model."
         :error="error"
       />
       <AppTextarea
@@ -115,7 +115,7 @@ async function submit() {
         label="Recipe text"
         name="text"
         :rows="12"
-        hint="Paste the recipe with its title, an Ingredients heading and a Method heading. Nothing is saved until you have reviewed it."
+        hint="Use an Ingredients heading and a Method heading."
         :error="error"
       />
       <div class="flex flex-wrap gap-3">

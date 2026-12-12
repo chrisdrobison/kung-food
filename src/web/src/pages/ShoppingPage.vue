@@ -121,11 +121,10 @@ watch(online, (now) => {
         </form>
         <AppAlert v-if="problem" data-shopping-problem>{{ problem }}</AppAlert>
         <p v-if="!online" :id="onlineOnlyId" class="text-ink-muted" data-shopping-offline data-shopping-device-copy>
-          Offline. This is the copy from this device, last in step {{ lastInStep }}. Adding a recipe, removing a recipe's share and Clear
-          checked need a connection.
+          Offline, last in step {{ lastInStep }}; recipe changes and Clear checked need a connection.
         </p>
         <p v-else-if="fromDevice" class="text-ink-muted" data-shopping-device-copy>
-          Could not reach Kung Food. This is the copy from this device, last in step {{ lastInStep }}.
+          Could not reach Kung Food: this is this device's copy, last in step {{ lastInStep }}.
         </p>
         <p v-else-if="live.late" class="flex items-center gap-3 text-ink-muted" data-shopping-live-down>
           Changes from others may be late.
@@ -144,7 +143,7 @@ watch(online, (now) => {
         </AppAlert>
 
         <p v-if="items.length === 0" class="text-ink-muted" data-shopping-empty>
-          Your shopping list is empty. Add an item above, or open a recipe and choose Add to shopping list.
+          Your shopping list is empty.
         </p>
 
         <template v-else>

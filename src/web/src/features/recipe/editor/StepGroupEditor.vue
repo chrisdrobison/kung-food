@@ -100,7 +100,7 @@ function remove(step: StepDraft, at: number) {
           <AppMentionTextarea
             class="min-w-0 flex-1"
             :label="`Step ${at + 1}`"
-            hint="Type @ to link an ingredient"
+            :hint="index === 0 && at === 0 ? 'Type @ to link an ingredient' : undefined"
             :model-value="step.text"
             :name="stepName(at)"
             :error="errors[stepName(at)]"

@@ -188,7 +188,7 @@ describe('adding the week to the shopping list', () => {
 
     const totals = [...dialog()!.querySelectorAll('[data-plan-shop-total]')]
     expect(totals).toHaveLength(1)
-    expect(text(totals[0])).toBe('Lentil soup is planned 2 times. It goes on once, at 3×.')
+    expect(text(totals[0])).toBe('Lentil soup is planned 2 times and goes on once, at 3×.')
 
     mealBox('m2').click()
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-shop-total]')).toBeNull())
@@ -201,7 +201,7 @@ describe('adding the week to the shopping list', () => {
     await openDialog(app)
 
     await vi.waitFor(() => expect(dialog()!.querySelectorAll('[data-plan-shop-replaces]')).toHaveLength(1))
-    expect(text(dialog()!.querySelector('[data-plan-shop-replaces]'))).toContain('Soda bread is already on the list. Its share will be replaced')
+    expect(text(dialog()!.querySelector('[data-plan-shop-replaces]'))).toContain('Soda bread is already on the list: its share is replaced')
     expect(dialog()!.querySelector('[data-plan-shop-replaces]')!.getAttribute('data-recipe-id')).toBe(breadId)
   })
 

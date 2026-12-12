@@ -261,7 +261,7 @@ describe('people who eat here, on the account page', () => {
 
     expect(dialog()!.querySelector('h2, [role="heading"]')?.textContent).toContain('Remove Robin?')
     expect(text(dialog()!.querySelector('[data-eater-remove-confirm]'))).toBe(
-      "Robin will no longer be listed here, on the cook form or on planned meals, and the foods Robin does not eat are deleted. What Robin said about recipes stays in the cook log under Robin's name, but no longer counts when meals are suggested. This cannot be undone: adding Robin again starts a new person, without any of this.",
+      'The foods Robin does not eat are deleted and past verdicts stop counting. This cannot be undone.',
     )
     expect(sent).toEqual([])
     app.stop()

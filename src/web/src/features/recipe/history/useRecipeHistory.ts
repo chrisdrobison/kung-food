@@ -82,7 +82,7 @@ export function useRecipeHistory(recipeId: string) {
         await load()
         notice.value = {
           tone: 'bad',
-          message: 'Someone saved this recipe after you opened its history, so nothing was restored. The list is up to date; choose again.',
+          message: 'Someone saved this recipe since you opened its history, so nothing was restored. Choose again.',
         }
       } else {
         notice.value = { tone: 'bad', message: failureOf(error).message }

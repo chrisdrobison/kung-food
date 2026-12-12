@@ -18,10 +18,7 @@ const address = computed(() => (household.householdId ? householdExportAddress(h
 <template>
   <section aria-labelledby="your-data" class="rounded-lg border border-line bg-surface p-4 sm:p-6" data-your-data>
     <h2 id="your-data" class="text-lg font-semibold">Your data</h2>
-    <p class="mt-2 text-ink-muted">
-      The zip holds every recipe as a JSON-LD file other recipe apps can read, every saved version of each, every recipe photo and your cookbooks in
-      order. A README inside explains each file.
-    </p>
+    <p class="mt-2 text-ink-muted">A zip of every recipe, saved version, photo and cookbook.</p>
     <AppButton
       v-if="address && !blocked"
       class="mt-4"

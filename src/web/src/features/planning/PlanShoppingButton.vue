@@ -16,7 +16,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const reason = computed(() => {
   if (!props.online) return 'Adding the week to the shopping list needs a connection.'
-  if (!props.week.meals.some((meal) => meal.kind === 'Recipe' && !meal.recipeGone)) return 'This week has no recipe to add. Eating out does not go on the list.'
+  if (!props.week.meals.some((meal) => meal.kind === 'Recipe' && !meal.recipeGone)) return 'This week has no recipe to add.'
   return null
 })
 const noteId = 'plan-shop-note'

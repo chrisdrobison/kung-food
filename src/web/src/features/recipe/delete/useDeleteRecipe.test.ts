@@ -9,22 +9,22 @@ function setup(target: Partial<DeleteTarget> = {}, remove = vi.fn().mockResolved
 
 describe('what the confirmation says', () => {
   it('names the recipe and its history for a recipe written by hand', () => {
-    expect(setup().deleting.warning.value).toBe('This deletes the recipe and its history. This cannot be undone.')
+    expect(setup().deleting.warning.value).toBe('The recipe and its history are deleted for good.')
   })
 
   it('adds the saved copy of the page for a recipe imported from a web address', () => {
     expect(setup({ kept: 'page' }).deleting.warning.value).toBe(
-      'This deletes the recipe, its history and the saved copy of the page. This cannot be undone.',
+      'The recipe, its history and the saved copy of the page are deleted for good.',
     )
   })
 
   it('adds the pasted text for a recipe imported from pasted text', () => {
-    expect(setup({ kept: 'text' }).deleting.warning.value).toContain('the recipe, its history and the pasted text.')
+    expect(setup({ kept: 'text' }).deleting.warning.value).toBe('The recipe, its history and the pasted text are deleted for good.')
   })
 
   it('says how many times the recipe was edited', () => {
-    expect(setup({ edits: 1 }).deleting.warning.value).toContain('edited once after it was first saved')
-    expect(setup({ edits: 3 }).deleting.warning.value).toContain('edited 3 times after it was first saved')
+    expect(setup({ edits: 1 }).deleting.warning.value).toBe('The recipe and its history (1 edit) are deleted for good.')
+    expect(setup({ edits: 3 }).deleting.warning.value).toContain('its history (3 edits)')
   })
 })
 

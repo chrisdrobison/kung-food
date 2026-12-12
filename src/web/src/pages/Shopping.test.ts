@@ -280,7 +280,7 @@ describe('the shopping page without a connection', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-device-copy]')).not.toBeNull())
     expect(app.root.querySelectorAll('[data-shopping-offline]')).toHaveLength(1)
     expect(app.root.querySelector('[data-shopping-device-copy]')?.hasAttribute('data-shopping-offline')).toBe(true)
-    expect(text(app.root.querySelector('[data-shopping-device-copy]'))).toContain('copy from this device, last in step')
+    expect(text(app.root.querySelector('[data-shopping-device-copy]'))).toMatch(/^Offline, last in step .+; recipe changes and Clear checked need a connection\.$/)
     expect(app.root.querySelector('[data-shopping-live-down]')).toBeNull()
     expect(app.root.querySelector<HTMLButtonElement>('[data-shopping-add-submit]')!.disabled).toBe(false)
     expect(app.root.querySelector<HTMLButtonElement>('[data-food-id="lemon"] [data-shopping-delete]')!.disabled).toBe(false)

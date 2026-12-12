@@ -165,12 +165,12 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     [Then("I am told this deletes the recipe, its history and the saved copy of the page")]
     public Task ThenIAmToldWhatIsDeleted() =>
         screens.Import.ShouldWarnAsync(
-            "This deletes the recipe, its history and the saved copy of the page."
+            "The recipe, its history and the saved copy of the page are deleted for good."
         );
 
     [Then("I am told the recipe was edited once")]
     public Task ThenIAmToldTheRecipeWasEdited() =>
-        screens.Import.ShouldWarnAsync("edited once after it was first saved");
+        screens.Import.ShouldWarnAsync("its history (1 edit)");
 
     [When("I confirm deleting the recipe")]
     public Task WhenIConfirmDeleting() => screens.Import.ConfirmDeletingAsync();

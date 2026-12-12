@@ -99,7 +99,7 @@ describe('the chips on a line', () => {
     await app.settle()
     await typeLine(app, '3 cups flour')
     await app.settle()
-    expect(app.root.textContent).toContain('your corrections were replaced')
+    expect(app.root.textContent).toContain('The text changed, so its parts were read again.')
     expect(app.input('Food').value).toBe('flour')
   })
 })

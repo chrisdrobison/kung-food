@@ -12,7 +12,7 @@ defineProps<{ photo: ImportPhotoFacts; host: string }>()
   <section v-if="photo.state === 'kept' && photo.src" aria-label="The page's photo" class="space-y-2 sm:max-w-xl" data-import-photo data-photo-state="kept">
     <AppPhoto class="max-w-xs rounded-lg" alt="The photo copied from the page" :width="photo.width" :height="photo.height" :src="photo.src" />
     <AppCheckbox v-model="keep" label="Keep this photo" data-import-photo-keep />
-    <p class="text-sm text-ink-muted" data-import-photo-note>Copied from the page{{ host ? ` at ${host}` : '' }}. It is saved with the recipe only if this is ticked.</p>
+    <p class="text-sm text-ink-muted" data-import-photo-note>Copied from the page{{ host ? ` at ${host}` : '' }}.</p>
   </section>
   <p v-else-if="photo.state === 'fetching'" role="status" class="text-ink-muted" data-import-photo data-photo-state="fetching">Looking for the page's photo…</p>
   <p v-else-if="photo.state === 'failed'" class="text-sm text-ink-muted" data-import-photo data-photo-state="failed">The page's photo could not be copied.</p>

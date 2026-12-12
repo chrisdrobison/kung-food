@@ -58,7 +58,7 @@ onMounted(async () => {
       <div v-if="refused || linked" ref="notice">
         <AppAlert v-if="refused" :title="refused.title">{{ refused.message }}</AppAlert>
         <AppAlert v-else tone="good" title="Google is linked">
-          You can now sign in with Google or with your passkey. Both reach this account.
+          You can now sign in with Google or your passkey.
         </AppAlert>
       </div>
 

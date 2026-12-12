@@ -148,9 +148,9 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
       </div>
 
       <div v-else-if="week" class="mt-4 space-y-4 sm:max-w-xl">
-        <p v-if="!online" class="text-ink-muted" data-plan-offline>You are offline. This is the week as last read; changing it needs a connection.</p>
+        <p v-if="!online" class="text-ink-muted" data-plan-offline>Offline: this is the week as last read, and changing it needs a connection.</p>
         <AppAlert v-if="problem && !adding && !leftovers && !shopOpen && !suggestOpen" data-plan-problem>{{ problem }}</AppAlert>
-        <p v-if="week.meals.length === 0" class="text-ink-muted" data-plan-empty>Nothing is planned this week. Add a meal to any day.</p>
+        <p v-if="week.meals.length === 0" class="text-ink-muted" data-plan-empty>Nothing is planned this week.</p>
         <div v-if="waitingThis + waitingLast > 0" class="space-y-1 rounded-lg border border-primary p-3" data-plan-waiting :data-count="waitingThis + waitingLast">
           <p>{{ waitingWords(waitingThis, waitingLast) }}</p>
           <RouterLink

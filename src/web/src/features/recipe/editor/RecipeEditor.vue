@@ -73,7 +73,7 @@ function addStepGroup() {
       <form ref="form" class="space-y-6 sm:max-w-2xl" novalidate @submit.prevent="save" @keydown="keydown">
         <AppAlert v-if="alert" :title="alert.title">{{ alert.message }}</AppAlert>
         <AppAlert v-if="conflict" title="Someone else saved this recipe first">
-          <p>Your changes were not saved. They are still on this page, and loading the latest version replaces them.</p>
+          <p>Your changes are still here; loading the latest version replaces them.</p>
           <AppButton class="mt-2" variant="secondary" label="Load the latest version" @click="loadLatest" />
         </AppAlert>
 

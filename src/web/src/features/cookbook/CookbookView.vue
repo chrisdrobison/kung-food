@@ -70,7 +70,7 @@ async function destroy() {
   deleteProblem.value = null
   try {
     await deleteCookbookOf(props.cookbook.id)
-    leaveCookbookNotice(`“${name.value}” was deleted. Its recipes are still in your recipe list.`)
+    leaveCookbookNotice(`“${name.value}” was deleted. Its recipes are kept.`)
     deleting.value = false
     await router.replace({ name: 'cookbooks' })
   } catch (error) {
@@ -108,7 +108,7 @@ async function destroy() {
       <p class="sr-only" role="status" aria-live="polite" data-cookbook-announcement>{{ announcement }}</p>
 
       <p v-if="recipes.length === 0" class="text-ink-muted" data-cookbook-empty>
-        This cookbook has no recipes yet. Use Add recipes to put some in it.
+        This cookbook has no recipes yet.
       </p>
       <AppSortable v-else tag="ul" kind="cookbook-recipe" list-id="cookbook-recipes" class="grid gap-3" data-recipe-list @move="dropped">
         <li
@@ -147,7 +147,7 @@ async function destroy() {
     <AddCookbookRecipes v-model:open="adding" :cookbook-name="name" :held="ids" :add="add" />
     <AppDialog v-model:open="deleting" title="Delete this cookbook?">
       <div class="space-y-3">
-        <p data-delete-warning>This deletes the cookbook “{{ name }}”. The recipes in it are kept.</p>
+        <p data-delete-warning>“{{ name }}” is deleted. Its recipes are kept.</p>
         <AppAlert v-if="deleteProblem">{{ deleteProblem }}</AppAlert>
       </div>
       <template #actions>

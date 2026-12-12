@@ -32,7 +32,7 @@ const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook
 
     <div v-else class="mt-4 space-y-3 sm:max-w-xl">
       <div v-if="cookbooks?.length === 0" class="space-y-3" data-cookbooks-empty>
-        <p class="text-ink-muted">A cookbook is a named, ordered collection of your household's recipes. You have none yet.</p>
+        <p class="text-ink-muted">You have no cookbooks yet.</p>
       </div>
       <AppButton label="New cookbook" data-new-cookbook @click="creating = true" />
       <ul v-if="cookbooks?.length" class="grid gap-3" data-cookbook-list>

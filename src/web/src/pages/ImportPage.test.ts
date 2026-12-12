@@ -175,7 +175,9 @@ describe('starting an import of a file', () => {
     const labels = [...app.root.querySelectorAll('[role="radio"]')].map((r) => r.closest('label')?.textContent?.trim())
     expect(labels).toEqual(['Web address', 'Pasted text', 'File'])
     expect(app.input('Recipe file').getAttribute('accept')).toBe('.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif')
-    expect(text(app)).toContain('A scan or a photo is read by an AI model, and the file is sent to it.')
+    expect(text(app)).toContain('A scan or photo is sent to an AI model.')
+    expect(app.root.querySelectorAll('[data-import-review-first]')).toHaveLength(1)
+    expect(text(app)).toContain('Nothing is saved until you have reviewed it.')
     expect(app.button('Import file')).toBeTruthy()
     expect(app.button('Import recipe')).toBeUndefined()
   })
@@ -269,7 +271,7 @@ describe('an import of a file', () => {
     open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(fileImport(over)) })
 
   it.each([
-    ['Queued', 'Reading the file. A scan or a photo is read by an AI model, which takes longer.'],
+    ['Queued', 'Reading the file. A scan or photo is read by AI, which takes longer.'],
     ['Fetched', 'Reading the recipe from the file.'],
   ] as const)('says in words that it is %s', async (state, words) => {
     const app = await view({ state, draft: null })
@@ -305,11 +307,11 @@ describe('an import of a file', () => {
     expect(panel.querySelector('h2')!.textContent).toBe('The file')
     expect(panel.querySelector('[data-source-file]')!.textContent).toBe('card.jpg')
     expect(panel.querySelector('[data-source-method]')!.textContent).toBe(
-      'Read from a scan or photo by AI. There is no text to compare it with, so check it against your file.',
+      'Read by AI from a scan or photo, so check it against your file.',
     )
     expect(panel.querySelector('[data-pasted-text]')).toBeNull()
     const notice = app.root.querySelector('[data-ai-notice]')!.textContent!
-    expect(notice).toContain('AI read the title, the ingredients and the steps from the scan or photo')
+    expect(notice).toContain('AI can be wrong: check the title, the ingredients and the steps against your file.')
     expect(app.root.querySelector('[data-ai-mark="steps"]')!.textContent).toContain('Read by AI from the scan or photo')
     expect(app.root.querySelector('[data-ai-confirm] [role="checkbox"]')).not.toBeNull()
     expect(app.root.querySelector('[role="status"]')!.textContent).toContain('Check it against your file')
@@ -333,10 +335,10 @@ describe('an import of a file', () => {
     expect(app.root.querySelector('[data-source-panel] img')).toBeNull()
   })
 
-  it('tells the member in the unsplit notice to use the text taken from the file', async () => {
+  it('says in the unsplit notice, for a file too, that all the text is in the first step', async () => {
     const app = await view({ draft: draft({ method: 'DocumentText', sourceUrl: null, unsplit: true }) })
 
-    expect(app.root.querySelector('[data-unsplit-notice]')!.textContent).toContain('using the text taken from the file shown with the editor')
+    expect(app.root.querySelector('[data-unsplit-notice]')!.textContent).toContain('No Ingredients or Method heading was found, so all the text is in the first step.')
   })
 
   it('shows why it failed and offers Choose another file in place of Try again', async () => {
@@ -659,9 +661,7 @@ describe('a draft a model filled in', () => {
     const app = await openAi()
 
     const notice = app.root.querySelector('[data-ai-notice]')!.textContent!
-    expect(notice).toContain('AI copied the title and the ingredients from the page')
-    expect(notice).toContain('also read 1 ingredient line')
-    expect(notice).toContain('AI can be wrong')
+    expect(notice).toContain('AI can be wrong: check the title, the ingredients and 1 marked ingredient line against the page.')
   })
 
   it('marks the title and the ingredients with words and an icon, and not the steps', async () => {
@@ -763,7 +763,7 @@ describe('a draft of a recipe the household already has', () => {
     expect(notice(app)!.textContent).toContain('saved from the same page')
     const link = [...notice(app)!.querySelectorAll('a')].find((a) => a.textContent === 'Our pancakes')!
     expect(link.getAttribute('href')).toBe(`/recipes/${existing}`)
-    expect(notice(app)!.textContent).toContain('save this one anyway')
+    expect(notice(app)!.textContent).toContain('You can still save this one.')
   })
 
   it('says a recipe only looks like one they have when no listed recipe came from the same page', async () => {

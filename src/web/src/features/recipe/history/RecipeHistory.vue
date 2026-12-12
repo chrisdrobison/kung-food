@@ -35,7 +35,7 @@ const when = (savedAt: string) => new Date(savedAt).toLocaleString(undefined, { 
       <AppAlert v-if="notice" :tone="notice.tone">{{ notice.message }}</AppAlert>
 
       <p v-if="entries.length === 0" class="text-ink-muted">
-        No versions are kept for this recipe yet. Each save from now on becomes a version here.
+        No versions yet. Each save from now on is kept here.
       </p>
 
       <ol v-else class="grid gap-3">
@@ -57,7 +57,7 @@ const when = (savedAt: string) => new Date(savedAt).toLocaleString(undefined, { 
 
           <div v-if="!entry.current" class="mt-3">
             <div v-if="confirming === entry.version" role="group" :aria-label="`Restore version ${entry.version}`" class="space-y-3">
-              <p>The recipe will match version {{ entry.version }}. The restore is saved as a new version, so nothing is lost.</p>
+              <p>Version {{ entry.version }} is saved again as a new version, so nothing is lost.</p>
               <div class="flex flex-wrap gap-2">
                 <AppButton :label="`Restore version ${entry.version}`" :loading="working" :disabled="working" @click="restore" />
                 <AppButton variant="secondary" label="Cancel" :disabled="working" @click="cancel" />

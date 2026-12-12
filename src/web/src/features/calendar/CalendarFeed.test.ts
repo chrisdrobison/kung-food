@@ -88,7 +88,8 @@ describe('the calendar feed section on the plan page', () => {
 
     expect(section(app).getAttribute('data-state')).toBe('off')
     expect(section(app).querySelector('h2')!.textContent).toBe('Calendar feed')
-    expect(text(hook(app, 'explanation'))).toContain('all-day event')
+    expect(text(hook(app, 'explanation'))).toBe('See your planned meals in a calendar app.')
+    expect(hook(app, 'about')!.getAttribute('aria-label')).toBe('About the calendar feed')
     expect(hook(app, 'turn-on')!.textContent).toContain('Turn on')
     expect(hook(app, 'address')).toBeNull()
     expect(app.root.querySelector('[data-plan-week]')!.compareDocumentPosition(section(app)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -109,8 +110,7 @@ describe('the calendar feed section on the plan page', () => {
     expect(hook(app, 'copy')!.getAttribute('aria-label')).toBe('Copy the calendar address')
     expect(text(hook(app, 'shown-once'))).toContain('shown only now')
     expect(text(hook(app, 'since'))).toBe('On since 16 December 2026')
-    expect(text(hook(app, 'warning'))).toContain('Anyone who has the address can read your meal plan')
-    expect(text(hook(app, 'warning'))).toContain('make a new address')
+    expect(text(hook(app, 'warning'))).toBe('Anyone with the address can read your meal plan, with no sign-in.')
     expect(hook(app, 'turn-on')).toBeNull()
     expect(sent).toEqual(['POST'])
   })
@@ -150,7 +150,7 @@ describe('the calendar feed section on the plan page', () => {
     expect(hook(app, 'subscribe')).toBeNull()
     expect(hook(app, 'replace')).not.toBeNull()
     expect(hook(app, 'off')).not.toBeNull()
-    expect(text(hook(app, 'warning'))).toContain('Anyone who has the address')
+    expect(text(hook(app, 'warning'))).toContain('Anyone with the address can read your meal plan')
   })
 
   it('asks before making a new address, then shows the new one and drops the old', async () => {
@@ -181,7 +181,7 @@ describe('the calendar feed section on the plan page', () => {
 
     click(hook(app, 'off'))
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    expect(text(dialog())).toContain('stops working and is forgotten')
+    expect(text(dialog())).toContain('The address stops working')
     expect(sent).toEqual([])
     click(inDialog('off-yes'))
 

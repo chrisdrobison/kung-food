@@ -75,7 +75,7 @@ async function start(whole = false) {
     <div class="space-y-6 sm:max-w-xl">
       <p class="break-words text-ink-muted">
         Choose the recipes to import from <span class="font-medium text-ink">{{ name }}</span
-        >. Each one is read and reviewed on its own, and nothing is saved until you save it.
+        >.
       </p>
       <div class="sr-only" role="status" aria-live="polite">{{ started }}</div>
       <AppAlert v-if="problem" title="The recipes were not started">{{ problem }}</AppAlert>

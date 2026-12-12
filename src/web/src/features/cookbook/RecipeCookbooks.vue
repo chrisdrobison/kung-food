@@ -123,7 +123,7 @@ async function create() {
     </div>
     <AppDialog v-model:open="open" title="Cookbooks" :description="`Choose the cookbooks that hold ${title}.`">
       <div class="space-y-3" data-recipe-cookbooks-panel>
-        <p v-if="all.length === 0" class="text-ink-muted">You have no cookbooks yet. Make the first below.</p>
+        <p v-if="all.length === 0" class="text-ink-muted">You have no cookbooks yet.</p>
         <ul v-else class="grid">
           <li v-for="cookbook in all" :key="cookbook.id">
             <AppCheckbox

@@ -83,14 +83,22 @@ describe('the foods someone does not eat, on the account page', () => {
     app.stop()
   })
 
-  it('says once that a missing warning is not a promise, and that a food covers only itself', async () => {
+  it('says once, in one sentence, that a missing warning is not a promise, and keeps that a food covers only itself behind the info button', async () => {
     const app = await open()
 
     const limits = app.root.querySelectorAll('[data-eater-foods] [data-conflicts-limit]')
     expect(limits.length).toBe(1)
-    expect(text(limits[0])).toBe(
-      'Kung Food checks only the ingredient lines it recognises, so the absence of a warning is not a promise that a recipe is safe. Each food covers only itself: peanut does not cover peanut butter.',
-    )
+    expect(text(limits[0])).toBe('No warning is not a promise of safety: only recognised ingredient lines are checked.')
+
+    const about = app.root.querySelector<HTMLElement>('[data-eater-foods-about]')!
+    expect(about.getAttribute('aria-label')).toBe('About foods someone does not eat')
+    about.click()
+    await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
+    const more = text(document.body.querySelector('[data-info-content]'))
+    expect(more).toContain('a recipe with no warning is not promised to be safe')
+    expect(more).toContain('Each food covers only itself: peanut does not cover peanut butter.')
+    expect(more).toContain('left out when Kung Food suggests meals')
+    app.unmount()
     app.stop()
   })
 
@@ -170,7 +178,7 @@ describe('the foods someone does not eat, on the account page', () => {
     ]
     const app = await open()
 
-    expect(text(editor(app, sam).querySelector('[data-eater-foods-full]'))).toBe('Cook has 50 foods, the most that can be kept. Remove one to add another.')
+    expect(text(editor(app, sam).querySelector('[data-eater-foods-full]'))).toBe('Cook has 50 foods, the most allowed. Remove one to add another.')
     expect(editor(app, sam).querySelector('input[type="search"]')).toBeNull()
     expect(editor(app, robin).querySelector('input[type="search"]')).not.toBeNull()
     app.stop()

@@ -18,7 +18,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const reason = computed(() => {
   if (!props.online) return 'Suggesting meals needs a connection.'
-  if (!weekDays(props.week.week).some((day) => day >= props.today)) return 'This week is over, so there are no days left to suggest meals for.'
+  if (!weekDays(props.week.week).some((day) => day >= props.today)) return 'This week is over.'
   return null
 })
 const noteId = 'plan-suggest-note'

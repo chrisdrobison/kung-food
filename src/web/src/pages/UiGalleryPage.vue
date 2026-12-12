@@ -4,6 +4,7 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppField from '@/ui/AppField.vue'
+import AppInfo from '@/ui/AppInfo.vue'
 import AppNavItem from '@/ui/AppNavItem.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
@@ -72,6 +73,17 @@ const clicks = ref(0)
       <h2 id="g-alert" class="text-lg font-semibold">Alert</h2>
       <AppAlert title="Could not sign you in">That passkey did not sign you in.</AppAlert>
       <AppAlert tone="caution" title="You are offline">Signing in needs a connection.</AppAlert>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-info">
+      <div class="flex items-center gap-1">
+        <h2 id="g-info" class="text-lg font-semibold">Info</h2>
+        <AppInfo label="About the info button" data-gallery-info>
+          <p>One short sentence stays on screen. Anything longer goes here.</p>
+          <p>It opens on a click, a tap, Enter or Space and closes with Escape.</p>
+        </AppInfo>
+      </div>
+      <p class="text-ink-muted">One short sentence on screen.</p>
     </section>
 
     <section class="space-y-3" aria-labelledby="g-segmented">
