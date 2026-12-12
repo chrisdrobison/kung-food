@@ -7,6 +7,7 @@ using Aspire.Hosting.Testing;
 using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.Passkeys;
 using KungFood.Testing;
+using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.Recipes;
 
@@ -83,7 +84,117 @@ public class ArchiveRestoresOverTheApi
             await receiver.Get($"/api/households/{to}/recipes")
         ).Content.ReadFromJsonAsync<JsonElement>();
         await Assert.That(after.GetArrayLength()).IsEqualTo(1);
+        foreach (var changed in new[] { "cookbooksMade", "cookbooksFilled" })
+            await Assert
+                .That(second.GetProperty("summary").GetProperty(changed).GetArrayLength())
+                .IsEqualTo(0);
     }
+
+    [Test]
+    public async Task A_recipe_already_here_still_joins_the_cookbook_the_archive_puts_it_in()
+    {
+        using var maker = NewBrowser();
+        using var receiver = NewBrowser();
+        await Register(maker, "Sam");
+        await Register(receiver, "Lee");
+        var from = await HouseholdOf(maker);
+        var to = await HouseholdOf(receiver);
+        await Collect(maker, from, "Soups", await CreateRecipe(maker, from, "Lentil soup"));
+        var archive = await (
+            await maker.Get($"/api/households/{from}/export")
+        ).Content.ReadAsByteArrayAsync();
+        await BringIn(receiver, to, archive);
+        var soups = (await Cookbooks(receiver, to))[0].GetProperty("id").GetGuid();
+        var brought = (await Titles(receiver, to, soups)).Single();
+        await receiver.Delete($"/api/households/{to}/cookbooks/{soups}/recipes/{brought.Id}");
+
+        var second = await BringIn(receiver, to, archive);
+
+        var summary = second.GetProperty("summary");
+        await Assert.That(summary.GetProperty("alreadyHere").GetInt32()).IsEqualTo(1);
+        await Assert.That(summary.GetProperty("cookbooksMade").GetArrayLength()).IsEqualTo(0);
+        await Assert.That(summary.GetProperty("cookbooksFilled")[0].GetString()).IsEqualTo("Soups");
+        await Assert
+            .That((await Titles(receiver, to, soups)).Select(r => r.Id))
+            .IsEquivalentTo([brought.Id]);
+    }
+
+    [Test]
+    public async Task A_cookbook_that_exists_under_the_same_name_gets_only_the_recipes_it_lacks_at_its_end_and_keeps_its_own_name()
+    {
+        using var maker = NewBrowser();
+        using var receiver = NewBrowser();
+        await Register(maker, "Sam");
+        await Register(receiver, "Lee");
+        var from = await HouseholdOf(maker);
+        var to = await HouseholdOf(receiver);
+        var toast = await CreateRecipe(maker, from, "Toast");
+        var pie = await CreateRecipe(maker, from, "Pie");
+        await Collect(maker, from, "Weeknights", toast, pie);
+        await Collect(maker, from, "Holidays", pie);
+        var archive = await (
+            await maker.Get($"/api/households/{from}/export")
+        ).Content.ReadAsByteArrayAsync();
+        var mine = await CreateRecipe(receiver, to, "Lee's chili");
+        var book = await Collect(receiver, to, "WEEKNIGHTS", mine);
+
+        var restore = await BringIn(receiver, to, archive);
+
+        var summary = restore.GetProperty("summary");
+        await Assert
+            .That(summary.GetProperty("cookbooksMade").EnumerateArray().Select(n => n.GetString()!))
+            .IsEquivalentTo(["Holidays"]);
+        await Assert
+            .That(
+                summary.GetProperty("cookbooksFilled").EnumerateArray().Select(n => n.GetString()!)
+            )
+            .IsEquivalentTo(["WEEKNIGHTS"]);
+        await Assert
+            .That((await Titles(receiver, to, book)).Select(r => r.Title))
+            .IsEquivalentTo(["Lee's chili", "Toast", "Pie"], CollectionOrdering.Matching);
+        await Assert
+            .That((await Cookbooks(receiver, to)).Select(c => c.GetProperty("name").GetString()!))
+            .IsEquivalentTo(["Holidays", "WEEKNIGHTS"], CollectionOrdering.Matching);
+    }
+
+    private static async Task<Guid> Collect(
+        Browser browser,
+        Guid household,
+        string name,
+        params Guid[] recipes
+    )
+    {
+        var made = await browser.Post($"/api/households/{household}/cookbooks", new { name });
+        var id = (await made.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        foreach (var recipe in recipes)
+            await browser.Put($"/api/households/{household}/cookbooks/{id}/recipes/{recipe}", null);
+        return id;
+    }
+
+    private static async Task<List<JsonElement>> Cookbooks(Browser browser, Guid household) =>
+        [
+            .. (
+                await (
+                    await browser.Get($"/api/households/{household}/cookbooks")
+                ).Content.ReadFromJsonAsync<JsonElement>()
+            ).EnumerateArray(),
+        ];
+
+    private static async Task<List<(Guid Id, string Title)>> Titles(
+        Browser browser,
+        Guid household,
+        Guid cookbook
+    ) =>
+        [
+            .. (
+                await (
+                    await browser.Get($"/api/households/{household}/cookbooks/{cookbook}")
+                ).Content.ReadFromJsonAsync<JsonElement>()
+            )
+                .GetProperty("recipes")
+                .EnumerateArray()
+                .Select(r => (r.GetProperty("id").GetGuid(), r.GetProperty("title").GetString()!)),
+        ];
 
     [Test]
     public async Task A_refused_archive_is_a_problem_and_another_household_and_a_signed_out_request_cannot_read_a_restore()

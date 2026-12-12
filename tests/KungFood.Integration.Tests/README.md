@@ -9,12 +9,14 @@ Tests that start the AppHost through `Aspire.Hosting.Testing` and use the real P
 ## Rules
 
 1. Start infrastructure only through the AppHost, never with raw containers ([hard rule 7](../../CLAUDE.md#hard-rules)). `RunningSystem` starts it once and shares it.
-2. Each port with an adapter runs the shared contract from `KungFood.Testing` against the real adapter (`S3BlobStoreContract`).
-3. Behaviour that needs no infrastructure belongs in Specs.
+2. Each port with an adapter runs the shared contract from `KungFood.Testing` against the real adapter (`S3BlobStoreContract`), until its slice's use cases are tested here; then the contract and the fake go ([tests README](../README.md#one-home-per-behaviour)).
+3. A pure rule belongs in Specs.
 
 ## Where things go
 
 A folder per slice: `Eaters/EatersOverTheApi.cs`, `Invitations/InvitationsOverTheApi.cs`, `Blobs/S3BlobStoreContract.cs`. System-level checks are at the top: `DatabaseMigration.cs`, `SystemStartup.cs`.
+
+`UseCases/UseCaseSystem.cs` is the application without HTTP, one for the run: `AddKungFoodPostgres`, `AddKungFoodS3` and `AddKungFoodInteractors` wired as `Program.cs` wires them, connected as the application's role, with its messages in a schema of its own (`usecases`) and `AmbientClock`, a clock each test sets for itself. `Cookbooks/` is the first slice tested through it; `CookbookAdapterGuards.cs` there holds what only the adapter can show.
 
 Recipe photos: `Recipes/RecipePhotosOverTheApi.cs` adds a photo over the real API, waits for the background job, reads a variant (type, cache headers), replaces, removes and deletes the recipe, and checks another household and a signed-out request; `RowLevelSecurity/RecipePhotosUnderRowLevelSecurity.cs` runs the photo repository against Postgres with two households. (Written with issue 169; compiled, not run when written.)
 

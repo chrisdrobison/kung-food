@@ -5,7 +5,6 @@ using KungFood.Application.Recipes;
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
 using KungFood.Domain.Recipes;
-using KungFood.Specs.Cookbooks;
 using KungFood.Specs.Eaters;
 
 namespace KungFood.Specs.CookLog;
@@ -26,8 +25,11 @@ internal static class CookLogScenes
     public static CookLogVerdictDraft Says(Guid eater, Verdict verdict, string? note = null) =>
         new(eater, verdict, note);
 
-    public static Task<Recipe> MakeRecipe(SpecSystem system, SignedUpAccount who, string title) =>
-        CollectingRecipesInCookbooks.MakeRecipe(system, who, title);
+    public static async Task<Recipe> MakeRecipe(
+        SpecSystem system,
+        SignedUpAccount who,
+        string title
+    ) => (await system.Send<Result<Recipe>>(new CreateRecipe(who.Caller, title, [], []))).Value;
 
     public static async Task<Eater> AddEater(SpecSystem system, SignedUpAccount who, string name) =>
         (await system.Send<Result<Eater>>(new AddEater(who.Caller, name, []))).Value;

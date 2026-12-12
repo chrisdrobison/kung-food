@@ -1,0 +1,66 @@
+using FluentResults;
+using KungFood.Application.Households;
+using KungFood.Domain.Households;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Wolverine;
+
+namespace KungFood.Web.Tests;
+
+// The API host with nothing behind it: Wolverine's own test bus answers each message with what the test told it to,
+// so a request runs the route, the access policy, the binding and the mapping to HTTP, and no handler or repository.
+internal sealed class EdgeOnlySite : IDisposable
+{
+    private readonly WebApplicationFactory<Program> _site;
+    private readonly List<(Guid Account, Guid Household)> _members = [];
+
+    public EdgeOnlySite()
+    {
+        Bus.WhenInvokedMessageOf<ResolveCaller>(asked =>
+                !_members.Contains((asked.AccountId, asked.HouseholdId))
+            )
+            .RespondWith(Result.Fail<Caller>(new NoSuchHousehold()));
+        _site = new BuiltSite().WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IMessageBus>();
+                services.AddSingleton<IMessageBus>(Bus);
+                services
+                    .AddAuthentication()
+                    .AddScheme<AuthenticationSchemeOptions, TestAccountAuthentication>(
+                        TestAccountAuthentication.Name,
+                        _ => { }
+                    );
+                services.Configure<AuthenticationOptions>(options =>
+                {
+                    options.DefaultAuthenticateScheme = TestAccountAuthentication.Name;
+                    options.DefaultChallengeScheme = TestAccountAuthentication.Name;
+                });
+            })
+        );
+    }
+
+    public TestMessageContext Bus { get; } = new();
+
+    public void Member(Guid account, Guid household)
+    {
+        _members.Add((account, household));
+        Bus.WhenInvokedMessageOf<ResolveCaller>(asked =>
+                asked.AccountId == account && asked.HouseholdId == household
+            )
+            .RespondWith(Result.Ok(new Caller(account, household)));
+    }
+
+    public HttpClient Client(Guid? account = null)
+    {
+        var client = _site.CreateClient();
+        client.DefaultRequestHeaders.Add("X-KF-Request", "1");
+        if (account is { } id)
+            client.DefaultRequestHeaders.Add(TestAccountAuthentication.Header, id.ToString());
+        return client;
+    }
+
+    public void Dispose() => _site.Dispose();
+}
