@@ -88,6 +88,59 @@ public class RecipesUnderRowLevelSecurity
     }
 
     [Test]
+    public async Task A_recipe_an_assistant_wrote_keeps_its_token_name_and_id_with_no_import_through_postgres_and_an_update()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
+        var tokenId = Guid.NewGuid();
+        var provenance = new RecipeProvenance(
+            new Uri("https://cooks.example/stew"),
+            ExtractedMethod.AssistantSaved,
+            null,
+            new DateTimeOffset(2026, 12, 8, 9, 30, 0, TimeSpan.Zero),
+            2,
+            AssistantTokenName: "Claude Code on my laptop",
+            AssistantTokenId: tokenId
+        );
+        var recipe = Sample("Stew") with { Provenance = provenance };
+        var noAddress = Sample("Soup") with
+        {
+            Provenance = provenance with { SourceUrl = null, AssistantTokenId = null },
+        };
+
+        await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
+        await recipes.AddAsync(seeded.HouseholdA, noAddress, seeded.AccountA);
+        await recipes.ReplaceAsync(
+            seeded.HouseholdA,
+            recipe with
+            {
+                Title = "Better stew",
+                Version = 2,
+            },
+            1,
+            seeded.AccountA
+        );
+
+        var read = await recipes.FindAsync(seeded.HouseholdA, recipe.Id);
+        var soup = await recipes.FindAsync(seeded.HouseholdA, noAddress.Id);
+        await Assert.That(read!.Title).IsEqualTo("Better stew");
+        await Assert.That(read.Provenance!.Method).IsEqualTo(ExtractedMethod.AssistantSaved);
+        await Assert.That(read.Provenance.Kind).IsEqualTo(RecipeSourceKind.Assistant);
+        await Assert.That(read.Provenance.ImportId).IsNull();
+        await Assert.That(read.Provenance.AssistantTokenName).IsEqualTo("Claude Code on my laptop");
+        await Assert.That(read.Provenance.AssistantTokenId).IsEqualTo(tokenId);
+        await Assert.That(read.Provenance.SourceUrl).IsEqualTo(provenance.SourceUrl);
+        await Assert
+            .That(read.Provenance.ImportedAt.ToUnixTimeSeconds())
+            .IsEqualTo(provenance.ImportedAt.ToUnixTimeSeconds());
+        await Assert.That(soup!.Provenance!.SourceUrl).IsNull();
+        await Assert.That(soup.Provenance.AssistantTokenId).IsNull();
+        await Assert.That(await recipes.FindAsync(seeded.HouseholdB, recipe.Id)).IsNull();
+    }
+
+    [Test]
     public async Task A_range_of_a_third_to_two_thirds_round_trips_exactly_and_the_database_refuses_a_backwards_one()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);

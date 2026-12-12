@@ -87,7 +87,8 @@ public sealed class InMemoryAccessTokenRepository : IAccessTokenRepository
                         k.Token.Id,
                         k.Token.AccountId,
                         k.Token.HouseholdId,
-                        k.Token.Permissions
+                        k.Token.Permissions,
+                        k.Token.Name
                     ))
                     .FirstOrDefault()
             );

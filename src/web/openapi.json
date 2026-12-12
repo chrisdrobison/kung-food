@@ -6406,7 +6406,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060 and \u0060ChangeWeekPlan\u0060; none when it only reads."
+            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060 and \u0060ChangeRecipes\u0060; none when it only reads."
           },
           "lastUsedAt": {
             "type": [
@@ -7954,7 +7954,8 @@
           "PageText",
           "PastedText",
           "DocumentText",
-          "ImageRead"
+          "ImageRead",
+          "AssistantSaved"
         ],
         "type": "string",
         "description": "Which structured data of the page a draft was read from."
@@ -8571,7 +8572,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060 and \u0060ChangeWeekPlan\u0060; none when it only reads."
+            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060 and \u0060ChangeRecipes\u0060; none when it only reads."
           },
           "secret": {
             "type": "string",
@@ -8601,7 +8602,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What the token may do besides reading: any of \u0060ChangeShoppingList\u0060 and \u0060ChangeWeekPlan\u0060, each once. Read only when left out or empty. They cannot be changed later."
+            "description": "What the token may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060 and \u0060ChangeRecipes\u0060, each once. Read only when left out or empty. They cannot be changed later."
           }
         },
         "description": "An access token to make."
@@ -10240,13 +10241,16 @@
             "$ref": "#/components/schemas/ImportDraftMethod"
           },
           "importId": {
-            "type": "string",
-            "description": "The import it came from; that import holds the page\u0027s snapshot.",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The import it came from; that import holds the page\u0027s snapshot. Null for a recipe an assistant wrote.",
             "format": "uuid"
           },
           "importedAt": {
             "type": "string",
-            "description": "When the page was fetched.",
+            "description": "When the page was fetched, the text pasted, or the assistant saved the recipe.",
             "format": "date-time"
           },
           "parserVersion": {
@@ -10266,8 +10270,8 @@
             "description": "The model, or the models separated by commas, whose answers filled parts of the draft the member confirmed. Null when no model was used."
           },
           "kind": {
-            "description": "Whether the recipe came from a web address, from pasted text or from an uploaded file.",
-            "$ref": "#/components/schemas/ImportSourceKind"
+            "description": "Whether the recipe came from a web address, from pasted text, from an uploaded file or from an assistant.",
+            "$ref": "#/components/schemas/RecipeSourceKind"
           },
           "fileName": {
             "type": [
@@ -10275,9 +10279,27 @@
               "string"
             ],
             "description": "The uploaded file\u0027s name. Null unless the recipe came from a file."
+          },
+          "assistantTokenName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For a recipe an assistant wrote: the name of the access token it used, as it was named then. Null otherwise."
           }
         },
-        "description": "Where a recipe saved from an import came from and how it was read. Set when the recipe is saved; later edits never change it."
+        "description": "Where a recipe saved from an import, or written by an assistant, came from and how it was read. Set when the recipe is saved; later edits never change it."
+      },
+      "RecipeSourceKind": {
+        "enum": [
+          "Url",
+          "Text",
+          "File",
+          "Assistant"
+        ],
+        "type": "string",
+        "description": "Where a recipe came from.",
+        "default": "Url"
       },
       "RecipeTagItem": {
         "required": [

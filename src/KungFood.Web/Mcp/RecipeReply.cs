@@ -1,4 +1,5 @@
 using System.Text;
+using KungFood.Domain.Imports;
 using KungFood.Domain.Recipes;
 using KungFood.Web.Mcp.Outputs;
 using ModelContextProtocol.Protocol;
@@ -12,9 +13,16 @@ internal static class RecipeReply
 
     public static CallToolResult From(ScaledRecipe scaled)
     {
+        var output = Output(scaled);
+        return McpReply.Success(Text(output), output);
+    }
+
+    public static RecipeOutput Output(ScaledRecipe scaled)
+    {
         var recipe = scaled.Recipe;
-        var output = new RecipeOutput(
+        return new RecipeOutput(
             recipe.Id,
+            recipe.Version,
             recipe.Title,
             scaled.Scale.ToString(),
             scaled.Units.ToString(),
@@ -46,13 +54,13 @@ internal static class RecipeReply
             Source(recipe.Provenance),
             scaled.HasEstimates
         );
-        return McpReply.Success(Text(output), output);
     }
 
-    private static string Text(RecipeOutput recipe)
+    public static string Text(RecipeOutput recipe)
     {
         var text = new StringBuilder();
         text.AppendLine($"# {recipe.Title}");
+        text.AppendLine($"Version {recipe.Version}.");
         text.AppendLine(
             recipe.Scale == "1"
                 ? $"Amounts as written, in {recipe.Units} units."
@@ -108,6 +116,9 @@ internal static class RecipeReply
         provenance switch
         {
             null => null,
+            { Method: ExtractedMethod.AssistantSaved } assistant =>
+                $"saved by an assistant through the access token {assistant.AssistantTokenName}"
+                    + (assistant.SourceUrl is { } from ? $", from {from.AbsoluteUri}" : ""),
             { SourceUrl: { } url } => url.AbsoluteUri,
             { FileName: { } name } => $"imported from the file {name}",
             _ => "imported from pasted text",

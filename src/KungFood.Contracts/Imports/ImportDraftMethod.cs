@@ -23,4 +23,7 @@ public enum ImportDraftMethod
 
     /// <summary>The recipe was in a scan or a photo and an AI model read it.</summary>
     ImageRead,
+
+    /// <summary>An assistant wrote the recipe through an access token. Only a saved recipe has this.</summary>
+    AssistantSaved,
 }
