@@ -56,13 +56,13 @@ const hook = (app: Mounted, name: string) => section(app).querySelector<HTMLElem
 const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
 const inDialog = (name: string) => dialog()!.querySelector<HTMLButtonElement>(`[data-mcp-${name}]`)!
-const box = (app: Mounted, which: 'shopping' | 'plan') =>
+const box = (app: Mounted, which: 'shopping' | 'plan' | 'recipes') =>
   hook(app, `permission-${which}`)!.closest('[data-slot="item"]')!.querySelector<HTMLElement>('[role="checkbox"]')!
-const describing = (app: Mounted, which: 'shopping' | 'plan') =>
+const describing = (app: Mounted, which: 'shopping' | 'plan' | 'recipes') =>
   text(hook(app, `permission-${which}`)!.closest('[data-slot="item"]')!.querySelector('[data-slot="description"]'))
 const about = () => document.body.querySelector<HTMLElement>('[data-info-content]')
 const readOnlyBox = (app: Mounted) => hook(app, 'permission')!.querySelector<HTMLElement>('[role="checkbox"]')!
-const tick = (app: Mounted, which: 'shopping' | 'plan') => click(hook(app, `permission-${which}`))
+const tick = (app: Mounted, which: 'shopping' | 'plan' | 'recipes') => click(hook(app, `permission-${which}`))
 const click = (element: Element | null | undefined) => (element as HTMLElement).click()
 
 async function makeOne(app: Mounted, name = 'Claude Code on my laptop') {
@@ -124,7 +124,9 @@ describe('the Connect Claude section on the account page', () => {
       'Read only',
       'Change the shopping list',
       'Change the meal plan',
+      'Add and change recipes',
     ])
+    expect(text(about())).toContain('it cannot delete a recipe')
     expect(text(about())).toContain('every token can read this household’s recipes, meal plan and shopping list')
     expect(text(about())).toContain('add items, check them off and remove them')
     expect(text(about())).toContain('before it removes anything, but the token itself can remove')
@@ -134,13 +136,15 @@ describe('the Connect Claude section on the account page', () => {
     app.unmount()
   })
 
-  it('offers a named group of what a token may do: read only always on, then two choices both off', async () => {
+  it('offers a named group of what a token may do: read only always on, then three choices all off', async () => {
     const app = await open()
 
     const group = hook(app, 'permission')!
     expect(group.getAttribute('aria-label')).toBe('What the token may do')
     expect(text(hook(app, 'permission-shopping'))).toBe('Change the shopping list')
     expect(text(hook(app, 'permission-plan'))).toBe('Change the meal plan')
+    expect(text(hook(app, 'permission-recipes'))).toBe('Add and change recipes')
+    expect(box(app, 'recipes').getAttribute('aria-checked')).toBe('false')
     expect(readOnlyBox(app).getAttribute('aria-checked')).toBe('true')
     expect(readOnlyBox(app).hasAttribute('disabled')).toBe(true)
     expect(box(app, 'shopping').getAttribute('aria-checked')).toBe('false')
@@ -188,12 +192,37 @@ describe('the Connect Claude section on the account page', () => {
     expect(sent).toEqual(['POST Claude Code on my laptop [ChangeShoppingList,ChangeWeekPlan]'])
   })
 
+  it('says beside the box, in a few words, what a recipes token can do, and sends the choice', async () => {
+    const app = await open()
+
+    tick(app, 'recipes')
+    await vi.waitFor(() => expect(box(app, 'recipes').getAttribute('aria-checked')).toBe('true'))
+    expect(describing(app, 'recipes')).toBe('Save recipes, not delete them')
+    await makeOne(app)
+
+    expect(sent).toEqual(['POST Claude Code on my laptop [ChangeRecipes]'])
+  })
+
+  it('sends all three when all are ticked', async () => {
+    const app = await open()
+
+    for (const which of ['shopping', 'plan', 'recipes'] as const) {
+      tick(app, which)
+      await vi.waitFor(() => expect(box(app, which).getAttribute('aria-checked')).toBe('true'))
+    }
+    await makeOne(app)
+
+    expect(sent).toEqual(['POST Claude Code on my laptop [ChangeShoppingList,ChangeWeekPlan,ChangeRecipes]'])
+  })
+
   it('shows each token\'s permissions in words in the list', async () => {
     tokens = [
       ...tokens,
       { id: made, name: 'Phone', createdAt: '2026-12-15T09:00:00Z', lastUsedAt: null, permissions: ['ChangeShoppingList'] },
       { id: '7d6b0b1e-0000-4000-8000-000000000003', name: 'Planner', createdAt: '2026-12-15T09:00:00Z', permissions: ['ChangeWeekPlan'] },
       { id: '7d6b0b1e-0000-4000-8000-000000000004', name: 'Both', createdAt: '2026-12-15T09:00:00Z', permissions: ['ChangeShoppingList', 'ChangeWeekPlan'] },
+      { id: '7d6b0b1e-0000-4000-8000-000000000005', name: 'Writer', createdAt: '2026-12-15T09:00:00Z', permissions: ['ChangeRecipes'] },
+      { id: '7d6b0b1e-0000-4000-8000-000000000006', name: 'Everything', createdAt: '2026-12-15T09:00:00Z', permissions: ['ChangeShoppingList', 'ChangeWeekPlan', 'ChangeRecipes'] },
     ]
     const app = await open()
 
@@ -203,6 +232,8 @@ describe('the Connect Claude section on the account page', () => {
       'Can change the shopping list',
       'Can add to the meal plan',
       'Can change the shopping list and add to the meal plan',
+      'Can add and change recipes',
+      'Can change the shopping list, add to the meal plan and add and change recipes',
     ])
   })
 

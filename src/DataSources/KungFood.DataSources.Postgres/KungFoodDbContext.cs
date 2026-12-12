@@ -217,6 +217,9 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .Property(r => r.ProvenanceFileName)
                 .HasMaxLength(Domain.Imports.ImportRules.FileNameMaxLength);
             recipe
+                .Property(r => r.ProvenanceAssistantTokenName)
+                .HasMaxLength(Domain.AccessTokens.AccessTokenRules.NameMaxLength);
+            recipe
                 .HasOne<Household>()
                 .WithMany()
                 .HasForeignKey(r => r.HouseholdId)

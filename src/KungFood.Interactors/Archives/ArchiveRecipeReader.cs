@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Xml;
 using KungFood.Application.Recipes;
+using KungFood.Domain.AccessTokens;
 using KungFood.Domain.Imports;
 using KungFood.Domain.Recipes;
 using KungFood.Interactors.Recipes;
@@ -164,10 +165,12 @@ internal static class ArchiveRecipeReader
         var source = Text(provenance, "sourceUrl");
         var aiModel = Text(provenance, "aiModel");
         var fileName = Text(provenance, "fileName");
+        var tokenName = Text(provenance, "assistantTokenName");
         if (
             source?.Length > ImportRules.UrlMaxLength
             || aiModel?.Length > 300
             || fileName?.Length > ImportRules.FileNameMaxLength
+            || tokenName?.Length > AccessTokenRules.NameMaxLength
             || !Enum.TryParse<ExtractedMethod>(Text(provenance, "method"), out var method)
             || !Enum.IsDefined(method)
         )
@@ -180,7 +183,7 @@ internal static class ArchiveRecipeReader
                     ? uri
                 : throw new ArchiveFileException(NotARecipeFile),
             method,
-            Guid.CreateVersion7(),
+            method == ExtractedMethod.AssistantSaved ? null : Guid.CreateVersion7(),
             DateTimeOffset.Parse(
                 Text(provenance, "importedAt") ?? throw new FormatException(),
                 CultureInfo.InvariantCulture,
@@ -188,7 +191,8 @@ internal static class ArchiveRecipeReader
             ),
             Int(provenance, "parserVersion") ?? throw new FormatException(),
             aiModel,
-            fileName
+            fileName,
+            method == ExtractedMethod.AssistantSaved ? tokenName : null
         );
     }
 

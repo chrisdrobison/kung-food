@@ -18,6 +18,7 @@ export const permissionLabel = 'What the token may do'
 export const readPermission = 'ReadOnly'
 export const shoppingPermission = 'ChangeShoppingList'
 export const planPermission = 'ChangeWeekPlan'
+export const recipesPermission = 'ChangeRecipes'
 
 export interface TokenPermission {
   value: string
@@ -54,6 +55,14 @@ export const tokenPermissions: readonly TokenPermission[] = [
     detail: 'add meals, as you; it cannot move or remove them. Claude is asked to check with you before it adds, but the token itself can add.',
     can: 'add to the meal plan',
     hook: 'data-mcp-permission-plan',
+  },
+  {
+    value: recipesPermission,
+    label: 'Add and change recipes',
+    allows: 'Save recipes, not delete them',
+    detail: 'add recipes and change them, as you, a whole recipe at a time; every change is kept as a version you can restore, and it cannot delete a recipe or change its photo. Claude is asked to check with you before it saves, but the token itself can save.',
+    can: 'add and change recipes',
+    hook: 'data-mcp-permission-recipes',
   },
 ]
 

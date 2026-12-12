@@ -18,9 +18,9 @@ The use cases: one Wolverine handler class per slice, and `AddKungFoodInteractor
 
 `KungFood.Interactors/<Slice>/<Slice>Handlers.cs`, for example `Eaters/EaterHandlers.cs`. Its messages are in [`KungFood.Application`](../KungFood.Application/README.md).
 
-## Recipe photos
+## Slice notes
 
-`RecipePhotos/RecipePhotosHandlers.cs` is the slice of a recipe's photo ([ADR 0033](../../doc/decisions/0033-recipe-photos.md)): add (original stored, record replaced, `MakePhotoVariants` and, for a replaced photo, `RemovePhotoBlobs` published), remove, read an image, make the variants and remove blobs. `MakePhotoVariants` does nothing unless the photo is still processing and is the photo it names, so a retry is safe. One attempt may take `RecipePhotoRules.VariantsBudget`; past it the photo is failed, and `Configure` raises Wolverine's 60-second handler limit above the budget for this message so the limit never ends the work first. `RecipesHandlers` puts the photo on a recipe and its list item and sends `RemovePhotoBlobs` when a recipe with a photo is deleted.
+A slice that has rules of its own keeps them in `<Slice>/README.md` beside its handlers: what someone changing the slice must know and no ADR says. Record such a rule there and nowhere else ([hard rule 6](../../CLAUDE.md#hard-rules)). Today: [AccessTokens](AccessTokens/README.md), [Archives](Archives/README.md), [Calendar](Calendar/README.md), [CookLog](CookLog/README.md), [Cookbooks](Cookbooks/README.md), [Eaters](Eaters/README.md), [Export](Export/README.md), [Foods](Foods/README.md), [Imports](Imports/README.md), [Planning](Planning/README.md), [RecipePhotos](RecipePhotos/README.md), [Recipes](Recipes/README.md), [Shopping](Shopping/README.md).
 
 ## Tests
 
@@ -29,5 +29,3 @@ Write the spec first ([Specs README](../../tests/KungFood.Specs/README.md)):
 ```
 dotnet test --project tests/KungFood.Specs
 ```
-
-`ListRecipes` with a `Search` is handled by the same `Handle` as the plain list: blank is `ListAsync`, a longer-than-200 search is the `SearchTooLong` refusal, otherwise `SearchAsync` with the photos added ([ADR 0037](../../doc/decisions/0037-recipe-search.md)).

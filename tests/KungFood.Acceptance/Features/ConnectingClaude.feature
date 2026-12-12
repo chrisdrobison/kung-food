@@ -30,3 +30,15 @@ Feature: Connecting Claude
     And I open my plan
     And I go to the next week of my plan
     Then "Wednesday" lists the meal "Lentil soup" for everyone
+
+  Scenario: A token made to add and change recipes saves a recipe that the recipe list and the recipe page then show with its assistant source
+    Given "Casey Cook" has created an account and is signed in
+    When I open my account
+    And I make an access token named "Recipe helper" that can add and change recipes
+    Then asking the MCP server for its tools with the token lists 6 tools
+    When I ask the MCP server with the token to save the recipe "Smoky lentil stew" with the ingredient "2 cups brown lentils, rinsed" and the step "Simmer for 25 minutes."
+    And I open my recipes
+    Then I see 1 recipe titled "Smoky lentil stew"
+    When I open the recipe "Smoky lentil stew"
+    Then I see the ingredient "brown lentils" and the step "Simmer for 25 minutes."
+    And the recipe says it was saved by an assistant with the token "Recipe helper"
