@@ -120,9 +120,7 @@ async function confirmRemove() {
 <template>
   <section ref="root" aria-labelledby="eaters" class="rounded-lg border border-line bg-surface p-4 sm:p-6" data-eaters>
     <h2 id="eaters" class="text-lg font-semibold">People who eat here</h2>
-    <p class="mt-2 text-ink-muted">
-      Everyone who eats with you, so a cook, a planned meal and the foods someone does not eat can name them. Add someone with no sign-in, such as a child.
-    </p>
+    <p class="mt-2 text-ink-muted">Someone with no sign-in, such as a child, can be added.</p>
     <p v-if="props.offline || !online" class="mt-2 text-ink-muted" data-eaters-offline>{{ needsConnection }}</p>
     <p class="sr-only" role="status" aria-live="polite" data-eaters-announcement>{{ announcement }}</p>
 
@@ -191,11 +189,7 @@ async function confirmRemove() {
 
     <AppDialog v-model:open="removeOpen" :title="removing ? `Remove ${removing.name}?` : 'Remove this person?'">
       <div v-if="removing" class="space-y-3" data-eater-remove-confirm>
-        <p>{{ removing.name }} will no longer be listed here, on the cook form or on planned meals, and the foods {{ removing.name }} does not eat are deleted.</p>
-        <p>
-          What {{ removing.name }} said about recipes stays in the cook log under {{ removing.name }}'s name, but no longer counts when meals are suggested. This cannot
-          be undone: adding {{ removing.name }} again starts a new person, without any of this.
-        </p>
+        <p>The foods {{ removing.name }} does not eat are deleted and past verdicts stop counting. This cannot be undone.</p>
       </div>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="working" data-eater-remove-cancel @click="removeOpen = false" />

@@ -45,13 +45,13 @@ async function submit() {
     <div>
       <p class="font-heading text-xl font-semibold">Kung Food</p>
       <h1 class="mt-4 text-2xl font-semibold">Create your account</h1>
-      <p class="mt-2 text-ink-muted">Your device keeps a passkey that signs you in. You will not need a password.</p>
+      <p class="mt-2 text-ink-muted">A passkey on your device signs you in, with no password.</p>
     </div>
 
     <form ref="form" class="space-y-4" novalidate @submit.prevent="submit">
       <AppAlert v-if="!supported" tone="caution">{{ unsupportedMessage }}</AppAlert>
       <AppAlert v-else-if="session.status === 'unreachable'" tone="caution" title="You are offline">
-        Creating an account needs a connection. Try again when you are back online.
+        Creating an account needs a connection.
       </AppAlert>
       <AppField
         v-model="email"

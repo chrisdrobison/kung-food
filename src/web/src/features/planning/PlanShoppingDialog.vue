@@ -111,12 +111,12 @@ const added = computed(() => Number(done.value?.recipesAdded ?? 0))
       <AppAlert v-if="checkFailed" title="Could not read the shopping list">{{ checkFailed }}</AppAlert>
       <ul v-if="repeated.length > 0" class="space-y-1 text-sm">
         <li v-for="recipe in repeated" :key="recipe.id" data-plan-shop-total :data-recipe-id="recipe.id">
-          {{ recipe.title }} is planned {{ recipe.count }} times. It goes on once, at {{ factorWords(recipe.scale) }}.
+          {{ recipe.title }} is planned {{ recipe.count }} times and goes on once, at {{ factorWords(recipe.scale) }}.
         </li>
       </ul>
       <ul v-if="replaced.length > 0" class="space-y-1 text-sm">
         <li v-for="recipe in replaced" :key="recipe.id" data-plan-shop-replaces :data-recipe-id="recipe.id">
-          {{ recipe.title }} is already on the list. Its share will be replaced, including any lines you left out of it.
+          {{ recipe.title }} is already on the list: its share is replaced, lines you left out included.
         </li>
       </ul>
       <AppAlert v-if="problem" data-plan-problem>{{ problem }}</AppAlert>

@@ -236,7 +236,7 @@ describe('suggesting meals for the week', () => {
     await suggest(app)
 
     const line = dialog()!.querySelector('[data-plan-suggest-left-out]')!
-    expect(text(line)).toBe('3 recipes were left out because someone does not eat an ingredient.')
+    expect(text(line)).toBe('3 recipes were left out for foods someone does not eat; only recognised ingredient lines are checked.')
     expect(line.getAttribute('data-count')).toBe('3')
   })
 
@@ -245,7 +245,7 @@ describe('suggesting meals for the week', () => {
     const app = await open({ [`POST ${weekPath}/proposal`]: () => Response.json({ ...proposal(), leftOut: 1 }) })
     await suggest(app)
 
-    expect(text(dialog()!.querySelector('[data-plan-suggest-left-out]'))).toBe('1 recipe was left out because someone does not eat an ingredient.')
+    expect(text(dialog()!.querySelector('[data-plan-suggest-left-out]'))).toBe('1 recipe was left out for a food someone does not eat; only recognised ingredient lines are checked.')
   })
 
   it('has no left-out line when none were left out', async () => {
@@ -265,7 +265,7 @@ describe('suggesting meals for the week', () => {
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-suggest-empty]')).not.toBeNull())
 
     expect(text(dialog()!.querySelector('[data-plan-suggest-empty]'))).toBe('There is no recipe to suggest.')
-    expect(text(dialog()!.querySelector('[data-plan-suggest-left-out]'))).toBe('2 recipes were left out because someone does not eat an ingredient.')
+    expect(text(dialog()!.querySelector('[data-plan-suggest-left-out]'))).toBe('2 recipes were left out for foods someone does not eat; only recognised ingredient lines are checked.')
   })
 
   it('shows a day with no recipe left as such', async () => {

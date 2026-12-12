@@ -58,6 +58,9 @@ const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
 const inDialog = (name: string) => dialog()!.querySelector<HTMLButtonElement>(`[data-mcp-${name}]`)!
 const box = (app: Mounted, which: 'shopping' | 'plan') =>
   hook(app, `permission-${which}`)!.closest('[data-slot="item"]')!.querySelector<HTMLElement>('[role="checkbox"]')!
+const describing = (app: Mounted, which: 'shopping' | 'plan') =>
+  text(hook(app, `permission-${which}`)!.closest('[data-slot="item"]')!.querySelector('[data-slot="description"]'))
+const about = () => document.body.querySelector<HTMLElement>('[data-info-content]')
 const readOnlyBox = (app: Mounted) => hook(app, 'permission')!.querySelector<HTMLElement>('[role="checkbox"]')!
 const tick = (app: Mounted, which: 'shopping' | 'plan') => click(hook(app, `permission-${which}`))
 const click = (element: Element | null | undefined) => (element as HTMLElement).click()
@@ -102,19 +105,33 @@ describe('the Connect Claude section on the account page', () => {
     expect(hook(app, 'token')).toBeNull()
   })
 
-  it('says in plain words that a token lets its holder read the household and to revoke it if it leaks', async () => {
+  it('says in one sentence that whoever holds a token can do what it allows and to revoke one that leaks', async () => {
     const app = await open()
 
-    expect(text(hook(app, 'warning'))).toContain('Whoever holds a token can read this household')
-    expect(text(hook(app, 'warning'))).toContain('revoke it')
+    expect(text(hook(app, 'warning'))).toBe('Whoever holds a token can do what it allows, so revoke one that leaks.')
+    expect(text(hook(app, 'explanation'))!.split(' ').length).toBeLessThanOrEqual(12)
   })
 
-  it('says a token that can change the shopping list can also change it, and never promises that no token changes anything', async () => {
+  it('keeps the longer account behind an info button: what each permission allows, that Claude asks first but the token can act, and that it cannot be changed', async () => {
     const app = await open()
+    expect(text(section(app))).not.toContain('the token itself')
 
-    expect(text(hook(app, 'warning'))).toContain('can also add to the shopping list, check items off and remove them')
-    expect(text(hook(app, 'warning'))).toContain('add meals to it (it cannot move or remove them)')
-    expect(text(hook(app, 'explanation'))).not.toContain('It can only read')
+    click(hook(app, 'about'))
+    await vi.waitFor(() => expect(about()).not.toBeNull())
+
+    expect(hook(app, 'about')!.getAttribute('aria-label')).toBe('About access tokens')
+    expect([...about()!.querySelectorAll('[data-mcp-about-permissions] li')].map((li) => text(li)!.split(':')[0])).toEqual([
+      'Read only',
+      'Change the shopping list',
+      'Change the meal plan',
+    ])
+    expect(text(about())).toContain('every token can read this household’s recipes, meal plan and shopping list')
+    expect(text(about())).toContain('add items, check them off and remove them')
+    expect(text(about())).toContain('before it removes anything, but the token itself can remove')
+    expect(text(about())).toContain('it cannot move or remove them')
+    expect(text(about())).toContain('cannot be changed afterwards')
+    expect(text(about())).toContain('as private as a password')
+    app.unmount()
   })
 
   it('offers a named group of what a token may do: read only always on, then two choices both off', async () => {
@@ -128,30 +145,28 @@ describe('the Connect Claude section on the account page', () => {
     expect(readOnlyBox(app).hasAttribute('disabled')).toBe(true)
     expect(box(app, 'shopping').getAttribute('aria-checked')).toBe('false')
     expect(box(app, 'plan').getAttribute('aria-checked')).toBe('false')
-    expect(text(hook(app, 'permission-note'))).toContain('can only read: it changes nothing')
+    expect(describing(app, 'shopping')).toBe('Add, check off and remove items')
+    expect(describing(app, 'plan')).toBe('Add meals, not move or remove them')
+    expect(text(readOnlyBox(app).closest('[data-slot="item"]'))).toContain('Recipes, meal plan and shopping list')
   })
 
-  it('says what a token that changes the shopping list can do when that is ticked, and sends the choice', async () => {
+  it('sends the choice to change the shopping list, and no text grows when it is ticked', async () => {
     const app = await open()
+    const before = text(section(app))
 
     tick(app, 'shopping')
     await vi.waitFor(() => expect(box(app, 'shopping').getAttribute('aria-checked')).toBe('true'))
-    expect(text(hook(app, 'permission-note'))).toContain('add items, check them off and remove them')
-    expect(text(hook(app, 'permission-note'))).not.toContain('changes nothing')
-    expect(text(hook(app, 'permission-note'))).not.toContain('meal plan')
+    expect(text(section(app))).toBe(before)
     await makeOne(app)
 
     expect(sent).toEqual(['POST Claude Code on my laptop [ChangeShoppingList]'])
   })
 
-  it('says a token that changes the meal plan can only add to it, and sends the choice', async () => {
+  it('sends the choice to change the meal plan', async () => {
     const app = await open()
 
     tick(app, 'plan')
     await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
-    expect(text(hook(app, 'permission-note'))).toContain('add meals to the meal plan')
-    expect(text(hook(app, 'permission-note'))).toContain('cannot move or remove them')
-    expect(text(hook(app, 'permission-note'))).not.toContain('shopping list')
     await makeOne(app)
 
     expect(sent).toEqual(['POST Claude Code on my laptop [ChangeWeekPlan]'])
@@ -164,8 +179,6 @@ describe('the Connect Claude section on the account page', () => {
     await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
     tick(app, 'shopping')
     await vi.waitFor(() => expect(box(app, 'shopping').getAttribute('aria-checked')).toBe('true'))
-    expect(text(hook(app, 'permission-note'))).toContain('shopping list')
-    expect(text(hook(app, 'permission-note'))).toContain('meal plan')
     tick(app, 'plan')
     await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('false'))
     tick(app, 'plan')
@@ -189,7 +202,7 @@ describe('the Connect Claude section on the account page', () => {
       'Read only',
       'Can change the shopping list',
       'Can add to the meal plan',
-      'Can change the shopping list and the meal plan',
+      'Can change the shopping list and add to the meal plan',
     ])
   })
 
@@ -205,7 +218,7 @@ describe('the Connect Claude section on the account page', () => {
     expect(text(hook(app, 'command'))).toBe(
       `claude mcp add --transport http kung-food ${window.location.origin}/mcp --header "Authorization: Bearer ${secret}"`,
     )
-    expect(text(hook(app, 'shown-once'))).toContain('shown only now')
+    expect(text(hook(app, 'shown-once'))).toBe('Your token is readyIt is shown only now, so copy it.')
     expect(hook(app, 'copy-token')!.getAttribute('aria-label')).toBe('Copy the token')
     expect(hook(app, 'copy-address')!.getAttribute('aria-label')).toBe('Copy the server address')
     expect(hook(app, 'copy-command')!.getAttribute('aria-label')).toBe('Copy the Claude Code command')
@@ -241,7 +254,7 @@ describe('the Connect Claude section on the account page', () => {
 
     click(hook(app, 'make-button'))
 
-    await vi.waitFor(() => expect(text(section(app))).toContain('Name the token'))
+    await vi.waitFor(() => expect(text(section(app))).toContain('Enter a name for the token.'))
     expect(sent).toEqual([])
   })
 
@@ -311,7 +324,7 @@ describe('the Connect Claude section on the account page', () => {
     }))
     const app = await open()
 
-    expect(text(hook(app, 'full'))).toContain('the most there can be')
+    expect(text(hook(app, 'full'))).toBe('You have 10 tokens, the most allowed. Revoke one to make another.')
     expect((hook(app, 'make-button') as HTMLButtonElement).disabled).toBe(true)
   })
 

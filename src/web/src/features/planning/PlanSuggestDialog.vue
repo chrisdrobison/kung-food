@@ -38,10 +38,11 @@ const nothing = ref(false)
 const noMore = ref(false)
 const announcement = ref('')
 const leftOut = ref(0)
+const leftOutLimit = 'only recognised ingredient lines are checked.'
 const leftOutWords = computed(() =>
   leftOut.value === 1
-    ? '1 recipe was left out because someone does not eat an ingredient.'
-    : `${leftOut.value} recipes were left out because someone does not eat an ingredient.`,
+    ? `1 recipe was left out for a food someone does not eat; ${leftOutLimit}`
+    : `${leftOut.value} recipes were left out for foods someone does not eat; ${leftOutLimit}`,
 )
 
 const picks = computed(() => (proposed.value ?? []).flatMap((entry) => (entry.pick ? [{ day: entry.day, recipeId: entry.pick.recipeId }] : [])))
@@ -105,7 +106,7 @@ async function confirm() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" title="Suggest meals" description="Pick the days, and see a recipe for each. Nothing is added until you say so.">
+  <AppDialog v-model:open="open" title="Suggest meals" description="Nothing is added until you say so.">
     <div class="space-y-3" data-plan-suggest-dialog>
       <p class="sr-only" role="status" aria-live="polite" data-plan-suggest-announcement>{{ announcement }}</p>
 
@@ -122,7 +123,7 @@ async function confirm() {
         </ul>
         <p v-if="working" class="text-ink-muted" data-plan-suggest-loading>Looking for meals…</p>
         <p v-if="nothing" class="break-words" data-plan-suggest-empty>
-          There is no recipe to suggest.<template v-if="leftOut === 0"> Every recipe is already planned this week, or there are none yet.</template>
+          There is no recipe to suggest.
         </p>
         <p v-if="nothing && leftOut > 0" class="break-words" data-plan-suggest-left-out :data-count="leftOut">{{ leftOutWords }}</p>
       </template>

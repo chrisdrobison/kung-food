@@ -110,7 +110,7 @@ describe('downloading everything', () => {
     expect(link.textContent).toContain('Download everything')
     expect(link.getAttribute('href')).toBe(`/api/households/${householdId}/export`)
     expect(link.hasAttribute('download')).toBe(true)
-    expect(section.textContent).toContain('every recipe as a JSON-LD file')
+    expect(section.textContent).toContain('A zip of every recipe, saved version, photo and cookbook.')
     expect(headings.indexOf('Your data')).toBe(headings.indexOf('Connect Claude') + 1)
     expect(headings.indexOf('Sign out')).toBe(headings.indexOf('Your data') + 1)
     app.stop()

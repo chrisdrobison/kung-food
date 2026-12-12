@@ -15,28 +15,51 @@ export const lastUsedWords = (at: string | null | undefined) => (at ? `Last used
 
 export const permissionLabel = 'What the token may do'
 
+export const readPermission = 'ReadOnly'
 export const shoppingPermission = 'ChangeShoppingList'
 export const planPermission = 'ChangeWeekPlan'
 
-export const permissionWords = (permissions: readonly string[]) => {
-  const shopping = permissions.includes(shoppingPermission)
-  const plan = permissions.includes(planPermission)
-  if (shopping && plan) return 'Can change the shopping list and the meal plan'
-  if (shopping) return 'Can change the shopping list'
-  if (plan) return 'Can add to the meal plan'
-  return 'Read only'
+export interface TokenPermission {
+  value: string
+  label: string
+  /** A few words shown beside the checkbox. */
+  allows: string
+  /** The longer account, shown in the info popover after the label. */
+  detail: string
+  /** How a token's row names it after "Can"; absent for the permission every token has. */
+  can?: string
+  hook?: string
 }
 
-const shoppingNote =
-  'change the shopping list as you: add items, check them off and remove them. Claude is asked to check with you before it removes anything, but the token itself can remove'
-const planNote =
-  'add meals to the meal plan as you; it cannot move or remove them. Claude is asked to check with you before it adds, but the token itself can add'
+/** One entry per permission: a new permission is one more entry and nothing else. */
+export const tokenPermissions: readonly TokenPermission[] = [
+  {
+    value: readPermission,
+    label: 'Read only',
+    allows: 'Recipes, meal plan and shopping list',
+    detail: 'every token can read this household’s recipes, meal plan and shopping list.',
+  },
+  {
+    value: shoppingPermission,
+    label: 'Change the shopping list',
+    allows: 'Add, check off and remove items',
+    detail: 'add items, check them off and remove them, as you. Claude is asked to check with you before it removes anything, but the token itself can remove.',
+    can: 'change the shopping list',
+    hook: 'data-mcp-permission-shopping',
+  },
+  {
+    value: planPermission,
+    label: 'Change the meal plan',
+    allows: 'Add meals, not move or remove them',
+    detail: 'add meals, as you; it cannot move or remove them. Claude is asked to check with you before it adds, but the token itself can add.',
+    can: 'add to the meal plan',
+    hook: 'data-mcp-permission-plan',
+  },
+]
 
-export const permissionNote = (permissions: readonly string[]) => {
-  const shopping = permissions.includes(shoppingPermission)
-  const plan = permissions.includes(planPermission)
-  if (shopping && plan) return `It can read everything, ${shoppingNote}. It can also ${planNote}.`
-  if (shopping) return `It can read everything, and ${shoppingNote}.`
-  if (plan) return `It can read everything, and ${planNote}.`
-  return 'It can only read: it changes nothing.'
+const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
+
+export const permissionWords = (permissions: readonly string[]) => {
+  const can = tokenPermissions.filter((permission) => permission.can && permissions.includes(permission.value)).map((permission) => permission.can!)
+  return can.length > 0 ? `Can ${listed(can)}` : 'Read only'
 }

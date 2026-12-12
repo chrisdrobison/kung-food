@@ -85,7 +85,7 @@ describe('deleting a recipe', () => {
     await openDialog(app)
 
     expect(dialog()!.textContent).toContain('Delete this recipe?')
-    expect(dialog()!.textContent).toContain('This deletes the recipe and its history.')
+    expect(dialog()!.textContent).toContain('The recipe and its history are deleted for good.')
     expect(dialog()!.getAttribute('aria-labelledby')).toBeTruthy()
     await vi.waitFor(() => expect(document.activeElement).toBe(inDialog('Cancel')))
     expect(inDialog('Delete recipe').className).toMatch(/error/)
@@ -95,13 +95,13 @@ describe('deleting a recipe', () => {
     detail = imported(1)
     const page = await openRecipe()
     await openDialog(page)
-    expect(dialog()!.textContent).toContain('the recipe, its history and the saved copy of the page')
+    expect(dialog()!.textContent).toContain('The recipe, its history and the saved copy of the page are deleted for good.')
     page.unmount()
 
     detail = imported(1, 'Text')
     const text = await openRecipe()
     await openDialog(text)
-    expect(dialog()!.textContent).toContain('the recipe, its history and the pasted text')
+    expect(dialog()!.textContent).toContain('The recipe, its history and the pasted text are deleted for good.')
   })
 
   it('says how many times an edited recipe was edited', async () => {
@@ -110,7 +110,7 @@ describe('deleting a recipe', () => {
 
     await openDialog(app)
 
-    expect(dialog()!.textContent).toContain('edited 2 times')
+    expect(dialog()!.textContent).toContain('its history (2 edits)')
   })
 
   it('sends the request, then goes to the list with a message, the recipe gone from the list and the offline copies', async () => {

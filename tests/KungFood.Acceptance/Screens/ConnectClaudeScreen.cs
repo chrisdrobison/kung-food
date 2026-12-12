@@ -40,7 +40,8 @@ public sealed class ConnectClaudeScreen(Device device)
         await Expect(Section.Locator("[data-mcp-command]"))
             .ToContainTextAsync($"claude mcp add --transport http kung-food");
         await Expect(Section.Locator("[data-mcp-command]")).ToContainTextAsync(_token!);
-        await Expect(Section.Locator("[data-mcp-warning]")).ToContainTextAsync("can read");
+        await Expect(Section.Locator("[data-mcp-warning]"))
+            .ToContainTextAsync("Whoever holds a token can do what it allows");
     }
 
     public async Task ShouldListToolsWithTheTokenAsync(int count)

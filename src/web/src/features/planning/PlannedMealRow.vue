@@ -181,7 +181,6 @@ async function take() {
       v-if="confirming"
       :open="true"
       :title="`Remove ${name}?`"
-      description="Leftovers planned of a meal go when it goes."
       @update:open="(now) => !now && (confirming = false)"
     >
       <div data-plan-remove-confirm>

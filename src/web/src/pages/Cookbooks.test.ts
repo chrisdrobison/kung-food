@@ -86,11 +86,11 @@ describe('the cookbooks page', () => {
     expect(current).toEqual(['Cookbooks'])
   })
 
-  it('explains a cookbook in one sentence when there are none', async () => {
+  it('says there are no cookbooks yet and offers to make one', async () => {
     listed = []
-    const app = await open('/cookbooks', {}, 'You have none yet')
+    const app = await open('/cookbooks', {}, 'You have no cookbooks yet.')
 
-    expect(app.root.querySelector('[data-cookbooks-empty]')!.textContent).toContain('named, ordered collection')
+    expect(app.root.querySelector('[data-cookbooks-empty]')!.textContent).toBe('You have no cookbooks yet.')
     expect(app.button('New cookbook')).toBeDefined()
   })
 
@@ -103,7 +103,7 @@ describe('the cookbooks page', () => {
   it('makes a cookbook from a small dialog and opens it', async () => {
     listed = []
     const created = { id: bakeId, name: 'Weeknights', recipeCount: 0 }
-    const app = await open('/cookbooks', { [`POST ${base}/cookbooks`]: () => Response.json(created, { status: 201 }) }, 'You have none yet')
+    const app = await open('/cookbooks', { [`POST ${base}/cookbooks`]: () => Response.json(created, { status: 201 }) }, 'You have no cookbooks yet.')
     app.button('New cookbook').click()
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     const field = dialog()!.querySelector<HTMLInputElement>('input')!
@@ -236,7 +236,7 @@ describe('a cookbook page', () => {
     const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
     app.root.querySelector<HTMLButtonElement>('[data-cookbook-delete]')!.click()
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    expect(dialog()!.textContent).toContain('The recipes in it are kept.')
+    expect(dialog()!.textContent).toContain('Its recipes are kept.')
     await vi.waitFor(() => expect(document.activeElement).toBe(inDialog('Cancel')))
 
     inDialog('Delete cookbook').click()

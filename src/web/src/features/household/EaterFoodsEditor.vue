@@ -129,7 +129,7 @@ const remove = (food: string, name: string) =>
     </ul>
 
     <p v-if="full" class="text-ink-muted" data-eater-foods-full>
-      {{ eater.name }} has {{ maxFoodsPerEater }} foods, the most that can be kept. Remove one to add another.
+      {{ eater.name }} has {{ maxFoodsPerEater }} foods, the most allowed. Remove one to add another.
     </p>
     <template v-else-if="!offline">
       <AppSearchField

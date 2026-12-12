@@ -97,7 +97,7 @@ async function remove() {
     <AppDialog v-model:open="removeOpen" title="Delete this cook?">
       <div class="space-y-3">
         <p>
-          This removes the cook{{ removing ? ` on ${dateInWords(removing.cookedOn)}` : '' }} and its verdicts. The recipe itself stays.
+          The cook{{ removing ? ` on ${dateInWords(removing.cookedOn)}` : '' }} and its verdicts are removed.
         </p>
         <AppAlert v-if="problem">{{ problem }}</AppAlert>
       </div>

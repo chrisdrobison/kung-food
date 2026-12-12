@@ -95,10 +95,7 @@ public sealed class ImportScreen(Device device)
         Queue.GetByRole(AriaRole.Link, new() { Name = name }).ClickAsync();
 
     public async Task ShouldSayScansAreReadByAiAsync() =>
-        await Expect(Main)
-            .ToContainTextAsync(
-                "A scan or a photo is read by an AI model, and the file is sent to it."
-            );
+        await Expect(Main).ToContainTextAsync("A scan or photo is sent to an AI model.");
 
     public async Task ShouldShowTheFileTextAsync(string fragment) =>
         await Expect(
@@ -187,7 +184,7 @@ public sealed class ImportScreen(Device device)
     {
         await Expect(DuplicateNotice)
             .ToContainTextAsync("You already have this recipe from the same page");
-        await Expect(DuplicateNotice).ToContainTextAsync("save this one anyway, or cancel");
+        await Expect(DuplicateNotice).ToContainTextAsync("You can still save this one.");
     }
 
     public async Task ShouldNotWarnOfADuplicateAsync() =>

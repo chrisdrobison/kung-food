@@ -23,19 +23,15 @@ export function aiReviewOf(draft: ImportDraftDetail): AiReview | undefined {
 
 const list = (parts: string[]) => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`)
 
-/** One or two plain sentences: what AI filled in, and that it may be wrong. */
+/** One plain sentence: that AI may be wrong, and what to check. */
 export function aiNotice(review: AiReview): string {
   const parts = [review.title && 'the title', review.ingredients && 'the ingredients', review.steps && 'the steps'].filter(
     (part): part is string => !!part,
   )
   const lines = review.suggestedLines
-  if (review.scan) {
-    return `AI read ${list(parts)} from the scan or photo. AI can be wrong and there is no text to compare it with, so check what is marked against your file before you save.`
-  }
-  const filled = parts.length > 0 ? `AI copied ${list(parts)} from the page's text because the page's recipe data lacked ${parts.length === 1 ? 'it' : 'them'}.` : ''
-  const read =
-    lines > 0 ? `${filled ? 'It also' : 'AI'} read ${lines === 1 ? '1 ingredient line' : `${lines} ingredient lines`} the app could not.` : ''
-  return `${[filled, read].filter(Boolean).join(' ')} AI can be wrong, so check what is marked against the page before you save.`
+  if (review.scan) return `AI can be wrong: check ${list(parts)} against your file.`
+  if (lines > 0) parts.push(lines === 1 ? '1 marked ingredient line' : `${lines} marked ingredient lines`)
+  return `AI can be wrong: check ${list(parts)} against the page.`
 }
 
 /** The words of the mark beside a part AI filled in. */

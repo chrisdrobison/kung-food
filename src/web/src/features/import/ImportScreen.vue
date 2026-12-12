@@ -44,7 +44,7 @@ const progress = computed(() =>
   file.value
     ? detail.value?.state === 'Fetched'
       ? 'Reading the recipe from the file.'
-      : 'Reading the file. A scan or a photo is read by an AI model, which takes longer.'
+      : 'Reading the file. A scan or photo is read by AI, which takes longer.'
     : pasted.value
     ? 'Reading the recipe from the text.'
     : detail.value?.state === 'Fetched'
@@ -129,8 +129,7 @@ async function tryAgain() {
         <ImportPhoto v-if="photo" v-model:keep="keepPhoto" :photo="photo" :host="hostOf(sourceUrl)" />
         <DuplicateNotice v-if="duplicates" :notice="duplicates" />
         <AppAlert v-if="detail!.draft!.unsplit" tone="caution" title="This text could not be split" data-unsplit-notice>
-          No Ingredients or Method heading was found, so all of the text is in the first step, as one block. Cut it into
-          ingredients and steps by hand, using the {{ file ? 'text taken from the file' : 'pasted text' }} shown with the editor.
+          No Ingredients or Method heading was found, so all the text is in the first step.
         </AppAlert>
       </template>
       <template #aside>
@@ -161,7 +160,7 @@ async function tryAgain() {
         <div class="space-y-3 sm:max-w-xl">
           <p v-if="phase === 'progress'" data-progress>{{ progress }}</p>
           <AppAlert v-else tone="caution" title="This is taking longer than expected">
-            The import may still finish. Check again in a moment.
+            The import may still finish.
           </AppAlert>
           <p v-if="file && fileName" class="break-all text-ink-muted">{{ fileName }}</p>
           <p v-else-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>

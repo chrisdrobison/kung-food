@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
+import AppInfo from '@/ui/AppInfo.vue'
 import { useArchiveRestore } from './useArchiveRestore'
 
 defineProps<{ blocked: boolean }>()
@@ -27,11 +28,15 @@ async function submit() {
 
 <template>
   <div class="mt-6 border-t border-line pt-4" data-bring-in-archive-section>
-    <h3 class="text-base font-semibold">Bring in an archive</h3>
-    <p class="mt-1 text-ink-muted">
-      Choose a zip made by Download everything. Its recipes, photos and cookbooks are added to this household; nothing here is changed or replaced, and
-      a recipe that is already here is left alone. Saved versions stay behind.
-    </p>
+    <div class="flex items-center gap-1">
+      <h3 class="text-base font-semibold">Bring in an archive</h3>
+      <AppInfo label="About bringing in an archive" data-bring-in-archive-about>
+        <p>The recipes, photos and cookbooks in a zip made by Download everything are added to this household.</p>
+        <p>Nothing here is changed or replaced, and a recipe that is already here is left alone.</p>
+        <p>Saved versions in the zip are not brought in.</p>
+      </AppInfo>
+    </div>
+    <p class="text-ink-muted">Adds what is in a zip made by Download everything.</p>
     <form class="mt-3 flex flex-col gap-3" @submit.prevent="submit">
       <AppFileInput
         v-model="chosen"
@@ -56,7 +61,7 @@ async function submit() {
 
     <div v-if="restore && running" class="mt-3" role="status" data-archive-progress>
       <p class="font-semibold">Bringing in {{ restore.fileName ?? 'your archive' }}</p>
-      <p class="text-ink-muted">{{ progress }}. You can leave this page; it carries on and shows the result here when you come back.</p>
+      <p class="text-ink-muted">{{ progress }}. You can leave this page.</p>
     </div>
 
     <AppAlert v-else-if="restore?.state === 'Failed'" class="mt-3" data-archive-summary>

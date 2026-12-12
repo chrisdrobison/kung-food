@@ -310,8 +310,7 @@ describe('discarding an import that waits', () => {
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
 
     expect(dialog()!.textContent).toContain('Discard this import?')
-    expect(dialog()!.textContent).toContain('The saved copy of the file is removed.')
-    expect(dialog()!.textContent).toContain('Recipes you already chose from it keep their own imports.')
+    expect(dialog()!.textContent).toContain('The saved copy of the file is removed for good; recipes already chosen from it are kept.')
     inDialog('Cancel').click()
     await app.settle()
     expect(sent(app, 'DELETE', `${imports}/${parentId}`)).toHaveLength(0)

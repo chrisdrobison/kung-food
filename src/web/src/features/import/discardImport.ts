@@ -21,17 +21,12 @@ export function useDiscardImport(target: DiscardTarget, { discard = discardImpor
   const warning = computed(() => {
     const kept =
       target.kind === 'File'
-        ? 'The saved copy of the file is removed.'
+        ? 'The saved copy of the file'
         : target.kind === 'Text'
-          ? 'The saved text is removed.'
-          : 'The saved copy of the page is removed.'
-    const more =
-      target.state === 'NeedsChoice'
-        ? ' Recipes you already chose from it keep their own imports.'
-        : target.state === 'Drafted'
-          ? ' The draft is lost.'
-          : ''
-    return `${kept}${more} No recipe is saved or deleted. This cannot be undone.`
+          ? 'The saved text'
+          : 'The saved copy of the page'
+    if (target.state === 'Drafted') return `${kept} and the draft are removed for good.`
+    return `${kept} is removed for good${target.state === 'NeedsChoice' ? '; recipes already chosen from it are kept' : ''}.`
   })
 
   function ask() {

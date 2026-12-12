@@ -52,7 +52,7 @@ describe('account page', () => {
       s.textContent?.includes('Google is linked'),
     )!
 
-    expect(status.textContent).toContain('Both reach this account')
+    expect(status.textContent).toContain('You can now sign in with Google or your passkey.')
     expect(document.activeElement).toBe(status)
     app.stop()
   })

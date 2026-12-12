@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import AppTagInput from '@/ui/AppTagInput.vue'
 import { loadRecipeTags } from '../recipeSource'
-import { SUGGESTIONS_MAX, TAGS_MAX, TAG_MAX_LENGTH, suggestTags, type TagCount } from '../tags'
+import { SUGGESTIONS_MAX, suggestTags, type TagCount } from '../tags'
 import type { RecipeEditor } from './recipeEditor'
 import { useEditorMoves } from './useEditorMoves'
 
@@ -54,7 +54,7 @@ function remove(label: string) {
       :suggestions="suggestions"
       :notice="notice"
       :error="problem"
-      :hint="`Press Enter or type a comma to add. Up to ${TAGS_MAX} tags, ${TAG_MAX_LENGTH} characters each.`"
+      hint="Press Enter or a comma to add."
       @submit="submit"
       @pick="submit"
       @announce="announce"

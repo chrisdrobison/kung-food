@@ -36,10 +36,8 @@ describe('what AI filled in on a draft', () => {
 describe('a draft read from a scan or photo', () => {
   const scan = { title: true, ingredients: true, steps: true, suggestedLines: 0, scan: true }
 
-  it('says AI read the parts from the scan or photo and that there is no text to compare with', () => {
-    expect(aiNotice(scan)).toBe(
-      'AI read the title, the ingredients and the steps from the scan or photo. AI can be wrong and there is no text to compare it with, so check what is marked against your file before you save.',
-    )
+  it('says in one sentence that AI can be wrong and which parts to check against the file', () => {
+    expect(aiNotice(scan)).toBe('AI can be wrong: check the title, the ingredients and the steps against your file.')
   })
 
   it('words the marks for the scan, and for a page otherwise', () => {
@@ -49,19 +47,19 @@ describe('a draft read from a scan or photo', () => {
 })
 
 describe('the notice at the top of the review', () => {
-  it('names the parts copied from the page text and the lines AI read, in plain sentences', () => {
+  it('names the parts AI filled in and the lines it read, in one sentence', () => {
     expect(aiNotice({ title: true, ingredients: true, steps: true, suggestedLines: 3, scan: false })).toBe(
-      "AI copied the title, the ingredients and the steps from the page's text because the page's recipe data lacked them. It also read 3 ingredient lines the app could not. AI can be wrong, so check what is marked against the page before you save.",
+      'AI can be wrong: check the title, the ingredients, the steps and 3 marked ingredient lines against the page.',
     )
   })
 
   it('says only the lines when no part came from the page text', () => {
     expect(aiNotice({ title: false, ingredients: false, steps: false, suggestedLines: 1, scan: false })).toBe(
-      'AI read 1 ingredient line the app could not. AI can be wrong, so check what is marked against the page before you save.',
+      'AI can be wrong: check 1 marked ingredient line against the page.',
     )
   })
 
   it('says only the part when no line was read', () => {
-    expect(aiNotice({ title: false, ingredients: false, steps: true, suggestedLines: 0, scan: false })).toContain('AI copied the steps from')
+    expect(aiNotice({ title: false, ingredients: false, steps: true, suggestedLines: 0, scan: false })).toBe('AI can be wrong: check the steps against the page.')
   })
 })

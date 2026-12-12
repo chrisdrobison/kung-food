@@ -149,7 +149,7 @@ const matchLine = (recipe: RecipeListItem) =>
     </div>
 
     <div v-else-if="recipes?.length === 0" class="mt-4 space-y-3 sm:max-w-xl">
-      <p class="text-ink-muted">No recipes yet. Add the first one for your household.</p>
+      <p class="text-ink-muted">No recipes yet.</p>
       <div class="flex flex-wrap gap-3">
         <AppButton label="Add a recipe" to="/recipes/new" />
         <AppButton variant="secondary" label="Import from a web address" to="/recipes/import" />

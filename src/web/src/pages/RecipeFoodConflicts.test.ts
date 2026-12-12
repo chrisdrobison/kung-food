@@ -89,7 +89,7 @@ describe('the foods on a recipe that someone does not eat', () => {
 
     expect(app.root.querySelector('[data-recipe-conflicts]')).toBeNull()
     expect(app.root.querySelector('[data-conflicts-limit]')!.textContent).toBe(
-      'Kung Food checks only the ingredient lines it recognises, so the absence of a warning is not a promise that a recipe is safe.',
+      'No warning is not a promise of safety: only recognised ingredient lines are checked.',
     )
   })
 

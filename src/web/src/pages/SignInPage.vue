@@ -41,7 +41,7 @@ async function submit() {
     <div>
       <p class="font-heading text-xl font-semibold">Kung Food</p>
       <h1 class="mt-4 text-2xl font-semibold">Sign in</h1>
-      <p class="mt-2 text-ink-muted">Use the passkey saved on this device. You will not need a password.</p>
+      <p class="mt-2 text-ink-muted">Use the passkey saved on this device.</p>
     </div>
 
     <div v-if="refused" ref="notice">
@@ -51,7 +51,7 @@ async function submit() {
     <form ref="form" class="space-y-4" novalidate @submit.prevent="submit">
       <AppAlert v-if="!supported" tone="caution">{{ unsupportedMessage }}</AppAlert>
       <AppAlert v-else-if="session.status === 'unreachable'" tone="caution" title="You are offline">
-        Signing in needs a connection. Kung Food will check again when you are back online.
+        Signing in needs a connection.
       </AppAlert>
       <AppAlert v-if="failure" title="Could not sign you in">{{ failure }}</AppAlert>
       <AppButton

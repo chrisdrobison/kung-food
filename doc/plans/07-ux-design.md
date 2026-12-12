@@ -99,6 +99,10 @@ The light tokens live in `src/web/src/theme.css`, the single source. Role names 
 
 Market's large title band remains a candidate for cookbook covers and public share pages.
 
+## Words on screen
+
+An explanation is one short sentence: aim for 12 words, never more than 18. A clear heading, label or button needs none. A fact is said once per screen, not again in a note, a warning or a dialog. Anything longer goes behind the info button, `ui/AppInfo.vue` (an icon button with an accessible name that opens a popover). Hints are a few words. An empty state is one sentence and the action. A confirmation is the question, one sentence of consequence and the buttons. Errors still say what is wrong and what to do. Safety, privacy and honesty facts get shorter, never weaker.
+
 ## Screens still to design
 
 1. Recipe editor with grouped ingredients.

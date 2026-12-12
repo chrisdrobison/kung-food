@@ -140,7 +140,7 @@ describe('the history of a recipe saved three times', () => {
 
   it('says so for a recipe with no kept versions', async () => {
     const app = await openHistory(1360, online({ [`GET ${base}/versions`]: () => Response.json([]) }))
-    expect(app.root.querySelector('main')!.textContent).toContain('No versions are kept for this recipe yet')
+    expect(app.root.querySelector('main')!.textContent).toContain('No versions yet.')
     expect(entries(app)).toHaveLength(0)
   })
 })
@@ -160,7 +160,7 @@ describe('restoring a version', () => {
   it('asks first, and cancelling restores nothing', async () => {
     const app = await openHistory(1360, online({ [`POST ${base}/versions/1/restore`]: restored }))
     await ask(app, 2)
-    expect(entries(app)[2]!.textContent).toContain('The restore is saved as a new version')
+    expect(entries(app)[2]!.textContent).toContain('saved again as a new version, so nothing is lost')
     buttonIn(entries(app)[2]!, 'Cancel')!.click()
     await flushPromises()
     expect(buttonIn(entries(app)[2]!, 'Restore this version')).toBeDefined()
@@ -208,7 +208,7 @@ describe('restoring a version', () => {
     buttonIn(entries(app)[2]!, 'Restore version 1')!.click()
     await vi.waitFor(() => expect(entries(app)).toHaveLength(4))
 
-    expect(app.root.querySelector('main')!.textContent).toContain('Someone saved this recipe after you opened its history')
+    expect(app.root.querySelector('main')!.textContent).toContain('Someone saved this recipe since you opened its history')
   })
 
   it('shows the problem the API gives when the restore fails, and keeps the list', async () => {

@@ -23,7 +23,7 @@ export const methodSentence = (method: ImportDraftMethod, unsplit = false) =>
         : method === 'DocumentText'
           ? 'Read from the headings in the text taken from the file.'
           : method === 'ImageRead'
-            ? 'Read from a scan or photo by AI. There is no text to compare it with, so check it against your file.'
+            ? 'Read by AI from a scan or photo, so check it against your file.'
             : "The page has no recipe data, so AI copied the recipe from the page's text."
 
 /** What the draft lacks, in the words of the source: a page, or the text a member pasted or a file gave. */
