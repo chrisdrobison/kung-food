@@ -19,5 +19,5 @@ The four `KungFood.DataSources.Models*` libraries; the gateway's internals throu
 ## Run
 
 ```
-dotnet test --project tests/KungFood.Models.Tests
+./build.ps1 Test-Models
 ```

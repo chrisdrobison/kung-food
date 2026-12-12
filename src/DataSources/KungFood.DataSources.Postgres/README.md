@@ -25,7 +25,7 @@ One folder per slice: `Eaters/EaterRepository.cs`, `Eaters/Eater.cs`, `Eaters/Ea
 The adapters run against real Postgres, started by the AppHost:
 
 ```
-dotnet test --project tests/KungFood.Integration.Tests
+./build.ps1 Test-Integration
 ```
 
 It needs Docker.

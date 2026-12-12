@@ -1,6 +1,6 @@
 # Plans
 
-Planning documents for Kung Food. They state intent; what is built so far is under Status in [CLAUDE.md](../../CLAUDE.md) and in [../architecture](../architecture/README.md). Evidence behind the plans is in [../research](../research); claims there are tagged verified or unverified.
+Planning documents for Kung Food. They state intent; what is built and not built is in the roadmap, [08-roadmap.md](08-roadmap.md), and why a choice was made is in the [decision index](../decisions/README.md). Evidence behind the plans is in [../research](../research); claims there are tagged verified or unverified.
 
 | # | Document | Covers |
 |---|---|---|

@@ -19,9 +19,9 @@ The ports: interfaces the handlers use to reach storage and other outside system
 ## Tests
 
 ```
-dotnet test --project tests/KungFood.Specs
-dotnet test --project tests/KungFood.Imaging.Tests
-dotnet test --project tests/KungFood.Integration.Tests
+./build.ps1 Test-Specs
+./build.ps1 Test-Imaging
+./build.ps1 Test-Integration
 ```
 
 The second needs Docker.

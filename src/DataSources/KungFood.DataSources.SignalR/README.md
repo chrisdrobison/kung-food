@@ -21,5 +21,5 @@ The notices behind `IHouseholdNotices`: it tells a household's connected devices
 `tests/KungFood.Web.Tests/LiveShoppingListOverTheApi.cs` connects a real SignalR client to the in-process host. The Specs record notices with `KungFood.Testing.InMemoryHouseholdNotices`.
 
 ```
-dotnet test --project tests/KungFood.Web.Tests
+./build.ps1 Test-Web
 ```

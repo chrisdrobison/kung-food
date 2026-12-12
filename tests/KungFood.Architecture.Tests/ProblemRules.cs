@@ -2,26 +2,15 @@ using System.Text.RegularExpressions;
 
 namespace KungFood.Architecture.Tests;
 
-// Every way the API says no is a refusal in Application, a problem type in Web, and a line in doc/problems.md.
+// Every way the API says no is a refusal in Application and a problem type in Web (doc/problems.md is generated from those).
 public partial class ProblemRules
 {
-    [GeneratedRegex(@"urn:kungfood:problem:[a-z0-9-]+")]
-    private static partial Regex ProblemType();
-
     [GeneratedRegex(@"\bclass\s+(\w+)\s*(\([^)]*\))?\s*:\s*Error\b")]
     private static partial Regex ErrorSubclass();
 
     [Test]
     public async Task The_detectors_recognise_what_they_look_for()
     {
-        await Assert
-            .That(
-                ProblemType()
-                    .Matches("new(\"urn:kungfood:problem:email-taken\", \"x\")")
-                    .Single()
-                    .Value
-            )
-            .IsEqualTo("urn:kungfood:problem:email-taken");
         await Assert
             .That(
                 ErrorSubclass()
@@ -33,30 +22,6 @@ public partial class ProblemRules
         await Assert
             .That(ErrorSubclass().IsMatch("public sealed class Thing : Exception"))
             .IsFalse();
-    }
-
-    [Test]
-    public async Task Every_problem_type_the_web_project_names_is_listed_in_doc_problems()
-    {
-        var named = WebText()
-            .SelectMany(text => ProblemType().Matches(text).Select(m => m.Value))
-            .Distinct()
-            .Order()
-            .ToList();
-        var listed = File.ReadAllText(Path.Combine(SourceTree.Root, "doc", "problems.md"));
-
-        await Assert
-            .That(named)
-            .IsNotEmpty()
-            .Because(
-                "no problem type found in src/KungFood.Web; the rule below would pass vacuously."
-            );
-        await Assert
-            .That(named.Where(type => !listed.Contains(type, StringComparison.Ordinal)))
-            .IsEmpty()
-            .Because(
-                "doc/problems.md lists every problem type the API refuses under. Add the missing ones."
-            );
     }
 
     [Test]

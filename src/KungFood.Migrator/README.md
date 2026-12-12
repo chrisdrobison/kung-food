@@ -18,7 +18,7 @@ The migrations are in `src/DataSources/KungFood.DataSources.Postgres/Migrations/
 ## Tests
 
 ```
-dotnet test --project tests/KungFood.Integration.Tests
+./build.ps1 Test-Integration
 ```
 
 It needs Docker.

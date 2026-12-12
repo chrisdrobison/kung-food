@@ -63,10 +63,15 @@ void Run(
         throw new CakeException($"{tool} {arguments} ended with exit code {code}.");
 }
 
-void Test(string project, string results, IDictionary<string, string?>? environment = null) =>
+void Test(
+    string project,
+    string results,
+    IDictionary<string, string?>? environment = null,
+    string extraArguments = ""
+) =>
     Run(
         "dotnet",
-        $"test --project tests/{project} --configuration {configuration} --report-trx --results-directory TestResults/{results}",
+        $"test --project tests/{project} --configuration {configuration} --report-trx --results-directory TestResults/{results} {extraArguments}".TrimEnd(),
         environment: environment
     );
 
@@ -134,6 +139,17 @@ Task("Generate-Api")
     .Description("Regenerates the web app's API client from src/web/openapi.json.")
     .IsDependentOn("Web-Install")
     .Does(() => Npm("run generate:api"));
+
+Task("Generate-Problems")
+    .Description("Rewrites doc/problems.md from src/KungFood.Web/Problems/Problems.cs.")
+    .Does(() =>
+        Test(
+            "KungFood.Web.Tests",
+            "problems",
+            new Dictionary<string, string?>(withoutCloudCredentials) { ["UPDATE_PROBLEMS"] = "1" },
+            "--treenode-filter /*/*/ProblemsDocument/*"
+        )
+    );
 
 Task("Test-Integration")
     .Description("Real Postgres and blob store. Needs Docker and no running system.")
