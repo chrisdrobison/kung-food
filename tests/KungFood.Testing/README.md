@@ -13,6 +13,10 @@ A library of in-memory fakes and port contracts, shared by Specs, Web host, Imag
 3. Every fake of a repository port lives here, one per port, named `InMemory<Port>`; an architecture test fails one anywhere else (`Repository_fakes_live_in_KungFood_Testing`). A test that needs a particular world uses the fake's setup methods (`InMemoryHouseholdRepository.Add`, `Join`, `Leave`; `InMemoryEaterRepository.Add`; `InMemoryAccountRepository.Add`), not a new class. Where the Postgres adapter and a fake could differ, the fake follows the adapter.
 4. `InMemoryHouseholdRepository.WhereEveryHouseholdExists()` is the one deliberate departure from an adapter: every id is a household and every account a member until it leaves. It is for API host tests whose subject is not membership.
 
+## Contracts
+
+Four more ports have a contract, issue 238: `CookbookRepositoryContract`, `CookLogRepositoryContract`, `ShoppingListRepositoryContract` and `WeekPlanRepositoryContract`. Each is run in Specs against the fake (`InMemory<Port>Contract`, in the folder of its slice) and in Integration against the Postgres adapter (`Postgres<Port>Contract`, in `RowLevelSecurity/`, over `ContractHost`). The two that refer to recipes ask the subclass to make and remove a recipe, so the fake reads through the same recipe repository the cascade needs. A contract keeps times to whole seconds and states list order, household scope and the version rules; row-level security itself stays in the `*UnderRowLevelSecurity` tests.
+
 ## Where things go
 
 One contract and one fake per port with an adapter, in the project root. `ImageFixtures` reads the photos in `tests/fixtures/images`; `HostileImages` builds bomb-like inputs at run time. `DocumentFixtures` builds invented recipe PDFs and Word files, and hostile ones, at run time.

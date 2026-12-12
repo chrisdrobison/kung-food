@@ -35,7 +35,10 @@ public sealed class InMemoryWeekPlanRepository : IWeekPlanRepository
             );
             if (changed is null)
                 return Task.FromResult<WeekPlan?>(null);
-            _kept[(householdId, monday)] = changed;
+            _kept[(householdId, monday)] = changed with
+            {
+                Meals = [.. changed.Meals.OrderBy(m => m.Day).ThenBy(m => m.Position)],
+            };
             return Task.FromResult<WeekPlan?>(changed);
         }
     }
