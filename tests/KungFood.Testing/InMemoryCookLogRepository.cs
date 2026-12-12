@@ -93,7 +93,16 @@ public sealed class InMemoryCookLogRepository(IRecipeRepository recipes) : ICook
             return;
 
         lock (_lock)
+        {
+            if (
+                entry.PlannedMealId is { } meal
+                && _kept.Any(k => k.Household == householdId && k.Entry.PlannedMealId == meal)
+            )
+                throw new InvalidOperationException(
+                    "The planned meal already has an entry, as its unique index makes it."
+                );
             _kept.Add((householdId, entry));
+        }
     }
 
     public Task<bool> ReplaceAsync(

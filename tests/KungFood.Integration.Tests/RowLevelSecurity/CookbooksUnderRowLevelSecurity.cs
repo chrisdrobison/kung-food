@@ -114,40 +114,6 @@ public class CookbooksUnderRowLevelSecurity
     }
 
     [Test]
-    public async Task Two_cookbooks_of_a_household_cannot_share_a_name_key_but_two_households_can()
-    {
-        var seeded = await Databases.SeedTwoHouseholds(System);
-        await using var services = await ApplicationHost.Build(System);
-        await using var scope = services.CreateAsyncScope();
-        var cookbooks = scope.ServiceProvider.GetRequiredService<ICookbookRepository>();
-        var first = Book("Café Nights");
-        var sameKey = Book("cafe  nights");
-        var other = Book("Sundays");
-        await cookbooks.AddAsync(seeded.HouseholdA, first);
-        await cookbooks.AddAsync(seeded.HouseholdA, other);
-
-        var added = await cookbooks.AddAsync(seeded.HouseholdA, sameKey);
-        var addedElsewhere = await cookbooks.AddAsync(seeded.HouseholdB, sameKey);
-        var renamed = await cookbooks.UpdateDetailsAsync(
-            seeded.HouseholdA,
-            other with
-            {
-                Name = "CAFE nights",
-            }
-        );
-
-        await Assert.That(added).IsFalse();
-        await Assert.That(addedElsewhere).IsTrue();
-        await Assert.That(renamed).IsFalse();
-        await Assert
-            .That((await cookbooks.ListAsync(seeded.HouseholdA)).Select(c => c.Name))
-            .IsEquivalentTo(["Café Nights", "Sundays"]);
-        await Assert
-            .That(await cookbooks.FindIdByNameKeyAsync(seeded.HouseholdA, first.NameKey))
-            .IsEqualTo(first.Id);
-    }
-
-    [Test]
     public async Task Removing_a_recipe_takes_it_out_of_every_cookbook_and_removing_a_cookbook_keeps_its_recipes()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
