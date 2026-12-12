@@ -24,7 +24,7 @@ One folder per slice, one type per file: `Eaters/Eater.cs`, `Eaters/EaterRules.c
 No project of its own. Specs exercise it through the use cases:
 
 ```
-dotnet test --project tests/KungFood.Specs
+./build.ps1 Test-Specs
 ```
 
 `Recipes/RecipeSearchDocument.cs` is the plain text a recipe is searched by (title, ingredient lines, notes and steps), `RecipeMatch` and `RecipeMatchKind` say where a search matched, and `RecipeSnippet` cuts a note or step to at most 120 characters around the query ([ADR 0037](../../doc/decisions/0037-recipe-search.md)).

@@ -3,7 +3,7 @@
 Tests of the script in `tools/food-weights` ([ADR 0046](../../doc/decisions/0046-food-weights.md)). No Docker, no download: `Usda/` holds a tiny invented USDA-shaped folder (`food.csv`, `food_portion.csv`, rows made up to cover each case) and `Expected/food-weights.json` is what the script must write for it, byte for byte.
 
 ```
-dotnet test --project tests/KungFood.FoodWeights.Tests
+./build.ps1 Test-FoodWeights
 ```
 
 - `BuildingTheWeightsFile`: the output equals the expected file, is the same on a second run and for any order of the mapping, the report counts rows kept and dropped by reason, and the script fails on a missing id, a changed description, a food not in the catalogue and a food mapped twice.

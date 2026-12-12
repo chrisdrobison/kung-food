@@ -8,7 +8,7 @@ Each cell runs in its own child process so memory belongs to one photo. A warm c
 
 ## Run
 
-Release only; Debug numbers mean nothing. Close other work first.
+Release only; Debug numbers mean nothing. Close other work first. This is not a check, so it has no build target.
 
 ```
 dotnet build KungFood.slnx --configuration Release

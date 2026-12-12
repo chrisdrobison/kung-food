@@ -2,16 +2,34 @@
 
 A spec sends a command or query through the real Wolverine bus to the real handler, with in-memory fakes in place of ports. It needs no Docker, no database and no network, and the whole project runs in a couple of seconds.
 
-```
-./build.ps1 Test-Specs
-```
+Run it with `./build.ps1 Test-Specs`. The other tiers are `Test-Architecture` and, with Docker, `Test-Integration`; `./build.ps1 Test-Fast` runs every tier that needs no Docker.
 
 ## Writing one
 
-1. Name it as behaviour: `Pinning_a_fourth_note_is_refused_because_the_board_holds_three`.
-2. Start a `SpecSystem` per spec with the fakes it needs: `SpecSystem.StartAsync(services => ...)`. It calls `AddKungFoodInteractors`, so every handler in `KungFood.Interactors` is discovered. Accounts and households are written together by registration, so their specs start the system through `AccountsAndHouseholds.StartAsync()`, which registers both fakes.
+1. Name it as behaviour: `An_update_with_a_bad_name_changes_nothing`.
+2. Start a `SpecSystem` per spec with the fakes it needs: `SpecSystem.StartAsync(services => ...)`. It calls `AddKungFoodInteractors`, so every handler in `KungFood.Interactors` is discovered. Most specs need accounts, households, eaters and recipes together, so they start the system through `AccountsAndHouseholds.StartAsync()`, which registers every in-memory fake and a `FakeClock` the spec can move.
 3. Send the command with `system.Send<TResult>(command)`.
-4. Assert on the returned result and on what the fake holds through its public surface (`system.Fake<InMemoryNoteBoard>().Notes`).
+4. Assert on the returned result and on what a later query returns. Reach into a fake through its public surface only when no query shows the fact (`system.Fake<InMemoryAccessTokenRepository>().StoredHashes`).
+
+A real spec, from `Eaters/ChangingEaters.cs`:
+
+```csharp
+[Test]
+public async Task An_update_with_a_bad_name_changes_nothing()
+{
+    await using var system = await AccountsAndHouseholds.StartAsync();
+    var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
+    var robin = (
+        await system.Send<Result<Eater>>(new AddEater(sam.Caller, "Robin", [DietaryFlag.NutFree]))
+    ).Value;
+
+    var refused = await system.Send<Result<Eater>>(new UpdateEater(sam.Caller, robin.Id, " ", []));
+    var read = await system.Send<Result<Eater>>(new GetEater(sam.Caller, robin.Id));
+
+    await Assert.That(refused.HasError<EaterNameMissing>()).IsTrue();
+    await Assert.That(read.Value.Name).IsEqualTo("Robin");
+}
+```
 
 A fake is a small working implementation of one port (an interface in `KungFood.Repositories`), in memory. A repository port has one, in `KungFood.Testing`; extend it, do not write another. Domain rules are asserted here and not again in `KungFood.Web.Tests` ([tests README](../README.md#what-goes-where)).
 

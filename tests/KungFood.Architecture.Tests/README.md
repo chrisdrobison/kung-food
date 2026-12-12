@@ -18,7 +18,8 @@ The rules of the layout, as tests. They read the `.csproj` files, the restored p
 | `WebLayoutRules` | The root of `src/KungFood.Web` holds `Program.cs` and `AssemblyInfo.cs` only |
 | `IdentityBoundaryRules` | Identity stays in `KungFood.Web/Auth`, and only `Program.cs` names a data source |
 | `HouseholdScopeRules` | Every message and port method is household-scoped or listed in `HouseholdScopeAllowList.cs` |
-| `ProblemRules` | Every problem type and refusal is listed and mapped |
+| `DecisionIndexRules` | Every decision record has a row in `doc/decisions/README.md`, and every row names a file |
+| `ProblemRules` | Every refusal declared in Application is turned into a problem by the web project |
 | `OneTypePerFile` | One top-level type per file, file-scoped namespaces |
 
 ## Rules
@@ -33,5 +34,5 @@ One file per rule family, `<Family>Rules.cs`. The helpers (`SourceTree`, `TypeDe
 ## Run
 
 ```
-dotnet test --project tests/KungFood.Architecture.Tests
+./build.ps1 Test-Architecture
 ```
