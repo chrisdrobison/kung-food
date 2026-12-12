@@ -31,6 +31,10 @@ public sealed class Recipe
 
     public string? ProvenanceFileName { get; set; }
 
+    public string? ProvenanceAssistantTokenName { get; set; }
+
+    public Guid? ProvenanceAssistantTokenId { get; set; }
+
     public BigInteger? YieldNumerator { get; set; }
 
     public BigInteger? YieldDenominator { get; set; }

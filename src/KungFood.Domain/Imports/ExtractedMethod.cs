@@ -17,4 +17,7 @@ public enum ExtractedMethod
 
     /// <summary>The recipe was in a scanned PDF, a photo or the pictures of a Word file, and a model read it.</summary>
     ImageRead,
+
+    /// <summary>The recipe was written by a member's assistant through an access token; no page or file was read.</summary>
+    AssistantSaved,
 }

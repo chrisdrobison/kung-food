@@ -9,4 +9,6 @@ internal static class McpAccessPolicy
     public const string ChangeShoppingList = "McpChangeShoppingList";
 
     public const string ChangeWeekPlan = "McpChangeWeekPlan";
+
+    public const string ChangeRecipes = "McpChangeRecipes";
 }

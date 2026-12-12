@@ -31,7 +31,7 @@ export type AccessTokenDetail = {
      */
     createdAt: string;
     /**
-     * What it may do besides reading: any of `ChangeShoppingList` and `ChangeWeekPlan`; none when it only reads.
+     * What it may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan` and `ChangeRecipes`; none when it only reads.
      */
     permissions: Array<string>;
     /**
@@ -889,7 +889,7 @@ export type ImportDraftLineDetail = {
 /**
  * Which structured data of the page a draft was read from.
  */
-export type ImportDraftMethod = 'JsonLd' | 'Microdata' | 'PageText' | 'PastedText' | 'DocumentText' | 'ImageRead';
+export type ImportDraftMethod = 'JsonLd' | 'Microdata' | 'PageText' | 'PastedText' | 'DocumentText' | 'ImageRead' | 'AssistantSaved';
 
 export type ImportDraftStepGroupDetail = {
     /**
@@ -1226,7 +1226,7 @@ export type MadeAccessToken = {
      */
     createdAt: string;
     /**
-     * What it may do besides reading: any of `ChangeShoppingList` and `ChangeWeekPlan`; none when it only reads.
+     * What it may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan` and `ChangeRecipes`; none when it only reads.
      */
     permissions: Array<string>;
     /**
@@ -1244,7 +1244,7 @@ export type NewAccessToken = {
      */
     name: null | string;
     /**
-     * What the token may do besides reading: any of `ChangeShoppingList` and `ChangeWeekPlan`, each once. Read only when left out or empty. They cannot be changed later.
+     * What the token may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan` and `ChangeRecipes`, each once. Read only when left out or empty. They cannot be changed later.
      */
     permissions?: null | Array<string>;
 };
@@ -1992,7 +1992,7 @@ export type RecipePlannedDetail = {
 };
 
 /**
- * Where a recipe saved from an import came from and how it was read. Set when the recipe is saved; later edits never change it.
+ * Where a recipe saved from an import, or written by an assistant, came from and how it was read. Set when the recipe is saved; later edits never change it.
  */
 export type RecipeProvenanceDetail = {
     /**
@@ -2004,11 +2004,11 @@ export type RecipeProvenanceDetail = {
      */
     method: ImportDraftMethod;
     /**
-     * The import it came from; that import holds the page's snapshot.
+     * The import it came from; that import holds the page's snapshot. Null for a recipe an assistant wrote.
      */
-    importId: string;
+    importId: null | string;
     /**
-     * When the page was fetched.
+     * When the page was fetched, the text pasted, or the assistant saved the recipe.
      */
     importedAt: string;
     /**
@@ -2020,14 +2020,23 @@ export type RecipeProvenanceDetail = {
      */
     aiModel?: null | string;
     /**
-     * Whether the recipe came from a web address, from pasted text or from an uploaded file.
+     * Whether the recipe came from a web address, from pasted text, from an uploaded file or from an assistant.
      */
-    kind?: ImportSourceKind;
+    kind?: RecipeSourceKind;
     /**
      * The uploaded file's name. Null unless the recipe came from a file.
      */
     fileName?: null | string;
+    /**
+     * For a recipe an assistant wrote: the name of the access token it used, as it was named then. Null otherwise.
+     */
+    assistantTokenName?: null | string;
 };
+
+/**
+ * Where a recipe came from.
+ */
+export type RecipeSourceKind = 'Url' | 'Text' | 'File' | 'Assistant';
 
 /**
  * A tag in use in a household.

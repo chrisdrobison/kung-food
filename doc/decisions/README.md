@@ -67,3 +67,4 @@ A test fails when a file has no row or a row has no file.
 | [0061](0061-mcp-server-with-access-tokens.md) | MCP server with access tokens | MCP | accepted |
 | [0062](0062-mcp-shopping-list-changes.md) | MCP shopping list changes | MCP | accepted |
 | [0063](0063-mcp-week-plan-tools.md) | MCP week plan tools | MCP | accepted |
+| [0064](0064-mcp-save-recipe.md) | MCP `save_recipe`: an assistant makes or changes a recipe | MCP | accepted |

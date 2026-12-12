@@ -208,6 +208,25 @@ describe('where a recipe came from', () => {
   })
 })
 
+describe('a recipe an assistant saved', () => {
+  const assistant = { importId: null, importedAt: '2026-12-09T00:00:00Z', parserVersion: 2, method: 'AssistantSaved' as const, kind: 'Assistant' as const }
+
+  it('names the token and has no import, so deleting it is not asked as for an imported recipe', () => {
+    const recipe = recipeFromApi({ ...soup, provenance: { ...assistant, sourceUrl: null, assistantTokenName: 'Laptop' } })
+
+    expect(recipe.source).toEqual({ kind: 'assistant', tokenName: 'Laptop' })
+    expect(recipe.imported).toBeNull()
+  })
+
+  it('keeps the address only when it is a web address', () => {
+    const linked = recipeFromApi({ ...soup, provenance: { ...assistant, sourceUrl: 'https://recipes.example/stew', assistantTokenName: 'Laptop' } })
+    const hostile = recipeFromApi({ ...soup, provenance: { ...assistant, sourceUrl: 'javascript:alert(1)', assistantTokenName: 'Laptop' } })
+
+    expect(linked.source).toEqual({ kind: 'assistant', tokenName: 'Laptop', link: { url: 'https://recipes.example/stew', host: 'recipes.example' } })
+    expect(hostile.source).toEqual({ kind: 'assistant', tokenName: 'Laptop' })
+  })
+})
+
 describe('a line the catalogue knows', () => {
   it('keeps the food it was matched to and reads a line with none as having none', () => {
     const known = only({ knownFood: { id: 'green-onion', name: 'Green onion', category: 'Vegetable', aisle: 'Produce' } })

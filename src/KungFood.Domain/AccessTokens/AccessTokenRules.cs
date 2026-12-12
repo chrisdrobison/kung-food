@@ -38,7 +38,9 @@ public static class AccessTokenRules
             : null;
 
     public const AccessTokenPermissions AllPermissions =
-        AccessTokenPermissions.ChangeShoppingList | AccessTokenPermissions.ChangeWeekPlan;
+        AccessTokenPermissions.ChangeShoppingList
+        | AccessTokenPermissions.ChangeWeekPlan
+        | AccessTokenPermissions.ChangeRecipes;
 
     /// <summary>True when every permission in <paramref name="needed"/> is one this token has been given.</summary>
     public static bool Holds(AccessTokenPermissions held, AccessTokenPermissions needed) =>

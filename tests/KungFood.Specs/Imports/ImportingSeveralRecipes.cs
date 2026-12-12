@@ -246,7 +246,7 @@ public class ImportingSeveralRecipes
         )
             .Value
             .Provenance!;
-        await Assert.That(provenance.Kind).IsEqualTo(ImportSourceKind.File);
+        await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.File);
         await Assert.That(provenance.FileName).IsEqualTo("cookbook.pdf");
         await Assert.That(provenance.ImportId).IsEqualTo(child.Id);
         await Assert
@@ -282,7 +282,7 @@ public class ImportingSeveralRecipes
         )
             .Value
             .Provenance!;
-        await Assert.That(provenance.Kind).IsEqualTo(ImportSourceKind.Text);
+        await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.Text);
     }
 
     [Test]

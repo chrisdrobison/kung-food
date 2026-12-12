@@ -10,7 +10,7 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 |---|---|---|
 | `urn:kungfood:problem:access-token-limit-reached` | 409 | A member already has 10 access tokens in the household. Revoke one first. |
 | `urn:kungfood:problem:access-token-name-invalid` | 400 | A member made an access token with a name that is blank, over 60 characters or has a control character. |
-| `urn:kungfood:problem:access-token-permission-invalid` | 400 | A member made an access token with a permission name that is not `ChangeShoppingList` or `ChangeWeekPlan`, or named one twice. |
+| `urn:kungfood:problem:access-token-permission-invalid` | 400 | A member made an access token with a permission name that is not `ChangeShoppingList`, `ChangeWeekPlan` or `ChangeRecipes`, or named one twice. |
 | `urn:kungfood:problem:archive-invalid` | 400 | The file to bring in (`POST .../archive-restores`, part `file`) is missing, empty, not a zip or a damaged one, or not a Kung Food archive (no readable `manifest.json` of format version 1), or it breaks a guard of ADR 0043: more than 10,000 entries, an entry larger than 20 MB or the entries together larger than 256 MB once unpacked as declared, an entry name that is absolute, holds `..` or a backslash or a control character, or two entries of the layout with one name. The detail says which. Nothing is recorded or stored. |
 | `urn:kungfood:problem:archive-too-large` | 413 | The file to bring in is larger than 100 MB (`ArchiveRules.UploadMaxBytes`), or the request body is larger than that plus a little for the multipart framing. Nothing is recorded or stored. |
 | `urn:kungfood:problem:calendar-feed-already-on` | 409 | A member tried to turn on the calendar feed while it is on. Make a new address instead. |

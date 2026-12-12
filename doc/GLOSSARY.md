@@ -106,7 +106,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Planned meal outcome | How a planned recipe meal went: none, cooked or skipped ([ADR 0054](decisions/0054-how-did-it-go.md)). |
 | Calendar feed | A household's planned meals as an iCalendar address a calendar app subscribes to ([ADR 0060](decisions/0060-calendar-feed.md)). |
 | Access token | A secret a member makes so an assistant can reach the household's data through the MCP server ([ADR 0061](decisions/0061-mcp-server-with-access-tokens.md)). Type: `AccessToken`. |
-| Token permission | What an access token may do besides read ([ADR 0062](decisions/0062-mcp-shopping-list-changes.md), [ADR 0063](decisions/0063-mcp-week-plan-tools.md)). Type: `AccessTokenPermissions`. |
+| Token permission | What an access token may do besides read ([ADR 0062](decisions/0062-mcp-shopping-list-changes.md), [ADR 0063](decisions/0063-mcp-week-plan-tools.md), [ADR 0064](decisions/0064-mcp-save-recipe.md)). Type: `AccessTokenPermissions`. |
 | MCP server | The `/mcp` endpoint of the main host, for a member's own assistant ([ADR 0061](decisions/0061-mcp-server-with-access-tokens.md)). |
 | Eating out | A planned meal with no recipe and scale 1: a place in the plan with who eats and a note. |
 | Week plan | A household's planned meals for a week, named by its Monday ([ADR 0051](decisions/0051-week-plan-by-hand.md)). |
