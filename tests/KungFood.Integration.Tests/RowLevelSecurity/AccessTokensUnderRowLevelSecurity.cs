@@ -48,6 +48,63 @@ public class AccessTokensUnderRowLevelSecurity
     }
 
     [Test]
+    public async Task A_tokens_permission_is_kept_listed_and_found_by_its_hash_and_a_token_made_without_one_is_read_only()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var tokens = scope.ServiceProvider.GetRequiredService<IAccessTokenRepository>();
+        var shopperHash = AccessTokenRules.HashOf(AccessTokenRules.NewSecret())!;
+        var readerHash = AccessTokenRules.HashOf(AccessTokenRules.NewSecret())!;
+        var shopper = Token(seeded.HouseholdA, seeded.AccountA) with
+        {
+            Permissions = AccessTokenPermissions.ChangeShoppingList,
+        };
+        var reader = Token(seeded.HouseholdA, seeded.AccountA);
+        await tokens.AddAsync(seeded.HouseholdA, shopper, shopperHash, 10);
+        await tokens.AddAsync(seeded.HouseholdA, reader, readerHash, 10);
+
+        var foundShopper = await tokens.FindAsync(shopperHash);
+        var foundReader = await tokens.FindAsync(readerHash);
+        var listed = await tokens.ListAsync(seeded.HouseholdA, seeded.AccountA);
+
+        await Assert
+            .That(foundShopper!.Permissions)
+            .IsEqualTo(AccessTokenPermissions.ChangeShoppingList);
+        await Assert.That(foundReader!.Permissions).IsEqualTo(AccessTokenPermissions.ReadOnly);
+        await Assert
+            .That(listed.Single(t => t.Id == shopper.Id).Permissions)
+            .IsEqualTo(AccessTokenPermissions.ChangeShoppingList);
+        await Assert
+            .That(listed.Single(t => t.Id == reader.Id).Permissions)
+            .IsEqualTo(AccessTokenPermissions.ReadOnly);
+    }
+
+    [Test]
+    public async Task A_token_row_inserted_without_a_permission_as_every_token_before_this_column_is_read_only()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var tokens = scope.ServiceProvider.GetRequiredService<IAccessTokenRepository>();
+        var hash = AccessTokenRules.HashOf(AccessTokenRules.NewSecret())!;
+        await using (var admin = await Databases.Open(System, Databases.AdminResource))
+            await Databases.Run(
+                admin,
+                "INSERT INTO \"AccessTokens\" (\"Id\", \"HouseholdId\", \"AccountId\", \"Name\", \"SecretHash\", \"CreatedAt\") VALUES (@id, @household, @account, 'Old', @hash, @made)",
+                ("id", Guid.NewGuid()),
+                ("household", seeded.HouseholdA),
+                ("account", seeded.AccountA),
+                ("hash", hash),
+                ("made", Made)
+            );
+
+        var found = await tokens.FindAsync(hash);
+
+        await Assert.That(found!.Permissions).IsEqualTo(AccessTokenPermissions.ReadOnly);
+    }
+
+    [Test]
     public async Task A_revoked_token_is_found_no_more_and_a_member_sees_only_their_own_tokens()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
@@ -147,7 +204,7 @@ public class AccessTokensUnderRowLevelSecurity
 
         await Assert.That(stored).IsEquivalentTo(hash);
         await Assert.That(stored.Length).IsEqualTo(32);
-        await Assert.That(columns).IsEqualTo(7L);
+        await Assert.That(columns).IsEqualTo(8L);
         await Assert.That(stored).IsNotEquivalentTo(Encoding.ASCII.GetBytes(secret));
     }
 

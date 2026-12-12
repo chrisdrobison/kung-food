@@ -473,6 +473,12 @@ internal static class Problems
         StatusCodes.Status400BadRequest
     );
 
+    internal static readonly Problem AccessTokenPermissionInvalid = new(
+        "urn:kungfood:problem:access-token-permission-invalid",
+        "The access token's permission is not known",
+        StatusCodes.Status400BadRequest
+    );
+
     internal static readonly Problem AccessTokenLimitReached = new(
         "urn:kungfood:problem:access-token-limit-reached",
         "Too many access tokens",

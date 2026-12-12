@@ -31,10 +31,19 @@ export type AccessTokenDetail = {
      */
     createdAt: string;
     /**
+     * What it may do besides reading.
+     */
+    permission: AccessTokenPermission;
+    /**
      * When it was last used, to within a minute. Absent until it is first used.
      */
     lastUsedAt?: null | string;
 };
+
+/**
+ * What an access token may do. Every token can read the household's recipes, plan and shopping list; this is what more it can do. Chosen when the token is made and never changed.
+ */
+export type AccessTokenPermission = 'ReadOnly' | 'ChangeShoppingList';
 
 /**
  * The signed-in account.
@@ -1222,7 +1231,11 @@ export type MadeAccessToken = {
      */
     createdAt: string;
     /**
-     * The token, `kf_` and 43 URL-safe characters. Whoever holds it can read the household's recipes, plan and shopping list as this member.
+     * What it may do besides reading.
+     */
+    permission: AccessTokenPermission;
+    /**
+     * The token, `kf_` and 43 URL-safe characters. Whoever holds it can read the household's recipes, plan and shopping list as this member, and do what its permission adds.
      */
     secret: string;
 };
@@ -1235,6 +1248,10 @@ export type NewAccessToken = {
      * What the token is for, such as `Claude Code on my laptop`: 1 to 60 characters, no control characters.
      */
     name: null | string;
+    /**
+     * What the token may do besides reading. Read only when left out. It cannot be changed later.
+     */
+    permission?: AccessTokenPermission;
 };
 
 /**
@@ -2507,7 +2524,7 @@ export type ListAccessTokensResponse = ListAccessTokensResponses[keyof ListAcces
 
 export type MakeAccessTokenData = {
     /**
-     * The token's name.
+     * The token's name and permission.
      */
     body: NewAccessToken;
     path: {
@@ -2522,7 +2539,7 @@ export type MakeAccessTokenData = {
 
 export type MakeAccessTokenErrors = {
     /**
-     * The name is not 1 to 60 characters without control characters (`access-token-name-invalid`), or the request header is missing.
+     * The name is not 1 to 60 characters without control characters (`access-token-name-invalid`), the permission is not known (`access-token-permission-invalid`), or the request header is missing.
      */
     400: ProblemDetails;
     /**

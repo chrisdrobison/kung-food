@@ -686,6 +686,7 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             token.ToTable("AccessTokens");
             token.HasKey(t => t.Id);
             token.Property(t => t.Name).HasMaxLength(60);
+            token.Property(t => t.Permissions).HasDefaultValue(0);
             token.HasIndex(t => t.SecretHash).IsUnique();
             token.HasIndex(t => new { t.HouseholdId, t.AccountId });
             token

@@ -18,6 +18,8 @@ public static class AccessTokensHandlers
     {
         if (AccessTokenRules.NameOf(command.Name) is not { } name)
             return Result.Fail<IssuedAccessToken>(new AccessTokenNameInvalid());
+        if (!AccessTokenRules.IsDefined(command.Permissions))
+            return Result.Fail<IssuedAccessToken>(new AccessTokenPermissionInvalid());
 
         var secret = AccessTokenRules.NewSecret();
         var token = new AccessToken(
@@ -26,7 +28,8 @@ public static class AccessTokensHandlers
             command.Caller.HouseholdId,
             name,
             clock.GetUtcNow(),
-            null
+            null,
+            command.Permissions
         );
         return await tokens.AddAsync(
             command.Caller.HouseholdId,
@@ -94,4 +97,9 @@ public static class AccessTokensHandlers
         );
         return Result.Ok(owner);
     }
+
+    public static Result Handle(CheckAccessTokenPermission query) =>
+        AccessTokenRules.Holds(query.Held, query.Needed)
+            ? Result.Ok()
+            : Result.Fail(new AccessTokenPermissionMissing());
 }

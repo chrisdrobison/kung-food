@@ -86,7 +86,8 @@ public sealed class InMemoryAccessTokenRepository : IAccessTokenRepository
                     .Select(k => new AccessTokenOwner(
                         k.Token.Id,
                         k.Token.AccountId,
-                        k.Token.HouseholdId
+                        k.Token.HouseholdId,
+                        k.Token.Permissions
                     ))
                     .FirstOrDefault()
             );

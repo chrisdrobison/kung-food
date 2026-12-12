@@ -36,14 +36,14 @@ Issue 165, [ADR 0031](../decisions/0031-reading-scans-and-photos-with-a-model.md
 
 ## MCP server
 
-Built ([ADR 0061](../decisions/0061-mcp-server-with-access-tokens.md), issue 227): Streamable HTTP, stateless, at `/mcp`, with `search_recipes`, `get_recipe` (scale as an exact fraction, servings, units US, Metric or Weight), `get_week_plan` and `get_shopping_list`, all read-only with titles, descriptions, hints and output schemas, reached with a member-made access token in `Authorization: Bearer` (made on `/account`, shown once, only its hash kept). Not built: OAuth (shape item 2 below), the other tools in the table, tools that change data.
+Built ([ADR 0061](../decisions/0061-mcp-server-with-access-tokens.md), issue 227): Streamable HTTP, stateless, at `/mcp`, with `search_recipes`, `get_recipe` (scale as an exact fraction, servings, units US, Metric or Weight), `get_week_plan` and `get_shopping_list`, all read-only with titles, descriptions, hints and output schemas, reached with a member-made access token in `Authorization: Bearer` (made on `/account`, shown once, only its hash kept). Also built ([ADR 0062](../decisions/0062-mcp-shopping-list-changes.md), issue 229): a token carries a permission, read only or read and change the shopping list, and a token with the second sees `update_shopping_list` (add by text, check, uncheck and remove by item id, up to 50 entries in order; removing is held unless the call says `confirm: true`). A read-only token is not shown the tool and is refused if it calls it. Not built: OAuth (shape item 2 below), the other tools in the table, other tools that change data.
 
 ### Shape
 
 1. Streamable HTTP, stateless, at `/mcp` on the main host.
 2. OAuth 2.1 with our own authorization server: protected resource metadata, PKCE, resource indicators, refresh rotation, both Client ID Metadata Documents and dynamic client registration.
 3. About 16 intent-level tools, not a mirror of the REST API. Community servers with 60 to 300 tools exist for other apps; research and client guidance both favour fewer, well-described tools.
-4. Every tool has a title and read-only, destructive and open-world hints. Destructive tools require an explicit confirm argument.
+4. Every tool has a title and read-only, destructive and open-world hints. Destructive tools require an explicit confirm argument. A tool that changes data is offered only to a token made with its permission.
 5. Anything that changes a lot of data is two tools: propose, then commit.
 
 ### First tool set
@@ -53,7 +53,7 @@ Built ([ADR 0061](../decisions/0061-mcp-server-with-access-tokens.md), issue 227
 | Recipes | `search_recipes`, `get_recipe` (with scale and unit options), `save_recipe` (structured create or update), `import_recipe` (URL or text, returns a draft), `log_cook` |
 | Planning | `get_planning_context` (eaters, verdicts, recency, pantry, calendar constraints), `propose_week_plan`, `validate_plan`, `commit_week_plan`, `get_week_plan` |
 | Pantry | `get_pantry`, `update_pantry` (batch), `what_can_i_make` |
-| Shopping | `get_shopping_list`, `update_shopping_list` (batch add, check, remove) |
+| Shopping | `get_shopping_list`, `update_shopping_list` (batch add, check, uncheck, remove; built, [ADR 0062](../decisions/0062-mcp-shopping-list-changes.md)) |
 | Cookbooks | `list_cookbooks`, `propose_cookbook_changes` |
 
 ### Inline widgets

@@ -1,4 +1,6 @@
+using KungFood.Domain.AccessTokens;
 using KungFood.Web.Auth;
+using Microsoft.AspNetCore.Authorization;
 
 namespace KungFood.Web.Hosting;
 
@@ -21,7 +23,16 @@ internal static class McpHosting
                 policy
                     .AddAuthenticationSchemes(AccessTokenAuthentication.SchemeName)
                     .RequireAuthenticatedUser()
+            )
+            .AddPolicy(McpAccessPolicy.ChangeShoppingList, policy =>
+                policy
+                    .AddAuthenticationSchemes(AccessTokenAuthentication.SchemeName)
+                    .RequireAuthenticatedUser()
+                    .AddRequirements(
+                        new McpPermissionRequirement(AccessTokenPermissions.ChangeShoppingList)
+                    )
             );
+        builder.Services.AddScoped<IAuthorizationHandler, McpPermissionHandler>();
         builder
             .Services.AddMcpServer(options =>
             {
@@ -32,13 +43,15 @@ internal static class McpHosting
                     Version = "1",
                 };
                 options.ServerInstructions =
-                    "Kung Food is a household's recipes, meal plan and shopping list. These tools only read; they change nothing. "
+                    "Kung Food is a household's recipes, meal plan and shopping list. Most tools only read and change nothing. "
+                    + "update_shopping_list, listed only for a token made to change the shopping list, adds, checks off and removes items; it removes only when the person has agreed. "
                     + "Amounts come already worked out for the scale and units asked for: use them as given.";
             })
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<Mcp.RecipeTools>()
             .WithTools<Mcp.PlanTools>()
-            .WithTools<Mcp.ShoppingTools>();
+            .WithTools<Mcp.ShoppingTools>()
+            .AddAuthorizationFilters();
         return builder;
     }
 

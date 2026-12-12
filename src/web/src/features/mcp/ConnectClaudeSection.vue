@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { ApiProblem, type AccessTokenDetail, type MadeAccessToken } from '@/api'
+import { ApiProblem, type AccessTokenDetail, type AccessTokenPermission, type MadeAccessToken } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import AppRadioGroup, { type RadioOption } from '@/ui/AppRadioGroup.vue'
 import { loadTokens, makeToken, revokeToken } from './connectClaudeSource'
-import { claudeCodeCommand, lastUsedWords, madeWords, needsConnection, serverAddress } from './connectClaudeText'
+import { claudeCodeCommand, lastUsedWords, madeWords, needsConnection, permissionLabel, permissionNote, permissionWords, serverAddress } from './connectClaudeText'
 
 const limit = 10
 const online = useOnline()
@@ -16,6 +17,11 @@ const root = ref<HTMLElement | null>(null)
 const tokens = ref<AccessTokenDetail[] | null>(null)
 const loadFailure = ref<string | null>(null)
 const name = ref('')
+const permission = ref<AccessTokenPermission>('ReadOnly')
+const permissionOptions: RadioOption[] = [
+  { label: 'Read only', value: 'ReadOnly', attrs: { 'data-mcp-permission-read': '' } },
+  { label: 'Read and change the shopping list', value: 'ChangeShoppingList', attrs: { 'data-mcp-permission-change': '' } },
+]
 const nameError = ref<string | undefined>()
 const revealed = ref<MadeAccessToken | null>(null)
 const working = ref(false)
@@ -66,7 +72,7 @@ const make = () => {
   nameError.value = name.value.trim() ? undefined : 'Name the token, for example "Claude Code on my laptop".'
   if (nameError.value) return focus('[data-mcp-name]')
   return run(async () => {
-    revealed.value = await makeToken(name.value.trim())
+    revealed.value = await makeToken(name.value.trim(), permission.value)
     name.value = ''
     await load()
     announcement.value = 'The token is made. It is shown below, once.'
@@ -107,8 +113,8 @@ onMounted(() => online.value && void load())
   <section ref="root" aria-labelledby="connect-claude" class="rounded-lg border border-line bg-surface p-4 sm:p-6" data-mcp :data-state="state">
     <h2 id="connect-claude" class="text-lg font-semibold">Connect Claude</h2>
     <p class="mt-2 text-ink-muted" data-mcp-explanation>
-      Let Claude Code or another assistant that speaks MCP read your recipes, meal plan and shopping list. Make a token, then give it to the assistant
-      with the server address below. It can only read: it changes nothing.
+      Let Claude Code or another assistant that speaks MCP use your recipes, meal plan and shopping list. Choose what the token may do, make it, then give it
+      to the assistant with the server address below. You choose when you make a token and cannot change it afterwards.
     </p>
     <p class="sr-only" role="status" aria-live="polite" data-mcp-announcement>{{ announcement }}</p>
 
@@ -130,6 +136,14 @@ onMounted(() => online.value && void load())
           :disabled="full"
           :input-attrs="{ 'data-mcp-name': '', maxlength: '60' }"
         />
+        <AppRadioGroup
+          v-model="permission"
+          :label="permissionLabel"
+          :options="permissionOptions"
+          :disabled="full"
+          data-mcp-permission
+        />
+        <p class="text-ink-muted" data-mcp-permission-note>{{ permissionNote(permission) }}</p>
         <p v-if="full" class="text-ink-muted" data-mcp-full>You have {{ limit }} tokens, the most there can be. Revoke one you no longer use to make another.</p>
         <AppButton type="submit" label="Make a token" :disabled="!online || full" :loading="working" data-mcp-make-button />
       </form>
@@ -161,8 +175,8 @@ onMounted(() => online.value && void load())
       </div>
 
       <AppAlert tone="caution" class="mt-6" data-mcp-warning>
-        Whoever holds a token can read this household's recipes, meal plan and shopping list. Keep it as private as a password. If it leaks, revoke it below: it
-        stops working at once.
+        Whoever holds a token can read this household's recipes, meal plan and shopping list, and one made to change the shopping list can also add to the
+        shopping list, check items off and remove them. Keep it as private as a password. If it leaks, revoke it below: it stops working at once.
       </AppAlert>
 
       <h3 class="mt-6 font-medium">Your tokens</h3>
@@ -171,6 +185,7 @@ onMounted(() => online.value && void load())
         <li v-for="token in tokens" :key="token.id" class="flex flex-wrap items-center justify-between gap-3 py-3" data-mcp-token-row :data-token-id="token.id">
           <div class="min-w-0">
             <p class="font-medium break-words" data-mcp-token-name>{{ token.name }}</p>
+            <p class="text-sm text-ink-muted" data-mcp-token-permission>{{ permissionWords(token.permission) }}</p>
             <p class="text-sm text-ink-muted" data-mcp-token-made>{{ madeWords(token.createdAt) }}</p>
             <p class="text-sm text-ink-muted" data-mcp-token-used>{{ lastUsedWords(token.lastUsedAt) }}</p>
           </div>

@@ -188,6 +188,78 @@ public static class ShoppingHandlers
             cancellationToken
         );
 
+    public static async Task<Result<ShoppingListUpdate>> Handle(
+        UpdateShoppingList command,
+        IShoppingListRepository lists,
+        IHouseholdNotices notices,
+        IFoodCatalogue foods,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (command.Changes.Count is 0 or > ShoppingBatch.MaxChanges)
+            return Result.Fail<ShoppingListUpdate>(new ShoppingBatchSizeInvalid());
+
+        var catalogue = await foods.GetAsync(cancellationToken);
+        if (!command.Confirm && ShoppingBatch.HasRemoval(command.Changes))
+        {
+            var current = await lists.GetAsync(householdId, cancellationToken);
+            return Result.Ok(
+                new ShoppingListUpdate(
+                    false,
+                    [],
+                    ShoppingBatch.ItemsToRemove(current, command.Changes),
+                    ShoppingListRules.View(current, catalogue)
+                )
+            );
+        }
+
+        IReadOnlyList<ShoppingChangeOutcome> outcomes = [];
+        var now = clock.GetUtcNow();
+        var kept = await lists.UpdateAsync(
+            householdId,
+            list =>
+            {
+                var applied = ShoppingBatch.Apply(list, command.Changes, catalogue, now);
+                outcomes = applied.Outcomes;
+                return applied.Outcomes.Any(o =>
+                    o.Status
+                        is ShoppingChangeStatus.Added
+                            or ShoppingChangeStatus.AddedToExisting
+                            or ShoppingChangeStatus.Removed
+                            or ShoppingChangeStatus.Checked
+                            or ShoppingChangeStatus.Unchecked
+                )
+                    ? applied.List
+                    : null;
+            },
+            cancellationToken
+        );
+        if (kept is null)
+            return Result.Ok(
+                new ShoppingListUpdate(
+                    true,
+                    outcomes,
+                    [],
+                    ShoppingListRules.View(
+                        await lists.GetAsync(householdId, cancellationToken),
+                        catalogue
+                    )
+                )
+            );
+
+        await notices.ChangedAsync(
+            householdId,
+            LiveEntity.ShoppingList,
+            kept.Version,
+            cancellationToken
+        );
+        return Result.Ok(
+            new ShoppingListUpdate(true, outcomes, [], ShoppingListRules.View(kept, catalogue))
+        );
+    }
+
     // A change that gives no list found nothing to change, which is `refusal`.
     private static async Task<Result<ShoppingListView>> ChangeAsync(
         Caller caller,

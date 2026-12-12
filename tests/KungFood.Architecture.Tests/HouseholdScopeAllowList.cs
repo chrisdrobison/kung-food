@@ -38,6 +38,8 @@ public static class HouseholdScopeAllowList
                 "Made by someone who is not a member yet; the token names the household, and accepting is what makes them one.",
             [typeof(ReadCalendarFeed)] =
                 "Made by a calendar app that is not signed in; the secret in the address names the household and is the only credential.",
+            [typeof(CheckAccessTokenPermission)] =
+                "Asks only whether the permissions a token was given include one; it reads and changes nothing in any household.",
             [typeof(ResolveAccessToken)] =
                 "Made by an assistant that is not signed in; the secret in the Authorization header names the member and household and is the only credential.",
         };

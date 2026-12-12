@@ -37,6 +37,16 @@ public static class AccessTokenRules
             ? trimmed
             : null;
 
+    public const AccessTokenPermissions AllPermissions = AccessTokenPermissions.ChangeShoppingList;
+
+    /// <summary>True when every permission in <paramref name="needed"/> is one this token has been given.</summary>
+    public static bool Holds(AccessTokenPermissions held, AccessTokenPermissions needed) =>
+        (held & needed) == needed;
+
+    /// <summary>True when the value uses only permissions that exist.</summary>
+    public static bool IsDefined(AccessTokenPermissions permissions) =>
+        (permissions & ~AllPermissions) == 0;
+
     private static readonly System.Buffers.SearchValues<char> UrlSafe =
         System.Buffers.SearchValues.Create(
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"

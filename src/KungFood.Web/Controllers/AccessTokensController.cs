@@ -10,7 +10,7 @@ using Wolverine;
 
 namespace KungFood.Web.Controllers;
 
-/// <summary>The access tokens a member makes so Claude Code, Claude Desktop or another assistant can read the household's data through `/mcp`.</summary>
+/// <summary>The access tokens a member makes so Claude Code, Claude Desktop or another assistant can read, and with permission change the shopping list of, the household through `/mcp`.</summary>
 [ApiController]
 [Route("/api/households/{householdId:guid}/access-tokens")]
 [Authorize(Policy = HouseholdMemberPolicy.Name)]
@@ -45,12 +45,13 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
     /// <summary>Makes an access token.</summary>
     /// <remarks>
     /// The secret is in this answer only. Whoever holds it can read the household's recipes, plan and shopping list as this member
-    /// through `/mcp`, until it is revoked. A member has at most 10 in a household.
+    /// through `/mcp`, until it is revoked; with the permission `ChangeShoppingList` it can also add to, check, uncheck and remove
+    /// from the shopping list. The permission is chosen here and cannot be changed. A member has at most 10 in a household.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
-    /// <param name="request">The token's name.</param>
+    /// <param name="request">The token's name and permission.</param>
     /// <response code="201">The token, with its secret.</response>
-    /// <response code="400">The name is not 1 to 60 characters without control characters (`access-token-name-invalid`), or the request header is missing.</response>
+    /// <response code="400">The name is not 1 to 60 characters without control characters (`access-token-name-invalid`), the permission is not known (`access-token-permission-invalid`), or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household.</response>
     /// <response code="409">The member already has 10 tokens in this household (`access-token-limit-reached`).</response>
@@ -67,7 +68,7 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
     )
     {
         var made = await bus.InvokeAsync<Result<IssuedAccessToken>>(
-            new MakeAccessToken(HttpContext.Caller(), request.Name),
+            new MakeAccessToken(HttpContext.Caller(), request.Name, request.Permission.ToDomain()),
             cancellationToken
         );
         return made.IsSuccess
@@ -107,6 +108,12 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
                 Problems.AccessTokenNameInvalid.Status,
                 Problems.AccessTokenNameInvalid.Refusing(
                     "A token's name is 1 to 60 characters with no control characters."
+                )
+            ),
+            AccessTokenPermissionInvalid => StatusCode(
+                Problems.AccessTokenPermissionInvalid.Status,
+                Problems.AccessTokenPermissionInvalid.Refusing(
+                    "A token's permission is ReadOnly or ChangeShoppingList."
                 )
             ),
             AccessTokenLimitReached => StatusCode(

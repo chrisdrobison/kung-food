@@ -9,6 +9,14 @@ public sealed class ConnectingClaudeSteps(AppScreens screens)
     [When("I make an access token named {string}")]
     public Task WhenIMakeAToken(string name) => screens.ConnectClaude.MakeAsync(name);
 
+    [When("I make an access token named {string} that can change the shopping list")]
+    public Task WhenIMakeAChangingToken(string name) =>
+        screens.ConnectClaude.MakeAsync(name, canChangeTheShoppingList: true);
+
+    [When("I ask the MCP server with the token to add {string} to the shopping list")]
+    public Task WhenIAskToAdd(string text) =>
+        screens.ConnectClaude.AddToTheShoppingListWithTheTokenAsync(text);
+
     [When("I revoke the access token {string}")]
     public Task WhenIRevokeTheToken(string name) => screens.ConnectClaude.RevokeAsync(name);
 
