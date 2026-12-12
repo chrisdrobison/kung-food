@@ -342,7 +342,7 @@ public class ReadingScansAndPhotos
             .Value
             .Provenance!;
         await Assert.That(provenance.Method).IsEqualTo(ExtractedMethod.ImageRead);
-        await Assert.That(provenance.Kind).IsEqualTo(ImportSourceKind.File);
+        await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.File);
         await Assert.That(provenance.FileName).IsEqualTo("card.jpg");
         await Assert.That(provenance.AiModel).IsEqualTo("a-model");
         await Assert.That(provenance.SourceUrl).IsNull();

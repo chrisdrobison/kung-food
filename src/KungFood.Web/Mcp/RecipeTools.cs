@@ -4,6 +4,8 @@ using FluentResults;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Recipes;
 using KungFood.Web.Auth;
+using KungFood.Web.Mcp.Inputs;
+using Microsoft.AspNetCore.Authorization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Wolverine;
@@ -69,7 +71,7 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
         UseStructuredContent = true
     )]
     [Description(
-        "Reads one recipe: title, yield, times, ingredient groups with each line's amount worked out at the scale and in the units asked for, "
+        "Reads one recipe: title, its version (save_recipe needs it to change the recipe), yield, times, ingredient groups with each line's amount worked out at the scale and in the units asked for, "
             + "steps, notes, tags and where it came from. Amounts are exact and worked out by the app's own kitchen engine, so use them as given "
             + "and do not recalculate. Weights marked ~ are estimates from average weights, not measured. Give a scale or servings, not both. Read-only."
     )]
@@ -116,6 +118,111 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
                 }
             )
             : RecipeReply.From(read.Value);
+    }
+
+    [McpServerTool(
+        Name = "save_recipe",
+        Title = "Save a recipe",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = false,
+        OpenWorld = false,
+        OutputSchemaType = typeof(Outputs.SavedRecipeOutput),
+        UseStructuredContent = true
+    )]
+    [Authorize(Policy = McpAccessPolicy.ChangeRecipes)]
+    [Description(
+        "Makes a new recipe in the household, or changes one. Leave id out to make a recipe; give id and the version get_recipe returned to change that recipe. "
+            + "A change replaces the recipe WHOLE, as the app's editor does: everything you do not send (yield, times, notes, tags, any group, line or step) is removed, "
+            + "and links from steps to ingredient lines made in the app are lost, so read the recipe with get_recipe first and send all of it back with your changes. "
+            + "A stale version is refused: read the recipe again. Every save is kept as a version the person can restore in the app; the tool never deletes a recipe and never touches its photo. "
+            + "Write each ingredient line as a cook would (\"2 cups flour, sifted\") and send amounts as written: the server reads the amount, unit and food with the app's own parser, "
+            + "so never convert, add up or scale amounts yourself. A line the parser cannot read is saved as written and named in unsureLines; tell the person to check those lines in the app. "
+            + "A new recipe records that it was saved by an assistant through this access token, and the sourceUrl if you give one (only a link, never fetched). "
+            + "If the household already has a recipe that looks like the new one, the new one is still saved and the answer names the other. Save only what the person has agreed to."
+    )]
+    public async Task<CallToolResult> SaveRecipe(
+        [Description("The recipe's title, at most 200 characters.")] string title,
+        [Description(
+            "The ingredient groups, each with an optional name and its lines as a cook would write them."
+        )]
+            IReadOnlyList<IngredientGroupEntry> ingredientGroups,
+        [Description("The step groups, each with an optional name and its steps as plain text.")]
+            IReadOnlyList<StepGroupEntry> stepGroups,
+        [Description(
+            "The id of the recipe to change, as search_recipes gives it. Leave out to make a new recipe."
+        )]
+            string? id = null,
+        [Description(
+            "Required with id: the recipe's version as get_recipe gave it. Leave out when making a recipe."
+        )]
+            int? version = null,
+        [Description("What it makes, in words, such as \"4 servings\" or \"Makes 24 cookies\".")]
+            string? yield = null,
+        [Description("Prep time in whole minutes, 1 to 10080.")] int? prepMinutes = null,
+        [Description("Cook time in whole minutes, 1 to 10080.")] int? cookMinutes = null,
+        [Description("Total time in whole minutes, 1 to 10080.")] int? totalMinutes = null,
+        [Description("Notes on the recipe, up to 20, each at most 2000 characters.")]
+            IReadOnlyList<string>? notes = null,
+        [Description("Tags such as \"dinner\", up to 20.")] IReadOnlyList<string>? tags = null,
+        [Description(
+            "The web address the recipe came from, http or https, kept as a link and never fetched. Used only when making a recipe; a change keeps the recipe's source."
+        )]
+            string? sourceUrl = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        Guid? recipeId = null;
+        if (id is not null)
+        {
+            if (!Guid.TryParse(id, out var parsed))
+                return McpReply.Error(
+                    "id must be a recipe id such as the ones search_recipes gives. Leave it out to make a new recipe."
+                );
+            recipeId = parsed;
+        }
+
+        var context = http.HttpContext!;
+        var saved = await bus.InvokeAsync<Result<AssistantRecipeSaved>>(
+            new SaveRecipeFromAssistant(
+                context.Caller(),
+                context.AccessToken(),
+                recipeId,
+                version,
+                title,
+                [
+                    .. (ingredientGroups ?? []).Select(g => new AssistantIngredientGroup(
+                        g.Name,
+                        g.Lines ?? []
+                    )),
+                ],
+                [.. (stepGroups ?? []).Select(g => new AssistantStepGroup(g.Name, g.Steps ?? []))],
+                yield,
+                prepMinutes,
+                cookMinutes,
+                totalMinutes,
+                notes,
+                tags,
+                sourceUrl
+            ),
+            cancellationToken
+        );
+        return saved.IsFailed
+            ? McpReply.Error(
+                saved.Errors[0] switch
+                {
+                    NoSuchRecipe =>
+                        "There is no recipe with that id in this household. Use search_recipes to find one, or leave id out to make a new recipe.",
+                    RecipeChanged =>
+                        "The recipe was changed since that version. Nothing was saved. Read it again with get_recipe and send your change again with the version it gives.",
+                    RecipeInvalid invalid =>
+                        $"Nothing was saved: {invalid.Field} {invalid.Reason}. Fix it and send the recipe again.",
+                    RecipeTagInvalid invalid =>
+                        $"Nothing was saved: {invalid.Field} is not a valid tag ({invalid.Problem}). Fix it and send the recipe again.",
+                    var error => Words(error),
+                }
+            )
+            : SavedRecipeReply.From(saved.Value);
     }
 
     private static bool TryUnits(string? text, out RecipeUnits units)

@@ -38,7 +38,15 @@ public class AccessTokensUnderRowLevelSecurity
 
         await Assert
             .That(owner)
-            .IsEqualTo(new AccessTokenOwner(token.Id, seeded.AccountA, seeded.HouseholdA));
+            .IsEqualTo(
+                new AccessTokenOwner(
+                    token.Id,
+                    seeded.AccountA,
+                    seeded.HouseholdA,
+                    token.Permissions,
+                    token.Name
+                )
+            );
         await Assert.That(unknown).IsNull();
         await Assert.That(theirs).IsEmpty();
         await Assert.That(revoked).IsFalse();
@@ -111,6 +119,37 @@ public class AccessTokensUnderRowLevelSecurity
         await Assert.That((int)listed.Single(t => t.Id == planner.Id).Permissions).IsEqualTo(2);
         await Assert.That((int)listed.Single(t => t.Id == both.Id).Permissions).IsEqualTo(3);
         await Assert.That(otherHousehold).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_token_that_may_change_recipes_alone_or_with_the_others_keeps_that_and_its_name_through_the_database()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var tokens = scope.ServiceProvider.GetRequiredService<IAccessTokenRepository>();
+        var writerHash = AccessTokenRules.HashOf(AccessTokenRules.NewSecret())!;
+        var allHash = AccessTokenRules.HashOf(AccessTokenRules.NewSecret())!;
+        var writer = Token(seeded.HouseholdA, seeded.AccountA) with
+        {
+            Permissions = AccessTokenPermissions.ChangeRecipes,
+        };
+        var all = Token(seeded.HouseholdA, seeded.AccountA) with
+        {
+            Permissions = AccessTokenRules.AllPermissions,
+        };
+        await tokens.AddAsync(seeded.HouseholdA, writer, writerHash, 10);
+        await tokens.AddAsync(seeded.HouseholdA, all, allHash, 10);
+
+        var foundWriter = await tokens.FindAsync(writerHash);
+        var foundAll = await tokens.FindAsync(allHash);
+        var listed = await tokens.ListAsync(seeded.HouseholdA, seeded.AccountA);
+
+        await Assert.That((int)foundWriter!.Permissions).IsEqualTo(4);
+        await Assert.That(foundWriter.Name).IsEqualTo(writer.Name);
+        await Assert.That((int)foundAll!.Permissions).IsEqualTo(7);
+        await Assert.That((int)listed.Single(t => t.Id == writer.Id).Permissions).IsEqualTo(4);
+        await Assert.That((int)listed.Single(t => t.Id == all.Id).Permissions).IsEqualTo(7);
     }
 
     [Test]

@@ -46,15 +46,17 @@ internal static class RecipeMapping
             row.CreatedAt,
             row.UpdatedAt,
             row.Version,
-            row.ProvenanceImportId is not null
+            row.ProvenanceMethod is not null
                 ? new Domain.Recipes.RecipeProvenance(
                     row.ProvenanceSourceUrl is { } sourceUrl ? new Uri(sourceUrl) : null,
                     row.ProvenanceMethod!.Value,
-                    row.ProvenanceImportId!.Value,
+                    row.ProvenanceImportId,
                     row.ProvenanceImportedAt!.Value,
                     row.ProvenanceParserVersion!.Value,
                     row.ProvenanceAiModel,
-                    row.ProvenanceFileName
+                    row.ProvenanceFileName,
+                    row.ProvenanceAssistantTokenName,
+                    row.ProvenanceAssistantTokenId
                 )
                 : null
         )
@@ -92,6 +94,8 @@ internal static class RecipeMapping
             ProvenanceParserVersion = recipe.Provenance?.ParserVersion,
             ProvenanceAiModel = recipe.Provenance?.AiModel,
             ProvenanceFileName = recipe.Provenance?.FileName,
+            ProvenanceAssistantTokenName = recipe.Provenance?.AssistantTokenName,
+            ProvenanceAssistantTokenId = recipe.Provenance?.AssistantTokenId,
             YieldNumerator = recipe.Yield?.Amount?.Numerator,
             YieldDenominator = recipe.Yield?.Amount?.Denominator,
             YieldNumeratorTo = recipe.Yield?.AmountTo?.Numerator,

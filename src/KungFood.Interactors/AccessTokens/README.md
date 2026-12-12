@@ -1,0 +1,16 @@
+# AccessTokens
+
+A member's access tokens for the MCP server at `/mcp`. Decisions: [ADR 0061](../../../doc/decisions/0061-mcp-server-with-access-tokens.md), [ADR 0062](../../../doc/decisions/0062-mcp-shopping-list-changes.md), [ADR 0063](../../../doc/decisions/0063-mcp-week-plan-tools.md). The tools and the bearer scheme are in [the web README](../../KungFood.Web/README.md).
+
+## Rules
+
+1. `AccessTokenRules` (Domain) makes the `kf_` secret and its SHA-256, checks a name, and `Holds` decides whether a token has a permission. Only the hash is stored.
+2. A member has at most 10 tokens. `IAccessTokenRepository.AddAsync` holds that in one conditional insert under an advisory lock.
+3. `ResolveAccessToken` is the one message here with no caller (allow-listed): hash, find, check the member still belongs, touch last-used at most once a minute, answer an `AccessTokenOwner`. The table has forced row-level security and a `SELECT`-only `find_by_secret_hash` policy on `kungfood.access_token_hash`.
+4. `AccessTokenPermissions` is a set of flags (`ChangeShoppingList` 1, `ChangeWeekPlan` 2, `ChangeRecipes` 4) in the integer column `Permissions`, default 0, which is read only. A new permission is a new flag and needs no migration. The API carries the names (`AccessTokenMapping`). `MakeAccessToken` sets them.
+5. A tool that changes data carries `[Authorize(Policy = McpAccessPolicy.<Permission>)]`. `McpPermissionHandler` asks the bus `CheckAccessTokenPermission`, and `AddAuthorizationFilters()` leaves the tool out of `tools/list` and refuses a call (JSON-RPC -32600) for a token without it.
+6. A tool sends the app's own message with the token's caller and adds no logic. `AccessTokenAuthentication` puts the token's id and name on the request's claims from `AccessTokenOwner`, for a tool that records which token acted. A tool that changes data sends one command that is one repository update.
+
+## Where things are
+
+`AccessTokensController` serves the member's own token endpoints. Tools: `KungFood.Web/Mcp/` (`RecipeTools`, `PlanTools`, `ShoppingTools`, `*Reply`), mapped by `Hosting/McpHosting.cs` with `MapMcp("/mcp")`. Web app: `features/mcp/` (`ConnectClaudeSection.vue` on `/account`, `connectClaudeSource.ts`, and `connectClaudeText.ts`, which builds the server address and the `claude mcp add` command from the page's origin; the permission choice is `ui/AppCheckboxGroup.vue`).

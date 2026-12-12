@@ -92,7 +92,8 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
                         t.Id,
                         t.AccountId,
                         t.HouseholdId,
-                        (AccessTokenPermissions)t.Permissions
+                        (AccessTokenPermissions)t.Permissions,
+                        t.Name
                     ))
                     .FirstOrDefaultAsync(cancellationToken),
             cancellationToken
