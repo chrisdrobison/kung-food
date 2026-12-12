@@ -455,7 +455,7 @@ public class McpOverTheApi
     [Test]
     public async Task A_malformed_unknown_wrongly_prefixed_and_revoked_token_and_one_whose_member_left_all_get_the_same_401()
     {
-        var members = new Members();
+        var members = InMemoryHouseholdRepository.WhereEveryHouseholdExists();
         using var site = Site(members);
         using var client = site.CreateClient();
         var bus = Bus(site);
@@ -464,7 +464,7 @@ public class McpOverTheApi
             new RevokeAccessToken(new Caller(Account, Household), revoked.Token.Id)
         );
         var leaver = Guid.NewGuid();
-        members.Join(Household, leaver);
+        members.Join(Household, new Member(leaver, "Leaver", HouseholdRole.Member));
         var left = await Issue(site, Household, leaver);
         members.Leave(Household, leaver);
         var good = await MakeToken(site, Household);
@@ -623,14 +623,14 @@ public class McpOverTheApi
             );
 
     private static WebApplicationFactory<Program> Site(
-        Members? members = null,
+        InMemoryHouseholdRepository? members = null,
         bool signedInByDefault = false
     ) =>
         new BuiltSite().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IRecipePhotoRepository>();
                 services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
                 services.RemoveAll<IAccessTokenRepository>();
@@ -653,30 +653,4 @@ public class McpOverTheApi
                         >(TestAccountAuthentication.Name, _ => { });
             })
         );
-
-    // Everyone is a member of every household until they leave it.
-    private sealed class Members : IHouseholdRepository
-    {
-        private readonly HashSet<(Guid, Guid)> _left = [];
-
-        public void Join(Guid household, Guid account) => _left.Remove((household, account));
-
-        public void Leave(Guid household, Guid account) => _left.Add((household, account));
-
-        public Task<Household?> FindAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult<Household?>(new Household(householdId, "Test", []));
-
-        public Task<bool> IsMemberAsync(
-            Guid householdId,
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(!_left.Contains((householdId, accountId)));
-
-        public Task<IReadOnlyList<Household>> ForAccountAsync(
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-    }
 }

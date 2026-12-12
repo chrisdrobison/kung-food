@@ -148,6 +148,17 @@ public class AddingToTheShoppingListByHand
     }
 
     [Test]
+    public async Task An_item_added_without_an_id_gets_one()
+    {
+        var (system, sam) = await StartAsync();
+        await using var _ = system;
+
+        var added = await AddByHand(system, sam, "oat milk");
+
+        await Assert.That(Items(added.Value).Single().Item.Id).IsNotEqualTo(Guid.Empty);
+    }
+
+    [Test]
     public async Task An_item_added_with_an_id_can_be_checked_and_deleted_by_that_id()
     {
         var (system, sam) = await StartAsync();

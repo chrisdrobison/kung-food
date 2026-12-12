@@ -1,11 +1,17 @@
 using KungFood.Domain.Eaters;
 using KungFood.Repositories;
 
-namespace KungFood.Specs.Eaters;
+namespace KungFood.Testing;
 
 public sealed class InMemoryEaterRepository : IEaterRepository
 {
     private readonly List<(Guid HouseholdId, Eater Eater)> _kept = [];
+
+    public void Add(Guid householdId, Eater eater)
+    {
+        _kept.RemoveAll(k => k.HouseholdId == householdId && k.Eater.Id == eater.Id);
+        _kept.Add((householdId, eater));
+    }
 
     public Task<IReadOnlyList<Eater>> ListAsync(
         Guid householdId,
@@ -36,8 +42,7 @@ public sealed class InMemoryEaterRepository : IEaterRepository
         CancellationToken cancellationToken = default
     )
     {
-        _kept.RemoveAll(k => k.HouseholdId == householdId && k.Eater.Id == eater.Id);
-        _kept.Add((householdId, eater));
+        Add(householdId, eater);
         return Task.CompletedTask;
     }
 

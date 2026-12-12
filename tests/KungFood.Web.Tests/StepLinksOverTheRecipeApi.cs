@@ -2,6 +2,7 @@ using System.Text.Json;
 using KungFood.Contracts;
 using KungFood.Domain.Households;
 using KungFood.Repositories;
+using KungFood.Testing;
 using KungFood.Web.Auth;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -124,7 +125,7 @@ public class StepLinksOverTheRecipeApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
             })
         );
 

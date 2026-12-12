@@ -401,7 +401,7 @@ public class RecipePhotosOverTheApi
         InMemoryBlobStore Blobs
     ) Site()
     {
-        var recipes = new InMemoryRecipes();
+        var recipes = new InMemoryRecipeRepository();
         var blobs = new InMemoryBlobStore();
         var photos = new InMemoryRecipePhotoRepository(recipes);
         var site = new BuiltSite().WithWebHostBuilder(builder =>

@@ -80,15 +80,15 @@ public class DeletingARecipeOverTheApi
 
     private static (
         WebApplicationFactory<Program> Site,
-        InMemoryImports Imports,
-        InMemoryRecipes Recipes,
+        InMemoryImportRepository Imports,
+        InMemoryRecipeRepository Recipes,
         RemovedBlobs Blobs,
         Guid ImportId,
         Guid RecipeId
     ) Saved(int version)
     {
-        var imports = new InMemoryImports();
-        var recipes = new InMemoryRecipes();
+        var imports = new InMemoryImportRepository();
+        var recipes = new InMemoryRecipeRepository();
         var blobs = new RemovedBlobs();
         var site = new BuiltSite().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>

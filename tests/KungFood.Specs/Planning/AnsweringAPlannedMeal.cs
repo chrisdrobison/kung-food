@@ -338,6 +338,19 @@ public class AnsweringAPlannedMeal
     }
 
     [Test]
+    public async Task Recording_against_a_skipped_meal_reads_it_cooked()
+    {
+        var (system, sam, dal, mealId) = await DalOnTuesday();
+        await using var _ = system;
+        await Skip(system, sam, mealId, true, Day(2));
+
+        await RecordAgainst(system, sam, dal, mealId, Scenes.Draft());
+
+        var meal = MealOn(await Read(system, sam), Day(1), 0);
+        await Assert.That(meal.Outcome).IsEqualTo(PlannedOutcome.Cooked);
+    }
+
+    [Test]
     public async Task Each_week_reads_its_own_meals_outcomes()
     {
         var (system, sam, dal, mealId) = await DalOnTuesday();

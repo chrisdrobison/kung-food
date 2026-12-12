@@ -17,9 +17,15 @@ Test behaviour, not code ([hard rule 2](../CLAUDE.md#hard-rules)). The tiers, fa
 | Integration | [`KungFood.Integration.Tests`](KungFood.Integration.Tests/README.md) | yes | Adapters and flows against the AppHost's real Postgres and blob store |
 | Acceptance | [`KungFood.Acceptance`](KungFood.Acceptance/README.md) | yes, and Chromium | A person's journey in a real browser against the whole system the AppHost starts |
 
-[`KungFood.Testing`](KungFood.Testing/README.md) is a library, not a tier: fakes and port contracts shared by Specs, Imaging and Integration. `KungFood.StandIns` is the other library: stand-ins for outside services (an OpenID Connect provider playing Google, and a small web site serving the pages a test gives it, which the API fetches over loopback), shared by Integration and Acceptance. It references nothing of ours. [`KungFood.Imaging.Measurement`](KungFood.Imaging.Measurement/README.md) is a console harness for time and memory, not a test project. Photos for the image tests are in [`fixtures/images`](fixtures/images/SOURCES.md).
+[`KungFood.Testing`](KungFood.Testing/README.md) is a library, not a tier: fakes and port contracts shared by Specs, Web host, Imaging and Integration. `KungFood.StandIns` is the other library: stand-ins for outside services (an OpenID Connect provider playing Google, and a small web site serving the pages a test gives it, which the API fetches over loopback), shared by Integration and Acceptance. It references nothing of ours. [`KungFood.Imaging.Measurement`](KungFood.Imaging.Measurement/README.md) is a console harness for time and memory, not a test project. Photos for the image tests are in [`fixtures/images`](fixtures/images/SOURCES.md).
 
 The web app has its own tier: Vitest for stores, the Kitchen port, pages and `ui/` components, run with `npm run test` in `src/web` ([web README](../src/web/README.md)). It writes a JUnit report that CI uploads. The commands for every tier are in [CLAUDE.md](../CLAUDE.md#commands).
+
+## What goes where
+
+1. **Specs own domain rules.** Every rule decided in Domain or Interactors (a refusal and each of its variations, a state change, a calculation, an order) is asserted in `KungFood.Specs`, through the bus.
+2. **The Web host tier owns the HTTP edge.** It asserts what a Spec cannot see: the status code and problem type of a refusal (one test per refusal per endpoint, not one per way of causing it), wire JSON (names, enum spellings, members left off), request binding, headers, content types, caching, sign-in, policies, CSRF, household isolation at the edge, the OpenAPI document and the MCP protocol. If a test there would still pass with the controller replaced by the bus, it is a Spec.
+3. **A repository port has one fake**, `InMemory<Port>` in `KungFood.Testing`, used by Specs and the Web host tier alike. Extend it; do not write another, and do not nest one in a test file (`Repository_fakes_live_in_KungFood_Testing`, `RepositoryRules`). A test sets up its world with the fake's setup methods (`Add`, `Join`, `Leave`). When the fake and the Postgres adapter could differ, the fake follows the adapter.
 
 ## Rules
 

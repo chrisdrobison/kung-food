@@ -1,9 +1,8 @@
 using KungFood.Domain.Accounts;
 using KungFood.Domain.Households;
 using KungFood.Repositories;
-using KungFood.Specs.Households;
 
-namespace KungFood.Specs.Accounts;
+namespace KungFood.Testing;
 
 public sealed class InMemoryAccountRepository(InMemoryHouseholdRepository households)
     : IAccountRepository
@@ -14,6 +13,8 @@ public sealed class InMemoryAccountRepository(InMemoryHouseholdRepository househ
     private readonly List<(Guid AccountId, ExternalLogin Login)> _logins = [];
 
     public IReadOnlyList<Account> All => _accounts;
+
+    public void Add(Account account) => _accounts.Add(account);
 
     public IReadOnlyList<(Guid AccountId, ExternalLogin Login)> AllExternalLogins => _logins;
 

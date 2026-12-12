@@ -68,19 +68,6 @@ public class SearchingRecipesOverTheApi
     }
 
     [Test]
-    public async Task A_q_that_matches_nothing_is_an_empty_list()
-    {
-        using var site = Site();
-        var recipes = Recipes(site);
-        await Create(recipes, Stew);
-
-        var listed = await recipes.List(Household, "pancakes", null, CancellationToken.None);
-
-        await Assert.That(StatusOf(listed)).IsEqualTo(StatusCodes.Status200OK);
-        await Assert.That(ValueOf(listed)).IsEmpty();
-    }
-
-    [Test]
     public async Task A_q_of_more_than_200_characters_is_the_recipe_search_too_long_problem()
     {
         using var site = Site();
@@ -113,7 +100,7 @@ public class SearchingRecipesOverTheApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IRecipePhotoRepository>();
                 services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
             })

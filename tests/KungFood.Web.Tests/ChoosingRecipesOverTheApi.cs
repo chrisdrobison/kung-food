@@ -32,7 +32,7 @@ public class ChoosingRecipesOverTheApi
 
     private sealed record Seed(
         WebApplicationFactory<Program> Site,
-        InMemoryImports Imports,
+        InMemoryImportRepository Imports,
         InMemoryBlobStore Blobs,
         Guid Waiting
     );
@@ -71,7 +71,7 @@ public class ChoosingRecipesOverTheApi
 
     private static async Task<Seed> SeededAsync(RemovedBlobs? removed = null)
     {
-        var imports = new InMemoryImports();
+        var imports = new InMemoryImportRepository();
         var blobs = new InMemoryBlobStore();
         var site = new BuiltSite().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>

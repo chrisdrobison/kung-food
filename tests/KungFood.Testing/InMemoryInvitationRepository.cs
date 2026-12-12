@@ -1,10 +1,8 @@
 using KungFood.Domain.Households;
 using KungFood.Domain.Invitations;
 using KungFood.Repositories;
-using KungFood.Specs.Accounts;
-using KungFood.Specs.Households;
 
-namespace KungFood.Specs.Invitations;
+namespace KungFood.Testing;
 
 public sealed class InMemoryInvitationRepository(
     InMemoryHouseholdRepository households,

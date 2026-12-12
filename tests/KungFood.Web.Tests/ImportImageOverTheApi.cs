@@ -194,11 +194,11 @@ public class ImportImageOverTheApi
     private static async Task<(
         WebApplicationFactory<Program> Site,
         Guid ImportId,
-        InMemoryImports Imports
+        InMemoryImportRepository Imports
     )> SiteAsync()
     {
-        var imports = new InMemoryImports();
-        var recipes = new InMemoryRecipes();
+        var imports = new InMemoryImportRepository();
+        var recipes = new InMemoryRecipeRepository();
         var blobs = new InMemoryBlobStore();
         var photos = new InMemoryRecipePhotoRepository(recipes);
         var site = new BuiltSite().WithWebHostBuilder(builder =>

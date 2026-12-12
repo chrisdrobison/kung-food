@@ -10,6 +10,8 @@ Tests of the API host, run in process through `Microsoft.AspNetCore.Mvc.Testing`
 
 1. `OpenApiContract` compares the served document with `src/web/openapi.json`. Update the file in the same change as the API ([hard rule 15](../../CLAUDE.md#hard-rules)); the command is in [CLAUDE.md](../../CLAUDE.md#commands).
 2. A test that needs a real database or the AppHost belongs in `KungFood.Integration.Tests`.
+3. This tier tests the HTTP edge: the status code and problem type of each refusal (one test per refusal per endpoint), wire JSON, request binding, headers, sign-in, policies, CSRF, isolation, OpenAPI and MCP. A domain rule, its variations, a walk through states or a calculation is a Spec in `KungFood.Specs`; do not repeat it here.
+4. Repository fakes come from `KungFood.Testing`, one per port. Do not write one here, nested or not. `BuiltSite` registers `InMemoryHouseholdRepository.WhereEveryHouseholdExists()`, so any household id works and every account belongs to it; a test about membership registers a plain `InMemoryHouseholdRepository` and adds its households. `HouseholdOfTwo.Add` registers a member and an eater with no login.
 
 ## Where things go
 
@@ -25,4 +27,4 @@ One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocume
 
 `SearchingRecipesOverTheApi.cs` checks the wire shape of `GET .../recipes` with and without `q`, `match` on the item, and the `recipe-search-too-long` problem.
 
-`LiveShoppingListOverTheApi.cs` connects a real SignalR client (WebSockets, no negotiation) to the in-process host, signed in by a test authentication scheme that reads an `X-Test-Account` header (`TestAccountAuthentication.cs`) with a `MemberRoster` for the household member policy: a member receives `{entity, version}` after another changes the list, another household's member receives nothing and cannot connect (404), and a signed-out caller cannot (401).
+`LiveShoppingListOverTheApi.cs` connects a real SignalR client (WebSockets, no negotiation) to the in-process host, signed in by a test authentication scheme that reads an `X-Test-Account` header (`TestAccountAuthentication.cs`) with an `InMemoryHouseholdRepository` holding the two households for the household member policy: a member receives `{entity, version}` after another changes the list, another household's member receives nothing and cannot connect (404), and a signed-out caller cannot (401).

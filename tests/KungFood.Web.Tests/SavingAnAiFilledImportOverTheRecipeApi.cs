@@ -4,6 +4,7 @@ using KungFood.Domain.Blobs;
 using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
 using KungFood.Repositories;
+using KungFood.Testing;
 using KungFood.Web.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -144,12 +145,12 @@ public class SavingAnAiFilledImportOverTheRecipeApi
 
     private static (WebApplicationFactory<Program> Site, Guid ImportId) Drafted(ImportDraft draft)
     {
-        var imports = new InMemoryImports();
+        var imports = new InMemoryImportRepository();
         var site = new BuiltSite().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IImportRepository>();
                 services.AddSingleton<IImportRepository>(imports);
             })

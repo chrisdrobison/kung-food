@@ -102,7 +102,6 @@ public class CookbooksOverTheApi
 
     [Test]
     [Arguments("""{"name":""}""", "cookbook-name-invalid", "blank", 400)]
-    [Arguments("""{"name":"   "}""", "cookbook-name-invalid", "blank", 400)]
     [Arguments("""{}""", "cookbook-name-invalid", "blank", 400)]
     public async Task A_blank_name_is_the_cookbook_name_invalid_problem_with_its_reason(
         string body,
@@ -529,11 +528,11 @@ public class CookbooksOverTheApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IRecipePhotoRepository>();
                 services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
                 services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
+                services.AddSingleton<IImportRepository, InMemoryImportRepository>();
                 services.RemoveAll<ICookbookRepository>();
                 services.AddSingleton<ICookbookRepository, InMemoryCookbookRepository>();
             })

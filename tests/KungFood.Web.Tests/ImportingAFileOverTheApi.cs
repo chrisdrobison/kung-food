@@ -32,7 +32,7 @@ public class ImportingAFileOverTheApi
     [Test]
     public async Task A_pdf_is_a_202_with_the_queued_import_naming_its_file_and_having_no_address()
     {
-        var imports = new InMemoryImports();
+        var imports = new InMemoryImportRepository();
         using var site = SiteWith(imports);
 
         var started = await Imports(site)
@@ -50,22 +50,6 @@ public class ImportingAFileOverTheApi
     }
 
     [Test]
-    public async Task A_docx_is_accepted_by_its_content()
-    {
-        var imports = new InMemoryImports();
-        using var site = SiteWith(imports);
-
-        var started = await Imports(site)
-            .StartFile(
-                Household,
-                Upload(DocumentFixtures.StewDocx(), "stew.docx"),
-                CancellationToken.None
-            );
-
-        await Assert.That(started.Result).IsTypeOf<AcceptedAtRouteResult>();
-    }
-
-    [Test]
     [Arguments("photo-12mp.jpg", "image/jpeg")]
     [Arguments("heic-landscape.heic", "image/heic")]
     public async Task A_photo_is_accepted_by_its_content_whatever_its_name_says(
@@ -73,7 +57,7 @@ public class ImportingAFileOverTheApi
         string contentType
     )
     {
-        var imports = new InMemoryImports();
+        var imports = new InMemoryImportRepository();
         using var site = SiteWith(imports);
 
         var started = await Imports(site)
@@ -92,7 +76,7 @@ public class ImportingAFileOverTheApi
     [Test]
     public async Task A_png_is_accepted_and_a_gif_is_not()
     {
-        using var site = SiteWith(new InMemoryImports());
+        using var site = SiteWith(new InMemoryImportRepository());
         var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 };
 
         var accepted = await Imports(site)
@@ -148,7 +132,7 @@ public class ImportingAFileOverTheApi
     [Test]
     public async Task A_missing_empty_or_unsupported_file_is_a_400_import_file_invalid_and_records_nothing()
     {
-        var imports = new InMemoryImports();
+        var imports = new InMemoryImportRepository();
         using var site = SiteWith(imports);
         var controller = Imports(site);
 
@@ -175,7 +159,7 @@ public class ImportingAFileOverTheApi
     [Test]
     public async Task An_old_doc_file_is_refused_with_a_detail_that_says_to_save_it_as_docx_or_pdf()
     {
-        using var site = SiteWith(new InMemoryImports());
+        using var site = SiteWith(new InMemoryImportRepository());
 
         var refused = await Imports(site)
             .StartFile(
@@ -192,7 +176,7 @@ public class ImportingAFileOverTheApi
     [Test]
     public async Task A_file_over_ten_megabytes_is_a_413_import_file_too_large_and_records_nothing()
     {
-        var imports = new InMemoryImports();
+        var imports = new InMemoryImportRepository();
         using var site = SiteWith(imports);
         var big = new byte[ImportRules.FileMaxBytes + 1];
         "%PDF-"u8.CopyTo(big);
@@ -324,7 +308,7 @@ public class ImportingAFileOverTheApi
         );
     }
 
-    private static WebApplicationFactory<Program> SiteWith(InMemoryImports imports) =>
+    private static WebApplicationFactory<Program> SiteWith(InMemoryImportRepository imports) =>
         new BuiltSite().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
             {

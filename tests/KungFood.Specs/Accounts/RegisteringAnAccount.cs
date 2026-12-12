@@ -2,6 +2,7 @@ using FluentResults;
 using KungFood.Application.Accounts;
 using KungFood.Domain.Accounts;
 using KungFood.Specs.Households;
+using KungFood.Testing;
 
 namespace KungFood.Specs.Accounts;
 

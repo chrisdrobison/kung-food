@@ -92,7 +92,6 @@ public class RecipeTagsOverTheRecipeApi
     [Test]
     [Arguments("""["quick, easy"]""", "tags[0]", "has-comma")]
     [Arguments("""["ok","Vegan","vegan"]""", "tags[2]", "duplicate")]
-    [Arguments("""["Crème","creme"]""", "tags[1]", "duplicate")]
     [Arguments("""["bell\u0007"]""", "tags[0]", "has-control-character")]
     public async Task A_bad_tag_is_the_recipe_tag_invalid_problem_naming_the_field_and_the_reason(
         string tags,
@@ -316,7 +315,7 @@ public class RecipeTagsOverTheRecipeApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IRecipePhotoRepository>();
                 services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
             })

@@ -5,6 +5,7 @@ using KungFood.Domain.Households;
 using KungFood.Domain.Invitations;
 using KungFood.Specs.Eaters;
 using KungFood.Specs.Households;
+using KungFood.Testing;
 
 namespace KungFood.Specs.Invitations;
 

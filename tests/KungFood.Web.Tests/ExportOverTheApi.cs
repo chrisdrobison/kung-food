@@ -320,19 +320,22 @@ public class ExportOverTheApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IRecipePhotoRepository>();
                 services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
                 services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
+                services.AddSingleton<IImportRepository, InMemoryImportRepository>();
                 services.RemoveAll<ICookbookRepository>();
                 services.AddSingleton<ICookbookRepository, InMemoryCookbookRepository>();
                 services.RemoveAll<IHouseholdRepository>();
-                services.AddSingleton<IHouseholdRepository>(
-                    new NamedHouseholds("The Test household")
+                var households = InMemoryHouseholdRepository.WhereEveryHouseholdExists(
+                    "The Test household"
                 );
+                services.AddSingleton<IHouseholdRepository>(households);
+                var accounts = new InMemoryAccountRepository(households);
+                accounts.Add(new Domain.Accounts.Account(Account, "sam@example.com", "Sam"));
                 services.RemoveAll<IAccountRepository>();
-                services.AddSingleton<IAccountRepository>(new NamedAccounts("Sam"));
+                services.AddSingleton<IAccountRepository>(accounts);
                 services.RemoveAll<IBlobStore>();
                 services.AddSingleton<IBlobStore, InMemoryBlobStore>();
             })

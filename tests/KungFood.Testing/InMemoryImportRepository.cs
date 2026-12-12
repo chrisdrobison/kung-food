@@ -1,7 +1,7 @@
 using KungFood.Domain.Imports;
 using KungFood.Repositories;
 
-namespace KungFood.Specs.Imports;
+namespace KungFood.Testing;
 
 public sealed class InMemoryImportRepository : IImportRepository
 {

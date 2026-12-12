@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Channels;
+using KungFood.Domain.Households;
 using KungFood.Repositories;
+using KungFood.Testing;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -32,10 +34,20 @@ public class LiveShoppingListOverTheApi
 
         public Scene()
         {
-            var roster = new MemberRoster();
-            roster.Add(Ours, Sam);
-            roster.Add(Ours, Alex);
-            roster.Add(Theirs, Robin);
+            var roster = new InMemoryHouseholdRepository();
+            roster.Add(
+                new Household(
+                    Ours,
+                    "Ours",
+                    [
+                        new Member(Sam, "Sam", HouseholdRole.Owner),
+                        new Member(Alex, "Alex", HouseholdRole.Member),
+                    ]
+                )
+            );
+            roster.Add(
+                new Household(Theirs, "Theirs", [new Member(Robin, "Robin", HouseholdRole.Owner)])
+            );
             Site = new BuiltSite().WithWebHostBuilder(builder =>
                 builder.ConfigureServices(services =>
                 {

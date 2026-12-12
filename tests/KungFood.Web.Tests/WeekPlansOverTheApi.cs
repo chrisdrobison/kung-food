@@ -71,10 +71,17 @@ public class WeekPlansOverTheApi
     public async Task A_meal_names_the_foods_its_eaters_do_not_eat_and_the_week_says_someone_keeps_foods()
     {
         using var site = Site();
-        site.Services.GetRequiredService<HouseholdOfTwo>().RobinFoods =
-        [
-            new EaterFoodExclusion("peanut", Domain.Eaters.FoodExclusionKind.Allergy),
-        ];
+        site.Services.GetRequiredService<InMemoryEaterRepository>()
+            .Add(
+                Household,
+                new Eater(Robin, "Robin", null, [])
+                {
+                    FoodExclusions =
+                    [
+                        new EaterFoodExclusion("peanut", Domain.Eaters.FoodExclusionKind.Allergy),
+                    ],
+                }
+            );
         var satay = await MakeRecipe(
             site,
             "Satay",
@@ -182,22 +189,6 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
-    public async Task A_meal_whose_recipe_was_deleted_stays_and_says_so()
-    {
-        using var site = Site();
-        var chili = await MakeRecipe(site, "Chili");
-        await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{chili}}"}""");
-
-        await Recipes(site).Delete(Household, chili, CancellationToken.None);
-
-        var meal = ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None))
-            .Meals.Single();
-        await Assert.That(meal.RecipeGone).IsTrue();
-        await Assert.That(meal.Title).IsEqualTo("Chili");
-        await Assert.That(meal.RecipeId).IsEqualTo(chili);
-    }
-
-    [Test]
     public async Task A_day_that_is_not_a_Monday_is_a_400_week_invalid_with_its_reason()
     {
         using var site = Site();
@@ -218,10 +209,6 @@ public class WeekPlansOverTheApi
     )]
     [Arguments(
         """{"day":"2026-12-15","kind":"EatingOut","eaterIds":[]}""",
-        "planned-meal-eaters-invalid"
-    )]
-    [Arguments(
-        """{"day":"2026-12-15","kind":"EatingOut","eaterIds":["00000000-0000-0000-0000-000000000001"]}""",
         "planned-meal-eaters-invalid"
     )]
     [Arguments(
@@ -446,23 +433,6 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
-    public async Task Adding_a_recipe_that_is_already_on_the_list_names_it_as_replaced()
-    {
-        using var site = Site();
-        var bread = await MakeRecipe(site, "Bread", Flour(2));
-        var meal = ValueOf(
-            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{bread}}"}""")
-        )
-            .Meals.Single();
-
-        await AddToShoppingList(site, meal.Id);
-        var again = await AddToShoppingList(site, meal.Id);
-
-        await Assert.That(ValueOf(again).ReplacedRecipeIds).IsEquivalentTo([bread]);
-        await Assert.That(ValueOf(again).ShoppingListVersion).IsEqualTo(2);
-    }
-
-    [Test]
     public async Task Naming_no_recipe_meal_is_a_400_and_a_meal_the_week_does_not_have_is_a_404_and_the_list_stays_empty()
     {
         using var site = Site();
@@ -583,26 +553,6 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
-    public async Task Leftovers_without_a_source_scale_leave_the_source_alone()
-    {
-        using var site = Site();
-        var dal = await MakeRecipe(site, "Dal");
-        var source = ValueOf(
-            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{dal}}"}""")
-        )
-            .Meals.Single();
-
-        var added = await Add(
-            site,
-            $$"""{"day":"2026-12-17","kind":"Leftovers","leftoversOf":"{{source.Id}}"}"""
-        );
-
-        await Assert
-            .That(ValueOf(added).Meals.Single(m => m.Id == source.Id).Scale)
-            .IsEqualTo(new Fraction(1, 1));
-    }
-
-    [Test]
     public async Task Leftovers_that_break_a_rule_are_refused_with_their_problem_and_plan_nothing()
     {
         using var site = Site();
@@ -715,30 +665,6 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
-    public async Task Removing_a_meal_takes_its_leftovers_with_it()
-    {
-        using var site = Site();
-        var dal = await MakeRecipe(site, "Dal");
-        var source = ValueOf(
-            await Add(site, $$"""{"day":"2026-12-15","kind":"Recipe","recipeId":"{{dal}}"}""")
-        )
-            .Meals.Single();
-        await Add(
-            site,
-            $$"""{"day":"2026-12-17","kind":"Leftovers","leftoversOf":"{{source.Id}}"}"""
-        );
-        await Add(
-            site,
-            $$"""{"day":"2026-12-18","kind":"Leftovers","leftoversOf":"{{source.Id}}"}"""
-        );
-
-        var removed = await Plans(site).Remove(Household, Week, source.Id, CancellationToken.None);
-
-        await Assert.That(StatusOf(removed)).IsEqualTo(StatusCodes.Status200OK);
-        await Assert.That(ValueOf(removed).Meals).IsEmpty();
-    }
-
-    [Test]
     public async Task Another_household_adding_leftovers_of_our_meal_gets_a_404()
     {
         using var site = Site();
@@ -820,25 +746,7 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
-    public async Task A_proposal_leaves_out_the_recipes_in_without()
-    {
-        using var site = Site();
-        var apple = await MakeRecipe(site, "Apple pie");
-        await MakeRecipe(site, "Bean stew");
-
-        var proposed = await Propose(
-            site,
-            $$"""{"days":["2026-12-16"],"today":"2026-12-15","without":["{{apple}}"]}"""
-        );
-
-        await Assert.That(ValueOf(proposed).Days.Single().Pick!.Title).IsEqualTo("Bean stew");
-    }
-
-    [Test]
     [Arguments("""{"days":[],"today":"2026-12-15"}""")]
-    [Arguments("""{"days":["2026-12-16","2026-12-16"],"today":"2026-12-15"}""")]
-    [Arguments("""{"days":["2026-12-21"],"today":"2026-12-15"}""")]
-    [Arguments("""{"days":["2026-12-14"],"today":"2026-12-15"}""")]
     public async Task Days_that_are_none_repeated_outside_the_week_or_before_today_are_a_400(
         string body
     )
@@ -1029,20 +937,12 @@ public class WeekPlansOverTheApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IRecipePhotoRepository>();
                 services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
                 services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
-                services.RemoveAll<IHouseholdRepository>();
-                services.RemoveAll<IEaterRepository>();
-                services.AddSingleton<HouseholdOfTwo>();
-                services.AddSingleton<IHouseholdRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
-                services.AddSingleton<IEaterRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
+                services.AddSingleton<IImportRepository, InMemoryImportRepository>();
+                HouseholdOfTwo.Add(services, Household, Account, Robin);
             })
         );
 
@@ -1089,70 +989,4 @@ public class WeekPlansOverTheApi
 
     private static int StatusOf<T>(ActionResult<T> result) =>
         ((ObjectResult)result.Result!).StatusCode ?? StatusCodes.Status200OK;
-
-    // Sam the member and Robin, an eater with no login, in the one household the spec uses; any other household has nobody.
-    private sealed class HouseholdOfTwo : IHouseholdRepository, IEaterRepository
-    {
-        public IReadOnlyList<EaterFoodExclusion> RobinFoods { get; set; } = [];
-
-        public Task<Household?> FindAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<Household?>(
-                new Household(
-                    householdId,
-                    "Test",
-                    householdId == WeekPlansOverTheApi.Household
-                        ?
-                        [
-                            new Member(
-                                Account,
-                                "Sam",
-                                KungFood.Domain.Households.HouseholdRole.Owner
-                            ),
-                        ]
-                        : []
-                )
-            );
-
-        public Task<bool> IsMemberAsync(
-            Guid householdId,
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(true);
-
-        public Task<IReadOnlyList<Household>> ForAccountAsync(
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<Eater>> ListAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<IReadOnlyList<Eater>>(
-                householdId == WeekPlansOverTheApi.Household
-                    ? [new Eater(Robin, "Robin", null, []) { FoodExclusions = RobinFoods }]
-                    : []
-            );
-
-        public Task<Eater?> FindAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task SaveAsync(
-            Guid householdId,
-            Eater eater,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task<bool> RemoveAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-    }
 }

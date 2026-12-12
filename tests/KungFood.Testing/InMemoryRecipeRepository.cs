@@ -1,13 +1,12 @@
 using KungFood.Domain.Recipes;
 using KungFood.Repositories;
-using KungFood.Testing;
 
-namespace KungFood.Web.Tests;
+namespace KungFood.Testing;
 
-internal sealed class InMemoryRecipes : IRecipeRepository
+public sealed class InMemoryRecipeRepository : IRecipeRepository
 {
-    private readonly Dictionary<(Guid Household, Guid Recipe), Recipe> _kept = [];
-    private readonly List<(Guid Household, Guid SavedBy, Recipe Snapshot)> _versions = [];
+    private readonly List<(Guid HouseholdId, Recipe Recipe)> _kept = [];
+    private readonly List<(Guid HouseholdId, Guid SavedBy, Recipe Snapshot)> _versions = [];
 
     public Task<IReadOnlyList<RecipeListing>> ListAsync(
         Guid householdId,
@@ -17,10 +16,12 @@ internal sealed class InMemoryRecipes : IRecipeRepository
         Task.FromResult<IReadOnlyList<RecipeListing>>([
             .. RecipeTagApproximation
                 .Having(
-                    _kept.Where(k => k.Key.Household == householdId).Select(k => k.Value),
+                    _kept.Where(k => k.HouseholdId == householdId).Select(k => k.Recipe),
                     tagKeys
                 )
-                .Select(r => new RecipeListing(r.Id, r.Title, r.CreatedAt, Tags: r.Tags)),
+                .Select(r => new RecipeListing(r.Id, r.Title, r.CreatedAt, Tags: r.Tags))
+                .OrderBy(r => r.Title, StringComparer.InvariantCultureIgnoreCase)
+                .ThenBy(r => r.Id),
         ]);
 
     public Task<IReadOnlyList<RecipeListing>> SearchAsync(
@@ -32,7 +33,7 @@ internal sealed class InMemoryRecipes : IRecipeRepository
     ) =>
         Task.FromResult(
             RecipeSearchApproximation.Search(
-                _kept.Where(k => k.Key.Household == householdId).Select(k => k.Value),
+                _kept.Where(k => k.HouseholdId == householdId).Select(k => k.Recipe),
                 text,
                 limit,
                 tagKeys
@@ -45,7 +46,7 @@ internal sealed class InMemoryRecipes : IRecipeRepository
     ) =>
         Task.FromResult(
             RecipeTagApproximation.Count(
-                _kept.Where(k => k.Key.Household == householdId).Select(k => k.Value)
+                _kept.Where(k => k.HouseholdId == householdId).Select(k => k.Recipe)
             )
         );
 
@@ -56,8 +57,8 @@ internal sealed class InMemoryRecipes : IRecipeRepository
     ) =>
         Task.FromResult<IReadOnlyList<RecipeFingerprint>>([
             .. _kept
-                .Where(k => k.Key.Household == householdId)
-                .Select(k => k.Value)
+                .Where(k => k.HouseholdId == householdId)
+                .Select(k => k.Recipe)
                 .OrderByDescending(r => r.CreatedAt)
                 .Take(limit)
                 .Select(r => new RecipeFingerprint(
@@ -79,10 +80,10 @@ internal sealed class InMemoryRecipes : IRecipeRepository
     ) =>
         Task.FromResult<IReadOnlyList<RecipeLineText>>([
             .. _kept
-                .Where(k => k.Key.Household == householdId)
+                .Where(k => k.HouseholdId == householdId)
                 .SelectMany(k =>
-                    k.Value.IngredientGroups.SelectMany(g => g.Lines)
-                        .Select(l => new RecipeLineText(k.Value.Id, l.Id, l.Text, l.Food))
+                    k.Recipe.IngredientGroups.SelectMany(g => g.Lines)
+                        .Select(l => new RecipeLineText(k.Recipe.Id, l.Id, l.Text, l.Food))
                 ),
         ]);
 
@@ -101,13 +102,19 @@ internal sealed class InMemoryRecipes : IRecipeRepository
         Guid householdId,
         Guid recipeId,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult(_kept.ContainsKey((householdId, recipeId)));
+    ) => Task.FromResult(_kept.Any(k => k.HouseholdId == householdId && k.Recipe.Id == recipeId));
 
     public Task<Recipe?> FindAsync(
         Guid householdId,
         Guid recipeId,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult(_kept.GetValueOrDefault((householdId, recipeId)));
+    ) =>
+        Task.FromResult(
+            _kept
+                .Where(k => k.HouseholdId == householdId && k.Recipe.Id == recipeId)
+                .Select(k => k.Recipe)
+                .FirstOrDefault()
+        );
 
     public Task AddAsync(
         Guid householdId,
@@ -116,7 +123,7 @@ internal sealed class InMemoryRecipes : IRecipeRepository
         CancellationToken cancellationToken = default
     )
     {
-        _kept[(householdId, recipe.Id)] = recipe;
+        _kept.Add((householdId, recipe));
         _versions.Add((householdId, savedBy, recipe));
         return Task.CompletedTask;
     }
@@ -129,12 +136,14 @@ internal sealed class InMemoryRecipes : IRecipeRepository
         CancellationToken cancellationToken = default
     )
     {
-        if (
-            !_kept.TryGetValue((householdId, recipe.Id), out var current)
-            || current.Version != expectedVersion
-        )
+        var at = _kept.FindIndex(k =>
+            k.HouseholdId == householdId
+            && k.Recipe.Id == recipe.Id
+            && k.Recipe.Version == expectedVersion
+        );
+        if (at < 0)
             return Task.FromResult(false);
-        _kept[(householdId, recipe.Id)] = recipe;
+        _kept[at] = (householdId, recipe);
         _versions.Add((householdId, savedBy, recipe));
         return Task.FromResult(true);
     }
@@ -143,7 +152,13 @@ internal sealed class InMemoryRecipes : IRecipeRepository
         Guid householdId,
         Guid recipeId,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult(_kept.Remove((householdId, recipeId)));
+    )
+    {
+        var removed =
+            _kept.RemoveAll(k => k.HouseholdId == householdId && k.Recipe.Id == recipeId) > 0;
+        _versions.RemoveAll(v => v.HouseholdId == householdId && v.Snapshot.Id == recipeId);
+        return Task.FromResult(removed);
+    }
 
     public Task<IReadOnlyList<RecipeSave>> ListVersionsAsync(
         Guid householdId,
@@ -152,7 +167,7 @@ internal sealed class InMemoryRecipes : IRecipeRepository
     ) =>
         Task.FromResult<IReadOnlyList<RecipeSave>>([
             .. _versions
-                .Where(v => v.Household == householdId && v.Snapshot.Id == recipeId)
+                .Where(v => v.HouseholdId == householdId && v.Snapshot.Id == recipeId)
                 .Select(v => new RecipeSave(v.Snapshot.Version, v.SavedBy, v.Snapshot.UpdatedAt))
                 .OrderByDescending(v => v.Version),
         ]);
@@ -166,7 +181,7 @@ internal sealed class InMemoryRecipes : IRecipeRepository
         Task.FromResult(
             _versions
                 .Where(v =>
-                    v.Household == householdId
+                    v.HouseholdId == householdId
                     && v.Snapshot.Id == recipeId
                     && v.Snapshot.Version == version
                 )

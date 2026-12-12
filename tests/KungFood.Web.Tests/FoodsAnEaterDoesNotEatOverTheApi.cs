@@ -3,6 +3,7 @@ using KungFood.Contracts;
 using KungFood.Domain.Eaters;
 using KungFood.Domain.Households;
 using KungFood.Repositories;
+using KungFood.Testing;
 using KungFood.Web.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -286,23 +287,15 @@ public class FoodsAnEaterDoesNotEatOverTheApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IRecipePhotoRepository>();
                 services.AddSingleton<
                     IRecipePhotoRepository,
                     KungFood.Testing.InMemoryRecipePhotoRepository
                 >();
                 services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
-                services.RemoveAll<IHouseholdRepository>();
-                services.RemoveAll<IEaterRepository>();
-                services.AddSingleton<HouseholdOfTwo>();
-                services.AddSingleton<IHouseholdRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
-                services.AddSingleton<IEaterRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
+                services.AddSingleton<IImportRepository, InMemoryImportRepository>();
+                HouseholdOfTwo.Add(services, Household, Account, Robin);
             })
         );
 
@@ -346,60 +339,4 @@ public class FoodsAnEaterDoesNotEatOverTheApi
         result.Result is ObjectResult objectResult
             ? objectResult.StatusCode ?? StatusCodes.Status200OK
             : StatusCodes.Status200OK;
-
-    private sealed class HouseholdOfTwo : IHouseholdRepository, IEaterRepository
-    {
-        private readonly List<Eater> _kept = [new(Robin, "Robin", null, [])];
-
-        public Task<Household?> FindAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<Household?>(
-                new Household(
-                    householdId,
-                    "Test",
-                    [new Member(Account, "Sam", KungFood.Domain.Households.HouseholdRole.Owner)]
-                )
-            );
-
-        public Task<bool> IsMemberAsync(
-            Guid householdId,
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(true);
-
-        public Task<IReadOnlyList<Household>> ForAccountAsync(
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<Eater>> ListAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult<IReadOnlyList<Eater>>([.. _kept]);
-
-        public Task<Eater?> FindAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(_kept.FirstOrDefault(e => e.Id == eaterId));
-
-        public Task SaveAsync(
-            Guid householdId,
-            Eater eater,
-            CancellationToken cancellationToken = default
-        )
-        {
-            _kept.RemoveAll(e => e.Id == eater.Id);
-            _kept.Add(eater);
-            return Task.CompletedTask;
-        }
-
-        public Task<bool> RemoveAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(_kept.RemoveAll(e => e.Id == eaterId) > 0);
-    }
 }

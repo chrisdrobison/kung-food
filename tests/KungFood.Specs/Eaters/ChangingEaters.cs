@@ -3,6 +3,7 @@ using KungFood.Application.Eaters;
 using KungFood.Domain.Eaters;
 using KungFood.Domain.Households;
 using KungFood.Specs.Households;
+using KungFood.Testing;
 
 namespace KungFood.Specs.Eaters;
 

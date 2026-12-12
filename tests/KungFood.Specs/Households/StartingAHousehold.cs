@@ -4,6 +4,7 @@ using KungFood.Application.Households;
 using KungFood.Domain.Accounts;
 using KungFood.Domain.Households;
 using KungFood.Specs.Accounts;
+using KungFood.Testing;
 
 namespace KungFood.Specs.Households;
 

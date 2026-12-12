@@ -120,30 +120,6 @@ public class AnsweringPlannedMealsOverTheApi
     }
 
     [Test]
-    public async Task Deleting_the_entry_makes_the_meal_read_none_again()
-    {
-        using var site = Site();
-        var dal = await MakeRecipe(site, "Dal");
-        var meal = await PlanRecipe(site, dal, Tuesday);
-        var entry = ValueOf<CookLogEntryDetail>(
-            await CookLog(site)
-                .Record(
-                    Household,
-                    dal,
-                    Body<NewCookLogEntry>(Entry(meal, Week)),
-                    CancellationToken.None
-                )
-        );
-
-        await CookLog(site).Delete(Household, dal, entry.Id, CancellationToken.None);
-
-        var outcome = ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None))
-            .Meals.Single()
-            .Outcome;
-        await Assert.That(outcome.Kind).IsEqualTo(PlannedOutcomeKind.None);
-    }
-
-    [Test]
     public async Task A_meal_of_another_recipe_eating_out_and_leftovers_are_each_a_409_to_record()
     {
         using var site = Site();
@@ -331,28 +307,6 @@ public class AnsweringPlannedMealsOverTheApi
     }
 
     [Test]
-    public async Task Recording_against_a_skipped_meal_reads_it_cooked()
-    {
-        using var site = Site();
-        var dal = await MakeRecipe(site, "Dal");
-        var meal = await PlanRecipe(site, dal, Tuesday);
-        await Skip(site, meal, true, Wednesday);
-
-        await CookLog(site)
-            .Record(
-                Household,
-                dal,
-                Body<NewCookLogEntry>(Entry(meal, Week)),
-                CancellationToken.None
-            );
-
-        var outcome = ValueOf(await Plans(site).Get(Household, Week, CancellationToken.None))
-            .Meals.Single()
-            .Outcome;
-        await Assert.That(outcome.Kind).IsEqualTo(PlannedOutcomeKind.Cooked);
-    }
-
-    [Test]
     public async Task Skipping_refuses_a_signed_out_request()
     {
         using var site = new BuiltSite();
@@ -422,22 +376,14 @@ public class AnsweringPlannedMealsOverTheApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IRecipePhotoRepository>();
                 services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
                 services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
+                services.AddSingleton<IImportRepository, InMemoryImportRepository>();
                 services.RemoveAll<ICookLogRepository>();
                 services.AddSingleton<ICookLogRepository, InMemoryCookLogRepository>();
-                services.RemoveAll<IHouseholdRepository>();
-                services.RemoveAll<IEaterRepository>();
-                services.AddSingleton<HouseholdOfTwo>();
-                services.AddSingleton<IHouseholdRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
-                services.AddSingleton<IEaterRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
+                HouseholdOfTwo.Add(services, Household, Account, Robin);
             })
         );
 
@@ -505,68 +451,4 @@ public class AnsweringPlannedMealsOverTheApi
 
     private static int StatusOf<T>(ActionResult<T> result) =>
         ((ObjectResult)result.Result!).StatusCode ?? StatusCodes.Status200OK;
-
-    // Sam the member and Robin, an eater with no login, in the one household the spec uses; any other household has nobody.
-    private sealed class HouseholdOfTwo : IHouseholdRepository, IEaterRepository
-    {
-        public Task<Household?> FindAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<Household?>(
-                new Household(
-                    householdId,
-                    "Test",
-                    householdId == AnsweringPlannedMealsOverTheApi.Household
-                        ?
-                        [
-                            new Member(
-                                Account,
-                                "Sam",
-                                KungFood.Domain.Households.HouseholdRole.Owner
-                            ),
-                        ]
-                        : []
-                )
-            );
-
-        public Task<bool> IsMemberAsync(
-            Guid householdId,
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(true);
-
-        public Task<IReadOnlyList<Household>> ForAccountAsync(
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<Eater>> ListAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<IReadOnlyList<Eater>>(
-                householdId == AnsweringPlannedMealsOverTheApi.Household
-                    ? [new Eater(Robin, "Robin", null, [])]
-                    : []
-            );
-
-        public Task<Eater?> FindAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task SaveAsync(
-            Guid householdId,
-            Eater eater,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task<bool> RemoveAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-    }
 }

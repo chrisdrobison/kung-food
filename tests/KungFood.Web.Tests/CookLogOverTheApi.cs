@@ -371,22 +371,14 @@ public class CookLogOverTheApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IRecipePhotoRepository>();
                 services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
                 services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
+                services.AddSingleton<IImportRepository, InMemoryImportRepository>();
                 services.RemoveAll<ICookLogRepository>();
                 services.AddSingleton<ICookLogRepository, InMemoryCookLogRepository>();
-                services.RemoveAll<IHouseholdRepository>();
-                services.RemoveAll<IEaterRepository>();
-                services.AddSingleton<HouseholdOfTwo>();
-                services.AddSingleton<IHouseholdRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
-                services.AddSingleton<IEaterRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
+                HouseholdOfTwo.Add(services, Household, Account, Robin);
             })
         );
 
@@ -439,68 +431,4 @@ public class CookLogOverTheApi
 
     private static int StatusOf<T>(ActionResult<T> result) =>
         ((ObjectResult)result.Result!).StatusCode ?? StatusCodes.Status200OK;
-
-    // Sam the member and Robin, an eater with no login, in the one household the spec uses; any other household has nobody.
-    private sealed class HouseholdOfTwo : IHouseholdRepository, IEaterRepository
-    {
-        public Task<Household?> FindAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<Household?>(
-                new Household(
-                    householdId,
-                    "Test",
-                    householdId == CookLogOverTheApi.Household
-                        ?
-                        [
-                            new Member(
-                                Account,
-                                "Sam",
-                                KungFood.Domain.Households.HouseholdRole.Owner
-                            ),
-                        ]
-                        : []
-                )
-            );
-
-        public Task<bool> IsMemberAsync(
-            Guid householdId,
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(true);
-
-        public Task<IReadOnlyList<Household>> ForAccountAsync(
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<Eater>> ListAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<IReadOnlyList<Eater>>(
-                householdId == CookLogOverTheApi.Household
-                    ? [new Eater(Robin, "Robin", null, [])]
-                    : []
-            );
-
-        public Task<Eater?> FindAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task SaveAsync(
-            Guid householdId,
-            Eater eater,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task<bool> RemoveAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-    }
 }

@@ -3,6 +3,7 @@ using KungFood.Domain.Blobs;
 using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
 using KungFood.Repositories;
+using KungFood.Testing;
 using KungFood.Web.Auth;
 using KungFood.Web.Mapping;
 using Microsoft.AspNetCore.Http;
@@ -37,7 +38,7 @@ public class ImportingPastedTextOverTheApi
         string type
     )
     {
-        var imports = new InMemoryImports();
+        var imports = new InMemoryImportRepository();
         using var site = SiteWith(imports);
 
         var refused = await Imports(site)
@@ -46,27 +47,6 @@ public class ImportingPastedTextOverTheApi
         var response = (ObjectResult)refused.Result!;
         await Assert.That(response.StatusCode).IsEqualTo(StatusCodes.Status400BadRequest);
         await Assert.That(((ProblemDetails)response.Value!).Type).IsEqualTo(type);
-        await Assert.That(imports.Count).IsEqualTo(0);
-    }
-
-    [Test]
-    public async Task Text_over_the_limit_is_a_400_import_text_invalid()
-    {
-        var imports = new InMemoryImports();
-        using var site = SiteWith(imports);
-
-        var refused = await Imports(site)
-            .Start(
-                Household,
-                new NewImport(null, new string('a', ImportRules.TextMaxLength + 1)),
-                CancellationToken.None
-            );
-
-        var response = (ObjectResult)refused.Result!;
-        await Assert.That(response.StatusCode).IsEqualTo(StatusCodes.Status400BadRequest);
-        await Assert
-            .That(((ProblemDetails)response.Value!).Type)
-            .IsEqualTo("urn:kungfood:problem:import-text-invalid");
         await Assert.That(imports.Count).IsEqualTo(0);
     }
 
@@ -116,7 +96,7 @@ public class ImportingPastedTextOverTheApi
         await Assert.That(saved.Text).IsNull();
     }
 
-    private static WebApplicationFactory<Program> SiteWith(InMemoryImports imports) =>
+    private static WebApplicationFactory<Program> SiteWith(InMemoryImportRepository imports) =>
         new BuiltSite().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
             {

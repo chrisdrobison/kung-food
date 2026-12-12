@@ -32,9 +32,17 @@ public class McpPlanningOverTheApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IHouseholdRepository>();
-                services.AddSingleton<IHouseholdRepository>(new OneMember(Account));
+                var households = InMemoryHouseholdRepository.WhereEveryHouseholdExists();
+                households.Add(
+                    new Domain.Households.Household(
+                        Household,
+                        "Test",
+                        [new Member(Account, "Sam", HouseholdRole.Owner)]
+                    )
+                );
+                services.AddSingleton<IHouseholdRepository>(households);
             })
         );
 
@@ -424,32 +432,5 @@ public class McpPlanningOverTheApi
         await Assert.That(after.Select(m => m.Title!)).IsEquivalentTo(["Dal", "Chili"]);
         await Assert.That(after[0].Meal.Id).IsEqualTo(before.Id);
         await Assert.That(after[0].Meal.Position).IsEqualTo(before.Position);
-    }
-
-    // The one member of every household.
-    private sealed class OneMember(Guid accountId) : IHouseholdRepository
-    {
-        public Task<Domain.Households.Household?> FindAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<Domain.Households.Household?>(
-                new Domain.Households.Household(
-                    householdId,
-                    "Test",
-                    [new Member(accountId, "Sam", HouseholdRole.Owner)]
-                )
-            );
-
-        public Task<bool> IsMemberAsync(
-            Guid householdId,
-            Guid account,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(true);
-
-        public Task<IReadOnlyList<Domain.Households.Household>> ForAccountAsync(
-            Guid account,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
     }
 }

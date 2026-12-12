@@ -3,10 +3,7 @@
 A spec sends a command or query through the real Wolverine bus to the real handler, with in-memory fakes in place of ports. It needs no Docker, no database and no network, and the whole project runs in a couple of seconds.
 
 ```
-dotnet test --project tests/KungFood.Specs                       # specs only
-dotnet test --project tests/KungFood.Integration.Tests           # AppHost, Docker needed
-dotnet test --project tests/KungFood.Architecture.Tests          # dependency rules
-dotnet test                                                      # everything
+./build.ps1 Test-Specs
 ```
 
 ## Writing one
@@ -16,7 +13,7 @@ dotnet test                                                      # everything
 3. Send the command with `system.Send<TResult>(command)`.
 4. Assert on the returned result and on what the fake holds through its public surface (`system.Fake<InMemoryNoteBoard>().Notes`).
 
-A fake is a small working implementation of one port (an interface in `KungFood.Repositories`), in memory. Write it once and reuse it.
+A fake is a small working implementation of one port (an interface in `KungFood.Repositories`), in memory. A repository port has one, in `KungFood.Testing`; extend it, do not write another. Domain rules are asserted here and not again in `KungFood.Web.Tests` ([tests README](../README.md#what-goes-where)).
 
 ## Do not
 

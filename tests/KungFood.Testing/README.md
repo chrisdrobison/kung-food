@@ -1,6 +1,6 @@
 # KungFood.Testing
 
-A library of in-memory fakes and port contracts, shared by Specs, Imaging and Integration tests. It has no tests of its own to run.
+A library of in-memory fakes and port contracts, shared by Specs, Web host, Imaging and Integration tests. It has no tests of its own to run.
 
 ## References
 
@@ -10,6 +10,8 @@ A library of in-memory fakes and port contracts, shared by Specs, Imaging and In
 
 1. A contract is an abstract class holding the tests every implementation of a port must pass (`BlobStoreContract`). The fake passes it in Specs and the real adapter passes it in Integration. `ImageProcessorContract` has no fake: its adapter needs no infrastructure, so it runs in `KungFood.Imaging.Tests`. It cannot name a decoder, so the subclass supplies one (`Decode`) and the contract compares pictures through `Raster`.
 2. A fake is a small working implementation of one port, in memory (`InMemoryBlobStore`, `InMemoryRecipePhotoRepository`, `InMemoryModelUsageRepository`, whose contract `ModelUsageRepositoryContract` the Postgres adapter also passes in Integration). Do not assert how it was called.
+3. Every fake of a repository port lives here, one per port, named `InMemory<Port>`; an architecture test fails one anywhere else (`Repository_fakes_live_in_KungFood_Testing`). A test that needs a particular world uses the fake's setup methods (`InMemoryHouseholdRepository.Add`, `Join`, `Leave`; `InMemoryEaterRepository.Add`; `InMemoryAccountRepository.Add`), not a new class. Where the Postgres adapter and a fake could differ, the fake follows the adapter.
+4. `InMemoryHouseholdRepository.WhereEveryHouseholdExists()` is the one deliberate departure from an adapter: every id is a household and every account a member until it leaves. It is for API host tests whose subject is not membership.
 
 ## Where things go
 
@@ -20,9 +22,10 @@ One contract and one fake per port with an adapter, in the project root. `ImageF
 Through the projects that use it:
 
 ```
-dotnet test --project tests/KungFood.Specs
-dotnet test --project tests/KungFood.Imaging.Tests
-dotnet test --project tests/KungFood.Integration.Tests
+./build.ps1 Test-Specs
+./build.ps1 Test-Web
+./build.ps1 Test-Imaging
+./build.ps1 Test-Integration
 ```
 
 `RecipeSearchApproximation` is the substring search the in-memory recipe repositories answer `SearchAsync` with. It is an honest approximation, not a model of Postgres: no typo tolerance and no stemming.

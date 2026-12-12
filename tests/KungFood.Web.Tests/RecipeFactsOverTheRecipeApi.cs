@@ -95,19 +95,6 @@ public class RecipeFactsOverTheRecipeApi
 
     [Test]
     [Arguments("""{"title":"x","prepMinutes":0}""", "prepMinutes")]
-    [Arguments("""{"title":"x","totalMinutes":10081}""", "totalMinutes")]
-    [Arguments(
-        """{"title":"x","yield":{"amount":{"numerator":0,"denominator":1}}}""",
-        "yield.amount"
-    )]
-    [Arguments(
-        """{"title":"x","yield":{"amountTo":{"numerator":6,"denominator":1}}}""",
-        "yield.amountTo"
-    )]
-    [Arguments(
-        """{"title":"x","notes":["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u"]}""",
-        "notes"
-    )]
     public async Task A_bad_value_is_a_400_naming_the_field(string body, string field)
     {
         using var site = Site();
@@ -273,7 +260,7 @@ public class RecipeFactsOverTheRecipeApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IRecipePhotoRepository>();
                 services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
             })

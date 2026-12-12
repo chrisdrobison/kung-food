@@ -134,69 +134,6 @@ public class ShoppingOverTheApi
     }
 
     [Test]
-    public async Task An_item_added_by_hand_is_listed_under_its_aisle_and_checked_and_cleared()
-    {
-        using var site = Site();
-
-        var added = await Shopping(site)
-            .AddItem(
-                Household,
-                Body<NewShoppingItem>("""{"text":"oat milk"}"""),
-                CancellationToken.None
-            );
-        var item = ValueOf(added).Aisles.Single().Items.Single();
-        var checkedOff = await Shopping(site)
-            .SetChecked(
-                Household,
-                item.Id,
-                Body<ShoppingItemChecked>("""{"checked":true}"""),
-                CancellationToken.None
-            );
-        var read = await Shopping(site).Get(Household, CancellationToken.None);
-        var cleared = await Shopping(site).ClearChecked(Household, CancellationToken.None);
-
-        await Assert.That(ValueOf(added).Aisles.Single().Aisle).IsEqualTo("Beverages");
-        await Assert.That(item.Text).IsEqualTo("Oat milk");
-        await Assert.That(ValueOf(checkedOff).Aisles.Single().Items.Single().Checked).IsTrue();
-        await Assert.That(ValueOf(read).Aisles.Single().Items.Single().Checked).IsTrue();
-        await Assert.That(ValueOf(cleared).Aisles).IsEmpty();
-    }
-
-    [Test]
-    public async Task An_item_added_twice_with_the_same_id_is_one_item_and_the_second_answer_is_the_same_list()
-    {
-        using var site = Site();
-        var id = Guid.NewGuid();
-        var body = $$"""{"text":"oat milk","id":"{{id}}"}""";
-
-        var first = await Shopping(site)
-            .AddItem(Household, Body<NewShoppingItem>(body), CancellationToken.None);
-        var again = await Shopping(site)
-            .AddItem(Household, Body<NewShoppingItem>(body), CancellationToken.None);
-
-        await Assert.That(StatusOf(again)).IsEqualTo(StatusCodes.Status200OK);
-        await Assert.That(ValueOf(again).Aisles.Single().Items.Single().Id).IsEqualTo(id);
-        await Assert.That(ValueOf(again).Version).IsEqualTo(ValueOf(first).Version);
-    }
-
-    [Test]
-    public async Task An_item_added_without_an_id_still_gets_one_from_the_server()
-    {
-        using var site = Site();
-
-        var added = await Shopping(site)
-            .AddItem(
-                Household,
-                Body<NewShoppingItem>("""{"text":"oat milk"}"""),
-                CancellationToken.None
-            );
-
-        await Assert
-            .That(ValueOf(added).Aisles.Single().Items.Single().Id)
-            .IsNotEqualTo(Guid.Empty);
-    }
-
-    [Test]
     public async Task An_id_that_is_not_a_guid_is_a_400_with_its_own_problem()
     {
         using var site = Site();
@@ -424,11 +361,11 @@ public class ShoppingOverTheApi
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
+                services.AddSingleton<IRecipeRepository, InMemoryRecipeRepository>();
                 services.RemoveAll<IRecipePhotoRepository>();
                 services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
                 services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
+                services.AddSingleton<IImportRepository, InMemoryImportRepository>();
                 services.RemoveAll<IShoppingListRepository>();
                 services.AddSingleton<IShoppingListRepository, InMemoryShoppingListRepository>();
             })
