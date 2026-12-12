@@ -49,7 +49,7 @@ public class CalendarFeedsUnderRowLevelSecurity
         var first = CalendarFeedRules.HashOf(CalendarFeedRules.NewSecret())!;
         var second = CalendarFeedRules.HashOf(CalendarFeedRules.NewSecret())!;
         var third = CalendarFeedRules.HashOf(CalendarFeedRules.NewSecret())!;
-        var turnedOn = DateTimeOffset.UtcNow.AddDays(-2);
+        var turnedOn = new DateTimeOffset(2026, 12, 10, 6, 41, 21, TimeSpan.Zero);
 
         var on = await feeds.TurnOnAsync(seeded.HouseholdA, first, turnedOn);
         var again = await feeds.TurnOnAsync(seeded.HouseholdA, second, DateTimeOffset.UtcNow);
