@@ -1,0 +1,70 @@
+# Decisions
+
+One row per decision record, in number order. To add one: write `NNNN-title.md` here, then add its row (number linked to the file, title in about twelve words, area, status).
+A test fails when a file has no row or a row has no file.
+
+| No. | Title | Area | Status |
+|---|---|---|---|
+| [0001](0001-wolverine-for-messaging.md) | Wolverine for command dispatch and background jobs | messaging | accepted |
+| [0002](0002-managed-image-processing.md) | Meziantou.Framework.Imaging for image processing | images | accepted |
+| [0003](0003-vue-frontend.md) | Vue for the frontend | web app | accepted |
+| [0004](0004-ports-and-adapters-layout.md) | Ports in their own library, one library per data source | layout | accepted |
+| [0005](0005-controllers-openapi-scalar.md) | Controllers, OpenAPI and Scalar for the HTTP API | HTTP API | accepted |
+| [0006](0006-identity-stays-in-the-transport.md) | ASP.NET Core Identity stays in the transport | auth | accepted |
+| [0007](0007-household-scoping.md) | Household scoping carried by message and port, checked by tests | households | accepted |
+| [0008](0008-s3-emulator-and-blob-keys.md) | floci as the S3 emulator, and keys the store composes | blob store | accepted |
+| [0009](0009-generated-api-client.md) | Generate the web API client with Hey API | web app | accepted |
+| [0011](0011-pwa-shell.md) | PWA shell with a prompted update and no runtime caching | web shell | accepted |
+| [0012](0012-dark-theme-keeps-the-light-type.md) | The dark theme keeps the light theme's type | web shell | accepted |
+| [0013](0013-row-level-security.md) | Postgres row-level security behind household scoping | households | accepted |
+| [0014](0014-invitations.md) | Invitations: single-use hashed tokens | households | accepted |
+| [0015](0015-google-sign-in.md) | Google sign-in by OpenID Connect, linked by subject | auth | accepted |
+| [0016](0016-aspire-testing-starts-the-system.md) | Integration and acceptance tests start the AppHost | build | accepted |
+| [0017](0017-recipe-versions-as-snapshots.md) | A recipe keeps one full snapshot per save | recipes | accepted |
+| [0018](0018-sortablejs-for-drag.md) | SortableJS for dragging in the recipe editor | recipes | accepted |
+| [0019](0019-step-ingredient-links.md) | Step ingredient links are spans beside plain text | recipes | accepted |
+| [0020](0020-guarded-page-fetch.md) | Pages are fetched only through guards | import | accepted |
+| [0021](0021-recipe-page-reader.md) | AngleSharp and a JSON-LD walker read a recipe page | import | accepted |
+| [0022](0022-import-draft.md) | An import keeps a draft computed from its snapshot | import | accepted |
+| [0023](0023-model-gateway.md) | One model gateway, many providers, a monthly cap | models | accepted |
+| [0024](0024-saving-an-import-with-provenance.md) | Saving an import makes a recipe with provenance | import | accepted |
+| [0025](0025-model-fallback-for-imports.md) | An import may ask a model for gaps; the member confirms | import | accepted |
+| [0026](0026-undoing-an-import.md) | Undoing an import removes the recipe and the page | import | superseded by [0029](0029-deleting-a-recipe.md) |
+| [0027](0027-importing-pasted-text.md) | Pasted text is an import read by a deterministic reader | import | accepted; its undo is superseded by [0029](0029-deleting-a-recipe.md) |
+| [0028](0028-duplicate-imports.md) | An import is checked against the library for duplicates | import | accepted |
+| [0029](0029-deleting-a-recipe.md) | Any recipe can be deleted, imported ones too | recipes | accepted |
+| [0030](0030-importing-an-uploaded-file.md) | An uploaded PDF or Word file is read as its text | import | accepted |
+| [0031](0031-reading-scans-and-photos-with-a-model.md) | Scans and photos are read by a vision model, confirmed | import | accepted |
+| [0032](0032-several-recipes-in-one-document.md) | A document of several recipes is split by code | import | accepted |
+| [0033](0033-recipe-photos.md) | A recipe has one photo, sized in the background | photos | partly superseded by [0036](0036-photo-saved-with-the-recipe.md) |
+| [0034](0034-the-photo-of-an-imported-recipe.md) | An imported page's photo is copied once, never hot-linked | photos | accepted |
+| [0035](0035-yield-times-and-notes.md) | Yield, times and notes are recipe content | recipes | accepted |
+| [0036](0036-photo-saved-with-the-recipe.md) | The editor sends a photo change with Save | photos | accepted |
+| [0037](0037-recipe-search.md) | Recipe search with Postgres full-text and trigrams | search | accepted |
+| [0038](0038-recipe-tags.md) | Tags on a recipe | recipes | accepted |
+| [0039](0039-cook-mode.md) | Cook mode is a full-screen route, one step at a time | cook mode | accepted |
+| [0040](0040-cook-mode-timers.md) | Cook mode timers found by code, run on the wall clock | cook mode | accepted |
+| [0041](0041-cookbooks.md) | Cookbooks | cookbooks | accepted |
+| [0042](0042-export.md) | Export as schema.org JSON-LD and a streamed zip | export | accepted |
+| [0043](0043-bringing-an-archive-back-in.md) | An archive is restored by a background job | export | accepted |
+| [0044](0044-food-catalogue.md) | Food catalogue matched to ingredient lines by code | foods | accepted |
+| [0045](0045-cook-log.md) | Cook log | cook log | accepted |
+| [0046](0046-food-weights.md) | Food weights from USDA data | foods | partly superseded by [0047](0047-weight-view.md) |
+| [0047](0047-weight-view.md) | The weight view scales the API's estimate in the browser | foods | accepted |
+| [0048](0048-shopping-list.md) | Shopping list | shopping | accepted |
+| [0049](0049-live-shopping-list.md) | The shopping list is live: a notice, then a re-read | shopping | accepted |
+| [0050](0050-offline-shopping-list.md) | The shopping list works offline with a queue | shopping | accepted |
+| [0051](0051-week-plan-by-hand.md) | Week plan by hand | planning | accepted |
+| [0052](0052-shopping-list-from-a-week.md) | Shopping list from a week | planning | accepted |
+| [0053](0053-leftovers-in-the-week-plan.md) | Leftovers in the week plan | planning | accepted |
+| [0054](0054-how-did-it-go.md) | How did it go? | planning | accepted |
+| [0055](0055-suggest-meals-by-code.md) | Suggest meals by code | planning | accepted |
+| [0056](0056-one-cake-build.md) | One Cake build for CI and local runs | build | accepted |
+| [0057](0057-foods-an-eater-does-not-eat.md) | Foods an eater does not eat | eaters | accepted |
+| [0058](0058-eaters-in-the-web-app.md) | Eaters in the web app | eaters | accepted |
+| [0059](0059-food-warnings-on-the-week-plan.md) | Food warnings on the week plan | planning | accepted |
+| [0060](0060-calendar-feed.md) | Calendar feed | planning | accepted |
+| [0061](0061-mcp-server-with-access-tokens.md) | MCP server with access tokens | MCP | accepted |
+| [0062](0062-mcp-shopping-list-changes.md) | MCP shopping list changes | MCP | accepted |
+| [0063](0063-mcp-week-plan-tools.md) | MCP week plan tools | MCP | accepted |
+| [0064](0064-mcp-save-recipe.md) | MCP `save_recipe`: an assistant makes or changes a recipe | MCP | accepted |

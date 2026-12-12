@@ -17,5 +17,5 @@ Tests of the PDF and Word text reader. No Docker, no network. The files are inve
 ## Run
 
 ```
-dotnet test --project tests/KungFood.Documents.Tests
+./build.ps1 Test-Documents
 ```

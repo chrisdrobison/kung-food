@@ -2,7 +2,7 @@ namespace KungFood.Web;
 
 /// <summary>
 /// The stable <c>type</c> URIs this API refuses under, and the title and status that go with each.
-/// Each one is listed in <c>doc/problems.md</c>.
+/// <c>doc/problems.md</c> is generated from them: run <c>./build.ps1 Generate-Problems</c> after a change.
 /// </summary>
 internal static class Problems
 {
@@ -14,546 +14,637 @@ internal static class Problems
     internal static readonly Problem EmailInvalid = new(
         "urn:kungfood:problem:email-invalid",
         "That is not an email address",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The email is not an address."
     );
 
     internal static readonly Problem DisplayNameMissing = new(
         "urn:kungfood:problem:display-name-missing",
         "The display name is missing",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The display name is empty once trimmed."
     );
 
     internal static readonly Problem DisplayNameTooLong = new(
         "urn:kungfood:problem:display-name-too-long",
         "The display name is too long",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The display name is over 100 characters."
     );
 
     internal static readonly Problem EmailTaken = new(
         "urn:kungfood:problem:email-taken",
         "That email already has an account",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "An account already uses the email, whatever its case."
     );
 
     internal static readonly Problem NoSuchHousehold = new(
         "urn:kungfood:problem:no-such-household",
         "No such household",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "No household has that id, or the signed-in account is not a member of it. The two cases are the same response."
     );
 
     internal static readonly Problem EaterNameMissing = new(
         "urn:kungfood:problem:eater-name-missing",
         "The eater's name is missing",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "An eater's name is empty once trimmed."
     );
 
     internal static readonly Problem EaterNameTooLong = new(
         "urn:kungfood:problem:eater-name-too-long",
         "The eater's name is too long",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "An eater's name is over 100 characters."
     );
 
     internal static readonly Problem NoSuchEater = new(
         "urn:kungfood:problem:no-such-eater",
         "No such eater",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The household has no eater with that id. Another household's eater is the same response."
     );
 
     internal static readonly Problem EaterIsAMember = new(
         "urn:kungfood:problem:eater-is-a-member",
         "The eater is a member",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "The change would rename a member to something other than their display name, or remove a member from the eaters."
     );
 
     internal static readonly Problem EaterFoodsInvalid = new(
         "urn:kungfood:problem:eater-foods-invalid",
         "The foods the eater does not eat are not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The foods an eater does not eat (`PUT .../eaters/{eaterId}/foods`) hold more than 50 foods (`reason` `too-many`), a food twice (`food-repeated`, `food` is its id) or a food id the catalogue does not know (`unknown-food`, `food`). Nothing is saved. A missing or unknown `kind` is refused by the request reader as a malformed body (a plain 400, not this problem)."
     );
 
     internal static readonly Problem RecipeInvalid = new(
         "urn:kungfood:problem:recipe-invalid",
         "The recipe has a part that is missing or not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A recipe part is missing, too long or not understood: no title, a blank ingredient or step, an unknown unit, a unit with no quantity, a quantity that is not a fraction of 0 or more over a denominator above 0, or a range (`quantityTo`) whose upper bound is below its lower bound or has no lower bound. An update also refuses a missing `version` (`version`), and an `id` that is not the recipe's own for that kind of part or is used twice in the request (`ingredientGroups[0].lines[1].id`). A step link is refused when its line is not one of the recipe, its `lineRef` names no line of the request, it names a line twice or not at all, or its span is outside the text, empty or overlaps another (`stepGroups[0].steps[1].links[0].lineId`). The body carries a `field` member that names the part, such as `title` or `ingredientGroups[0].lines[1].unit`."
     );
 
     internal static readonly Problem NoSuchRecipe = new(
         "urn:kungfood:problem:no-such-recipe",
         "No such recipe",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The household has no recipe with that id, whether reading, editing or deleting it. Another household's recipe is the same response, and so is a recipe that was already deleted."
     );
 
     internal static readonly Problem NoSuchRecipeVersion = new(
         "urn:kungfood:problem:no-such-recipe-version",
         "No such recipe version",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The recipe has no saved version with that number, for a comparison or a restore. A recipe saved before history was kept has none."
     );
 
     internal static readonly Problem RecipeSearchTooLong = new(
         "urn:kungfood:problem:recipe-search-too-long",
         "That search is too long",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The search text (`q` of `GET .../recipes`) is longer than 200 characters once trimmed (`RecipeRules.SearchMaxLength`). Nothing is searched. A blank `q` is not refused: it lists every recipe."
     );
 
     internal static readonly Problem RecipeTagInvalid = new(
         "urn:kungfood:problem:recipe-tag-invalid",
         "A tag is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A tag of a recipe (`tags` of a create or an update) is empty after trimming, longer than 40 characters, holds a comma or a control character, repeats an earlier tag (the same once case and accents are ignored), or there are more than 20 tags. The body carries `field` (`tags` for too many, otherwise `tags[2]`) and `reason` (`too-long`, `too-many`, `has-comma`, `has-control-character`, `duplicate`). Nothing is saved."
     );
 
     internal static readonly Problem RecipeTagFilterTooMany = new(
         "urn:kungfood:problem:recipe-tag-filter-too-many",
         "That list is filtered by too many tags",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The list asks for more than 10 tags (repeated `tag` of `GET .../recipes`). Nothing is listed."
     );
 
     internal static readonly Problem NoSuchCookbook = new(
         "urn:kungfood:problem:no-such-cookbook",
         "No such cookbook",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The household has no cookbook with that id, whether reading, changing, deleting or ordering it, or adding or removing a recipe. Another household's cookbook is the same response."
     );
 
     internal static readonly Problem CookbookNameInvalid = new(
         "urn:kungfood:problem:cookbook-name-invalid",
         "The cookbook's name is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A cookbook's name is blank once trimmed (`reason` is `blank`) or over 80 characters once whitespace runs are made one space (`too-long`). Nothing is changed."
     );
 
     internal static readonly Problem CookbookNameTaken = new(
         "urn:kungfood:problem:cookbook-name-taken",
         "Another cookbook has that name",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "Another cookbook of the household has the same name, ignoring case and accents. Nothing is changed."
     );
 
     internal static readonly Problem CookbookDescriptionTooLong = new(
         "urn:kungfood:problem:cookbook-description-too-long",
         "The cookbook's description is too long",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A cookbook's description is over 500 characters once trimmed. Nothing is changed."
     );
 
     internal static readonly Problem CookbookOrderMismatch = new(
         "urn:kungfood:problem:cookbook-order-mismatch",
         "That order is not the cookbook's recipes",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "The order sent to `PUT .../cookbooks/{cookbookId}/order` is not exactly the recipes the cookbook holds now, each once: one is missing, extra, unknown or repeated. Nothing is changed; read the cookbook again."
     );
 
     internal static readonly Problem CookbookFull = new(
         "urn:kungfood:problem:cookbook-full",
         "The cookbook holds as many recipes as it may",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "Adding a recipe to a cookbook that already holds 500 (`CookbookRules.MaxRecipes`). Nothing is changed."
     );
 
     internal static readonly Problem NoSuchCookLogEntry = new(
         "urn:kungfood:problem:no-such-cook-log-entry",
         "No such cook log entry",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The recipe has no cook log entry with that id, when changing or deleting one. An entry of another recipe or household is the same response. A recipe the household does not have is `no-such-recipe`."
     );
 
     internal static readonly Problem CookLogDateInvalid = new(
         "urn:kungfood:problem:cook-log-date-invalid",
         "The date cooked is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The date cooked of a cook log entry is missing (`reason` is `missing`), more than a day after the server's UTC date (`future`, the day of grace is for time zones east of the server) or before 1900-01-01 (`too-old`). Nothing is saved."
     );
 
     internal static readonly Problem CookLogScaleInvalid = new(
         "urn:kungfood:problem:cook-log-scale-invalid",
         "The scale is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The scale of a cook log entry is not an exact fraction above 0 with a numerator and a denominator of at most 1,000,000, or only one part was sent. Omitting the scale means 1. Nothing is saved."
     );
 
     internal static readonly Problem CookLogNoteTooLong = new(
         "urn:kungfood:problem:cook-log-note-too-long",
         "A note is too long",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The note of a cook log entry is over 1000 characters, or the note of a verdict is over 200, once trimmed. Nothing is saved."
     );
 
     internal static readonly Problem CookLogVerdictInvalid = new(
         "urn:kungfood:problem:cook-log-verdict-invalid",
         "A verdict is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A verdict names an eater who is not in the household and holds no verdict on the entry being changed (`reason` is `unknown-eater`), or two verdicts name the same eater (`repeated-eater`). Nothing is saved."
     );
 
     internal static readonly Problem NoSuchShoppingItem = new(
         "urn:kungfood:problem:no-such-shopping-item",
         "No such shopping list item",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The household's shopping list has no item with that id, when checking or deleting one. An item of another household is the same response."
     );
 
     internal static readonly Problem RecipeNotOnShoppingList = new(
         "urn:kungfood:problem:recipe-not-on-shopping-list",
         "That recipe is not on the shopping list",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "`DELETE .../shopping-list/recipes/{recipeId}` named a recipe that has no contribution on the household's list. Nothing changed. Another household's list is the same response."
     );
 
     internal static readonly Problem ShoppingScaleInvalid = new(
         "urn:kungfood:problem:shopping-scale-invalid",
         "The scale is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The scale of a recipe to put on the shopping list is not an exact fraction above 0 with a numerator and a denominator of at most 1,000,000, or only one part was given. Nothing is added."
     );
 
     internal static readonly Problem ShoppingTextInvalid = new(
         "urn:kungfood:problem:shopping-text-invalid",
         "The text of the item is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The text of an item to add by hand is missing or blank (`reason` is `missing`) or over 1000 characters once trimmed (`too-long`). Nothing is added."
     );
 
     internal static readonly Problem ShoppingItemIdInvalid = new(
         "urn:kungfood:problem:shopping-item-id-invalid",
         "The id of the item is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The `id` given with an item to add by hand is not a non-empty GUID. Nothing is added."
     );
 
     internal static readonly Problem WeekInvalid = new(
         "urn:kungfood:problem:week-invalid",
         "The week is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The week in `.../week-plans/{monday}`, or the `week` of a `plannedMeal` on a recorded cook, is not a Monday (`reason` is `not-monday`), or is before 1900-01-01 or after 2999-12-27 (`out-of-range`). A date that cannot be read as `yyyy-MM-dd` is refused by the framework before this. Nothing is read or changed."
     );
 
     internal static readonly Problem PlannedPlaceInvalid = new(
         "urn:kungfood:problem:planned-place-invalid",
         "The place for the meal is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A planned meal is put on a day that is not one of the seven days of its week (`reason` is `day-outside-week`), or moved to a position below 0 (`position-below-zero`). Nothing is changed."
     );
 
     internal static readonly Problem PlannedMealKindInvalid = new(
         "urn:kungfood:problem:planned-meal-kind-invalid",
         "The kind of meal is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A recipe meal has no `recipeId`, or an eating-out meal has one; a leftovers meal has no `leftoversOf` or has a `recipeId`; `leftoversOf` or `sourceScale` is sent for another kind. Nothing is added."
     );
 
     internal static readonly Problem PlannedMealScaleInvalid = new(
         "urn:kungfood:problem:planned-meal-scale-invalid",
         "The scale is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The scale of a planned meal is not an exact fraction above 0 with a numerator and a denominator of at most 1,000,000, or only one part was given. Nothing is saved."
     );
 
     internal static readonly Problem PlannedMealNoteTooLong = new(
         "urn:kungfood:problem:planned-meal-note-too-long",
         "The note is too long",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The note of a planned meal is over 200 characters once trimmed. Nothing is saved."
     );
 
     internal static readonly Problem PlannedMealEatersInvalid = new(
         "urn:kungfood:problem:planned-meal-eaters-invalid",
         "The eaters are not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The eaters of a planned meal are an empty list (`reason` is `empty`), name someone who is not in the household (`unknown`), or name someone twice (`repeated`). Leaving the eaters out means everyone and is not refused. Nothing is saved."
     );
 
     internal static readonly Problem PlanDayFull = new(
         "urn:kungfood:problem:plan-day-full",
         "The day is full",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "The day already holds 12 meals (`WeekPlanRules.MaxMealsPerDay`), when adding a meal or moving one there from another day. Nothing is changed."
     );
 
     internal static readonly Problem LeftoversSourceInvalid = new(
         "urn:kungfood:problem:leftovers-source-invalid",
         "The meal cannot have leftovers",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "Leftovers were asked for of a meal that is eating out or leftovers themselves. Nothing is added. A source that is not in that week of the household is `no-such-planned-meal` instead."
     );
 
     internal static readonly Problem LeftoversBeforeSource = new(
         "urn:kungfood:problem:leftovers-before-source",
         "Leftovers must come after their meal",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "Adding or moving leftovers would put them on an earlier day than the meal they are of, or earlier in the same day (`reason` is `leftovers-before-source`), or moving a meal would put it after one of its leftovers (`source-after-leftovers`). Nothing is changed."
     );
 
     internal static readonly Problem NoSuchPlannedMeal = new(
         "urn:kungfood:problem:no-such-planned-meal",
         "No such planned meal",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The household's plan for that week has no meal with that id, when changing, moving, removing, skipping or recording a cook against one. A week with no plan, a meal of another week and another household's meal are the same response, also when it is the source named for leftovers."
     );
 
     internal static readonly Problem PlannedMealNotRecipeMeal = new(
         "urn:kungfood:problem:planned-meal-not-a-recipe-meal",
         "Only a recipe meal can be recorded or skipped",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A cook was recorded against a planned meal, or a planned meal was skipped or un-skipped, and the meal is eating out or leftovers. Nothing is changed."
     );
 
     internal static readonly Problem PlannedMealOtherRecipe = new(
         "urn:kungfood:problem:planned-meal-other-recipe",
         "The planned meal is of another recipe",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A cook was recorded against a planned meal (`plannedMeal` on `POST .../cook-log`) that is a meal of another recipe than the one in the address. Nothing is recorded."
     );
 
     internal static readonly Problem PlannedMealAlreadyRecorded = new(
         "urn:kungfood:problem:planned-meal-already-recorded",
         "The planned meal already has a cook log entry",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A cook was recorded against a planned meal that already has a cook log entry, or a planned meal that has one was skipped. Nothing is changed; delete the entry first to record another."
     );
 
     internal static readonly Problem PlannedMealInTheFuture = new(
         "urn:kungfood:problem:planned-meal-in-the-future",
         "The planned meal is not yet due",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A planned meal was skipped before its day, judged by the `today` the caller sent. Taking back a skip is never refused for this. Nothing is changed."
     );
 
     internal static readonly Problem NoRecipeMealsToShop = new(
         "urn:kungfood:problem:no-recipe-meals-to-shop",
         "No recipe meals to put on the shopping list",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "Adding a week to the shopping list named no meal, or none of the meals named is a recipe meal whose recipe still exists (eating out and deleted recipes are skipped). Nothing is changed. A meal id the week does not have is `no-such-planned-meal` instead, and nothing is added."
     );
 
     internal static readonly Problem ProposalDaysInvalid = new(
         "urn:kungfood:problem:proposal-days-invalid",
         "The days to propose meals for are not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "Asking for a proposal of meals (`POST .../week-plans/{monday}/proposal`) named no day, named a day twice, named a day that is not one of the week's seven, or named a day before the `today` the caller sent. Nothing is changed."
     );
 
     internal static readonly Problem ProposalWithoutTooLong = new(
         "urn:kungfood:problem:proposal-without-too-long",
         "Too many recipes to leave out",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The proposal request's `without` named more than 100 recipes. Nothing is changed."
     );
 
     internal static readonly Problem ProposalPicksInvalid = new(
         "urn:kungfood:problem:proposal-picks-invalid",
         "The recipes to add are not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "Adding the recipes of a proposal (`POST .../proposal/accepted`) named no pick, more than 100, or one recipe twice; `reason` is `empty`, `too-many` or `recipe-repeated`. A day outside the week is `planned-place-invalid`, a recipe the household lacks is `no-such-recipe` (404) and a day that would hold more than 12 meals is `plan-day-full` (409). Nothing is added."
     );
 
     internal static readonly Problem ArchiveInvalid = new(
         "urn:kungfood:problem:archive-invalid",
         "That is not an archive that can be brought in",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The file to bring in (`POST .../archive-restores`, part `file`) is missing, empty, not a zip or a damaged one, or not a Kung Food archive (no readable `manifest.json` of format version 1), or it breaks a guard of ADR 0043: more than 10,000 entries, an entry larger than 20 MB or the entries together larger than 256 MB once unpacked as declared, an entry name that is absolute, holds `..` or a backslash or a control character, or two entries of the layout with one name. The detail says which. Nothing is recorded or stored."
     );
 
     internal static readonly Problem ArchiveTooLarge = new(
         "urn:kungfood:problem:archive-too-large",
         "That archive is too large to bring in",
-        StatusCodes.Status413PayloadTooLarge
+        StatusCodes.Status413PayloadTooLarge,
+        "The file to bring in is larger than 100 MB (`ArchiveRules.UploadMaxBytes`), or the request body is larger than that plus a little for the multipart framing. Nothing is recorded or stored."
     );
 
     internal static readonly Problem NoSuchArchiveRestore = new(
         "urn:kungfood:problem:no-such-archive-restore",
         "No such archive",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The household has no archive being brought in with that id. Another household's is the same response."
     );
 
     internal static readonly Problem RecipeChanged = new(
         "urn:kungfood:problem:recipe-changed",
         "The recipe changed since it was opened",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "An update to a recipe, or a restore of one of its versions, sent a `version` that is no longer the recipe's: someone else saved first. Nothing changed; read the recipe again and redo the edit."
     );
 
     internal static readonly Problem ImportUrlInvalid = new(
         "urn:kungfood:problem:import-url-invalid",
         "That is not an address that can be imported",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The address to import is missing, over 2048 characters, not absolute, not `http` or `https`, or carries a user name or password. Nothing is recorded. An address that is well formed but points somewhere the fetcher may not go is not refused here: the import is recorded and fails with the code `blockedAddress`."
     );
 
     internal static readonly Problem ImportTextInvalid = new(
         "urn:kungfood:problem:import-text-invalid",
         "That is not text that can be imported",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The pasted text to import is blank once trimmed or over 100,000 characters (`ImportRules.TextMaxLength`). Nothing is recorded or stored."
     );
 
     internal static readonly Problem ImportSourceAmbiguous = new(
         "urn:kungfood:problem:import-source-ambiguous",
         "Give a web address or pasted text, not both",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A request to start an import gave both `url` and `text`. Nothing is recorded. A request that gives neither is `import-url-invalid`."
     );
 
     internal static readonly Problem ImportFileInvalid = new(
         "urn:kungfood:problem:import-file-invalid",
         "That is not a file that can be imported",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The file to import (`POST .../imports/files`, part `file`) is missing, empty, or is not a PDF, a Word `.docx` file or a JPEG, PNG or HEIC photo, judged from its bytes and not its name or declared type. An old `.doc` file gets a detail that says to save it as `.docx` or PDF. Nothing is recorded or stored."
     );
 
     internal static readonly Problem RecipePhotoInvalid = new(
         "urn:kungfood:problem:recipe-photo-invalid",
         "That file is not a photo that can be used",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The file sent as a recipe's photo (`PUT .../recipes/{recipeId}/photo`, part `file`) is missing, empty, not a picture, damaged in its header, or a picture that is not a JPEG, PNG, WebP or HEIC one (a GIF or AVIF, say), judged from its bytes and not its name or declared type. Nothing is stored and the recipe's photo is unchanged."
     );
 
     internal static readonly Problem RecipePhotoTooLarge = new(
         "urn:kungfood:problem:recipe-photo-too-large",
         "That photo is too large",
-        StatusCodes.Status413PayloadTooLarge
+        StatusCodes.Status413PayloadTooLarge,
+        "The photo is larger than 15 MB (`RecipePhotoRules.MaxBytes`), the request body is larger than that plus a little for the multipart framing, or the picture declares more pixels or a longer edge than the image processor will decode. Nothing is stored."
     );
 
     internal static readonly Problem NoSuchRecipePhoto = new(
         "urn:kungfood:problem:no-such-recipe-photo",
         "No such recipe photo",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The recipe has no photo to remove, or no photo that is ready with that variant to read. The variant must be one of the photo's `variants` as a token such as `640.avif`; any other text is the same response. A recipe that does not exist, or is another household's, is `no-such-recipe` instead."
     );
 
     internal static readonly Problem ImportFileTooLarge = new(
         "urn:kungfood:problem:import-file-too-large",
         "That file is too large to import",
-        StatusCodes.Status413PayloadTooLarge
+        StatusCodes.Status413PayloadTooLarge,
+        "The file to import is larger than 10 MB (`ImportRules.FileMaxBytes`), or the request body is larger than that plus a little for the multipart framing. Nothing is recorded or stored."
     );
 
     internal static readonly Problem NoSuchImport = new(
         "urn:kungfood:problem:no-such-import",
         "No such import",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The household has no import with that id, whether reading it, choosing recipes from it, discarding it or saving a recipe from it (`importId` of a new recipe). Another household's import is the same response."
     );
 
     internal static readonly Problem NoSuchImportImage = new(
         "urn:kungfood:problem:no-such-import-image",
         "No such import photo",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The import has no kept picture to show: the page gave none, it is still being copied, it could not be copied, or the recipe was saved or the import discarded. Another household's import is the same response."
     );
 
     internal static readonly Problem ImportHasNoDraft = new(
         "urn:kungfood:problem:import-has-no-draft",
         "The import has no draft to save",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A recipe was to be saved from an import that has no draft: it is still queued or fetched, or it failed. Nothing is saved."
     );
 
     internal static readonly Problem ImportAlreadySaved = new(
         "urn:kungfood:problem:import-already-saved",
         "The import was already saved",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A recipe was to be saved from an import that was already saved, or an import that was saved was to be discarded (delete its recipe instead), whether by this request losing a race or by an earlier one. Nothing is saved; the import's `recipeId` says which recipe it made."
     );
 
     internal static readonly Problem ImportNeedsAiReview = new(
         "urn:kungfood:problem:import-needs-ai-review",
         "The parts a model filled in must be confirmed before saving",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A recipe was to be saved from an import whose draft has parts a model filled in or ingredient lines a model read (`needsAiReview`), and the request did not say `aiReviewed: true`. Nothing is saved and the import stays drafted."
     );
 
     internal static readonly Problem ImportChoiceInvalid = new(
         "urn:kungfood:problem:import-choice-invalid",
         "That is not a choice among the recipes found",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The recipes chosen from a document that holds several (`POST .../imports/{importId}/choices`) are none, one is given twice or one is not among the recipes found (`indexes` outside 0 to the number found minus one), or `whole` (import it all as one recipe) is sent together with indexes. Nothing is made."
     );
 
     internal static readonly Problem ImportHasNoChoice = new(
         "urn:kungfood:problem:import-has-no-choice",
         "The import is not waiting for a choice of recipes",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A choice was sent for an import that is not waiting for one: it is being read, drafted, failed, saved, discarded or has had its recipe deleted. Nothing is made."
     );
 
     internal static readonly Problem ImportNotDiscardable = new(
         "urn:kungfood:problem:import-not-discardable",
         "The import cannot be discarded",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "`DELETE .../imports/{importId}` named an import that is being read, was already discarded or had its recipe deleted. A saved import is `import-already-saved` instead. Nothing changed."
     );
 
     internal static readonly Problem OwnerOnly = new(
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",
-        StatusCodes.Status403Forbidden
+        StatusCodes.Status403Forbidden,
+        "A member who is not an owner of the household tried to create, list or revoke its invitations."
     );
 
     internal static readonly Problem NoSuchInvitation = new(
         "urn:kungfood:problem:no-such-invitation",
         "No such invitation",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The household has no open invitation with that id: it does not exist, was used, revoked or expired, or belongs to another household."
     );
 
     internal static readonly Problem InvitationNotUsable = new(
         "urn:kungfood:problem:invitation-not-usable",
         "The invitation cannot be used",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The token of an invitation to accept is unknown, expired, already used or revoked, or is not shaped like a token. All of these give this one response."
     );
 
     internal static readonly Problem CalendarFeedAlreadyOn = new(
         "urn:kungfood:problem:calendar-feed-already-on",
         "The calendar feed is already on",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A member tried to turn on the calendar feed while it is on. Make a new address instead."
     );
 
     internal static readonly Problem CalendarFeedOff = new(
         "urn:kungfood:problem:calendar-feed-off",
         "The calendar feed is off",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A member tried to make a new address for a calendar feed that is off."
     );
 
     internal static readonly Problem NoSuchCalendarFeed = new(
         "urn:kungfood:problem:no-such-calendar-feed",
         "No such calendar feed",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "The address of a calendar feed is unknown, was replaced, or its feed was turned off, or is not shaped like one of ours. All of these give this one response."
     );
 
     internal static readonly Problem AccessTokenNameInvalid = new(
         "urn:kungfood:problem:access-token-name-invalid",
         "The access token's name is not valid",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A member made an access token with a name that is blank, over 60 characters or has a control character."
     );
 
     internal static readonly Problem AccessTokenPermissionInvalid = new(
         "urn:kungfood:problem:access-token-permission-invalid",
         "The access token's permission is not known",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A member made an access token with a permission name that is not `ChangeShoppingList`, `ChangeWeekPlan` or `ChangeRecipes`, or named one twice."
     );
 
     internal static readonly Problem AccessTokenLimitReached = new(
         "urn:kungfood:problem:access-token-limit-reached",
         "Too many access tokens",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A member already has 10 access tokens in the household. Revoke one first."
     );
 
     internal static readonly Problem NoSuchAccessToken = new(
         "urn:kungfood:problem:no-such-access-token",
         "No such access token",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "A member revoked a token that does not exist, was revoked already, or is another member's."
     );
 
     internal static readonly Problem PasskeyRejected = new(
         "urn:kungfood:problem:passkey-rejected",
         "The passkey was not accepted",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "The passkey could not be verified. A registration that is refused leaves no account or passkey behind."
     );
 
     internal static readonly Problem SignInFailed = new(
         "urn:kungfood:problem:sign-in-failed",
         "Sign-in failed",
-        StatusCodes.Status401Unauthorized
+        StatusCodes.Status401Unauthorized,
+        "The passkey did not sign anyone in."
     );
 
     internal static readonly Problem ExternalSignInNotConfigured = new(
         "urn:kungfood:problem:external-sign-in-not-configured",
         "That sign-in method is not set up on this server",
-        StatusCodes.Status404NotFound
+        StatusCodes.Status404NotFound,
+        "A Google endpoint was called on a server with no Google client configured. `GET /api/auth/providers` says whether Google is available."
     );
 
     internal static readonly Problem ExternalSignInFailed = new(
         "urn:kungfood:problem:external-sign-in-failed",
         "The outside sign-in did not complete",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A Google sign-in or link did not complete: the browser came back with a tampered or expired state, Google reported an error or the person declined, the answer failed validation, the short-lived cookie was missing, or Google gave no subject or no usable email. Nothing is created and nobody is signed in."
     );
 
     internal static readonly Problem ExternalEmailUnverified = new(
         "urn:kungfood:problem:external-email-unverified",
         "The provider has not verified that email",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "Google would not vouch for the email of a new visitor. No account is created and no existing account is matched."
     );
 
     internal static readonly Problem ExternalEmailInUse = new(
         "urn:kungfood:problem:external-email-in-use",
         "An account already uses that email",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "A new visitor's verified Google email is already an account's email. Nothing is merged: the person signs in the way they did before and links Google from their account."
     );
 
     internal static readonly Problem ExternalLoginTaken = new(
         "urn:kungfood:problem:external-login-taken",
         "That login belongs to another account",
-        StatusCodes.Status409Conflict
+        StatusCodes.Status409Conflict,
+        "The Google identity is already linked to another account."
     );
 
     internal static readonly Problem MissingRequestHeader = new(
         "urn:kungfood:problem:missing-request-header",
         "The request header is missing",
-        StatusCodes.Status400BadRequest
+        StatusCodes.Status400BadRequest,
+        "A write under `/api` did not send `X-KF-Request: 1`."
     );
 
     internal static readonly Problem ModelBudgetSpent = new(
         "urn:kungfood:problem:model-budget-spent",
         "The household's model budget for this month is spent",
-        StatusCodes.Status429TooManyRequests
+        StatusCodes.Status429TooManyRequests,
+        "The household has spent its model budget for the calendar month (UTC); the model was not asked. It starts again on the first of the next month."
     );
 
     internal static readonly Problem ModelUnavailable = new(
         "urn:kungfood:problem:model-unavailable",
         "The model is not available",
-        StatusCodes.Status503ServiceUnavailable
+        StatusCodes.Status503ServiceUnavailable,
+        "No model provider is configured, or the provider could not be reached or would not answer. Features that do not need a model still work."
     );
 
     internal static readonly Problem ModelAnswerNotUsable = new(
         "urn:kungfood:problem:model-answer-not-usable",
         "The model's answer could not be used",
-        StatusCodes.Status502BadGateway
+        StatusCodes.Status502BadGateway,
+        "The model answered but not in the shape the feature asked for. Nothing was kept; the call still counts against the budget."
     );
 }

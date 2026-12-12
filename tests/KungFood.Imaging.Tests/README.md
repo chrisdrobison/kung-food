@@ -22,5 +22,5 @@ Tests of the image processing adapter against real photos and hostile files. No 
 ## Run
 
 ```
-dotnet test --project tests/KungFood.Imaging.Tests
+./build.ps1 Test-Imaging
 ```

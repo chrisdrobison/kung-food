@@ -26,5 +26,5 @@ The uploaded-file adapter. It takes the text out of a PDF with a text layer (Pdf
 `tests/KungFood.Documents.Tests` builds its files at run time (PdfPig's writer, the Open XML SDK, `System.IO.Compression`). No Docker.
 
 ```
-dotnet test --project tests/KungFood.Documents.Tests
+./build.ps1 Test-Documents
 ```

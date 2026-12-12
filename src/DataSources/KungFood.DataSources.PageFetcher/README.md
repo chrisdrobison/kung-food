@@ -28,5 +28,5 @@ The `PageFetcher` section, bound to `PageFetcherOptions`: `MaxBytes` (5 MiB), `T
 `tests/KungFood.PageFetcher.Tests`, against a server on a loopback port. No Docker, no outside network.
 
 ```
-dotnet test --project tests/KungFood.PageFetcher.Tests
+./build.ps1 Test-PageFetcher
 ```

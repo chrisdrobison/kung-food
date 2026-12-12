@@ -16,5 +16,5 @@ Tests of the recipe page reader on saved pages. No Docker, no network. The pages
 ## Run
 
 ```
-dotnet test --project tests/KungFood.RecipePages.Tests
+./build.ps1 Test-RecipePages
 ```
