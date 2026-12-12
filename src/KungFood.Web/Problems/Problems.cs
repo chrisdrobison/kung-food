@@ -449,6 +449,24 @@ internal static class Problems
         StatusCodes.Status404NotFound
     );
 
+    internal static readonly Problem CalendarFeedAlreadyOn = new(
+        "urn:kungfood:problem:calendar-feed-already-on",
+        "The calendar feed is already on",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem CalendarFeedOff = new(
+        "urn:kungfood:problem:calendar-feed-off",
+        "The calendar feed is off",
+        StatusCodes.Status409Conflict
+    );
+
+    internal static readonly Problem NoSuchCalendarFeed = new(
+        "urn:kungfood:problem:no-such-calendar-feed",
+        "No such calendar feed",
+        StatusCodes.Status404NotFound
+    );
+
     internal static readonly Problem PasskeyRejected = new(
         "urn:kungfood:problem:passkey-rejected",
         "The passkey was not accepted",

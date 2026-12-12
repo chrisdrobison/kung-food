@@ -33,4 +33,12 @@ public interface IWeekPlanRepository
         DateOnly from,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>The household's plans for the weeks from <paramref name="firstMonday"/> to <paramref name="lastMonday"/>, both included, that hold a meal, earliest first.</summary>
+    Task<IReadOnlyList<WeekPlan>> ListAsync(
+        Guid householdId,
+        DateOnly firstMonday,
+        DateOnly lastMonday,
+        CancellationToken cancellationToken = default
+    );
 }

@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211201947_AddEaterFoodExclusions";
+    public override string LastMigrationId => "20261212061726_AddCalendarFeeds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -185,6 +185,26 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("HouseholdId", "StartedAt");
 
                 b.ToTable("ArchiveRestores");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Calendar.CalendarFeed", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<byte[]>("SecretHash")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<DateTimeOffset>("TurnedOnAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("HouseholdId");
+
+                b.HasIndex("SecretHash")
+                    .IsUnique();
+
+                b.ToTable("CalendarFeeds");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.CookLog.CookLogEntry", b =>
@@ -1343,6 +1363,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Calendar.CalendarFeed", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithOne()
+                    .HasForeignKey("KungFood.DataSources.Postgres.Calendar.CalendarFeed", "HouseholdId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

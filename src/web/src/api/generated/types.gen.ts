@@ -158,6 +158,38 @@ export type ArchiveUnreadableDetail = {
 };
 
 /**
+ * The address of a calendar feed, shown once, when it is turned on or replaced. It cannot be read again.
+ */
+export type CalendarFeedAddress = {
+    /**
+     * The secret of the address, 43 URL-safe characters. Whoever holds it can read the household's meal plan.
+     */
+    secret: string;
+    /**
+     * The path to subscribe to on this server, `/api/calendar/{secret}.ics`.
+     */
+    path: string;
+    /**
+     * When the feed was first turned on.
+     */
+    turnedOnAt: string;
+};
+
+/**
+ * Whether the household's calendar feed is on. It never carries the secret of the address.
+ */
+export type CalendarFeedStatus = {
+    /**
+     * Whether the feed is on. When it is off, it has no address.
+     */
+    on: boolean;
+    /**
+     * When the feed was first turned on; null when it is off. Making a new address does not change it.
+     */
+    turnedOnAt: null | string;
+};
+
+/**
  * What a cookbook's name and description become. Its recipes are not touched.
  */
 export type CookbookChanges = {
@@ -2719,6 +2751,192 @@ export type GetSignInMethodsResponses = {
 };
 
 export type GetSignInMethodsResponse = GetSignInMethodsResponses[keyof GetSignInMethodsResponses];
+
+export type ReadCalendarFeedData = {
+    body?: never;
+    path: {
+        /**
+         * The secret of the address, as given when the feed was turned on or replaced.
+         */
+        secret: string;
+    };
+    query?: never;
+    url: '/api/calendar/{secret}.ics';
+};
+
+export type ReadCalendarFeedErrors = {
+    /**
+     * No feed has that address: it is unknown, was replaced or the feed was turned off. All of these give this one response.
+     */
+    404: ProblemDetails;
+};
+
+export type ReadCalendarFeedError = ReadCalendarFeedErrors[keyof ReadCalendarFeedErrors];
+
+export type ReadCalendarFeedResponses = {
+    /**
+     * The feed, as `text/calendar; charset=utf-8`.
+     */
+    200: string;
+};
+
+export type ReadCalendarFeedResponse = ReadCalendarFeedResponses[keyof ReadCalendarFeedResponses];
+
+export type TurnOffCalendarFeedData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/calendar-feed';
+};
+
+export type TurnOffCalendarFeedErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type TurnOffCalendarFeedError = TurnOffCalendarFeedErrors[keyof TurnOffCalendarFeedErrors];
+
+export type TurnOffCalendarFeedResponses = {
+    /**
+     * The feed is off.
+     */
+    204: void;
+};
+
+export type TurnOffCalendarFeedResponse = TurnOffCalendarFeedResponses[keyof TurnOffCalendarFeedResponses];
+
+export type GetCalendarFeedStatusData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/calendar-feed';
+};
+
+export type GetCalendarFeedStatusErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type GetCalendarFeedStatusError = GetCalendarFeedStatusErrors[keyof GetCalendarFeedStatusErrors];
+
+export type GetCalendarFeedStatusResponses = {
+    /**
+     * Whether the feed is on, and when it was turned on.
+     */
+    200: CalendarFeedStatus;
+};
+
+export type GetCalendarFeedStatusResponse = GetCalendarFeedStatusResponses[keyof GetCalendarFeedStatusResponses];
+
+export type TurnOnCalendarFeedData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/calendar-feed';
+};
+
+export type TurnOnCalendarFeedErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * The feed is already on (`calendar-feed-already-on`).
+     */
+    409: ProblemDetails;
+};
+
+export type TurnOnCalendarFeedError = TurnOnCalendarFeedErrors[keyof TurnOnCalendarFeedErrors];
+
+export type TurnOnCalendarFeedResponses = {
+    /**
+     * The address of the feed. Anyone who has it can read the household's planned meals.
+     */
+    201: CalendarFeedAddress;
+};
+
+export type TurnOnCalendarFeedResponse = TurnOnCalendarFeedResponses[keyof TurnOnCalendarFeedResponses];
+
+export type ReplaceCalendarFeedData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/calendar-feed/replacement';
+};
+
+export type ReplaceCalendarFeedErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * The feed is off (`calendar-feed-off`), so it has no address to replace.
+     */
+    409: ProblemDetails;
+};
+
+export type ReplaceCalendarFeedError = ReplaceCalendarFeedErrors[keyof ReplaceCalendarFeedErrors];
+
+export type ReplaceCalendarFeedResponses = {
+    /**
+     * The new address. It is shown only here.
+     */
+    200: CalendarFeedAddress;
+};
+
+export type ReplaceCalendarFeedResponse = ReplaceCalendarFeedResponses[keyof ReplaceCalendarFeedResponses];
 
 export type ListCookbooksData = {
     body?: never;

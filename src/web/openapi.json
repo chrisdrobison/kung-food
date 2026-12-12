@@ -538,6 +538,303 @@
         }
       }
     },
+    "/api/calendar/{secret}.ics": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Reads a household\u0027s planned meals as an iCalendar feed.",
+        "description": "Holds the meals from four weeks before the current week to twelve weeks after it, as all-day events; weeks start on Monday and\nthe current week is the one of today\u0027s date in UTC. A meal marked not cooked is left out.",
+        "operationId": "ReadCalendarFeed",
+        "parameters": [
+          {
+            "name": "secret",
+            "in": "path",
+            "description": "The secret of the address, as given when the feed was turned on or replaced.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The feed, as \u0060text/calendar; charset=utf-8\u0060.",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No feed has that address: it is unknown, was replaced or the feed was turned off. All of these give this one response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/calendar-feed": {
+      "get": {
+        "tags": [
+          "CalendarFeed"
+        ],
+        "summary": "Says whether the household\u0027s calendar feed is on.",
+        "description": "The address is never given again after it was made; to get a new one, replace it.",
+        "operationId": "GetCalendarFeedStatus",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether the feed is on, and when it was turned on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarFeedStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CalendarFeed"
+        ],
+        "summary": "Turns the household\u0027s calendar feed on.",
+        "description": "Any member may. The secret in the address is shown only here and in the answer to a replacement.",
+        "operationId": "TurnOnCalendarFeed",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The address of the feed. Anyone who has it can read the household\u0027s planned meals.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarFeedAddress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The feed is already on (\u0060calendar-feed-already-on\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "CalendarFeed"
+        ],
+        "summary": "Turns the feed off; its address stops working and is forgotten.",
+        "description": "Turning off a feed that is off is not an error.",
+        "operationId": "TurnOffCalendarFeed",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The feed is off."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/calendar-feed/replacement": {
+      "post": {
+        "tags": [
+          "CalendarFeed"
+        ],
+        "summary": "Makes a new address for the feed; the old one stops working at once.",
+        "operationId": "ReplaceCalendarFeed",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new address. It is shown only here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarFeedAddress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The feed is off (\u0060calendar-feed-off\u0060), so it has no address to replace.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/cookbooks": {
       "get": {
         "tags": [
@@ -6145,6 +6442,52 @@
         },
         "description": "A file of the archive that could not be brought in."
       },
+      "CalendarFeedAddress": {
+        "required": [
+          "secret",
+          "path",
+          "turnedOnAt"
+        ],
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "The secret of the address, 43 URL-safe characters. Whoever holds it can read the household\u0027s meal plan."
+          },
+          "path": {
+            "type": "string",
+            "description": "The path to subscribe to on this server, \u0060/api/calendar/{secret}.ics\u0060."
+          },
+          "turnedOnAt": {
+            "type": "string",
+            "description": "When the feed was first turned on.",
+            "format": "date-time"
+          }
+        },
+        "description": "The address of a calendar feed, shown once, when it is turned on or replaced. It cannot be read again."
+      },
+      "CalendarFeedStatus": {
+        "required": [
+          "on",
+          "turnedOnAt"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "Whether the feed is on. When it is off, it has no address."
+          },
+          "turnedOnAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the feed was first turned on; null when it is off. Making a new address does not change it.",
+            "format": "date-time"
+          }
+        },
+        "description": "Whether the household\u0027s calendar feed is on. It never carries the secret of the address."
+      },
       "CookbookChanges": {
         "required": [
           "name",
@@ -10544,6 +10887,12 @@
     },
     {
       "name": "Auth"
+    },
+    {
+      "name": "Calendar"
+    },
+    {
+      "name": "CalendarFeed"
     },
     {
       "name": "CookLog"

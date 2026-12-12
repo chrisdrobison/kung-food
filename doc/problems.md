@@ -79,6 +79,9 @@ A test fails when `src/KungFood.Web` names a type that is not listed here, and w
 | `urn:kungfood:problem:owner-only` | 403 | A member who is not an owner of the household tried to create, list or revoke its invitations. |
 | `urn:kungfood:problem:no-such-invitation` | 404 | The household has no open invitation with that id: it does not exist, was used, revoked or expired, or belongs to another household. |
 | `urn:kungfood:problem:invitation-not-usable` | 404 | The token of an invitation to accept is unknown, expired, already used or revoked, or is not shaped like a token. All of these give this one response. |
+| `urn:kungfood:problem:calendar-feed-already-on` | 409 | A member tried to turn on the calendar feed while it is on. Make a new address instead. |
+| `urn:kungfood:problem:calendar-feed-off` | 409 | A member tried to make a new address for a calendar feed that is off. |
+| `urn:kungfood:problem:no-such-calendar-feed` | 404 | The address of a calendar feed is unknown, was replaced, or its feed was turned off, or is not shaped like one of ours. All of these give this one response. |
 | `urn:kungfood:problem:passkey-rejected` | 400 | The passkey could not be verified. A registration that is refused leaves no account or passkey behind. |
 | `urn:kungfood:problem:sign-in-failed` | 401 | The passkey did not sign anyone in. |
 | `urn:kungfood:problem:external-sign-in-not-configured` | 404 | A Google endpoint was called on a server with no Google client configured. `GET /api/auth/providers` says whether Google is available. |

@@ -1,5 +1,6 @@
 using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.ArchiveRestores;
+using KungFood.DataSources.Postgres.Calendar;
 using KungFood.DataSources.Postgres.Cookbooks;
 using KungFood.DataSources.Postgres.CookLog;
 using KungFood.DataSources.Postgres.Eaters;
@@ -61,6 +62,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<WeekPlan> WeekPlans => Set<WeekPlan>();
 
     public DbSet<PlannedMeal> PlannedMeals => Set<PlannedMeal>();
+
+    public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
 
     public DbSet<Foods.Food> Foods => Set<Foods.Food>();
 
@@ -661,6 +664,17 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<Household>()
                 .WithMany()
                 .HasForeignKey(i => i.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CalendarFeed>(feed =>
+        {
+            feed.ToTable("CalendarFeeds");
+            feed.HasKey(f => f.HouseholdId);
+            feed.HasIndex(f => f.SecretHash).IsUnique();
+            feed.HasOne<Household>()
+                .WithOne()
+                .HasForeignKey<CalendarFeed>(f => f.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

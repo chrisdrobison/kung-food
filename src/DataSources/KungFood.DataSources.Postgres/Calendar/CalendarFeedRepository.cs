@@ -1,0 +1,90 @@
+using KungFood.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace KungFood.DataSources.Postgres.Calendar;
+
+internal sealed class CalendarFeedRepository(KungFoodDbContext db) : ICalendarFeedRepository
+{
+    public Task<Domain.Calendar.CalendarFeed?> GetAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            () => ReadAsync(householdId, cancellationToken),
+            cancellationToken
+        );
+
+    public async Task<bool> TurnOnAsync(
+        Guid householdId,
+        byte[] secretHash,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db.Database.ExecuteSqlAsync(
+                    $"""INSERT INTO "CalendarFeeds" ("HouseholdId", "SecretHash", "TurnedOnAt") VALUES ({householdId}, {secretHash}, {now}) ON CONFLICT DO NOTHING""",
+                    cancellationToken
+                ),
+            cancellationToken
+        ) > 0;
+
+    public Task<Domain.Calendar.CalendarFeed?> ReplaceAsync(
+        Guid householdId,
+        byte[] secretHash,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            async () =>
+                await db
+                    .CalendarFeeds.Where(f => f.HouseholdId == householdId)
+                    .ExecuteUpdateAsync(
+                        set => set.SetProperty(f => f.SecretHash, secretHash),
+                        cancellationToken
+                    ) > 0
+                    ? await ReadAsync(householdId, cancellationToken)
+                    : null,
+            cancellationToken
+        );
+
+    public async Task<bool> TurnOffAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .CalendarFeeds.Where(f => f.HouseholdId == householdId)
+                    .ExecuteDeleteAsync(cancellationToken),
+            cancellationToken
+        ) > 0;
+
+    public Task<Guid?> FindHouseholdAsync(
+        byte[] secretHash,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.ForCalendarSecretAsync(
+            secretHash,
+            () =>
+                db
+                    .CalendarFeeds.AsNoTracking()
+                    .Where(f => f.SecretHash == secretHash)
+                    .Select(f => (Guid?)f.HouseholdId)
+                    .FirstOrDefaultAsync(cancellationToken),
+            cancellationToken
+        );
+
+    private async Task<Domain.Calendar.CalendarFeed?> ReadAsync(
+        Guid householdId,
+        CancellationToken cancellationToken
+    ) =>
+        await db
+            .CalendarFeeds.AsNoTracking()
+            .Where(f => f.HouseholdId == householdId)
+            .Select(f => new Domain.Calendar.CalendarFeed(f.HouseholdId, f.TurnedOnAt))
+            .FirstOrDefaultAsync(cancellationToken);
+}
