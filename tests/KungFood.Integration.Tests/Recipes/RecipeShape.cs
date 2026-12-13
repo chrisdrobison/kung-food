@@ -1,6 +1,6 @@
 using KungFood.Domain.Recipes;
 
-namespace KungFood.Specs.Recipes;
+namespace KungFood.Integration.Tests.Recipes;
 
 /// <summary>A recipe reduced to what a read must keep, so two reads compare by content and not by list instances.</summary>
 internal static class RecipeShape

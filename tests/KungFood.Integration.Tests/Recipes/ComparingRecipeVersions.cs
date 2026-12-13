@@ -1,26 +1,28 @@
 using FluentResults;
 using KungFood.Application.Recipes;
+using KungFood.Domain.Households;
 using KungFood.Domain.Recipes;
+using KungFood.Integration.Tests.UseCases;
 using KungFood.Kitchen;
-using KungFood.Specs.Eaters;
-using KungFood.Specs.Households;
-using static KungFood.Specs.Recipes.RecipeHistoryFixtures;
+using static KungFood.Integration.Tests.Recipes.RecipeHistoryFixtures;
 
-namespace KungFood.Specs.Recipes;
+namespace KungFood.Integration.Tests.Recipes;
 
 public class ComparingRecipeVersions
 {
+    [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
+    public required UseCaseSystem App { get; init; }
+
     [Test]
     public async Task A_changed_amount_reads_as_the_old_and_the_new_exact_quantity_and_unit()
     {
-        await using var system = await AccountsAndHouseholds.StartAsync();
-        var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var first = await CreatePancakes(system, sam.Caller);
+        var sam = await App.NewHouseholdAsync();
+        var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
 
         await Save(
-            system,
-            sam.Caller,
+            App,
+            sam,
             first,
             "Pancakes",
             [
@@ -33,7 +35,7 @@ public class ComparingRecipeVersions
             ]
         );
 
-        var changes = await Compare(system, sam, first);
+        var changes = await Compare(sam, first);
         var change = changes.OfType<IngredientAmountChanged>().Single();
         await Assert
             .That(change.Before.Quantity)
@@ -47,14 +49,13 @@ public class ComparingRecipeVersions
     [Test]
     public async Task A_changed_unit_with_the_same_number_is_an_amount_change()
     {
-        await using var system = await AccountsAndHouseholds.StartAsync();
-        var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var first = await CreatePancakes(system, sam.Caller);
+        var sam = await App.NewHouseholdAsync();
+        var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
 
         await Save(
-            system,
-            sam.Caller,
+            App,
+            sam,
             first,
             "Pancakes",
             [
@@ -67,16 +68,15 @@ public class ComparingRecipeVersions
             ]
         );
 
-        var changes = await Compare(system, sam, first);
+        var changes = await Compare(sam, first);
         await Assert.That(changes.Single()).IsTypeOf<IngredientAmountChanged>();
     }
 
     [Test]
     public async Task An_added_line_a_removed_line_and_a_moved_line_are_told_apart()
     {
-        await using var system = await AccountsAndHouseholds.StartAsync();
-        var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var first = await CreatePancakes(system, sam.Caller);
+        var sam = await App.NewHouseholdAsync();
+        var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
         var topping = first.IngredientGroups[1];
         var flour = batter.Lines[0];
@@ -84,8 +84,8 @@ public class ComparingRecipeVersions
         var syrup = topping.Lines[0];
 
         await Save(
-            system,
-            sam.Caller,
+            App,
+            sam,
             first,
             "Pancakes",
             [
@@ -98,7 +98,7 @@ public class ComparingRecipeVersions
             ]
         );
 
-        var changes = await Compare(system, sam, first);
+        var changes = await Compare(sam, first);
         var added = changes.OfType<IngredientLineAdded>().Single();
         var removed = changes.OfType<IngredientLineRemoved>().Single();
         var moved = changes.OfType<IngredientLineMoved>().Single();
@@ -115,14 +115,13 @@ public class ComparingRecipeVersions
     [Test]
     public async Task A_renamed_group_is_a_rename_and_not_a_removal_and_an_addition()
     {
-        await using var system = await AccountsAndHouseholds.StartAsync();
-        var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var first = await CreatePancakes(system, sam.Caller);
+        var sam = await App.NewHouseholdAsync();
+        var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
 
         await Save(
-            system,
-            sam.Caller,
+            App,
+            sam,
             first,
             "Pancakes",
             [
@@ -131,7 +130,7 @@ public class ComparingRecipeVersions
             ]
         );
 
-        var changes = await Compare(system, sam, first);
+        var changes = await Compare(sam, first);
         var renamed = (IngredientGroupRenamed)changes.Single();
         await Assert.That(renamed.From).IsEqualTo("Batter");
         await Assert.That(renamed.To).IsEqualTo("Wet and dry");
@@ -140,14 +139,13 @@ public class ComparingRecipeVersions
     [Test]
     public async Task A_title_a_step_and_a_group_added_and_removed_are_reported()
     {
-        await using var system = await AccountsAndHouseholds.StartAsync();
-        var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var first = await CreatePancakes(system, sam.Caller);
+        var sam = await App.NewHouseholdAsync();
+        var first = await CreatePancakes(App, sam);
         var steps = first.StepGroups[0];
 
         await Save(
-            system,
-            sam.Caller,
+            App,
+            sam,
             first,
             "Fluffy pancakes",
             [Keep(first.IngredientGroups[0]), new IngredientGroupDraft("Garnish", [])],
@@ -160,7 +158,7 @@ public class ComparingRecipeVersions
             ]
         );
 
-        var changes = await Compare(system, sam, first);
+        var changes = await Compare(sam, first);
         await Assert.That(changes.OfType<TitleChanged>().Single().To).IsEqualTo("Fluffy pancakes");
         await Assert
             .That(changes.OfType<IngredientGroupAdded>().Single().Name)
@@ -178,14 +176,13 @@ public class ComparingRecipeVersions
     [Test]
     public async Task Food_note_and_text_changes_are_reported_on_their_own()
     {
-        await using var system = await AccountsAndHouseholds.StartAsync();
-        var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var first = await CreatePancakes(system, sam.Caller);
+        var sam = await App.NewHouseholdAsync();
+        var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
 
         await Save(
-            system,
-            sam.Caller,
+            App,
+            sam,
             first,
             "Pancakes",
             [
@@ -208,7 +205,7 @@ public class ComparingRecipeVersions
             ]
         );
 
-        var changes = await Compare(system, sam, first);
+        var changes = await Compare(sam, first);
         await Assert
             .That(changes.OfType<IngredientFoodChanged>().Single().After.Food)
             .IsEqualTo("plain flour");
@@ -224,14 +221,13 @@ public class ComparingRecipeVersions
     [Test]
     public async Task Reordered_groups_and_lines_are_reported_as_reordered_not_as_additions()
     {
-        await using var system = await AccountsAndHouseholds.StartAsync();
-        var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var first = await CreatePancakes(system, sam.Caller);
+        var sam = await App.NewHouseholdAsync();
+        var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
 
         await Save(
-            system,
-            sam.Caller,
+            App,
+            sam,
             first,
             "Pancakes",
             [
@@ -244,7 +240,7 @@ public class ComparingRecipeVersions
             ]
         );
 
-        var changes = await Compare(system, sam, first);
+        var changes = await Compare(sam, first);
         var reordered = changes.OfType<RecipePartsReordered>().ToList();
         await Assert
             .That(reordered.Select(r => r.Part))
@@ -256,22 +252,17 @@ public class ComparingRecipeVersions
     [Test]
     public async Task Two_identical_versions_have_no_changes()
     {
-        await using var system = await AccountsAndHouseholds.StartAsync();
-        var sam = await SignedUpAccount.RegisterAsync(system, "sam@example.com", "Sam");
-        var first = await CreatePancakes(system, sam.Caller);
-        await Save(system, sam.Caller, first, first.Title);
+        var sam = await App.NewHouseholdAsync();
+        var first = await CreatePancakes(App, sam);
+        await Save(App, sam, first, first.Title);
 
-        await Assert.That(await Compare(system, sam, first)).IsEmpty();
+        await Assert.That(await Compare(sam, first)).IsEmpty();
     }
 
-    private static async Task<IReadOnlyList<RecipeChange>> Compare(
-        SpecSystem system,
-        SignedUpAccount account,
-        Recipe recipe
-    ) =>
+    private async Task<IReadOnlyList<RecipeChange>> Compare(Caller account, Recipe recipe) =>
         (
-            await system.Send<Result<IReadOnlyList<RecipeChange>>>(
-                new CompareRecipeVersions(account.Caller, recipe.Id, 1, 2)
+            await App.Send<Result<IReadOnlyList<RecipeChange>>>(
+                new CompareRecipeVersions(account, recipe.Id, 1, 2)
             )
         ).Value;
 }

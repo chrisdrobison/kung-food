@@ -636,7 +636,13 @@ public class RecipesOverTheApi
                     && total.ValueKind != JsonValueKind.Null
             )
             .IsFalse();
-        await Assert.That(restored.GetProperty("notes").GetArrayLength()).IsEqualTo(2);
+        await Assert
+            .That(restored.GetProperty("yield").GetProperty("unit").GetString())
+            .IsEqualTo("dozen");
+        await Assert.That(restored.GetProperty("cookMinutes").GetInt32()).IsEqualTo(20);
+        await Assert
+            .That(restored.GetProperty("notes").EnumerateArray().Select(n => n.GetString()!))
+            .IsEquivalentTo(["Rest the batter.", "Keeps two days."]);
     }
 
     [Test]
