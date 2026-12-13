@@ -147,10 +147,8 @@ public class FoodCatalogueInPostgres
             .IsEqualTo(new RecipeMatch(RecipeMatchKind.Ingredient, "2 green onions, sliced"));
     }
 
-    // Alone, after every other test: the rebuild locks the ingredient tables whole and each recipe's row,
-    // and a recipe deleted meanwhile deadlocks with it (40P01).
     [Test]
-    [NotInParallel]
+    [NotInParallel("food-seed")]
     public async Task A_recipe_saved_before_the_seed_changed_is_found_after_the_migrator_runs()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
@@ -167,6 +165,64 @@ public class FoodCatalogueInPostgres
         await Assert
             .That((await recipes.SearchAsync(seeded.HouseholdA, "scallions", 50)).Select(r => r.Id))
             .IsEquivalentTo([salad.Id]);
+    }
+
+    // A delete holds its recipe's row before it reaches the ingredient tables the rebuild has locked whole: staged here by hand.
+    [Test]
+    [NotInParallel("food-seed")]
+    public async Task A_recipe_deleted_while_the_migrator_rebuilds_the_food_index_is_deleted_and_the_rebuild_finishes()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
+        var doomed = Sample("Doomed Dip", ["3 green onions"]);
+        await recipes.AddAsync(seeded.HouseholdA, doomed, seeded.AccountA);
+        await ForgetSeedHash();
+
+        await using var deleter = await Databases.Open(System, Databases.AdminResource);
+        await using var transaction = await deleter.BeginTransactionAsync();
+        await Databases.Run(
+            deleter,
+            $"SELECT set_config('kungfood.household_id', '{seeded.HouseholdA}', true)"
+        );
+        await Databases.Run(deleter, """LOCK TABLE "Recipes" IN ROW EXCLUSIVE MODE""");
+        await Databases.Run(
+            deleter,
+            $"""SELECT 1 FROM "Recipes" WHERE "Id" = '{doomed.Id}' FOR UPDATE"""
+        );
+        var rebuild = RunMigratorAgain();
+        await using var watcher = await Databases.Open(System, Databases.AdminResource);
+        while (
+            await Databases.Scalar<long>(
+                watcher,
+                """
+                SELECT count(*) FROM pg_stat_activity
+                WHERE wait_event_type = 'Lock' AND query ~ 'LOCK TABLE|RecipeSearch'
+                """
+            ) == 0
+            && !rebuild.IsCompleted
+        )
+        {
+            await Task.Delay(100);
+        }
+        await Assert.That(rebuild.IsCompleted).IsFalse();
+        await Databases.Run(deleter, $"""DELETE FROM "Recipes" WHERE "Id" = '{doomed.Id}'""");
+        await transaction.CommitAsync();
+        await rebuild.WaitAsync(TimeSpan.FromMinutes(2));
+
+        await Assert.That(await recipes.ExistsAsync(seeded.HouseholdA, doomed.Id)).IsFalse();
+        var stale = await Databases.Scalar<long>(
+            watcher,
+            """SELECT count(*) FROM "FoodSeedStates" WHERE "Hash" = 'an older seed'"""
+        );
+        await Assert.That(stale).IsEqualTo(0);
+    }
+
+    private async Task ForgetSeedHash()
+    {
+        await using var admin = await Databases.Open(System, Databases.AdminResource);
+        await Databases.Run(admin, """UPDATE "FoodSeedStates" SET "Hash" = 'an older seed' """);
     }
 
     private async Task ForgetFoodsAsStaleSeed(Guid householdId)
