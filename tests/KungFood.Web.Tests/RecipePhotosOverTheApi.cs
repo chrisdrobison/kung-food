@@ -1,496 +1,415 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
-using KungFood.Contracts;
+using FluentResults;
+using KungFood.Application.RecipePhotos;
+using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
-using KungFood.Domain.Households;
+using KungFood.Domain.Images;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
-using KungFood.Repositories;
-using KungFood.Testing;
-using KungFood.Web.Auth;
-using KungFood.Web.Mapping;
-using KungFood.Web.RecipePhotos;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Abstractions;
-using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Wolverine;
-using LivePhotosController = KungFood.Web.Controllers.RecipePhotosController;
-using LiveRecipesController = KungFood.Web.Controllers.RecipesController;
+using TUnit.Assertions.Enums;
 
 namespace KungFood.Web.Tests;
 
-// The real controllers, handlers and image processor behind the API host, with recipes, photos and blobs held in memory.
+// The photo endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
+// What a photo does is tested on Postgres, in KungFood.Integration.Tests/RecipePhotos.
 public class RecipePhotosOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();
-    private static readonly Guid Account = Guid.NewGuid();
+    private static readonly Guid Sam = Guid.NewGuid();
+    private static readonly Guid Stranger = Guid.NewGuid();
+    private static readonly Guid RecipeId = Guid.NewGuid();
+    private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
+    private static readonly string Root = $"/api/households/{Household}/recipes/{RecipeId}";
+    private static readonly string PhotoPath = $"{Root}/photo";
 
-    private static IFormFile Upload(byte[] content, string name = "photo.jpg") =>
-        new FormFile(new MemoryStream(content), 0, content.Length, "file", name);
-
-    [Test]
-    public async Task A_photo_is_a_202_with_the_photo_processing_and_then_the_recipe_shows_it_ready()
+    private static EdgeOnlySite Site()
     {
-        var (site, recipeId, _) = Site();
-        using var disposed = site;
+        var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+        return site;
+    }
 
-        var put = await Photos(site)
-            .Put(
-                Household,
-                recipeId,
-                Upload(ImageFixtures.Read("heic-portrait-rotated.heic"), "IMG_0001.HEIC"),
-                CancellationToken.None
-            );
+    private static RecipePhoto Photo(
+        RecipePhotoState state = RecipePhotoState.Processing,
+        RecipePhotoFailure? failure = null,
+        string? placeholder = null,
+        IReadOnlyList<PhotoVariant>? variants = null
+    ) =>
+        new(
+            Guid.Parse("11111111-2222-3333-4444-555555555555"),
+            RecipeId,
+            new BlobId(Guid.NewGuid()),
+            ImageFormat.Heic,
+            1536,
+            2040,
+            state,
+            Sam,
+            Day,
+            placeholder,
+            variants,
+            failure
+        );
 
-        var accepted = (AcceptedAtRouteResult)put.Result!;
-        var detail = (RecipePhotoDetail)accepted.Value!;
-        await Assert.That(accepted.RouteName).IsEqualTo("GetRecipe");
-        await Assert.That(detail.State).IsEqualTo(PhotoState.Processing);
-        await Assert.That((detail.Width, detail.Height)).IsEqualTo((1536, 2040));
-        await Assert.That(detail.Placeholder).IsNull();
-        await Assert.That(detail.Variants).IsEmpty();
+    private static PhotoVariant Variant(
+        int edge,
+        int width,
+        int height,
+        PhotoVariantFormat format
+    ) => new(edge, width, height, format, new BlobId(Guid.NewGuid()), 1000);
 
-        var ready = await ReadyAsync(site, recipeId);
-        await Assert.That(ready.Placeholder).IsNotNull();
-        await Assert.That(ready.Version).IsEqualTo(detail.Version);
-        await Assert
-            .That(ready.Variants.Select(v => v.Edge))
-            .IsEquivalentTo([320, 640, 1280, 1920]);
-        await Assert.That(ready.Variants.All(v => Math.Max(v.Width, v.Height) <= v.Edge)).IsTrue();
-        await Assert.That(ready.Variants.Last().Height).IsEqualTo(1920);
-        await Assert.That(ready.Variants.Last().Width).IsLessThan(1920);
+    private static MultipartFormDataContent Upload(byte[] bytes, string name = "photo.jpg")
+    {
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        return new MultipartFormDataContent { { file, "file", name } };
+    }
+
+    // Answers every AddRecipePhoto as given and keeps the commands it got.
+    private static List<AddRecipePhoto> Answering(EdgeOnlySite site, Result<RecipePhoto> answer)
+    {
+        var got = new List<AddRecipePhoto>();
+        site.Bus.WhenInvokedMessageOf<AddRecipePhoto>(c =>
+            {
+                got.Add(c);
+                return true;
+            })
+            .RespondWith(answer);
+        return got;
     }
 
     [Test]
-    public async Task A_ready_photo_is_streamed_with_its_type_a_year_of_private_caching_and_no_sniffing()
+    public async Task A_photo_is_a_202_at_the_recipe_with_the_photo_processing_and_the_file_reaching_the_command()
     {
-        var (site, recipeId, _) = Site();
-        using var disposed = site;
-        await Photos(site)
-            .Put(
-                Household,
-                recipeId,
-                Upload(ImageFixtures.Read("portrait-1536.jpg")),
-                CancellationToken.None
+        using var site = Site();
+        var bytes = new byte[] { 1, 2, 3, 4 };
+        site.Bus.WhenInvokedMessageOf<AddRecipePhoto>(c =>
+                c.Caller.HouseholdId == Household
+                && c.Caller.AccountId == Sam
+                && c.RecipeId == RecipeId
+                && c.Content.SequenceEqual(bytes)
+            )
+            .RespondWith(Result.Ok(Photo()));
+
+        var response = await site.Client(Sam).PutAsync(PhotoPath, Upload(bytes, "IMG_0001.HEIC"));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
+        await Assert.That(response.Headers.Location!.AbsolutePath).IsEqualTo(Root);
+        var detail = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(detail.GetRawText())
+            .IsEqualTo(
+                """{"state":"Processing","width":1536,"height":2040,"placeholder":null,"version":"11111111222233334444555555555555","variants":[],"failureReason":null}"""
             );
-        var ready = await ReadyAsync(site, recipeId);
+    }
 
-        var (controller, http) = PhotosWithHttp(site);
-        var avif = await controller.GetImage(
-            Household,
-            recipeId,
-            "640.avif",
-            ready.Version,
-            CancellationToken.None
-        );
-        var (webpController, webpHttp) = PhotosWithHttp(site);
-        var webp = await webpController.GetImage(
-            Household,
-            recipeId,
-            "320.webp",
-            ready.Version,
-            CancellationToken.None
-        );
+    [Test]
+    [Arguments("640.avif", "image/avif")]
+    [Arguments("320.webp", "image/webp")]
+    public async Task A_ready_photo_is_streamed_with_its_type_a_year_of_private_caching_and_no_sniffing(
+        string variant,
+        string contentType
+    )
+    {
+        using var site = Site();
+        var bytes = new byte[] { 9, 8, 7, 6, 5 };
+        site.Bus.WhenInvokedMessageOf<GetRecipePhotoImage>(q =>
+                q.Caller.HouseholdId == Household && q.RecipeId == RecipeId && q.Variant == variant
+            )
+            .RespondWith(Result.Ok(new Blob(bytes, contentType)));
 
-        var file = (FileContentResult)avif;
-        await Assert.That(file.ContentType).IsEqualTo("image/avif");
-        await Assert.That(file.FileContents.Length).IsGreaterThan(100);
-        var cache = Microsoft.Net.Http.Headers.CacheControlHeaderValue.Parse(
-            http.Response.Headers.CacheControl.ToString()
-        );
+        var response = await site.Client(Sam).GetAsync($"{PhotoPath}/{variant}?v=abc");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo(contentType);
+        await Assert
+            .That(await response.Content.ReadAsByteArrayAsync())
+            .IsEquivalentTo(bytes, CollectionOrdering.Matching);
+        var cache = response.Headers.CacheControl!;
         await Assert.That(cache.Private).IsTrue();
         await Assert.That(cache.MaxAge).IsEqualTo(TimeSpan.FromDays(365));
         await Assert.That(cache.Extensions.Any(e => e.Name == "immutable")).IsTrue();
         await Assert
-            .That(http.Response.Headers.XContentTypeOptions.ToString())
-            .IsEqualTo("nosniff");
-        await Assert.That(((FileContentResult)webp).ContentType).IsEqualTo("image/webp");
-        await Assert
-            .That(webpHttp.Response.Headers.XContentTypeOptions.ToString())
+            .That(response.Headers.GetValues("X-Content-Type-Options").Single())
             .IsEqualTo("nosniff");
     }
 
     [Test]
-    public async Task A_variant_that_is_not_a_token_of_the_photo_and_the_original_are_a_404_no_such_recipe_photo()
+    public async Task Removing_a_photo_is_a_204()
     {
-        var (site, recipeId, _) = Site();
-        using var disposed = site;
-        await Photos(site)
-            .Put(
-                Household,
-                recipeId,
-                Upload(ImageFixtures.Read("portrait-1536.jpg")),
-                CancellationToken.None
-            );
-        await ReadyAsync(site, recipeId);
-
-        foreach (var token in new[] { "original", "2560.avif", "640.png", "../640.avif", "640" })
-        {
-            var refused = await Photos(site)
-                .GetImage(Household, recipeId, token, null, CancellationToken.None);
-
-            await Assert.That(StatusOf(refused)).IsEqualTo(StatusCodes.Status404NotFound);
-            await Assert
-                .That(ProblemOf(refused).Type)
-                .IsEqualTo("urn:kungfood:problem:no-such-recipe-photo");
-        }
-    }
-
-    [Test]
-    public async Task Another_households_member_gets_the_404_of_a_missing_recipe_for_every_action_and_nothing_changes()
-    {
-        var (site, recipeId, blobs) = Site();
-        using var disposed = site;
-        await Photos(site)
-            .Put(
-                Household,
-                recipeId,
-                Upload(ImageFixtures.Read("portrait-1536.jpg")),
-                CancellationToken.None
-            );
-        var ready = await ReadyAsync(site, recipeId);
-        var stranger = Guid.NewGuid();
-        var kept = blobs.Count;
-
-        var image = await Photos(site, stranger)
-            .GetImage(Household, recipeId, "640.avif", ready.Version, CancellationToken.None);
-        var put = await Photos(site, stranger)
-            .Put(
-                Household,
-                recipeId,
-                Upload(ImageFixtures.Read("portrait-1536.jpg")),
-                CancellationToken.None
-            );
-        var delete = await Photos(site, stranger)
-            .Delete(Household, recipeId, CancellationToken.None);
-        var missing = await Photos(site, stranger)
-            .GetImage(Household, Guid.NewGuid(), "640.avif", ready.Version, CancellationToken.None);
-
-        foreach (var refused in new[] { image, put.Result!, delete, missing })
-        {
-            await Assert.That(StatusOf(refused)).IsEqualTo(StatusCodes.Status404NotFound);
-            await Assert
-                .That(ProblemOf(refused).Type)
-                .IsEqualTo("urn:kungfood:problem:no-such-recipe");
-        }
-
-        await Assert.That(blobs.Count).IsEqualTo(kept);
-        await Assert.That((await ReadyAsync(site, recipeId)).Version).IsEqualTo(ready.Version);
-    }
-
-    [Test]
-    public async Task Removing_a_photo_is_a_204_and_the_recipe_then_has_none_and_removing_again_is_a_404()
-    {
-        var (site, recipeId, blobs) = Site();
-        using var disposed = site;
-        await Photos(site)
-            .Put(
-                Household,
-                recipeId,
-                Upload(ImageFixtures.Read("portrait-1536.jpg")),
-                CancellationToken.None
-            );
-        await ReadyAsync(site, recipeId);
-
-        var deleted = await Photos(site).Delete(Household, recipeId, CancellationToken.None);
-        var again = await Photos(site).Delete(Household, recipeId, CancellationToken.None);
-
-        await Assert.That(deleted).IsTypeOf<NoContentResult>();
-        await Assert.That(StatusOf(again)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert
-            .That(ProblemOf(again).Type)
-            .IsEqualTo("urn:kungfood:problem:no-such-recipe-photo");
-        var read = await Recipes(site).Get(Household, recipeId, CancellationToken.None);
-        await Assert.That(((RecipeDetail)((OkObjectResult)read.Result!).Value!).Photo).IsNull();
-        await WaitForAsync(() => blobs.Count == 0);
-        await Assert.That(blobs.Count).IsEqualTo(0);
-    }
-
-    [Test]
-    public async Task A_file_that_is_not_a_photo_is_a_400_recipe_photo_invalid_and_stores_nothing()
-    {
-        var (site, recipeId, blobs) = Site();
-        using var disposed = site;
-        var controller = Photos(site);
-
-        var missing = await controller.Put(Household, recipeId, null, CancellationToken.None);
-        var empty = await controller.Put(Household, recipeId, Upload([]), CancellationToken.None);
-        var text = await controller.Put(
-            Household,
-            recipeId,
-            Upload("just text"u8.ToArray()),
-            CancellationToken.None
-        );
-        var gif = await controller.Put(
-            Household,
-            recipeId,
-            Upload("GIF89a\u0001\0\u0001\0\0\0\0;"u8.ToArray(), "photo.gif"),
-            CancellationToken.None
-        );
-
-        foreach (var refused in new[] { missing, empty, text, gif })
-        {
-            await Assert.That(StatusOf(refused.Result!)).IsEqualTo(StatusCodes.Status400BadRequest);
-            await Assert
-                .That(ProblemOf(refused.Result!).Type)
-                .IsEqualTo("urn:kungfood:problem:recipe-photo-invalid");
-        }
-
-        await Assert.That(blobs.Count).IsEqualTo(0);
-    }
-
-    [Test]
-    public async Task A_file_over_fifteen_megabytes_is_a_413_recipe_photo_too_large_and_stores_nothing()
-    {
-        var (site, recipeId, blobs) = Site();
-        using var disposed = site;
-
-        var refused = await Photos(site)
-            .Put(
-                Household,
-                recipeId,
-                Upload(new byte[RecipePhotoRules.MaxBytes + 1]),
-                CancellationToken.None
-            );
-
-        await Assert
-            .That(StatusOf(refused.Result!))
-            .IsEqualTo(StatusCodes.Status413PayloadTooLarge);
-        await Assert
-            .That(ProblemOf(refused.Result!).Type)
-            .IsEqualTo("urn:kungfood:problem:recipe-photo-too-large");
-        await Assert.That(blobs.Count).IsEqualTo(0);
-    }
-
-    [Test]
-    public async Task A_request_declaring_a_body_over_the_limit_is_refused_before_it_is_read()
-    {
-        var context = FilterContext(RecipePhotoSizeLimitAttribute.BodyLimit + 1);
-
-        new RecipePhotoSizeLimitAttribute().OnResourceExecuting(context);
-
-        var response = (ObjectResult)context.Result!;
-        await Assert.That(response.StatusCode).IsEqualTo(StatusCodes.Status413PayloadTooLarge);
-        await Assert
-            .That(((ProblemDetails)response.Value!).Type)
-            .IsEqualTo("urn:kungfood:problem:recipe-photo-too-large");
-    }
-
-    [Test]
-    public async Task A_request_within_the_limit_passes_the_filter()
-    {
-        var context = FilterContext(1024);
-
-        new RecipePhotoSizeLimitAttribute().OnResourceExecuting(context);
-
-        await Assert.That(context.Result).IsNull();
-    }
-
-    [Test]
-    public async Task A_recipe_with_a_photo_carries_it_on_the_wire_and_one_without_has_no_photo_member()
-    {
-        var (site, recipeId, _) = Site();
-        using var disposed = site;
-        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        var without = await Recipes(site).Get(Household, recipeId, CancellationToken.None);
-        var listedWithout = await Recipes(site).List(Household, null, null, CancellationToken.None);
-        await Photos(site)
-            .Put(
-                Household,
-                recipeId,
-                Upload(ImageFixtures.Read("portrait-1536.jpg")),
-                CancellationToken.None
-            );
-        var ready = await ReadyAsync(site, recipeId);
-
-        var detail = (RecipeDetail)
-            (
-                (OkObjectResult)
-                    (await Recipes(site).Get(Household, recipeId, CancellationToken.None)).Result!
-            ).Value!;
-        var listed = (
-            (IReadOnlyList<RecipeListItem>)
-                (
-                    (OkObjectResult)
-                        (
-                            await Recipes(site).List(Household, null, null, CancellationToken.None)
-                        ).Result!
-                ).Value!
-        )[0];
-
-        using var bare = JsonDocument.Parse(
-            JsonSerializer.Serialize(((OkObjectResult)without.Result!).Value, options)
-        );
-        using var bareList = JsonDocument.Parse(
-            JsonSerializer.Serialize(((OkObjectResult)listedWithout.Result!).Value, options)
-        );
-        using var full = JsonDocument.Parse(JsonSerializer.Serialize(detail, options));
-        await Assert.That(bare.RootElement.TryGetProperty("photo", out _)).IsFalse();
-        await Assert.That(bareList.RootElement[0].TryGetProperty("photo", out _)).IsFalse();
-        var photo = full.RootElement.GetProperty("photo");
-        await Assert.That(photo.GetProperty("state").GetString()).IsEqualTo("Ready");
-        await Assert.That(photo.GetProperty("width").GetInt32()).IsEqualTo(ready.Width);
-        await Assert.That(photo.GetProperty("height").GetInt32()).IsEqualTo(ready.Height);
-        await Assert
-            .That(photo.GetProperty("placeholder").GetString())
-            .IsEqualTo(ready.Placeholder);
-        await Assert.That(photo.GetProperty("version").GetString()).IsEqualTo(ready.Version);
-        await Assert.That(photo.GetProperty("variants").GetArrayLength()).IsEqualTo(4);
-        await Assert
-            .That(photo.GetProperty("variants")[0].GetProperty("edge").GetInt32())
-            .IsEqualTo(320);
-        await Assert
-            .That(photo.GetProperty("failureReason").ValueKind)
-            .IsEqualTo(JsonValueKind.Null);
-        await Assert.That(listed.Photo!.Version).IsEqualTo(ready.Version);
-    }
-
-    [Test]
-    public async Task A_failed_photo_says_why_in_a_sentence()
-    {
-        var photo = new RecipePhoto(
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            new BlobId(Guid.NewGuid()),
-            Domain.Images.ImageFormat.Jpeg,
-            400,
-            300,
-            RecipePhotoState.Failed,
-            Account,
-            DateTimeOffset.UnixEpoch,
-            Failure: RecipePhotoFailure.Damaged
-        );
-
-        var detail = photo.ToDetail();
-
-        await Assert.That(detail.State).IsEqualTo(PhotoState.Failed);
-        await Assert.That(detail.FailureReason).Contains("damaged");
-        await Assert.That(detail.Variants).IsEmpty();
-    }
-
-    private static async Task<RecipePhotoDetail> ReadyAsync(
-        WebApplicationFactory<Program> site,
-        Guid recipeId
-    )
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(180);
-        while (true)
-        {
-            var read = await Recipes(site).Get(Household, recipeId, CancellationToken.None);
-            var photo = ((RecipeDetail)((OkObjectResult)read.Result!).Value!).Photo;
-            if (photo is { State: not PhotoState.Processing } || DateTime.UtcNow > deadline)
-                return photo!;
-            await Task.Delay(50);
-        }
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(15);
-        while (!condition() && DateTime.UtcNow < deadline)
-            await Task.Delay(20);
-    }
-
-    private static (
-        WebApplicationFactory<Program> Site,
-        Guid RecipeId,
-        InMemoryBlobStore Blobs
-    ) Site()
-    {
-        var recipes = new InMemoryRecipes();
-        var blobs = new InMemoryBlobStore();
-        var photos = new InMemoryRecipePhotoRepository(recipes);
-        var site = new BuiltSite().WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository>(recipes);
-                services.RemoveAll<IRecipePhotoRepository>();
-                services.AddSingleton<IRecipePhotoRepository>(photos);
-                services.RemoveAll<IBlobStore>();
-                services.AddSingleton<IBlobStore>(blobs);
-            })
-        );
-        var recipeId = Guid.NewGuid();
-        recipes
-            .AddAsync(
-                Household,
-                new Recipe(
-                    recipeId,
-                    "Pie",
-                    [],
-                    [],
-                    DateTimeOffset.UnixEpoch,
-                    DateTimeOffset.UnixEpoch,
-                    1
-                ),
-                Account
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<RemoveRecipePhoto>(c =>
+                c.Caller.HouseholdId == Household && c.RecipeId == RecipeId
             )
-            .GetAwaiter()
-            .GetResult();
-        return (site, recipeId, blobs);
+            .RespondWith(Result.Ok());
+
+        var response = await site.Client(Sam).DeleteAsync(PhotoPath);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
 
-    private static DefaultHttpContext HttpOf(
-        WebApplicationFactory<Program> site,
-        Guid? household = null
+    [Test]
+    [Arguments("PutRecipePhoto", "no-such-recipe", 404)]
+    [Arguments("DeleteRecipePhoto", "no-such-recipe", 404)]
+    [Arguments("DeleteRecipePhoto", "no-such-recipe-photo", 404)]
+    [Arguments("GetRecipePhotoImage", "no-such-recipe", 404)]
+    [Arguments("GetRecipePhotoImage", "no-such-recipe-photo", 404)]
+    public async Task A_refusal_of_a_handler_is_its_problem(
+        string endpoint,
+        string slug,
+        int status
     )
     {
-        var http = new DefaultHttpContext
+        using var site = Site();
+        IError refusal = slug == "no-such-recipe" ? new NoSuchRecipe() : new NoSuchRecipePhoto();
+        switch (endpoint)
         {
-            RequestServices = site.Services.CreateScope().ServiceProvider,
-        };
-        http.Features.Set(new CallerFeature(new Caller(Account, household ?? Household)));
-        return http;
+            case "PutRecipePhoto":
+                site.Bus.WhenInvokedMessageOf<AddRecipePhoto>()
+                    .RespondWith(Result.Fail<RecipePhoto>(refusal));
+                break;
+            case "DeleteRecipePhoto":
+                site.Bus.WhenInvokedMessageOf<RemoveRecipePhoto>()
+                    .RespondWith(Result.Fail(refusal));
+                break;
+            default:
+                site.Bus.WhenInvokedMessageOf<GetRecipePhotoImage>()
+                    .RespondWith(Result.Fail<Blob>(refusal));
+                break;
+        }
+
+        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+
+        await AssertProblem(response, status, slug);
     }
 
-    private static (LivePhotosController Controller, DefaultHttpContext Http) PhotosWithHttp(
-        WebApplicationFactory<Program> site,
-        Guid? household = null
+    [Test]
+    [Arguments(
+        RecipePhotoReason.Empty,
+        "Send a photo in the part named file; it was missing or empty."
+    )]
+    [Arguments(
+        RecipePhotoReason.Unsupported,
+        "That picture cannot be used. Send a JPEG, PNG, WebP or HEIC photo."
+    )]
+    [Arguments(
+        RecipePhotoReason.NotAnImage,
+        "That file is not a photo. Send a JPEG, PNG, WebP or HEIC photo."
+    )]
+    public async Task A_file_that_cannot_be_a_photo_is_a_400_recipe_photo_invalid_that_says_why(
+        RecipePhotoReason reason,
+        string detail
     )
     {
-        var http = HttpOf(site, household);
-        return (
-            new LivePhotosController(http.RequestServices.GetRequiredService<IMessageBus>())
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AddRecipePhoto>()
+            .RespondWith(Result.Fail<RecipePhoto>(new RecipePhotoInvalid(reason)));
+
+        var response = await site.Client(Sam).PutAsync(PhotoPath, Upload([1, 2, 3]));
+
+        var problem = await AssertProblem(response, 400, "recipe-photo-invalid");
+        await Assert.That(problem.GetProperty("detail").GetString()).IsEqualTo(detail);
+    }
+
+    [Test]
+    public async Task A_photo_too_large_for_the_handler_is_a_413_recipe_photo_too_large()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AddRecipePhoto>()
+            .RespondWith(Result.Fail<RecipePhoto>(new RecipePhotoTooLarge()));
+
+        var response = await site.Client(Sam).PutAsync(PhotoPath, Upload([1, 2, 3]));
+
+        await AssertProblem(response, 413, "recipe-photo-too-large");
+    }
+
+    [Test]
+    public async Task A_missing_part_and_an_empty_part_reach_the_command_as_no_content()
+    {
+        using var site = Site();
+        var got = Answering(
+            site,
+            Result.Fail<RecipePhoto>(new RecipePhotoInvalid(RecipePhotoReason.Empty))
+        );
+
+        var missing = await site.Client(Sam)
+            .PutAsync(
+                PhotoPath,
+                new MultipartFormDataContent { { new StringContent("x"), "other" } }
+            );
+        var empty = await site.Client(Sam).PutAsync(PhotoPath, Upload([]));
+
+        await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await Assert.That(empty.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await Assert
+            .That(got.Select(c => c.Content.Length))
+            .IsEquivalentTo([0, 0], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task A_file_over_fifteen_megabytes_reaches_the_command_as_one_byte_over_the_limit_unread()
+    {
+        using var site = Site();
+        var got = Answering(site, Result.Fail<RecipePhoto>(new RecipePhotoTooLarge()));
+
+        var response = await site.Client(Sam)
+            .PutAsync(PhotoPath, Upload(new byte[RecipePhotoRules.MaxBytes + 1]));
+
+        await AssertProblem(response, 413, "recipe-photo-too-large");
+        await Assert.That(got.Single().Content.LongLength).IsEqualTo(RecipePhotoRules.MaxBytes + 1);
+    }
+
+    [Test]
+    public async Task A_request_declaring_a_body_over_the_limit_is_a_413_before_it_is_read()
+    {
+        using var site = Site();
+
+        var got = Answering(site, Result.Ok(Photo()));
+
+        var response = await site.Client(Sam)
+            .PutAsync(PhotoPath, Upload(new byte[RecipePhotoRules.MaxBytes + 128 * 1024]));
+        await AssertProblem(response, 413, "recipe-photo-too-large");
+        await Assert.That(got).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_recipe_with_a_ready_photo_carries_it_on_the_wire_and_one_without_has_no_photo_member()
+    {
+        using var site = Site();
+        var ready = Photo(
+            RecipePhotoState.Ready,
+            placeholder: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+            variants:
+            [
+                Variant(1920, 1440, 1920, PhotoVariantFormat.WebP),
+                Variant(320, 240, 320, PhotoVariantFormat.Avif),
+                Variant(320, 240, 320, PhotoVariantFormat.WebP),
+                Variant(1920, 1440, 1920, PhotoVariantFormat.Avif),
+            ]
+        );
+        var bare = new Recipe(RecipeId, "Toast", [], [], Day, Day, 1);
+        site.Bus.WhenInvokedMessageOf<GetRecipe>()
+            .RespondWith(Result.Ok(bare with { Photo = ready }));
+        site.Bus.WhenInvokedMessageOf<ListRecipes>()
+            .RespondWith(
+                Result.Ok<IReadOnlyList<RecipeListing>>([
+                    new RecipeListing(RecipeId, "Toast", Day, ready),
+                    new RecipeListing(Guid.NewGuid(), "Soup", Day),
+                ])
+            );
+
+        var one = await site.Client(Sam).GetAsync(Root);
+        var many = await site.Client(Sam).GetAsync($"/api/households/{Household}/recipes");
+
+        var detail = (await one.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("photo");
+        await Assert
+            .That(detail.GetRawText())
+            .IsEqualTo(
+                """{"state":"Ready","width":1536,"height":2040,"placeholder":"LEHV6nWB2yk8pyo0adR*.7kCMdnj","version":"11111111222233334444555555555555","variants":[{"edge":320,"width":240,"height":320},{"edge":1920,"width":1440,"height":1920}],"failureReason":null}"""
+            );
+        var listed = (await many.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()
+            .ToList();
+        await Assert
+            .That(listed[0].GetProperty("photo").GetRawText())
+            .IsEqualTo(detail.GetRawText());
+        await Assert.That(listed[1].TryGetProperty("photo", out _)).IsFalse();
+    }
+
+    [Test]
+    [Arguments(
+        RecipePhotoFailure.Damaged,
+        "The photo is damaged and could not be read. Try another photo."
+    )]
+    [Arguments(
+        RecipePhotoFailure.Unsupported,
+        "The photo uses a feature that cannot be read. Try another photo."
+    )]
+    [Arguments(
+        RecipePhotoFailure.TooLarge,
+        "The photo has too many pixels to prepare. Try a smaller photo."
+    )]
+    [Arguments(
+        RecipePhotoFailure.Unavailable,
+        "The photo could not be prepared just now. Try again, or try another photo."
+    )]
+    public async Task A_failed_photo_says_why_in_a_sentence_and_has_no_variants(
+        RecipePhotoFailure failure,
+        string sentence
+    )
+    {
+        using var site = Site();
+        var bare = new Recipe(RecipeId, "Toast", [], [], Day, Day, 1);
+        site.Bus.WhenInvokedMessageOf<GetRecipe>()
+            .RespondWith(Result.Ok(bare with { Photo = Photo(RecipePhotoState.Failed, failure) }));
+
+        var response = await site.Client(Sam).GetAsync(Root);
+        var photo = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("photo");
+        await Assert.That(photo.GetProperty("state").GetString()).IsEqualTo("Failed");
+        await Assert.That(photo.GetProperty("failureReason").GetString()).IsEqualTo(sentence);
+        await Assert.That(photo.GetProperty("variants").GetArrayLength()).IsEqualTo(0);
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_photo_endpoint_refuses_a_signed_out_request(string endpoint)
+    {
+        using var site = Site();
+
+        var response = await site.Client().SendAsync(Request(endpoint));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(site.Bus.Invoked).IsEmpty();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_photo_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_photo(
+        string endpoint
+    )
+    {
+        using var site = Site();
+
+        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        await AssertProblem(response, 404, "no-such-household");
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
+    }
+
+    public static IEnumerable<string> Endpoints() =>
+        ["PutRecipePhoto", "DeleteRecipePhoto", "GetRecipePhotoImage"];
+
+    private static HttpRequestMessage Request(string endpoint) =>
+        endpoint switch
+        {
+            "PutRecipePhoto" => new HttpRequestMessage(HttpMethod.Put, PhotoPath)
             {
-                ControllerContext = new ControllerContext { HttpContext = http },
+                Content = Upload([1, 2, 3]),
             },
-            http
-        );
-    }
-
-    private static LivePhotosController Photos(
-        WebApplicationFactory<Program> site,
-        Guid? household = null
-    ) => PhotosWithHttp(site, household).Controller;
-
-    private static LiveRecipesController Recipes(WebApplicationFactory<Program> site)
-    {
-        var http = HttpOf(site);
-        return new LiveRecipesController(http.RequestServices.GetRequiredService<IMessageBus>())
-        {
-            ControllerContext = new ControllerContext { HttpContext = http },
+            "DeleteRecipePhoto" => new HttpRequestMessage(HttpMethod.Delete, PhotoPath),
+            "GetRecipePhotoImage" => new HttpRequestMessage(
+                HttpMethod.Get,
+                $"{PhotoPath}/640.avif"
+            ),
+            _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         };
-    }
 
-    private static ResourceExecutingContext FilterContext(long contentLength)
+    private static async Task<JsonElement> AssertProblem(
+        HttpResponseMessage response,
+        int status,
+        string slug
+    )
     {
-        var http = new DefaultHttpContext();
-        http.Request.ContentLength = contentLength;
-        return new ResourceExecutingContext(
-            new ActionContext(http, new RouteData(), new ActionDescriptor()),
-            [],
-            []
-        );
+        await Assert.That((int)response.StatusCode).IsEqualTo(status);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo($"urn:kungfood:problem:{slug}");
+        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
+        return problem;
     }
-
-    private static ProblemDetails ProblemOf(ActionResult result) =>
-        (ProblemDetails)((ObjectResult)result).Value!;
-
-    private static int StatusOf(ActionResult result) =>
-        ((ObjectResult)result).StatusCode ?? StatusCodes.Status200OK;
 }

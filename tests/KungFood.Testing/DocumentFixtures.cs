@@ -40,11 +40,13 @@ public static class DocumentFixtures
 
     public static byte[] StewPdf() => Pdf(StewLines);
 
-    /// <summary>A PDF with a page and nothing printed on it, as a scan with no text layer would be.</summary>
-    public static byte[] ScannedPdf()
+    /// <summary>A PDF of pages with nothing printed on them, as a scan with no text layer would be. Each call makes different bytes (a fresh page width), so no two tests share a file.</summary>
+    public static byte[] ScannedPdf(int pages = 1)
     {
         var builder = new PdfDocumentBuilder();
-        builder.AddPage(595, 842);
+        var width = 595 + Random.Shared.NextDouble();
+        for (var i = 0; i < pages; i++)
+            builder.AddPage(width, 842);
         return builder.Build();
     }
 

@@ -1,9 +1,14 @@
 using Aspire.Hosting.Testing;
+using KungFood.DataSources.Documents;
+using KungFood.DataSources.Imaging;
 using KungFood.DataSources.Postgres;
+using KungFood.DataSources.RecipePages;
 using KungFood.DataSources.S3;
 using KungFood.Domain.Households;
+using KungFood.Domain.Models;
 using KungFood.Integration.Tests.RowLevelSecurity;
 using KungFood.Interactors;
+using KungFood.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
@@ -15,27 +20,50 @@ namespace KungFood.Integration.Tests.UseCases;
 /// <summary>
 /// The application without HTTP: the real handlers behind the real bus, over the Postgres and blob store the AppHost started,
 /// connected as the application's role. One for the whole run; each test makes its own households.
+/// What a test cannot run for real is scripted per test: <see cref="Pages"/> (no network), <see cref="Models"/> (no model call),
+/// and the failures of <see cref="Blobs"/> and <see cref="Images"/>, which wrap the real store and processor.
 /// </summary>
-public sealed class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
+public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
 {
     // The API keeps its messages in the default schema; this host keeps its own so neither takes the other's.
-    private const string MessageSchema = "usecases";
+    private readonly string _messageSchema;
 
     private IHost? _host;
+    private ScriptedBlobs? _blobs;
+    private ScriptedImages? _images;
 
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]
     public required RunningSystem System { get; init; }
 
-    public AmbientClock Clock { get; } = new();
+    public UseCaseSystem()
+        : this(new AmbientClock(), "usecases") { }
+
+    protected UseCaseSystem(AmbientClock clock, string messageSchema)
+    {
+        Clock = clock;
+        _messageSchema = messageSchema;
+    }
+
+    public AmbientClock Clock { get; }
+
+    public ScriptedPages Pages { get; } = new();
+
+    public ScriptedModels Models { get; } = new();
+
+    public ScriptedBlobs Blobs => _blobs ?? throw new InvalidOperationException("Not started.");
+
+    public ScriptedImages Images => _images ?? throw new InvalidOperationException("Not started.");
 
     public async Task InitializeAsync()
     {
         using (var setup = await Build(Databases.AdminResource))
         {
             await setup.SetupMessageStoreAsync();
-            await setup.GrantMessageStoreAccessAsync(MessageSchema);
+            await setup.GrantMessageStoreAccessAsync(_messageSchema);
         }
         _host = await Build(Databases.AppResource);
+        _blobs = _host.Services.GetRequiredService<ScriptedBlobs>();
+        _images = _host.Services.GetRequiredService<ScriptedImages>();
         await _host.StartAsync();
     }
 
@@ -45,6 +73,20 @@ public sealed class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         return await scope
             .ServiceProvider.GetRequiredService<IMessageBus>()
             .InvokeAsync<TResult>(message);
+    }
+
+    public async Task Send(object message)
+    {
+        await using var scope = Host.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync(message);
+    }
+
+    /// <summary>A port of the application, for what only an adapter can show behind a handler's own checks.</summary>
+    public async Task<TResult> Through<TPort, TResult>(Func<TPort, Task<TResult>> use)
+        where TPort : notnull
+    {
+        await using var scope = Host.Services.CreateAsyncScope();
+        return await use(scope.ServiceProvider.GetRequiredService<TPort>());
     }
 
     /// <summary>A member of a household nobody else uses.</summary>
@@ -67,6 +109,30 @@ public sealed class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         _host.Dispose();
     }
 
+    // The real adapter stays behind the stand-in; the stand-in is also reachable as its own type.
+    private static void Wrap<TPort, TStandIn>(
+        IServiceCollection services,
+        Func<TPort, TStandIn> wrap
+    )
+        where TPort : class
+        where TStandIn : class, TPort
+    {
+        var real = services.Single(d =>
+            d.ServiceType == typeof(TPort) && d.IsKeyedService == false
+        );
+        services.Remove(real);
+        services.AddSingleton(provider =>
+        {
+            var inner = (TPort)(
+                real.ImplementationFactory?.Invoke(provider)
+                ?? real.ImplementationInstance
+                ?? ActivatorUtilities.CreateInstance(provider, real.ImplementationType!)
+            );
+            return wrap(inner);
+        });
+        services.AddSingleton<TPort>(provider => provider.GetRequiredService<TStandIn>());
+    }
+
     private IHost Host => _host ?? throw new InvalidOperationException("Not started.");
 
     private async Task<IHost> Build(string resource)
@@ -85,13 +151,23 @@ public sealed class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         }.ConnectionString;
         builder.Configuration["AWS:ServiceURL"] = System.App.GetEndpoint("s3", "edge").ToString();
         builder.Configuration["AWS:AuthenticationRegion"] = "us-east-1";
+        builder.Configuration["ImageProcessing:AvifEffort"] = "0";
         builder.Services.AddSingleton<TimeProvider>(Clock);
         builder.AddKungFoodPostgres();
         builder.AddKungFoodS3();
+        builder.AddKungFoodRecipePages();
+        builder.AddKungFoodDocuments();
+        builder.AddKungFoodImaging();
+        builder.Services.AddSingleton<IPageFetcher>(Pages);
+        builder.Services.AddSingleton<IModelGateway>(Models);
+        builder.Services.AddSingleton(new ModelBudget());
+        Wrap<IBlobStore, ScriptedBlobs>(builder.Services, inner => new ScriptedBlobs(inner));
+        Wrap<IImageProcessor, ScriptedImages>(builder.Services, inner => new ScriptedImages(inner));
         builder.AddKungFoodInteractors(options =>
         {
-            options.UseKungFoodPostgres(builder.Configuration, MessageSchema);
+            options.UseKungFoodPostgres(builder.Configuration, _messageSchema);
             options.Durability.Mode = DurabilityMode.Solo;
+            options.DefaultExecutionTimeout = TimeSpan.FromSeconds(10);
         });
         return builder.Build();
     }

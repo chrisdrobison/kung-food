@@ -1,9 +1,12 @@
 using FluentResults;
+using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
+using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
 using KungFood.Integration.Tests.UseCases;
+using KungFood.Testing;
 
 namespace KungFood.Integration.Tests.Recipes;
 
@@ -219,5 +222,20 @@ public class ChangingARecipeFromAnAssistant
         );
 
         await Assert.That(changed.UnsureLines).IsEquivalentTo([new UnsureLine(1, "Spices", "???")]);
+    }
+
+    [Test]
+    public async Task A_change_keeps_the_photo()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var made = await AssistantRecipes.Save(App, AssistantRecipes.Make(sam));
+        await App.Send<Result<RecipePhoto>>(
+            new AddRecipePhoto(sam, made.Recipe.Recipe.Id, Pictures.Png(400, 300))
+        );
+
+        var changed = await AssistantRecipes.Save(App, Change(sam, made.Recipe.Recipe));
+
+        var read = (await AssistantRecipes.Read(App, sam, changed.Recipe.Recipe.Id)).Value;
+        await Assert.That(read.Photo).IsNotNull();
     }
 }

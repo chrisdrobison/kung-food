@@ -63,7 +63,7 @@ public static class HostileImages
         return bmp.ToArray();
     }
 
-    private static void WriteSignatureAndHeader(Stream png, int width, int height)
+    internal static void WriteSignatureAndHeader(Stream png, int width, int height)
     {
         png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
 
@@ -74,7 +74,7 @@ public static class HostileImages
         WriteChunk(png, "IHDR", header.ToArray());
     }
 
-    private static void WriteChunk(Stream png, string type, byte[] data)
+    internal static void WriteChunk(Stream png, string type, byte[] data)
     {
         var typeBytes = Encoding.ASCII.GetBytes(type);
         WriteBigEndian(png, data.Length);
