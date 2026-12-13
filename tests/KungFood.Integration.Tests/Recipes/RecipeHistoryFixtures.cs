@@ -5,16 +5,16 @@ using KungFood.Application.Recipes;
 using KungFood.Domain.Households;
 using KungFood.Domain.Invitations;
 using KungFood.Domain.Recipes;
-using KungFood.Specs.Eaters;
+using KungFood.Integration.Tests.UseCases;
 
-namespace KungFood.Specs.Recipes;
+namespace KungFood.Integration.Tests.Recipes;
 
-// Saves and edits shared by the history specs.
+// Saves and edits shared by the history tests.
 internal static class RecipeHistoryFixtures
 {
-    public static async Task<Recipe> CreatePancakes(SpecSystem system, Caller caller) =>
+    public static async Task<Recipe> CreatePancakes(UseCaseSystem app, Caller caller) =>
         (
-            await system.Send<Result<Recipe>>(
+            await app.Send<Result<Recipe>>(
                 new CreateRecipe(
                     caller,
                     "Pancakes",
@@ -38,14 +38,14 @@ internal static class RecipeHistoryFixtures
 
     /// <summary>Saves the recipe with the same structure, a new title and the given ingredient groups.</summary>
     public static Task<Result<Recipe>> Save(
-        SpecSystem system,
+        UseCaseSystem app,
         Caller caller,
         Recipe current,
         string title,
         IReadOnlyList<IngredientGroupDraft>? ingredients = null,
         IReadOnlyList<StepGroupDraft>? steps = null
     ) =>
-        system.Send<Result<Recipe>>(
+        app.Send<Result<Recipe>>(
             new UpdateRecipe(
                 caller,
                 current.Id,
@@ -97,21 +97,13 @@ internal static class RecipeHistoryFixtures
             Denominator = denominator,
         };
 
-    public static async Task<SignedUpAccount> JoinAsync(
-        SpecSystem system,
-        SignedUpAccount owner,
-        SignedUpAccount newcomer
-    )
+    /// <summary>Makes the second caller a member of the first caller's household.</summary>
+    public static async Task<Caller> JoinAsync(UseCaseSystem app, Caller owner, Caller newcomer)
     {
-        var issued = (
-            await system.Send<Result<IssuedInvitation>>(new CreateInvitation(owner.Caller))
+        var issued = (await app.Send<Result<IssuedInvitation>>(new CreateInvitation(owner))).Value;
+        await app.Send<Result<Household>>(new AcceptInvitation(newcomer.AccountId, issued.Token));
+        return (
+            await app.Send<Result<Caller>>(new ResolveCaller(newcomer.AccountId, owner.HouseholdId))
         ).Value;
-        await system.Send<Result<Household>>(
-            new AcceptInvitation(newcomer.AccountId, issued.Token)
-        );
-        var caller = await system.Send<Result<Caller>>(
-            new ResolveCaller(newcomer.AccountId, owner.Caller.HouseholdId)
-        );
-        return newcomer with { Caller = caller.Value };
     }
 }

@@ -91,28 +91,6 @@ public class DeletingARecipe
         ).Count;
 
     [Test]
-    public async Task Deleting_a_recipe_written_by_hand_removes_it_and_its_history()
-    {
-        var (system, sam) = await StartAsync();
-        await using var _ = system;
-        var recipe = await WrittenAsync(system, sam);
-        await system.Send<Result<Recipe>>(
-            new UpdateRecipe(sam.Caller, recipe.Id, 1, "Omelette 2", Eggs(), Whisk())
-        );
-
-        var deleted = await DeleteAsync(system, sam, recipe.Id);
-
-        await Assert.That(deleted.IsSuccess).IsTrue();
-        await Assert.That(await RecipeCountAsync(system, sam)).IsEqualTo(0);
-        var read = await system.Send<Result<Recipe>>(new GetRecipe(sam.Caller, recipe.Id));
-        await Assert.That(read.HasError<NoSuchRecipe>()).IsTrue();
-        var versions = await system.Send<Result<IReadOnlyList<RecipeVersionListing>>>(
-            new ListRecipeVersions(sam.Caller, recipe.Id)
-        );
-        await Assert.That(versions.HasError<NoSuchRecipe>()).IsTrue();
-    }
-
-    [Test]
     public async Task A_recipe_edited_since_it_was_saved_is_deleted_without_a_confirmation_flag()
     {
         var (system, sam) = await StartAsync();
@@ -172,7 +150,7 @@ public class DeletingARecipe
     }
 
     [Test]
-    public async Task Another_households_recipe_is_not_found_and_nothing_is_removed()
+    public async Task Another_households_delete_leaves_the_saved_page_and_the_import_as_they_were()
     {
         var (system, sam) = await StartAsync();
         await using var _ = system;
@@ -181,23 +159,11 @@ public class DeletingARecipe
 
         var deleted = await DeleteAsync(system, alex, recipe.Id);
 
-        await Assert.That(deleted.HasError<NoSuchRecipe>()).IsTrue();
-        await Assert.That(await RecipeCountAsync(system, sam)).IsEqualTo(1);
+        await Assert.That(deleted.IsFailed).IsTrue();
         await Assert.That(system.Fake<InMemoryBlobStore>().Count).IsEqualTo(1);
         await Assert
             .That((await ImportOf(system, sam, import.Id)).Status)
             .IsEqualTo(ImportStatus.Saved);
-    }
-
-    [Test]
-    public async Task A_recipe_that_does_not_exist_is_not_found()
-    {
-        var (system, sam) = await StartAsync();
-        await using var _ = system;
-
-        var deleted = await DeleteAsync(system, sam, Guid.NewGuid());
-
-        await Assert.That(deleted.HasError<NoSuchRecipe>()).IsTrue();
     }
 
     [Test]

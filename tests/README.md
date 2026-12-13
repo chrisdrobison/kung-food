@@ -23,7 +23,7 @@ The web app has its own tier: Vitest for stores, the Kitchen port, pages and `ui
 
 ## One home per behaviour
 
-A behaviour is tested once, in the tier where the test is worth most. Repository fakes are being retired slice by slice. Migrated: Cookbooks.
+A behaviour is tested once, in the tier where the test is worth most. Repository fakes are being retired slice by slice. Migrated: Cookbooks, Recipes.
 
 | Behaviour | Its one home | Fakes |
 |---|---|---|
@@ -58,7 +58,9 @@ Assert on results and later queries, never on tables. What only an adapter can s
 1. A project under `tests/` may reference only what the architecture tests allow: Specs reference no data source, EF Core, Npgsql or Aspire, and Testing references only ports and the domain (`DependencyRules`). A port whose adapter needs no infrastructure has its contract run in its own project, as Imaging does, so no Docker is needed. Acceptance references only the AppHost and the stand-ins, which reference nothing of ours, and never touches the database (`AcceptanceRules`).
 2. An empty test project fails its tier, so a project is added by the slice that adds its first test.
 
-In-memory repositories (Specs and Web.Tests) answer a search with `KungFood.Testing.RecipeSearchApproximation`: a case- and accent-insensitive substring over the title, ingredient lines, notes and steps, with the same title, ingredient, note, step rule for the match. It has no typo tolerance and no word forms, so everything that depends on those (a misspelling, "tomatoes" finding "tomato", ranking, quotes and minus, the stored document being rewritten) is proved in the Integration tier against real Postgres, and the Vitest tier covers the offline substring search in the web app ([ADR 0037](../doc/decisions/0037-recipe-search.md)).
+Recipes are migrated: rules in `KungFood.Specs/Rules/Recipes/`, use cases in `KungFood.Integration.Tests/Recipes/`, the endpoints in `KungFood.Web.Tests/RecipesOverTheApi.cs`. The in-memory recipe repositories remain only as setup for slices not yet migrated (Archives, Export, Cook log, Households, Recipe photos, Imports, Planning, Shopping and the MCP tools), and the imports and photo-dependent recipe tests stay in Specs.
+
+In-memory recipe repositories (Specs and Web.Tests) answer a search with `KungFood.Testing.RecipeSearchApproximation`: a case- and accent-insensitive substring over the title, ingredient lines, notes and steps, with the same title, ingredient, note, step rule for the match. It has no typo tolerance and no word forms, so everything that depends on those (a misspelling, "tomatoes" finding "tomato", ranking, quotes and minus, the stored document being rewritten) is proved in the Integration tier against real Postgres, and the Vitest tier covers the offline substring search in the web app ([ADR 0037](../doc/decisions/0037-recipe-search.md)).
 
 `KungFood.Testing.RecipeTagApproximation` answers the household's tag list for the in-memory repositories, and `RecipeSearchApproximation` also filters by tag keys and matches a tag before an ingredient. Containment, the GIN index and row-level security of tags are proved in Integration (`RecipeTagsUnderRowLevelSecurity`, `RecipesOverTheApi`), and the tags journey in Acceptance (`TaggingRecipes.feature`).
 

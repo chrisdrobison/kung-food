@@ -1,6 +1,6 @@
 using KungFood.Domain.Recipes;
 
-namespace KungFood.Specs.Recipes;
+namespace KungFood.Specs.Rules.Recipes;
 
 public class StepLinkRules
 {
