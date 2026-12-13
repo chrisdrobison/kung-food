@@ -1,480 +1,405 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
-using KungFood.Contracts;
-using KungFood.Domain.Households;
-using KungFood.Repositories;
-using KungFood.Testing;
-using KungFood.Web.Auth;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Wolverine;
-using LiveRecipesController = KungFood.Web.Controllers.RecipesController;
-using LiveShoppingController = KungFood.Web.Controllers.ShoppingController;
+using FluentResults;
+using KungFood.Application.Recipes;
+using KungFood.Application.Shopping;
+using KungFood.Domain.Foods;
+using KungFood.Domain.Shopping;
+using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The real controllers and handlers behind the API host, with recipes and the shopping list held in memory.
+// The shopping list endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
+// What the list does is tested on Postgres, in KungFood.Integration.Tests/Shopping.
 public class ShoppingOverTheApi
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Guid Household = Guid.NewGuid();
-    private static readonly Guid Elsewhere = Guid.NewGuid();
-    private static readonly Guid Account = Guid.NewGuid();
+    private static readonly Guid Sam = Guid.NewGuid();
+    private static readonly Guid Stranger = Guid.NewGuid();
+    private static readonly Guid RecipeId = Guid.NewGuid();
+    private static readonly Guid ItemId = Guid.NewGuid();
+    private static readonly Guid LineId = Guid.NewGuid();
+    private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
+    private static readonly string Root = $"/api/households/{Household}/shopping-list";
+
+    private static readonly ShoppingContribution Bread = new(
+        Guid.NewGuid(),
+        Guid.NewGuid(),
+        "Bread",
+        "200 g flour",
+        Quantity.Exact(new Rational(200), Unit.Gram),
+        Rational.One
+    );
+
+    private static readonly ShoppingContribution Pancakes = new(
+        Guid.NewGuid(),
+        RecipeId,
+        "Pancakes",
+        "1/3 cup flour",
+        Quantity.Exact(new Rational(1, 2), Unit.Cup),
+        new Rational(3, 2)
+    );
+
+    private static readonly ShoppingListView Listed = new(
+        [
+            new ShoppingAisle(
+                FoodAisle.BakingAndSweeteners,
+                [
+                    new ShoppingItemView(
+                        new ShoppingItem(ItemId, "flour", "Flour", false, Day, [Bread, Pancakes]),
+                        new ShoppingAmount([Quantity.Exact(new Rational(325), Unit.Gram)], true)
+                    ),
+                ]
+            ),
+            new ShoppingAisle(
+                null,
+                [
+                    new ShoppingItemView(
+                        new ShoppingItem(
+                            Guid.NewGuid(),
+                            null,
+                            "unicorn glitter",
+                            true,
+                            Day,
+                            [Bread with { RecipeId = null, RecipeTitle = null, Quantity = null }]
+                        ),
+                        new ShoppingAmount([], false)
+                    ),
+                ]
+            ),
+        ],
+        4
+    );
+
+    private static EdgeOnlySite Site()
+    {
+        var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+        return site;
+    }
+
+    [Test]
+    public async Task The_list_is_a_200_of_aisles_items_amounts_and_the_contributions_that_made_them()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<GetShoppingList>(q => q.Caller.HouseholdId == Household)
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.Client(Sam).GetAsync(Root);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var list = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(list.GetProperty("version").GetInt64()).IsEqualTo(4);
+        var aisles = list.GetProperty("aisles");
+        await Assert
+            .That(aisles[0].GetProperty("aisle").GetString())
+            .IsEqualTo("BakingAndSweeteners");
+        await Assert.That(aisles[1].TryGetProperty("aisle", out _)).IsFalse();
+        var flour = aisles[0].GetProperty("items")[0];
+        await Assert
+            .That(flour.EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo(["id", "text", "checked", "amount", "contributions", "foodId"]);
+        await Assert.That(flour.GetProperty("id").GetGuid()).IsEqualTo(ItemId);
+        await Assert.That(flour.GetProperty("text").GetString()).IsEqualTo("Flour");
+        await Assert.That(flour.GetProperty("checked").GetBoolean()).IsFalse();
+        await Assert.That(flour.GetProperty("foodId").GetString()).IsEqualTo("flour");
+        await Assert
+            .That(flour.GetProperty("amount").GetRawText())
+            .IsEqualTo(
+                """{"parts":[{"quantity":{"numerator":325,"denominator":1},"unit":"g"}],"estimate":true,"source":"usda"}"""
+            );
+        var contribution = flour.GetProperty("contributions")[1];
+        await Assert.That(contribution.GetProperty("id").GetGuid()).IsEqualTo(Pancakes.Id);
+        await Assert.That(contribution.GetProperty("recipeId").GetGuid()).IsEqualTo(RecipeId);
+        await Assert
+            .That(contribution.GetProperty("recipeTitle").GetString())
+            .IsEqualTo("Pancakes");
+        await Assert
+            .That(contribution.GetProperty("lineText").GetString())
+            .IsEqualTo("1/3 cup flour");
+        await Assert
+            .That(contribution.GetProperty("scale").GetRawText())
+            .IsEqualTo("""{"numerator":3,"denominator":2}""");
+        await Assert
+            .That(contribution.GetProperty("quantity").GetRawText())
+            .IsEqualTo("""{"numerator":1,"denominator":2}""");
+        await Assert.That(contribution.GetProperty("unit").GetString()).IsEqualTo("cup");
+        var plain = aisles[1].GetProperty("items")[0];
+        await Assert.That(plain.TryGetProperty("foodId", out _)).IsFalse();
+        await Assert.That(plain.GetProperty("checked").GetBoolean()).IsTrue();
+        await Assert
+            .That(plain.GetProperty("contributions")[0].TryGetProperty("recipeId", out _))
+            .IsFalse();
+    }
 
     [Test]
     public async Task A_list_nobody_used_reads_as_an_empty_200()
     {
         using var site = Site();
+        site.Bus.WhenInvokedMessageOf<GetShoppingList>()
+            .RespondWith(Result.Ok(new ShoppingListView([], 0)));
 
-        var read = await Shopping(site).Get(Household, CancellationToken.None);
+        var response = await site.Client(Sam).GetAsync(Root);
 
-        await Assert.That(StatusOf(read)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
-            .That(JsonSerializer.Serialize(ValueOf(read), Json))
+            .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo("""{"aisles":[],"version":0}""");
     }
 
     [Test]
-    public async Task Putting_two_recipes_on_the_list_merges_the_flour_into_one_estimated_item_in_grams()
+    public async Task Putting_a_recipe_on_the_list_sends_its_scale_and_the_lines_left_out_on_and_is_a_200_of_the_list()
     {
         using var site = Site();
-        var bread = await MakeRecipe(site, "Bread", Line("200 g flour", 200, "g", "flour"));
-        var cake = await MakeRecipe(
-            site,
-            "Cake",
-            Line("1 cup all-purpose flour", 1, "cup", "all-purpose flour")
-        );
-
-        await AddRecipe(site, bread, "{}");
-        var added = await Shopping(site)
-            .AddRecipe(
-                Household,
-                cake,
-                Body<AddRecipeToShoppingListRequest>("{}"),
-                CancellationToken.None
-            );
-
-        var list = ValueOf(added);
-        var aisle = list.Aisles.Single();
-        var flour = aisle.Items.Single();
-        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status200OK);
-        await Assert.That(aisle.Aisle).IsEqualTo("BakingAndSweeteners");
-        await Assert
-            .That(
-                JsonSerializer.Serialize(flour with { Id = Guid.Empty, Contributions = [] }, Json)
+        site.Bus.WhenInvokedMessageOf<AddRecipeToShoppingList>(c =>
+                c.Caller.HouseholdId == Household
+                && c.RecipeId == RecipeId
+                && c.ScaleNumerator == 3
+                && c.ScaleDenominator == 2
+                && c.LeftOut.SequenceEqual(new[] { LineId })
             )
-            .IsEqualTo(
-                """{"id":"00000000-0000-0000-0000-000000000000","text":"Flour","checked":false,"amount":{"parts":[{"quantity":{"numerator":325,"denominator":1},"unit":"g"}],"estimate":true,"source":"usda"},"contributions":[],"foodId":"flour"}"""
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/recipes/{RecipeId}",
+                new { scale = new { numerator = 3, denominator = 2 }, leftOut = new[] { LineId } }
             );
-        await Assert
-            .That(flour.Contributions.Select(c => c.RecipeTitle!))
-            .IsEquivalentTo(["Bread", "Cake"]);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var list = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(list.GetProperty("version").GetInt64()).IsEqualTo(4);
     }
 
     [Test]
-    public async Task A_contribution_shows_its_exact_scaled_amount_the_scale_and_the_recipe()
+    public async Task A_body_without_a_scale_or_lines_is_sent_on_as_neither_for_the_rules_to_default()
     {
         using var site = Site();
-        var pancakes = await MakeRecipe(
-            site,
-            "Pancakes",
-            Line("1/3 cup milk", 1, "cup", "milk", denominator: 3)
-        );
+        site.Bus.WhenInvokedMessageOf<AddRecipeToShoppingList>(c =>
+                c.ScaleNumerator is null && c.ScaleDenominator is null && c.LeftOut.Count == 0
+            )
+            .RespondWith(Result.Ok(Listed));
 
-        var added = await AddRecipe(
-            site,
-            pancakes,
-            """{"scale":{"numerator":3,"denominator":2}}"""
-        );
+        var response = await site.Client(Sam).PutAsJsonAsync($"{Root}/recipes/{RecipeId}", new { });
 
-        var contribution = ValueOf(added).Aisles.Single().Items.Single().Contributions.Single();
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task An_item_typed_by_hand_sends_its_text_and_id_on_and_is_a_200_of_the_list()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AddShoppingItem>(c =>
+                c.Caller.HouseholdId == Household
+                && c.Text == "oat milk"
+                && c.ItemId == ItemId.ToString()
+            )
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync($"{Root}/items", new { text = "oat milk", id = ItemId.ToString() });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
             .That(
-                JsonSerializer.Serialize(
-                    contribution with
-                    {
-                        Id = Guid.Empty,
-                        RecipeId = null,
-                    },
-                    Json
+                (await response.Content.ReadFromJsonAsync<JsonElement>())
+                    .GetProperty("aisles")
+                    .GetArrayLength()
+            )
+            .IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task A_body_without_text_is_sent_on_as_no_text_for_the_rules_to_refuse()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AddShoppingItem>(c => c.Text is null && c.ItemId is null)
+            .RespondWith(
+                Result.Fail<ShoppingListView>(
+                    new ShoppingTextInvalid(
+                        ShoppingTextProblem.Missing,
+                        ShoppingListRules.TextMaxLength
+                    )
                 )
-            )
-            .IsEqualTo(
-                """{"id":"00000000-0000-0000-0000-000000000000","lineText":"1/3 cup milk","scale":{"numerator":3,"denominator":2},"recipeTitle":"Pancakes","quantity":{"numerator":1,"denominator":2},"unit":"cup"}"""
-            );
-        await Assert.That(contribution.RecipeId).IsEqualTo(pancakes);
-    }
-
-    [Test]
-    public async Task Removing_a_recipe_takes_its_share_and_a_recipe_that_is_not_on_the_list_is_a_404()
-    {
-        using var site = Site();
-        var bread = await MakeRecipe(site, "Bread", Line("200 g flour", 200, "g", "flour"));
-        var cake = await MakeRecipe(
-            site,
-            "Cake",
-            Line("1 cup all-purpose flour", 1, "cup", "all-purpose flour")
-        );
-        await AddRecipe(site, bread, "{}");
-        await AddRecipe(site, cake, "{}");
-
-        var removed = await Shopping(site).RemoveRecipe(Household, bread, CancellationToken.None);
-        var again = await Shopping(site).RemoveRecipe(Household, bread, CancellationToken.None);
-
-        var flour = ValueOf(removed).Aisles.Single().Items.Single();
-        await Assert.That(flour.Contributions.Select(c => c.RecipeTitle!)).IsEquivalentTo(["Cake"]);
-        await Assert.That(flour.Amount.Estimate).IsFalse();
-        await Assert.That(StatusOf(again)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert
-            .That(ProblemOf(again).Type)
-            .IsEqualTo("urn:kungfood:problem:recipe-not-on-shopping-list");
-    }
-
-    [Test]
-    public async Task An_item_added_by_hand_is_listed_under_its_aisle_and_checked_and_cleared()
-    {
-        using var site = Site();
-
-        var added = await Shopping(site)
-            .AddItem(
-                Household,
-                Body<NewShoppingItem>("""{"text":"oat milk"}"""),
-                CancellationToken.None
-            );
-        var item = ValueOf(added).Aisles.Single().Items.Single();
-        var checkedOff = await Shopping(site)
-            .SetChecked(
-                Household,
-                item.Id,
-                Body<ShoppingItemChecked>("""{"checked":true}"""),
-                CancellationToken.None
-            );
-        var read = await Shopping(site).Get(Household, CancellationToken.None);
-        var cleared = await Shopping(site).ClearChecked(Household, CancellationToken.None);
-
-        await Assert.That(ValueOf(added).Aisles.Single().Aisle).IsEqualTo("Beverages");
-        await Assert.That(item.Text).IsEqualTo("Oat milk");
-        await Assert.That(ValueOf(checkedOff).Aisles.Single().Items.Single().Checked).IsTrue();
-        await Assert.That(ValueOf(read).Aisles.Single().Items.Single().Checked).IsTrue();
-        await Assert.That(ValueOf(cleared).Aisles).IsEmpty();
-    }
-
-    [Test]
-    public async Task An_item_added_twice_with_the_same_id_is_one_item_and_the_second_answer_is_the_same_list()
-    {
-        using var site = Site();
-        var id = Guid.NewGuid();
-        var body = $$"""{"text":"oat milk","id":"{{id}}"}""";
-
-        var first = await Shopping(site)
-            .AddItem(Household, Body<NewShoppingItem>(body), CancellationToken.None);
-        var again = await Shopping(site)
-            .AddItem(Household, Body<NewShoppingItem>(body), CancellationToken.None);
-
-        await Assert.That(StatusOf(again)).IsEqualTo(StatusCodes.Status200OK);
-        await Assert.That(ValueOf(again).Aisles.Single().Items.Single().Id).IsEqualTo(id);
-        await Assert.That(ValueOf(again).Version).IsEqualTo(ValueOf(first).Version);
-    }
-
-    [Test]
-    public async Task An_item_added_without_an_id_still_gets_one_from_the_server()
-    {
-        using var site = Site();
-
-        var added = await Shopping(site)
-            .AddItem(
-                Household,
-                Body<NewShoppingItem>("""{"text":"oat milk"}"""),
-                CancellationToken.None
             );
 
-        await Assert
-            .That(ValueOf(added).Aisles.Single().Items.Single().Id)
-            .IsNotEqualTo(Guid.Empty);
+        var response = await site.Client(Sam).PostAsJsonAsync($"{Root}/items", new { });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
     }
 
     [Test]
-    public async Task An_id_that_is_not_a_guid_is_a_400_with_its_own_problem()
-    {
-        using var site = Site();
-
-        var added = await Shopping(site)
-            .AddItem(
-                Household,
-                Body<NewShoppingItem>("""{"text":"oat milk","id":"nope"}"""),
-                CancellationToken.None
-            );
-        var read = await Shopping(site).Get(Household, CancellationToken.None);
-
-        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status400BadRequest);
-        await Assert
-            .That(ProblemOf(added).Type)
-            .IsEqualTo("urn:kungfood:problem:shopping-item-id-invalid");
-        await Assert.That(ValueOf(read).Aisles).IsEmpty();
-    }
-
-    [Test]
-    public async Task An_item_the_catalogue_does_not_know_is_in_an_aisle_with_no_name_after_the_others()
-    {
-        using var site = Site();
-        await Shopping(site)
-            .AddItem(
-                Household,
-                Body<NewShoppingItem>("""{"text":"unicorn glitter"}"""),
-                CancellationToken.None
-            );
-
-        var added = await Shopping(site)
-            .AddItem(
-                Household,
-                Body<NewShoppingItem>("""{"text":"oat milk"}"""),
-                CancellationToken.None
-            );
-
-        var aisles = ValueOf(added).Aisles;
-        await Assert
-            .That(aisles.Select(a => a.Aisle ?? "none"))
-            .IsEquivalentTo(["Beverages", "none"]);
-        await Assert.That(aisles[^1].Items.Single().FoodId).IsNull();
-        await Assert.That(JsonSerializer.Serialize(aisles[^1], Json)).DoesNotContain("\"aisle\"");
-    }
-
-    [Test]
-    public async Task Deleting_an_item_is_a_200_and_a_second_delete_is_a_404()
-    {
-        using var site = Site();
-        var added = await Shopping(site)
-            .AddItem(
-                Household,
-                Body<NewShoppingItem>("""{"text":"2 lemons"}"""),
-                CancellationToken.None
-            );
-        var item = ValueOf(added).Aisles.Single().Items.Single();
-
-        var deleted = await Shopping(site).DeleteItem(Household, item.Id, CancellationToken.None);
-        var again = await Shopping(site).DeleteItem(Household, item.Id, CancellationToken.None);
-
-        await Assert.That(ValueOf(deleted).Aisles).IsEmpty();
-        await Assert.That(StatusOf(again)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert
-            .That(ProblemOf(again).Type)
-            .IsEqualTo("urn:kungfood:problem:no-such-shopping-item");
-    }
-
-    [Test]
-    [Arguments("""{"text":""}""", "missing")]
-    [Arguments("""{}""", "missing")]
-    public async Task Text_that_is_missing_is_a_400_with_its_reason(string body, string reason)
-    {
-        using var site = Site();
-
-        var added = await Shopping(site)
-            .AddItem(Household, Body<NewShoppingItem>(body), CancellationToken.None);
-
-        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status400BadRequest);
-        await Assert
-            .That(ProblemOf(added).Type)
-            .IsEqualTo("urn:kungfood:problem:shopping-text-invalid");
-        await Assert.That(ProblemOf(added).Extensions["reason"]).IsEqualTo(reason);
-    }
-
-    [Test]
-    public async Task A_scale_that_is_not_above_zero_is_a_400_and_adds_nothing()
-    {
-        using var site = Site();
-        var bread = await MakeRecipe(site, "Bread", Line("200 g flour", 200, "g", "flour"));
-
-        var added = await AddRecipe(site, bread, """{"scale":{"numerator":0,"denominator":1}}""");
-
-        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status400BadRequest);
-        await Assert
-            .That(ProblemOf(added).Type)
-            .IsEqualTo("urn:kungfood:problem:shopping-scale-invalid");
-        await Assert
-            .That(ValueOf(await Shopping(site).Get(Household, CancellationToken.None)).Aisles)
-            .IsEmpty();
-    }
-
-    [Test]
-    public async Task A_recipe_that_is_not_in_the_household_is_a_404()
-    {
-        using var site = Site();
-
-        var added = await AddRecipe(site, Guid.NewGuid(), "{}");
-
-        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert.That(ProblemOf(added).Type).IsEqualTo("urn:kungfood:problem:no-such-recipe");
-    }
-
-    [Test]
-    public async Task Another_household_neither_reads_nor_changes_the_list()
-    {
-        using var site = Site();
-        var bread = await MakeRecipe(site, "Bread", Line("200 g flour", 200, "g", "flour"));
-        var ours = await AddRecipe(site, bread, "{}");
-        var item = ValueOf(ours).Aisles.Single().Items.Single();
-        var theirs = Shopping(site, Elsewhere);
-
-        var read = await theirs.Get(Elsewhere, CancellationToken.None);
-        var added = await theirs.AddRecipe(
-            Elsewhere,
-            bread,
-            Body<AddRecipeToShoppingListRequest>("{}"),
-            CancellationToken.None
-        );
-        var checkedOff = await theirs.SetChecked(
-            Elsewhere,
-            item.Id,
-            Body<ShoppingItemChecked>("""{"checked":true}"""),
-            CancellationToken.None
-        );
-        var deleted = await theirs.DeleteItem(Elsewhere, item.Id, CancellationToken.None);
-        var removed = await theirs.RemoveRecipe(Elsewhere, bread, CancellationToken.None);
-
-        await Assert.That(ValueOf(read).Aisles).IsEmpty();
-        await Assert.That(StatusOf(added)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert.That(StatusOf(checkedOff)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert.That(StatusOf(deleted)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert.That(StatusOf(removed)).IsEqualTo(StatusCodes.Status404NotFound);
-        var kept = ValueOf(await Shopping(site).Get(Household, CancellationToken.None))
-            .Aisles.Single()
-            .Items.Single();
-        await Assert.That(kept.Checked).IsFalse();
-    }
-
-    [Test]
-    [Arguments("GET", "")]
-    [Arguments("PUT", "/recipes/{id}")]
-    [Arguments("DELETE", "/recipes/{id}")]
-    [Arguments("POST", "/items")]
-    [Arguments("PUT", "/items/{id}/checked")]
-    [Arguments("DELETE", "/items/{id}")]
-    [Arguments("DELETE", "/checked")]
-    public async Task Every_shopping_list_endpoint_refuses_a_signed_out_request(
-        string method,
-        string path
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Checking_or_unchecking_an_item_sends_the_flag_on_and_is_a_200_of_the_list(
+        bool isChecked
     )
     {
-        using var site = new BuiltSite();
-        using var client = site.CreateClient();
-        var request = new HttpRequestMessage(
-            new HttpMethod(method),
-            $"/api/households/{Guid.NewGuid()}/shopping-list{path.Replace("{id}", Guid.NewGuid().ToString())}"
-        );
-        request.Headers.Add("X-KF-Request", "1");
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<SetShoppingItemChecked>(c =>
+                c.Caller.HouseholdId == Household && c.ItemId == ItemId && c.Checked == isChecked
+            )
+            .RespondWith(Result.Ok(Listed));
 
-        var response = await client.SendAsync(request);
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync($"{Root}/items/{ItemId}/checked", new { @checked = isChecked });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    [Arguments("RemoveRecipe")]
+    [Arguments("DeleteItem")]
+    [Arguments("ClearChecked")]
+    public async Task A_change_with_no_body_is_a_200_of_the_list_as_it_is_now(string endpoint)
+    {
+        using var site = Site();
+        Answer(site, endpoint, null);
+
+        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var list = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(list.GetProperty("version").GetInt64()).IsEqualTo(4);
+    }
+
+    [Test]
+    [Arguments("AddRecipe", "shopping-scale-invalid", 400, null)]
+    [Arguments("AddRecipe", "no-such-recipe", 404, null)]
+    [Arguments("RemoveRecipe", "recipe-not-on-shopping-list", 404, null)]
+    [Arguments("AddItem", "shopping-text-invalid", 400, "missing")]
+    [Arguments("AddItem", "shopping-text-invalid", 400, "too-long")]
+    [Arguments("AddItem", "shopping-item-id-invalid", 400, null)]
+    [Arguments("SetChecked", "no-such-shopping-item", 404, null)]
+    [Arguments("DeleteItem", "no-such-shopping-item", 404, null)]
+    public async Task Each_refusal_is_its_problem_with_its_status(
+        string endpoint,
+        string slug,
+        int status,
+        string? reason
+    )
+    {
+        using var site = Site();
+        Answer(site, endpoint, Refusal(slug, reason));
+
+        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+
+        await Assert.That((int)response.StatusCode).IsEqualTo(status);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo($"urn:kungfood:problem:{slug}");
+        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
+        await Assert
+            .That(problem.TryGetProperty("reason", out var given) ? given.GetString() : null)
+            .IsEqualTo(reason);
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_shopping_list_endpoint_refuses_a_signed_out_request(string endpoint)
+    {
+        using var site = Site();
+
+        var response = await site.Client().SendAsync(Request(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
-    private static object Line(
-        string text,
-        long amount,
-        string unit,
-        string food,
-        long denominator = 1
-    ) =>
-        new
-        {
-            text,
-            quantity = new { numerator = amount, denominator },
-            unit,
-            food,
-        };
-
-    private static async Task<Guid> MakeRecipe(
-        WebApplicationFactory<Program> site,
-        string title,
-        params object[] lines
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_shopping_list_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_list(
+        string endpoint
     )
     {
-        var created = await Recipes(site)
-            .Create(
-                Household,
-                Body<NewRecipe>(
-                    JsonSerializer.Serialize(
-                        new { title, ingredientGroups = new[] { new { lines } } },
-                        Json
+        using var site = Site();
+
+        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:no-such-household");
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
+    }
+
+    public static IEnumerable<string> Endpoints() =>
+        ["Get", "AddRecipe", "RemoveRecipe", "AddItem", "SetChecked", "DeleteItem", "ClearChecked"];
+
+    private static HttpRequestMessage Request(string endpoint)
+    {
+        var (method, path, body) = endpoint switch
+        {
+            "Get" => (HttpMethod.Get, Root, null),
+            "AddRecipe" => (HttpMethod.Put, $"{Root}/recipes/{RecipeId}", (object?)new { }),
+            "RemoveRecipe" => (HttpMethod.Delete, $"{Root}/recipes/{RecipeId}", null),
+            "AddItem" => (HttpMethod.Post, $"{Root}/items", new { text = "oat milk" }),
+            "SetChecked" => (
+                HttpMethod.Put,
+                $"{Root}/items/{ItemId}/checked",
+                new { @checked = true }
+            ),
+            "DeleteItem" => (HttpMethod.Delete, $"{Root}/items/{ItemId}", null),
+            "ClearChecked" => (HttpMethod.Delete, $"{Root}/checked", null),
+            _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
+        };
+        return new HttpRequestMessage(method, path)
+        {
+            Content = body is null ? null : JsonContent.Create(body),
+        };
+    }
+
+    // The answer the endpoint's message gets: the refusal, or the list when there is none.
+    private static void Answer(EdgeOnlySite site, string endpoint, IError? refusal)
+    {
+        var answer = refusal is null ? Result.Ok(Listed) : Result.Fail<ShoppingListView>(refusal);
+        switch (endpoint)
+        {
+            case "AddRecipe":
+                site.Bus.WhenInvokedMessageOf<AddRecipeToShoppingList>().RespondWith(answer);
+                break;
+            case "RemoveRecipe":
+                site.Bus.WhenInvokedMessageOf<RemoveRecipeFromShoppingList>(c =>
+                        c.RecipeId == RecipeId
                     )
-                ),
-                CancellationToken.None
-            );
-        return ((RecipeDetail)((ObjectResult)created.Result!).Value!).Id;
+                    .RespondWith(answer);
+                break;
+            case "AddItem":
+                site.Bus.WhenInvokedMessageOf<AddShoppingItem>().RespondWith(answer);
+                break;
+            case "SetChecked":
+                site.Bus.WhenInvokedMessageOf<SetShoppingItemChecked>().RespondWith(answer);
+                break;
+            case "DeleteItem":
+                site.Bus.WhenInvokedMessageOf<DeleteShoppingItem>(c => c.ItemId == ItemId)
+                    .RespondWith(answer);
+                break;
+            case "ClearChecked":
+                site.Bus.WhenInvokedMessageOf<ClearCheckedShoppingItems>().RespondWith(answer);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(endpoint));
+        }
     }
 
-    private static Task<ActionResult<ShoppingListDetail>> AddRecipe(
-        WebApplicationFactory<Program> site,
-        Guid recipe,
-        string body
-    ) =>
-        Shopping(site)
-            .AddRecipe(
-                Household,
-                recipe,
-                Body<AddRecipeToShoppingListRequest>(body),
-                CancellationToken.None
-            );
-
-    private static WebApplicationFactory<Program> Site() =>
-        new BuiltSite().WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
-                services.RemoveAll<IRecipePhotoRepository>();
-                services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
-                services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
-                services.RemoveAll<IShoppingListRepository>();
-                services.AddSingleton<IShoppingListRepository, InMemoryShoppingListRepository>();
-            })
-        );
-
-    private static DefaultHttpContext HttpOf(WebApplicationFactory<Program> site, Guid household)
-    {
-        var http = new DefaultHttpContext
+    private static IError Refusal(string slug, string? reason) =>
+        slug switch
         {
-            RequestServices = site.Services.CreateScope().ServiceProvider,
+            "shopping-scale-invalid" => new ShoppingScaleInvalid(1_000_000),
+            "no-such-recipe" => new NoSuchRecipe(),
+            "recipe-not-on-shopping-list" => new RecipeNotOnShoppingList(),
+            "shopping-text-invalid" => new ShoppingTextInvalid(
+                reason == "missing" ? ShoppingTextProblem.Missing : ShoppingTextProblem.TooLong,
+                ShoppingListRules.TextMaxLength
+            ),
+            "shopping-item-id-invalid" => new ShoppingItemIdInvalid(),
+            "no-such-shopping-item" => new NoSuchShoppingItem(),
+            _ => throw new ArgumentOutOfRangeException(nameof(slug)),
         };
-        http.Features.Set(new CallerFeature(new Caller(Account, household)));
-        return http;
-    }
-
-    private static LiveShoppingController Shopping(
-        WebApplicationFactory<Program> site,
-        Guid? household = null
-    )
-    {
-        var http = HttpOf(site, household ?? Household);
-        return new LiveShoppingController(http.RequestServices.GetRequiredService<IMessageBus>())
-        {
-            ControllerContext = new ControllerContext { HttpContext = http },
-        };
-    }
-
-    private static LiveRecipesController Recipes(WebApplicationFactory<Program> site)
-    {
-        var http = HttpOf(site, Household);
-        return new LiveRecipesController(http.RequestServices.GetRequiredService<IMessageBus>())
-        {
-            ControllerContext = new ControllerContext { HttpContext = http },
-        };
-    }
-
-    private static T Body<T>(string json) => JsonSerializer.Deserialize<T>(json, Json)!;
-
-    private static ProblemDetails ProblemOf(ActionResult<ShoppingListDetail> result) =>
-        (ProblemDetails)((ObjectResult)result.Result!).Value!;
-
-    private static ShoppingListDetail ValueOf(ActionResult<ShoppingListDetail> result) =>
-        ((ObjectResult)result.Result!).Value is ProblemDetails problem
-            ? throw new InvalidOperationException($"{problem.Status}: {problem.Detail}")
-            : (ShoppingListDetail)((ObjectResult)result.Result!).Value!;
-
-    private static int StatusOf(ActionResult<ShoppingListDetail> result) =>
-        ((ObjectResult)result.Result!).StatusCode ?? StatusCodes.Status200OK;
 }

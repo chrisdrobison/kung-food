@@ -1,0 +1,74 @@
+using FluentResults;
+using KungFood.Application.Recipes;
+using KungFood.Application.Shopping;
+using KungFood.Domain.Households;
+using KungFood.Domain.Recipes;
+using KungFood.Domain.Shopping;
+using KungFood.Integration.Tests.UseCases;
+
+namespace KungFood.Integration.Tests.Shopping;
+
+// What the shopping tests do over and over, each through the bus.
+internal static class ShoppingScenes
+{
+    public static IngredientLineDraft Line(
+        string text,
+        long? amount,
+        string? unit,
+        string? food,
+        long denominator = 1
+    ) => new(text, amount, amount is null ? null : denominator, unit, food, null);
+
+    public static async Task<Recipe> MakeRecipe(
+        this UseCaseSystem app,
+        Caller who,
+        string title,
+        params IngredientLineDraft[] lines
+    ) =>
+        (
+            await app.Send<Result<Recipe>>(
+                new CreateRecipe(who, title, [new IngredientGroupDraft(null, [.. lines])], [])
+            )
+        ).Value;
+
+    public static Task<Result<ShoppingListView>> AddRecipe(
+        this UseCaseSystem app,
+        Caller who,
+        Recipe recipe,
+        long? numerator = null,
+        long? denominator = null,
+        params Guid[] leftOut
+    ) =>
+        app.Send<Result<ShoppingListView>>(
+            new AddRecipeToShoppingList(who, recipe.Id, numerator, denominator, leftOut)
+        );
+
+    public static Task<Result<ShoppingListView>> AddByHand(
+        this UseCaseSystem app,
+        Caller who,
+        string? text,
+        string? itemId = null
+    ) => app.Send<Result<ShoppingListView>>(new AddShoppingItem(who, text, itemId));
+
+    public static Task<Result<ShoppingListView>> Check(
+        this UseCaseSystem app,
+        Caller who,
+        ShoppingItem item,
+        bool isChecked = true
+    ) => app.Send<Result<ShoppingListView>>(new SetShoppingItemChecked(who, item.Id, isChecked));
+
+    public static async Task<ShoppingListView> Listed(this UseCaseSystem app, Caller who) =>
+        (await app.Send<Result<ShoppingListView>>(new GetShoppingList(who))).Value;
+
+    public static IReadOnlyList<ShoppingItemView> Items(this ShoppingListView view) =>
+        [.. view.Aisles.SelectMany(a => a.Items)];
+
+    public static ShoppingItemView ItemFor(this ShoppingListView view, string foodId) =>
+        view.Items().Single(i => i.Item.FoodId == foodId);
+
+    public static string[] FoodIds(this ShoppingListView view) =>
+        [.. view.Items().Select(i => i.Item.FoodId ?? "none").Order()];
+
+    public static string[] RecipeTitles(this ShoppingItemView item) =>
+        [.. item.Item.Contributions.Select(c => c.RecipeTitle ?? "").Order()];
+}

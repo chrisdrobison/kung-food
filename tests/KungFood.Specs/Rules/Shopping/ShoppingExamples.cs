@@ -1,0 +1,56 @@
+using KungFood.Domain.Foods;
+using KungFood.Domain.Recipes;
+using KungFood.Domain.Shopping;
+using KungFood.Kitchen;
+
+namespace KungFood.Specs.Rules.Shopping;
+
+// What the shopping rules tests build their lists from.
+internal static class ShoppingExamples
+{
+    public static readonly FoodCatalogue Catalogue = FoodSeed.Catalogue();
+    public static readonly DateTimeOffset Noon = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
+
+    public static IngredientLine Line(
+        string text,
+        long? amount,
+        Unit? unit,
+        string? food,
+        long denominator = 1
+    ) =>
+        new(
+            Guid.NewGuid(),
+            text,
+            amount is null ? null : Quantity.Exact(new Rational(amount.Value, denominator), unit),
+            food,
+            null
+        );
+
+    public static Recipe RecipeOf(string title, params IngredientLine[] lines) =>
+        new(
+            Guid.NewGuid(),
+            title,
+            [new IngredientGroup(Guid.NewGuid(), null, lines)],
+            [],
+            Noon,
+            Noon,
+            1
+        );
+
+    public static ShoppingEntry Typed(string text) => ShoppingEntries.FromText(text, Catalogue);
+
+    public static ShoppingList OfTyped(params string[] texts) =>
+        ShoppingListRules.Add(ShoppingList.Empty, texts.Select(Typed), Noon);
+
+    public static IReadOnlyList<ShoppingEntry> Entries(
+        Recipe recipe,
+        Rational? scale = null,
+        params Guid[] leftOut
+    ) => ShoppingEntries.FromRecipe(recipe, scale ?? Rational.One, leftOut.ToHashSet(), Catalogue);
+
+    public static ShoppingList WithRecipe(ShoppingList list, Recipe recipe) =>
+        ShoppingListRules.ReplaceRecipe(list, recipe.Id, Entries(recipe), Noon);
+
+    public static string[] FoodIds(ShoppingList list) =>
+        [.. list.Items.Select(i => i.FoodId ?? "none").Order()];
+}
