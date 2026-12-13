@@ -146,7 +146,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
             await System.App.GetConnectionStringAsync(resource)
         )
         {
-            MaxPoolSize = 20,
+            MaxPoolSize = 10,
             MinPoolSize = 0,
         }.ConnectionString;
         builder.Configuration["AWS:ServiceURL"] = System.App.GetEndpoint("s3", "edge").ToString();

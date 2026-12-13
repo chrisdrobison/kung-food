@@ -63,11 +63,14 @@ internal sealed record PhotoWorld(UseCaseSystem App, Caller Sam, Recipe Recipe)
     public async Task<RecipePhoto> SettledAsync(Caller? caller = null)
     {
         RecipePhoto? photo = null;
-        await Eventually.Is(async () =>
-        {
-            photo = (await ReadAsync(caller)).Photo;
-            return photo is { State: not RecipePhotoState.Processing };
-        });
+        await Eventually.Must(
+            async () =>
+            {
+                photo = (await ReadAsync(caller)).Photo;
+                return photo is { State: not RecipePhotoState.Processing };
+            },
+            "the recipe's photo to stop processing"
+        );
         return photo!;
     }
 

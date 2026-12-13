@@ -527,17 +527,17 @@ public class ImportReadsOverTheApi
     }
 
     [Test]
-    [Arguments(ImportFailure.NoTextLayer, "scan or a photo")]
+    [Arguments(ImportFailure.NoTextLayer, "scan or a photo", "AI model")]
     [Arguments(ImportFailure.Unreadable, "could not be read")]
     [Arguments(ImportFailure.PasswordProtected, "password")]
     [Arguments(ImportFailure.TooLong, "more pages or more text")]
-    [Arguments(ImportFailure.NoTextLayer, "AI model")]
     [Arguments(ImportFailure.NeedsModel, "A photo or a scan")]
     [Arguments(ImportFailure.TooManyPages, "more than 10 pages")]
     [Arguments(ImportFailure.TooManyImages, "more than 10")]
     public async Task A_failed_file_import_says_why_in_plain_words(
         ImportFailure failure,
-        string phrase
+        string phrase,
+        string? alsoPhrase = null
     )
     {
         var import = new Import(
@@ -557,6 +557,8 @@ public class ImportReadsOverTheApi
         var failed = read.GetProperty("failure");
         await Assert.That(failed.GetProperty("code").GetString()).IsEqualTo(failure.ToString());
         await Assert.That(failed.GetProperty("message").GetString()).Contains(phrase);
+        if (alsoPhrase is not null)
+            await Assert.That(failed.GetProperty("message").GetString()).Contains(alsoPhrase);
     }
 
     [Test]
@@ -576,7 +578,7 @@ public class ImportReadsOverTheApi
     }
 
     [Test]
-    public async Task No_two_failures_of_a_web_page_share_a_sentence()
+    public async Task Every_failure_has_a_sentence_of_its_own()
     {
         var sentences = new List<string?>();
         foreach (var failure in Enum.GetValues<ImportFailure>())

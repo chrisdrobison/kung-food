@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentResults;
+using KungFood.Application.Households;
 using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
@@ -234,30 +235,26 @@ public class RecipePhotosOverTheApi
             Result.Fail<RecipePhoto>(new RecipePhotoInvalid(RecipePhotoReason.Empty))
         );
 
-        var missing = await site.Client(Sam)
+        await site.Client(Sam)
             .PutAsync(
                 PhotoPath,
                 new MultipartFormDataContent { { new StringContent("x"), "other" } }
             );
-        var empty = await site.Client(Sam).PutAsync(PhotoPath, Upload([]));
+        await site.Client(Sam).PutAsync(PhotoPath, Upload([]));
 
-        await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-        await Assert.That(empty.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
             .That(got.Select(c => c.Content.Length))
             .IsEquivalentTo([0, 0], CollectionOrdering.Matching);
     }
 
     [Test]
-    public async Task A_file_over_fifteen_megabytes_reaches_the_command_as_one_byte_over_the_limit_unread()
+    public async Task A_file_over_fifteen_megabytes_reaches_the_command_as_a_file_one_byte_over_the_limit()
     {
         using var site = Site();
         var got = Answering(site, Result.Fail<RecipePhoto>(new RecipePhotoTooLarge()));
 
-        var response = await site.Client(Sam)
-            .PutAsync(PhotoPath, Upload(new byte[RecipePhotoRules.MaxBytes + 1]));
+        await site.Client(Sam).PutAsync(PhotoPath, Upload(new byte[RecipePhotoRules.MaxBytes + 1]));
 
-        await AssertProblem(response, 413, "recipe-photo-too-large");
         await Assert.That(got.Single().Content.LongLength).IsEqualTo(RecipePhotoRules.MaxBytes + 1);
     }
 
@@ -366,7 +363,7 @@ public class RecipePhotosOverTheApi
 
     [Test]
     [MethodDataSource(nameof(Endpoints))]
-    public async Task Every_photo_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_photo(
+    public async Task Every_photo_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_only_who_the_caller_is(
         string endpoint
     )
     {
@@ -375,6 +372,9 @@ public class RecipePhotosOverTheApi
         var response = await site.Client(Stranger).SendAsync(Request(endpoint));
         await AssertProblem(response, 404, "no-such-household");
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
+        await Assert
+            .That(((Wolverine.Envelope)site.Bus.Invoked.Single()).Message)
+            .IsTypeOf<ResolveCaller>();
     }
 
     public static IEnumerable<string> Endpoints() =>

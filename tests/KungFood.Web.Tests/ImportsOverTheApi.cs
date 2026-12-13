@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentResults;
+using KungFood.Application.Households;
 using KungFood.Application.Imports;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Imports;
@@ -386,7 +387,7 @@ public class ImportsOverTheApi
 
     [Test]
     [MethodDataSource(nameof(Endpoints))]
-    public async Task Every_import_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_imports(
+    public async Task Every_import_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_only_who_the_caller_is(
         string endpoint
     )
     {
@@ -396,6 +397,9 @@ public class ImportsOverTheApi
 
         await AssertProblem(response, 404, "no-such-household");
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
+        await Assert
+            .That(((Wolverine.Envelope)site.Bus.Invoked.Single()).Message)
+            .IsTypeOf<ResolveCaller>();
     }
 
     public static IEnumerable<string> Endpoints() =>

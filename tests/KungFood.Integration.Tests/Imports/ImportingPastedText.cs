@@ -49,7 +49,7 @@ public class ImportingPastedText
         );
 
     [Test]
-    public async Task Starting_an_import_from_text_keeps_the_text_as_its_snapshot_and_drafts_it_without_any_fetch()
+    public async Task Starting_an_import_from_text_keeps_the_text_as_its_snapshot_and_drafts_it()
     {
         App.Clock.Set(Afternoon);
         var sam = await App.NewHouseholdAsync();

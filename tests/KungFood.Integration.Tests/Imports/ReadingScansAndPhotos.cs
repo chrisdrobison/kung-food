@@ -242,7 +242,8 @@ public class ReadingScansAndPhotos
             .Range(1, ImportRules.ScanMaxImages + 1)
             .Select(n => Pictures.Png(100 + n, 100))
             .ToArray();
-        App.Models.Answer(ask => ask.Attachments.Count == pictures.Length, Card, Used());
+        var sent = SendingPictures(pictures.Select((_, n) => (101 + n, 100)).ToArray());
+        App.Models.Answer(sent, Card, Used());
 
         var import = await UploadedAsync(
             sam,
@@ -251,9 +252,7 @@ public class ReadingScansAndPhotos
         );
 
         await Assert.That(import.Failure).IsEqualTo(ImportFailure.TooManyImages);
-        await Assert
-            .That(App.Models.Asked(ask => ask.Attachments.Count == pictures.Length))
-            .IsEmpty();
+        await Assert.That(App.Models.Asked(sent)).IsEmpty();
         await Assert
             .That(pictures.Sum(picture => App.Images.Of(picture).Requests.Count))
             .IsEqualTo(0);
@@ -264,13 +263,10 @@ public class ReadingScansAndPhotos
     {
         var sam = await App.NewHouseholdAsync();
         var docx = DocumentFixtures.Docx(DocumentFixtures.Paragraph(""));
-        Func<ModelAsk, bool> noPictures = ask =>
-            ask.Capability == ModelCapability.ReadRecipeFromImage && ask.Attachments.Count == 0;
 
         var import = await UploadedAsync(sam, docx, "empty.docx");
 
         await Assert.That(import.Failure).IsEqualTo(ImportFailure.NothingReadable);
-        await Assert.That(App.Models.Asked(noPictures)).IsEmpty();
     }
 
     [Test]

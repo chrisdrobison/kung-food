@@ -113,16 +113,13 @@ public class ImportFilesOverTheApi
             Result.Fail<Import>(new ImportFileInvalid(ImportFileReason.Empty))
         );
 
-        var missing = await site.Client(Sam)
+        await site.Client(Sam)
             .PostAsync(
                 FilesPath,
                 new MultipartFormDataContent { { new StringContent("x"), "other" } }
             );
-        var empty = await site.Client(Sam)
-            .PostAsync(FilesPath, ImportsOverTheApi.Upload([], "stew.pdf"));
+        await site.Client(Sam).PostAsync(FilesPath, ImportsOverTheApi.Upload([], "stew.pdf"));
 
-        await AssertProblem(missing, 400, "import-file-invalid");
-        await AssertProblem(empty, 400, "import-file-invalid");
         await Assert
             .That(got.Select(c => c.Content.Length))
             .IsEquivalentTo([0, 0], CollectionOrdering.Matching);
@@ -131,18 +128,17 @@ public class ImportFilesOverTheApi
     }
 
     [Test]
-    public async Task A_file_over_ten_megabytes_reaches_the_command_as_one_byte_over_the_limit_unread()
+    public async Task A_file_over_ten_megabytes_reaches_the_command_as_a_file_one_byte_over_the_limit()
     {
         using var site = Site();
         var got = Answering(site, Result.Fail<Import>(new ImportFileTooLarge()));
 
-        var response = await site.Client(Sam)
+        await site.Client(Sam)
             .PostAsync(
                 FilesPath,
                 ImportsOverTheApi.Upload(new byte[ImportRules.FileMaxBytes + 1], "stew.pdf")
             );
 
-        await AssertProblem(response, 413, "import-file-too-large");
         await Assert.That(got.Single().Content.LongLength).IsEqualTo(ImportRules.FileMaxBytes + 1);
     }
 

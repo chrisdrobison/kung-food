@@ -15,4 +15,11 @@ public static class Eventually
 
         return true;
     }
+
+    /// <summary>As <see cref="Is"/>, and a timeout fails the test here, naming what was awaited.</summary>
+    public static async Task Must(Func<Task<bool>> condition, string awaited, int seconds = 30)
+    {
+        if (!await Is(condition, seconds))
+            throw new TimeoutException($"Gave up after {seconds} s waiting for {awaited}.");
+    }
 }

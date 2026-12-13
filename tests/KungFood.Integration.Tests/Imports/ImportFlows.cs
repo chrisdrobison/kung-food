@@ -28,11 +28,14 @@ internal static class ImportFlows
     public static async Task<Import> SettledAsync(UseCaseSystem app, Caller caller, Guid importId)
     {
         Import? read = null;
-        await Eventually.Is(async () =>
-        {
-            read = (await app.Send<Result<Import>>(new GetImport(caller, importId))).Value;
-            return read.Status is not (ImportStatus.Queued or ImportStatus.Fetched);
-        });
+        await Eventually.Must(
+            async () =>
+            {
+                read = (await app.Send<Result<Import>>(new GetImport(caller, importId))).Value;
+                return read.Status is not (ImportStatus.Queued or ImportStatus.Fetched);
+            },
+            $"import {importId} to leave Queued and Fetched"
+        );
         return read!;
     }
 

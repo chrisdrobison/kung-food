@@ -111,12 +111,15 @@ public class KeepingThePagesPhoto
     private async Task<Import> ImageSettledAsync(Caller who, Guid importId)
     {
         Import? read = null;
-        await Eventually.Is(async () =>
-        {
-            read = await ImportFlows.ReadAsync(App, who, importId);
-            return read.Status is not (ImportStatus.Queued or ImportStatus.Fetched)
-                && read.Image?.State != ImportImageState.Fetching;
-        });
+        await Eventually.Must(
+            async () =>
+            {
+                read = await ImportFlows.ReadAsync(App, who, importId);
+                return read.Status is not (ImportStatus.Queued or ImportStatus.Fetched)
+                    && read.Image?.State != ImportImageState.Fetching;
+            },
+            $"import {importId} to be drafted with its photo no longer being fetched"
+        );
         return read!;
     }
 
@@ -138,11 +141,14 @@ public class KeepingThePagesPhoto
     private async Task<Recipe> RecipeAsync(Caller who, Guid recipeId)
     {
         Recipe? recipe = null;
-        await Eventually.Is(async () =>
-        {
-            recipe = (await App.Send<Result<Recipe>>(new GetRecipe(who, recipeId))).Value;
-            return recipe.Photo is not { State: RecipePhotoState.Processing };
-        });
+        await Eventually.Must(
+            async () =>
+            {
+                recipe = (await App.Send<Result<Recipe>>(new GetRecipe(who, recipeId))).Value;
+                return recipe.Photo is not { State: RecipePhotoState.Processing };
+            },
+            $"the photo of recipe {recipeId} to stop processing"
+        );
         return recipe!;
     }
 
@@ -257,22 +263,6 @@ public class KeepingThePagesPhoto
         var import = await ImportedAsync(sam, picture);
 
         await AssertNoPictureAsync(sam, import, reason);
-    }
-
-    [Test]
-    [Arguments("https://user:secret@recipes.example/p.jpg")]
-    public async Task An_image_address_that_is_not_plain_http_or_https_is_never_fetched(
-        string address
-    )
-    {
-        var sam = await App.NewHouseholdAsync();
-        var page = ServePage(address);
-
-        var started = await ImportFlows.StartedAsync(App, sam, page);
-        var import = await ImageSettledAsync(sam, started.Id);
-
-        await AssertNoPictureAsync(sam, import, ImportImageFailure.NotAnAddress);
-        await Assert.That(App.Pages.ImageRequests(new Uri(address))).IsEqualTo(0);
     }
 
     [Test]

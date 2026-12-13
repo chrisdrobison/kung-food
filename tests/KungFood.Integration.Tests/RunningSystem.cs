@@ -80,6 +80,12 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
                         () => value
                     )
                 );
+        // Three hosts (the API and two use-case hosts) and hundreds of parallel tests come close to the default 100.
+        builder
+            .CreateResourceBuilder(
+                (ContainerResource)builder.Resources.Single(resource => resource.Name == "postgres")
+            )
+            .WithArgs("-c", "max_connections=300");
         _app = await builder.BuildAsync(cts.Token);
         await _app.StartAsync(cts.Token);
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("api", cts.Token);
