@@ -16,7 +16,7 @@ A test fails when a file has no row or a row has no file.
 | [0009](0009-generated-api-client.md) | Generate the web API client with Hey API | web app | accepted |
 | [0011](0011-pwa-shell.md) | PWA shell with a prompted update and no runtime caching | web shell | accepted |
 | [0012](0012-dark-theme-keeps-the-light-type.md) | The dark theme keeps the light theme's type | web shell | accepted |
-| [0013](0013-row-level-security.md) | Postgres row-level security behind household scoping | households | accepted |
+| [0013](0013-row-level-security.md) | Postgres row-level security behind household scoping | households | superseded by [0065](0065-household-scoping-without-row-level-security.md) |
 | [0014](0014-invitations.md) | Invitations: single-use hashed tokens | households | accepted |
 | [0015](0015-google-sign-in.md) | Google sign-in by OpenID Connect, linked by subject | auth | accepted |
 | [0016](0016-aspire-testing-starts-the-system.md) | Integration and acceptance tests start the AppHost | build | accepted |
@@ -68,3 +68,4 @@ A test fails when a file has no row or a row has no file.
 | [0062](0062-mcp-shopping-list-changes.md) | MCP shopping list changes | MCP | accepted |
 | [0063](0063-mcp-week-plan-tools.md) | MCP week plan tools | MCP | accepted |
 | [0064](0064-mcp-save-recipe.md) | MCP `save_recipe`: an assistant makes or changes a recipe | MCP | accepted |
+| [0065](0065-household-scoping-without-row-level-security.md) | Households kept apart by query filters, a write check and tests, without row-level security | households | accepted |

@@ -1,6 +1,6 @@
 # 0013: Postgres row-level security is the second line behind household scoping
 
-Date: 2026-12-07. Status: accepted.
+Date: 2026-12-07. Status: superseded by [0065](0065-household-scoping-without-row-level-security.md).
 
 ## Context
 
