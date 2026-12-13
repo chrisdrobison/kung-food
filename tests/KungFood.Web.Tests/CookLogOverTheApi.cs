@@ -1,506 +1,448 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
-using KungFood.Contracts;
-using KungFood.Domain.Eaters;
-using KungFood.Domain.Households;
-using KungFood.Repositories;
-using KungFood.Testing;
-using KungFood.Web.Auth;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Wolverine;
-using LiveCookLogController = KungFood.Web.Controllers.CookLogController;
-using LiveRecipesController = KungFood.Web.Controllers.RecipesController;
+using FluentResults;
+using KungFood.Application.CookLog;
+using KungFood.Application.Planning;
+using KungFood.Application.Recipes;
+using KungFood.Domain.CookLog;
+using KungFood.Domain.Planning;
+using KungFood.Domain.Recipes;
+using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The real controllers and handlers behind the API host, with recipes and the cook log held in memory and a household of two eaters.
+// The cook log endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
+// What the log does is tested on Postgres, in KungFood.Integration.Tests/CookLog.
 public class CookLogOverTheApi
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Guid Household = Guid.NewGuid();
-    private static readonly Guid Account = Guid.NewGuid();
+    private static readonly Guid Sam = Guid.NewGuid();
+    private static readonly Guid Stranger = Guid.NewGuid();
+    private static readonly Guid RecipeId = Guid.NewGuid();
+    private static readonly Guid EntryId = Guid.NewGuid();
     private static readonly Guid Robin = Guid.NewGuid();
-    private static readonly Guid Elsewhere = Guid.NewGuid();
+    private static readonly Guid MealId = Guid.NewGuid();
+    private static readonly DateOnly Cooked = new(2026, 12, 5);
+    private static readonly DateOnly Monday = new(2026, 12, 7);
+    private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
+    private static readonly string Root =
+        $"/api/households/{Household}/recipes/{RecipeId}/cook-log";
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly CookLogEntry Entry = new(
+        EntryId,
+        RecipeId,
+        Cooked,
+        new Rational(3, 2),
+        "Good",
+        Sam,
+        Day,
+        [
+            new EaterVerdict(Robin, "Robin", Verdict.Refused, "Too spicy"),
+            new EaterVerdict(Sam, "Sam", Verdict.Loved, null),
+        ]
+    );
 
-    [Test]
-    public async Task Recording_a_cook_is_a_201_and_the_recipe_and_the_list_show_it()
+    private static EdgeOnlySite Site()
     {
-        using var site = Site();
-        var recipe = await MakeRecipe(site, "Chili");
-        var body = $$"""
-            {"cookedOn":"{{Today.AddDays(
-                -2
-            ):yyyy-MM-dd}}","scale":{"numerator":3,"denominator":2},"note":" Good ",
-             "verdicts":[{"eaterId":"{{Account}}","verdict":"Loved"},{"eaterId":"{{Robin}}","verdict":"Refused","note":"Too spicy"}]}
-            """;
-
-        var recorded = await CookLog(site)
-            .Record(Household, recipe, Body<NewCookLogEntry>(body), CancellationToken.None);
-
-        var route = (CreatedAtRouteResult)recorded.Result!;
-        var entry = ValueOf<CookLogEntryDetail>(recorded);
-        await Assert.That(StatusOf(recorded)).IsEqualTo(StatusCodes.Status201Created);
-        await Assert.That(route.RouteName).IsEqualTo("ListCookLog");
-        await Assert
-            .That(
-                JsonSerializer.Serialize(entry with { RecordedAt = DateTimeOffset.UnixEpoch }, Json)
-            )
-            .IsEqualTo(
-                $$"""{"id":"{{entry.Id}}","cookedOn":"{{Today.AddDays(-2):yyyy-MM-dd}}","scale":{"numerator":3,"denominator":2},"recordedBy":"{{Account}}","recordedAt":"1970-01-01T00:00:00+00:00","verdicts":[{"eaterId":"{{Robin}}","eaterName":"Robin","verdict":"Refused","note":"Too spicy"},{"eaterId":"{{Account}}","eaterName":"Sam","verdict":"Loved"}],"note":"Good"}"""
-            );
-        var read = ValueOf<RecipeDetail>(
-            await Recipes(site).Get(Household, recipe, CancellationToken.None)
-        );
-        await Assert
-            .That(JsonSerializer.Serialize(read.CookLog, Json))
-            .IsEqualTo(
-                $$"""{"lastCookedOn":"{{Today.AddDays(-2):yyyy-MM-dd}}","timesCooked":1,"verdicts":[{"eaterId":"{{Robin}}","eaterName":"Robin","verdict":"Refused","cookedOn":"{{Today.AddDays(-2):yyyy-MM-dd}}","note":"Too spicy"},{"eaterId":"{{Account}}","eaterName":"Sam","verdict":"Loved","cookedOn":"{{Today.AddDays(-2):yyyy-MM-dd}}"}]}"""
-            );
-        var listed = ValueOf<IReadOnlyList<RecipeListItem>>(
-            await Recipes(site).List(Household, null, null, CancellationToken.None)
-        );
-        await Assert.That(listed.Single().LastCookedOn).IsEqualTo(Today.AddDays(-2));
+        var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+        return site;
     }
 
     [Test]
-    public async Task A_recipe_never_cooked_has_no_cook_log_member_and_no_last_cooked()
+    public async Task The_list_is_a_200_of_the_entries_in_the_order_given_with_a_note_only_when_there_is_one()
     {
         using var site = Site();
-        var recipe = await MakeRecipe(site, "Chili");
+        var bare = Entry with { Id = Guid.NewGuid(), Note = null, Verdicts = [] };
+        site.Bus.WhenInvokedMessageOf<ListCookLog>(q =>
+                q.Caller.HouseholdId == Household && q.RecipeId == RecipeId
+            )
+            .RespondWith(Result.Ok<IReadOnlyList<CookLogEntry>>([Entry, bare]));
 
-        var read = ValueOf<RecipeDetail>(
-            await Recipes(site).Get(Household, recipe, CancellationToken.None)
-        );
-        var listed = ValueOf<IReadOnlyList<RecipeListItem>>(
-            await Recipes(site).List(Household, null, null, CancellationToken.None)
-        );
+        var response = await site.Client(Sam).GetAsync(Root);
 
-        await Assert.That(JsonSerializer.Serialize(read, Json)).DoesNotContain("cookLog");
-        await Assert.That(JsonSerializer.Serialize(listed, Json)).DoesNotContain("lastCookedOn");
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var entries = (await response.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()
+            .ToList();
         await Assert
-            .That(
-                ValueOf<IReadOnlyList<CookLogEntryDetail>>(
-                    await CookLog(site).List(Household, recipe, CancellationToken.None)
+            .That(entries.Select(e => e.GetProperty("id").GetGuid()))
+            .IsEquivalentTo([EntryId, bare.Id], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        var first = entries[0];
+        await Assert
+            .That(first.EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo([
+                "id",
+                "cookedOn",
+                "scale",
+                "recordedBy",
+                "recordedAt",
+                "verdicts",
+                "note",
+            ]);
+        await Assert.That(first.GetProperty("cookedOn").GetString()).IsEqualTo("2026-12-05");
+        await Assert
+            .That(first.GetProperty("scale").GetRawText())
+            .IsEqualTo("""{"numerator":3,"denominator":2}""");
+        await Assert.That(first.GetProperty("recordedBy").GetGuid()).IsEqualTo(Sam);
+        await Assert.That(first.GetProperty("recordedAt").GetDateTimeOffset()).IsEqualTo(Day);
+        await Assert.That(first.GetProperty("note").GetString()).IsEqualTo("Good");
+        await Assert
+            .That(first.GetProperty("verdicts")[0].GetRawText())
+            .IsEqualTo(
+                $$"""{"eaterId":"{{Robin}}","eaterName":"Robin","verdict":"Refused","note":"Too spicy"}"""
+            );
+        await Assert
+            .That(first.GetProperty("verdicts")[1].GetRawText())
+            .IsEqualTo($$"""{"eaterId":"{{Sam}}","eaterName":"Sam","verdict":"Loved"}""");
+        await Assert.That(entries[1].TryGetProperty("note", out _)).IsFalse();
+        await Assert.That(entries[1].GetProperty("verdicts").GetRawText()).IsEqualTo("[]");
+    }
+
+    [Test]
+    public async Task Recording_a_cook_sends_the_date_scale_note_verdicts_and_planned_meal_on_and_is_a_201_with_its_location()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<RecordCookLogEntry>(c =>
+                c.Caller.HouseholdId == Household
+                && c.RecipeId == RecipeId
+                && c.Entry.CookedOn == Cooked
+                && c.Entry.ScaleNumerator == 3
+                && c.Entry.ScaleDenominator == 2
+                && c.Entry.Note == " Good "
+                && c.Entry.Verdicts.Count == 2
+                && c.Entry.Verdicts[0]
+                    == new CookLogVerdictDraft(Robin, Verdict.Refused, "Too spicy")
+                && c.Entry.Verdicts[1] == new CookLogVerdictDraft(Sam, Verdict.Loved, null)
+                && c.PlannedMeal == new PlannedMealReference(Monday, MealId)
+            )
+            .RespondWith(Result.Ok(Entry));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                Root,
+                new
+                {
+                    cookedOn = "2026-12-05",
+                    scale = new { numerator = 3, denominator = 2 },
+                    note = " Good ",
+                    verdicts = new object[]
+                    {
+                        new
+                        {
+                            eaterId = Robin,
+                            verdict = "Refused",
+                            note = "Too spicy",
+                        },
+                        new { eaterId = Sam, verdict = "Loved" },
+                    },
+                    plannedMeal = new { week = "2026-12-07", mealId = MealId },
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        await Assert.That(response.Headers.Location!.AbsolutePath).IsEqualTo(Root);
+        var entry = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(entry.GetProperty("id").GetGuid()).IsEqualTo(EntryId);
+    }
+
+    [Test]
+    public async Task A_body_without_a_date_is_sent_on_with_no_date_for_the_rules_to_refuse()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<RecordCookLogEntry>(c =>
+                c.Entry.CookedOn is null
+                && c.Entry.ScaleNumerator is null
+                && c.Entry.Verdicts.Count == 0
+                && c.PlannedMeal is null
+            )
+            .RespondWith(
+                Result.Fail<CookLogEntry>(new CookLogDateInvalid(CookLogDateProblem.Missing))
+            );
+
+        var response = await site.Client(Sam).PostAsJsonAsync(Root, new { });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task A_verdict_that_is_not_one_of_the_four_is_a_400_and_asks_nothing_of_the_log()
+    {
+        using var site = Site();
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                Root,
+                new
+                {
+                    cookedOn = "2026-12-05",
+                    verdicts = new[] { new { eaterId = Robin, verdict = "Adored" } },
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Changing_an_entry_sends_what_it_becomes_on_and_is_a_200_of_the_entry_as_changed()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ChangeCookLogEntry>(c =>
+                c.Caller.HouseholdId == Household
+                && c.RecipeId == RecipeId
+                && c.EntryId == EntryId
+                && c.Entry.CookedOn == Cooked
+                && c.Entry.Note == "Edited"
+                && c.Entry.Verdicts.SequenceEqual(
+                    new[] { new CookLogVerdictDraft(Robin, Verdict.Liked, null) }
                 )
             )
-            .IsEmpty();
-    }
+            .RespondWith(Result.Ok(Entry with { Note = "Edited" }));
 
-    [Test]
-    public async Task The_entries_are_listed_newest_first_and_changing_one_is_a_200()
-    {
-        using var site = Site();
-        var recipe = await MakeRecipe(site, "Chili");
-        var log = CookLog(site);
-        var older = await Record(
-            log,
-            recipe,
-            $$"""{"cookedOn":"{{Today.AddDays(-9):yyyy-MM-dd}}"}"""
-        );
-        var newer = await Record(log, recipe, $$"""{"cookedOn":"{{Today:yyyy-MM-dd}}"}""");
-
-        var changed = await log.Change(
-            Household,
-            recipe,
-            older.Id,
-            Body<CookLogEntryChanges>(
-                $$"""{"cookedOn":"{{Today.AddDays(-1):yyyy-MM-dd}}","note":"Edited","verdicts":[{"eaterId":"{{Robin}}","verdict":"Liked"}]}"""
-            ),
-            CancellationToken.None
-        );
-        var listed = ValueOf<IReadOnlyList<CookLogEntryDetail>>(
-            await log.List(Household, recipe, CancellationToken.None)
-        );
-
-        await Assert.That(StatusOf(changed)).IsEqualTo(StatusCodes.Status200OK);
-        await Assert
-            .That(ValueOf<CookLogEntryDetail>(changed).Verdicts.Single().Verdict)
-            .IsEqualTo(CookLogVerdictKind.Liked);
-        await Assert.That(listed.Select(e => e.Id).SequenceEqual([newer.Id, older.Id])).IsTrue();
-        await Assert.That(listed[1].Note).IsEqualTo("Edited");
-        await Assert.That(listed[1].Scale).IsEqualTo(new Fraction(1, 1));
-    }
-
-    [Test]
-    public async Task Deleting_an_entry_is_a_204_and_a_second_delete_is_a_404()
-    {
-        using var site = Site();
-        var recipe = await MakeRecipe(site, "Chili");
-        var log = CookLog(site);
-        var entry = await Record(log, recipe, $$"""{"cookedOn":"{{Today:yyyy-MM-dd}}"}""");
-
-        var deleted = await log.Delete(Household, recipe, entry.Id, CancellationToken.None);
-        var again = await log.Delete(Household, recipe, entry.Id, CancellationToken.None);
-
-        await Assert.That(deleted).IsTypeOf<NoContentResult>();
-        await Assert.That(StatusOf(again)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert
-            .That(ProblemOf(again).Type)
-            .IsEqualTo("urn:kungfood:problem:no-such-cook-log-entry");
-    }
-
-    [Test]
-    public async Task A_date_in_the_future_is_a_400_with_a_plain_reason()
-    {
-        using var site = Site();
-        var recipe = await MakeRecipe(site, "Chili");
-
-        var refused = await CookLog(site)
-            .Record(
-                Household,
-                recipe,
-                Body<NewCookLogEntry>($$"""{"cookedOn":"{{Today.AddDays(3):yyyy-MM-dd}}"}"""),
-                CancellationToken.None
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/{EntryId}",
+                new
+                {
+                    cookedOn = "2026-12-05",
+                    note = "Edited",
+                    verdicts = new[] { new { eaterId = Robin, verdict = "Liked" } },
+                }
             );
 
-        var problem = ProblemOf(refused);
-        await Assert.That(StatusOf(refused)).IsEqualTo(StatusCodes.Status400BadRequest);
-        await Assert.That(problem.Type).IsEqualTo("urn:kungfood:problem:cook-log-date-invalid");
-        await Assert.That(problem.Extensions["reason"]).IsEqualTo("future");
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var changed = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(changed.GetProperty("note").GetString()).IsEqualTo("Edited");
+    }
+
+    [Test]
+    public async Task Deleting_an_entry_is_a_204_with_no_body()
+    {
+        using var site = Site();
+        Answer(site, "Delete", null);
+
+        var response = await site.Client(Sam).SendAsync(Request("Delete"));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert.That(await response.Content.ReadAsStringAsync()).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_future_date_is_a_400_with_a_plain_reason()
+    {
+        using var site = Site();
+        Answer(site, "Record", new CookLogDateInvalid(CookLogDateProblem.Future));
+
+        var response = await site.Client(Sam).SendAsync(Request("Record"));
+
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
-            .That(problem.Detail)
+            .That(problem.GetProperty("detail").GetString())
             .IsEqualTo("A recipe cannot have been cooked in the future.");
     }
 
     [Test]
-    [Arguments("""{}""", "cook-log-date-invalid", "missing")]
-    [Arguments("""{"cookedOn":"1899-12-31"}""", "cook-log-date-invalid", "too-old")]
-    public async Task A_missing_or_ancient_date_is_a_400_with_its_reason(
-        string body,
-        string slug,
-        string reason
-    )
+    public async Task The_recipe_read_carries_the_cook_log_summary_and_a_recipe_never_cooked_has_no_cook_log_member()
     {
         using var site = Site();
-        var recipe = await MakeRecipe(site, "Chili");
+        var cooked = new Recipe(RecipeId, "Chili", [], [], Day, Day, 1)
+        {
+            CookLog = CookLogRules.Summarise([Entry]),
+        };
+        site.Bus.WhenInvokedMessageOf<GetRecipe>(q => q.RecipeId == RecipeId)
+            .RespondWith(Result.Ok(cooked));
+        site.Bus.WhenInvokedMessageOf<GetRecipe>(q => q.RecipeId != RecipeId)
+            .RespondWith(Result.Ok(cooked with { CookLog = null }));
 
-        var refused = await CookLog(site)
-            .Record(Household, recipe, Body<NewCookLogEntry>(body), CancellationToken.None);
+        var read = await site.Client(Sam)
+            .GetAsync($"/api/households/{Household}/recipes/{RecipeId}");
+        var never = await site.Client(Sam)
+            .GetAsync($"/api/households/{Household}/recipes/{Guid.NewGuid()}");
 
-        await Assert.That(StatusOf(refused)).IsEqualTo(StatusCodes.Status400BadRequest);
-        await Assert.That(ProblemOf(refused).Type).IsEqualTo($"urn:kungfood:problem:{slug}");
-        await Assert.That(ProblemOf(refused).Extensions["reason"]).IsEqualTo(reason);
+        var summary = (await read.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("cookLog");
+        await Assert.That(summary.GetProperty("lastCookedOn").GetString()).IsEqualTo("2026-12-05");
+        await Assert.That(summary.GetProperty("timesCooked").GetInt32()).IsEqualTo(1);
+        await Assert
+            .That(summary.GetProperty("verdicts")[0].GetRawText())
+            .IsEqualTo(
+                $$"""{"eaterId":"{{Robin}}","eaterName":"Robin","verdict":"Refused","cookedOn":"2026-12-05","note":"Too spicy"}"""
+            );
+        await Assert.That((await never.Content.ReadAsStringAsync())).DoesNotContain("cookLog");
     }
 
     [Test]
-    public async Task A_bad_scale_a_long_note_and_a_stranger_s_verdict_are_each_a_400()
+    public async Task The_recipe_list_carries_the_last_cooked_date_only_for_a_recipe_that_was_cooked()
     {
         using var site = Site();
-        var recipe = await MakeRecipe(site, "Chili");
-        var log = CookLog(site);
-        var on = $"{Today:yyyy-MM-dd}";
-
-        var scale = await log.Record(
-            Household,
-            recipe,
-            Body<NewCookLogEntry>(
-                $$$"""{"cookedOn":"{{{on}}}","scale":{"numerator":0,"denominator":1}}"""
-            ),
-            CancellationToken.None
-        );
-        var note = await log.Record(
-            Household,
-            recipe,
-            Body<NewCookLogEntry>($$"""{"cookedOn":"{{on}}","note":"{{new string('n', 1001)}}"}"""),
-            CancellationToken.None
-        );
-        var stranger = await log.Record(
-            Household,
-            recipe,
-            Body<NewCookLogEntry>(
-                $$"""{"cookedOn":"{{on}}","verdicts":[{"eaterId":"{{Guid.NewGuid()}}","verdict":"Liked"}]}"""
-            ),
-            CancellationToken.None
-        );
-        var twice = await log.Record(
-            Household,
-            recipe,
-            Body<NewCookLogEntry>(
-                $$"""{"cookedOn":"{{on}}","verdicts":[{"eaterId":"{{Robin}}","verdict":"Liked"},{"eaterId":"{{Robin}}","verdict":"Loved"}]}"""
-            ),
-            CancellationToken.None
-        );
-
-        await Assert
-            .That(ProblemOf(scale).Type)
-            .IsEqualTo("urn:kungfood:problem:cook-log-scale-invalid");
-        await Assert
-            .That(ProblemOf(note).Type)
-            .IsEqualTo("urn:kungfood:problem:cook-log-note-too-long");
-        await Assert
-            .That(ProblemOf(stranger).Type)
-            .IsEqualTo("urn:kungfood:problem:cook-log-verdict-invalid");
-        await Assert.That(ProblemOf(stranger).Extensions["reason"]).IsEqualTo("unknown-eater");
-        await Assert.That(ProblemOf(twice).Extensions["reason"]).IsEqualTo("repeated-eater");
-        foreach (
-            var refused in new[]
-            {
-                StatusOf(scale),
-                StatusOf(note),
-                StatusOf(stranger),
-                StatusOf(twice),
-            }
-        )
-            await Assert.That(refused).IsEqualTo(StatusCodes.Status400BadRequest);
-    }
-
-    [Test]
-    public async Task A_verdict_that_is_not_one_of_the_four_is_not_read()
-    {
-        var read = () =>
-            Body<NewCookLogEntry>(
-                """{"cookedOn":"2026-01-01","verdicts":[{"eaterId":"00000000-0000-0000-0000-000000000001","verdict":"Adored"}]}"""
+        site.Bus.WhenInvokedMessageOf<ListRecipes>()
+            .RespondWith(
+                Result.Ok<IReadOnlyList<RecipeListing>>([
+                    new RecipeListing(RecipeId, "Chili", Day, LastCookedOn: Cooked),
+                    new RecipeListing(Guid.NewGuid(), "Soup", Day),
+                ])
             );
 
-        await Assert.That(read).Throws<JsonException>();
+        var response = await site.Client(Sam).GetAsync($"/api/households/{Household}/recipes");
+
+        var items = (await response.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()
+            .ToList();
+        await Assert.That(items[0].GetProperty("lastCookedOn").GetString()).IsEqualTo("2026-12-05");
+        await Assert.That(items[1].TryGetProperty("lastCookedOn", out _)).IsFalse();
     }
 
     [Test]
-    public async Task Deleting_the_recipe_takes_its_cook_log_with_it()
-    {
-        using var site = Site();
-        var recipe = await MakeRecipe(site, "Chili");
-        var log = CookLog(site);
-        await Record(log, recipe, $$"""{"cookedOn":"{{Today:yyyy-MM-dd}}"}""");
-
-        await Recipes(site).Delete(Household, recipe, CancellationToken.None);
-        var listed = await log.List(Household, recipe, CancellationToken.None);
-
-        await Assert.That(StatusOf(listed)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert.That(ProblemOf(listed).Type).IsEqualTo("urn:kungfood:problem:no-such-recipe");
-    }
-
-    [Test]
-    public async Task Another_household_gets_a_404_for_every_cook_log_endpoint_of_this_one()
-    {
-        using var site = Site();
-        var recipe = await MakeRecipe(site, "Chili");
-        var entry = await Record(
-            CookLog(site),
-            recipe,
-            $$"""{"cookedOn":"{{Today:yyyy-MM-dd}}"}"""
-        );
-        var theirs = CookLog(site, Elsewhere);
-
-        var refusals = new[]
-        {
-            StatusOf(await theirs.List(Elsewhere, recipe, CancellationToken.None)),
-            StatusOf(
-                await theirs.Record(
-                    Elsewhere,
-                    recipe,
-                    Body<NewCookLogEntry>($$"""{"cookedOn":"{{Today:yyyy-MM-dd}}"}"""),
-                    CancellationToken.None
-                )
-            ),
-            StatusOf(
-                await theirs.Change(
-                    Elsewhere,
-                    recipe,
-                    entry.Id,
-                    Body<CookLogEntryChanges>($$"""{"cookedOn":"{{Today:yyyy-MM-dd}}"}"""),
-                    CancellationToken.None
-                )
-            ),
-            StatusOf(await theirs.Delete(Elsewhere, recipe, entry.Id, CancellationToken.None)),
-        };
-
-        await Assert
-            .That(refusals)
-            .IsEquivalentTo(Enumerable.Repeat(StatusCodes.Status404NotFound, 4));
-        await Assert
-            .That(
-                ValueOf<IReadOnlyList<CookLogEntryDetail>>(
-                    await CookLog(site).List(Household, recipe, CancellationToken.None)
-                ).Count
-            )
-            .IsEqualTo(1);
-    }
-
-    [Test]
-    [Arguments("GET", "")]
-    [Arguments("POST", "")]
-    [Arguments("PUT", "/{e}")]
-    [Arguments("DELETE", "/{e}")]
-    public async Task Every_cook_log_endpoint_refuses_a_signed_out_request(
-        string method,
-        string path
+    [Arguments("List", "no-such-recipe", 404, null)]
+    [Arguments("Record", "cook-log-date-invalid", 400, "missing")]
+    [Arguments("Record", "cook-log-date-invalid", 400, "future")]
+    [Arguments("Record", "cook-log-date-invalid", 400, "too-old")]
+    [Arguments("Record", "cook-log-scale-invalid", 400, null)]
+    [Arguments("Record", "cook-log-note-too-long", 400, null)]
+    [Arguments("Record", "cook-log-verdict-invalid", 400, "unknown-eater")]
+    [Arguments("Record", "cook-log-verdict-invalid", 400, "repeated-eater")]
+    [Arguments("Record", "no-such-recipe", 404, null)]
+    [Arguments("Record", "week-invalid", 400, "not-monday")]
+    [Arguments("Record", "week-invalid", 400, "out-of-range")]
+    [Arguments("Record", "no-such-planned-meal", 404, null)]
+    [Arguments("Record", "planned-meal-not-a-recipe-meal", 409, null)]
+    [Arguments("Record", "planned-meal-other-recipe", 409, null)]
+    [Arguments("Record", "planned-meal-already-recorded", 409, null)]
+    [Arguments("Change", "cook-log-date-invalid", 400, "future")]
+    [Arguments("Change", "no-such-cook-log-entry", 404, null)]
+    [Arguments("Change", "no-such-recipe", 404, null)]
+    [Arguments("Delete", "no-such-cook-log-entry", 404, null)]
+    [Arguments("Delete", "no-such-recipe", 404, null)]
+    public async Task Each_refusal_is_its_problem_with_its_status(
+        string endpoint,
+        string slug,
+        int status,
+        string? reason
     )
     {
-        using var site = new BuiltSite();
-        using var client = site.CreateClient();
-        var request = new HttpRequestMessage(
-            new HttpMethod(method),
-            $"/api/households/{Guid.NewGuid()}/recipes/{Guid.NewGuid()}/cook-log{path.Replace("{e}", Guid.NewGuid().ToString())}"
-        );
-        request.Headers.Add("X-KF-Request", "1");
+        using var site = Site();
+        Answer(site, endpoint, Refusal(slug, reason));
 
-        var response = await client.SendAsync(request);
+        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+
+        await Assert.That((int)response.StatusCode).IsEqualTo(status);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo($"urn:kungfood:problem:{slug}");
+        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
+        await Assert
+            .That(problem.TryGetProperty("reason", out var given) ? given.GetString() : null)
+            .IsEqualTo(reason);
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_cook_log_endpoint_refuses_a_signed_out_request(string endpoint)
+    {
+        using var site = Site();
+
+        var response = await site.Client().SendAsync(Request(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
-    private static async Task<CookLogEntryDetail> Record(
-        LiveCookLogController log,
-        Guid recipe,
-        string body
-    ) =>
-        ValueOf<CookLogEntryDetail>(
-            await log.Record(Household, recipe, Body<NewCookLogEntry>(body), CancellationToken.None)
-        );
-
-    private static async Task<Guid> MakeRecipe(WebApplicationFactory<Program> site, string title)
-    {
-        var created = await Recipes(site)
-            .Create(
-                Household,
-                Body<NewRecipe>(JsonSerializer.Serialize(new { title }, Json)),
-                CancellationToken.None
-            );
-        return ValueOf<RecipeDetail>(created).Id;
-    }
-
-    private static WebApplicationFactory<Program> Site() =>
-        new BuiltSite().WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
-                services.RemoveAll<IRecipePhotoRepository>();
-                services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
-                services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
-                services.RemoveAll<ICookLogRepository>();
-                services.AddSingleton<ICookLogRepository, InMemoryCookLogRepository>();
-                services.RemoveAll<IHouseholdRepository>();
-                services.RemoveAll<IEaterRepository>();
-                services.AddSingleton<HouseholdOfTwo>();
-                services.AddSingleton<IHouseholdRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
-                services.AddSingleton<IEaterRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
-            })
-        );
-
-    private static DefaultHttpContext HttpOf(WebApplicationFactory<Program> site, Guid household)
-    {
-        var http = new DefaultHttpContext
-        {
-            RequestServices = site.Services.CreateScope().ServiceProvider,
-        };
-        http.Features.Set(new CallerFeature(new Caller(Account, household)));
-        return http;
-    }
-
-    private static LiveCookLogController CookLog(
-        WebApplicationFactory<Program> site,
-        Guid? household = null
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_cook_log_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_log(
+        string endpoint
     )
     {
-        var http = HttpOf(site, household ?? Household);
-        return new LiveCookLogController(http.RequestServices.GetRequiredService<IMessageBus>())
+        using var site = Site();
+
+        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:no-such-household");
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
+    }
+
+    public static IEnumerable<string> Endpoints() => ["List", "Record", "Change", "Delete"];
+
+    private static HttpRequestMessage Request(string endpoint)
+    {
+        var (method, path, body) = endpoint switch
         {
-            ControllerContext = new ControllerContext { HttpContext = http },
+            "List" => (HttpMethod.Get, Root, null),
+            "Record" => (HttpMethod.Post, Root, (object?)new { cookedOn = "2026-12-05" }),
+            "Change" => (HttpMethod.Put, $"{Root}/{EntryId}", new { cookedOn = "2026-12-05" }),
+            "Delete" => (HttpMethod.Delete, $"{Root}/{EntryId}", null),
+            _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
+        };
+        return new HttpRequestMessage(method, path)
+        {
+            Content = body is null ? null : JsonContent.Create(body),
         };
     }
 
-    private static LiveRecipesController Recipes(WebApplicationFactory<Program> site)
+    // The answer the endpoint's message gets: the refusal, or success when there is none.
+    private static void Answer(EdgeOnlySite site, string endpoint, IError? refusal)
     {
-        var http = HttpOf(site, Household);
-        return new LiveRecipesController(http.RequestServices.GetRequiredService<IMessageBus>())
+        var entry = refusal is null ? Result.Ok(Entry) : Result.Fail<CookLogEntry>(refusal);
+        switch (endpoint)
         {
-            ControllerContext = new ControllerContext { HttpContext = http },
+            case "List":
+                site.Bus.WhenInvokedMessageOf<ListCookLog>()
+                    .RespondWith(Result.Fail<IReadOnlyList<CookLogEntry>>(refusal!));
+                break;
+            case "Record":
+                site.Bus.WhenInvokedMessageOf<RecordCookLogEntry>().RespondWith(entry);
+                break;
+            case "Change":
+                site.Bus.WhenInvokedMessageOf<ChangeCookLogEntry>().RespondWith(entry);
+                break;
+            case "Delete":
+                site.Bus.WhenInvokedMessageOf<DeleteCookLogEntry>(c =>
+                        c.RecipeId == RecipeId && c.EntryId == EntryId
+                    )
+                    .RespondWith(refusal is null ? Result.Ok() : Result.Fail(refusal));
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(endpoint));
+        }
+    }
+
+    private static IError Refusal(string slug, string? reason) =>
+        slug switch
+        {
+            "no-such-recipe" => new NoSuchRecipe(),
+            "no-such-cook-log-entry" => new NoSuchCookLogEntry(),
+            "cook-log-date-invalid" => new CookLogDateInvalid(
+                reason switch
+                {
+                    "missing" => CookLogDateProblem.Missing,
+                    "future" => CookLogDateProblem.Future,
+                    _ => CookLogDateProblem.TooOld,
+                }
+            ),
+            "cook-log-scale-invalid" => new CookLogScaleInvalid(CookLogRules.ScalePartMax),
+            "cook-log-note-too-long" => new CookLogNoteTooLong(CookLogRules.NoteMaxLength),
+            "cook-log-verdict-invalid" => new CookLogVerdictInvalid(
+                reason == "unknown-eater"
+                    ? CookLogVerdictProblem.UnknownEater
+                    : CookLogVerdictProblem.RepeatedEater
+            ),
+            "week-invalid" => new WeekInvalid(
+                reason == "not-monday" ? WeekProblem.NotMonday : WeekProblem.OutOfRange
+            ),
+            "no-such-planned-meal" => new NoSuchPlannedMeal(),
+            "planned-meal-not-a-recipe-meal" => new PlannedMealNotRecipeMeal(),
+            "planned-meal-other-recipe" => new PlannedMealOtherRecipe(),
+            "planned-meal-already-recorded" => new PlannedMealAlreadyRecorded(),
+            _ => throw new ArgumentOutOfRangeException(nameof(slug)),
         };
-    }
-
-    private static T Body<T>(string json) => JsonSerializer.Deserialize<T>(json, Json)!;
-
-    private static ProblemDetails ProblemOf(ActionResult result) =>
-        (ProblemDetails)((ObjectResult)result).Value!;
-
-    private static ProblemDetails ProblemOf<T>(ActionResult<T> result) =>
-        (ProblemDetails)((ObjectResult)result.Result!).Value!;
-
-    private static T ValueOf<T>(ActionResult<T> result) =>
-        ((ObjectResult)result.Result!).Value is ProblemDetails problem
-            ? throw new InvalidOperationException($"{problem.Status}: {problem.Detail}")
-            : (T)((ObjectResult)result.Result!).Value!;
-
-    private static int StatusOf(ActionResult result) =>
-        ((ObjectResult)result).StatusCode ?? StatusCodes.Status200OK;
-
-    private static int StatusOf<T>(ActionResult<T> result) =>
-        ((ObjectResult)result.Result!).StatusCode ?? StatusCodes.Status200OK;
-
-    // Sam the member and Robin, an eater with no login, in the one household the spec uses; any other household has nobody.
-    private sealed class HouseholdOfTwo : IHouseholdRepository, IEaterRepository
-    {
-        public Task<Household?> FindAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<Household?>(
-                new Household(
-                    householdId,
-                    "Test",
-                    householdId == CookLogOverTheApi.Household
-                        ?
-                        [
-                            new Member(
-                                Account,
-                                "Sam",
-                                KungFood.Domain.Households.HouseholdRole.Owner
-                            ),
-                        ]
-                        : []
-                )
-            );
-
-        public Task<bool> IsMemberAsync(
-            Guid householdId,
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(true);
-
-        public Task<IReadOnlyList<Household>> ForAccountAsync(
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<Eater>> ListAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<IReadOnlyList<Eater>>(
-                householdId == CookLogOverTheApi.Household
-                    ? [new Eater(Robin, "Robin", null, [])]
-                    : []
-            );
-
-        public Task<Eater?> FindAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task SaveAsync(
-            Guid householdId,
-            Eater eater,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task<bool> RemoveAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-    }
 }
