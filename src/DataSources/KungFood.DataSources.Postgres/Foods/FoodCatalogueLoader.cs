@@ -152,8 +152,10 @@ public static class FoodCatalogueLoader
         CancellationToken cancellationToken
     )
     {
+        // Writers of these tables take a recipe's row first; holding Recipes makes them wait here, not deadlock with the rebuild.
         await db.Database.ExecuteSqlRawAsync(
             """
+            LOCK TABLE "Recipes" IN SHARE ROW EXCLUSIVE MODE;
             ALTER TABLE "RecipeIngredientGroups" NO FORCE ROW LEVEL SECURITY;
             ALTER TABLE "RecipeIngredientLines" NO FORCE ROW LEVEL SECURITY;
             ALTER TABLE "RecipeSearch" NO FORCE ROW LEVEL SECURITY;
