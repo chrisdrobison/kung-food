@@ -17,7 +17,7 @@ Three more ports have a contract, issue 238: `CookLogRepositoryContract`, `Shopp
 
 ## Where things go
 
-One contract and one fake per port with an adapter, in the project root. `ImageFixtures` reads the photos in `tests/fixtures/images`; `HostileImages` builds bomb-like inputs at run time. `DocumentFixtures` builds invented recipe PDFs and Word files, and hostile ones, at run time.
+One contract and one fake per port with an adapter, in the project root. `ImageFixtures` reads the photos in `tests/fixtures/images`; `HostileImages` builds bomb-like inputs at run time. `DocumentFixtures` builds invented recipe PDFs and Word files, and hostile ones, at run time. `Pictures.Png(width, height)` makes a grey PNG whose bytes no other call makes, so a test can own a picture.
 
 ## Run
 

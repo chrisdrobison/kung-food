@@ -1,7 +1,7 @@
 namespace KungFood.Integration.Tests.UseCases;
 
 /// <summary>A clock each test sets for itself: the time follows the test's own calls, so tests that share the system never share a time.</summary>
-public sealed class AmbientClock : TimeProvider
+public class AmbientClock : TimeProvider
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
 

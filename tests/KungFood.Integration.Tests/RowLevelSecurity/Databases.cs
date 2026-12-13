@@ -71,22 +71,11 @@ public static class Databases
         {
             await Run(
                 admin,
-                "INSERT INTO \"Accounts\" (\"Id\", \"Email\", \"DisplayName\") VALUES (@account, @email, @name)",
+                "WITH a AS (INSERT INTO \"Accounts\" (\"Id\", \"Email\", \"DisplayName\") VALUES (@account, @email, @name)), h AS (INSERT INTO \"Households\" (\"Id\", \"Name\") VALUES (@household, @name)) INSERT INTO \"HouseholdMembers\" (\"HouseholdId\", \"AccountId\", \"Role\") VALUES (@household, @account, 'Owner')",
+                ("household", household),
+                ("name", name),
                 ("account", account),
-                ("email", $"{account}@example.test"),
-                ("name", name)
-            );
-            await Run(
-                admin,
-                "INSERT INTO \"Households\" (\"Id\", \"Name\") VALUES (@household, @name)",
-                ("household", household),
-                ("name", name)
-            );
-            await Run(
-                admin,
-                "INSERT INTO \"HouseholdMembers\" (\"HouseholdId\", \"AccountId\", \"Role\") VALUES (@household, @account, 'Owner')",
-                ("household", household),
-                ("account", account)
+                ("email", $"{account}@example.test")
             );
             await Run(
                 admin,
