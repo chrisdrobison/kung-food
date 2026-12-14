@@ -26,30 +26,12 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
         builder.UseSetting("ConnectionStrings:kungfood", "Host=localhost;Database=unused");
         builder.UseSetting("Passkeys:ServerDomain", ServerDomain);
         builder.UseSetting("Passkeys:Origins:0", Origin);
-        // The fastest AVIF effort: these tests need the variants to exist, and many are made at once. Imaging tests cover the encoder.
-        builder.UseSetting("ImageProcessing:AvifEffort", "0");
         builder.ConfigureServices(services =>
         {
             services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear());
             services.DisableAllWolverineMessagePersistence();
-            services.RemoveAll<IBlobStore>();
-            services.AddSingleton<IBlobStore>(new RemovedBlobs());
-            services.RemoveAll<IFoodCatalogue>();
-            services.AddSingleton<IFoodCatalogue, InMemoryFoodCatalogue>();
-            services.RemoveAll<IHouseholdRepository>();
-            services.AddSingleton<IHouseholdRepository>(new NamedHouseholds("Test"));
-            services.RemoveAll<IEaterRepository>();
-            services.AddSingleton<IEaterRepository, NoEaters>();
-            services.RemoveAll<ICookLogRepository>();
-            services.AddScoped<ICookLogRepository, InMemoryCookLogRepository>();
-            services.RemoveAll<IShoppingListRepository>();
-            services.AddSingleton<IShoppingListRepository, InMemoryShoppingListRepository>();
-            services.RemoveAll<ICalendarFeedRepository>();
-            services.AddSingleton<ICalendarFeedRepository, InMemoryCalendarFeedRepository>();
             services.RemoveAll<IAccessTokenRepository>();
             services.AddSingleton<IAccessTokenRepository, InMemoryAccessTokenRepository>();
-            services.RemoveAll<IWeekPlanRepository>();
-            services.AddSingleton<IWeekPlanRepository, InMemoryWeekPlanRepository>();
         });
     }
 

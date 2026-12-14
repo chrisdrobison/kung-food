@@ -1,405 +1,299 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
-using KungFood.Contracts;
+using FluentResults;
+using KungFood.Application.Eaters;
+using KungFood.Application.Foods;
+using KungFood.Application.Recipes;
 using KungFood.Domain.Eaters;
-using KungFood.Domain.Households;
-using KungFood.Repositories;
-using KungFood.Web.Auth;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Wolverine;
-using LiveEatersController = KungFood.Web.Controllers.EatersController;
-using LiveFoodsController = KungFood.Web.Controllers.FoodsController;
-using LiveRecipesController = KungFood.Web.Controllers.RecipesController;
-using LiveWeekPlansController = KungFood.Web.Controllers.WeekPlansController;
+using KungFood.Domain.Foods;
+using KungFood.Domain.Recipes;
 
 namespace KungFood.Web.Tests;
 
-// The real controllers and handlers behind the API host, with recipes held in memory and a household of Sam, a member, and Robin, who has no login.
+// The endpoints of foods an eater does not eat and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
+// What the list does is tested in KungFood.Specs/Eaters and on Postgres in KungFood.Integration.Tests (Recipes, Planning).
 public class FoodsAnEaterDoesNotEatOverTheApi
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Guid Household = Guid.NewGuid();
-    private static readonly Guid Account = Guid.NewGuid();
+    private static readonly Guid Sam = Guid.NewGuid();
     private static readonly Guid Robin = Guid.NewGuid();
-    private static readonly DateOnly Week = new(2026, 12, 14);
+    private static readonly Guid RecipeId = Guid.NewGuid();
+    private static readonly string Eaters = $"/api/households/{Household}/eaters";
+    private static readonly string Foods = $"/api/households/{Household}/foods";
+
+    private static EdgeOnlySite Site()
+    {
+        var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+        return site;
+    }
+
+    private static Eater RobinWith(params EaterFoodExclusion[] foods) =>
+        new(Robin, "Robin", null, []) { FoodExclusions = foods };
+
+    private static EaterFoodExclusion Peanut(FoodExclusionKind kind) =>
+        new("peanut", kind) { FoodName = "Peanut" };
+
+    private static StringContent Json(string body) =>
+        new(body, MediaTypeHeaderValue.Parse("application/json"));
+
+    private static HttpRequestMessage Put(string body) =>
+        new(HttpMethod.Put, $"{Eaters}/{Robin}/foods") { Content = Json(body) };
 
     [Test]
-    public async Task Setting_the_foods_answers_the_eater_with_the_foods_named_allergies_first()
+    public async Task Setting_the_foods_sends_them_with_their_kinds_and_answers_the_eater_as_the_handler_gave_it()
     {
         using var site = Site();
-
-        var set = await Eaters(site)
-            .SetFoods(
-                Household,
-                Robin,
-                Body<EaterFoodsChanges>(
-                    """{"foods":[{"food":"green-onion","kind":"Avoids"},{"food":"peanut","kind":"Allergy"}]}"""
-                ),
-                CancellationToken.None
+        site.Bus.WhenInvokedMessageOf<SetEaterFoods>()
+            .RespondWith(
+                Result.Ok(
+                    RobinWith(
+                        Peanut(FoodExclusionKind.Allergy),
+                        new EaterFoodExclusion("green-onion", FoodExclusionKind.Avoids)
+                        {
+                            FoodName = "Green onion",
+                        }
+                    )
+                )
             );
 
-        await Assert.That(StatusOf(set)).IsEqualTo(StatusCodes.Status200OK);
+        var response = await site.Client(Sam)
+            .SendAsync(
+                Put(
+                    """{"foods":[{"food":"green-onion","kind":"Avoids"},{"food":"peanut","kind":"Allergy"}]}"""
+                )
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
-            .That(JsonSerializer.Serialize(ValueOf(set), Json))
+            .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
                 $$"""{"id":"{{Robin}}","name":"Robin","hasLogin":false,"dietaryFlags":[],"foods":[{"food":"peanut","name":"Peanut","kind":"Allergy"},{"food":"green-onion","name":"Green onion","kind":"Avoids"}]}"""
             );
+        var sent = site
+            .Bus.Invoked.OfType<Wolverine.Envelope>()
+            .Select(e => e.Message)
+            .OfType<SetEaterFoods>()
+            .Single();
+        await Assert.That(sent.Caller.HouseholdId).IsEqualTo(Household);
+        await Assert.That(sent.Caller.AccountId).IsEqualTo(Sam);
+        await Assert.That(sent.EaterId).IsEqualTo(Robin);
+        await Assert
+            .That(sent.Foods.Select(f => (f.FoodId, f.Kind)))
+            .IsEquivalentTo(
+                [("green-onion", FoodExclusionKind.Avoids), ("peanut", FoodExclusionKind.Allergy)],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching
+            );
     }
 
     [Test]
-    public async Task The_list_and_a_read_of_the_eater_carry_the_foods_and_an_empty_list_clears_them()
+    [Arguments("""{"foods":[]}""")]
+    [Arguments("{}")]
+    public async Task An_empty_or_missing_list_is_sent_as_no_foods(string body)
     {
         using var site = Site();
-        var eaters = Eaters(site);
-        await eaters.SetFoods(
-            Household,
-            Robin,
-            Body<EaterFoodsChanges>("""{"foods":[{"food":"peanut","kind":"Allergy"}]}"""),
-            CancellationToken.None
-        );
+        site.Bus.WhenInvokedMessageOf<SetEaterFoods>().RespondWith(Result.Ok(RobinWith()));
 
-        var read = await eaters.Get(Household, Robin, CancellationToken.None);
-        var listed = await eaters.List(Household, CancellationToken.None);
-        var cleared = await eaters.SetFoods(
-            Household,
-            Robin,
-            Body<EaterFoodsChanges>("""{"foods":[]}"""),
-            CancellationToken.None
-        );
-        var omitted = await eaters.SetFoods(
-            Household,
-            Account,
-            Body<EaterFoodsChanges>("{}"),
-            CancellationToken.None
-        );
+        var response = await site.Client(Sam).SendAsync(Put(body));
 
-        await Assert.That(ValueOf(read).Foods.Single().Food).IsEqualTo("peanut");
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var sent = site
+            .Bus.Invoked.OfType<Wolverine.Envelope>()
+            .Select(e => e.Message)
+            .OfType<SetEaterFoods>()
+            .Single();
+        await Assert.That(sent.Foods).IsEmpty();
         await Assert
-            .That(ValueOf(listed).Single(e => e.Id == Robin).Foods.Single().Name)
-            .IsEqualTo("Peanut");
-        await Assert.That(ValueOf(listed).Single(e => e.Id == Account).Foods).IsEmpty();
-        await Assert.That(ValueOf(cleared).Foods).IsEmpty();
-        await Assert.That(ValueOf(omitted).Foods).IsEmpty();
+            .That(
+                (await response.Content.ReadFromJsonAsync<JsonElement>())
+                    .GetProperty("foods")
+                    .GetRawText()
+            )
+            .IsEqualTo("[]");
     }
 
     [Test]
-    [Arguments(
-        """{"foods":[{"food":"not-a-food","kind":"Avoids"}]}""",
-        "unknown-food",
-        "not-a-food"
-    )]
-    [Arguments(
-        """{"foods":[{"food":"peanut","kind":"Avoids"},{"food":"peanut","kind":"Allergy"}]}""",
-        "food-repeated",
-        "peanut"
-    )]
-    [Arguments("""{"foods":[{"kind":"Avoids"}]}""", "unknown-food", "")]
-    public async Task A_list_with_a_bad_food_is_a_400_with_the_reason_and_changes_nothing(
-        string body,
-        string reason,
-        string food
+    public async Task A_read_of_the_eater_and_the_list_of_eaters_carry_the_foods()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<GetEater>(q => q.EaterId == Robin)
+            .RespondWith(Result.Ok(RobinWith(Peanut(FoodExclusionKind.Allergy))));
+        site.Bus.WhenInvokedMessageOf<ListEaters>()
+            .RespondWith(
+                Result.Ok<IReadOnlyList<Eater>>([
+                    RobinWith(Peanut(FoodExclusionKind.Avoids)),
+                    new Eater(Sam, "Sam", Sam, []),
+                ])
+            );
+
+        var read = await site.Client(Sam).GetFromJsonAsync<JsonElement>($"{Eaters}/{Robin}");
+        var listed = await site.Client(Sam).GetFromJsonAsync<JsonElement>(Eaters);
+
+        await Assert
+            .That(read.GetProperty("foods").GetRawText())
+            .IsEqualTo("""[{"food":"peanut","name":"Peanut","kind":"Allergy"}]""");
+        await Assert
+            .That(listed[0].GetProperty("foods").GetRawText())
+            .IsEqualTo("""[{"food":"peanut","name":"Peanut","kind":"Avoids"}]""");
+        await Assert.That(listed[1].GetProperty("foods").GetRawText()).IsEqualTo("[]");
+    }
+
+    [Test]
+    [Arguments(EaterFoodsProblem.UnknownFood, "not-a-food", "unknown-food")]
+    [Arguments(EaterFoodsProblem.FoodRepeated, "peanut", "food-repeated")]
+    [Arguments(EaterFoodsProblem.TooMany, null, "too-many")]
+    public async Task A_list_the_app_refuses_is_a_400_with_the_reason_and_the_food(
+        EaterFoodsProblem problem,
+        string? food,
+        string reason
     )
     {
         using var site = Site();
-        var eaters = Eaters(site);
-        await eaters.SetFoods(
-            Household,
-            Robin,
-            Body<EaterFoodsChanges>("""{"foods":[{"food":"mushroom","kind":"Avoids"}]}"""),
-            CancellationToken.None
-        );
-
-        var refused = await eaters.SetFoods(
-            Household,
-            Robin,
-            Body<EaterFoodsChanges>(body),
-            CancellationToken.None
-        );
-
-        var problem = ProblemOf(refused);
-        await Assert.That(StatusOf(refused)).IsEqualTo(StatusCodes.Status400BadRequest);
-        await Assert.That(problem.Type).IsEqualTo("urn:kungfood:problem:eater-foods-invalid");
-        await Assert.That(problem.Extensions["reason"]?.ToString()).IsEqualTo(reason);
-        await Assert
-            .That(problem.Extensions.TryGetValue("food", out var named) ? named?.ToString() : "")
-            .IsEqualTo(food);
-        await Assert
-            .That(
-                ValueOf(await eaters.Get(Household, Robin, CancellationToken.None))
-                    .Foods.Single()
-                    .Food
-            )
-            .IsEqualTo("mushroom");
-    }
-
-    [Test]
-    public async Task More_than_fifty_foods_is_a_too_many_400()
-    {
-        using var site = Site();
-        var foods = string.Join(
-            ",",
-            Enumerable.Range(0, 51).Select(i => $$"""{"food":"f{{i}}","kind":"Avoids"}""")
-        );
-
-        var refused = await Eaters(site)
-            .SetFoods(
-                Household,
-                Robin,
-                Body<EaterFoodsChanges>($$"""{"foods":[{{foods}}]}"""),
-                CancellationToken.None
+        site.Bus.WhenInvokedMessageOf<SetEaterFoods>()
+            .RespondWith(
+                Result.Fail<Eater>(new EaterFoodsInvalid(new EaterFoodsFault(problem, food)))
             );
 
-        await Assert.That(StatusOf(refused)).IsEqualTo(StatusCodes.Status400BadRequest);
+        var response = await site.Client(Sam).SendAsync(Put("""{"foods":[]}"""));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
-            .That(ProblemOf(refused).Extensions["reason"]?.ToString())
-            .IsEqualTo("too-many");
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(body.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:eater-foods-invalid");
+        await Assert.That(body.GetProperty("reason").GetString()).IsEqualTo(reason);
+        await Assert
+            .That(body.TryGetProperty("food", out var named) ? named.GetString() : null)
+            .IsEqualTo(food);
     }
 
     [Test]
     public async Task An_eater_who_is_not_in_the_household_is_a_404()
     {
         using var site = Site();
+        site.Bus.WhenInvokedMessageOf<SetEaterFoods>()
+            .RespondWith(Result.Fail<Eater>(new NoSuchEater()));
 
-        var refused = await Eaters(site)
-            .SetFoods(
-                Household,
-                Guid.NewGuid(),
-                Body<EaterFoodsChanges>("""{"foods":[]}"""),
-                CancellationToken.None
-            );
+        var response = await site.Client(Sam).SendAsync(Put("""{"foods":[]}"""));
 
-        await Assert.That(StatusOf(refused)).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert.That(ProblemOf(refused).Type).IsEqualTo("urn:kungfood:problem:no-such-eater");
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        await Assert
+            .That(
+                (await response.Content.ReadFromJsonAsync<JsonElement>())
+                    .GetProperty("type")
+                    .GetString()
+            )
+            .IsEqualTo("urn:kungfood:problem:no-such-eater");
     }
 
     [Test]
     [Arguments("""{"foods":[{"food":"peanut","kind":"Dislikes"}]}""")]
     [Arguments("""{"foods":[{"food":"peanut"}]}""")]
-    public async Task A_missing_or_unknown_kind_cannot_be_read_as_a_request(string body)
+    public async Task A_missing_or_unknown_kind_cannot_be_read_as_a_request_and_sends_nothing(
+        string body
+    )
     {
-        await Assert.That(() => Body<EaterFoodsChanges>(body)).Throws<JsonException>();
+        using var site = Site();
+
+        var response = await site.Client(Sam).SendAsync(Put(body));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await Assert
+            .That(
+                site.Bus.Invoked.OfType<Wolverine.Envelope>()
+                    .Select(e => e.Message)
+                    .OfType<SetEaterFoods>()
+            )
+            .IsEmpty();
     }
 
     [Test]
-    public async Task A_search_answers_the_foods_best_match_first_and_a_blank_search_none()
+    public async Task A_search_asks_for_the_text_as_given_and_answers_each_food_with_its_category_and_aisle()
     {
         using var site = Site();
-        var foods = Foods(site);
+        site.Bus.WhenInvokedMessageOf<SearchFoods>(q => q.Text == "scallion")
+            .RespondWith(
+                Result.Ok<IReadOnlyList<Food>>([
+                    new Food(
+                        "green-onion",
+                        "Green onion",
+                        ["scallion"],
+                        FoodCategory.Vegetable,
+                        FoodAisle.Produce
+                    ),
+                ])
+            );
+        site.Bus.WhenInvokedMessageOf<SearchFoods>(q => q.Text is "" or " ")
+            .RespondWith(Result.Ok<IReadOnlyList<Food>>([]));
 
-        var found = await foods.Search(Household, "scallion", CancellationToken.None);
-        var blank = await foods.Search(Household, " ", CancellationToken.None);
-        var absent = await foods.Search(Household, null, CancellationToken.None);
+        var found = await site.Client(Sam).GetAsync($"{Foods}?q=scallion");
+        var blank = await site.Client(Sam).GetAsync($"{Foods}?q=%20");
+        var absent = await site.Client(Sam).GetAsync(Foods);
 
-        await Assert.That(StatusOf(found)).IsEqualTo(StatusCodes.Status200OK);
+        await Assert.That(found.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
-            .That(JsonSerializer.Serialize(ValueOf(found).First(), Json))
+            .That(await found.Content.ReadAsStringAsync())
             .IsEqualTo(
-                """{"id":"green-onion","name":"Green onion","category":"Vegetable","aisle":"Produce"}"""
+                """[{"id":"green-onion","name":"Green onion","category":"Vegetable","aisle":"Produce"}]"""
             );
-        await Assert.That(ValueOf(blank)).IsEmpty();
-        await Assert.That(ValueOf(absent)).IsEmpty();
+        await Assert.That(await blank.Content.ReadAsStringAsync()).IsEqualTo("[]");
+        await Assert.That(await absent.Content.ReadAsStringAsync()).IsEqualTo("[]");
+        await Assert
+            .That(
+                site.Bus.Invoked.OfType<Wolverine.Envelope>()
+                    .Select(e => e.Message)
+                    .OfType<SearchFoods>()
+                    .Select(q => q.Text)
+            )
+            .IsEquivalentTo(["scallion", "", ""]);
     }
 
     [Test]
-    public async Task A_recipe_read_names_the_conflicts_and_an_answer_to_a_create_has_none()
+    public async Task A_recipe_read_names_the_conflicts_and_the_ones_it_has_none_of_leave_them_off_the_wire()
     {
         using var site = Site();
-        var recipes = Recipes(site);
-        await Eaters(site)
-            .SetFoods(
-                Household,
-                Robin,
-                Body<EaterFoodsChanges>("""{"foods":[{"food":"peanut","kind":"Allergy"}]}"""),
-                CancellationToken.None
+        var line = Guid.NewGuid();
+        var plain = Guid.NewGuid();
+        var satay = new Recipe(RecipeId, "Satay", [], [], McpRecipes.Day, McpRecipes.Day, 1)
+        {
+            HouseholdAvoidsFoods = true,
+            FoodConflicts =
+            [
+                new RecipeFoodConflict(
+                    Robin,
+                    "Robin",
+                    "peanut",
+                    "Peanut",
+                    FoodExclusionKind.Allergy,
+                    [line]
+                ),
+            ],
+        };
+        site.Bus.WhenInvokedMessageOf<GetRecipe>(q => q.RecipeId == RecipeId)
+            .RespondWith(Result.Ok(satay));
+        site.Bus.WhenInvokedMessageOf<GetRecipe>(q => q.RecipeId == plain)
+            .RespondWith(
+                Result.Ok(new Recipe(plain, "Toast", [], [], McpRecipes.Day, McpRecipes.Day, 1))
             );
 
-        var created = await recipes.Create(
-            Household,
-            Body<NewRecipe>(
-                """{"title":"Satay","ingredientGroups":[{"lines":[{"text":"1/2 cup peanuts"},{"text":"2 tbsp soy sauce"}]}]}"""
-            ),
-            CancellationToken.None
-        );
-        var id = ValueOf(created).Id;
-        var read = ValueOf(await recipes.Get(Household, id, CancellationToken.None));
+        var read = await site.Client(Sam)
+            .GetFromJsonAsync<JsonElement>($"/api/households/{Household}/recipes/{RecipeId}");
+        var without = await site.Client(Sam)
+            .GetAsync($"/api/households/{Household}/recipes/{plain}");
 
-        var line = read.IngredientGroups![0].Lines[0].Id;
-        await Assert.That(ValueOf(created).FoodConflicts).IsNull();
-        await Assert.That(ValueOf(created).HouseholdAvoidsFoods).IsNull();
-        await Assert.That(read.HouseholdAvoidsFoods).IsTrue();
+        await Assert.That(read.GetProperty("householdAvoidsFoods").GetBoolean()).IsTrue();
         await Assert
-            .That(JsonSerializer.Serialize(read.FoodConflicts, Json))
+            .That(read.GetProperty("foodConflicts").GetRawText())
             .IsEqualTo(
                 $$"""[{"eaterId":"{{Robin}}","eaterName":"Robin","food":"peanut","foodName":"Peanut","kind":"Allergy","lineIds":["{{line}}"]}]"""
             );
-    }
-
-    [Test]
-    public async Task A_proposal_leaves_the_recipe_out_and_says_how_many()
-    {
-        using var site = Site();
-        var recipes = Recipes(site);
-        await recipes.Create(
-            Household,
-            Body<NewRecipe>(
-                """{"title":"Satay","ingredientGroups":[{"lines":[{"text":"1/2 cup peanuts"}]}]}"""
-            ),
-            CancellationToken.None
-        );
-        var apple = ValueOf(
-            await recipes.Create(
-                Household,
-                Body<NewRecipe>(
-                    """{"title":"Apple pie","ingredientGroups":[{"lines":[{"text":"2 apples"}]}]}"""
-                ),
-                CancellationToken.None
-            )
-        ).Id;
-        await Eaters(site)
-            .SetFoods(
-                Household,
-                Robin,
-                Body<EaterFoodsChanges>("""{"foods":[{"food":"peanut","kind":"Avoids"}]}"""),
-                CancellationToken.None
-            );
-
-        var proposed = await Plans(site)
-            .Propose(
-                Household,
-                Week,
-                Body<WeekProposalRequest>("""{"days":["2026-12-16"],"today":"2026-12-15"}"""),
-                CancellationToken.None
-            );
-
-        await Assert
-            .That(JsonSerializer.Serialize(ValueOf(proposed), Json))
-            .IsEqualTo(
-                $$"""{"days":[{"day":"2026-12-16","pick":{"recipeId":"{{apple}}","title":"Apple pie","reasons":["Never cooked"]},"alternates":[]}],"leftOut":1}"""
-            );
-    }
-
-    private static WebApplicationFactory<Program> Site() =>
-        new BuiltSite().WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
-                services.RemoveAll<IRecipePhotoRepository>();
-                services.AddSingleton<
-                    IRecipePhotoRepository,
-                    KungFood.Testing.InMemoryRecipePhotoRepository
-                >();
-                services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
-                services.RemoveAll<IHouseholdRepository>();
-                services.RemoveAll<IEaterRepository>();
-                services.AddSingleton<HouseholdOfTwo>();
-                services.AddSingleton<IHouseholdRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
-                services.AddSingleton<IEaterRepository>(sp =>
-                    sp.GetRequiredService<HouseholdOfTwo>()
-                );
-            })
-        );
-
-    private static T Controller<T>(WebApplicationFactory<Program> site, Func<IMessageBus, T> make)
-        where T : ControllerBase
-    {
-        var http = new DefaultHttpContext
-        {
-            RequestServices = site.Services.CreateScope().ServiceProvider,
-        };
-        http.Features.Set(new CallerFeature(new Caller(Account, Household)));
-        var controller = make(http.RequestServices.GetRequiredService<IMessageBus>());
-        controller.ControllerContext = new ControllerContext { HttpContext = http };
-        return controller;
-    }
-
-    private static LiveEatersController Eaters(WebApplicationFactory<Program> site) =>
-        Controller(site, bus => new LiveEatersController(bus));
-
-    private static LiveFoodsController Foods(WebApplicationFactory<Program> site) =>
-        Controller(site, bus => new LiveFoodsController(bus));
-
-    private static LiveRecipesController Recipes(WebApplicationFactory<Program> site) =>
-        Controller(site, bus => new LiveRecipesController(bus));
-
-    private static LiveWeekPlansController Plans(WebApplicationFactory<Program> site) =>
-        Controller(site, bus => new LiveWeekPlansController(bus));
-
-    private static T Body<T>(string json) => JsonSerializer.Deserialize<T>(json, Json)!;
-
-    private static ProblemDetails ProblemOf<T>(ActionResult<T> result) =>
-        (ProblemDetails)((ObjectResult)result.Result!).Value!;
-
-    private static T ValueOf<T>(ActionResult<T> result) =>
-        result.Result is null ? result.Value!
-        : ((ObjectResult)result.Result).Value is ProblemDetails problem
-            ? throw new InvalidOperationException($"{problem.Status}: {problem.Detail}")
-        : (T)((ObjectResult)result.Result).Value!;
-
-    private static int StatusOf<T>(ActionResult<T> result) =>
-        result.Result is ObjectResult objectResult
-            ? objectResult.StatusCode ?? StatusCodes.Status200OK
-            : StatusCodes.Status200OK;
-
-    private sealed class HouseholdOfTwo : IHouseholdRepository, IEaterRepository
-    {
-        private readonly List<Eater> _kept = [new(Robin, "Robin", null, [])];
-
-        public Task<Household?> FindAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) =>
-            Task.FromResult<Household?>(
-                new Household(
-                    householdId,
-                    "Test",
-                    [new Member(Account, "Sam", KungFood.Domain.Households.HouseholdRole.Owner)]
-                )
-            );
-
-        public Task<bool> IsMemberAsync(
-            Guid householdId,
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(true);
-
-        public Task<IReadOnlyList<Household>> ForAccountAsync(
-            Guid accountId,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<Eater>> ListAsync(
-            Guid householdId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult<IReadOnlyList<Eater>>([.. _kept]);
-
-        public Task<Eater?> FindAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(_kept.FirstOrDefault(e => e.Id == eaterId));
-
-        public Task SaveAsync(
-            Guid householdId,
-            Eater eater,
-            CancellationToken cancellationToken = default
-        )
-        {
-            _kept.RemoveAll(e => e.Id == eater.Id);
-            _kept.Add(eater);
-            return Task.CompletedTask;
-        }
-
-        public Task<bool> RemoveAsync(
-            Guid householdId,
-            Guid eaterId,
-            CancellationToken cancellationToken = default
-        ) => Task.FromResult(_kept.RemoveAll(e => e.Id == eaterId) > 0);
+        var written = await without.Content.ReadAsStringAsync();
+        await Assert.That(written).DoesNotContain("foodConflicts");
+        await Assert.That(written).DoesNotContain("householdAvoidsFoods");
     }
 }

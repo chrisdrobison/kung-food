@@ -1,17 +1,16 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Channels;
+using KungFood.Domain.Live;
 using KungFood.Repositories;
 using Microsoft.AspNetCore.Http.Connections;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace KungFood.Web.Tests;
 
-// A real SignalR client against the host, signed in as a test account, with the real access policy and handlers.
+// A real SignalR client against the host with nothing behind the bus (EdgeOnlySite): the notice is sent through the real SignalR notices.
+// That a change to the list sends one is tested on Postgres, in KungFood.Integration.Tests/Shopping.
 public class LiveShoppingListOverTheApi
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
@@ -26,46 +25,19 @@ public class LiveShoppingListOverTheApi
         public Guid Ours { get; } = Guid.NewGuid();
         public Guid Theirs { get; } = Guid.NewGuid();
         public Guid Sam { get; } = Guid.NewGuid();
-        public Guid Alex { get; } = Guid.NewGuid();
         public Guid Robin { get; } = Guid.NewGuid();
-        public WebApplicationFactory<Program> Site { get; }
+        public EdgeOnlySite Site { get; } = new();
 
         public Scene()
         {
-            var roster = new MemberRoster();
-            roster.Add(Ours, Sam);
-            roster.Add(Ours, Alex);
-            roster.Add(Theirs, Robin);
-            Site = new BuiltSite().WithWebHostBuilder(builder =>
-                builder.ConfigureServices(services =>
-                {
-                    services.RemoveAll<IHouseholdRepository>();
-                    services.AddSingleton<IHouseholdRepository>(roster);
-                    services
-                        .AddAuthentication()
-                        .AddScheme<
-                            Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
-                            TestAccountAuthentication
-                        >(TestAccountAuthentication.Name, _ => { });
-                    services.Configure<Microsoft.AspNetCore.Authentication.AuthenticationOptions>(
-                        options =>
-                        {
-                            options.DefaultAuthenticateScheme = TestAccountAuthentication.Name;
-                            options.DefaultChallengeScheme = TestAccountAuthentication.Name;
-                        }
-                    );
-                })
-            );
+            Site.Member(Sam, Ours);
+            Site.Member(Robin, Theirs);
         }
 
-        public HttpClient Client(Guid? account)
-        {
-            var client = Site.CreateClient();
-            client.DefaultRequestHeaders.Add("X-KF-Request", "1");
-            if (account is { } id)
-                client.DefaultRequestHeaders.Add(TestAccountAuthentication.Header, id.ToString());
-            return client;
-        }
+        public Task TellAsync(Guid household, long version) =>
+            Site
+                .Services.GetRequiredService<IHouseholdNotices>()
+                .ChangedAsync(household, LiveEntity.ShoppingList, version);
 
         public HubConnection Connection(Guid household, Guid? account)
         {
@@ -104,24 +76,21 @@ public class LiveShoppingListOverTheApi
         }
     }
 
-    private static Channel<Notice> Listen(HubConnection connection)
+    private static Channel<JsonElement> Listen(HubConnection connection)
     {
-        var notices = Channel.CreateUnbounded<Notice>();
-        connection.On<JsonElement>("changed", notice =>
-            notices.Writer.TryWrite(
-                new Notice(
-                    notice.GetProperty("entity").GetString()!,
-                    notice.GetProperty("version").GetInt64()
-                )
-            )
-        );
+        var notices = Channel.CreateUnbounded<JsonElement>();
+        connection.On<JsonElement>("changed", notice => notices.Writer.TryWrite(notice));
         return notices;
     }
 
-    private static async Task<Notice> NextAsync(Channel<Notice> notices)
+    private static async Task<Notice> NextAsync(Channel<JsonElement> notices)
     {
         using var timeout = new CancellationTokenSource(Patience);
-        return await notices.Reader.ReadAsync(timeout.Token);
+        var notice = await notices.Reader.ReadAsync(timeout.Token);
+        return new Notice(
+            notice.GetProperty("entity").GetString()!,
+            notice.GetProperty("version").GetInt64()
+        );
     }
 
     private static async Task<bool> FailsToConnect(HubConnection connection)
@@ -137,49 +106,40 @@ public class LiveShoppingListOverTheApi
         }
     }
 
-    private static async Task<bool> NothingMoreAsync(Channel<Notice> notices)
+    private static async Task<bool> NothingMoreAsync(Channel<JsonElement> notices)
     {
         await Task.Delay(Quiet);
         return !notices.Reader.TryPeek(out _);
     }
 
-    private static Task<HttpResponseMessage> AddItem(
-        HttpClient client,
-        Guid household,
-        string text
-    ) => client.PostAsJsonAsync($"/api/households/{household}/shopping-list/items", new { text });
-
     [Test]
-    public async Task A_member_connected_receives_a_notice_with_no_list_data_after_another_member_changes_the_list()
+    public async Task A_member_connected_receives_a_notice_of_the_entity_and_its_version_and_no_list_data()
     {
         await using var scene = new Scene();
         var connection = scene.Connection(scene.Ours, scene.Sam);
         var notices = Listen(connection);
         await connection.StartAsync();
 
-        var added = await AddItem(scene.Client(scene.Alex), scene.Ours, "oat milk");
+        await scene.TellAsync(scene.Ours, 1);
 
-        await Assert.That(added.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var notice = await NextAsync(notices);
-        await Assert.That(notice).IsEqualTo(new Notice("shopping-list", 1));
-        var list = await scene
-            .Client(scene.Sam)
-            .GetFromJsonAsync<JsonElement>($"/api/households/{scene.Ours}/shopping-list");
-        await Assert.That(list.GetProperty("version").GetInt64()).IsEqualTo(1);
+        using var timeout = new CancellationTokenSource(Patience);
+        var notice = await notices.Reader.ReadAsync(timeout.Token);
+        await Assert
+            .That(notice.GetRawText())
+            .IsEqualTo("""{"entity":"shopping-list","version":1}""");
     }
 
     [Test]
-    public async Task Each_change_is_a_notice_with_the_next_version_in_order()
+    public async Task Each_notice_arrives_with_its_version_in_the_order_it_was_sent()
     {
         await using var scene = new Scene();
         var connection = scene.Connection(scene.Ours, scene.Sam);
         var notices = Listen(connection);
         await connection.StartAsync();
-        var client = scene.Client(scene.Alex);
 
-        await AddItem(client, scene.Ours, "oat milk");
-        await AddItem(client, scene.Ours, "2 lemons");
-        await client.DeleteAsync($"/api/households/{scene.Ours}/shopping-list/checked");
+        await scene.TellAsync(scene.Ours, 1);
+        await scene.TellAsync(scene.Ours, 2);
+        await scene.TellAsync(scene.Ours, 3);
 
         await Assert.That((await NextAsync(notices)).Version).IsEqualTo(1);
         await Assert.That((await NextAsync(notices)).Version).IsEqualTo(2);
@@ -187,18 +147,18 @@ public class LiveShoppingListOverTheApi
     }
 
     [Test]
-    public async Task A_member_of_another_household_connected_to_their_own_receives_nothing_when_our_list_changes()
+    public async Task A_member_of_another_household_connected_to_their_own_receives_nothing_when_our_household_is_told()
     {
         await using var scene = new Scene();
         var theirs = scene.Connection(scene.Theirs, scene.Robin);
         var theirNotices = Listen(theirs);
         await theirs.StartAsync();
 
-        await AddItem(scene.Client(scene.Sam), scene.Ours, "oat milk");
-        await AddItem(scene.Client(scene.Sam), scene.Ours, "flour");
+        await scene.TellAsync(scene.Ours, 1);
+        await scene.TellAsync(scene.Ours, 2);
 
         await Assert.That(await NothingMoreAsync(theirNotices)).IsTrue();
-        await AddItem(scene.Client(scene.Robin), scene.Theirs, "lemon");
+        await scene.TellAsync(scene.Theirs, 1);
         await Assert.That(await NextAsync(theirNotices)).IsEqualTo(new Notice("shopping-list", 1));
         await Assert.That(await NothingMoreAsync(theirNotices)).IsTrue();
     }
@@ -211,7 +171,7 @@ public class LiveShoppingListOverTheApi
 
         var refused = await FailsToConnect(connection);
         var response = await scene
-            .Client(scene.Robin)
+            .Site.Client(scene.Robin)
             .GetAsync($"/api/households/{scene.Ours}/live");
 
         await Assert.That(refused).IsTrue();
@@ -226,9 +186,7 @@ public class LiveShoppingListOverTheApi
         var connection = scene.Connection(scene.Ours, account: null);
 
         var refused = await FailsToConnect(connection);
-        var response = await scene
-            .Client(account: null)
-            .GetAsync($"/api/households/{scene.Ours}/live");
+        var response = await scene.Site.Client().GetAsync($"/api/households/{scene.Ours}/live");
 
         await Assert.That(refused).IsTrue();
         await Assert.That(connection.State).IsEqualTo(HubConnectionState.Disconnected);
