@@ -38,7 +38,11 @@ public class AddingAWeekToTheShoppingList
     public async Task Two_recipes_land_on_the_list_each_item_naming_its_recipe_in_one_version_step_and_one_notice()
     {
         var sam = await App.NewHouseholdAsync();
-        var soup = await App.MakeRecipeWith(sam, "Soup", Shop.Line("2 lemons", 2, null, "lemon"));
+        var soup = await App.MakeRecipeWith(
+            sam,
+            "Soup",
+            Shop.Line("100 g flour", 100, "g", "flour")
+        );
         var bread = await App.MakeRecipeWith(
             sam,
             "Bread",
@@ -58,8 +62,7 @@ public class AddingAWeekToTheShoppingList
         await Assert.That(added.Value.ReplacedRecipeIds).IsEmpty();
         await Assert.That(list.Version).IsEqualTo(before.Version + 1);
         await Assert.That(added.Value.ShoppingListVersion).IsEqualTo(list.Version);
-        await Assert.That(list.ItemFor("lemon").RecipeTitles()).IsEquivalentTo(["Soup"]);
-        await Assert.That(list.ItemFor("flour").RecipeTitles()).IsEquivalentTo(["Bread"]);
+        await Assert.That(list.ItemFor("flour").RecipeTitles()).IsEquivalentTo(["Soup", "Bread"]);
         await Assert
             .That(App.Notices.SentTo(sam.HouseholdId).Skip(noticesBefore))
             .IsEquivalentTo([

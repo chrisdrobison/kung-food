@@ -157,7 +157,7 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
-    public async Task A_leftovers_meal_and_an_eating_out_meal_read_with_their_kind_and_the_source_and_no_title_for_eating_out()
+    public async Task A_leftovers_meal_and_an_eating_eatingOutmeal_read_with_their_kind_and_the_source_and_no_title_for_eating_out()
     {
         using var site = Site();
         var leftovers = Recipe() with
@@ -243,6 +243,37 @@ public class WeekPlansOverTheApi
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var week = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert.That(week.GetProperty("meals").GetArrayLength()).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Adding_a_recipe_meal_sends_its_recipe_and_an_eating_out_meal_sends_none()
+    {
+        var recipeId = Guid.NewGuid();
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AddPlannedMeal>(c =>
+                c.Kind == PlannedMealKind.Recipe && c.RecipeId == recipeId
+            )
+            .RespondWith(Result.Ok(Week(Recipe())));
+        site.Bus.WhenInvokedMessageOf<AddPlannedMeal>(c =>
+                c.Kind == PlannedMealKind.EatingOut && c.RecipeId == null
+            )
+            .RespondWith(Result.Ok(Week(Recipe())));
+
+        var recipe = await site.Client(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/meals",
+                new
+                {
+                    day = "2026-12-15",
+                    kind = "Recipe",
+                    recipeId,
+                }
+            );
+        var eatingOut = await site.Client(Sam)
+            .PostAsJsonAsync($"{Root}/meals", new { day = "2026-12-15", kind = "EatingOut" });
+
+        await Assert.That(recipe.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(eatingOut.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 
     [Test]
@@ -347,7 +378,27 @@ public class WeekPlansOverTheApi
         site.Bus.WhenInvokedMessageOf<AddWeekToShoppingList>(c =>
                 c.Monday == Monday && c.MealIds.SequenceEqual(new[] { MealId })
             )
-            .RespondWith(Result.Ok(new WeekAddedToShoppingList(2, [replaced], 7, Week(Recipe()))));
+            .RespondWith(
+                Result.Ok(
+                    new WeekAddedToShoppingList(
+                        2,
+                        [replaced],
+                        7,
+                        Week(Recipe()) with
+                        {
+                            AddedToShoppingAt = new DateTimeOffset(
+                                2026,
+                                12,
+                                14,
+                                9,
+                                30,
+                                0,
+                                TimeSpan.Zero
+                            ),
+                        }
+                    )
+                )
+            );
 
         var response = await site.Client(Sam)
             .PostAsJsonAsync($"{Root}/shopping-list", new { mealIds = new[] { MealId } });
@@ -360,10 +411,13 @@ public class WeekPlansOverTheApi
         await Assert
             .That(added.GetProperty("week").GetProperty("meals").GetArrayLength())
             .IsEqualTo(1);
+        await Assert
+            .That(added.GetProperty("week").GetProperty("addedToShoppingAt").ValueKind)
+            .IsEqualTo(JsonValueKind.String);
     }
 
     [Test]
-    public async Task Proposing_sends_the_days_today_and_what_to_leave_out_and_is_a_200_of_picks_alternates_and_the_count_left_out()
+    public async Task Proposing_sends_the_days_today_and_what_to_leave_eatingOutand_is_a_200_of_picks_alternates_and_the_count_left_out()
     {
         using var site = Site();
         var other = Guid.NewGuid();
@@ -417,7 +471,7 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
-    public async Task Proposing_without_naming_without_sends_an_empty_list()
+    public async Task Proposing_witheatingOutnaming_witheatingOutsends_an_empty_list()
     {
         using var site = Site();
         site.Bus.WhenInvokedMessageOf<ProposeWeek>(c => c.Without.Count == 0)
@@ -591,7 +645,7 @@ public class WeekPlansOverTheApi
 
     [Test]
     [MethodDataSource(nameof(Endpoints))]
-    public async Task Every_week_plan_endpoint_refuses_a_signed_out_request(string endpoint)
+    public async Task Every_week_plan_endpoint_refuses_a_signed_eatingOutrequest(string endpoint)
     {
         using var site = Site();
 

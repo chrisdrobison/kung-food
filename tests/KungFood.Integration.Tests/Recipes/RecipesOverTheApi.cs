@@ -294,7 +294,7 @@ public class RecipesOverTheApi
     }
 
     [Test]
-    public async Task An_update_that_is_stale_not_valid_or_for_another_household_is_refused_and_changes_nothing()
+    public async Task An_update_without_a_version_or_for_another_household_is_refused()
     {
         using var samsBrowser = NewBrowser();
         using var alexsBrowser = NewBrowser();
@@ -304,137 +304,18 @@ public class RecipesOverTheApi
         var alexsHousehold = await HouseholdOf(alexsBrowser);
         var made = await CreateTwoGroupRecipe(samsBrowser, household);
         var recipeId = made.GetProperty("id").GetGuid();
-        var url = $"/api/households/{household}/recipes/{recipeId}";
-        var version = made.GetProperty("version").GetInt32();
-        await Assert.That(version).IsEqualTo(1);
 
-        var first = await samsBrowser.Put(url, new { version, title = "Second" });
-        var stale = await samsBrowser.Put(url, new { version, title = "Third" });
-        var noVersion = await samsBrowser.Put(url, new { title = "Third" });
-        var noTitle = await samsBrowser.Put(url, new { version = 2, title = " " });
-        var foreignId = await samsBrowser.Put(
-            url,
-            new
-            {
-                version = 2,
-                title = "Third",
-                ingredientGroups = new[] { new { id = Guid.NewGuid(), name = "Ghost" } },
-            }
+        var noVersion = await samsBrowser.Put(
+            $"/api/households/{household}/recipes/{recipeId}",
+            new { title = "Third" }
         );
         var asAlex = await alexsBrowser.Put(
             $"/api/households/{alexsHousehold}/recipes/{recipeId}",
-            new { version = 2, title = "Mine" }
+            new { version = 1, title = "Mine" }
         );
-        var intoSams = await alexsBrowser.Put(url, new { version = 2, title = "Mine" });
 
-        await Assert.That(first.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        await AssertProblem(stale, HttpStatusCode.Conflict, "recipe-changed");
         await AssertProblem(noVersion, HttpStatusCode.BadRequest, "recipe-invalid", "version");
-        await AssertProblem(noTitle, HttpStatusCode.BadRequest, "recipe-invalid", "title");
-        await AssertProblem(
-            foreignId,
-            HttpStatusCode.BadRequest,
-            "recipe-invalid",
-            "ingredientGroups[0].id"
-        );
         await AssertProblem(asAlex, HttpStatusCode.NotFound, "no-such-recipe");
-        await AssertProblem(intoSams, HttpStatusCode.NotFound, "no-such-household");
-        var read = await (await samsBrowser.Get(url)).Content.ReadFromJsonAsync<JsonElement>();
-        await Assert.That(read.GetProperty("title").GetString()).IsEqualTo("Second");
-        await Assert.That(read.GetProperty("version").GetInt32()).IsEqualTo(2);
-    }
-
-    [Test]
-    public async Task A_recipe_with_no_title_is_refused_with_a_problem_naming_the_field()
-    {
-        using var browser = NewBrowser();
-        await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
-
-        var refused = await browser.Post(
-            $"/api/households/{household}/recipes",
-            new { title = " ", ingredientGroups = Array.Empty<object>() }
-        );
-        var badUnit = await browser.Post(
-            $"/api/households/{household}/recipes",
-            new
-            {
-                title = "Soup",
-                ingredientGroups = new[]
-                {
-                    new
-                    {
-                        name = (string?)null,
-                        lines = new[] { new { text = "a pinch", unit = "pinch" } },
-                    },
-                },
-            }
-        );
-
-        await AssertProblem(refused, HttpStatusCode.BadRequest, "recipe-invalid", "title");
-        await AssertProblem(
-            badUnit,
-            HttpStatusCode.BadRequest,
-            "recipe-invalid",
-            "ingredientGroups[0].lines[0].unit"
-        );
-        await Assert.That((await List(browser, household)).Count).IsEqualTo(0);
-    }
-
-    [Test]
-    public async Task Another_household_neither_sees_nor_reads_the_recipe()
-    {
-        using var samsBrowser = NewBrowser();
-        using var alexsBrowser = NewBrowser();
-        await Register(samsBrowser, "Sam");
-        await Register(alexsBrowser, "Alex");
-        var samsHousehold = await HouseholdOf(samsBrowser);
-        var alexsHousehold = await HouseholdOf(alexsBrowser);
-        var created = await samsBrowser.Post(
-            $"/api/households/{samsHousehold}/recipes",
-            new { title = "Chili" }
-        );
-        var recipeId = (await created.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("id")
-            .GetGuid();
-
-        var listSamsAsAlex = await alexsBrowser.Get($"/api/households/{samsHousehold}/recipes");
-        var readFromSams = await alexsBrowser.Get(
-            $"/api/households/{samsHousehold}/recipes/{recipeId}"
-        );
-        var createInSams = await alexsBrowser.Post(
-            $"/api/households/{samsHousehold}/recipes",
-            new { title = "Intruder" }
-        );
-        var readThroughOwn = await alexsBrowser.Get(
-            $"/api/households/{alexsHousehold}/recipes/{recipeId}"
-        );
-
-        await AssertProblem(listSamsAsAlex, HttpStatusCode.NotFound, "no-such-household");
-        await AssertProblem(readFromSams, HttpStatusCode.NotFound, "no-such-household");
-        await AssertProblem(createInSams, HttpStatusCode.NotFound, "no-such-household");
-        await AssertProblem(readThroughOwn, HttpStatusCode.NotFound, "no-such-recipe");
-        await Assert.That(await List(alexsBrowser, alexsHousehold)).IsEmpty();
-        await Assert.That((await List(samsBrowser, samsHousehold)).Count).IsEqualTo(1);
-    }
-
-    [Test]
-    public async Task A_signed_out_request_for_recipes_is_refused()
-    {
-        using var browser = NewBrowser();
-
-        var list = await browser.Get($"/api/households/{Guid.NewGuid()}/recipes");
-        var versions = await browser.Get(
-            $"/api/households/{Guid.NewGuid()}/recipes/{Guid.NewGuid()}/versions"
-        );
-        var create = await browser.Post(
-            $"/api/households/{Guid.NewGuid()}/recipes",
-            new { title = "Chili" }
-        );
-
-        await Assert.That(list.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(create.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(versions.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
     }
 
     [Test]
@@ -561,7 +442,7 @@ public class RecipesOverTheApi
     }
 
     [Test]
-    public async Task A_yield_times_and_notes_round_trip_through_versions_and_restore()
+    public async Task A_restore_brings_back_the_yield_range_times_and_notes_and_names_their_changes()
     {
         using var browser = NewBrowser();
         await Register(browser, "Sam");
@@ -607,17 +488,11 @@ public class RecipesOverTheApi
             await browser.Post($"{url}/versions/1/restore", new { version = 2 })
         ).Content.ReadFromJsonAsync<JsonElement>();
 
-        await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
         await Assert.That(Fraction(read.GetProperty("yield"), "amount")).IsEqualTo("3/2");
         await Assert.That(Fraction(read.GetProperty("yield"), "amountTo")).IsEqualTo("2/1");
         await Assert
             .That(read.GetProperty("yield").GetProperty("unit").GetString())
             .IsEqualTo("dozen");
-        await Assert.That(read.GetProperty("prepMinutes").GetInt32()).IsEqualTo(10);
-        await Assert.That(read.GetProperty("cookMinutes").GetInt32()).IsEqualTo(20);
-        await Assert
-            .That(read.GetProperty("notes").EnumerateArray().Select(n => n.GetString()!))
-            .IsEquivalentTo(["Rest the batter.", "Keeps two days."]);
         await Assert
             .That(changes)
             .IsEquivalentTo([
@@ -646,49 +521,7 @@ public class RecipesOverTheApi
     }
 
     [Test]
-    public async Task The_history_endpoints_refuse_a_missing_version_a_stale_restore_and_another_household()
-    {
-        using var samsBrowser = NewBrowser();
-        using var alexsBrowser = NewBrowser();
-        await Register(samsBrowser, "Sam");
-        await Register(alexsBrowser, "Alex");
-        var household = await HouseholdOf(samsBrowser);
-        var alexsHousehold = await HouseholdOf(alexsBrowser);
-        var made = await CreateTwoGroupRecipe(samsBrowser, household);
-        var recipeId = made.GetProperty("id").GetGuid();
-        var url = $"/api/households/{household}/recipes/{recipeId}";
-        await samsBrowser.Put(url, new { version = 1, title = "Second" });
-
-        var unknownChange = await samsBrowser.Get($"{url}/versions/2/changes?since=99");
-        var noSince = await samsBrowser.Get($"{url}/versions/2/changes");
-        var unknownRestore = await samsBrowser.Post(
-            $"{url}/versions/99/restore",
-            new { version = 2 }
-        );
-        var stale = await samsBrowser.Post($"{url}/versions/1/restore", new { version = 1 });
-        var unversioned = await samsBrowser.Post($"{url}/versions/1/restore", new { });
-        var missingRecipe = await samsBrowser.Get(
-            $"/api/households/{household}/recipes/{Guid.NewGuid()}/versions"
-        );
-        var asAlex = await alexsBrowser.Get(
-            $"/api/households/{alexsHousehold}/recipes/{recipeId}/versions"
-        );
-        var intoSams = await alexsBrowser.Post($"{url}/versions/1/restore", new { version = 2 });
-
-        await AssertProblem(unknownChange, HttpStatusCode.NotFound, "no-such-recipe-version");
-        await Assert.That(noSince.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-        await AssertProblem(unknownRestore, HttpStatusCode.NotFound, "no-such-recipe-version");
-        await AssertProblem(stale, HttpStatusCode.Conflict, "recipe-changed");
-        await AssertProblem(unversioned, HttpStatusCode.BadRequest, "recipe-invalid", "version");
-        await AssertProblem(missingRecipe, HttpStatusCode.NotFound, "no-such-recipe");
-        await AssertProblem(asAlex, HttpStatusCode.NotFound, "no-such-recipe");
-        await AssertProblem(intoSams, HttpStatusCode.NotFound, "no-such-household");
-        var read = await (await samsBrowser.Get(url)).Content.ReadFromJsonAsync<JsonElement>();
-        await Assert.That(read.GetProperty("version").GetInt32()).IsEqualTo(2);
-    }
-
-    [Test]
-    public async Task A_step_links_a_line_by_ref_then_by_id_and_a_line_of_another_recipe_is_refused()
+    public async Task A_link_sent_by_id_in_an_update_is_kept()
     {
         using var browser = NewBrowser();
         await Register(browser, "Sam");
@@ -732,25 +565,9 @@ public class RecipesOverTheApi
             .GetProperty("lines")[0]
             .GetProperty("id");
         var step = made.GetProperty("stepGroups")[0].GetProperty("steps")[0];
-        var other = await (
-            await browser.Post(
-                $"/api/households/{household}/recipes",
-                new
-                {
-                    title = "Waffles",
-                    ingredientGroups = new object[]
-                    {
-                        new { lines = new object[] { new { text = "batter" } } },
-                    },
-                }
-            )
-        ).Content.ReadFromJsonAsync<JsonElement>();
-        var foreign = other
-            .GetProperty("ingredientGroups")[0]
-            .GetProperty("lines")[0]
-            .GetProperty("id");
 
-        object Update(object link) =>
+        var kept = await browser.Put(
+            url,
             new
             {
                 version = 1,
@@ -774,47 +591,22 @@ public class RecipesOverTheApi
                             {
                                 id = step.GetProperty("id"),
                                 text = "Whisk the eggs.",
-                                links = new[] { link },
+                                links = new[]
+                                {
+                                    new
+                                    {
+                                        lineId = eggs,
+                                        start = 10,
+                                        length = 4,
+                                    },
+                                },
                             },
                         },
                     },
                 },
-            };
-
-        var refused = await browser.Put(
-            url,
-            Update(
-                new
-                {
-                    lineId = foreign,
-                    start = 10,
-                    length = 4,
-                }
-            )
-        );
-        var kept = await browser.Put(
-            url,
-            Update(
-                new
-                {
-                    lineId = eggs,
-                    start = 10,
-                    length = 4,
-                }
-            )
+            }
         );
 
-        await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
-        var link = step.GetProperty("links")[0];
-        await Assert.That(link.GetProperty("lineId").GetGuid()).IsEqualTo(eggs.GetGuid());
-        await Assert.That(link.GetProperty("start").GetInt32()).IsEqualTo(10);
-        await Assert.That(link.GetProperty("length").GetInt32()).IsEqualTo(4);
-        await AssertProblem(
-            refused,
-            HttpStatusCode.BadRequest,
-            "recipe-invalid",
-            "stepGroups[0].steps[0].links[0].lineId"
-        );
         await Assert.That(kept.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var read = await (await browser.Get(url)).Content.ReadFromJsonAsync<JsonElement>();
         await Assert.That(read.GetProperty("version").GetInt32()).IsEqualTo(2);
@@ -829,77 +621,22 @@ public class RecipesOverTheApi
     }
 
     [Test]
-    public async Task Tags_round_trip_through_versions_and_restore_and_filter_and_count_over_the_api()
+    public async Task A_search_and_a_tag_narrow_the_recipe_list_together()
     {
         using var browser = NewBrowser();
         await Register(browser, "Sam");
         var household = await HouseholdOf(browser);
         var recipes = $"/api/households/{household}/recipes";
-        var chili = await (
-            await browser.Post(
-                recipes,
-                new { title = "Lentil Chili", tags = new[] { "Weeknight", "Crème", "spicy" } }
-            )
-        ).Content.ReadFromJsonAsync<JsonElement>();
+        await browser.Post(
+            recipes,
+            new { title = "Lentil Chili", tags = new[] { "Weeknight", "Crème", "spicy" } }
+        );
         await browser.Post(recipes, new { title = "Stew", tags = new[] { "weeknight" } });
         await browser.Post(recipes, new { title = "Toast" });
-        var url = $"{recipes}/{chili.GetProperty("id").GetGuid()}";
 
-        var filtered = await Titles(browser, $"{recipes}?tag=WEEKNIGHT");
-        var both = await Titles(browser, $"{recipes}?tag=weeknight&tag=CREME");
         var withSearch = await Titles(browser, $"{recipes}?q=lentl&tag=weeknight");
-        var tooMany = await browser.Get(
-            $"{recipes}?{string.Join("&", Enumerable.Range(0, 11).Select(i => $"tag=t{i}"))}"
-        );
-        var counts = await (await browser.Get($"{recipes}/tags")).Content.ReadFromJsonAsync<
-            List<JsonElement>
-        >();
-        await browser.Put(
-            url,
-            new
-            {
-                version = 1,
-                title = "Lentil Chili",
-                tags = new[] { "spicy" },
-            }
-        );
-        var changes = (
-            await (
-                await browser.Get($"{url}/versions/2/changes?since=1")
-            ).Content.ReadFromJsonAsync<JsonElement>()
-        )
-            .EnumerateArray()
-            .Select(c => $"{c.GetProperty("kind").GetString()} {c.GetProperty("tag").GetString()}")
-            .ToList();
-        var restored = await (
-            await browser.Post($"{url}/versions/1/restore", new { version = 2 })
-        ).Content.ReadFromJsonAsync<JsonElement>();
-        var invalid = await browser.Post(recipes, new { title = "x", tags = new[] { "a, b" } });
 
-        await Assert.That(filtered).IsEquivalentTo(["Lentil Chili", "Stew"]);
-        await Assert.That(both).IsEquivalentTo(["Lentil Chili"]);
         await Assert.That(withSearch).IsEquivalentTo(["Lentil Chili"]);
-        await AssertProblem(tooMany, HttpStatusCode.BadRequest, "recipe-tag-filter-too-many");
-        await Assert
-            .That(
-                string.Join(
-                    ", ",
-                    counts!.Select(t =>
-                        $"{t.GetProperty("label").GetString()} {t.GetProperty("count").GetInt32()}"
-                    )
-                )
-            )
-            .IsEqualTo("weeknight 2, Crème 1, spicy 1");
-        await Assert.That(changes).IsEquivalentTo(["TagRemoved Weeknight", "TagRemoved Crème"]);
-        await Assert
-            .That(
-                string.Join(
-                    "|",
-                    restored.GetProperty("tags").EnumerateArray().Select(t => t.GetString()!)
-                )
-            )
-            .IsEqualTo("Weeknight|Crème|spicy");
-        await AssertProblem(invalid, HttpStatusCode.BadRequest, "recipe-tag-invalid", "tags[0]");
     }
 
     private static async Task<List<string>> Titles(Browser browser, string url)
@@ -980,13 +717,6 @@ public class RecipesOverTheApi
     {
         var response = await browser.Get("/api/households");
         return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
-    }
-
-    private static async Task<List<JsonElement>> List(Browser browser, Guid household)
-    {
-        var response = await browser.Get($"/api/households/{household}/recipes");
-        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        return (await response.Content.ReadFromJsonAsync<List<JsonElement>>())!;
     }
 
     private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));

@@ -41,6 +41,8 @@ public class WarningOfFoodsOnTheWeekPlan
 
         var everyone = await App.Plan(sam, satay, Day(1));
         var onlyRobin = await App.Plan(sam, satay, Day(2), eaters: [robin]);
+        var apples = await App.Recipe(sam, "Apples", "2 apples");
+        var plain = await App.Plan(sam, apples, Day(3));
 
         var meal = everyone.Value.MealOn(Day(1), 0);
         await Assert.That(Words(meal).Length).IsEqualTo(2);
@@ -48,6 +50,7 @@ public class WarningOfFoodsOnTheWeekPlan
         await Assert.That(meal.FoodConflicts[0].FoodId).IsEqualTo("peanut");
         await Assert.That(meal.FoodConflicts[0].LineIds.Count).IsEqualTo(1);
         await Assert.That(Words(onlyRobin.Value.MealOn(Day(2), 0)).Single()).Contains("mushroom");
+        await Assert.That(plain.Value.MealOn(Day(3), 0).FoodConflicts).IsEmpty();
         await Assert.That((await App.Read(sam)).HouseholdAvoidsFoods).IsTrue();
     }
 
