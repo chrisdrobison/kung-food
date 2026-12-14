@@ -49,9 +49,25 @@ describe('the chosen scale and units of a recipe', () => {
     const first = open('soup')
     first.view.units.value = 'weight'
     await nextTick()
-    expect(JSON.parse(localStorage.getItem('kf-recipe-view:soup')!)).toEqual({ scale: '1', units: 'weight' })
+    expect(JSON.parse(localStorage.getItem('kf-recipe-view:soup')!)).toEqual({ scale: '1', units: 'weight', weightUnit: 'g' })
     first.wrapper.unmount()
     expect(open('soup').view.units.value).toBe('weight')
+  })
+
+  it('start the weight view in grams and restore ounces', async () => {
+    const first = open('soup')
+    expect(first.view.weightUnit.value).toBe('g')
+    first.view.weightUnit.value = 'oz'
+    await nextTick()
+    first.wrapper.unmount()
+    expect(open('soup').view.weightUnit.value).toBe('oz')
+  })
+
+  it('read a weight view kept before ounces existed as grams, and an unknown unit as grams', () => {
+    localStorage.setItem('kf-recipe-view:soup', JSON.stringify({ scale: '2', units: 'weight' }))
+    expect([open('soup').view.units.value, open('soup').view.weightUnit.value]).toEqual(['weight', 'g'])
+    localStorage.setItem('kf-recipe-view:stew', JSON.stringify({ scale: '2', units: 'weight', weightUnit: 'stone' }))
+    expect(open('stew').view.weightUnit.value).toBe('g')
   })
 
   it('fall back to the defaults when the stored units are not ones we offer', () => {

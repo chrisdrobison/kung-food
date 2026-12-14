@@ -19,13 +19,13 @@ import RecipeFactsRow from './RecipeFactsRow.vue'
 import RecipeFoodConflicts from './RecipeFoodConflicts.vue'
 import RecipeScale from './RecipeScale.vue'
 import IngredientAmount from './IngredientAmount.vue'
-import { foodNote, ingredientLabel, ingredientShown, parseScale, stepPieces, unitOptions, weightNote, type Ingredient, type Recipe } from './recipeView'
+import { foodNote, ingredientLabel, ingredientShown, parseScale, stepPieces, unitOptions, weightNote, weightUnitOptions, type Ingredient, type Recipe } from './recipeView'
 import { useRecipeView } from './useRecipeView'
 import { useWakeLock } from './useWakeLock'
 
 const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
 
-const { scale, units } = useRecipeView(props.recipe.id)
+const { scale, units, weightUnit } = useRecipeView(props.recipe.id)
 useWakeLock()
 useCookLog(props.recipe.id, props.recipe.cookLog ?? null)
 const timerRunning = hasRunningTimer(props.recipe.id, props.recipe.edits)
@@ -50,7 +50,7 @@ const ingredients = computed(
 const hasEstimate = computed(
   () =>
     units.value === 'weight' &&
-    props.recipe.groups.some((group) => group.ingredients.some((ingredient) => ingredientShown(ingredient, factor.value, units.value).estimate)),
+    props.recipe.groups.some((group) => group.ingredients.some((ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).estimate)),
 )
 
 const panels = [
@@ -105,7 +105,7 @@ const panels = [
         :to="`/recipes/${recipe.id}/cook`"
       />
       <CookedThisButton :recipe-id="recipe.id" :scale="scale" :offline="offline" />
-      <AddToShoppingButton :recipe="recipe" :scale="scale" :units="units" :offline="offline" />
+      <AddToShoppingButton :recipe="recipe" :scale="scale" :units="units" :weight-unit="weightUnit" :offline="offline" />
       <PlanThisButton :recipe-id="recipe.id" :title="recipe.title" :scale="scale" :offline="offline" @planned="plannedAgain += 1" />
     </div>
     <RecipePlannedLine :recipe-id="recipe.id" :offline="offline" :refresh="plannedAgain" />
@@ -123,6 +123,7 @@ const panels = [
         <div class="mb-5 grid gap-3 sm:max-w-md">
           <RecipeScale v-model="scale" :recipe-yield="recipe.yield" />
           <AppSegmentedControl v-model="units" label="Units" :options="unitOptions" />
+          <AppSegmentedControl v-if="units === 'weight'" v-model="weightUnit" label="Weight in" :options="weightUnitOptions" />
         </div>
         <p v-if="recipe.groups.every((group) => group.ingredients.length === 0)" class="text-ink-muted">
           This recipe has no ingredients.
@@ -145,7 +146,7 @@ const panels = [
               :aria-describedby="ingredient.knownFood ? `food-${ingredient.id}` : undefined"
               class="flex gap-3 py-2"
             >
-              <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" />
+              <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" />
               <span data-name>{{ ingredientLabel(ingredient) }}</span>
               <span v-if="ingredient.knownFood" :id="`food-${ingredient.id}`" class="sr-only">{{ foodNote(ingredient.knownFood) }}</span>
             </li>

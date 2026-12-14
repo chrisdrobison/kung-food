@@ -17,6 +17,15 @@ public sealed class WeightViewScreen(Device device)
         await Expect(option.GetByRole(AriaRole.Radio)).ToHaveAttributeAsync("aria-checked", "true");
     }
 
+    public async Task ChooseWeightUnitAsync(string label)
+    {
+        var option = device
+            .Page.Locator("[role=radiogroup][aria-label='Weight in'] label")
+            .Filter(new() { HasText = label });
+        await option.ClickAsync();
+        await Expect(option.GetByRole(AriaRole.Radio)).ToHaveAttributeAsync("aria-checked", "true");
+    }
+
     public async Task SetServingsAsync(int servings)
     {
         var field = Main.GetByLabel("Servings");
@@ -33,7 +42,10 @@ public sealed class WeightViewScreen(Device device)
         if (estimate)
         {
             await Expect(line.GetByRole(AriaRole.Img))
-                .ToHaveAttributeAsync("aria-label", $"about {amount[1..]}, estimated");
+                .ToHaveAttributeAsync(
+                    "aria-label",
+                    $"about {amount[1..].Replace(" oz", " ounces")}, estimated"
+                );
         }
     }
 

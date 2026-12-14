@@ -27,6 +27,9 @@ public static class WeightViewFixtures
                         ParseQuantity(row.GetProperty("input")),
                         row.TryGetProperty("weight", out var weight) ? ParseWeight(weight) : null,
                         Fraction(row.GetProperty("scale")),
+                        row.TryGetProperty("view", out var view) && view.GetString() == "us"
+                            ? UnitSystem.Us
+                            : UnitSystem.Metric,
                         expect.GetProperty("text").GetString()!,
                         expect.GetProperty("estimate").GetBoolean()
                     )

@@ -6,6 +6,7 @@ public sealed record WeightViewFixtureRow(
     Quantity Input,
     FoodWeight? Estimate,
     Rational Scale,
+    UnitSystem Units,
     string ExpectedText,
     bool ExpectedEstimate
 )

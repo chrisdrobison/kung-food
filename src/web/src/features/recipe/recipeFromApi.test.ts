@@ -108,6 +108,19 @@ describe('the estimated weight of a line', () => {
     expect(estimateWords('~250 g')).toBe('about 250 g, estimated')
     expect(estimateWords('~6 to 9 g')).toBe('about 6 to 9 g, estimated')
   })
+
+  it('says ounces and pounds in words, one in the singular', () => {
+    expect(estimateWords('~9 oz')).toBe('about 9 ounces, estimated')
+    expect(estimateWords('~1 lb + 1 oz')).toBe('about 1 pound + 1 ounce, estimated')
+    expect(estimateWords('~14 oz to 1 lb + 5 oz')).toBe('about 14 ounces to 1 pound + 5 ounces, estimated')
+    expect(estimateWords('~1 to 2 lb')).toBe('about 1 to 2 pounds, estimated')
+  })
+
+  it('shows the weight view in ounces for the chosen unit', () => {
+    const ingredient = only({ ...flour, weight: weight(250) })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'oz')).toEqual({ text: '~13 oz', estimate: true })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'g')).toEqual({ text: '~380 g', estimate: true })
+  })
 })
 
 describe('the amounts shown', () => {

@@ -1,10 +1,11 @@
 namespace KungFood.Kitchen;
 
 /// <summary>
-/// Shows an ingredient line by weight. A weight the line states is shown as the metric view shows it.
+/// Shows an ingredient line by weight, in grams (<see cref="UnitSystem.Metric"/>) or ounces and pounds
+/// (<see cref="UnitSystem.Us"/>). A weight the line states is shown as that unit system's view shows it.
 /// A volume under one US tablespoon after scaling stays a volume. Otherwise an estimated weight, which is
-/// linear in the amount, is scaled and shown as a metric weight, marked as an estimate. A line with no weight
-/// shows as the metric view shows it.
+/// linear in the amount, is scaled and shown as a weight in the chosen units, marked as an estimate.
+/// A line with no weight shows as the unit system's view shows it.
 /// </summary>
 public static class WeightViewDisplay
 {
@@ -12,12 +13,20 @@ public static class WeightViewDisplay
         Quantity quantity,
         FoodWeight? estimate,
         Rational scale
-    ) => Display(quantity, estimate, scale, DisplayTolerance.Default);
+    ) => Display(quantity, estimate, scale, UnitSystem.Metric);
 
     public static WeightViewAmount Display(
         Quantity quantity,
         FoodWeight? estimate,
         Rational scale,
+        UnitSystem units
+    ) => Display(quantity, estimate, scale, units, DisplayTolerance.Default);
+
+    public static WeightViewAmount Display(
+        Quantity quantity,
+        FoodWeight? estimate,
+        Rational scale,
+        UnitSystem units,
         Rational tolerance
     )
     {
@@ -28,13 +37,13 @@ public static class WeightViewDisplay
             && scaled.Kind != QuantityKind.ToTaste
             && scaled.Dimension != Dimension.Mass
             && !IsUnderATablespoon(scaled)
-            && Weight(estimate, scale) is { } weight
+            && Weight(estimate, scale, units) is { } weight
         )
         {
             return new WeightViewAmount(weight, IsEstimate: true);
         }
         return new WeightViewAmount(
-            QuantityDisplay.Display(scaled, UnitSystem.Metric, tolerance),
+            QuantityDisplay.Display(scaled, units, tolerance),
             IsEstimate: false
         );
     }
@@ -44,15 +53,19 @@ public static class WeightViewDisplay
         && scaled.ConvertTo(Unit.Milliliter) is var ml
         && (ml.Hi ?? ml.Lo) < Unit.Tablespoon.ToBase;
 
-    private static DisplayedQuantity? Weight(FoodWeight estimate, Rational scale)
+    private static DisplayedQuantity? Weight(FoodWeight estimate, Rational scale, UnitSystem units)
     {
-        var low = MetricDisplay.Mass(estimate.Grams * scale);
+        Func<Rational, DisplayAmount> mass =
+            units == UnitSystem.Us
+                ? grams => UsWeightDisplay.Amount(grams / Unit.Ounce.ToBase)
+                : MetricDisplay.Mass;
+        var low = mass(estimate.Grams * scale);
         if (low.Form == DisplayForm.Pinch)
         {
             return null;
         }
         return estimate.GramsTo is { } to
-            ? new DisplayedQuantity(QuantityKind.Range, low, MetricDisplay.Mass(to * scale))
+            ? new DisplayedQuantity(QuantityKind.Range, low, mass(to * scale))
             : new DisplayedQuantity(QuantityKind.Exact, low, null);
     }
 }

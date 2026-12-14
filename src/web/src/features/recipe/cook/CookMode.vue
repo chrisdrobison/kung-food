@@ -24,7 +24,7 @@ const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
 
 const route = useRoute()
 const router = useRouter()
-const { scale, units } = useRecipeView(props.recipe.id)
+const { scale, units, weightUnit } = useRecipeView(props.recipe.id)
 const { unavailable: wakeUnavailable } = useWakeLock()
 useCookLog(props.recipe.id, props.recipe.cookLog ?? null)
 const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -48,9 +48,9 @@ const factor = computed(() => parseScale(scale.value))
 const ingredients = computed(
   () => new Map(props.recipe.groups.flatMap((group) => group.ingredients).map((ingredient): [string, Ingredient] => [ingredient.id, ingredient])),
 )
-const amountOf = (ingredient: Ingredient) => ingredientAmount(ingredient, factor.value, units.value)
+const amountOf = (ingredient: Ingredient) => ingredientAmount(ingredient, factor.value, units.value, weightUnit.value)
 
-const hasEstimate = (list: Ingredient[]) => list.some((ingredient) => ingredientShown(ingredient, factor.value, units.value).estimate)
+const hasEstimate = (list: Ingredient[]) => list.some((ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).estimate)
 const allIngredients = computed(() => props.recipe.groups.flatMap((group) => group.ingredients))
 
 const entry = computed(() => steps[current.value - 1]!)
@@ -228,7 +228,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
           <template v-for="(piece, at) in cut.segments" :key="at">
             <template v-if="piece.lineId && ingredients.has(piece.lineId)">
               <span data-step-link class="rounded-sm bg-sunken px-1 font-medium ring-1 ring-line">{{ piece.text }}</span>
-              <span v-if="amountOf(ingredients.get(piece.lineId)!)" data-inline-amount class="text-ink-muted"> (<IngredientAmount :ingredient="ingredients.get(piece.lineId)!" :factor="factor" :units="units" />)</span>
+              <span v-if="amountOf(ingredients.get(piece.lineId)!)" data-inline-amount class="text-ink-muted"> (<IngredientAmount :ingredient="ingredients.get(piece.lineId)!" :factor="factor" :units="units" :weight-unit="weightUnit" />)</span>
             </template>
             <button
               v-else-if="piece.time"
@@ -262,7 +262,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
         <section v-if="linked.length > 0" class="mt-8" aria-label="Ingredients for this step" data-step-ingredients>
           <ul class="divide-y divide-line text-lg">
             <li v-for="ingredient in linked" :key="ingredient.id" data-step-ingredient class="flex gap-3 py-2">
-              <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" />
+              <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" />
               <span data-name>{{ ingredientLabel(ingredient) }}</span>
             </li>
           </ul>
@@ -328,8 +328,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
               :label="`${amountOf(ingredient)} ${ingredientLabel(ingredient)}`.trim()"
               @update:model-value="toggle(ingredient.id, $event === true)"
             >
-              <template v-if="ingredientShown(ingredient, factor, units).estimate" #label
-                ><IngredientAmount :ingredient="ingredient" :factor="factor" :units="units" /> {{ ingredientLabel(ingredient) }}</template
+              <template v-if="ingredientShown(ingredient, factor, units, weightUnit).estimate" #label
+                ><IngredientAmount :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" /> {{ ingredientLabel(ingredient) }}</template
               >
             </AppCheckbox>
           </li>

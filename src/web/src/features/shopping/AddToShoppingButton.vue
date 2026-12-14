@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useOnline } from '@/features/export/useOnline'
-import type { Recipe, UnitView } from '@/features/recipe/recipeView'
+import type { Recipe, UnitView, WeightUnit } from '@/features/recipe/recipeView'
 import AppButton from '@/ui/AppButton.vue'
 import AddToShoppingDialog from './AddToShoppingDialog.vue'
 import { needsConnection } from './shoppingSource'
 
-const props = defineProps<{ recipe: Recipe; scale: string; units: UnitView; offline?: boolean }>()
+const props = defineProps<{ recipe: Recipe; scale: string; units: UnitView; weightUnit?: WeightUnit; offline?: boolean }>()
 
 const online = useOnline()
 const blocked = computed(() => props.offline || !online.value)
@@ -25,6 +25,6 @@ const noteId = `add-to-shopping-note-${props.recipe.id}`
       @click="open = true"
     />
     <span v-if="blocked" :id="noteId" class="text-sm text-ink-muted" data-add-to-shopping-offline>{{ needsConnection }}</span>
-    <AddToShoppingDialog v-model:open="open" :recipe="recipe" :scale="scale" :units="units" />
+    <AddToShoppingDialog v-model:open="open" :recipe="recipe" :scale="scale" :units="units" :weight-unit="weightUnit" />
   </span>
 </template>

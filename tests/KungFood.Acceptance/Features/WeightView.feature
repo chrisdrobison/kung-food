@@ -14,3 +14,6 @@ Feature: Weight view
     When I set the servings to 6
     Then the ingredient "all-purpose flour" shows "~380 g" and says it is an estimate
     And the ingredient "butter" shows "300 g" with no estimate mark
+    When I choose the weight unit "Ounces"
+    Then the ingredient "all-purpose flour" shows "~13 oz" and says it is an estimate
+    And the ingredient "butter" shows "10½ oz" with no estimate mark
