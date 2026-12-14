@@ -30,6 +30,8 @@ public static class ArchiveRules
 
     public const string PhotosFolder = "photos/";
 
+    public const string CookLogFolder = "cooklog/";
+
     /// <summary>The name an upload arrived with: its last path segment, trimmed, cut to <see cref="FileNameMaxLength"/>; null when nothing is left.</summary>
     public static string? CleanFileName(string? name)
     {

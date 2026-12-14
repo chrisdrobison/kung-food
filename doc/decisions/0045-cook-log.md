@@ -34,3 +34,5 @@ Per-eater ratings over time in the planner, a "How did it go?" prompt after a pl
 1. **A star rating on the recipe.** It cannot say who liked it.
 2. **Storing the summary on the recipe.** It would make every cook a recipe edit and a new version.
 3. **The cook date as a timestamp.** What matters is the day the person lived, not an instant.
+
+Addendum: the cook log is in the archive and restored by [ADR 0069](0069-cook-log-in-the-archive.md).

@@ -8,7 +8,8 @@ internal sealed class ArchiveLayout(
     ZipArchiveEntry manifest,
     ZipArchiveEntry? cookbooks,
     IReadOnlyList<ZipArchiveEntry> recipes,
-    IReadOnlyDictionary<string, ZipArchiveEntry> photos
+    IReadOnlyDictionary<string, ZipArchiveEntry> photos,
+    IReadOnlyDictionary<string, ZipArchiveEntry> cookLogs
 ) : IAsyncDisposable
 {
     public ZipArchiveEntry Manifest { get; } = manifest;
@@ -19,8 +20,16 @@ internal sealed class ArchiveLayout(
 
     public IReadOnlyDictionary<string, ZipArchiveEntry> Photos { get; } = photos;
 
+    public IReadOnlyDictionary<string, ZipArchiveEntry> CookLogs { get; } = cookLogs;
+
     public IEnumerable<ZipArchiveEntry> Readable =>
-        [Manifest, .. Cookbooks is null ? [] : new[] { Cookbooks }, .. Recipes, .. Photos.Values];
+        [
+            Manifest,
+            .. Cookbooks is null ? [] : new[] { Cookbooks },
+            .. Recipes,
+            .. Photos.Values,
+            .. CookLogs.Values,
+        ];
 
     public ValueTask DisposeAsync() => zip.DisposeAsync();
 }

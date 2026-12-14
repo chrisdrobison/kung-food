@@ -24,6 +24,10 @@ internal static class ArchiveEntryName
         IsFileIn(name, ArchiveRules.RecipesFolder)
         && name.EndsWith(".jsonld", StringComparison.Ordinal);
 
+    public static bool IsCookLog(string name) =>
+        IsFileIn(name, ArchiveRules.CookLogFolder)
+        && name.EndsWith(".json", StringComparison.Ordinal);
+
     public static bool IsPhoto(string name) => IsFileIn(name, ArchiveRules.PhotosFolder);
 
     private static bool IsFileIn(string name, string folder) =>

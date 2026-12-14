@@ -62,6 +62,7 @@ internal static class ArchiveInspector
         ZipArchiveEntry? cookbooks = null;
         List<ZipArchiveEntry> recipes = [];
         Dictionary<string, ZipArchiveEntry> photos = new(StringComparer.Ordinal);
+        Dictionary<string, ZipArchiveEntry> cookLogs = new(StringComparer.Ordinal);
         foreach (var entry in entries)
         {
             var name = entry.FullName;
@@ -81,6 +82,8 @@ internal static class ArchiveInspector
                 recipes.Add(entry);
             else if (ArchiveEntryName.IsPhoto(name) && !photos.TryAdd(name, entry))
                 throw new ArchiveGuardException(ArchiveProblem.DuplicateEntry);
+            else if (ArchiveEntryName.IsCookLog(name) && !cookLogs.TryAdd(name, entry))
+                throw new ArchiveGuardException(ArchiveProblem.DuplicateEntry);
         }
 
         if (
@@ -90,7 +93,7 @@ internal static class ArchiveInspector
             throw new ArchiveGuardException(ArchiveProblem.DuplicateEntry);
         return manifest is null
             ? throw new ArchiveGuardException(ArchiveProblem.NotAKungFoodArchive)
-            : new ArchiveLayout(zip, manifest, cookbooks, recipes, photos);
+            : new ArchiveLayout(zip, manifest, cookbooks, recipes, photos, cookLogs);
 
         static ZipArchiveEntry Once(ZipArchiveEntry? held, ZipArchiveEntry entry) =>
             held is null ? entry : throw new ArchiveGuardException(ArchiveProblem.DuplicateEntry);

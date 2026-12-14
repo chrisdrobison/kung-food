@@ -72,3 +72,4 @@ A test fails when a file has no row or a row has no file.
 | [0066](0066-pre-generated-handler-code-in-production.md) | Production starts from pre-generated Wolverine handler code | platform | accepted |
 | [0067](0067-paprika-export-file.md) | A Paprika export file is read by code, and each chosen recipe is an import | import | accepted |
 | [0068](0068-choosing-a-household.md) | The household an account works in is chosen on the device | households | accepted |
+| [0069](0069-cook-log-in-the-archive.md) | The archive carries the cook log and restore brings it back | export | accepted |

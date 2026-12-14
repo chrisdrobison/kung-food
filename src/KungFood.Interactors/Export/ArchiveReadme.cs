@@ -28,6 +28,11 @@ internal static class ArchiveReadme
             Every saved version of that recipe: its number, when it was saved,
             who saved it, and the whole recipe as it was then.
 
+        cooklog/<title>-<id>.json
+            Each time that recipe was cooked, oldest first: the date, the scale as
+            an exact fraction, the note and each eater's verdict with the eater's
+            name. A recipe never cooked has no file.
+
         photos/<title>-<id>.<jpg|png|webp|avif|heic>
             The recipe's photo, the original when it is kept and otherwise the
             largest copy, bytes unchanged. A photo still being prepared, or one
@@ -39,7 +44,7 @@ internal static class ArchiveReadme
 
         manifest.json
             The format version, when this was made, the household and how many
-            recipes, versions, photos and cookbooks are in the archive. It is
+            recipes, versions, photos, cookbooks and cook log entries are in the archive. It is
             written last, so the counts are of what was written.
 
         Not included: saved import pages, accounts, sign-in methods and eaters.

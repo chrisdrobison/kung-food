@@ -12,4 +12,6 @@ internal sealed class ArchiveCounts
     public int PhotosSkipped { get; set; }
 
     public int Cookbooks { get; set; }
+
+    public int CookLogEntries { get; set; }
 }
