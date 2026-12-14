@@ -36,8 +36,11 @@ public interface ICookLogRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Each eater's newest verdict on each of the household's recipes, in no promised order. An eater who never gave one on a recipe has none for it.</summary>
-    Task<IReadOnlyList<RecipeEaterVerdict>> ListLatestVerdictsAsync(
+    /// <summary>
+    /// Each eater's two newest verdicts on each of the household's recipes, in one query. For one eater and recipe they come newest
+    /// first; otherwise there is no promised order. An eater who gave one verdict has one, and one who gave none has none.
+    /// </summary>
+    Task<IReadOnlyList<RecipeEaterVerdict>> ListRecentVerdictsAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     );

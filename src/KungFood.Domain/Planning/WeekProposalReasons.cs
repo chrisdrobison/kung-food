@@ -19,7 +19,8 @@ public static class WeekProposalReasons
         IReadOnlyList<ProposalVerdict> verdicts,
         DateOnly? lastCooked,
         DateOnly today,
-        bool plannedLastWeek
+        bool plannedLastWeek,
+        int? readyInMinutes = null
     )
     {
         List<string> reasons = [];
@@ -33,6 +34,8 @@ public static class WeekProposalReasons
             if (names.Count > 0)
                 reasons.Add($"{Who(names)} {words}");
         }
+        if (readyInMinutes is { } minutes)
+            reasons.Add(minutes == 1 ? "Ready in 1 minute" : $"Ready in {minutes} minutes");
         if (Recency(lastCooked, today) is { } recency)
             reasons.Add(recency);
         if (plannedLastWeek)

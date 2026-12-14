@@ -69,7 +69,10 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
     [Description(
         "Proposes a recipe, with up to two alternates and short reasons, for each empty day of a week from today on, as the app's Suggest meals does. "
             + "The picks come from the app's own planner: each eater's latest verdict on a recipe, how long since it was cooked and what last week held; "
-            + "recipes with a food someone does not eat are left out and counted. Nothing is saved. You may put your own choices into commit_week_plan instead of the picks. Read-only."
+            + "a recipe is never proposed for a night when someone eating that night is allergic to or avoids a food in it, when it takes longer than that night's time limit, or when someone eating that night refused it at their last two verdicts; "
+            + "recipes kept from every night by a food are counted. Give nights to say who eats and how many minutes the cook has on some days (default: everyone, no limit). "
+            + "Each proposed day answers with its eaters (ids): pass them as eaterIds to commit_week_plan so a meal is added for the people it was chosen for. "
+            + "Nothing is saved. You may put your own choices into commit_week_plan instead of the picks. Read-only."
     )]
     public async Task<CallToolResult> ProposeWeekPlan(
         [Description(
@@ -80,6 +83,10 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             "The days of that week to fill, as yyyy-MM-dd, none before today. Omit for every day of the week from today on that has no meal."
         )]
             IReadOnlyList<string>? days = null,
+        [Description(
+            "Who eats and the time limit for some of those days. A day with no entry is for everyone with no limit."
+        )]
+            IReadOnlyList<NightEntry>? nights = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -103,15 +110,45 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             }
         }
 
+        List<ProposalNightInput>? asked = null;
+        if (nights is not null)
+        {
+            asked = [];
+            foreach (var night in nights)
+            {
+                if (!DateOnly.TryParseExact(night.Day?.Trim(), "yyyy-MM-dd", out var nightDay))
+                    return McpReply.Error(
+                        $"\"{night.Day}\" is not a calendar date written yyyy-MM-dd; a night's day is one of the days being proposed for."
+                    );
+                if (night.EaterIds?.Any(e => !Guid.TryParse(e, out _)) == true)
+                    return McpReply.Error(
+                        "an eater id is not an id; use the ids get_week_plan gives."
+                    );
+                asked.Add(
+                    new ProposalNightInput(
+                        nightDay,
+                        night.EaterIds?.Select(Guid.Parse).ToList(),
+                        night.BudgetMinutes
+                    )
+                );
+            }
+        }
+
         var monday = WeekPlanRules.MondayOf(anchor);
         var proposed = await bus.InvokeAsync<Result<WeekProposal>>(
-            new ProposeWeek(http.HttpContext!.Caller(), monday, named, today, []),
+            new ProposeWeek(http.HttpContext!.Caller(), monday, named, today, [], asked),
             cancellationToken
         );
         return proposed.HasError<WeekInvalid>() ? McpReply.Error(OutsideWeeks)
             : proposed.HasError<ProposalDaysInvalid>()
                 ? McpReply.Error(
-                    "days must be 1 or more different days of that week (Monday to Sunday), none before today."
+                    "days must be 1 or more different days of that week (Monday to Sunday), none before today, and each night's day one of them, named once."
+                )
+            : proposed.HasError<ProposalBudgetInvalid>()
+                ? McpReply.Error("budgetMinutes must be from 5 to 600 minutes, or left out.")
+            : proposed.HasError<PlannedMealEatersInvalid>()
+                ? McpReply.Error(
+                    "a night's eaterIds must be one or more different eaters of the household, from get_week_plan's eaterRefs; leave them out for everyone."
                 )
             : proposed.IsFailed ? McpReply.Error(proposed.Errors[0].Message)
             : WeekProposalReply.From(monday, proposed.Value);

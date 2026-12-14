@@ -478,10 +478,36 @@ public static class PlanningHandlers
 
         var thisWeek = await plans.GetAsync(householdId, query.Monday, cancellationToken);
         var days = query.Days ?? WeekProposer.EmptyDays(thisWeek, query.Today);
+        var asked = query.Nights ?? [];
+        if (
+            asked.Select(n => n.Day).Distinct().Count() != asked.Count
+            || asked.Any(n => !days.Contains(n.Day))
+        )
+            return Result.Fail<WeekProposal>(new ProposalDaysInvalid());
+        if (asked.Any(n => n.BudgetMinutes is { } minutes && !NightRules.BudgetFits(minutes)))
+            return Result.Fail<WeekProposal>(
+                new ProposalBudgetInvalid(NightRules.MinBudget, NightRules.MaxBudget)
+            );
         if (days.Count == 0)
             return Result.Ok(new WeekProposal([]));
 
         var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
+        List<ProposalNight> nights = [];
+        foreach (var day in days)
+        {
+            var night = asked.FirstOrDefault(n => n.Day == day);
+            var eating = Eating(night?.EaterIds, roster);
+            if (eating.IsFailed)
+                return eating.ToResult<WeekProposal>();
+            nights.Add(
+                new ProposalNight(
+                    day,
+                    [.. roster.Where(e => eating.Value.Contains(e.Id))],
+                    night?.BudgetMinutes
+                )
+            );
+        }
+
         var names = roster.ToDictionary(e => e.Id, e => e.Name);
         var lastWeek = await plans.GetAsync(
             householdId,
@@ -490,7 +516,7 @@ public static class PlanningHandlers
         );
         var listed = await recipes.ListAsync(householdId, cancellationToken: cancellationToken);
         var lastCooked = await cookLog.ListLastCookedAsync(householdId, cancellationToken);
-        var verdicts = await cookLog.ListLatestVerdictsAsync(householdId, cancellationToken);
+        var verdicts = await cookLog.ListRecentVerdictsAsync(householdId, cancellationToken);
         var foodsByRecipe = roster.Any(e => e.FoodExclusions.Count > 0)
             ? FoodsByRecipe(
                 await recipes.ListIngredientLinesAsync(householdId, cancellationToken),
@@ -501,24 +527,26 @@ public static class PlanningHandlers
         return Result.Ok(
             WeekProposer.Propose(
                 new WeekProposalFacts(
-                    [.. listed.Select(r => new ProposalRecipe(r.Id, r.Title))],
+                    [.. listed.Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes))],
                     [
                         .. verdicts
                             .Where(v => names.ContainsKey(v.EaterId))
-                            .Select(v => new ProposalVerdict(
-                                v.RecipeId,
-                                names[v.EaterId],
-                                v.Verdict
+                            .GroupBy(v => (v.RecipeId, v.EaterId))
+                            .Select(g => new ProposalVerdict(
+                                g.Key.RecipeId,
+                                g.Key.EaterId,
+                                names[g.Key.EaterId],
+                                g.First().Verdict,
+                                g.Skip(1).FirstOrDefault()?.Verdict
                             )),
                     ],
                     lastCooked.ToDictionary(c => c.RecipeId, c => c.LastCookedOn),
                     PlannedRecipes(thisWeek),
                     PlannedRecipes(lastWeek),
-                    days,
+                    nights,
                     query.Today,
                     query.Without.ToHashSet(),
-                    foodsByRecipe,
-                    roster
+                    foodsByRecipe
                 )
             )
         );

@@ -13,6 +13,18 @@ public class SuggestingMeals
 
     private static ProposalRecipe Recipe(string title) => new(Guid.NewGuid(), title);
 
+    private static readonly Dictionary<string, Eater> Known = [];
+
+    private static Eater Named(string name)
+    {
+        lock (Known)
+        {
+            if (!Known.TryGetValue(name, out var eater))
+                Known[name] = eater = new Eater(Guid.NewGuid(), name, null, []);
+            return eater;
+        }
+    }
+
     private static WeekProposal Propose(
         IReadOnlyList<ProposalRecipe> recipes,
         IReadOnlyList<DateOnly> days,
@@ -30,11 +42,16 @@ public class SuggestingMeals
                 lastCooked ?? new Dictionary<Guid, DateOnly>(),
                 (plannedThisWeek ?? []).Select(r => r.Id).ToHashSet(),
                 (plannedLastWeek ?? []).Select(r => r.Id).ToHashSet(),
-                days,
+                [
+                    .. days.Select(d => new ProposalNight(
+                        d,
+                        [.. (verdicts ?? []).Select(v => v.EaterName).Distinct().Select(Named)],
+                        null
+                    )),
+                ],
                 today ?? Today,
                 (without ?? []).Select(r => r.Id).ToHashSet(),
-                new Dictionary<Guid, IReadOnlyList<LineFood>>(),
-                []
+                new Dictionary<Guid, IReadOnlyList<LineFood>>()
             )
         );
 
@@ -46,7 +63,7 @@ public class SuggestingMeals
         ];
 
     private static ProposalVerdict Said(ProposalRecipe recipe, string eater, Verdict verdict) =>
-        new(recipe.Id, eater, verdict);
+        new(recipe.Id, Named(eater).Id, eater, verdict);
 
     private static IReadOnlyDictionary<Guid, DateOnly> Cooked(
         params (ProposalRecipe Recipe, DateOnly On)[] cooked

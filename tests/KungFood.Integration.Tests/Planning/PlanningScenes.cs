@@ -49,6 +49,39 @@ internal static class PlanningScenes
             )
         ).Value;
 
+    public static async Task<Recipe> RecipeTaking(
+        this UseCaseSystem app,
+        Caller who,
+        string title,
+        int? totalMinutes,
+        params string[] lines
+    ) =>
+        (
+            await app.Send<Result<Recipe>>(
+                new CreateRecipe(
+                    who,
+                    title,
+                    [
+                        new IngredientGroupDraft(
+                            null,
+                            [
+                                .. lines.Select(l => new IngredientLineDraft(
+                                    l,
+                                    null,
+                                    null,
+                                    null,
+                                    null,
+                                    null
+                                )),
+                            ]
+                        ),
+                    ],
+                    [],
+                    Facts: new RecipeFactsDraft(TotalMinutes: totalMinutes)
+                )
+            )
+        ).Value;
+
     public static Task<Recipe> MakeRecipeWith(
         this UseCaseSystem app,
         Caller who,

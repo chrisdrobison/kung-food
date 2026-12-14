@@ -30,7 +30,9 @@ internal static class WeekPlanMapping
                 .. proposal.Days.Select(d => new ProposedDayDetail(
                     d.Day,
                     d.Pick is { } pick ? ToDetail(pick) : null,
-                    [.. d.Alternates.Select(ToDetail)]
+                    [.. d.Alternates.Select(ToDetail)],
+                    [.. d.Eaters.Select(e => new PlannedEaterDetail(e.Id, e.Name))],
+                    d.BudgetMinutes
                 )),
             ],
             proposal.LeftOut

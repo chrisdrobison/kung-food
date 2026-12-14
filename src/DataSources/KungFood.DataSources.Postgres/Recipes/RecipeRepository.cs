@@ -25,7 +25,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                         db
                             .Database.SqlQuery<RecipeListRow>(
                                 $"""
-                                SELECT r."Id", r."Title", r."CreatedAt", r."Tags"
+                                SELECT r."Id", r."Title", r."CreatedAt", r."Tags", r."TotalMinutes"
                                 FROM "Recipes" r
                                 WHERE r."HouseholdId" = {householdId}
                                   AND r."TagKeys" @> {keys}::text[]
@@ -39,7 +39,13 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                     cancellationToken
                 )
             )
-                .Select(r => new RecipeListing(r.Id, r.Title, r.CreatedAt, Tags: r.Tags))
+                .Select(r => new RecipeListing(
+                    r.Id,
+                    r.Title,
+                    r.CreatedAt,
+                    Tags: r.Tags,
+                    TotalMinutes: r.TotalMinutes
+                ))
                 .OrderBy(r => r.Title, StringComparer.InvariantCultureIgnoreCase)
                 .ThenBy(r => r.Id),
         ];

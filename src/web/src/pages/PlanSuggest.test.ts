@@ -76,8 +76,8 @@ async function suggest(app: Awaited<ReturnType<typeof open>>) {
 
 const proposal = (): WeekProposalDetail => ({
   days: [
-    { day: wednesday, pick: recipe(dalId, 'Dal', ['Ada and Sam loved it', 'Not cooked for 6 weeks']), alternates: [recipe(breadId, 'Soda bread'), recipe(stewId, 'Stew')] },
-    { day: thursday, pick: recipe(pieId, 'Pie'), alternates: [] },
+    { day: wednesday, pick: recipe(dalId, 'Dal', ['Ada and Sam loved it', 'Not cooked for 6 weeks']), alternates: [recipe(breadId, 'Soda bread'), recipe(stewId, 'Stew')], eaters: [sam], budgetMinutes: null },
+    { day: thursday, pick: recipe(pieId, 'Pie'), alternates: [], eaters: [sam], budgetMinutes: null },
   ],
   leftOut: 0,
 })
@@ -146,7 +146,7 @@ describe('suggesting meals for the week', () => {
     hook('suggest-go').click()
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull())
 
-    expect(sent).toEqual({ days: [wednesday, '2026-12-19', '2026-12-20'], today: wednesday, without: [] })
+    expect(sent).toEqual({ days: [wednesday, '2026-12-19', '2026-12-20'], today: wednesday, without: [], nights: [] })
     const day = proposedDay(wednesday)
     expect(day.querySelector('[data-plan-proposed-pick]')!.getAttribute('data-recipe-id')).toBe(dalId)
     expect(text(day.querySelector('[data-plan-proposed-pick] a'))).toBe('Dal')
@@ -199,7 +199,7 @@ describe('suggesting meals for the week', () => {
     hook('suggest-accept').click()
 
     await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull())
-    expect(sent).toEqual({ picks: [{ day: wednesday, recipeId: breadId }] })
+    expect(sent).toEqual({ picks: [{ day: wednesday, recipeId: breadId, eaterIds: [sam.id] }] })
     await vi.waitFor(() => expect(app.root.textContent).toContain('Soda bread'))
   })
 
@@ -209,7 +209,7 @@ describe('suggesting meals for the week', () => {
     const app = await open({
       [`POST ${weekPath}/proposal`]: async (request) => {
         sent.push(await request.json())
-        return Response.json(sent.length === 1 ? proposal() : { days: [{ day: wednesday, pick: recipe('77777777-0000-4000-8000-000000000001', 'Rice'), alternates: [] }] })
+        return Response.json(sent.length === 1 ? proposal() : { days: [{ day: wednesday, pick: recipe('77777777-0000-4000-8000-000000000001', 'Rice'), alternates: [], eaters: [sam], budgetMinutes: null }] })
       },
     })
     await suggest(app)
@@ -222,7 +222,7 @@ describe('suggesting meals for the week', () => {
 
   it('says so when no recipe can be suggested', async () => {
     current = plan([])
-    const app = await open({ [`POST ${weekPath}/proposal`]: () => Response.json({ days: [{ day: wednesday, pick: null, alternates: [] }] }) })
+    const app = await open({ [`POST ${weekPath}/proposal`]: () => Response.json({ days: [{ day: wednesday, pick: null, alternates: [], eaters: [sam], budgetMinutes: null }] }) })
     await openDialog(app)
 
     hook('suggest-go').click()
@@ -258,7 +258,7 @@ describe('suggesting meals for the week', () => {
 
   it('explains an empty answer by the recipes left out', async () => {
     current = plan([])
-    const app = await open({ [`POST ${weekPath}/proposal`]: () => Response.json({ days: [{ day: wednesday, pick: null, alternates: [] }], leftOut: 2 }) })
+    const app = await open({ [`POST ${weekPath}/proposal`]: () => Response.json({ days: [{ day: wednesday, pick: null, alternates: [], eaters: [sam], budgetMinutes: null }], leftOut: 2 }) })
     await openDialog(app)
 
     hook('suggest-go').click()
@@ -272,7 +272,7 @@ describe('suggesting meals for the week', () => {
     current = plan([])
     const app = await open({
       [`POST ${weekPath}/proposal`]: () =>
-        Response.json({ days: [{ day: wednesday, pick: recipe(dalId, 'Dal'), alternates: [] }, { day: thursday, pick: null, alternates: [] }] }),
+        Response.json({ days: [{ day: wednesday, pick: recipe(dalId, 'Dal'), alternates: [], eaters: [sam], budgetMinutes: null }, { day: thursday, pick: null, alternates: [], eaters: [sam], budgetMinutes: null }] }),
     })
     await suggest(app)
 
@@ -312,5 +312,86 @@ describe('suggesting meals for the week', () => {
     await suggest(app)
 
     expect(dialog()!.querySelector('[role="status"]')!.textContent).toBe('Showing suggested meals.')
+  })
+  describe('who is eating and how long the cook has, night by night', () => {
+    const ada = { id: 'aaaaaaaa-0000-4000-8000-000000000002', name: 'Ada' }
+    const chip = (day: string, id: string) => dialog()!.querySelector<HTMLButtonElement>(`[data-plan-suggest-day][data-day="${day}"] [data-eater-id="${id}"]`)!
+    const limitOf = (day: string) => dialog()!.querySelector<HTMLSelectElement>(`[data-plan-suggest-day][data-day="${day}"] [data-plan-suggest-limit] select`)!
+
+    it('shows each ticked day with everyone eating and no time limit, and leaves a day alone that is not ticked', async () => {
+      current = { ...plan([planned('m1', friday)]), eaters: [sam, ada] }
+      const app = await open()
+      await openDialog(app)
+
+      expect(chip(wednesday, sam.id).getAttribute('aria-pressed')).toBe('true')
+      expect(chip(wednesday, ada.id).getAttribute('aria-pressed')).toBe('true')
+      expect(limitOf(wednesday).value).toBe('')
+      expect([...limitOf(wednesday).options].map((option) => option.textContent)).toEqual(['Any', '30 minutes', '45 minutes', '60 minutes'])
+      expect(dialog()!.querySelector(`[data-plan-suggest-day][data-day="${friday}"] [data-plan-suggest-night]`)).toBeNull()
+    })
+
+    it('sends the eaters and the limit of only the nights that differ from everyone with no limit', async () => {
+      current = { ...plan([]), eaters: [sam, ada] }
+      let sent: { nights: unknown } | null = null
+      const app = await open({
+        [`POST ${weekPath}/proposal`]: async (request) => {
+          sent = await request.json()
+          return Response.json(proposal())
+        },
+      })
+      await openDialog(app)
+
+      chip(wednesday, ada.id).click()
+      await vi.waitFor(() => expect(chip(wednesday, ada.id).getAttribute('aria-pressed')).toBe('false'))
+      limitOf(thursday).value = '45'
+      limitOf(thursday).dispatchEvent(new Event('change'))
+      hook('suggest-go').click()
+      await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull())
+
+      expect(sent!.nights).toEqual([
+        { day: wednesday, eaterIds: [sam.id] },
+        { day: thursday, budgetMinutes: 45 },
+      ])
+    })
+
+    it('keeps at least one eater on a night', async () => {
+      current = { ...plan([]), eaters: [sam, ada] }
+      const app = await open()
+      await openDialog(app)
+
+      chip(wednesday, ada.id).click()
+      await vi.waitFor(() => expect(chip(wednesday, ada.id).getAttribute('aria-pressed')).toBe('false'))
+      chip(wednesday, sam.id).click()
+
+      await vi.waitFor(() => expect(chip(wednesday, sam.id).getAttribute('aria-pressed')).toBe('true'))
+    })
+
+    it('asks nothing about who is eating when there is one eater', async () => {
+      current = plan([])
+      const app = await open()
+      await openDialog(app)
+
+      expect(dialog()!.querySelector('[data-plan-suggest-eaters]')).toBeNull()
+      expect(limitOf(wednesday)).not.toBeNull()
+    })
+
+    it('says who and how long a proposed night was for and adds its meal for those eaters', async () => {
+      current = { ...plan([]), eaters: [sam, ada] }
+      let accepted: unknown = null
+      const app = await open({
+        [`POST ${weekPath}/proposal`]: () =>
+          Response.json({ days: [{ day: wednesday, pick: recipe(dalId, 'Dal', ['Ready in 25 minutes']), alternates: [], eaters: [sam], budgetMinutes: 30 }], leftOut: 0 }),
+        [`POST ${weekPath}/proposal/accepted`]: async (request) => {
+          accepted = await request.json()
+          return Response.json(plan([]))
+        },
+      })
+      await suggest(app)
+
+      expect(text(proposedDay(wednesday).querySelector('[data-plan-proposed-night]'))).toBe('Sam · 30 minutes or less')
+      hook('suggest-accept').click()
+      await vi.waitFor(() => expect(accepted).not.toBeNull())
+      expect(accepted).toEqual({ picks: [{ day: wednesday, recipeId: dalId, eaterIds: [sam.id] }] })
+    })
   })
 })

@@ -10,4 +10,6 @@ internal sealed class RecipeListRow
     public DateTimeOffset CreatedAt { get; set; }
 
     public string[] Tags { get; set; } = [];
+
+    public int? TotalMinutes { get; set; }
 }

@@ -74,3 +74,13 @@ Pantry fit, use-by and the pantry-first dial (epic 25); equipment and season; br
 3. **Refusing a hand-added meal with an allergy.** The person adding it may know something the catalogue does not; the app warns and they decide.
 4. **A model choosing the meals.** It forgets constraints and repeats itself ([research 05](../research/05-integrations-ai.md)).
 5. **Storing the night inputs on the week.** Nothing else reads them, and a stored draft would need cleaning up.
+
+## Addendum: issue 309, the night inputs
+
+1. **Request.** `WeekProposalRequest` keeps `days` and gains `nights`, a list of `{day, eaterIds?, budgetMinutes?}`. A day with no entry is for every current eater with no budget, so an old client is unchanged. A night's day must be one of the days asked for, named once (`proposal-days-invalid`). Eaters go through the rules of a planned meal's eaters (`planned-meal-eaters-invalid`). A budget is 5 to 600 minutes (`NightRules.MinBudget`, `MaxBudget`), refused with `proposal-budget-invalid`. The MCP tool `propose_week_plan` takes the same `nights`.
+2. **Answer.** Each proposed day echoes its eaters (ids and names) and its budget, so accepting sends the night's eaters in each pick's `eaterIds` (a pick already carried them) and an assistant passes a day's eaters from `propose_week_plan` to `commit_week_plan`.
+3. **`LeftOut`** counts recipes that, on every night asked for, have an allergy or avoided-food fault. A recipe kept from only some nights, or by time or refusals, is not counted, so "left out for foods someone does not eat" stays true of what it counts.
+4. **Verdicts.** `ProposalVerdict` carries the eater's id, their latest verdict and the one before. `ICookLogRepository.ListLatestVerdictsAsync` became `ListRecentVerdictsAsync`: still one query, now each eater's two newest verdicts per recipe, newest first. A night's points and reasons use only the verdicts of its eaters. `RefusedTwice` needs both verdicts to be `Refused`.
+5. **Time reason.** "Ready in 25 minutes" is given only on a budgeted night for a recipe with a time, and comes after the verdict reasons and before the recency reason, inside the limit of 3. A recipe with no time on a budgeted night has no such reason and the -2 of point 5.
+6. **Faults shape.** `NightRules.Faults(eaters, budget, foods, totalMinutes, verdicts)` returns `NightFault`s (kind, eater, food, minutes and budget as they apply) in the order of point 3: allergies, then avoided foods (by food, then eater), then time, then refusals (by eater). `PlanCheck` will call it as it is.
+7. **Sheet.** The Suggest sheet offers a time limit of Any, 30, 45 or 60 minutes per ticked day, and a name per eater to take off that day when the household has more than one eater; at least one stays.

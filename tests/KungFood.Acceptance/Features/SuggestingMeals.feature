@@ -15,3 +15,13 @@ Feature: Suggesting meals for the week
     And "Lentil soup" is offered as another choice for today, saying "Casey Cook loved it"
     When I add the suggested meals to my plan
     Then today lists the meal "Apple pie" for everyone
+
+  Scenario: A night's own eaters and time limit decide who the suggested meal is added for
+    Given "Casey Cook" has created an account and is signed in
+    And my household has a child "Robin"
+    And my household has a recipe "Apple pie" with the ingredient "apples" and the step "Bake."
+    When I open my plan
+    And I ask for suggested meals for the empty days, without "Robin" today and within 30 minutes
+    Then the suggestion for today says it is for "Casey Cook · 30 minutes or less"
+    When I add the suggested meals to my plan
+    Then today lists the meal "Apple pie" for "Casey Cook" only

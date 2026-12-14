@@ -25,6 +25,8 @@ Taking recipes out (`Features/TakingRecipesOut.feature`): a member downloads one
 Bringing an archive back in (the same feature file): the zip just downloaded is uploaded on the account page and the summary says what was added and what was already here; a second scenario renames the recipe inside the zip first so it is added (`Screens/ExportScreen.cs`).
 Warning of foods on the plan (`Features/WarningOfFoodsOnThePlan.feature`, `Steps/WarningOfFoodsOnThePlanSteps.cs`, `Screens/PlanScreen.cs`): a member marks an eater allergic to a food, plans a recipe with it for today, sees the warning on the meal and the limits text, edits the meal so that eater no longer eats it, and the warning goes. The edit dialog closes before the journey ends.
 
+Suggesting meals for a night (`Features/SuggestingMeals.feature`, second scenario): a member takes a child off today's night and sets a 30 minute limit in the Suggest sheet, sees who the night is for, and the added meal lists only the member as eating.
+
 People who eat here (`Features/PeopleWhoEatHere.feature`, `Screens/PeopleScreen.cs`): a member adds a child on the account page, sees them under the foods someone does not eat, finds a verdict row for them in the cook form, and removes them after the question. The cook form is closed before the next page is opened.
 
 ## References

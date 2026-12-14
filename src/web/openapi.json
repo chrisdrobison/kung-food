@@ -6278,7 +6278,7 @@
           "WeekPlans"
         ],
         "summary": "Proposes recipes for days of a week.",
-        "description": "Chosen by code from the household\u0027s recipes, what each eater last said of them, when each was last cooked and what the week and\nthe week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an\nanswer. A recipe already planned in the week is never proposed, nor one in \u0060without\u0060. The same facts always give the same answer.\nIt changes nothing, and is a POST only because of its body. The client passes its own date as \u0060today\u0060.",
+        "description": "Chosen by code from the household\u0027s recipes, what each eater last said of them, when each was last cooked and what the week and\nthe week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an\nanswer. A recipe already planned in the week is never proposed, nor one in \u0060without\u0060, nor on a day when someone eating that day is allergic to or avoids\na food in it, when it takes longer than that day\u0027s time limit, or when someone eating that day refused it at both of their last two verdicts. \u0060nights\u0060 say who eats and the\nlimit for some days; the rest are for everyone with no limit. The same facts always give the same answer.\nIt changes nothing, and is a POST only because of its body. The client passes its own date as \u0060today\u0060.",
         "operationId": "ProposeWeek",
         "parameters": [
           {
@@ -6335,7 +6335,7 @@
             }
           },
           "400": {
-            "description": "The week is not a Monday (\u0060week-invalid\u0060), no day is named, a day is named twice, is not in the week or is before \u0060today\u0060 (\u0060proposal-days-invalid\u0060), or \u0060without\u0060 names more than 100 recipes (\u0060proposal-without-too-long\u0060). Or the request header is missing.",
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), no day is named, a day is named twice, is not in the week or is before \u0060today\u0060, or a night is named twice or for a day not asked for (\u0060proposal-days-invalid\u0060), \u0060without\u0060 names more than 100 recipes (\u0060proposal-without-too-long\u0060), a time limit is not 5 to 600 minutes (\u0060proposal-budget-invalid\u0060), or a night\u0027s eaters are none, unknown or repeated (\u0060planned-meal-eaters-invalid\u0060). Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -6373,7 +6373,7 @@
           "WeekPlans"
         ],
         "summary": "Adds the recipes of a proposal to a week.",
-        "description": "Each pick becomes a recipe meal at the end of its day, at scale 1, for everyone in the household, with no note, all in one change:\nif one cannot be added none is. The picks need not have come from a proposal, and a recipe already planned that week may be added again.",
+        "description": "Each pick becomes a recipe meal at the end of its day, at scale 1, for the eaters it names or everyone in the household, with no note, all in one change:\nif one cannot be added none is. The picks need not have come from a proposal, and a recipe already planned that week may be added again.",
         "operationId": "AcceptWeekProposal",
         "parameters": [
           {
@@ -6430,7 +6430,7 @@
             }
           },
           "400": {
-            "description": "The week is not a Monday (\u0060week-invalid\u0060), a day is not in it (\u0060planned-place-invalid\u0060), or there is no pick, more than 100, or a recipe twice (\u0060proposal-picks-invalid\u0060). Or the request header is missing.",
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), a day is not in it (\u0060planned-place-invalid\u0060), or there is no pick, more than 100, or a recipe twice (\u0060proposal-picks-invalid\u0060), or a pick\u0027s eaters are none, unknown or repeated (\u0060planned-meal-eaters-invalid\u0060). Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -9761,6 +9761,41 @@
           }
         }
       },
+      "ProposalNightRequest": {
+        "required": [
+          "day"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The calendar date, \u0060yyyy-MM-dd\u0060; one of the request\u0027s \u0060days\u0060, named once.",
+            "format": "date"
+          },
+          "eaterIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The eaters of that night; leave out for everyone in the household. Not empty, each once, each in the household."
+          },
+          "budgetMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The most minutes a recipe may take, 5 to 600; leave out for no limit. A recipe with no total time passes it but ranks lower.",
+            "format": "int32"
+          }
+        },
+        "description": "Who eats on a day being proposed for, and how long the cook has."
+      },
       "ProposalPickRequest": {
         "required": [
           "day",
@@ -9777,6 +9812,17 @@
             "type": "string",
             "description": "The recipe\u0027s id.",
             "format": "uuid"
+          },
+          "eaterIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Who eats it; leave out for everyone in the household. Not empty, each once, each in the household."
           }
         },
         "description": "A recipe to put on a day."
@@ -9785,7 +9831,9 @@
         "required": [
           "day",
           "pick",
-          "alternates"
+          "alternates",
+          "eaters",
+          "budgetMinutes"
         ],
         "type": "object",
         "properties": {
@@ -9811,6 +9859,23 @@
               "$ref": "#/components/schemas/ProposedRecipeDetail"
             },
             "description": "Up to two more recipes that could take the day; none when no recipe is left."
+          },
+          "eaters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedEaterDetail"
+            },
+            "description": "Who the day was proposed for, to pass on when the recipe is added."
+          },
+          "budgetMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The time limit the day was proposed for; left out when there was none.",
+            "format": "int32"
           }
         },
         "description": "What is proposed for one day."
@@ -11430,7 +11495,7 @@
               "integer",
               "string"
             ],
-            "description": "How many recipes that could have been proposed were left out because an eater of the household does not eat a food the catalogue found in them. Recipes already planned that week or named in \u0060without\u0060 are not counted. Kept to the foods the catalogue recognises, so it is no promise about the rest.",
+            "description": "How many recipes that could have been proposed were left out from every day asked for because an eater of that day does not eat a food the catalogue found in them. A recipe kept from only some days is not counted, and nor are recipes already planned that week or named in \u0060without\u0060. Kept to the foods the catalogue recognises, so it is no promise about the rest.",
             "format": "int32"
           }
         },
@@ -11466,6 +11531,16 @@
               "format": "uuid"
             },
             "description": "Recipes to leave out, at most 100; the ones an earlier answer showed, when asking for others."
+          },
+          "nights": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProposalNightRequest"
+            },
+            "description": "Who eats and the time limit of some of the \u0060days\u0060; a day with no entry is for everyone with no limit."
           }
         },
         "description": "What to propose meals for."

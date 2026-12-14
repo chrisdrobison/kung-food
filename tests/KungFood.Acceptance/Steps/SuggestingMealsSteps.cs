@@ -9,6 +9,20 @@ public sealed class SuggestingMealsSteps(AppScreens screens)
     [When("I ask for suggested meals for the empty days")]
     public Task WhenIAskForSuggestedMeals() => screens.Plan.SuggestMealsAsync();
 
+    [When(
+        "I ask for suggested meals for the empty days, without {string} today and within {int} minutes"
+    )]
+    public Task WhenIAskWithoutAndWithin(string eater, int minutes) =>
+        screens.Plan.SuggestMealsForTodayWithoutAsync(eater, minutes);
+
+    [Then("the suggestion for today says it is for {string}")]
+    public Task ThenTheSuggestionSaysItIsFor(string words) =>
+        screens.Plan.ShouldSayTodayWasSuggestedForAsync(words);
+
+    [Then("today lists the meal {string} for {string} only")]
+    public Task ThenTodayListsTheMealForOnly(string title, string eater) =>
+        screens.Plan.ShouldListTodayForOnlyAsync(title, eater);
+
     [Then("the suggestion for today is {string}, because it says {string}")]
     public Task ThenTheSuggestionForToday(string title, string reason) =>
         screens.Plan.ShouldSuggestForTodayAsync(title, reason);

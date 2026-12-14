@@ -112,6 +112,37 @@ public sealed class PlanScreen(Device device)
         await Expect(Dialog.Locator("[data-plan-proposed-day]").First).ToBeVisibleAsync();
     }
 
+    public async Task SuggestMealsForTodayWithoutAsync(string eater, int minutes)
+    {
+        await Page.Locator("[data-plan-suggest]").ClickAsync();
+        var night = Dialog.Locator($"[data-plan-suggest-day][data-day='{await TodayAsync()}']");
+        await night
+            .Locator("[data-plan-suggest-eater]")
+            .Filter(new() { HasText = eater })
+            .ClickAsync();
+        await night
+            .Locator("[data-plan-suggest-limit] select")
+            .SelectOptionAsync(minutes.ToString());
+        var go = Dialog.Locator("[data-plan-suggest-go]");
+        await device.Page.RunAndWaitForResponseAsync(
+            () => go.ClickAsync(),
+            response =>
+                response.Url.EndsWith("/proposal", StringComparison.Ordinal)
+                && response.Request.Method == "POST"
+        );
+        await Expect(Dialog.Locator("[data-plan-proposed-day]").First).ToBeVisibleAsync();
+    }
+
+    public async Task ShouldSayTodayWasSuggestedForAsync(string words) =>
+        await Expect(ProposedToday(await TodayAsync()).Locator("[data-plan-proposed-night]"))
+            .ToHaveTextAsync(words);
+
+    public async Task ShouldListTodayForOnlyAsync(string title, string eater)
+    {
+        var meal = Today.Locator("[data-planned-meal]").Filter(new() { HasText = title });
+        await Expect(meal.Locator("[data-planned-eaters]")).ToHaveTextAsync($"Eating: {eater}");
+    }
+
     public async Task ShouldSuggestForTodayAsync(string title, string reason)
     {
         var pick = ProposedToday(await TodayAsync()).Locator("[data-plan-proposed-pick]");

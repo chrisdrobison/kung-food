@@ -14,6 +14,8 @@ public class McpPlanningOverTheApi
 {
     private static readonly DateOnly Monday = WeekPlanRules.MondayOf(new DateOnly(2090, 6, 4));
 
+    private static readonly Guid Robin = Guid.NewGuid();
+
     private static string Day(int fromMonday) => Monday.AddDays(fromMonday).ToString("yyyy-MM-dd");
 
     private static object Meal(string day, Guid recipe) =>
@@ -86,9 +88,11 @@ public class McpPlanningOverTheApi
                         new ProposedDay(
                             Monday,
                             new ProposedRecipe(dal, "Dal", ["Never cooked"]),
-                            [new ProposedRecipe(chili, "Chili", [])]
+                            [new ProposedRecipe(chili, "Chili", [])],
+                            [new ProposedEater(Robin, "Robin")],
+                            30
                         ),
-                        new ProposedDay(Monday.AddDays(1), null, []),
+                        new ProposedDay(Monday.AddDays(1), null, [], [], null),
                     ],
                     2
                 )
@@ -118,6 +122,11 @@ public class McpPlanningOverTheApi
             .That(days[0].GetProperty("alternates")[0].GetProperty("title").GetString())
             .IsEqualTo("Chili");
         await Assert.That(days[1].GetProperty("pick").ValueKind).IsEqualTo(JsonValueKind.Null);
+        await Assert
+            .That(days[0].GetProperty("eaters")[0].GetProperty("id").GetGuid())
+            .IsEqualTo(Robin);
+        await Assert.That(days[0].GetProperty("budgetMinutes").GetInt32()).IsEqualTo(30);
+        await Assert.That(answer.Text).Contains(Robin.ToString()).And.Contains("up to 30 minutes");
         await Assert.That(answer.Structured.GetProperty("leftOut").GetInt32()).IsEqualTo(2);
         await Assert
             .That(answer.Structured.GetProperty("limits").GetString())
@@ -143,6 +152,74 @@ public class McpPlanningOverTheApi
         await Assert.That(asked.Days!).IsEquivalentTo([Monday.AddDays(4), Monday.AddDays(5)]);
         await Assert.That(answer.IsToolError).IsFalse();
         await Assert.That(answer.Text).Contains("no empty day left");
+    }
+
+    [Test]
+    public async Task Propose_passes_each_nights_eaters_and_budget_on()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+        site.Answer<ProposeWeek>(Result.Ok(new WeekProposal([])));
+
+        var answer = await Propose(
+            site,
+            token,
+            new
+            {
+                date = Day(0),
+                days = new[] { Day(4), Day(5) },
+                nights = new object[]
+                {
+                    new
+                    {
+                        day = Day(4),
+                        eaterIds = new[] { Robin.ToString() },
+                        budgetMinutes = 30,
+                    },
+                    new { day = Day(5) },
+                },
+            }
+        );
+
+        var asked = site.Sent<ProposeWeek>().Single();
+        await Assert.That(answer.IsToolError).IsFalse();
+        await Assert.That(asked.Nights!.Count).IsEqualTo(2);
+        await Assert.That(asked.Nights[0].Day).IsEqualTo(Monday.AddDays(4));
+        await Assert.That(asked.Nights[0].EaterIds!).IsEquivalentTo([Robin]);
+        await Assert.That(asked.Nights[0].BudgetMinutes).IsEqualTo(30);
+        await Assert.That(asked.Nights[1].EaterIds).IsNull();
+        await Assert.That(asked.Nights[1].BudgetMinutes).IsNull();
+    }
+
+    [Test]
+    public async Task Propose_turns_a_budget_or_eaters_the_planner_refuses_and_an_unreadable_night_into_tool_errors()
+    {
+        (IError Refusal, string Expected)[] refusals =
+        [
+            (new ProposalBudgetInvalid(5, 600), "5 to 600"),
+            (new PlannedMealEatersInvalid(PlannedMealEatersProblem.Unknown), "eaterref"),
+        ];
+        foreach (var (refusal, expected) in refusals)
+        {
+            using var site = new McpSite();
+            var token = site.Token(AccessTokenPermissions.ReadOnly);
+            site.Answer<ProposeWeek>(Result.Fail<WeekProposal>(refusal));
+
+            var answer = await Propose(site, token, new { date = Day(0) });
+
+            await Assert.That(answer.IsToolError).IsTrue();
+            await Assert.That(answer.Text.ToLowerInvariant()).Contains(expected);
+        }
+
+        using var unread = new McpSite();
+        var badEater = await Propose(
+            unread,
+            unread.Token(AccessTokenPermissions.ReadOnly),
+            new { nights = new[] { new { day = Day(1), eaterIds = new[] { "sam" } } } }
+        );
+
+        await Assert.That(badEater.IsToolError).IsTrue();
+        await Assert.That(unread.Sent<ProposeWeek>()).IsEmpty();
     }
 
     [Test]

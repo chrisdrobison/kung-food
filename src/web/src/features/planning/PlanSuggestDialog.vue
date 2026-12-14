@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import type { ProposedDayDetail, WeekPlanDetail, WeekProposalDetail } from '@/api'
+import type { ProposalNightRequest, ProposalPickRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import AppSelect from '@/ui/AppSelect.vue'
+import AppToggleChip from '@/ui/AppToggleChip.vue'
 import { failureMessage } from './planningSource'
 import { dayInWords, weekDays } from './weekDates'
 
 const props = defineProps<{
   week: WeekPlanDetail
   today: string
-  propose: (days: string[], without: string[]) => Promise<WeekProposalDetail>
+  propose: (days: string[], without: string[], nights: ProposalNightRequest[]) => Promise<WeekProposalDetail>
   /** Whether the meals were added. */
-  accept: (picks: { day: string; recipeId: string }[]) => Promise<boolean>
+  accept: (picks: ProposalPickRequest[]) => Promise<boolean>
   problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -29,6 +31,40 @@ const mealsWords = (day: string) => {
 
 const ticked = ref<Record<string, boolean>>(Object.fromEntries(days.value.map((day) => [day, mealsOn(day) === 0])))
 const chosen = computed(() => days.value.filter((day) => ticked.value[day]))
+
+const limits = [
+  { label: 'Any', value: '' },
+  { label: '30 minutes', value: '30' },
+  { label: '45 minutes', value: '45' },
+  { label: '60 minutes', value: '60' },
+]
+const everyone = () => props.week.eaters.map((eater) => eater.id)
+const eating = ref<Record<string, string[]>>(Object.fromEntries(days.value.map((day) => [day, everyone()])))
+const limit = ref<Record<string, string>>(Object.fromEntries(days.value.map((day) => [day, ''])))
+
+function toggleEater(day: string, id: string) {
+  const now = eating.value[day] ?? []
+  if (now.includes(id) && now.length === 1) return
+  const next = now.includes(id) ? now.filter((other) => other !== id) : [...now, id]
+  eating.value[day] = props.week.eaters.map((eater) => eater.id).filter((each) => next.includes(each))
+}
+
+function nightsFor(forDays: string[]): ProposalNightRequest[] {
+  return forDays.flatMap((day) => {
+    const ids = eating.value[day] ?? everyone()
+    const minutes = Number(limit.value[day]) || null
+    const all = ids.length === props.week.eaters.length
+    if (all && minutes === null) return []
+    return [{ day, ...(all ? {} : { eaterIds: ids }), ...(minutes === null ? {} : { budgetMinutes: minutes }) }]
+  })
+}
+
+function nightWords(entry: ProposedDayDetail) {
+  const parts = []
+  if (entry.eaters.length < props.week.eaters.length) parts.push(entry.eaters.map((eater) => eater.name).join(', '))
+  if (entry.budgetMinutes != null) parts.push(`${entry.budgetMinutes} minutes or less`)
+  return parts.join(' · ')
+}
 
 const proposed = ref<ProposedDayDetail[] | null>(null)
 const seen = ref<string[]>([])
@@ -45,7 +81,9 @@ const leftOutWords = computed(() =>
     : `${leftOut.value} recipes were left out for foods someone does not eat; ${leftOutLimit}`,
 )
 
-const picks = computed(() => (proposed.value ?? []).flatMap((entry) => (entry.pick ? [{ day: entry.day, recipeId: entry.pick.recipeId }] : [])))
+const picks = computed<ProposalPickRequest[]>(() =>
+  (proposed.value ?? []).flatMap((entry) => (entry.pick ? [{ day: entry.day, recipeId: entry.pick.recipeId, eaterIds: entry.eaters.map((eater) => eater.id) }] : [])),
+)
 
 async function ask(forDays: string[], others: boolean) {
   if (working.value || forDays.length === 0) return
@@ -53,7 +91,7 @@ async function ask(forDays: string[], others: boolean) {
   error.value = null
   announcement.value = 'Looking for meals…'
   try {
-    const answer = await props.propose(forDays, seen.value.slice(-withoutLimit))
+    const answer = await props.propose(forDays, seen.value.slice(-withoutLimit), nightsFor(forDays))
     leftOut.value = Number(answer.leftOut) || 0
     const found = answer.days.some((entry) => entry.pick)
     if (!found) {
@@ -111,14 +149,30 @@ async function confirm() {
       <p class="sr-only" role="status" aria-live="polite" data-plan-suggest-announcement>{{ announcement }}</p>
 
       <template v-if="!proposed">
+        <p v-if="week.eaters.length > 1" class="text-ink-muted">Tap a name to take them off a day.</p>
         <ul class="divide-y divide-line">
-          <li v-for="day in days" :key="day">
-            <AppCheckbox
-              v-model="ticked[day]"
-              :label="mealsOn(day) > 0 ? `${dayInWords(day)} (${mealsWords(day)})` : dayInWords(day)"
-              :data-day="day"
-              data-plan-suggest-day
-            />
+          <li v-for="day in days" :key="day" :data-day="day" data-plan-suggest-day>
+            <AppCheckbox v-model="ticked[day]" :label="mealsOn(day) > 0 ? `${dayInWords(day)} (${mealsWords(day)})` : dayInWords(day)" />
+            <div v-if="ticked[day]" class="flex flex-wrap items-end gap-x-3 gap-y-2 pb-3 pl-8" data-plan-suggest-night>
+              <div
+                v-if="week.eaters.length > 1"
+                role="group"
+                :aria-label="`Eating on ${dayInWords(day)}`"
+                class="flex flex-wrap gap-1.5"
+                data-plan-suggest-eaters
+              >
+                <AppToggleChip
+                  v-for="eater in week.eaters"
+                  :key="eater.id"
+                  :label="eater.name"
+                  :pressed="(eating[day] ?? []).includes(eater.id)"
+                  :data-eater-id="eater.id"
+                  data-plan-suggest-eater
+                  @toggle="toggleEater(day, eater.id)"
+                />
+              </div>
+              <AppSelect v-model="limit[day]" label="Time" :options="limits" :name="`limit-${day}`" class="w-36" data-plan-suggest-limit />
+            </div>
           </li>
         </ul>
         <p v-if="working" class="text-ink-muted" data-plan-suggest-loading>Looking for meals…</p>
@@ -135,7 +189,10 @@ async function confirm() {
         <p v-if="leftOut > 0" class="break-words text-ink-muted" data-plan-suggest-left-out :data-count="leftOut">{{ leftOutWords }}</p>
         <section v-for="entry in proposed" :key="entry.day" class="space-y-2" data-plan-proposed-day :data-day="entry.day">
           <div class="flex items-start justify-between gap-2">
-            <h3 class="min-w-0 font-semibold">{{ dayInWords(entry.day) }}</h3>
+            <div class="min-w-0">
+              <h3 class="font-semibold">{{ dayInWords(entry.day) }}</h3>
+              <p v-if="nightWords(entry)" class="break-words text-sm text-ink-muted" data-plan-proposed-night>{{ nightWords(entry) }}</p>
+            </div>
             <AppButton
               variant="quiet"
               label="Leave out"

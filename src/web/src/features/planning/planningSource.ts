@@ -12,6 +12,8 @@ import {
   type Fraction,
   type NewPlannedMeal,
   type WeekAddedToShoppingListDetail,
+  type ProposalNightRequest,
+  type ProposalPickRequest,
   type WeekProposalDetail,
   type WeekPlanDetail,
 } from '@/api'
@@ -59,12 +61,12 @@ export async function addWeekToShopping(monday: string, mealIds: string[]): Prom
   return (await addWeekToShoppingList({ path: { householdId, monday }, body: { mealIds } })).data
 }
 
-export async function proposeMeals(monday: string, days: string[], today: string, without: string[]): Promise<WeekProposalDetail> {
+export async function proposeMeals(monday: string, days: string[], today: string, without: string[], nights: ProposalNightRequest[]): Promise<WeekProposalDetail> {
   const householdId = await useHouseholdStore().resolve()
-  return (await proposeWeek({ path: { householdId, monday }, body: { days, today, without } })).data
+  return (await proposeWeek({ path: { householdId, monday }, body: { days, today, without, nights } })).data
 }
 
-export async function acceptProposal(monday: string, picks: { day: string; recipeId: string }[]): Promise<WeekPlanDetail> {
+export async function acceptProposal(monday: string, picks: ProposalPickRequest[]): Promise<WeekPlanDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await acceptWeekProposal({ path: { householdId, monday }, body: { picks } })).data
 }

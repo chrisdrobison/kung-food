@@ -799,7 +799,9 @@ export const addWeekToShoppingList = <ThrowOnError extends boolean = true>(optio
  *
  * Chosen by code from the household's recipes, what each eater last said of them, when each was last cooked and what the week and
  * the week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an
- * answer. A recipe already planned in the week is never proposed, nor one in `without`. The same facts always give the same answer.
+ * answer. A recipe already planned in the week is never proposed, nor one in `without`, nor on a day when someone eating that day is allergic to or avoids
+ * a food in it, when it takes longer than that day's time limit, or when someone eating that day refused it at both of their last two verdicts. `nights` say who eats and the
+ * limit for some days; the rest are for everyone with no limit. The same facts always give the same answer.
  * It changes nothing, and is a POST only because of its body. The client passes its own date as `today`.
  */
 export const proposeWeek = <ThrowOnError extends boolean = true>(options: Options<ProposeWeekData, ThrowOnError>): RequestResult<ProposeWeekResponses, ProposeWeekErrors, ThrowOnError> => (options.client ?? client).post<ProposeWeekResponses, ProposeWeekErrors, ThrowOnError>({
@@ -814,7 +816,7 @@ export const proposeWeek = <ThrowOnError extends boolean = true>(options: Option
 /**
  * Adds the recipes of a proposal to a week.
  *
- * Each pick becomes a recipe meal at the end of its day, at scale 1, for everyone in the household, with no note, all in one change:
+ * Each pick becomes a recipe meal at the end of its day, at scale 1, for the eaters it names or everyone in the household, with no note, all in one change:
  * if one cannot be added none is. The picks need not have come from a proposal, and a recipe already planned that week may be added again.
  */
 export const acceptWeekProposal = <ThrowOnError extends boolean = true>(options: Options<AcceptWeekProposalData, ThrowOnError>): RequestResult<AcceptWeekProposalResponses, AcceptWeekProposalErrors, ThrowOnError> => (options.client ?? client).post<AcceptWeekProposalResponses, AcceptWeekProposalErrors, ThrowOnError>({
