@@ -19,6 +19,7 @@ internal static class ArchiveManifestJson
             writer.WriteNumber("photos", counts.Photos);
             writer.WriteNumber("photosSkipped", counts.PhotosSkipped);
             writer.WriteNumber("cookbooks", counts.Cookbooks);
+            writer.WriteNumber("cookLogEntries", counts.CookLogEntries);
             writer.WriteEndObject();
             writer.WriteEndObject();
         });
