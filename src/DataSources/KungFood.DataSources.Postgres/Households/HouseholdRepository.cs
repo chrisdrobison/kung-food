@@ -57,4 +57,21 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
 
         return households;
     }
+
+    public Task RenameAsync(
+        Guid householdId,
+        string name,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Households.Where(h => h.Id == householdId)
+                    .ExecuteUpdateAsync(
+                        set => set.SetProperty(h => h.Name, name),
+                        cancellationToken
+                    ),
+            cancellationToken
+        );
 }

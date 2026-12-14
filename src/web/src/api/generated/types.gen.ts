@@ -596,6 +596,16 @@ export type Fraction = {
 };
 
 /**
+ * What a household becomes.
+ */
+export type HouseholdChanges = {
+    /**
+     * What the household is called, at most 100 characters once trimmed.
+     */
+    name: null | string;
+};
+
+/**
  * A person with a login in a household.
  */
 export type HouseholdMember = {
@@ -4363,6 +4373,51 @@ export type GetHouseholdResponses = {
 };
 
 export type GetHouseholdResponse = GetHouseholdResponses[keyof GetHouseholdResponses];
+
+export type RenameHouseholdData = {
+    /**
+     * What the household becomes.
+     */
+    body: HouseholdChanges;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}';
+};
+
+export type RenameHouseholdErrors = {
+    /**
+     * The name is empty or too long, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The signed-in account is a member but not an owner.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type RenameHouseholdError = RenameHouseholdErrors[keyof RenameHouseholdErrors];
+
+export type RenameHouseholdResponses = {
+    /**
+     * The household as renamed.
+     */
+    200: HouseholdSummary;
+};
+
+export type RenameHouseholdResponse = RenameHouseholdResponses[keyof RenameHouseholdResponses];
 
 export type ListImportsData = {
     body?: never;
