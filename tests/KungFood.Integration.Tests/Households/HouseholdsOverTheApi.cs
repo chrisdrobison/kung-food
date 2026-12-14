@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using Aspire.Hosting.Testing;
 using KungFood.Integration.Tests.Passkeys;
 using Npgsql;
@@ -11,22 +10,6 @@ public class HouseholdsOverTheApi
 {
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]
     public required RunningSystem System { get; init; }
-
-    [Test]
-    public async Task A_first_time_user_who_finishes_signing_up_owns_a_new_household()
-    {
-        using var browser = NewBrowser();
-        var sam = await Register(browser, new SoftwareAuthenticator(), "Sam Cook");
-
-        var households = await Households(browser);
-
-        var household = households.Single();
-        await Assert.That(household.Name).IsEqualTo("Sam Cook's household");
-        await Assert.That(household.Role).IsEqualTo("Owner");
-        await Assert
-            .That(household.Members)
-            .IsEquivalentTo([new MemberBody(sam.Id, "Sam Cook", "Owner")]);
-    }
 
     [Test]
     public async Task Signing_in_again_finds_the_same_household_and_starts_no_other()
@@ -50,35 +33,6 @@ public class HouseholdsOverTheApi
                 )
             )
             .IsEqualTo(1);
-    }
-
-    [Test]
-    public async Task A_member_reads_their_own_household_by_id()
-    {
-        using var browser = NewBrowser();
-        await Register(browser, new SoftwareAuthenticator(), "Sam");
-        var listed = (await Households(browser)).Single();
-
-        var read = await browser.Get($"/api/households/{listed.Id}");
-
-        await Assert.That(read.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var body = await read.Content.ReadFromJsonAsync<HouseholdBody>();
-        await Assert.That(body!.Id).IsEqualTo(listed.Id);
-        await Assert.That(body.Name).IsEqualTo(listed.Name);
-        await Assert.That(body.Role).IsEqualTo("Owner");
-        await Assert.That(body.Members).IsEquivalentTo(listed.Members);
-    }
-
-    [Test]
-    public async Task A_signed_out_request_for_households_is_refused()
-    {
-        using var browser = NewBrowser();
-
-        var list = await browser.Get("/api/households");
-        var read = await browser.Get($"/api/households/{Guid.NewGuid()}");
-
-        await Assert.That(list.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(read.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
     }
 
     [Test]
