@@ -3,6 +3,7 @@ using KungFood.Application.Households;
 using KungFood.Domain.Households;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Wolverine;
@@ -43,6 +44,10 @@ internal sealed class EdgeOnlySite : IDisposable
     }
 
     public TestMessageContext Bus { get; } = new();
+
+    public TestServer Server => _site.Server;
+
+    public IServiceProvider Services => _site.Services;
 
     public void Member(Guid account, Guid household)
     {

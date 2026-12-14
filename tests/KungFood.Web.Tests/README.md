@@ -13,7 +13,7 @@ Tests of the API host, run in process through `Microsoft.AspNetCore.Mvc.Testing`
 
 ## Where things go
 
-One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocumentation.cs`. `BuiltSite.cs` builds the host.
+One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocumentation.cs`. `BuiltSite.cs` builds the host for the platform tests (documentation, contract, protection, serving the web app); it registers no repository of ours but the in-memory access tokens that `AccessTokensOverTheApi.cs` still uses.
 
 `EdgeOnlySite.cs` is the host with nothing behind it: Wolverine's `TestMessageContext` is the bus and answers each message with what the test told it, and a request is signed in by `TestAccountAuthentication`. A migrated slice's endpoints are tested over it, one test per endpoint and mapping (`CookbooksOverTheApi.cs`); what the slice does is not tested here ([tests README](../README.md#one-home-per-behaviour)).
 
@@ -25,6 +25,8 @@ One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocume
 ./build.ps1 Test-Web
 ```
 
+`McpSite.cs` is `EdgeOnlySite` with an access token in front: `Token(...)` stubs the bus's answer to the secret, so the MCP files (`McpOverTheApi.cs`, `McpPlanningOverTheApi.cs`, `McpSavingARecipeOverTheApi.cs`, `McpChangingTheShoppingListOverTheApi.cs`) test only what a tool sends and how it words the answer; what the handlers do is in `KungFood.Integration.Tests`. `FoodsAnEaterDoesNotEatOverTheApi.cs` is the same for the eater foods endpoints.
+
 `SearchingRecipesOverTheApi.cs` checks the wire shape of `GET .../recipes` with and without `q`, `match` on the item, and the `recipe-search-too-long` problem.
 
-`LiveShoppingListOverTheApi.cs` connects a real SignalR client (WebSockets, no negotiation) to the in-process host, signed in by a test authentication scheme that reads an `X-Test-Account` header (`TestAccountAuthentication.cs`) with a `MemberRoster` for the household member policy: a member receives `{entity, version}` after another changes the list, another household's member receives nothing and cannot connect (404), and a signed-out caller cannot (401).
+`LiveShoppingListOverTheApi.cs` connects a real SignalR client (WebSockets, no negotiation) to the in-process host, signed in by a test authentication scheme that reads an `X-Test-Account` header (`TestAccountAuthentication.cs`) over `EdgeOnlySite` and a real `IHouseholdNotices` (`Services`, `Server` expose them): a member receives `{entity, version}` after another changes the list, another household's member receives nothing and cannot connect (404), and a signed-out caller cannot (401).
