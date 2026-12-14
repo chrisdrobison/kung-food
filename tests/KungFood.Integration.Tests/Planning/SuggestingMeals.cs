@@ -1,0 +1,206 @@
+using FluentResults;
+using KungFood.Application.CookLog;
+using KungFood.Application.Planning;
+using KungFood.Domain.CookLog;
+using KungFood.Domain.Households;
+using KungFood.Domain.Planning;
+using KungFood.Domain.Recipes;
+using KungFood.Integration.Tests.UseCases;
+using TUnit.Assertions.Enums;
+using static KungFood.Integration.Tests.CookLog.CookLogScenes;
+using static KungFood.Integration.Tests.Planning.PlanningScenes;
+
+namespace KungFood.Integration.Tests.Planning;
+
+public class SuggestingMeals
+{
+    private static readonly DateOnly Today = Day(0);
+
+    [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
+    public required UseCaseSystem App { get; init; }
+
+    private Task<Result<WeekProposal>> Propose(
+        Caller who,
+        IReadOnlyList<DateOnly>? days,
+        IReadOnlyList<Guid>? without = null,
+        DateOnly? week = null,
+        DateOnly? today = null
+    ) =>
+        App.Send<Result<WeekProposal>>(
+            new ProposeWeek(who, week ?? Week, days, today ?? Today, without ?? [])
+        );
+
+    private async Task<WeekProposal> Proposed(Caller who, params DateOnly[] days) =>
+        (await Propose(who, days)).Value;
+
+    private async Task Cooked(
+        Caller who,
+        Recipe recipe,
+        DateOnly on,
+        params CookLogVerdictDraft[] verdicts
+    ) => await App.Recorded(who, recipe, Draft(on, verdicts: verdicts));
+
+    private async Task<Recipe[]> Recipes(Caller who, params string[] titles)
+    {
+        var made = new List<Recipe>();
+        foreach (var title in titles)
+            made.Add(await App.Recipe(who, title));
+        return [.. made];
+    }
+
+    private static string[] Titles(ProposedDay day) =>
+        [
+            .. (day.Pick is null ? [] : new[] { day.Pick.Title }).Concat(
+                day.Alternates.Select(a => a.Title)
+            ),
+        ];
+
+    [Test]
+    public async Task A_proposal_ranks_the_recipes_by_what_the_cook_log_says_and_names_why()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var robin = await App.Eater(sam, "Robin");
+        var recipes = await Recipes(sam, "Aa refused", "Bb loved", "Cc untried verdict");
+        var week = new DateOnly(2026, 12, 7);
+        await Cooked(sam, recipes[0], week, Says(robin.Id, Verdict.Refused));
+        await Cooked(sam, recipes[1], week, Says(robin.Id, Verdict.Loved));
+        await Cooked(sam, recipes[2], week);
+
+        var proposal = await Proposed(sam, Day(1));
+
+        var day = proposal.Days.Single();
+        await Assert
+            .That(Titles(day))
+            .IsEquivalentTo(
+                ["Bb loved", "Cc untried verdict", "Aa refused"],
+                CollectionOrdering.Matching
+            );
+        await Assert.That(day.Pick!.Title).IsEqualTo("Bb loved");
+        await Assert.That(day.Pick.Reasons).Contains("Robin loved it");
+        await Assert.That(day.Pick.Reasons).Contains("Cooked 7 days ago");
+        await Assert.That(day.Alternates[1].Reasons).Contains("Robin refused it");
+    }
+
+    [Test]
+    public async Task A_recipe_planned_this_week_is_not_proposed_and_one_planned_last_week_ranks_lower()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var recipes = await Recipes(sam, "Aa last week", "Bb this week", "Cc fresh");
+        await App.Plan(sam, recipes[0], Day(-5), week: Week.AddDays(-7));
+        await App.Plan(sam, recipes[1], Day(5));
+
+        var proposal = await Proposed(sam, Day(1));
+
+        await Assert
+            .That(Titles(proposal.Days[0]))
+            .IsEquivalentTo(["Cc fresh", "Aa last week"], CollectionOrdering.Matching);
+        await Assert
+            .That(proposal.Days[0].Alternates.Single().Reasons)
+            .IsEquivalentTo(["Never cooked", "Planned last week"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Recipes_to_leave_out_are_left_out()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var recipes = await Recipes(sam, "Aa", "Bb", "Cc");
+
+        var proposal = (await Propose(sam, [Day(1)], [recipes[0].Id, Guid.NewGuid()])).Value;
+
+        await Assert
+            .That(Titles(proposal.Days[0]))
+            .IsEquivalentTo(["Bb", "Cc"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Another_household_neither_has_its_recipes_proposed_nor_its_verdicts_counted()
+    {
+        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var mine = await Recipes(sam, "Aa mine", "Bb mine");
+        var theirs = await Recipes(alex, "Zz theirs");
+        await Cooked(
+            alex,
+            theirs[0],
+            new DateOnly(2026, 12, 7),
+            Says(alex.AccountId, Verdict.Loved)
+        );
+        await Cooked(sam, mine[0], new DateOnly(2026, 12, 7));
+        await Cooked(sam, mine[1], new DateOnly(2026, 12, 7));
+
+        var proposal = await Proposed(sam, Day(1));
+
+        await Assert
+            .That(Titles(proposal.Days[0]))
+            .IsEquivalentTo(["Aa mine", "Bb mine"], CollectionOrdering.Matching);
+        await Assert.That(proposal.Days[0].Pick!.Reasons).IsEquivalentTo(["Cooked 7 days ago"]);
+    }
+
+    [Test]
+    public async Task A_proposal_changes_nothing()
+    {
+        var sam = await App.NewHouseholdAsync();
+        await Recipes(sam, "Aa", "Bb");
+
+        await Proposed(sam, Day(1));
+
+        await Assert.That((await App.Read(sam)).Meals).IsEmpty();
+    }
+
+    [Test]
+    public async Task Days_that_are_none_repeated_outside_the_week_or_before_today_are_refused_and_today_is_allowed()
+    {
+        var sam = await App.NewHouseholdAsync();
+        await Recipes(sam, "Aa");
+
+        var none = await Propose(sam, []);
+        var twice = await Propose(sam, [Day(1), Day(1)]);
+        var outside = await Propose(sam, [Day(7)]);
+        var before = await Propose(sam, [Day(1), Day(2)], today: Day(2));
+        var onToday = await Propose(sam, [Day(2)], today: Day(2));
+
+        await Assert.That(none.HasError<ProposalDaysInvalid>()).IsTrue();
+        await Assert.That(twice.HasError<ProposalDaysInvalid>()).IsTrue();
+        await Assert.That(outside.HasError<ProposalDaysInvalid>()).IsTrue();
+        await Assert.That(before.HasError<ProposalDaysInvalid>()).IsTrue();
+        await Assert.That(onToday.IsSuccess).IsTrue();
+    }
+
+    [Test]
+    public async Task A_week_that_is_not_a_monday_is_refused_and_so_are_over_a_hundred_recipes_to_leave_out()
+    {
+        var sam = await App.NewHouseholdAsync();
+
+        var tuesday = await Propose(sam, [Day(2)], week: Day(1));
+        var many = await Propose(
+            sam,
+            [Day(1)],
+            [.. Enumerable.Range(0, 101).Select(_ => Guid.NewGuid())]
+        );
+        var enough = await Propose(
+            sam,
+            [Day(1)],
+            [.. Enumerable.Range(0, 100).Select(_ => Guid.NewGuid())]
+        );
+
+        await Assert.That(tuesday.HasError<WeekInvalid>()).IsTrue();
+        await Assert.That(many.HasError<ProposalWithoutTooLong>()).IsTrue();
+        await Assert.That(enough.IsSuccess).IsTrue();
+    }
+
+    [Test]
+    public async Task With_no_days_named_every_empty_day_from_today_on_is_proposed_for_and_none_empty_is_an_empty_proposal()
+    {
+        var sam = await App.NewHouseholdAsync();
+        await Recipes(sam, "Apple pie", "Chili", "Dal", "Eggs", "Fish");
+        await App.PlanEatingOut(sam, Day(3));
+
+        var open = await Propose(sam, null, today: Day(2));
+        var past = await Propose(sam, null, today: Day(10));
+
+        await Assert
+            .That(open.Value.Days.Select(d => d.Day))
+            .IsEquivalentTo([Day(2), Day(4), Day(5), Day(6)], CollectionOrdering.Matching);
+        await Assert.That(past.IsSuccess).IsTrue();
+        await Assert.That(past.Value.Days).IsEmpty();
+    }
+}
