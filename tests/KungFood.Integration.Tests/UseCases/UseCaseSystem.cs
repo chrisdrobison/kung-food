@@ -7,7 +7,7 @@ using KungFood.DataSources.S3;
 using KungFood.DataSources.SignalR;
 using KungFood.Domain.Households;
 using KungFood.Domain.Models;
-using KungFood.Integration.Tests.RowLevelSecurity;
+using KungFood.Integration.Tests.HouseholdsApart;
 using KungFood.Interactors;
 using KungFood.Repositories;
 using Microsoft.Extensions.DependencyInjection;

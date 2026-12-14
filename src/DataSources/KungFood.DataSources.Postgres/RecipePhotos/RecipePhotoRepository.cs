@@ -49,7 +49,7 @@ internal sealed class RecipePhotoRepository(KungFoodDbContext db) : IRecipePhoto
         CancellationToken cancellationToken = default
     ) =>
         (
-            await db.InHouseholdAsync(
+            await db.InHouseholdTransactionAsync(
                 householdId,
                 async () =>
                 {

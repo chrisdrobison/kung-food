@@ -85,7 +85,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.InHouseholdTransactionAsync(
                     householdId,
                     async () =>
                     {
@@ -360,7 +360,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
     )
     {
         var matched = recipe.MatchedLines(await foods.GetAsync(cancellationToken));
-        await db.InHouseholdAsync(
+        await db.InHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -391,7 +391,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
     )
     {
         var matched = recipe.MatchedLines(await foods.GetAsync(cancellationToken));
-        return await db.InHouseholdAsync(
+        return await db.InHouseholdTransactionAsync(
             householdId,
             async () =>
             {

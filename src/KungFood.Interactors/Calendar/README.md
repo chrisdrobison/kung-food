@@ -4,7 +4,7 @@ The household's calendar feed of planned meals. Decision: [ADR 0060](../../../do
 
 ## Rules
 
-1. `CalendarFeedRules` (Domain) makes the 256-bit URL-safe secret and its SHA-256. `ICalendarFeedRepository` stores only the hash, one row per household in `CalendarFeeds`: forced row-level security, plus a `SELECT`-only policy that shows the row whose hash equals `kungfood.calendar_secret_hash`.
+1. `CalendarFeedRules` (Domain) makes the 256-bit URL-safe secret and its SHA-256. `ICalendarFeedRepository` stores only the hash, one row per household in `CalendarFeeds`. The lookup by hash is one of the four that ignore the household filter by name ([ADR 0065](../../../doc/decisions/0065-household-scoping-without-row-level-security.md)).
 2. `ReadCalendarFeed` is the one message here with no caller. It and `FindHouseholdAsync` are in the household-scope allow list.
 3. The feed covers four weeks before to twelve after the current week, by the `TimeProvider`'s UTC date, read with `IWeekPlanRepository.ListAsync` and built with `WeekPlanRules.View`.
 4. `CalendarFeedText.Write` (Domain, pure) writes the iCalendar text: escaping, 75-octet folding by Unicode scalar, CRLF.

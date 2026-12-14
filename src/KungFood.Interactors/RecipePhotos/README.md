@@ -4,7 +4,7 @@ A recipe's one photo. Decisions: [ADR 0033](../../../doc/decisions/0033-recipe-p
 
 ## Rules
 
-1. `RecipePhotosHandlers` keeps the record in `IRecipePhotoRepository` (`RecipePhotos`, one row per recipe, forced row-level security, cascade from the recipe) and the original and variants in the blob store. The photo is beside the recipe, outside its versions.
+1. `RecipePhotosHandlers` keeps the record in `IRecipePhotoRepository` (`RecipePhotos`, one row per recipe, cascade from the recipe) and the original and variants in the blob store. The photo is beside the recipe, outside its versions.
 2. `AddRecipePhoto` stores the original, replaces the record and publishes `MakePhotoVariants` (durable) and, for a replaced photo, `RemovePhotoBlobs`.
 3. `MakePhotoVariants` makes AVIF and WebP at each planned width and the blurhash, then marks the photo Ready or Failed. It does nothing unless the photo is still processing and is the photo it names, so a retry is safe.
 4. One attempt may take `RecipePhotoRules.VariantsBudget`; past it the photo is failed. `Configure` raises Wolverine's 60-second handler limit above the budget for this message, so the limit never ends the work first.

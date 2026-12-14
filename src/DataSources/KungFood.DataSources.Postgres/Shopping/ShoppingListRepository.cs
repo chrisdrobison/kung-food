@@ -22,7 +22,7 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
         Func<Domain.Shopping.ShoppingList, Domain.Shopping.ShoppingList?> change,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.InHouseholdTransactionAsync(
             householdId,
             async () =>
             {

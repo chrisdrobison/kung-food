@@ -191,7 +191,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.InHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -241,7 +241,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.InHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -280,7 +280,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.InHouseholdTransactionAsync(
             householdId,
             async () =>
             {

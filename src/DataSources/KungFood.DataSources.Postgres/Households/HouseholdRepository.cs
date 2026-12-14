@@ -42,18 +42,13 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
         CancellationToken cancellationToken = default
     )
     {
-        var ids = await db.ForAccountAsync(
-            accountId,
-            () =>
-                db
-                    .HouseholdMembers.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .Where(m => m.AccountId == accountId)
-                    .Select(m => m.HouseholdId)
-                    .OrderBy(id => id)
-                    .ToListAsync(cancellationToken),
-            cancellationToken
-        );
+        var ids = await db
+            .HouseholdMembers.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(m => m.AccountId == accountId)
+            .Select(m => m.HouseholdId)
+            .OrderBy(id => id)
+            .ToListAsync(cancellationToken);
 
         var households = new List<Domain.Households.Household>();
         foreach (var id in ids)
