@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import type { ShoppingListDetail } from '@/api'
+import { onHouseholdChanged } from '@/features/household/householdChange'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { useLiveStore } from '@/features/live/useLiveStore'
 import { onOfflineCleared } from '@/features/offline/offlineStore'
@@ -43,7 +44,7 @@ const versionOf = (detail: ShoppingListDetail) => Number(detail.version)
 const behind = () => list.value !== null && heard > versionOf(list.value)
 const offlineNow = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
-onOfflineCleared(() => {
+function forgetHeld() {
   generation += 1
   list.value = null
   status.value = 'idle'
@@ -56,7 +57,10 @@ onOfflineCleared(() => {
   queue = []
   hydrated = null
   heard = 0
-})
+}
+
+onOfflineCleared(forgetHeld)
+onHouseholdChanged(forgetHeld)
 
 function showWaiting() {
   waiting.value = queue.length
@@ -252,6 +256,8 @@ export function useShoppingList() {
   async function sendAll(): Promise<boolean> {
     const mine = generation
     const householdId = hydrated!
+    const sendingTo = await useHouseholdStore().resolve()
+    if (mine !== generation || sendingTo !== householdId) return false
     const kept = await readQueue(householdId)
     if (mine !== generation) return false
     if (kept) queue = kept

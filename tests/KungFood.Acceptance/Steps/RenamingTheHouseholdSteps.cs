@@ -30,8 +30,4 @@ public sealed class RenamingTheHouseholdSteps(
 
     [Then("my account shows the household as {string}")]
     public Task ThenMyAccountShows(string name) => screens.Household.ShouldNameAsync(name);
-
-    [Then("{string} on the second device is a member of the household {string}")]
-    public Task ThenTheyAreAMember(string person, string name) =>
-        MemberJoiner.ShouldBelongToAsync(second.Device, name);
 }

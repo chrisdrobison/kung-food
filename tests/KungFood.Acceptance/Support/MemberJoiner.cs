@@ -37,25 +37,4 @@ public static class MemberJoiner
                 $"Joining the household failed: {await accepted.TextAsync()}"
             );
     }
-
-    // The web app shows one household, the first by id, so a member of two is checked through the API.
-    public static async Task ShouldBelongToAsync(Device member, string name)
-    {
-        for (var attempt = 0; attempt < 20; attempt++)
-        {
-            var households = await member.Api.GetAsync(
-                "/api/households",
-                new APIRequestContextOptions { Headers = Headers }
-            );
-            using var list = JsonDocument.Parse(await households.TextAsync());
-            if (
-                list
-                    .RootElement.EnumerateArray()
-                    .Any(h => h.GetProperty("name").GetString() == name)
-            )
-                return;
-            await Task.Delay(250);
-        }
-        throw new InvalidOperationException($"The account belongs to no household named {name}.");
-    }
 }

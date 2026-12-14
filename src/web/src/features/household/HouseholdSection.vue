@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { ApiProblem } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
+import AppSelect from '@/ui/AppSelect.vue'
 import { householdNameRefusal, maxHouseholdNameLength, needsConnectionToRename } from './householdNames'
 import { renameCurrentHousehold } from './householdSource'
 import type { HouseholdView } from './useHousehold'
@@ -23,6 +24,24 @@ const announcement = ref('')
 
 const isOwner = computed(() => props.view.household?.role === 'Owner')
 const blocked = computed(() => !!props.offline || !online.value)
+
+const options = computed(() => props.view.households.map((h) => ({ label: h.name, value: h.id })))
+
+watch(
+  () => props.view.household?.id,
+  (next, previous) => {
+    if (previous && next !== previous) {
+      editing.value = false
+      nameError.value = undefined
+      problem.value = null
+      if (props.view.household) announcement.value = `You are now in ${props.view.household.name}.`
+    }
+  },
+)
+
+async function choose(id: string) {
+  await props.view.choose(id)
+}
 
 const focus = async (selector: string) => {
   await nextTick()
@@ -106,6 +125,16 @@ async function save() {
           @click="start"
         />
       </div>
+      <AppSelect
+        v-if="options.length > 1"
+        class="mt-4"
+        label="Switch household"
+        name="household"
+        :model-value="view.household.id"
+        :options="options"
+        data-household-choose
+        @update:model-value="choose"
+      />
       <p v-if="isOwner && blocked" class="mt-2 text-ink-muted" data-household-offline>{{ needsConnectionToRename }}</p>
     </template>
 

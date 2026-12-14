@@ -22,4 +22,12 @@ public sealed class HouseholdScreen(Device device)
 
     public async Task ShouldNameAsync(string name) =>
         await Expect(Section.Locator("[data-household-name]")).ToHaveTextAsync(name);
+
+    public async Task ChooseAsync(string name) =>
+        await Section
+            .Locator("[data-household-choose] select")
+            .SelectOptionAsync(new SelectOptionValue { Label = name });
+
+    public async Task ShouldOfferNoChoiceAsync() =>
+        await Expect(Section.Locator("[data-household-choose]")).ToHaveCountAsync(0);
 }

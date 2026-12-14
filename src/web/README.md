@@ -30,7 +30,7 @@ Each is checked by a script that `Web-Checks` runs.
 
 ## State and offline
 
-Server state is read through a `<thing>Source.ts` that calls the generated client and a `use<Thing>` composable that holds it for the page; Pinia stores are for what several pages share (`useSessionStore`, `useHouseholdStore`). The household is the first one `GET /api/households` returns.
+Server state is read through a `<thing>Source.ts` that calls the generated client and a `use<Thing>` composable that holds it for the page; Pinia stores are for what several pages share (`useSessionStore`, `useHouseholdStore`). The household is the one chosen on this device, kept in the offline store; with none chosen, or one the account has left, the store picks from `GET /api/households` ([ADR 0068](../../doc/decisions/0068-choosing-a-household.md)). Whatever a feature keeps in memory for a household is dropped when `onHouseholdChanged` fires, and whatever it keeps on the device is keyed by the household's id.
 
 Offline data is not cached by the service worker. `features/offline/offlineStore.ts` keeps what the person has read in IndexedDB (`kung-food-offline`), and a source asks the API first, saves the answer and falls back to the saved copy only when the server cannot be reached or answers 5xx. A 4xx answer is shown as it is, never replaced by a saved copy. The store holds one account's data at a time: it is cleared when another account signs in, on sign-out and on a 401, and a request that began before a clear cannot write after it. Without IndexedDB the app works online only. The shopping list has its own queue of changes ([ADR 0050](../../doc/decisions/0050-offline-shopping-list.md)).
 
