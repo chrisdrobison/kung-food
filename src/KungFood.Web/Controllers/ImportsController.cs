@@ -52,17 +52,17 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
             : Refused(started);
     }
 
-    /// <summary>Starts an import of an uploaded PDF, Word file or photo. Its text is read in the background; a scan or a photo is read by an AI model.</summary>
+    /// <summary>Starts an import of an uploaded PDF, Word file, photo or Paprika export. Its text is read in the background; a scan or a photo is read by an AI model, and a Paprika file by code alone.</summary>
     /// <remarks>
-    /// Send one `multipart/form-data` part named `file`: a PDF, a Word `.docx` file, or a JPEG, PNG or HEIC photo, up to 10 MB. A file with no text (a scanned PDF, a photo, a Word file of pictures) is read by an AI model and the draft needs the member's confirmation. The kind is judged from the file's bytes, never from its name or declared type. The answer is the queued import; read it from the `Location` address until its state is no longer queued or fetched.
+    /// Send one `multipart/form-data` part named `file`: a PDF, a Word `.docx` file, or a JPEG, PNG or HEIC photo, up to 10 MB, or a Paprika `.paprikarecipes` export, up to 50 MB. A Paprika file holds recipes whose fields are already separate: it is read with no model and its recipes are listed to choose from (a file with exactly one recipe goes straight to a draft). A file with no text (a scanned PDF, a photo, a Word file of pictures) is read by an AI model and the draft needs the member's confirmation. The kind is judged from the file's bytes, never from its name or declared type. The answer is the queued import; read it from the `Location` address until its state is no longer queued or fetched.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="file">The file to import.</param>
     /// <response code="202">The import, queued. The text has not been read yet.</response>
-    /// <response code="400">The file is missing, empty, not a PDF, a `.docx` file, a JPEG, PNG or HEIC photo, or an old `.doc` file. Or the request header is missing.</response>
+    /// <response code="400">The file is missing, empty, not a PDF, a `.docx` file, a JPEG, PNG or HEIC photo, a Paprika export, or an old `.doc` file. Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
-    /// <response code="413">The file is larger than 10 MB.</response>
+    /// <response code="413">The file is larger than 10 MB, or 50 MB for a Paprika export.</response>
     [HttpPost("files", Name = "StartFileImport")]
     [Consumes("multipart/form-data")]
     [ImportFileSizeLimit]
@@ -280,10 +280,11 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
                     invalid.Reason switch
                     {
                         ImportFileReason.Empty =>
-                            "The file is empty. Choose a PDF, a Word .docx file or a photo with a recipe in it.",
+                            "The file is empty. Choose a PDF, a Word .docx file, a photo or a Paprika export with a recipe in it.",
                         ImportFileReason.LegacyWord =>
                             "That is an old Word .doc file, or a Word file protected by a password. Remove the password, or open it in Word and save it as .docx or as a PDF, then choose that.",
-                        _ => "Choose a PDF, a Word .docx file or a photo.",
+                        _ =>
+                            "Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file.",
                     }
                 )
             ),

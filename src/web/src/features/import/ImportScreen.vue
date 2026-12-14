@@ -126,7 +126,7 @@ async function tryAgain() {
         <div v-if="parentLink">
           <AppButton variant="quiet" :label="`Back to the other recipes in this ${file ? 'file' : 'text'}`" :to="parentLink" data-back-to-choice />
         </div>
-        <ImportPhoto v-if="photo" v-model:keep="keepPhoto" :photo="photo" :host="hostOf(sourceUrl)" />
+        <ImportPhoto v-if="photo" v-model:keep="keepPhoto" :photo="photo" :host="hostOf(sourceUrl)" :of-file="file" />
         <DuplicateNotice v-if="duplicates" :notice="duplicates" />
         <AppAlert v-if="detail!.draft!.unsplit" tone="caution" title="This text could not be split" data-unsplit-notice>
           No Ingredients or Method heading was found, so all the text is in the first step.

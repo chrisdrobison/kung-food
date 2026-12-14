@@ -94,7 +94,7 @@ flowchart TD
 | PDF (scanned) | The PDF itself to a vision LLM as a document, at most 10 pages ([ADR 0031](../decisions/0031-reading-scans-and-photos-with-a-model.md)); no page rendering | 1 | Cost scales with pages |
 | DOCX | Open XML SDK, headings and lists kept | 1 | Legacy `.doc` out of scope. |
 | Google Drive | Picker, `drive.file`, `files.export`; folder batch | 1 | Only files the user picks; app verification still needed for consent screen |
-| Paprika | `.paprikarecipes` file import | 1 | Format details unverified; ingredients are free text; images embedded |
+| Paprika | `.paprikarecipes` file: a zip of gzipped JSON recipes, read by code with no model ([ADR 0067](../decisions/0067-paprika-export-file.md)) | 1 | Built from the format as two open-source importers read it; not run on a real export; ingredients are free text; the photo is embedded |
 | Browser extension / bookmarklet | Posts rendered DOM or JSON-LD to the API | 2 | Covers paywalled and bot-blocked sites |
 | Share target / email-in | PWA share sheet; email to a private address | 2 | Share target is Chromium and Android; not iOS Safari |
 | Mealie, Tandoor, Copy Me That, Recipe Keeper | File importers | 2 | Mealie and Tandoor carry structured ingredients; Copy Me That is HTML |
@@ -119,7 +119,7 @@ flowchart TD
 
 ## Open questions
 
-- Paprika file format: sources conflict (gzipped JSON per recipe vs HTML in a zip) and the menu path is unclear. Obtain a real export from the owner before building.
+- Paprika: the format is answered, a zip of gzipped JSON recipes (Tandoor and Mealie read it so, [ADR 0067](../decisions/0067-paprika-export-file.md)). Still open: run it on a real export, and Paprika's menu path to one.
 - Mediavine Create's ingredient-group markup is unverified: no sampled page used it (2026-12-08), so it is not read. King Arthur, 101 Cookbooks and Delish publish their ingredients in their own theme markup, not a plugin; King Arthur has three groups there.
 - Web Share Target support on iOS is believed absent; verify, and decide whether iOS gets an Apple Shortcut or manual paste.
 - Meziantou.Framework.Imaging passed the Phase 0 check on 2026-12-07: HEIC decode, orientation, AVIF and WebP encode and limits, on photos that are not real iPhone captures ([ADR 0002](../decisions/0002-managed-image-processing.md)). Still open: re-check with a real iPhone photo, and which blurhash package fits. NetVips is the fallback.

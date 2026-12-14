@@ -65,9 +65,12 @@ public class ImportFilesOverTheApi
     [Test]
     [Arguments(
         ImportFileReason.Empty,
-        "The file is empty. Choose a PDF, a Word .docx file or a photo with a recipe in it."
+        "The file is empty. Choose a PDF, a Word .docx file, a photo or a Paprika export with a recipe in it."
     )]
-    [Arguments(ImportFileReason.NotSupported, "Choose a PDF, a Word .docx file or a photo.")]
+    [Arguments(
+        ImportFileReason.NotSupported,
+        "Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file."
+    )]
     [Arguments(
         ImportFileReason.LegacyWord,
         "That is an old Word .doc file, or a Word file protected by a password. Remove the password, or open it in Word and save it as .docx or as a PDF, then choose that."
@@ -99,9 +102,7 @@ public class ImportFilesOverTheApi
         var problem = await AssertProblem(response, 413, "import-file-too-large");
         await Assert
             .That(problem.GetProperty("detail").GetString())
-            .IsEqualTo(
-                "The file is larger than 10 MB. Choose a smaller file, or one with fewer pages."
-            );
+            .IsEqualTo(ImportFileSizeLimitAttribute.TooLargeDetail);
     }
 
     [Test]
@@ -128,7 +129,7 @@ public class ImportFilesOverTheApi
     }
 
     [Test]
-    public async Task A_file_over_ten_megabytes_reaches_the_command_as_a_file_one_byte_over_the_limit()
+    public async Task A_file_over_ten_megabytes_reaches_the_command_because_a_paprika_file_may_be_larger()
     {
         using var site = Site();
         var got = Answering(site, Result.Fail<Import>(new ImportFileTooLarge()));
@@ -152,7 +153,7 @@ public class ImportFilesOverTheApi
             .PostAsync(
                 FilesPath,
                 ImportsOverTheApi.Upload(
-                    new byte[ImportRules.FileMaxBytes + 2 * ImportFileSizeLimitAttribute.Framing],
+                    new byte[PaprikaRules.FileMaxBytes + 2 * ImportFileSizeLimitAttribute.Framing],
                     "stew.pdf"
                 )
             );
@@ -160,9 +161,7 @@ public class ImportFilesOverTheApi
         var problem = await AssertProblem(response, 413, "import-file-too-large");
         await Assert
             .That(problem.GetProperty("detail").GetString())
-            .IsEqualTo(
-                "The file is larger than 10 MB. Choose a smaller file, or one with fewer pages."
-            );
+            .IsEqualTo(ImportFileSizeLimitAttribute.TooLargeDetail);
         await Assert.That(got).IsEmpty();
     }
 }

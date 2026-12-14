@@ -33,7 +33,10 @@ const taken = computed(() => new Set(children.value.map((child) => Number(child.
 const open = computed(() => found.value.filter((recipe) => !taken.value.has(recipe.index)))
 const all = computed(() => open.value.length > 0 && open.value.every((recipe) => picked.value.has(recipe.index)))
 const count = computed(() => open.value.filter((recipe) => picked.value.has(recipe.index)).length)
-const title = computed(() => `This ${what.value} holds ${found.value.length} recipes`)
+// Only a Paprika file has entries that can be left out, so only its detail carries the list.
+const paprika = computed(() => props.detail.skipped != null)
+const skipped = computed(() => props.detail.skipped ?? [])
+const title = computed(() => `This ${what.value} holds ${found.value.length === 1 ? '1 recipe' : `${found.value.length} recipes`}`)
 const name = computed(() => props.detail.fileName ?? 'Pasted text')
 
 function toggle(index: number, on: boolean) {
@@ -123,7 +126,17 @@ async function start(whole = false) {
         <DiscardImport :import-id="detail.id" state="NeedsChoice" :kind="detail.kind" :name="name" @discarded="emit('discarded')" />
       </section>
 
-      <section v-if="!wholeChosen" class="space-y-2" data-import-whole-section>
+      <section v-if="skipped.length > 0" aria-labelledby="skipped-heading" class="space-y-2" data-skipped>
+        <h2 id="skipped-heading" class="text-xl font-semibold">Left out</h2>
+        <ul class="divide-y divide-line">
+          <li v-for="(entry, at) in skipped" :key="at" class="py-2 text-sm" data-skipped-entry>
+            <p class="break-words font-medium">{{ entry.name }}</p>
+            <p class="text-ink-muted">{{ entry.reason }}</p>
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="!wholeChosen && !paprika" class="space-y-2" data-import-whole-section>
         <AppButton
           variant="secondary"
           label="Import it all as one recipe"

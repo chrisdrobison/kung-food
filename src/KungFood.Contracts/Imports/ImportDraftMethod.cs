@@ -24,6 +24,9 @@ public enum ImportDraftMethod
     /// <summary>The recipe was in a scan or a photo and an AI model read it.</summary>
     ImageRead,
 
+    /// <summary>The recipe was in a Paprika export file and was read from its fields, with no AI model.</summary>
+    PaprikaFile,
+
     /// <summary>An assistant wrote the recipe through an access token. Only a saved recipe has this.</summary>
     AssistantSaved,
 }

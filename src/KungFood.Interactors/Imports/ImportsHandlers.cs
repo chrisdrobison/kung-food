@@ -118,9 +118,15 @@ public static class ImportsHandlers
     {
         if (command.Content.Length == 0)
             return (Result.Fail<Import>(new ImportFileInvalid(ImportFileReason.Empty)), []);
-        if (command.Content.LongLength > ImportRules.FileMaxBytes)
+        if (command.Content.LongLength > PaprikaRules.FileMaxBytes)
             return (Result.Fail<Import>(new ImportFileTooLarge()), []);
-        if (ImportFileTypes.Detect(command.Content) is not { } kind)
+        var detected = ImportFileTypes.Detect(command.Content);
+        if (
+            command.Content.LongLength > ImportRules.FileMaxBytes
+            && detected != ImportFileKind.Paprika
+        )
+            return (Result.Fail<Import>(new ImportFileTooLarge()), []);
+        if (detected is not { } kind)
             return (
                 Result.Fail<Import>(
                     new ImportFileInvalid(
@@ -176,6 +182,7 @@ public static class ImportsHandlers
         IPageFetcher fetcher,
         IDocumentText documents,
         IDocumentPictures pictures,
+        IPaprikaRecipes paprika,
         IBlobStore blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
@@ -188,6 +195,18 @@ public static class ImportsHandlers
         )
             return [];
 
+        if (
+            import is { Kind: ImportSourceKind.File, Snapshot: { } paprikaSnapshot }
+            && IsPaprika(paprikaSnapshot)
+        )
+            return await FetchPaprikaAsync(
+                command,
+                paprikaSnapshot,
+                imports,
+                paprika,
+                blobs,
+                cancellationToken
+            );
         if (import is { Kind: ImportSourceKind.File, Snapshot: { } fileSnapshot })
             return await FetchFileAsync(
                 command,
@@ -234,6 +253,67 @@ public static class ImportsHandlers
         await blobs.RemoveAsync(householdId, blob, cancellationToken);
         return [];
     }
+
+    private static bool IsPaprika(PageSnapshot snapshot) =>
+        snapshot.ContentType
+            is ImportFileTypes.PaprikaContentType
+                or ImportFileTypes.PaprikaEntryContentType;
+
+    private static async Task<OutgoingMessages> FetchPaprikaAsync(
+        FetchImport command,
+        PageSnapshot snapshot,
+        IImportRepository imports,
+        IPaprikaRecipes paprika,
+        IBlobStore blobs,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        var file = await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"The file of import {command.ImportId} is missing from the blob store."
+            );
+        var outcome = paprika.Read(file.Content, withPhotos: false);
+        if (outcome.IsFailed || outcome.Recipes.Count == 0)
+        {
+            await imports.MarkFailedAsync(
+                householdId,
+                command.ImportId,
+                outcome.Failure ?? ImportFailure.NothingReadable,
+                cancellationToken
+            );
+            return [];
+        }
+
+        if (outcome is { Recipes.Count: 1, Skipped.Count: 0 })
+            return await imports.MarkFetchedAsync(
+                householdId,
+                command.ImportId,
+                snapshot,
+                cancellationToken
+            )
+                ? [new DraftImport(command.Caller, command.ImportId)]
+                : [];
+
+        await imports.MarkNeedsChoiceAsync(
+            householdId,
+            command.ImportId,
+            snapshot,
+            cancellationToken
+        );
+        return [];
+    }
+
+    private static PaprikaRecipe? PaprikaOf(
+        IPaprikaRecipes paprika,
+        Blob blob,
+        PageSnapshot snapshot
+    ) =>
+        snapshot.ContentType == ImportFileTypes.PaprikaEntryContentType
+            ? PaprikaRecipe.FromBytes(blob.Content)
+        : paprika.Read(blob.Content, withPhotos: true) is { IsFailed: false, Recipes: [var only] }
+            ? only
+        : null;
 
     private static async Task<OutgoingMessages> FetchFileAsync(
         FetchImport command,
@@ -329,6 +409,7 @@ public static class ImportsHandlers
         IReadableText readable,
         IDocumentText documents,
         IDocumentPictures pictures,
+        IPaprikaRecipes paprika,
         IImageProcessor images,
         ModelCaller models,
         CancellationToken cancellationToken
@@ -351,7 +432,24 @@ public static class ImportsHandlers
         ExtractedRecipe? recipe = null;
         ImportDraft? draft = null;
         Func<string> readableText = () => "";
-        if (import.Kind == ImportSourceKind.Text)
+        var paprikaPhoto = false;
+        if (import.Kind == ImportSourceKind.File && IsPaprika(snapshot))
+        {
+            if (PaprikaOf(paprika, page, snapshot) is not { } entry)
+            {
+                await imports.MarkFailedAsync(
+                    householdId,
+                    command.ImportId,
+                    ImportFailure.Unreadable,
+                    cancellationToken
+                );
+                return [];
+            }
+
+            paprikaPhoto = entry.Photo is not null;
+            draft = ImportDraft.From(PaprikaRecipes.ToExtracted(entry));
+        }
+        else if (import.Kind == ImportSourceKind.Text)
         {
             var text = Encoding.UTF8.GetString(page.Content);
             recipe = PastedTextReader.Read(text);
@@ -415,14 +513,15 @@ public static class ImportsHandlers
             readableText = () => readable.Of(html);
         }
 
-        draft ??= await ImportModelFallback.DraftAsync(
-            command.Caller,
-            recipe,
-            readableText,
-            snapshot.FinalUrl,
-            models,
-            cancellationToken
-        );
+        if (!(import.Kind == ImportSourceKind.File && IsPaprika(snapshot)))
+            draft ??= await ImportModelFallback.DraftAsync(
+                command.Caller,
+                recipe,
+                readableText,
+                snapshot.FinalUrl,
+                models,
+                cancellationToken
+            );
         if (draft is not null)
         {
             var known = await recipes.ListFingerprintsAsync(
@@ -439,7 +538,11 @@ public static class ImportsHandlers
                 ),
             };
             var wantsImage =
-                import is { Kind: ImportSourceKind.Url, Image: null } && draft.ImageUrl is not null;
+                import is { Image: null }
+                && (
+                    (import.Kind == ImportSourceKind.Url && draft.ImageUrl is not null)
+                    || paprikaPhoto
+                );
             var drafted = await imports.MarkDraftedAsync(
                 householdId,
                 command.ImportId,
@@ -465,6 +568,7 @@ public static class ImportsHandlers
         FetchImportImage command,
         IImportRepository imports,
         IPageFetcher fetcher,
+        IPaprikaRecipes paprika,
         IImageProcessor images,
         IBlobStore blobs,
         ILoggerFactory logs,
@@ -477,25 +581,38 @@ public static class ImportsHandlers
             is not {
                 Status: ImportStatus.Drafted,
                 Image.State: ImportImageState.Fetching,
-                Snapshot.FinalUrl: { } pageUrl,
-                Draft.ImageUrl: { } imageUrl
-            }
+                Snapshot: { } snapshot
+            } import
         )
+            return [];
+
+        var ofFile = import.Kind == ImportSourceKind.File && IsPaprika(snapshot);
+        if (!ofFile && (snapshot.FinalUrl is null || import.Draft?.ImageUrl is null))
             return [];
 
         var made = new List<BlobId>();
         try
         {
-            var kept = await CopyImageAsync(
-                imageUrl,
-                pageUrl,
-                fetcher,
-                images,
-                blobs,
-                householdId,
-                made,
-                cancellationToken
-            );
+            var kept = ofFile
+                ? await KeepPaprikaPhotoAsync(
+                    paprika,
+                    snapshot,
+                    images,
+                    blobs,
+                    householdId,
+                    made,
+                    cancellationToken
+                )
+                : await CopyImageAsync(
+                    import.Draft!.ImageUrl!,
+                    snapshot.FinalUrl!,
+                    fetcher,
+                    images,
+                    blobs,
+                    householdId,
+                    made,
+                    cancellationToken
+                );
             var recorded = kept.Failure is { } failure
                 ? await imports.MarkImageFailedAsync(
                     householdId,
@@ -573,7 +690,52 @@ public static class ImportsHandlers
         if (fetched.IsFailed)
             return (null, ImportImageRules.FailureOf(fetched.Failure.Value));
 
-        var content = fetched.Image.Content;
+        return await KeepImageAsync(
+            fetched.Image.Content,
+            ImportImageRules.MinEdge,
+            images,
+            blobs,
+            householdId,
+            made,
+            cancellationToken
+        );
+    }
+
+    private static async Task<(
+        ImportImage? Image,
+        ImportImageFailure? Failure
+    )> KeepPaprikaPhotoAsync(
+        IPaprikaRecipes paprika,
+        PageSnapshot snapshot,
+        IImageProcessor images,
+        IBlobStore blobs,
+        Guid householdId,
+        List<BlobId> made,
+        CancellationToken cancellationToken
+    )
+    {
+        var file = await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken)
+            ?? throw new InvalidOperationException(
+                "The file of the import is missing from the blob store."
+            );
+        if (PaprikaOf(paprika, file, snapshot)?.Photo is not { } photo)
+            return (null, ImportImageFailure.NotAnImage);
+        if (photo.LongLength > RecipePhotoRules.MaxBytes)
+            return (null, ImportImageFailure.TooLarge);
+
+        return await KeepImageAsync(photo, 0, images, blobs, householdId, made, cancellationToken);
+    }
+
+    private static async Task<(ImportImage? Image, ImportImageFailure? Failure)> KeepImageAsync(
+        byte[] content,
+        int minEdge,
+        IImageProcessor images,
+        IBlobStore blobs,
+        Guid householdId,
+        List<BlobId> made,
+        CancellationToken cancellationToken
+    )
+    {
         var read = await images.ReadFactsAsync(new MemoryStream(content), cancellationToken);
         if (read.IsRefused)
             return (null, ImageFailureOf(read.Refusal.Value));
@@ -581,7 +743,7 @@ public static class ImportsHandlers
         var facts = read.Value;
         if (!RecipePhotoRules.IsAcceptedFormat(facts.Format))
             return (null, ImportImageFailure.Unsupported);
-        if (Math.Max(facts.DisplayWidth, facts.DisplayHeight) < ImportImageRules.MinEdge)
+        if (Math.Max(facts.DisplayWidth, facts.DisplayHeight) < minEdge)
             return (null, ImportImageFailure.TooSmall);
 
         using var preview = new MemoryStream();
@@ -656,6 +818,7 @@ public static class ImportsHandlers
         IImportRepository imports,
         IBlobStore blobs,
         IDocumentText documents,
+        IPaprikaRecipes paprika,
         CancellationToken cancellationToken
     )
     {
@@ -665,6 +828,20 @@ public static class ImportsHandlers
             is not { } import
         )
             return Result.Fail<Import>(new NoSuchImport());
+
+        if (
+            import
+                is {
+                    Kind: ImportSourceKind.File,
+                    Status: ImportStatus.Drafted,
+                    Snapshot: { } entrySnapshot
+                }
+            && IsPaprika(entrySnapshot)
+            && await blobs.ReadAsync(householdId, entrySnapshot.Blob, cancellationToken)
+                is { } entryFile
+            && PaprikaOf(paprika, entryFile, entrySnapshot) is { } entry
+        )
+            return Result.Ok(import with { Text = entry.ReadableText() });
 
         if (
             import
@@ -696,16 +873,20 @@ public static class ImportsHandlers
                 import.Id,
                 cancellationToken
             );
+            var (found, skipped) = await FoundAsync(
+                householdId,
+                waiting,
+                blobs,
+                documents,
+                paprika,
+                withPhotos: false,
+                cancellationToken
+            );
             return Result.Ok(
                 import with
                 {
-                    Found = await FoundAsync(
-                        householdId,
-                        waiting,
-                        blobs,
-                        documents,
-                        cancellationToken
-                    ),
+                    Found = found,
+                    Skipped = skipped,
                     Children = [.. children.Where(Chosen)],
                 }
             );
@@ -717,23 +898,40 @@ public static class ImportsHandlers
     private static bool Chosen(Import child) =>
         child.Status is not (ImportStatus.Discarded or ImportStatus.RecipeDeleted);
 
-    private static async Task<IReadOnlyList<FoundRecipe>?> FoundAsync(
+    private static async Task<(
+        IReadOnlyList<FoundRecipe>? Found,
+        IReadOnlyList<SkippedEntry>? Skipped
+    )> FoundAsync(
         Guid householdId,
         PageSnapshot snapshot,
         IBlobStore blobs,
         IDocumentText documents,
+        IPaprikaRecipes paprika,
+        bool withPhotos,
         CancellationToken cancellationToken
-    ) =>
-        await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken) is { } stored
-        && TextOf(documents, stored, snapshot) is { IsFailed: false } outcome
-            ? RecipeSplitter.FindSeveral(outcome.Text)
-            : null;
+    )
+    {
+        if (await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken) is not { } stored)
+            return (null, null);
+        if (IsPaprika(snapshot))
+            return paprika.Read(stored.Content, withPhotos) is { IsFailed: false } outcome
+                ? ([.. outcome.Recipes.Select(PaprikaRecipes.Found)], outcome.Skipped)
+                : (null, null);
+
+        return (
+            TextOf(documents, stored, snapshot) is { IsFailed: false } read
+                ? RecipeSplitter.FindSeveral(read.Text)
+                : null,
+            null
+        );
+    }
 
     public static async Task<(Result<IReadOnlyList<Import>>, OutgoingMessages)> Handle(
         ChooseRecipes command,
         IImportRepository imports,
         IBlobStore blobs,
         IDocumentText documents,
+        IPaprikaRecipes paprika,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -748,13 +946,22 @@ public static class ImportsHandlers
             return (Result.Fail<IReadOnlyList<Import>>(new ImportHasNoChoice()), []);
         if (
             command.Whole
-                ? command.Indexes.Count != 0
+                ? command.Indexes.Count != 0 || IsPaprika(snapshot)
                 : command.Indexes.Count == 0
                     || command.Indexes.Distinct().Count() != command.Indexes.Count
         )
             return (Result.Fail<IReadOnlyList<Import>>(new ImportChoiceInvalid()), []);
 
-        var found = await FoundAsync(householdId, snapshot, blobs, documents, cancellationToken)
+        var (read, _) = await FoundAsync(
+            householdId,
+            snapshot,
+            blobs,
+            documents,
+            paprika,
+            withPhotos: true,
+            cancellationToken
+        );
+        var found = read
             ?? throw new InvalidOperationException(
                 $"The text of import {parent.Id} could not be read again."
             );
@@ -827,9 +1034,11 @@ public static class ImportsHandlers
         var householdId = caller.HouseholdId;
         var bytes = Encoding.UTF8.GetBytes(recipe.Text);
         var now = clock.GetUtcNow();
+        var ofPaprika = parent.Snapshot is { } held && IsPaprika(held);
+        var contentType = ofPaprika ? ImportFileTypes.PaprikaEntryContentType : "text/plain";
         var blob = await blobs.StoreAsync(
             householdId,
-            new Blob(bytes, "text/plain; charset=utf-8"),
+            new Blob(bytes, $"{contentType}; charset=utf-8"),
             cancellationToken
         );
         var child = new Import(
@@ -841,10 +1050,12 @@ public static class ImportsHandlers
             null,
             new PageSnapshot(
                 blob,
-                null,
+                ofPaprika && PaprikaRecipe.FromBytes(bytes) is { } entry
+                    ? PaprikaRecipes.SourceUrlOf(entry)
+                    : null,
                 now,
                 Convert.ToHexStringLower(SHA256.HashData(bytes)),
-                "text/plain",
+                contentType,
                 bytes.LongLength,
                 "utf-8"
             ),

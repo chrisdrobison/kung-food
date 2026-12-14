@@ -10,6 +10,11 @@ public static class ImportFileTypes
     public const string DocxContentType =
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
+    public const string PaprikaContentType = "application/x-paprikarecipes";
+
+    /// <summary>The snapshot of one recipe chosen from a Paprika file: that recipe as JSON.</summary>
+    public const string PaprikaEntryContentType = "application/json";
+
     public const string JpegContentType = "image/jpeg";
 
     public const string PngContentType = "image/png";
@@ -33,7 +38,7 @@ public static class ImportFileTypes
         0xE1,
     ];
 
-    /// <summary>A PDF starts with <c>%PDF-</c>; a Word file is a zip with a content-types part and <c>word/document.xml</c>. Null for anything else.</summary>
+    /// <summary>A PDF starts with <c>%PDF-</c>; a Word file is a zip with a content-types part and <c>word/document.xml</c>; a Paprika export is a zip with a <c>.paprikarecipe</c> entry and no Word document. Null for anything else.</summary>
     public static ImportFileKind? Detect(byte[] content)
     {
         if (content.AsSpan().StartsWith("%PDF-"u8))
@@ -49,7 +54,10 @@ public static class ImportFileTypes
         if (IsHeic(content))
             return ImportFileKind.Heic;
 
-        return IsDocx(content) ? ImportFileKind.Docx : null;
+        if (IsDocx(content))
+            return ImportFileKind.Docx;
+
+        return IsPaprika(content) ? ImportFileKind.Paprika : null;
     }
 
     /// <summary>True for the binary header of a Word 97-2003 <c>.doc</c> file (and other old Office files).</summary>
@@ -63,6 +71,7 @@ public static class ImportFileTypes
             ImportFileKind.Jpeg => JpegContentType,
             ImportFileKind.Png => PngContentType,
             ImportFileKind.Heic => HeicContentType,
+            ImportFileKind.Paprika => PaprikaContentType,
             _ => DocxContentType,
         };
 
@@ -78,6 +87,7 @@ public static class ImportFileTypes
             JpegContentType => ImportFileKind.Jpeg,
             PngContentType => ImportFileKind.Png,
             HeicContentType => ImportFileKind.Heic,
+            PaprikaContentType => ImportFileKind.Paprika,
             _ => null,
         };
 
@@ -90,6 +100,7 @@ public static class ImportFileTypes
             ImportFileKind.Jpeg => ".jpg",
             ImportFileKind.Png => ".png",
             ImportFileKind.Heic => ".heic",
+            ImportFileKind.Paprika => ".paprikarecipes",
             _ => ".docx",
         };
         var last = (name ?? "").Split('/', '\\')[^1];
@@ -138,6 +149,29 @@ public static class ImportFileTypes
                 .Entries.Select(entry => entry.FullName)
                 .ToHashSet(StringComparer.Ordinal);
             return names.Contains("[Content_Types].xml") && names.Contains("word/document.xml");
+        }
+        catch (Exception failure) when (failure is InvalidDataException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsPaprika(byte[] content)
+    {
+        if (!content.AsSpan().StartsWith("PK\u0003\u0004"u8))
+            return false;
+        if (EntryCount(content) is not { } count || count > PaprikaRules.ZipMaxEntries)
+            return false;
+
+        try
+        {
+            using var zip = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);
+            return zip.Entries.Any(entry =>
+                    entry.FullName.EndsWith(
+                        PaprikaRules.EntrySuffix,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                ) && !zip.Entries.Any(entry => entry.FullName == "word/document.xml");
         }
         catch (Exception failure) when (failure is InvalidDataException or NotSupportedException)
         {

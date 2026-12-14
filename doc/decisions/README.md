@@ -70,3 +70,4 @@ A test fails when a file has no row or a row has no file.
 | [0064](0064-mcp-save-recipe.md) | MCP `save_recipe`: an assistant makes or changes a recipe | MCP | accepted |
 | [0065](0065-household-scoping-without-row-level-security.md) | Households kept apart by query filters, a write check and tests, without row-level security | households | accepted |
 | [0066](0066-pre-generated-handler-code-in-production.md) | Production starts from pre-generated Wolverine handler code | platform | accepted |
+| [0067](0067-paprika-export-file.md) | A Paprika export file is read by code, and each chosen recipe is an import | import | accepted |

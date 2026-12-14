@@ -58,7 +58,7 @@ From the repository root. Every check is a target in `build/build.cs`, run throu
 ./build.ps1 Test-Imaging       # image processor on real photos
 ./build.ps1 Test-PageFetcher   # page fetcher guards against a local server
 ./build.ps1 Test-RecipePages   # recipe page reader on saved pages
-./build.ps1 Test-Documents     # PDF and Word text reader on files the tests build
+./build.ps1 Test-Documents     # PDF, Word and Paprika readers on files the tests build
 ./build.ps1 Test-Models        # model gateway and providers against stand-ins, no model call
 ./build.ps1 Test-Web           # API host in process; --update-golden rewrites src/web/openapi.json (fails once on purpose)
 ./build.ps1 Test-Fast          # all of the tiers above

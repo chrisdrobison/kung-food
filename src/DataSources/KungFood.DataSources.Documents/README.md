@@ -1,6 +1,6 @@
 # KungFood.DataSources.Documents
 
-The uploaded-file adapter. It takes the text out of a PDF with a text layer (PdfPig) or a Word `.docx` file (Open XML SDK) so that an import can read it like pasted text ([ADR 0030](../../../doc/decisions/0030-importing-an-uploaded-file.md)). `FetchImport`, `DraftImport` and `GetImport` in the `Imports` slice call it through `IDocumentText`.
+The uploaded-file adapter. It takes the text out of a PDF with a text layer (PdfPig) or a Word `.docx` file (Open XML SDK) so that an import can read it like pasted text ([ADR 0030](../../../doc/decisions/0030-importing-an-uploaded-file.md)), and it reads the recipes of a Paprika export (`System.IO.Compression` only) behind `IPaprikaRecipes` ([ADR 0067](../../../doc/decisions/0067-paprika-export-file.md)). `FetchImport`, `DraftImport` and `GetImport` in the `Imports` slice call it through `IDocumentText`.
 
 ## References
 
@@ -17,9 +17,11 @@ The uploaded-file adapter. It takes the text out of a PDF with a text layer (Pdf
 
 7. `DocumentPicturesReader` implements `IDocumentPictures` for a file with no text ([ADR 0031](../../../doc/decisions/0031-reading-scans-and-photos-with-a-model.md)): the page count of a PDF (`PdfPictures`), and the pictures of a Word file's body in document order, by drawing and VML references, never headers or footers (`DocxPictures`). It applies the same unpacked-size limit, never throws and never loads anything from outside the file. The limits on pages and pictures are applied by the caller, not here.
 
+8. `PaprikaRecipeReader` implements `IPaprikaRecipes`: a zip of `*.paprikarecipe` entries, each gzipped or plain JSON. It counts the bytes that come out of both the zip entry and the gzip (`PaprikaRules`: 20 MB an entry, 256 MB in all, 200 times the compressed size past 1 MB, 500 recipes) and refuses the whole file over any of them; an entry that is not a recipe is skipped and named, and the rest are read. It reads only the fields the draft uses and never `image_url`. How fields become a draft is `PaprikaRecipes` in the domain, not here.
+
 ## Where things go
 
-`DocumentTextReader.cs` is the adapter and picks the format; `DocumentPicturesReader.cs`, `PdfPictures.cs` and `DocxPictures.cs` find what a model can read. `PdfText.cs` reads a PDF into lines, `DocxText.cs` reads a Word file, `PlainText.cs` cleans the result. `DocumentsServices.cs` is the registration.
+`DocumentTextReader.cs` is the adapter and picks the format; `DocumentPicturesReader.cs`, `PdfPictures.cs` and `DocxPictures.cs` find what a model can read. `PdfText.cs` reads a PDF into lines, `DocxText.cs` reads a Word file, `PlainText.cs` cleans the result. `PaprikaRecipeReader.cs` reads a Paprika export. `DocumentsServices.cs` is the registration.
 
 ## Tests
 

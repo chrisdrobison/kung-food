@@ -219,6 +219,31 @@ describe('choosing among the recipes found in a document', () => {
     expect(app.root.querySelectorAll('[data-found-recipe]')).toHaveLength(3)
   })
 
+  it('lists the entries of a Paprika file that were left out and offers no whole-file import', async () => {
+    const app = await open(`/recipes/import/${parentId}`, {
+      [`GET ${imports}/${parentId}`]: () =>
+        Response.json(
+          waiting({ fileName: 'library.paprikarecipes', skipped: [{ name: 'junk', reason: 'It is not JSON text.' }] }),
+        ),
+    })
+
+    const left = app.root.querySelector('[data-skipped]')!
+    expect(left.querySelector('h2')!.textContent).toBe('Left out')
+    const rows = [...left.querySelectorAll('[data-skipped-entry]')]
+    expect(rows.map((row) => [...row.querySelectorAll('p')].map((line) => line.textContent))).toEqual([['junk', 'It is not JSON text.']])
+    expect(app.root.querySelector('[data-import-whole]')).toBeNull()
+    expect(app.root.querySelectorAll('[data-found-recipe]')).toHaveLength(3)
+  })
+
+  it('says 1 recipe, not 1 recipes, for a file with one', async () => {
+    const app = await open(`/recipes/import/${parentId}`, {
+      [`GET ${imports}/${parentId}`]: () => Response.json(waiting({ found: [found(0, 'Lentil Soup')], skipped: [] })),
+    })
+
+    expect(app.root.querySelector('h1')!.textContent).toBe('This file holds 1 recipe')
+    expect(app.root.querySelector('[data-skipped]')).toBeNull()
+  })
+
   it('links a chosen recipe that was saved to the recipe and one that failed shows why', async () => {
     const app = await open(`/recipes/import/${parentId}`, {
       [`GET ${imports}/${parentId}`]: () =>
