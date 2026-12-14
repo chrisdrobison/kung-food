@@ -15,6 +15,7 @@ internal sealed class HouseholdArchiveEntries(
     IRecipeRepository recipes,
     IRecipePhotoRepository photos,
     ICookbookRepository cookbooks,
+    ICookLogRepository cookLog,
     IAccountRepository accounts,
     IBlobStore blobs
 )
@@ -93,6 +94,17 @@ internal sealed class HouseholdArchiveEntries(
                     $"versions/{name}/{save.Version}.json",
                     save.SavedAt,
                     RecipeVersionJson.Write(save, saver, kept)
+                );
+            }
+
+            var log = await cookLog.ListAsync(householdId, recipe.Id, cancellationToken);
+            if (log.Count > 0)
+            {
+                counts.CookLogEntries += log.Count;
+                yield return ArchiveEntry.Of(
+                    $"cooklog/{name}.json",
+                    exportedAt,
+                    CookLogJson.Write(log)
                 );
             }
 

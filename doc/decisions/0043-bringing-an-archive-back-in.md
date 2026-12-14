@@ -54,3 +54,5 @@ Kept versions, saved import pages, other apps' archives, cancelling, an archive 
 3. **Doing the work in the request.** A large archive would hold a request open for minutes and fail with the page.
 4. **Checking only the sizes the zip declares.** They are written by the sender.
 5. **Re-parsing the ingredient text.** The archive holds the stored quantities exactly; parsing again could change them and would call a model for lines the parser is unsure of.
+
+Addendum: the cook log is in the archive and restored by [ADR 0069](0069-cook-log-in-the-archive.md).

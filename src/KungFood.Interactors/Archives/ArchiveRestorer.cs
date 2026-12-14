@@ -1,6 +1,7 @@
 using FluentResults;
 using KungFood.Application.RecipePhotos;
 using KungFood.Domain.Archives;
+using KungFood.Domain.Eaters;
 using KungFood.Domain.Households;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Interactors.RecipePhotos;
@@ -20,6 +21,9 @@ internal sealed class ArchiveRestorer(
     IRecipeRepository recipes,
     IRecipePhotoRepository photos,
     ICookbookRepository cookbooks,
+    ICookLogRepository cookLog,
+    IHouseholdRepository households,
+    IEaterRepository eaters,
     IArchiveRestoreRepository restores,
     IImageProcessor images,
     IBlobStore blobs,
@@ -41,6 +45,15 @@ internal sealed class ArchiveRestorer(
         var householdId = caller.HouseholdId;
         var budget = new ReadBudget();
         var household = new HouseholdRecipes(householdId, recipes);
+        var logs = new ArchiveCookLog(
+            householdId,
+            caller.AccountId,
+            clock.GetUtcNow(),
+            await households.FindAsync(householdId, cancellationToken) is { } current
+                ? EaterRules.Roster(current, await eaters.ListAsync(householdId, cancellationToken))
+                : [],
+            cookLog
+        );
         Dictionary<string, Guid> recipeByPath = new(StringComparer.Ordinal);
         List<ArchiveUnreadable> unreadable = [];
         int added = 0,
@@ -91,6 +104,15 @@ internal sealed class ArchiveRestorer(
                         )
                     )
                         photosAdded++;
+                    await AddCookLogAsync(
+                        layout,
+                        logs,
+                        entry.FullName,
+                        read.Recipe.Id,
+                        budget,
+                        unreadable,
+                        cancellationToken
+                    );
                 }
             }
             catch (ArchiveFileException bad)
@@ -151,6 +173,40 @@ internal sealed class ArchiveRestorer(
             books.Made,
             books.Filled
         );
+    }
+
+    private async Task AddCookLogAsync(
+        ArchiveLayout layout,
+        ArchiveCookLog logs,
+        string recipeFile,
+        Guid recipeId,
+        ReadBudget budget,
+        List<ArchiveUnreadable> unreadable,
+        CancellationToken cancellationToken
+    )
+    {
+        var path =
+            $"{ArchiveRules.CookLogFolder}{recipeFile[ArchiveRules.RecipesFolder.Length..^".jsonld".Length]}.json";
+        if (!layout.CookLogs.TryGetValue(path, out var file))
+            return;
+
+        try
+        {
+            var bytes = await ArchiveEntryReader.ReadAsync(file, budget, cancellationToken);
+            if (await logs.AddAsync(bytes, recipeId, cancellationToken) is { } reason)
+                unreadable.Add(new(path, reason));
+        }
+        catch (Exception failure)
+            when (failure is not (OperationCanceledException or ArchiveGuardException))
+        {
+            log.LogError(
+                failure,
+                "The cook log {File} of archive {RestoreId} could not be saved.",
+                path,
+                restoreId
+            );
+            unreadable.Add(new(path, "This cook log could not be saved."));
+        }
     }
 
     private async Task<bool> AddPhotoAsync(

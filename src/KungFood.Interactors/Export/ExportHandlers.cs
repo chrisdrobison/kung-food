@@ -32,6 +32,7 @@ public static class ExportHandlers
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
         ICookbookRepository cookbooks,
+        ICookLogRepository cookLog,
         IAccountRepository accounts,
         IBlobStore blobs,
         TimeProvider clock,
@@ -50,6 +51,7 @@ public static class ExportHandlers
             recipes,
             photos,
             cookbooks,
+            cookLog,
             accounts,
             blobs
         );

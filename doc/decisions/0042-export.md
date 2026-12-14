@@ -66,3 +66,5 @@ Importing an archive (built in [ADR 0043](0043-bringing-an-archive-back-in.md) f
 2. **A background job that makes the archive and mails a link.** A stored copy of everyone's data is a new thing to protect and delete; a download is made on demand and kept nowhere.
 3. **Group names invented into the ingredient lines** (`## For the crust`). schema.org readers would show them as ingredients.
 4. **A mapper in the web project or in a data source.** It has no IO and is the behaviour under test, so it sits with the use case.
+
+Addendum: the cook log is in the archive and restored by [ADR 0069](0069-cook-log-in-the-archive.md).
