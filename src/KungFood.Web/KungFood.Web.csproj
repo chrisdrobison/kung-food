@@ -13,7 +13,7 @@
   <ItemGroup>
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
   </ItemGroup>
-  <!-- codegen write puts the Wolverine handlers here; only the Publish-Web target builds them in (ADR 0066). -->
+  <!-- codegen write puts the Wolverine handlers here; only Publish-Web and Test-Integration build them in (ADR 0066). -->
   <ItemGroup Condition="'$(PregeneratedWolverine)' != 'true'">
     <Compile Remove="Internal/Generated/**" />
   </ItemGroup>
