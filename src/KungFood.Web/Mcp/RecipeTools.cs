@@ -30,7 +30,7 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
     )]
     [Description(
         "Searches the household's recipes the way the app's search box does: by title, ingredient lines, notes, steps and tags, "
-            + "forgiving typos, accents and word forms, best match first. Leave the query empty to list recipes by title. "
+            + "forgiving typos, accents and word forms, best match first. Leave the query empty to list recipes by title, and give a cookbook id to search only within that cookbook. "
             + "Returns each recipe's id, title, tags and, when the match was not in the title, where it matched. Read-only."
     )]
     public async Task<CallToolResult> SearchRecipes(
@@ -39,6 +39,8 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
         )]
             string? query = null,
         [Description("Only recipes that have this tag, such as \"dinner\".")] string? tag = null,
+        [Description("Only recipes in this cookbook, by the id list_cookbooks gives.")]
+            string? cookbookId = null,
         [Description("How many recipes to return, 1 to 50. Default 10.")] int? limit = null,
         CancellationToken cancellationToken = default
     )
@@ -46,12 +48,22 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
         var wanted = limit ?? DefaultLimit;
         if (wanted is < 1 or > MaxLimit)
             return McpReply.Error($"limit must be a whole number from 1 to {MaxLimit}.");
+        Guid? cookbook = null;
+        if (!string.IsNullOrWhiteSpace(cookbookId))
+        {
+            if (!Guid.TryParse(cookbookId, out var parsed))
+                return McpReply.Error(
+                    "cookbookId must be a cookbook id such as the ones list_cookbooks gives. Use list_cookbooks to find one."
+                );
+            cookbook = parsed;
+        }
 
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<RecipeListing>>>(
             new ListRecipes(
                 http.HttpContext!.Caller(),
                 query,
-                string.IsNullOrWhiteSpace(tag) ? null : [tag]
+                string.IsNullOrWhiteSpace(tag) ? null : [tag],
+                cookbook
             ),
             cancellationToken
         );
@@ -236,6 +248,6 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
         error switch
         {
             SearchTooLong => "The query is too long: use at most 200 characters.",
-            _ => error.Message,
+            _ => CookbookWords.Refusal(error),
         };
 }

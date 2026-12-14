@@ -67,7 +67,7 @@ internal static class McpHosting
                     Version = "1",
                 };
                 options.ServerInstructions =
-                    "Kung Food is a household's recipes, meal plan and shopping list. Most tools only read and change nothing; propose_week_plan reads and saves nothing. "
+                    "Kung Food is a household's recipes, cookbooks, meal plan and shopping list. Most tools only read and change nothing; propose_week_plan reads and saves nothing. "
                     + "update_shopping_list, listed only for a token made to change the shopping list, adds, checks off and removes items; it removes only when the person has agreed. "
                     + "commit_week_plan, listed only for a token made to change the meal plan, adds meals to a week and never moves or removes one; add only what the person has agreed to. "
                     + "save_recipe, listed only for a token made to add and change recipes, makes a recipe from ingredient lines as a cook would write them, which the server reads, or replaces a whole recipe you read with get_recipe; every change is kept as a version the person can restore, and it never deletes a recipe or touches its photo. "
@@ -80,6 +80,7 @@ internal static class McpHosting
             .WithTools<Mcp.PlanTools>()
             .WithTools<Mcp.ShoppingTools>()
             .WithTools<Mcp.CookLogTools>()
+            .WithTools<Mcp.CookbookTools>()
             .AddAuthorizationFilters();
         return builder;
     }

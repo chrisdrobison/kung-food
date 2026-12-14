@@ -74,4 +74,5 @@ A test fails when a file has no row or a row has no file.
 | [0068](0068-choosing-a-household.md) | The household an account works in is chosen on the device | households | accepted |
 | [0069](0069-cook-log-in-the-archive.md) | The archive carries the cook log and restore brings it back | export | accepted |
 | [0070](0070-mcp-log-cook.md) | MCP `log_cook`: an assistant logs that a recipe was cooked | MCP | accepted |
+| [0071](0071-mcp-cookbook-tools.md) | MCP cookbook tools: `list_cookbooks`, `get_cookbook` and a cookbook filter on `search_recipes` | MCP | accepted |
 | [0072](0072-renaming-and-merging-tags.md) | Renaming and merging tags | recipes | accepted |
