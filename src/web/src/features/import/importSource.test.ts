@@ -29,6 +29,11 @@ describe('which files can be imported', () => {
     expect(fileRefusal(file(name, 10))).toBe('Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file. Save an old .doc file as .docx or PDF first.')
   })
 
+  it('treats a lone .paprikarecipe like an export', () => {
+    expect(fileRefusal(file('Lentil Soup.paprikarecipe', paprikaMaxBytes))).toBeUndefined()
+    expect(fileRefusal(file('Lentil Soup.paprikarecipe', paprikaMaxBytes + 1))).toBe('This file is larger than 50 MB. Choose a smaller one.')
+  })
+
   it('allows a Paprika file up to 50 MB and refuses one byte more', () => {
     expect(paprikaMaxBytes).toBe(50 * 1024 * 1024)
     expect(fileRefusal(file('library.paprikarecipes', 10))).toBeUndefined()

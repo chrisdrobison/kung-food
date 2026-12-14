@@ -105,7 +105,7 @@ async function submit() {
         v-model="file"
         label="Recipe file"
         name="file"
-        accept=".pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.paprikarecipes"
+        accept=".pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.paprikarecipes,.paprikarecipe"
         hint="PDF, Word .docx or photo, up to 10 MB, or a Paprika .paprikarecipes file, up to 50 MB. A scan or photo is sent to an AI model."
         :error="error"
       />

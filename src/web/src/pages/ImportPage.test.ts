@@ -174,7 +174,7 @@ describe('starting an import of a file', () => {
 
     const labels = [...app.root.querySelectorAll('[role="radio"]')].map((r) => r.closest('label')?.textContent?.trim())
     expect(labels).toEqual(['Web address', 'Pasted text', 'File'])
-    expect(app.input('Recipe file').getAttribute('accept')).toBe('.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.paprikarecipes')
+    expect(app.input('Recipe file').getAttribute('accept')).toBe('.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.paprikarecipes,.paprikarecipe')
     expect(text(app)).toContain('a Paprika .paprikarecipes file, up to 50 MB. A scan or photo is sent to an AI model.')
     expect(app.root.querySelectorAll('[data-import-review-first]')).toHaveLength(1)
     expect(text(app)).toContain('Nothing is saved until you have reviewed it.')

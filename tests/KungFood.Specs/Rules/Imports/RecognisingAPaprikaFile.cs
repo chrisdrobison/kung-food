@@ -48,6 +48,34 @@ public class RecognisingAPaprikaFile
     }
 
     [Test]
+    public async Task A_gzip_of_one_recipes_json_is_a_paprika_file_whatever_it_is_called()
+    {
+        var lone = PaprikaFixtures.Gzip(
+            PaprikaFixtures.Json(PaprikaFixtures.Recipe("Lentil Soup"))
+        );
+
+        await Assert.That(ImportFileTypes.Detect(lone)).IsEqualTo(ImportFileKind.Paprika);
+    }
+
+    [Test]
+    public async Task A_gzip_that_is_not_one_recipe_is_not_a_paprika_file()
+    {
+        byte[][] files =
+        [
+            PaprikaFixtures.Gzip("plain text"),
+            PaprikaFixtures.Gzip("[{\"name\":\"x\"}]"),
+            PaprikaFixtures.Gzip("{\"name\":\"  \"}"),
+            PaprikaFixtures.Gzip("{\"name\":3}"),
+            PaprikaFixtures.Gzip(new string('[', PaprikaRules.JsonMaxDepth + 1)),
+            [.. PaprikaFixtures.Gzip("{\"name\":\"Broken\"}").Take(12), 1, 2, 3, 4, 5],
+            PaprikaFixtures.BombEntry("bomb", 40L * 1024 * 1024).Content,
+        ];
+
+        foreach (var file in files)
+            await Assert.That(ImportFileTypes.Detect(file)).IsNull();
+    }
+
+    [Test]
     public async Task A_zip_with_more_entries_than_the_cap_is_not_listed()
     {
         var entries = Enumerable

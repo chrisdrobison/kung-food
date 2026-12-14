@@ -44,6 +44,46 @@ public class ReadingPaprikaFiles
     }
 
     [Test]
+    public async Task A_lone_gzipped_recipe_is_read_like_an_entry_of_an_export()
+    {
+        var fields = PaprikaFixtures.Recipe("Lentil Soup", PaprikaFixtures.PhotoData(Photo));
+        var lone = PaprikaFixtures.Entry(fields).Content;
+
+        var alone = Documents.PaprikaRecipes(lone);
+        var inLibrary = Documents.PaprikaRecipes(PaprikaFixtures.Library(fields));
+
+        await Assert.That(alone.IsFailed).IsFalse();
+        await Assert.That(alone.Skipped).IsEmpty();
+        await Assert
+            .That(alone.Recipes.Single().ToBytes())
+            .IsEquivalentTo(inLibrary.Recipes.Single().ToBytes());
+        await Assert
+            .That(Documents.PaprikaRecipes(lone, withPhotos: false).Recipes.Single().Photo)
+            .IsNull();
+    }
+
+    [Test]
+    public async Task A_lone_gzip_that_is_not_a_recipe_or_is_damaged_or_too_big_is_refused()
+    {
+        var damaged = PaprikaFixtures.Gzip("{\"name\":\"Broken\"}");
+        damaged = [.. damaged.Take(12), .. new byte[] { 1, 2, 3, 4, 5 }];
+
+        await Assert
+            .That(Documents.PaprikaRecipes(PaprikaFixtures.Gzip("{\"servings\":\"4\"}")).Failure)
+            .IsEqualTo(ImportFailure.Unreadable);
+        await Assert
+            .That(Documents.PaprikaRecipes(damaged).Failure)
+            .IsEqualTo(ImportFailure.Unreadable);
+        await Assert
+            .That(
+                Documents
+                    .PaprikaRecipes(PaprikaFixtures.BombEntry("Bomb", 40L * 1024 * 1024).Content)
+                    .Failure
+            )
+            .IsEqualTo(ImportFailure.Unreadable);
+    }
+
+    [Test]
     public async Task Plain_json_entries_are_read_too()
     {
         var file = PaprikaFixtures.LibraryOf(
