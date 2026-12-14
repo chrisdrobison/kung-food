@@ -3,14 +3,14 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { fractionOfScale } from '@/features/cookLog/cookLog'
 import { factorWords } from '@/features/recipe/servings'
-import { ingredientLabel, ingredientShown, parseScale, type Recipe, type UnitView } from '@/features/recipe/recipeView'
+import { ingredientLabel, ingredientShown, parseScale, type Recipe, type UnitView, type WeightUnit } from '@/features/recipe/recipeView'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import { useShoppingList } from './useShoppingList'
 
-const props = defineProps<{ recipe: Recipe; scale: string; units: UnitView }>()
+const props = defineProps<{ recipe: Recipe; scale: string; units: UnitView; weightUnit?: WeightUnit }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { putRecipe, problem } = useShoppingList()
@@ -21,7 +21,7 @@ const added = ref(false)
 const lines = computed(() =>
   props.recipe.groups.flatMap((group) =>
     group.ingredients.map((ingredient) => {
-      const amount = ingredientShown(ingredient, parseScale(props.scale), props.units).text
+      const amount = ingredientShown(ingredient, parseScale(props.scale), props.units, props.weightUnit).text
       return { id: ingredient.id, label: [amount, ingredientLabel(ingredient)].filter(Boolean).join(' ') }
     }),
   ),

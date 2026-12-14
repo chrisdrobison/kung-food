@@ -115,6 +115,7 @@ interface WeightViewRow {
   input: Row['input']
   weight?: { grams: Fraction; gramsTo?: Fraction }
   scale: Fraction
+  view?: UnitSystem
   expect: { text: string; estimate: boolean }
 }
 
@@ -127,14 +128,14 @@ const weightViewRows: WeightViewRow[] = readdirSync(weightViewDirectory)
 
 describe('Weight view golden fixtures', () => {
   it('reads the shared fixture files', () => {
-    expect(weightViewRows.length).toBeGreaterThanOrEqual(30)
+    expect(weightViewRows.length).toBeGreaterThanOrEqual(60)
   })
 
   it.each(weightViewRows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
     const estimate = row.weight
       ? { grams: fraction(row.weight.grams), ...(row.weight.gramsTo ? { gramsTo: fraction(row.weight.gramsTo) } : {}) }
       : undefined
-    const shown = weightViewAmount(inputQuantity(row.input), estimate, fraction(row.scale))
+    const shown = weightViewAmount(inputQuantity(row.input), estimate, fraction(row.scale), row.view ?? 'metric')
 
     expect(shown.text).toBe(row.expect.text)
     expect(shown.isEstimate).toBe(row.expect.estimate)

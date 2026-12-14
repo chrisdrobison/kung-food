@@ -87,7 +87,9 @@ const choose = async (app: Mounted, group: string, label: string) => {
   await flushPromises()
 }
 const amounts = (app: Mounted) => [...app.root.querySelectorAll('[data-ingredient] [data-amount]')].map((a) => a.textContent!.trim())
-const setView = (units: string, scale = '1') => localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale, units }))
+const setView = (units: string, scale = '1', weightUnit?: string) =>
+  localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale, units, ...(weightUnit ? { weightUnit } : {}) }))
+const weightUnitChoice = (app: Mounted) => app.root.querySelector('[role="radiogroup"][aria-label="Weight in"]')
 const note = (app: Mounted) => app.root.querySelector('[data-weight-note]')
 
 beforeEach(async () => {
@@ -176,7 +178,7 @@ describe('the weight view of a recipe', () => {
   it('is kept for the recipe like the other two and comes back when it is opened again', async () => {
     const first = await open()
     await choose(first, 'Units', 'Weight')
-    expect(JSON.parse(localStorage.getItem(`kf-recipe-view:${soupId}`)!)).toEqual({ scale: '1', units: 'weight' })
+    expect(JSON.parse(localStorage.getItem(`kf-recipe-view:${soupId}`)!)).toEqual({ scale: '1', units: 'weight', weightUnit: 'g' })
     first.stop()
     first.root.remove()
 
@@ -209,6 +211,62 @@ describe('the weight view of a recipe', () => {
   })
 })
 
+describe('the weight view in ounces', () => {
+  it('offers grams or ounces only in the weight view, and starts in grams', async () => {
+    const app = await open()
+    expect(weightUnitChoice(app)).toBeNull()
+
+    await choose(app, 'Units', 'Weight')
+    expect([...weightUnitChoice(app)!.querySelectorAll('label')].map((l) => l.textContent!.trim())).toEqual(['Grams', 'Ounces'])
+    expect(amounts(app)[0]).toBe('~250 g')
+
+    await choose(app, 'Units', 'Metric')
+    expect(weightUnitChoice(app)).toBeNull()
+  })
+
+  it('shows estimates in ounces with the mark, own weights as the US view shows them and the rest as US', async () => {
+    const app = await open()
+    await choose(app, 'Units', 'Weight')
+    await choose(app, 'Weight in', 'Ounces')
+
+    expect(amounts(app)).toEqual(['~9 oz', '7 oz', '½ tsp', '~¼ to ¼ oz', '1 cup', ''])
+    expect(note(app)!.textContent).toBe('~ marks an estimate from USDA average weights.')
+  })
+
+  it('scales in ounces and crosses into pounds', async () => {
+    const app = await open()
+    await choose(app, 'Units', 'Weight')
+    await choose(app, 'Weight in', 'Ounces')
+    await choose(app, 'Scale', '2×')
+
+    expect(amounts(app).slice(0, 2)).toEqual(['~1 lb + 2 oz', '14 oz'])
+  })
+
+  it('says each estimate in words, with ounces and pounds spelled out', async () => {
+    const app = await open()
+    await choose(app, 'Units', 'Weight')
+    await choose(app, 'Weight in', 'Ounces')
+    expect([...app.root.querySelectorAll('[data-weight-estimate]')].map((m) => m.getAttribute('aria-label'))[0]).toBe('about 9 ounces, estimated')
+
+    await choose(app, 'Scale', '2×')
+    expect([...app.root.querySelectorAll('[data-weight-estimate]')].map((m) => m.getAttribute('aria-label'))[0]).toBe('about 1 pound + 2 ounces, estimated')
+  })
+
+  it('is kept on the device and comes back, and going back to grams is kept too', async () => {
+    const first = await open()
+    await choose(first, 'Units', 'Weight')
+    await choose(first, 'Weight in', 'Ounces')
+    expect(JSON.parse(localStorage.getItem(`kf-recipe-view:${soupId}`)!)).toEqual({ scale: '1', units: 'weight', weightUnit: 'oz' })
+    first.stop()
+    first.root.remove()
+
+    const second = await open()
+    expect(amounts(second)[0]).toBe('~9 oz')
+    await choose(second, 'Weight in', 'Grams')
+    expect(JSON.parse(localStorage.getItem(`kf-recipe-view:${soupId}`)!).weightUnit).toBe('g')
+  })
+})
+
 describe('cook mode in the weight view', () => {
   const stepRows = (app: Mounted) =>
     [...app.root.querySelectorAll('[data-step-ingredient]')].map((li) => [li.querySelector('[data-amount]')!.textContent!.trim(), li.querySelector('[data-name]')!.textContent!.trim()])
@@ -233,6 +291,20 @@ describe('cook mode in the weight view', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 
     expect(stepRows(app).map(([amount]) => amount)).toEqual(['400 g', '~500 g'])
+  })
+
+  it('follows grams or ounces, with the same marks and note', async () => {
+    setView('weight', '1', 'oz')
+    const app = await open(`/recipes/${soupId}/cook`)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
+
+    expect(stepRows(app)).toEqual([
+      ['7 oz', 'butter'],
+      ['~9 oz', 'all-purpose flour'],
+    ])
+    expect(app.root.querySelector('[data-step-ingredient] [data-weight-estimate]')!.getAttribute('aria-label')).toBe('about 9 ounces, estimated')
+    expect(app.root.querySelector('[data-step-ingredients] [data-weight-note]')).not.toBeNull()
+    expect([...app.root.querySelectorAll('[data-inline-amount]')].map((a) => a.textContent!.trim())).toEqual(['(7 oz)', '(~9 oz)'])
   })
 
   it('shows US amounts and no note when the recipe is in the US view', async () => {

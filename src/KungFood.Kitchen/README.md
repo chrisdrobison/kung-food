@@ -25,7 +25,7 @@ A flat folder, one type per file: `Quantity.cs`, `Rational.cs`, `UsVolumeDisplay
 
 ## Weight view
 
-`WeightViewDisplay.Display(quantity, estimate, scale)` shows a line by weight and returns a `WeightViewAmount` (the displayed quantity, whether it is an estimate, and its text, which begins with `~` for an estimate): a stated weight or a volume under one US tablespoon after scaling or a line with no estimate as `QuantityDisplay` shows it in the metric view; otherwise the estimate (a `FoodWeight`, as the API gives it, for the stored amount) multiplied by the exact scale and shown with `MetricDisplay.Mass`. An estimate under half a gram would show as a pinch, so the line falls back to the metric view. The golden rows are `src/fixtures/kitchen/weight-view/weight-view.json`, which the TypeScript `weightViewAmount` also passes.
+`WeightViewDisplay.Display(quantity, estimate, scale[, units])` shows a line by weight and returns a `WeightViewAmount` (the displayed quantity, whether it is an estimate, and its text, which begins with `~` for an estimate): a stated weight or a volume under one US tablespoon after scaling or a line with no estimate as `QuantityDisplay` shows it in the metric view; otherwise the estimate (a `FoodWeight`, as the API gives it, for the stored amount) multiplied by the exact scale and shown with `MetricDisplay.Mass`. An estimate under half a gram would show as a pinch, so the line falls back to the metric view. With `UnitSystem.Us` as the units the weight is shown in ounces and pounds (`UsWeightDisplay`) and every fallback line as the US view shows it; the default is grams and the metric view. The golden rows are `src/fixtures/kitchen/weight-view/*.json`, which the TypeScript `weightViewAmount` also passes.
 
 ## Shopping sums
 

@@ -123,6 +123,14 @@ export const unitOptions: { label: string; value: UnitView }[] = [
   { label: 'Weight', value: 'weight' },
 ]
 
+/** What the weight view counts in: grams, or ounces and pounds. */
+export type WeightUnit = 'g' | 'oz'
+
+export const weightUnitOptions: { label: string; value: WeightUnit }[] = [
+  { label: 'Grams', value: 'g' },
+  { label: 'Ounces', value: 'oz' },
+]
+
 /** A factor kept as text: a whole number or a fraction, above zero. */
 export const isScale = (value: unknown): value is string => typeof value === 'string' && /^[1-9]\d{0,8}(\/[1-9]\d{0,8})?$/.test(value)
 
@@ -132,21 +140,24 @@ export function parseScale(value: string) {
 }
 
 /** The amount at this scale and units, and whether it is an estimate (its text then begins with "~"). Empty for a line with no quantity. */
-export function ingredientShown(ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView) {
+export function ingredientShown(ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView, weightUnit: WeightUnit = 'g') {
   if (!ingredient.quantity) return { text: '', estimate: false }
   if (view === 'weight') {
-    const { text, isEstimate } = weightViewAmount(ingredient.quantity, ingredient.weight, factor, DEFAULT_TOLERANCE)
+    const { text, isEstimate } = weightViewAmount(ingredient.quantity, ingredient.weight, factor, weightUnit === 'oz' ? 'us' : 'metric', DEFAULT_TOLERANCE)
     return { text, estimate: isEstimate }
   }
   return { text: renderDisplayed(displayQuantity(scale(ingredient.quantity, factor), view, DEFAULT_TOLERANCE)), estimate: false }
 }
 
 /** The amount at this scale and units, or an empty string for a line with no quantity. */
-export const ingredientAmount = (ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView) =>
-  ingredientShown(ingredient, factor, view).text
+export const ingredientAmount = (ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView, weightUnit: WeightUnit = 'g') =>
+  ingredientShown(ingredient, factor, view, weightUnit).text
 
-/** An estimate's text said in words: "~250 g" is "about 250 g, estimated". */
-export const estimateWords = (text: string) => `about ${text.replace(/^~/, '')}, estimated`
+const unitWords = { oz: ['ounce', 'ounces'], lb: ['pound', 'pounds'] } as const
+
+/** An estimate's text said in words: "~250 g" is "about 250 g, estimated" and "~1 lb + 2 oz" is "about 1 pound + 2 ounces, estimated". */
+export const estimateWords = (text: string) =>
+  `about ${text.replace(/^~/, '').replace(/(\S+) (oz|lb)(?!\w)/g, (_all, amount: string, code: 'oz' | 'lb') => `${amount} ${unitWords[code][amount === '1' ? 0 : 1]}`)}, estimated`
 
 export const weightNote = '~ marks an estimate from USDA average weights.'
 

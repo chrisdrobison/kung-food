@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { estimateWords, ingredientShown, type Ingredient, type UnitView } from './recipeView'
+import { estimateWords, ingredientShown, type Ingredient, type UnitView, type WeightUnit } from './recipeView'
 import type { Ratio } from '@/kitchen'
 
-const props = defineProps<{ ingredient: Ingredient; factor: Ratio; units: UnitView }>()
-const shown = computed(() => ingredientShown(props.ingredient, props.factor, props.units))
+const props = defineProps<{ ingredient: Ingredient; factor: Ratio; units: UnitView; weightUnit?: WeightUnit }>()
+const shown = computed(() => ingredientShown(props.ingredient, props.factor, props.units, props.weightUnit))
 </script>
 
 <template>
