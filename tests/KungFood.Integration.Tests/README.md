@@ -14,7 +14,7 @@ Tests that start the AppHost through `Aspire.Hosting.Testing` and use the real P
 
 ## Where things go
 
-A folder per slice: `Eaters/EatersOverTheApi.cs`, `Invitations/InvitationsOverTheApi.cs`, `Blobs/S3BlobStoreContract.cs`. System-level checks are at the top: `DatabaseMigration.cs`, `SystemStartup.cs`.
+A folder per slice: `Eaters/EatersOverTheApi.cs`, `Invitations/InvitationsOverTheApi.cs`, `Blobs/S3BlobStoreContract.cs`. System-level checks are at the top: `DatabaseMigration.cs`, `SystemStartup.cs`, `ProductionStart.cs` (a second system with the API in Production on pre-generated Wolverine code; `Test-Integration` runs `Generate-Code` first).
 
 `UseCases/UseCaseSystem.cs` is the application without HTTP, one for the run: `AddKungFoodPostgres`, `AddKungFoodS3` and `AddKungFoodInteractors` wired as `Program.cs` wires them, connected as the application's role, with its messages in a schema of its own (`usecases`) and `AmbientClock`, a clock each test sets for itself. `Cookbooks/` is the first slice tested through it; `CookbookAdapterGuards.cs` there holds what only the adapter can show.
 

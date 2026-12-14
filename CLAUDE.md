@@ -64,6 +64,8 @@ From the repository root. Every check is a target in `build/build.cs`, run throu
 ./build.ps1 Test-Fast          # all of the tiers above
 ./build.ps1 Web-Checks         # npm ci, lint, typecheck, build, the check:* scripts and Vitest in src/web
 ./build.ps1 Generate-Api       # regenerate the API client after an API change
+./build.ps1 Generate-Code      # write the Wolverine handler code Production starts from (src/KungFood.Web/Internal/Generated, not committed)
+./build.ps1 Publish-Web        # Generate-Code, then publish the API with the web app to artifacts/web
 ./build.ps1 Generate-Problems  # rewrite doc/problems.md from src/KungFood.Web/Problems/Problems.cs after a problem changes
 ./build.ps1 Test-Integration   # real Postgres and blob store; Docker, and no system running
 ./build.ps1 Install-Browser    # once: Chromium for the acceptance tier

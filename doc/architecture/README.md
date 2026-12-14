@@ -98,7 +98,7 @@ The passkey ceremony is the one exception to rule 3: it stays in `AuthController
 
 ## Message bus and background work
 
-`AddKungFoodInteractors` registers Wolverine and discovers the handlers; the Postgres data source adds the message store, so Interactors never sees EF Core ([ADR 0001](../decisions/0001-wolverine-for-messaging.md)). Local queues are durable (`UseDurableLocalQueues`): a message a handler returns or publishes is kept in the inbox and delivered again after a restart. So:
+`AddKungFoodInteractors` registers Wolverine and discovers the handlers; the Postgres data source adds the message store, so Interactors never sees EF Core ([ADR 0001](../decisions/0001-wolverine-for-messaging.md)). Production runs Wolverine from pre-generated handler code, written and published by `Generate-Code` and `Publish-Web` ([ADR 0066](../decisions/0066-pre-generated-handler-code-in-production.md)). Local queues are durable (`UseDurableLocalQueues`): a message a handler returns or publishes is kept in the inbox and delivered again after a restart. So:
 
 1. Background work is a message, started by the command that records the work as queued.
 2. A background handler is safe to deliver twice: it checks the stored state first and does nothing when the work is already done or no longer wanted.

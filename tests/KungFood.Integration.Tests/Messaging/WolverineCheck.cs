@@ -79,7 +79,7 @@ public class WolverineCheck
         await using (var first = await MessagingHost.Start(connectionString))
         {
             await first
-                .Host.Services.GetRequiredService<IMessageBus>()
+                .Host.MessageBus()
                 .ScheduleAsync(new ProbePlaced(id), TimeSpan.FromSeconds(8));
             await Assert.That(await StoredEnvelopeCount(connectionString)).IsEqualTo(1);
             await Assert.That(first.Log.Handled).IsEmpty();
@@ -122,7 +122,7 @@ public class WolverineCheck
         await using (var first = await MessagingHost.Start(connectionString, With(held)))
         {
             await first
-                .Host.Services.GetRequiredService<IMessageBus>()
+                .Host.MessageBus()
                 .PublishAsync(new MakePhotoVariants(caller, photo.RecipeId, photo.Id));
             await held.Started.WaitAsync(Timeout);
         }

@@ -72,6 +72,16 @@ The same tests pass in the `Integration tests` job in CI (ubuntu-latest, x64) in
 
 Not measured: restarting the API container itself (the restart test stops and starts a host inside the test process); throughput, latency or memory of the bus and outbox under load; more than one node reading the same outbox; pre-generated handler code; Wolverine 7.0 once stable.
 
+## Note, 2026-12-13: Wolverine 7.1.1
+
+Moved from 6.67.1 to 7.1.1 (issue 260), the newest stable patch of the 7.x line: it takes JasperFx 3.24.2 and Weasel 10.0.3, lists net11.0 and needs the EF Core 11, Npgsql 11 and Roslyn 5.9.0 we already use. No handler changed. What changed around them:
+
+1. Production now starts from pre-generated handler code ([ADR 0066](0066-pre-generated-handler-code-in-production.md)); Development and the tests still compile at run time.
+2. `WolverineFx.Analyzers` is a dependency. Its three hits, all `WOLV0004` in test files, were fixed, none turned off.
+3. `EnableRelayOfUserName` is off: nothing reads a user name from message headers.
+4. The Roslyn pin in `Directory.Packages.props` is gone; 7.1.1 and EF Core Design 11 both ask for 5.9.0.
+5. A database made by 6.67.1 was taken through the 7.1.1 Migrator once: it added the two deduplication tables, the `timestamp` columns, `group_id`, `load_factor` and the dead letter columns, and the application role could use every table. Nothing else is needed on an install: [the Migrator README](../../src/KungFood.Migrator/README.md#upgrading-a-database-made-by-wolverine-6).
+
 ## Fallback
 
 martinothamar/Mediator for dispatch and a jobs table with `FOR UPDATE SKIP LOCKED` for background work.

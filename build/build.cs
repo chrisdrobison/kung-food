@@ -17,6 +17,7 @@ Context.Environment.WorkingDirectory = root;
 
 var solution = "KungFood.slnx";
 var web = root.Combine("src/web");
+var api = "src/KungFood.Web";
 
 // name of the target, test project, results folder
 (string Target, string Project, string Results)[] plainTiers =
@@ -151,13 +152,54 @@ Task("Generate-Problems")
         )
     );
 
+// The API's Wolverine handler code, written as source for the Production start (ADR 0066). Not committed.
+Task("Generate-Code")
+    .Description("Writes the pre-generated Wolverine handler code to src/KungFood.Web/Internal/Generated.")
+    .IsDependentOn("Restore")
+    .Does(() =>
+    {
+        var generated = root.Combine(api).Combine("Internal");
+        if (DirectoryExists(generated))
+            DeleteDirectory(generated, new DeleteDirectorySettings { Recursive = true, Force = true });
+        Run("dotnet", $"build {api} --no-restore --configuration {configuration}");
+        // The command builds the host and writes code; it starts no service and reaches no database.
+        Run(
+            "dotnet",
+            $"run --project {api} --no-build --no-launch-profile --configuration {configuration} -- codegen write",
+            environment: new Dictionary<string, string?>
+            {
+                ["ConnectionStrings__kungfood"] = "Host=localhost;Database=kungfood",
+                ["Passkeys__ServerDomain"] = "localhost",
+                ["Passkeys__Origins__0"] = "http://localhost",
+            }
+        );
+    });
+
+Task("Publish-Web")
+    .Description(
+        "Publishes the API with its web app and pre-generated handler code to artifacts/web."
+    )
+    .IsDependentOn("Generate-Code")
+    .Does(() =>
+        Run(
+            "dotnet",
+            $"publish {api} --no-restore --configuration Release --output artifacts/web -p:PregeneratedWolverine=true"
+        )
+    );
+
 Task("Test-Integration")
     .Description("Real Postgres and blob store. Needs Docker and no running system.")
     .IsDependentOn("Web-Install")
+    .IsDependentOn("Generate-Code")
     .Does(() =>
     {
         RefuseBesideARunningSystem();
-        Test("KungFood.Integration.Tests", "integration");
+        // The API the AppHost starts builds with the generated code, so one test can start it in Production.
+        Test(
+            "KungFood.Integration.Tests",
+            "integration",
+            new Dictionary<string, string?> { ["PregeneratedWolverine"] = "true" }
+        );
     });
 
 Task("Install-Browser")

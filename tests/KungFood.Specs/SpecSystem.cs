@@ -33,7 +33,7 @@ public sealed class SpecSystem : IAsyncDisposable
     public TFake Fake<TFake>()
         where TFake : notnull => _host.Services.GetRequiredService<TFake>();
 
-    private IMessageBus Bus => _host.Services.GetRequiredService<IMessageBus>();
+    private IMessageBus Bus => _host.MessageBus();
 
     public async ValueTask DisposeAsync()
     {
