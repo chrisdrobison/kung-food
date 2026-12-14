@@ -6217,7 +6217,7 @@ export type AcceptWeekProposalErrors = {
      */
     404: ProblemDetails;
     /**
-     * A day would hold more than 12 meals (`plan-day-full`).
+     * A day would hold more than 12 meals (`plan-day-full`), or the eaters of a pick's meal include someone allergic to a food in its recipe (`plan-has-allergy-conflict`, naming every such pick).
      */
     409: ProblemDetails;
 };

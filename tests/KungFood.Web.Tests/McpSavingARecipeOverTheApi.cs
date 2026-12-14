@@ -20,6 +20,7 @@ public class McpSavingARecipeOverTheApi
         "list_cookbooks",
         "propose_week_plan",
         "search_recipes",
+        "validate_plan",
     ];
 
     private static object Stew(

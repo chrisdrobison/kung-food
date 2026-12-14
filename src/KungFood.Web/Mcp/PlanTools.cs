@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using FluentResults;
 using KungFood.Application.Planning;
+using KungFood.Application.Recipes;
 using KungFood.Domain.Planning;
 using KungFood.Web.Auth;
 using KungFood.Web.Mcp.Inputs;
@@ -155,6 +156,92 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
     }
 
     [McpServerTool(
+        Name = "validate_plan",
+        Title = "Check a meal plan against the hard rules",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false,
+        OutputSchemaType = typeof(Outputs.PlanCheckOutput),
+        UseStructuredContent = true
+    )]
+    [Description(
+        "Checks meals you chose against the app's hard rules, saving nothing; call it before commit_week_plan. Give 1 to 21 meals as commit_week_plan takes them (day, recipeId, optional eaterIds), and optionally a time limit for some days. "
+            + "For each meal it answers every fault with its kind, whether it is blocking or a warning, the eater and food or the minutes: "
+            + "an allergy (blocking: commit_week_plan refuses the whole plan), a food an eater avoids, a recipe over that day's time limit, or a recipe an eater refused at their last two verdicts (warnings). "
+            + "Only the ingredient lines the catalogue recognises are checked, so an answer with no fault does not mean a meal is safe. Read-only."
+    )]
+    public async Task<CallToolResult> ValidatePlan(
+        [Description("The meals to check, 1 to 21, as commit_week_plan takes them.")]
+            IReadOnlyList<WeekMealEntry> meals,
+        [Description(
+            "The most minutes a recipe may take on some days. A day with no entry has no limit."
+        )]
+            IReadOnlyList<DayLimitEntry>? dayLimits = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        meals ??= [];
+        List<ProposalPick> picks = [];
+        for (var index = 0; index < meals.Count; index++)
+        {
+            var entry = meals[index];
+            if (!DateOnly.TryParseExact(entry.Day?.Trim(), "yyyy-MM-dd", out var day))
+                return McpReply.Error(
+                    $"Meal {index + 1}: day must be a calendar date written yyyy-MM-dd."
+                );
+            if (!Guid.TryParse(entry.RecipeId, out var recipeId))
+                return McpReply.Error(
+                    $"Meal {index + 1}: recipeId is not a recipe id; use an id from search_recipes or propose_week_plan."
+                );
+            if (entry.EaterIds?.Any(e => !Guid.TryParse(e, out _)) == true)
+                return McpReply.Error(
+                    $"Meal {index + 1}: an eater id is not an id; use the ids get_week_plan gives."
+                );
+            picks.Add(
+                new ProposalPick(
+                    day,
+                    recipeId,
+                    EaterIds: entry.EaterIds?.Select(Guid.Parse).ToList()
+                )
+            );
+        }
+
+        List<PlanDayBudget> budgets = [];
+        foreach (var limit in dayLimits ?? [])
+        {
+            if (!DateOnly.TryParseExact(limit.Day?.Trim(), "yyyy-MM-dd", out var limitDay))
+                return McpReply.Error(
+                    $"\"{limit.Day}\" is not a calendar date written yyyy-MM-dd."
+                );
+            budgets.Add(new PlanDayBudget(limitDay, limit.Minutes));
+        }
+
+        var checkedPlan = await bus.InvokeAsync<Result<IReadOnlyList<CheckedMeal>>>(
+            new CheckPlan(http.HttpContext!.Caller(), picks, budgets, MaxMeals),
+            cancellationToken
+        );
+        if (checkedPlan.IsSuccess)
+            return PlanCheckReply.From(checkedPlan.Value);
+        return checkedPlan.Errors[0] switch
+        {
+            ProposalPicksInvalid { Problem: ProposalPicksProblem.RecipeRepeated } => McpReply.Error(
+                "A recipe can be given once per call, as commit_week_plan takes it."
+            ),
+            ProposalPicksInvalid => McpReply.Error($"A call takes 1 to {MaxMeals} meals."),
+            ProposalBudgetInvalid => McpReply.Error("A day limit must be from 5 to 600 minutes."),
+            ProposalDaysInvalid => McpReply.Error("Each day may have one limit."),
+            NoSuchRecipe => McpReply.Error(
+                "A recipe is not in this household; use ids from search_recipes or propose_week_plan."
+            ),
+            PlannedMealEatersInvalid => McpReply.Error(
+                "A meal's eaterIds must be one or more different eaters of the household, from get_week_plan's eaterRefs; leave them out for everyone."
+            ),
+            var other => McpReply.Error(other.Message),
+        };
+    }
+
+    [McpServerTool(
         Name = "commit_week_plan",
         Title = "Add meals to a week's plan",
         ReadOnly = false,
@@ -169,7 +256,8 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
         "Adds 1 to 21 recipe meals to the household's meal plan for one week, as ordinary meals at the end of their days, in one change that is all or nothing. "
             + "Each entry names a day of that week and a recipe, and may give a scale (exact, such as 1/2 or 1.5; default 1), who eats (eater ids from get_week_plan; default everyone) and a note. "
             + "If any entry cannot be added, nothing is added and the answer names each refused entry and why. "
-            + "On success it answers what was added and the week as it now stands, with any food a meal's eaters do not eat; such a conflict is shown, never a reason to refuse. "
+            + "A meal whose eaters include someone allergic to a food in its recipe (as far as the catalogue recognises the lines) is refused, and the answer names the eater and the food; call validate_plan first to see this and the warnings. "
+            + "On success it answers what was added and the week as it now stands, with any food a meal's eaters avoid, shown and never a reason to refuse. "
             + "It only adds: it never moves, changes or removes a meal, and a recipe may be added once per call. Add only what the person has agreed to; ask first when unsure."
     )]
     public async Task<CallToolResult> CommitWeekPlan(

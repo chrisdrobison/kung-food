@@ -508,7 +508,6 @@ public static class PlanningHandlers
             );
         }
 
-        var names = roster.ToDictionary(e => e.Id, e => e.Name);
         var lastWeek = await plans.GetAsync(
             householdId,
             query.Monday.AddDays(-7),
@@ -516,30 +515,21 @@ public static class PlanningHandlers
         );
         var listed = await recipes.ListAsync(householdId, cancellationToken: cancellationToken);
         var lastCooked = await cookLog.ListLastCookedAsync(householdId, cancellationToken);
-        var verdicts = await cookLog.ListRecentVerdictsAsync(householdId, cancellationToken);
-        var foodsByRecipe = roster.Any(e => e.FoodExclusions.Count > 0)
-            ? FoodsByRecipe(
-                await recipes.ListIngredientLinesAsync(householdId, cancellationToken),
-                await foods.GetAsync(cancellationToken)
-            )
-            : [];
+        var verdicts = await VerdictsAsync(householdId, roster, cookLog, cancellationToken);
+        var foodsByRecipe = await FoodsOfAsync(
+            householdId,
+            roster,
+            null,
+            recipes,
+            foods,
+            cancellationToken
+        );
 
         return Result.Ok(
             WeekProposer.Propose(
                 new WeekProposalFacts(
                     [.. listed.Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes))],
-                    [
-                        .. verdicts
-                            .Where(v => names.ContainsKey(v.EaterId))
-                            .GroupBy(v => (v.RecipeId, v.EaterId))
-                            .Select(g => new ProposalVerdict(
-                                g.Key.RecipeId,
-                                g.Key.EaterId,
-                                names[g.Key.EaterId],
-                                g.First().Verdict,
-                                g.Skip(1).FirstOrDefault()?.Verdict
-                            )),
-                    ],
+                    verdicts,
                     lastCooked.ToDictionary(c => c.RecipeId, c => c.LastCookedOn),
                     PlannedRecipes(thisWeek),
                     PlannedRecipes(lastWeek),
@@ -575,9 +565,10 @@ public static class PlanningHandlers
         )
             return Result.Fail<WeekPlanView>(new ProposalPicksInvalid(picks));
 
-        var titles = (
-            await recipes.ListAsync(householdId, cancellationToken: cancellationToken)
-        ).ToDictionary(r => r.Id, r => r.Title);
+        var listed = (await recipes.ListAsync(householdId, cancellationToken: cancellationToken))
+            .Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes))
+            .ToList();
+        var titles = listed.ToDictionary(r => r.Id, r => r.Title);
         var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
         IReadOnlyList<Guid> everyone = [.. roster.Select(e => e.Id)];
 
@@ -594,6 +585,34 @@ public static class PlanningHandlers
         }
         if (refusals.Count > 0)
             return Result.Fail<WeekPlanView>(new ProposalPicksRefused(refusals));
+
+        var checkedMeals = await CheckedAsync(
+            householdId,
+            [
+                .. meals.Select(m => new PlanCheckMeal(
+                    m!.Day,
+                    m.RecipeId!.Value,
+                    [.. roster.Where(e => m.EaterIds.Contains(e.Id))]
+                )),
+            ],
+            new Dictionary<DateOnly, int>(),
+            listed,
+            roster,
+            recipes,
+            cookLog,
+            foods,
+            cancellationToken
+        );
+        var blocked = checkedMeals.Where(m => m.Blocked).ToList();
+        if (blocked.Count > 0)
+            return Result.Fail<WeekPlanView>(
+                new ProposalPicksRefused([
+                    .. blocked.Select(m => new ProposalPickRefusal(
+                        m.Index,
+                        new PickHasAllergyConflict(m)
+                    )),
+                ])
+            );
 
         var kept = await plans.UpdateAsync(
             householdId,
@@ -637,6 +656,68 @@ public static class PlanningHandlers
             );
     }
 
+    public static async Task<Result<IReadOnlyList<CheckedMeal>>> Handle(
+        CheckPlan query,
+        IHouseholdRepository households,
+        IEaterRepository eaters,
+        IRecipeRepository recipes,
+        ICookLogRepository cookLog,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        if (
+            WeekProposer.ProblemWithPicks(
+                [.. query.Picks.Select(p => p.RecipeId)],
+                query.MaxPicks
+            ) is
+            { } picks
+        )
+            return Result.Fail<IReadOnlyList<CheckedMeal>>(new ProposalPicksInvalid(picks));
+        if (query.Budgets.Select(b => b.Day).Distinct().Count() != query.Budgets.Count)
+            return Result.Fail<IReadOnlyList<CheckedMeal>>(new ProposalDaysInvalid());
+        if (query.Budgets.Any(b => !NightRules.BudgetFits(b.Minutes)))
+            return Result.Fail<IReadOnlyList<CheckedMeal>>(
+                new ProposalBudgetInvalid(NightRules.MinBudget, NightRules.MaxBudget)
+            );
+
+        var listed = (await recipes.ListAsync(householdId, cancellationToken: cancellationToken))
+            .Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes))
+            .ToList();
+        var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
+        List<PlanCheckMeal> meals = [];
+        foreach (var pick in query.Picks)
+        {
+            if (listed.All(r => r.Id != pick.RecipeId))
+                return Result.Fail<IReadOnlyList<CheckedMeal>>(new NoSuchRecipe());
+            var eating = Eating(pick.EaterIds, roster);
+            if (eating.IsFailed)
+                return eating.ToResult<IReadOnlyList<CheckedMeal>>();
+            meals.Add(
+                new PlanCheckMeal(
+                    pick.Day,
+                    pick.RecipeId,
+                    [.. roster.Where(e => eating.Value.Contains(e.Id))]
+                )
+            );
+        }
+
+        return Result.Ok(
+            await CheckedAsync(
+                householdId,
+                meals,
+                query.Budgets.ToDictionary(b => b.Day, b => b.Minutes),
+                listed,
+                roster,
+                recipes,
+                cookLog,
+                foods,
+                cancellationToken
+            )
+        );
+    }
+
     public static async Task<Result<DateOnly?>> Handle(
         GetNextPlanned query,
         IWeekPlanRepository plans,
@@ -652,6 +733,79 @@ public static class PlanningHandlers
             await plans.NextPlannedAsync(householdId, query.RecipeId, query.From, cancellationToken)
         );
     }
+
+    private static async Task<IReadOnlyList<CheckedMeal>> CheckedAsync(
+        Guid householdId,
+        IReadOnlyList<PlanCheckMeal> meals,
+        IReadOnlyDictionary<DateOnly, int> budgets,
+        IReadOnlyList<ProposalRecipe> listed,
+        IReadOnlyList<Eater> roster,
+        IRecipeRepository recipes,
+        ICookLogRepository cookLog,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    ) =>
+        PlanCheck.Check(
+            meals,
+            budgets,
+            new PlanCheckFacts(
+                listed,
+                await VerdictsAsync(householdId, roster, cookLog, cancellationToken),
+                await FoodsOfAsync(
+                    householdId,
+                    roster,
+                    [.. meals.Select(m => m.RecipeId).Distinct()],
+                    recipes,
+                    foods,
+                    cancellationToken
+                )
+            )
+        );
+
+    private static async Task<IReadOnlyList<ProposalVerdict>> VerdictsAsync(
+        Guid householdId,
+        IReadOnlyList<Eater> roster,
+        ICookLogRepository cookLog,
+        CancellationToken cancellationToken
+    )
+    {
+        var names = roster.ToDictionary(e => e.Id, e => e.Name);
+        return
+        [
+            .. (await cookLog.ListRecentVerdictsAsync(householdId, cancellationToken))
+                .Where(v => names.ContainsKey(v.EaterId))
+                .GroupBy(v => (v.RecipeId, v.EaterId))
+                .Select(g => new ProposalVerdict(
+                    g.Key.RecipeId,
+                    g.Key.EaterId,
+                    names[g.Key.EaterId],
+                    g.First().Verdict,
+                    g.Skip(1).FirstOrDefault()?.Verdict
+                )),
+        ];
+    }
+
+    // The matched foods of the recipes named (every recipe when null), read only when someone keeps a food.
+    private static async Task<Dictionary<Guid, IReadOnlyList<LineFood>>> FoodsOfAsync(
+        Guid householdId,
+        IReadOnlyList<Eater> roster,
+        IReadOnlyList<Guid>? recipeIds,
+        IRecipeRepository recipes,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    ) =>
+        roster.Any(e => e.FoodExclusions.Count > 0)
+            ? FoodsByRecipe(
+                recipeIds is null
+                    ? await recipes.ListIngredientLinesAsync(householdId, cancellationToken)
+                    : await recipes.ListIngredientLinesOfAsync(
+                        householdId,
+                        recipeIds,
+                        cancellationToken
+                    ),
+                await foods.GetAsync(cancellationToken)
+            )
+            : [];
 
     private static HashSet<Guid> PlannedRecipes(WeekPlan plan) =>
         [.. plan.Meals.Where(m => m.Kind == PlannedMealKind.Recipe).Select(m => m.RecipeId!.Value)];
