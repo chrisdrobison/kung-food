@@ -1,13 +1,16 @@
 using FluentResults;
 using KungFood.Application.Archives;
 using KungFood.Domain.Archives;
-using KungFood.Specs.Export;
-using KungFood.Testing;
+using KungFood.Integration.Tests.Export;
+using KungFood.Integration.Tests.UseCases;
 
-namespace KungFood.Specs.Archives;
+namespace KungFood.Integration.Tests.Archives;
 
 public class RefusingAnArchive
 {
+    [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
+    public required UseCaseSystem App { get; init; }
+
     private static byte[] Toast =>
         ArchiveFiles.Text(ExportFixtures.Expected("handwritten-toast.jsonld"));
 
@@ -17,26 +20,20 @@ public class RefusingAnArchive
             ("recipes/toast-1.jsonld", Toast)
         );
 
-    private static async Task AssertRefusedAsync(byte[] upload, ArchiveProblem problem)
+    private async Task AssertRefusedAsync(byte[] upload, ArchiveProblem problem)
     {
-        var (system, sam, _) = await BringingIn.StartAsync();
-        await using var _ = system;
-        var blobs = system.Fake<InMemoryBlobStore>().Count;
+        var sam = await App.NewHouseholdAsync();
 
-        var started = await BringingIn.Start(system, sam, upload);
+        var started = await App.Start(sam, upload);
 
         await Assert.That(started.IsFailed).IsTrue();
         await Assert.That(started.Errors[0]).IsTypeOf<ArchiveRefused>();
         await Assert.That(((ArchiveRefused)started.Errors[0]).Problem).IsEqualTo(problem);
-        await Assert.That(system.Fake<InMemoryBlobStore>().Count).IsEqualTo(blobs);
+        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(0);
         await Assert
-            .That(
-                await system.Send<IReadOnlyList<ArchiveRestore>>(
-                    new ListArchiveRestores(sam.Caller)
-                )
-            )
+            .That(await App.Send<IReadOnlyList<ArchiveRestore>>(new ListArchiveRestores(sam)))
             .IsEmpty();
-        await Assert.That(await BringingIn.RecipesOf(system, sam)).IsEmpty();
+        await Assert.That(await App.RecipesOf(sam)).IsEmpty();
     }
 
     [Test]
@@ -76,6 +73,7 @@ public class RefusingAnArchive
         );
 
     [Test]
+    [NotInParallel("archive-sizes")]
     public Task An_upload_over_the_size_cap_is_refused() =>
         AssertRefusedAsync(new byte[ArchiveRules.UploadMaxBytes + 1], ArchiveProblem.TooLarge);
 
@@ -92,6 +90,7 @@ public class RefusingAnArchive
         );
 
     [Test]
+    [NotInParallel("archive-sizes")]
     public Task An_entry_larger_than_the_per_entry_cap_is_refused() =>
         AssertRefusedAsync(
             ArchiveFiles.Zip(
@@ -102,6 +101,7 @@ public class RefusingAnArchive
         );
 
     [Test]
+    [NotInParallel("archive-sizes")]
     public Task Entries_larger_together_than_the_total_cap_are_refused() =>
         AssertRefusedAsync(
             ArchiveFiles.Zip([
@@ -142,51 +142,53 @@ public class RefusingAnArchive
     [Test]
     public async Task An_entry_that_unpacks_to_far_more_than_it_claims_to_be_is_refused_before_anything_is_added()
     {
-        var (system, sam, _) = await BringingIn.StartAsync();
-        await using var _ = system;
+        var sam = await App.NewHouseholdAsync();
         var bomb = ArchiveFiles.Zip(
             ("manifest.json", ArchiveFiles.Manifest),
             ("recipes/toast-1.jsonld", Toast),
             ("recipes/bomb.jsonld", new byte[3 * 1024 * 1024])
         );
-        var blobs = system.Fake<InMemoryBlobStore>().Count;
 
-        var restore = await BringingIn.Run(system, sam, bomb);
+        var restore = await App.Run(sam, bomb);
 
         await Assert.That(restore.Status).IsEqualTo(ArchiveRestoreStatus.Failed);
         await Assert.That(restore.Failure).IsEqualTo(ArchiveProblem.TooCompressed);
         await Assert.That(restore.Summary).IsNull();
         await Assert.That(restore.Blob).IsNull();
-        await Assert.That(await BringingIn.RecipesOf(system, sam)).IsEmpty();
-        await Assert.That(system.Fake<InMemoryBlobStore>().Count).IsEqualTo(blobs);
+        await Assert.That(await App.RecipesOf(sam)).IsEmpty();
+        await Eventually.Must(
+            () => Task.FromResult(App.Blobs.CountOf(sam.HouseholdId) == 0),
+            "the upload to be removed"
+        );
     }
 
     [Test]
     public async Task A_finished_restore_is_not_run_again()
     {
-        var (system, sam, _) = await BringingIn.StartAsync();
-        await using var _ = system;
-        var done = await BringingIn.Run(system, sam, Good());
+        var sam = await App.NewHouseholdAsync();
+        var done = await App.Run(sam, Good());
 
-        await system.Send(new RunArchiveRestore(sam.Caller, done.Id));
+        await App.Send(new RunArchiveRestore(sam, done.Id));
 
         var read = (
-            await system.Send<Result<ArchiveRestore>>(new GetArchiveRestore(sam.Caller, done.Id))
+            await App.Send<Result<ArchiveRestore>>(new GetArchiveRestore(sam, done.Id))
         ).Value;
-        await Assert.That(read).IsEqualTo(done);
-        await Assert.That((await BringingIn.RecipesOf(system, sam)).Count).IsEqualTo(1);
+        await Assert.That(read.Status).IsEqualTo(ArchiveRestoreStatus.Done);
+        await Assert.That(read.FinishedAt).IsEqualTo(done.FinishedAt);
+        await Assert.That(read.Summary!.Added).IsEqualTo(1);
+        await Assert.That(read.Summary.AlreadyHere).IsEqualTo(0);
+        await Assert.That((await App.RecipesOf(sam)).Count).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_restore_of_another_household_is_not_run_by_this_one()
     {
-        var (system, sam, lee) = await BringingIn.StartAsync();
-        await using var _ = system;
-        var started = await BringingIn.Start(system, sam, Good());
-        await BringingIn.Settled(system, sam, started.Value.Id);
+        var (sam, lee) = await App.TwoHouseholdsAsync();
+        var started = await App.Start(sam, Good());
+        await App.Settled(sam, started.Value.Id);
 
-        await system.Send(new RunArchiveRestore(lee.Caller, started.Value.Id));
+        await App.Send(new RunArchiveRestore(lee, started.Value.Id));
 
-        await Assert.That(await BringingIn.RecipesOf(system, lee)).IsEmpty();
+        await Assert.That(await App.RecipesOf(lee)).IsEmpty();
     }
 }

@@ -14,6 +14,7 @@ public sealed class ScriptedBlobs(IBlobStore inner) : IBlobStore
     private readonly ConcurrentDictionary<Guid, int> _storesLeft = new();
     private readonly ConcurrentDictionary<Guid, int> _stored = new();
     private readonly ConcurrentDictionary<Guid, bool> _refusingRemovals = new();
+    private readonly ConcurrentDictionary<Guid, int> _reads = new();
 
     /// <summary>How many blobs the household holds, as the calls through this store left them.</summary>
     public int CountOf(Guid householdId) =>
@@ -21,6 +22,9 @@ public sealed class ScriptedBlobs(IBlobStore inner) : IBlobStore
 
     /// <summary>How many blobs the household has had stored, whether or not they are still held.</summary>
     public int StoresOf(Guid householdId) => _stored.GetValueOrDefault(householdId);
+
+    /// <summary>How many reads of a blob the household has made.</summary>
+    public int ReadsOf(Guid householdId) => _reads.GetValueOrDefault(householdId);
 
     /// <summary>The household's store fails every store after this many more.</summary>
     public void FailStoresAfter(Guid householdId, int stores) => _storesLeft[householdId] = stores;
@@ -52,7 +56,11 @@ public sealed class ScriptedBlobs(IBlobStore inner) : IBlobStore
         Guid householdId,
         BlobId id,
         CancellationToken cancellationToken = default
-    ) => inner.ReadAsync(householdId, id, cancellationToken);
+    )
+    {
+        _reads.AddOrUpdate(householdId, 1, (_, n) => n + 1);
+        return inner.ReadAsync(householdId, id, cancellationToken);
+    }
 
     public async Task<bool> RemoveAsync(
         Guid householdId,
