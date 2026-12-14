@@ -207,9 +207,41 @@ public sealed class AuthController(
         return Ok(
             new SignInMethods(
                 passkeys.Value.Count,
-                [.. logins.Value.Select(l => new ExternalLoginSummary(l.Provider, l.LinkedAt))]
+                [
+                    .. logins.Value.Select(l => new ExternalLoginSummary(
+                        l.Provider,
+                        l.Subject,
+                        l.LinkedAt
+                    )),
+                ]
             )
         );
+    }
+
+    /// <summary>Removes a linked outside login from the signed-in account. An account keeps at least one way to sign in.</summary>
+    /// <param name="provider">The provider's name, for example <c>google</c>.</param>
+    /// <param name="subject">The provider's identifier for the person, as listed by the sign-in methods.</param>
+    /// <response code="204">The login is removed.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">The account has no such login.</response>
+    /// <response code="409">It is the account's only way to sign in.</response>
+    [HttpDelete("external-logins/{provider}/{subject}", Name = "UnlinkExternalLogin")]
+    [Authorize(Policy = SignedInPolicy.Name)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> Unlink(
+        string provider,
+        string subject,
+        CancellationToken cancellationToken
+    )
+    {
+        var unlinked = await bus.InvokeAsync<Result>(
+            new UnlinkExternalLogin(User.AccountId(), provider, subject),
+            cancellationToken
+        );
+        return unlinked.IsSuccess ? NoContent() : Refused(unlinked);
     }
 
     private static AccountSummary Summarise(Account account) =>
@@ -249,6 +281,14 @@ public sealed class AuthController(
                 $"A display name can be at most {tooLong.Limit} characters."
             ),
             EmailTaken => Refuse(Problems.EmailTaken, "An account already uses that email."),
+            NoSuchExternalLogin => Refuse(
+                Problems.NoSuchExternalLogin,
+                "This account has no such sign-in."
+            ),
+            LastSignInMethod => Refuse(
+                Problems.LastSignInMethod,
+                "This is the only way to sign in, so it cannot be removed."
+            ),
             NoSuchAccount => Unauthorized(),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };

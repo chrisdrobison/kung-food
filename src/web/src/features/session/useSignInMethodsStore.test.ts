@@ -23,7 +23,7 @@ describe('sign-in methods store', () => {
 
   it('knows Google is linked', async () => {
     fetchStub.mockResolvedValue(
-      Response.json({ passkeys: 1, externalLogins: [{ provider: 'google', linkedAt: '2026-12-07T10:00:00Z' }] }),
+      Response.json({ passkeys: 1, externalLogins: [{ provider: 'google', subject: 'sub-1', linkedAt: '2026-12-07T10:00:00Z' }] }),
     )
     const store = useSignInMethodsStore()
     await store.load()

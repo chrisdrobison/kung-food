@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { getSignInMethods, type SignInMethods } from '@/api'
+import { getSignInMethods, unlinkExternalLogin, type SignInMethods } from '@/api'
 
 export const useSignInMethodsStore = defineStore('signInMethods', () => {
   const methods = ref<SignInMethods | null>(null)
@@ -20,5 +20,13 @@ export const useSignInMethodsStore = defineStore('signInMethods', () => {
     }
   }
 
-  return { methods, failed, googleLinked, load }
+  async function unlinkGoogle(subject: string) {
+    try {
+      await unlinkExternalLogin({ path: { provider: 'google', subject } })
+    } finally {
+      await load()
+    }
+  }
+
+  return { methods, failed, googleLinked, load, unlinkGoogle }
 })

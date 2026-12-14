@@ -113,6 +113,7 @@ public class ManagingPasskeys
         var id = Guid.NewGuid();
         var credential = SamplePasskey.NewCredentialId();
         await App.Send<Result>(Register(id, NewEmail(), "Sam", credential));
+        await App.Send<Result>(new LinkExternalLogin(id, "google", NewSubject()));
 
         var removed = await App.Send<Result>(new RemovePasskey(id, credential));
         var removedAgain = await App.Send<Result>(new RemovePasskey(id, credential));

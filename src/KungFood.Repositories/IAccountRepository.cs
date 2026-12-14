@@ -54,8 +54,8 @@ public interface IAccountRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Removes the passkey. False when the account has no such passkey.</summary>
-    Task<bool> RemovePasskeyAsync(
+    /// <summary>Removes the passkey, unless it is the account's only way to sign in.</summary>
+    Task<SignInMethodRemoval> RemovePasskeyAsync(
         Guid accountId,
         byte[] credentialId,
         CancellationToken cancellationToken = default
@@ -78,6 +78,14 @@ public interface IAccountRepository
     Task<bool> AddExternalLoginAsync(
         Guid accountId,
         ExternalLogin login,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Removes the login, unless it is the account's only way to sign in. The check and the removal cannot interleave with another removal for the same account.</summary>
+    Task<SignInMethodRemoval> RemoveExternalLoginAsync(
+        Guid accountId,
+        string provider,
+        string subject,
         CancellationToken cancellationToken = default
     );
 }
