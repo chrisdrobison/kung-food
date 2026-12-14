@@ -13,6 +13,20 @@ export const madeWords = (at: string) => `Made on ${day(at)}`
 
 export const lastUsedWords = (at: string | null | undefined) => (at ? `Last used ${day(at)}` : 'Never used')
 
+export const lifetimeLabel = 'Stops working'
+export const defaultLifetime = 'Days90'
+export const lifetimes = [
+  { value: 'Days30', label: 'After 30 days' },
+  { value: defaultLifetime, label: 'After 90 days' },
+  { value: 'Year', label: 'After a year' },
+  { value: 'Never', label: 'Never' },
+]
+
+export const isExpired = (at: string | null | undefined, now = new Date()) => !!at && new Date(at) <= now
+
+export const expiryWords = (at: string | null | undefined, now = new Date()) =>
+  !at ? 'Never expires' : isExpired(at, now) ? `Expired on ${day(at)}` : `Expires on ${day(at)}`
+
 export const permissionLabel = 'What the token may do'
 
 export const readPermission = 'ReadOnly'

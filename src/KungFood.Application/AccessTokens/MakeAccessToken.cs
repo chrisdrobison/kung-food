@@ -3,9 +3,10 @@ using KungFood.Domain.Households;
 
 namespace KungFood.Application.AccessTokens;
 
-/// <summary>Makes an access token for the caller in their household, read only unless given more. The answer carries the secret, once.</summary>
+/// <summary>Makes an access token for the caller in their household, read only unless given more, working for the lifetime given. The answer carries the secret, once.</summary>
 public sealed record MakeAccessToken(
     Caller Caller,
     string? Name,
-    AccessTokenPermissions Permissions = AccessTokenPermissions.ReadOnly
+    AccessTokenPermissions Permissions = AccessTokenPermissions.ReadOnly,
+    AccessTokenLifetime Lifetime = AccessTokenRules.DefaultLifetime
 ) : IHouseholdScoped;

@@ -46,12 +46,12 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
     /// <remarks>
     /// The secret is in this answer only. Whoever holds it can read the household's recipes, plan and shopping list as this member
     /// through `/mcp`, until it is revoked; with the permission `ChangeShoppingList` it can also add to, check, uncheck and remove
-    /// from the shopping list. The permission is chosen here and cannot be changed. A member has at most 10 in a household.
+    /// from the shopping list. The permission and the lifetime are chosen here and cannot be changed; a token stops working when its lifetime ends, as a revoked one does, and never when the lifetime is `Never`. A member has at most 10 in a household.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
-    /// <param name="request">The token's name and permission.</param>
+    /// <param name="request">The token's name, permission and lifetime.</param>
     /// <response code="201">The token, with its secret.</response>
-    /// <response code="400">The name is not 1 to 60 characters without control characters (`access-token-name-invalid`), the permission is not known (`access-token-permission-invalid`), or the request header is missing.</response>
+    /// <response code="400">The name is not 1 to 60 characters without control characters (`access-token-name-invalid`), the permission is not known (`access-token-permission-invalid`), the lifetime is not known (`access-token-lifetime-invalid`), or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household.</response>
     /// <response code="409">The member already has 10 tokens in this household (`access-token-limit-reached`).</response>
@@ -68,7 +68,12 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
     )
     {
         var made = await bus.InvokeAsync<Result<IssuedAccessToken>>(
-            new MakeAccessToken(HttpContext.Caller(), request.Name, request.Permissions.ToDomain()),
+            new MakeAccessToken(
+                HttpContext.Caller(),
+                request.Name,
+                request.Permissions.ToDomain(),
+                request.Lifetime.ToLifetime()
+            ),
             cancellationToken
         );
         return made.IsSuccess
@@ -114,6 +119,12 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
                 Problems.AccessTokenPermissionInvalid.Status,
                 Problems.AccessTokenPermissionInvalid.Refusing(
                     "A token's permissions are any of ChangeShoppingList, ChangeWeekPlan, ChangeRecipes and ChangeCookLog, each once."
+                )
+            ),
+            AccessTokenLifetimeInvalid => StatusCode(
+                Problems.AccessTokenLifetimeInvalid.Status,
+                Problems.AccessTokenLifetimeInvalid.Refusing(
+                    "A token's lifetime is one of Days30, Days90, Year and Never."
                 )
             ),
             AccessTokenLimitReached => StatusCode(

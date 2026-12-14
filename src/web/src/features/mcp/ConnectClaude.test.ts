@@ -15,6 +15,7 @@ type Answer = (request: Request) => Response | Promise<Response>
 
 let tokens: AccessTokenDetail[]
 let sent: string[]
+let lifetimes: (string | undefined)[]
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
 async function open(extra: Record<string, Answer> = {}) {
@@ -28,6 +29,7 @@ async function open(extra: Record<string, Answer> = {}) {
     [`POST ${tokensPath}`]: async (request) => {
       const body = await request.json()
       sent.push(`POST ${body.name} [${(body.permissions ?? []).join(',')}]`)
+      lifetimes.push(body.lifetime)
       const row = { id: made, name: String(body.name), createdAt: '2026-12-16T10:00:00Z', permissions: body.permissions ?? [] }
       tokens = [...tokens, row]
       return Response.json({ ...row, secret }, { status: 201 })
@@ -61,6 +63,7 @@ const box = (app: Mounted, which: 'shopping' | 'plan' | 'recipes' | 'cook-log') 
 const describing = (app: Mounted, which: 'shopping' | 'plan' | 'recipes' | 'cook-log') =>
   text(hook(app, `permission-${which}`)!.closest('[data-slot="item"]')!.querySelector('[data-slot="description"]'))
 const about = () => document.body.querySelector<HTMLElement>('[data-info-content]')
+const lifetime = (app: Mounted) => hook(app, 'lifetime')!.querySelector<HTMLSelectElement>('select')!
 const readOnlyBox = (app: Mounted) => hook(app, 'permission')!.querySelector<HTMLElement>('[role="checkbox"]')!
 const tick = (app: Mounted, which: 'shopping' | 'plan' | 'recipes' | 'cook-log') => click(hook(app, `permission-${which}`))
 const click = (element: Element | null | undefined) => (element as HTMLElement).click()
@@ -78,6 +81,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
   tokens = [{ id: first, name: 'Old laptop', createdAt: '2026-12-01T09:00:00Z', lastUsedAt: '2026-12-10T09:00:00Z', permissions: [] }]
   sent = []
+  lifetimes = []
   localStorage.clear()
   stubViewport(1280)
   browser = stubPasskeyBrowser()
@@ -252,6 +256,43 @@ describe('the Connect Claude section on the account page', () => {
       'Can change the shopping list, add to the meal plan and add and change recipes',
       'Can log cooks',
     ])
+  })
+
+  it('offers when the token stops working, as 30 days, 90 days, a year or never, with 90 days chosen', async () => {
+    const app = await open()
+
+    expect(text(hook(app, 'lifetime')!.querySelector('label'))).toBe('Stops working')
+    expect([...lifetime(app).options].map((o) => o.textContent)).toEqual(['After 30 days', 'After 90 days', 'After a year', 'Never'])
+    expect(lifetime(app).value).toBe('Days90')
+  })
+
+  it('sends 90 days when the choice is left alone, and the one chosen otherwise', async () => {
+    const app = await open()
+
+    await makeOne(app)
+    lifetime(app).value = 'Never'
+    lifetime(app).dispatchEvent(new Event('change', { bubbles: true }))
+    await makeOne(app, 'Forever')
+
+    await vi.waitFor(() => expect(lifetimes).toEqual(['Days90', 'Never']))
+  })
+
+  it('says in each row when the token expires, that it never does, or that it has expired, and an expired one can still be revoked', async () => {
+    tokens = [
+      { id: first, name: 'Old laptop', createdAt: '2026-09-01T09:00:00Z', permissions: [], expiresAt: '2026-12-10T09:00:00Z' },
+      { id: made, name: 'Phone', createdAt: '2026-12-15T09:00:00Z', permissions: [], expiresAt: '2027-03-16T09:00:00Z' },
+      { id: '7d6b0b1e-0000-4000-8000-000000000003', name: 'Forever', createdAt: '2026-12-15T09:00:00Z', permissions: [] },
+    ]
+    const app = await open()
+
+    const rows = [...section(app).querySelectorAll('[data-mcp-token-row]')]
+    const expiry = rows.map((r) => r.querySelector<HTMLElement>('[data-mcp-token-expiry]')!)
+    expect(expiry.map(text)).toEqual(['Expired on 10 December 2026', 'Expires on 16 March 2027', 'Never expires'])
+    expect(expiry.map((e) => e.hasAttribute('data-expired'))).toEqual([true, false, false])
+    click(rows[0]!.querySelector('[data-mcp-revoke]'))
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    click(inDialog('revoke-yes'))
+    await vi.waitFor(() => expect(sent).toEqual(['DELETE first']))
   })
 
   it('makes a token and shows it once with the server address and the Claude Code command to copy', async () => {

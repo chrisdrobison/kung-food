@@ -66,7 +66,7 @@
           "AccessTokens"
         ],
         "summary": "Makes an access token.",
-        "description": "The secret is in this answer only. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member\nthrough \u0060/mcp\u0060, until it is revoked; with the permission \u0060ChangeShoppingList\u0060 it can also add to, check, uncheck and remove\nfrom the shopping list. The permission is chosen here and cannot be changed. A member has at most 10 in a household.",
+        "description": "The secret is in this answer only. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member\nthrough \u0060/mcp\u0060, until it is revoked; with the permission \u0060ChangeShoppingList\u0060 it can also add to, check, uncheck and remove\nfrom the shopping list. The permission and the lifetime are chosen here and cannot be changed; a token stops working when its lifetime ends, as a revoked one does, and never when the lifetime is \u0060Never\u0060. A member has at most 10 in a household.",
         "operationId": "MakeAccessToken",
         "parameters": [
           {
@@ -81,7 +81,7 @@
           }
         ],
         "requestBody": {
-          "description": "The token\u0027s name and permission.",
+          "description": "The token\u0027s name, permission and lifetime.",
           "content": {
             "application/json": {
               "schema": {
@@ -113,7 +113,7 @@
             }
           },
           "400": {
-            "description": "The name is not 1 to 60 characters without control characters (\u0060access-token-name-invalid\u0060), the permission is not known (\u0060access-token-permission-invalid\u0060), or the request header is missing.",
+            "description": "The name is not 1 to 60 characters without control characters (\u0060access-token-name-invalid\u0060), the permission is not known (\u0060access-token-permission-invalid\u0060), the lifetime is not known (\u0060access-token-lifetime-invalid\u0060), or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -6611,6 +6611,14 @@
             ],
             "description": "When it was last used, to within a minute. Absent until it is first used.",
             "format": "date-time"
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it stops working. Absent for a token that never does. A token past this instant is refused at \u0060/mcp\u0060 and can still be revoked.",
+            "format": "date-time"
           }
         },
         "description": "An access token a member made. It never carries the secret."
@@ -8800,6 +8808,14 @@
           "secret": {
             "type": "string",
             "description": "The token, \u0060kf_\u0060 and 43 URL-safe characters. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member, and do what its permissions add."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it stops working. Absent for a token that never does.",
+            "format": "date-time"
           }
         },
         "description": "An access token just made, with its secret, shown once. It cannot be read again."
@@ -8826,6 +8842,13 @@
               "type": "string"
             },
             "description": "What the token may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060, \u0060ChangeRecipes\u0060 and \u0060ChangeCookLog\u0060, each once. Read only when left out or empty. They cannot be changed later."
+          },
+          "lifetime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "How long the token works from now: \u0060Days30\u0060, \u0060Days90\u0060, \u0060Year\u0060 or \u0060Never\u0060. \u0060Days90\u0060 when left out. It cannot be changed later."
           }
         },
         "description": "An access token to make."

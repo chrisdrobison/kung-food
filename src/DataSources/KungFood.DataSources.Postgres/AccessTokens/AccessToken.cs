@@ -17,4 +17,6 @@ public sealed class AccessToken
     public DateTimeOffset? LastUsedAt { get; set; }
 
     public int Permissions { get; set; }
+
+    public DateTimeOffset? ExpiresAt { get; set; }
 }

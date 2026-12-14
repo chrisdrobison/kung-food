@@ -24,9 +24,9 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
                 );
                 return await db.Database.ExecuteSqlAsync(
                     $"""
-                    INSERT INTO "AccessTokens" ("Id", "HouseholdId", "AccountId", "Name", "SecretHash", "CreatedAt", "Permissions")
+                    INSERT INTO "AccessTokens" ("Id", "HouseholdId", "AccountId", "Name", "SecretHash", "CreatedAt", "Permissions", "ExpiresAt")
                     SELECT {token.Id}, {householdId}, {token.AccountId}, {token.Name}, {secretHash}, {token.CreatedAt}, {(int)
-                        token.Permissions}
+                        token.Permissions}, {token.ExpiresAt}
                     WHERE (SELECT count(*) FROM "AccessTokens" WHERE "HouseholdId" = {householdId} AND "AccountId" = {token.AccountId}) < {limit}
                     """,
                     cancellationToken
@@ -55,7 +55,8 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
                         t.Name,
                         t.CreatedAt,
                         t.LastUsedAt,
-                        (AccessTokenPermissions)t.Permissions
+                        (AccessTokenPermissions)t.Permissions,
+                        t.ExpiresAt
                     ))
                     .ToListAsync(cancellationToken),
             cancellationToken
@@ -91,7 +92,8 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
                 t.AccountId,
                 t.HouseholdId,
                 (AccessTokenPermissions)t.Permissions,
-                t.Name
+                t.Name,
+                t.ExpiresAt
             ))
             .FirstOrDefaultAsync(cancellationToken);
 

@@ -6,9 +6,9 @@ export async function loadTokens(): Promise<AccessTokenDetail[]> {
   return (await listAccessTokens({ path: { householdId } })).data
 }
 
-export async function makeToken(name: string, permissions: string[]): Promise<MadeAccessToken> {
+export async function makeToken(name: string, permissions: string[], lifetime: string): Promise<MadeAccessToken> {
   const householdId = await useHouseholdStore().resolve()
-  return (await makeAccessToken({ path: { householdId }, body: { name, permissions } })).data
+  return (await makeAccessToken({ path: { householdId }, body: { name, permissions, lifetime } })).data
 }
 
 export async function revokeToken(tokenId: string): Promise<void> {
