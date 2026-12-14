@@ -123,5 +123,22 @@ export function tagsInAddress(value: unknown): string[] {
   return labels.slice(0, TAG_FILTER_MAX)
 }
 
+/** The tags after the one with this key becomes `to`, as the server does it: in place, and a recipe that has the new tag already keeps that one. */
+export function renameTagIn(tags: readonly string[] | null | undefined, fromKey: string, to: string): string[] {
+  const held = tags ?? []
+  const toKey = tagKey(to)
+  const merged = toKey !== fromKey && held.some((tag) => tagKey(tag) === toKey)
+  return held.flatMap((tag) => (tagKey(tag) !== fromKey ? [tag] : merged ? [] : [to]))
+}
+
+/** Why a new name cannot be sent, or null. */
+export function tagNameRefusal(typed: string): string | null {
+  const name = cleanTag(typed)
+  if (!name) return 'Give the tag a name.'
+  if (name.length > TAG_MAX_LENGTH) return `A tag can be ${TAG_MAX_LENGTH} characters or fewer.`
+  if (name.includes(',')) return 'A tag cannot have a comma.'
+  return null
+}
+
 /** "a", "a and b", "a, b and c". */
 export const listWords = joinWords

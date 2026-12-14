@@ -38,6 +38,32 @@ public static class RecipeTags
         return null;
     }
 
+    /// <summary>What is wrong with a new name for a tag (blank, too long, a comma, a control character), or null. Repeating another tag is a merge, not a fault.</summary>
+    public static TagProblem? NameFault(string? typed) =>
+        Clean(typed) is { } label ? FirstFault([label])?.Problem : TagProblem.Blank;
+
+    /// <summary>
+    /// The tags after the one whose key is <paramref name="fromKey"/> becomes <paramref name="to"/>, in the same place. A recipe that already has
+    /// a tag with the key of <paramref name="to"/> keeps that one, with its own spelling, and loses the old one. A recipe without the old tag is unchanged.
+    /// </summary>
+    public static IReadOnlyList<string> Rename(
+        IReadOnlyList<string> tags,
+        string fromKey,
+        string to
+    )
+    {
+        var toKey = TagKey.Of(to);
+        var merged = toKey != fromKey && tags.Any(tag => TagKey.Of(tag) == toKey);
+        return
+        [
+            .. tags.SelectMany(tag =>
+                TagKey.Of(tag) != fromKey ? [tag]
+                : merged ? Array.Empty<string>()
+                : [to]
+            ),
+        ];
+    }
+
     /// <summary>The keys of the labels, in order.</summary>
     public static IReadOnlyList<string> Keys(IEnumerable<string> labels) =>
         [.. labels.Select(TagKey.Of)];

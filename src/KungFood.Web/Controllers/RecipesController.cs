@@ -83,6 +83,40 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
         );
     }
 
+    /// <summary>Renames a tag on every recipe of the household that has it, or merges it into another tag.</summary>
+    /// <remarks>
+    /// Each recipe that has the tag gets the new name in the same place and is saved as a new version, so its history shows the old tag removed and the new one added.
+    /// When another tag already has the new name, ignoring case and accents, the two become one: each recipe has the surviving tag once, with its existing spelling.
+    /// Other households' tags are not touched.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="request">The tag to rename and its new name.</param>
+    /// <response code="200">The tag as it is now, with how many recipes have it.</response>
+    /// <response code="400">The new name is blank, over 40 characters, or has a comma or a control character.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no recipe of it has the tag.</response>
+    /// <response code="409">A recipe was changed by someone else while the tag was being renamed. Ask again to finish.</response>
+    [HttpPost("tags/rename", Name = "RenameRecipeTag")]
+    [ProducesResponseType<RecipeTagItem>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<RecipeTagItem>> RenameTag(
+        Guid householdId,
+        TagRename request,
+        CancellationToken cancellationToken
+    )
+    {
+        var renamed = await bus.InvokeAsync<Result<RecipeTagCount>>(
+            new RenameTag(HttpContext.Caller(), request.From ?? "", request.To ?? ""),
+            cancellationToken
+        );
+        return renamed.IsSuccess
+            ? Ok(new RecipeTagItem(renamed.Value.Label, renamed.Value.Count))
+            : Refused(renamed);
+    }
+
     /// <summary>Reads one recipe with its groups, lines and steps.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="recipeId">The recipe's id.</param>
@@ -301,6 +335,7 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
             TagProblem.TooMany => "too-many",
             TagProblem.HasComma => "has-comma",
             TagProblem.HasControlCharacter => "has-control-character",
+            TagProblem.Blank => "blank",
             _ => "duplicate",
         };
 
@@ -311,6 +346,7 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
             TagProblem.TooMany => $"a recipe has at most {RecipeTags.Max} tags",
             TagProblem.HasComma => "it has a comma",
             TagProblem.HasControlCharacter => "it has a control character",
+            TagProblem.Blank => "it is blank",
             _ => "another tag is the same ignoring case and accents",
         };
 
@@ -331,6 +367,17 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
                 tagProblem.Extensions["field"] = refusal.Field;
                 tagProblem.Extensions["reason"] = TagProblemReason(refusal.Problem);
                 return StatusCode(Problems.RecipeTagInvalid.Status, tagProblem);
+            case TagNameInvalid refusal:
+                var nameProblem = Problems.TagNameInvalid.Refusing(
+                    $"The new tag name is not valid: {TagProblemWords(refusal.Problem)}."
+                );
+                nameProblem.Extensions["reason"] = TagProblemReason(refusal.Problem);
+                return StatusCode(Problems.TagNameInvalid.Status, nameProblem);
+            case NoSuchTag:
+                return StatusCode(
+                    Problems.NoSuchTag.Status,
+                    Problems.NoSuchTag.Refusing("No recipe in this household has that tag.")
+                );
             case TooManyTagFilters:
                 return StatusCode(
                     Problems.RecipeTagFilterTooMany.Status,

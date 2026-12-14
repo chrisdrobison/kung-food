@@ -10,7 +10,8 @@ import { listStatus } from '@/features/recipe/listStatus'
 import { cookbookInAddress } from '@/features/cookbook/cookbookFilter'
 import { useCookbookList } from '@/features/cookbook/useCookbooks'
 import { loadRecipeTags } from '@/features/recipe/recipeSource'
-import { TAG_FILTER_MAX, TAGS_SHOWN, countTags, tagKey, tagsInAddress, type TagCount } from '@/features/recipe/tags'
+import RenameTag from '@/features/recipe/RenameTag.vue'
+import { TAG_FILTER_MAX, TAGS_SHOWN, countTags, renameTagIn, tagKey, tagsInAddress, type TagCount } from '@/features/recipe/tags'
 import { useRecipeList } from '@/features/recipe/useRecipes'
 import { useRecipeSearch } from '@/features/recipe/useRecipeSearch'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -125,6 +126,19 @@ function toggleTag(label: string) {
   void router.replace({ query: { ...route.query, tag: next.length > 0 ? next : undefined } })
 }
 
+const renameNotice = ref('')
+
+async function renamed(from: string, now: TagCount) {
+  const fromKey = tagKey(from)
+  if (recipes.value) recipes.value = recipes.value.map((r) => ({ ...r, tags: renameTagIn(r.tags, fromKey, now.label) }))
+  served.value = (await loadRecipeTags()) ?? served.value
+  renameNotice.value = `Renamed ${from} to ${now.label}.`
+  if (selected.value.some((tag) => tagKey(tag) === fromKey)) {
+    const next = [...new Set(selected.value.map((tag) => (tagKey(tag) === fromKey ? now.label : tag)))]
+    await router.replace({ query: { ...route.query, tag: next } })
+  } else if (filtering.value) await search.refresh()
+}
+
 function clearAll() {
   draft.value = ''
   clearTimeout(timer)
@@ -215,6 +229,8 @@ const matchLine = (recipe: RecipeListItem) =>
           @click="showAllTags = true"
         />
       </fieldset>
+      <RenameTag v-if="householdTags.length > 0" :tags="householdTags" @renamed="renamed" />
+      <p role="status" class="text-sm text-ink-muted" data-tag-rename-notice>{{ renameNotice }}</p>
       <div v-if="showCookbooks" data-cookbook-filter>
         <AppSelect v-model="chosenCookbook" label="Filter by cookbook" :options="cookbookOptions" :disabled="cookbooksOffline" />
         <p v-if="cookbooksOffline" class="mt-1 text-sm text-ink-muted" data-cookbook-offline>{{ needsConnection }}</p>

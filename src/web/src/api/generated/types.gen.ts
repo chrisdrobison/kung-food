@@ -2311,6 +2311,20 @@ export type StepLinkRequest = {
     length: null | number | string;
 };
 
+/**
+ * Which tag to rename and what it becomes.
+ */
+export type TagRename = {
+    /**
+     * The tag to rename, found ignoring case and accents.
+     */
+    from: null | string;
+    /**
+     * The new name, under the rules for a tag. When another tag already has it, ignoring case and accents, the two become one and that tag's spelling stays.
+     */
+    to: null | string;
+};
+
 export type UpdatedIngredientGroup = {
     /**
      * The id of an ingredient group of this recipe, to keep it. Omitted for a new group.
@@ -5032,6 +5046,51 @@ export type ListRecipeTagsResponses = {
 };
 
 export type ListRecipeTagsResponse = ListRecipeTagsResponses[keyof ListRecipeTagsResponses];
+
+export type RenameRecipeTagData = {
+    /**
+     * The tag to rename and its new name.
+     */
+    body: TagRename;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/tags/rename';
+};
+
+export type RenameRecipeTagErrors = {
+    /**
+     * The new name is blank, over 40 characters, or has a comma or a control character.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no recipe of it has the tag.
+     */
+    404: ProblemDetails;
+    /**
+     * A recipe was changed by someone else while the tag was being renamed. Ask again to finish.
+     */
+    409: ProblemDetails;
+};
+
+export type RenameRecipeTagError = RenameRecipeTagErrors[keyof RenameRecipeTagErrors];
+
+export type RenameRecipeTagResponses = {
+    /**
+     * The tag as it is now, with how many recipes have it.
+     */
+    200: RecipeTagItem;
+};
+
+export type RenameRecipeTagResponse = RenameRecipeTagResponses[keyof RenameRecipeTagResponses];
 
 export type DeleteRecipeData = {
     body?: never;

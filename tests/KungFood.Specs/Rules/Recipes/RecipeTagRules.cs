@@ -70,4 +70,78 @@ public class RecipeTagRules
             .That(RecipeTags.FirstFault(["Crème", "creme"]))
             .IsEqualTo(new TagFault(1, TagProblem.Duplicate));
     }
+
+    [Test]
+    public async Task Renaming_a_tag_puts_the_new_label_where_the_old_one_was()
+    {
+        var renamed = RecipeTags.Rename(
+            ["quick", "Dinner", "spicy"],
+            TagKey.Of("dinner"),
+            "supper"
+        );
+
+        await Assert
+            .That(renamed)
+            .IsEquivalentTo(
+                ["quick", "supper", "spicy"],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching
+            );
+    }
+
+    [Test]
+    public async Task Renaming_a_tag_to_one_the_recipe_has_leaves_that_one_once_with_its_own_spelling()
+    {
+        var renamed = RecipeTags.Rename(
+            ["Dinner", "quick", "supper"],
+            TagKey.Of("dinner"),
+            "Supper"
+        );
+
+        await Assert
+            .That(renamed)
+            .IsEquivalentTo(
+                ["quick", "supper"],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching
+            );
+    }
+
+    [Test]
+    public async Task Renaming_a_tag_to_its_own_key_changes_only_its_spelling()
+    {
+        var renamed = RecipeTags.Rename(["quick", "dinner"], TagKey.Of("dinner"), "Dinner");
+
+        await Assert
+            .That(renamed)
+            .IsEquivalentTo(
+                ["quick", "Dinner"],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching
+            );
+    }
+
+    [Test]
+    public async Task A_recipe_without_the_tag_is_left_as_it_is()
+    {
+        var tags = new[] { "quick", "spicy" };
+
+        await Assert
+            .That(RecipeTags.Rename(tags, TagKey.Of("dinner"), "supper"))
+            .IsEquivalentTo(tags, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments(null, TagProblem.Blank)]
+    [Arguments("  \n ", TagProblem.Blank)]
+    [Arguments("a, b", TagProblem.HasComma)]
+    [Arguments("bad\u0007bell", TagProblem.HasControlCharacter)]
+    public async Task A_new_name_that_is_blank_has_a_comma_or_a_control_character_is_at_fault(
+        string? typed,
+        TagProblem problem
+    ) => await Assert.That(RecipeTags.NameFault(typed)).IsEqualTo(problem);
+
+    [Test]
+    public async Task A_new_name_of_forty_characters_is_the_longest()
+    {
+        await Assert.That(RecipeTags.NameFault(new string('t', 40))).IsNull();
+        await Assert.That(RecipeTags.NameFault(new string('t', 41))).IsEqualTo(TagProblem.TooLong);
+    }
 }
