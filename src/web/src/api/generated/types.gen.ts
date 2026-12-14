@@ -38,6 +38,10 @@ export type AccessTokenDetail = {
      * When it was last used, to within a minute. Absent until it is first used.
      */
     lastUsedAt?: null | string;
+    /**
+     * When it stops working. Absent for a token that never does. A token past this instant is refused at `/mcp` and can still be revoked.
+     */
+    expiresAt?: null | string;
 };
 
 /**
@@ -1247,6 +1251,10 @@ export type MadeAccessToken = {
      * The token, `kf_` and 43 URL-safe characters. Whoever holds it can read the household's recipes, plan and shopping list as this member, and do what its permissions add.
      */
     secret: string;
+    /**
+     * When it stops working. Absent for a token that never does.
+     */
+    expiresAt?: null | string;
 };
 
 /**
@@ -1261,6 +1269,10 @@ export type NewAccessToken = {
      * What the token may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` and `ChangeCookLog`, each once. Read only when left out or empty. They cannot be changed later.
      */
     permissions?: null | Array<string>;
+    /**
+     * How long the token works from now: `Days30`, `Days90`, `Year` or `Never`. `Days90` when left out. It cannot be changed later.
+     */
+    lifetime?: null | string;
 };
 
 /**
@@ -2556,7 +2568,7 @@ export type ListAccessTokensResponse = ListAccessTokensResponses[keyof ListAcces
 
 export type MakeAccessTokenData = {
     /**
-     * The token's name and permission.
+     * The token's name, permission and lifetime.
      */
     body: NewAccessToken;
     path: {
@@ -2571,7 +2583,7 @@ export type MakeAccessTokenData = {
 
 export type MakeAccessTokenErrors = {
     /**
-     * The name is not 1 to 60 characters without control characters (`access-token-name-invalid`), the permission is not known (`access-token-permission-invalid`), or the request header is missing.
+     * The name is not 1 to 60 characters without control characters (`access-token-name-invalid`), the permission is not known (`access-token-permission-invalid`), the lifetime is not known (`access-token-lifetime-invalid`), or the request header is missing.
      */
     400: ProblemDetails;
     /**

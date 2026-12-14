@@ -276,7 +276,7 @@ public class AccessTokensKeptApart
 
         await Assert.That(stored).IsEquivalentTo(hash);
         await Assert.That(stored.Length).IsEqualTo(32);
-        await Assert.That(columns).IsEqualTo(8L);
+        await Assert.That(columns).IsEqualTo(9L);
         await Assert.That(stored).IsNotEquivalentTo(Encoding.ASCII.GetBytes(secret));
     }
 

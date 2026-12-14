@@ -52,7 +52,8 @@ public class MakingAndRevokingAccessTokens
                     sam.Caller.HouseholdId,
                     "Claude Code on my laptop",
                     App.Clock.GetUtcNow(),
-                    null
+                    null,
+                    ExpiresAt: App.Clock.GetUtcNow().AddDays(90)
                 )
             );
     }

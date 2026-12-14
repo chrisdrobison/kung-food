@@ -20,16 +20,20 @@ public static class AccessTokensHandlers
             return Result.Fail<IssuedAccessToken>(new AccessTokenNameInvalid());
         if (!AccessTokenRules.IsDefined(command.Permissions))
             return Result.Fail<IssuedAccessToken>(new AccessTokenPermissionInvalid());
+        if (!AccessTokenRules.IsDefined(command.Lifetime))
+            return Result.Fail<IssuedAccessToken>(new AccessTokenLifetimeInvalid());
 
+        var now = clock.GetUtcNow();
         var secret = AccessTokenRules.NewSecret();
         var token = new AccessToken(
             Guid.CreateVersion7(),
             command.Caller.AccountId,
             command.Caller.HouseholdId,
             name,
-            clock.GetUtcNow(),
+            now,
             null,
-            command.Permissions
+            command.Permissions,
+            AccessTokenRules.ExpiryOf(command.Lifetime, now)
         );
         return await tokens.AddAsync(
             command.Caller.HouseholdId,
@@ -77,9 +81,11 @@ public static class AccessTokensHandlers
         CancellationToken cancellationToken
     )
     {
+        var now = clock.GetUtcNow();
         if (
             AccessTokenRules.HashOf(query.Secret) is not { } hash
             || await tokens.FindAsync(hash, cancellationToken) is not { } owner
+            || AccessTokenRules.IsExpired(owner.ExpiresAt, now)
             || !await households.IsMemberAsync(
                 owner.HouseholdId,
                 owner.AccountId,
@@ -91,7 +97,7 @@ public static class AccessTokensHandlers
         await tokens.TouchAsync(
             owner.HouseholdId,
             owner.Id,
-            clock.GetUtcNow(),
+            now,
             AccessTokenRules.LastUsedInterval,
             cancellationToken
         );

@@ -8,9 +8,10 @@ import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
+import AppSelect from '@/ui/AppSelect.vue'
 import AppCheckboxGroup, { type CheckboxOption } from '@/ui/AppCheckboxGroup.vue'
 import { loadTokens, makeToken, revokeToken } from './connectClaudeSource'
-import { claudeCodeCommand, lastUsedWords, madeWords, needsConnection, permissionLabel, permissionWords, readPermission, serverAddress, tokenPermissions } from './connectClaudeText'
+import { claudeCodeCommand, defaultLifetime, expiryWords, isExpired, lastUsedWords, lifetimeLabel, lifetimes as lifetimeOptions, madeWords, needsConnection, permissionLabel, permissionWords, readPermission, serverAddress, tokenPermissions } from './connectClaudeText'
 
 const limit = 10
 const online = useOnline()
@@ -27,6 +28,7 @@ const permissionOptions: CheckboxOption[] = tokenPermissions.map((permission) =>
   fixed: permission.value === readPermission,
   attrs: permission.hook ? { [permission.hook]: '' } : undefined,
 }))
+const lifetime = ref(defaultLifetime)
 const nameError = ref<string | undefined>()
 const revealed = ref<MadeAccessToken | null>(null)
 const working = ref(false)
@@ -77,7 +79,7 @@ const make = () => {
   nameError.value = name.value.trim() ? undefined : 'Enter a name for the token.'
   if (nameError.value) return focus('[data-mcp-name]')
   return run(async () => {
-    revealed.value = await makeToken(name.value.trim(), permissions.value)
+    revealed.value = await makeToken(name.value.trim(), permissions.value, lifetime.value)
     name.value = ''
     await load()
     announcement.value = 'The token is made. It is shown below, once.'
@@ -123,7 +125,7 @@ onMounted(() => online.value && void load())
         <ul class="list-disc space-y-1 pl-5" data-mcp-about-permissions>
           <li v-for="permission in tokenPermissions" :key="permission.value">{{ permission.label }}: {{ permission.detail }}</li>
         </ul>
-        <p>What a token may do is chosen when it is made and cannot be changed afterwards.</p>
+        <p>What a token may do and when it stops working are chosen when it is made and cannot be changed afterwards.</p>
         <p>Keep a token as private as a password. A revoked token stops working at once.</p>
       </AppInfo>
     </div>
@@ -155,6 +157,7 @@ onMounted(() => online.value && void load())
           :disabled="full"
           data-mcp-permission
         />
+        <AppSelect v-model="lifetime" :label="lifetimeLabel" :options="lifetimeOptions" :disabled="full" data-mcp-lifetime />
         <p v-if="full" class="text-ink-muted" data-mcp-full>You have {{ limit }} tokens, the most allowed. Revoke one to make another.</p>
         <AppButton type="submit" label="Make a token" :disabled="!online || full" :loading="working" data-mcp-make-button />
       </form>
@@ -194,6 +197,13 @@ onMounted(() => online.value && void load())
             <p class="text-sm text-ink-muted" data-mcp-token-permission>{{ permissionWords(token.permissions) }}</p>
             <p class="text-sm text-ink-muted" data-mcp-token-made>{{ madeWords(token.createdAt) }}</p>
             <p class="text-sm text-ink-muted" data-mcp-token-used>{{ lastUsedWords(token.lastUsedAt) }}</p>
+            <p
+              :class="isExpired(token.expiresAt) ? 'text-sm font-medium text-error' : 'text-sm text-ink-muted'"
+              :data-expired="isExpired(token.expiresAt) ? '' : undefined"
+              data-mcp-token-expiry
+            >
+              {{ expiryWords(token.expiresAt) }}
+            </p>
           </div>
           <AppButton
             variant="secondary"

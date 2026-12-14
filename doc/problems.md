@@ -8,6 +8,7 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 
 | Type | Status | Raised when |
 |---|---|---|
+| `urn:kungfood:problem:access-token-lifetime-invalid` | 400 | A member made an access token with a lifetime that is not `Days30`, `Days90`, `Year` or `Never`. |
 | `urn:kungfood:problem:access-token-limit-reached` | 409 | A member already has 10 access tokens in the household. Revoke one first. |
 | `urn:kungfood:problem:access-token-name-invalid` | 400 | A member made an access token with a name that is blank, over 60 characters or has a control character. |
 | `urn:kungfood:problem:access-token-permission-invalid` | 400 | A member made an access token with a permission name that is not `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` or `ChangeCookLog`, or named one twice. |

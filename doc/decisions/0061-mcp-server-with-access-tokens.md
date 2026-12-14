@@ -22,7 +22,7 @@ Issue 227, Phase 2 item 4 of the [roadmap](../plans/08-roadmap.md). A household 
 ## Costs accepted
 
 1. A token is a bearer secret in a command line and in a client's config file. Whoever has it reads the household's recipes, plan and shopping list as that member until it is revoked. It cannot change anything.
-2. A token does not expire. A member who stops using one must revoke it. There is no per-token scope and no audit trail beyond last-used, to within a minute.
+2. A token does not expire (added later: see [ADR 0073](0073-access-token-expiry.md)). A member who stops using one must revoke it. There is no per-token scope and no audit trail beyond last-used, to within a minute.
 3. claude.ai and ChatGPT connectors need OAuth and cannot use this yet. Claude Code, and other clients that send a fixed header, can.
 4. Every `/mcp` request does a hash lookup, a membership check and, at most once a minute, a write. At household scale this is small.
 5. "The current week" is counted from the server's UTC date, as for the calendar feed; a caller far from UTC can ask for a date.
