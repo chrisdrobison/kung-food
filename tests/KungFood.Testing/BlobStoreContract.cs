@@ -3,7 +3,7 @@ using KungFood.Repositories;
 
 namespace KungFood.Testing;
 
-/// <summary>What every <see cref="IBlobStore"/> does. The in-memory fake and the real adapter both inherit it.</summary>
+/// <summary>What every <see cref="IBlobStore"/> does. The real adapter inherits it.</summary>
 public abstract class BlobStoreContract
 {
     protected abstract IBlobStore CreateStore();

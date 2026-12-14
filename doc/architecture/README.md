@@ -125,4 +125,4 @@ The rules are in [the web README](../../src/web/README.md). What every change mu
 
 ## Tests
 
-The tiers are in [tests/README.md](../../tests/README.md). Specs run use cases over in-memory fakes from `KungFood.Testing`, and a port's contract tests run against both the fake and the real adapter. `tests/KungFood.Acceptance` walks the journeys end to end: the AppHost starts the system and Playwright drives Chromium with a virtual passkey. It references only the AppHost and never reads the database.
+The tiers are in [tests/README.md](../../tests/README.md). Specs test the domain's pure rules, use cases run on real Postgres in Integration, and a port's contract tests run against the real adapter. `tests/KungFood.Acceptance` walks the journeys end to end: the AppHost starts the system and Playwright drives Chromium with a virtual passkey. It references only the AppHost and never reads the database.

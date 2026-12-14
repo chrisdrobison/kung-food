@@ -24,7 +24,7 @@ Read only what the task needs.
 ## Hard rules
 
 1. Dependencies point inward: Domain ← Application and Repositories ← Interactors ← Web. A data source (`src/DataSources`) implements Repositories and never references Application or Interactors. Transports send commands and queries through the Wolverine message bus and contain no logic.
-2. Test behaviour, not code, and each behaviour once. A pure rule: a test calling the domain's public API. A use case: the real handlers on real Postgres. The HTTP edge: one test per endpoint and mapping, never a domain rule again. Write the failing test first. No tests of private methods. No fakes of our own repositories in a migrated slice (`tests/README.md` says where each kind goes and which slices are migrated).
+2. Test behaviour, not code, and each behaviour once. A pure rule: a test calling the domain's public API. A use case: the real handlers on real Postgres. The HTTP edge: one test per endpoint and mapping, never a domain rule again. Write the failing test first. No tests of private methods. No fakes of our own repositories (`tests/README.md` says where each kind goes).
 3. AI proposes, people approve. AI output is saved only as a Proposal the user accepts. AI never does quantity arithmetic.
 4. Stored quantities are exact. Rounding happens at display time.
 5. Every query and command is scoped to a household.
@@ -54,7 +54,7 @@ From the repository root. Every check is a target in `build/build.cs`, run throu
 ./build.ps1 Test-Architecture  # layout rules
 ./build.ps1 Test-Kitchen       # quantity maths, golden tables, food weighing rules
 ./build.ps1 Test-FoodWeights   # USDA weights script on an invented USDA-shaped folder
-./build.ps1 Test-Specs         # pure rules; use cases of slices not yet migrated, in-memory fakes
+./build.ps1 Test-Specs         # pure rules of the domain, no host
 ./build.ps1 Test-Imaging       # image processor on real photos
 ./build.ps1 Test-PageFetcher   # page fetcher guards against a local server
 ./build.ps1 Test-RecipePages   # recipe page reader on saved pages

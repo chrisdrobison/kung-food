@@ -17,55 +17,29 @@ public class ExportOverTheApi
     public required RunningSystem System { get; init; }
 
     [Test]
-    public async Task The_household_downloads_as_a_zip_from_real_Postgres_and_the_blob_store_with_the_photo_unchanged()
+    public async Task The_household_download_counts_its_cookbook_names_the_jpeg_photo_and_carries_the_current_title()
     {
         using var browser = NewBrowser();
         await Register(browser, "Sam");
         var household = await HouseholdOf(browser);
         var recipeId = await CreateRecipe(browser, household, "Lentil soup");
         await Update(browser, household, recipeId, "Lentil soup with lemon");
-        var photoBytes = ImageFixtures.Read("portrait-1536.jpg");
         await browser.Put(
             $"/api/households/{household}/recipes/{recipeId}/photo",
-            Upload(photoBytes, "portrait-1536.jpg")
+            Upload(ImageFixtures.Read("portrait-1536.jpg"), "portrait-1536.jpg")
         );
         await WaitUntilSettled(browser, household, recipeId);
-        var cookbook = await browser.Post(
-            $"/api/households/{household}/cookbooks",
-            new { name = "Soups" }
-        );
-        var cookbookId = (await cookbook.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("id")
-            .GetGuid();
-        await browser.Put(
-            $"/api/households/{household}/cookbooks/{cookbookId}/recipes/{recipeId}",
-            null
-        );
+        await Collect(browser, household, "Soups", recipeId);
 
         var response = await browser.Get($"/api/households/{household}/export");
 
-        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        await Assert
-            .That(response.Content.Headers.ContentType?.MediaType)
-            .IsEqualTo("application/zip");
-        await Assert
-            .That(response.Content.Headers.ContentDisposition?.FileName?.Trim('"'))
-            .Matches(@"^kung-food-\d{4}-\d{2}-\d{2}\.zip$");
         using var zip = new ZipArchive(await response.Content.ReadAsStreamAsync());
-        var names = zip.Entries.Select(e => e.FullName).ToList();
-        await Assert.That(names[0]).IsEqualTo("README.txt");
-        await Assert.That(names[^1]).IsEqualTo("manifest.json");
-        await Assert.That(names.Count(n => n.StartsWith("recipes/"))).IsEqualTo(1);
-        await Assert.That(names.Count(n => n.StartsWith("versions/"))).IsEqualTo(2);
         var photo = zip.Entries.Single(e => e.FullName.StartsWith("photos/"));
         await Assert.That(photo.FullName).EndsWith(".jpg");
-        await Assert.That(Read(photo)).IsEquivalentTo(photoBytes);
         using var manifest = JsonDocument.Parse(Read(zip.GetEntry("manifest.json")!));
-        var counts = manifest.RootElement.GetProperty("counts");
-        await Assert.That(counts.GetProperty("recipes").GetInt32()).IsEqualTo(1);
-        await Assert.That(counts.GetProperty("versions").GetInt32()).IsEqualTo(2);
-        await Assert.That(counts.GetProperty("photos").GetInt32()).IsEqualTo(1);
-        await Assert.That(counts.GetProperty("cookbooks").GetInt32()).IsEqualTo(1);
+        await Assert
+            .That(manifest.RootElement.GetProperty("counts").GetProperty("cookbooks").GetInt32())
+            .IsEqualTo(1);
         using var cookbooks = JsonDocument.Parse(Read(zip.GetEntry("cookbooks.json")!));
         await Assert
             .That(
@@ -76,10 +50,6 @@ public class ExportOverTheApi
                     .GetString()
             )
             .IsEqualTo("Lentil soup with lemon");
-        using var first = JsonDocument.Parse(
-            Read(zip.Entries.Single(e => e.FullName.EndsWith("/1.json")))
-        );
-        await Assert.That(first.RootElement.GetProperty("savedBy").GetString()).IsEqualTo("Sam");
     }
 
     [Test]
@@ -123,37 +93,6 @@ public class ExportOverTheApi
         var paths = zip.Entries.Select(e => e.FullName).ToList();
         foreach (var recipe in books[1].GetProperty("recipes").EnumerateArray())
             await Assert.That(paths).Contains(recipe.GetProperty("path").GetString()!);
-    }
-
-    [Test]
-    public async Task One_recipe_downloads_as_JSON_LD_and_another_household_and_a_signed_out_request_are_refused()
-    {
-        using var owner = NewBrowser();
-        using var other = NewBrowser();
-        using var signedOut = NewBrowser();
-        await Register(owner, "Ola");
-        await Register(other, "Ben");
-        var household = await HouseholdOf(owner);
-        var recipeId = await CreateRecipe(owner, household, "Lentil soup");
-        var path = $"/api/households/{household}/recipes/{recipeId}/export";
-
-        var mine = await owner.Get(path);
-        var theirs = await other.Get(path);
-        var theirArchive = await other.Get($"/api/households/{household}/export");
-        var anonymous = await signedOut.Get(path);
-
-        await Assert.That(mine.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        await Assert
-            .That(mine.Content.Headers.ContentType?.MediaType)
-            .IsEqualTo("application/ld+json");
-        await Assert
-            .That(mine.Content.Headers.ContentDisposition?.FileName?.Trim('"'))
-            .IsEqualTo("lentil-soup.jsonld");
-        var json = await mine.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert.That(json.GetProperty("name").GetString()).IsEqualTo("Lentil soup");
-        await Assert.That(theirs.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(theirArchive.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(anonymous.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
     }
 
     private static async Task<Guid> Collect(

@@ -1,6 +1,6 @@
 using KungFood.Domain.Foods;
 
-namespace KungFood.Specs.Foods;
+namespace KungFood.Specs.Rules.Foods;
 
 // ingredient-foods.tsv: invented food texts, one to a line, each with the id of the food it is about or "-" for none.
 public class CoverageOfIngredientFoods
@@ -10,7 +10,7 @@ public class CoverageOfIngredientFoods
     private static IReadOnlyList<Row> Rows() =>
         [
             .. File.ReadAllLines(
-                    Path.Combine(AppContext.BaseDirectory, "Foods", "ingredient-foods.tsv")
+                    Path.Combine(AppContext.BaseDirectory, "Rules", "Foods", "ingredient-foods.tsv")
                 )
                 .Where(line => line.Length > 0)
                 .Select(line => line.Split('\t'))

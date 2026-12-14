@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Recipes;
+using KungFood.Domain.Foods;
 using KungFood.Domain.Recipes;
 using KungFood.Kitchen;
 using KungFood.Testing;
@@ -168,7 +169,7 @@ public class RecipesOverTheApi
                 Notes = ["Better the next day."],
                 Tags = ["breakfast"],
             }
-        ).WithKnownFoods(InMemoryFoodCatalogue.Seeded);
+        ).WithKnownFoods(FoodSeed.Catalogue());
         site.Bus.WhenInvokedMessageOf<GetRecipe>(q =>
                 q.Caller.HouseholdId == Household && q.RecipeId == RecipeId
             )
@@ -550,6 +551,8 @@ public class RecipesOverTheApi
         await Assert
             .That(problem.TryGetProperty("field", out var named) ? named.GetString() : null)
             .IsEqualTo(field);
+        if (field is not null)
+            await Assert.That(problem.GetProperty("detail").GetString()).Contains(field);
         await Assert
             .That(problem.TryGetProperty("reason", out var given) ? given.GetString() : null)
             .IsEqualTo(reason);

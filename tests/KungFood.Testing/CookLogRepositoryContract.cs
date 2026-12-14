@@ -5,7 +5,7 @@ using KungFood.Repositories;
 
 namespace KungFood.Testing;
 
-/// <summary>What every <see cref="ICookLogRepository"/> does. The in-memory fake and the Postgres adapter both inherit it.</summary>
+/// <summary>What every <see cref="ICookLogRepository"/> does. The Postgres adapter inherits it.</summary>
 public abstract class CookLogRepositoryContract
 {
     private static readonly DateTimeOffset Recorded = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);

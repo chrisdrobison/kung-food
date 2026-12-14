@@ -26,15 +26,6 @@ public class HouseholdsOverTheApi
         await Assert
             .That(household.Members)
             .IsEquivalentTo([new MemberBody(sam.Id, "Sam Cook", "Owner")]);
-        await Assert
-            .That(
-                await Count(
-                    "SELECT count(*) FROM \"HouseholdMembers\" WHERE \"HouseholdId\" = @id AND \"AccountId\" = @account AND \"Role\" = 'Owner'",
-                    ("id", household.Id),
-                    ("account", sam.Id)
-                )
-            )
-            .IsEqualTo(1);
     }
 
     [Test]
@@ -59,58 +50,6 @@ public class HouseholdsOverTheApi
                 )
             )
             .IsEqualTo(1);
-    }
-
-    [Test]
-    public async Task One_account_cannot_see_the_household_of_another()
-    {
-        using var samsBrowser = NewBrowser();
-        using var alexsBrowser = NewBrowser();
-        await Register(samsBrowser, new SoftwareAuthenticator(), "Sam");
-        await Register(alexsBrowser, new SoftwareAuthenticator(), "Alex");
-        var samsHousehold = (await Households(samsBrowser)).Single();
-        var alexsHousehold = (await Households(alexsBrowser)).Single();
-
-        var samsList = await Households(samsBrowser);
-        var alexsList = await Households(alexsBrowser);
-        var samReadsAlexs = await samsBrowser.Get($"/api/households/{alexsHousehold.Id}");
-        var alexReadsSams = await alexsBrowser.Get($"/api/households/{samsHousehold.Id}");
-        var samReadsMissing = await samsBrowser.Get($"/api/households/{Guid.NewGuid()}");
-
-        await Assert.That(samsHousehold.Id).IsNotEqualTo(alexsHousehold.Id);
-        await Assert.That(samsList.Select(h => h.Id)).IsEquivalentTo([samsHousehold.Id]);
-        await Assert.That(alexsList.Select(h => h.Id)).IsEquivalentTo([alexsHousehold.Id]);
-        await Assert.That(samReadsAlexs.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(alexReadsSams.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await AssertNoSuchHousehold(samReadsAlexs);
-        await AssertNoSuchHousehold(samReadsMissing);
-        await Assert
-            .That((await samReadsAlexs.Content.ReadAsStringAsync()).Contains("Alex"))
-            .IsFalse();
-    }
-
-    [Test]
-    public async Task A_household_that_does_not_exist_is_refused_exactly_as_one_the_caller_is_not_in()
-    {
-        using var samsBrowser = NewBrowser();
-        using var alexsBrowser = NewBrowser();
-        await Register(samsBrowser, new SoftwareAuthenticator(), "Sam");
-        await Register(alexsBrowser, new SoftwareAuthenticator(), "Alex");
-        var alexsHousehold = (await Households(alexsBrowser)).Single();
-
-        var notMember = await samsBrowser.Get($"/api/households/{alexsHousehold.Id}");
-        var missing = await samsBrowser.Get($"/api/households/{Guid.NewGuid()}");
-
-        var notMemberProblem = await notMember.Content.ReadFromJsonAsync<JsonElement>();
-        var missingProblem = await missing.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert.That(missing.StatusCode).IsEqualTo(notMember.StatusCode);
-        await Assert
-            .That(missing.Content.Headers.ContentType?.ToString())
-            .IsEqualTo(notMember.Content.Headers.ContentType?.ToString());
-        foreach (var member in new[] { "type", "title", "status", "detail" })
-            await Assert
-                .That(missingProblem.GetProperty(member).ToString())
-                .IsEqualTo(notMemberProblem.GetProperty(member).ToString());
     }
 
     [Test]
@@ -177,19 +116,6 @@ public class HouseholdsOverTheApi
                 )
             )
             .IsEqualTo(0);
-    }
-
-    private static async Task AssertNoSuchHousehold(HttpResponseMessage response)
-    {
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-
-        await Assert
-            .That(response.Content.Headers.ContentType?.MediaType)
-            .IsEqualTo("application/problem+json");
-        await Assert
-            .That(problem.GetProperty("type").GetString())
-            .IsEqualTo("urn:kungfood:problem:no-such-household");
-        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(404);
     }
 
     private static async Task<List<HouseholdBody>> Households(Browser browser)

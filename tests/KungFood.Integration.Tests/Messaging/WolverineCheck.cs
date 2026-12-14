@@ -4,8 +4,9 @@ using KungFood.Domain.Blobs;
 using KungFood.Domain.Households;
 using KungFood.Domain.Images;
 using KungFood.Domain.RecipePhotos;
+using KungFood.Integration.Tests.RecipePhotos;
+using KungFood.Integration.Tests.UseCases;
 using KungFood.Repositories;
-using KungFood.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Wolverine;
@@ -20,6 +21,9 @@ public class WolverineCheck
 
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]
     public required RunningSystem System { get; init; }
+
+    [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
+    public required UseCaseSystem App { get; init; }
 
     [Test]
     public async Task A_successful_command_commits_its_data_and_runs_the_follow_up_message()
@@ -95,13 +99,14 @@ public class WolverineCheck
     public async Task A_photo_whose_sizes_were_being_made_when_the_host_stopped_is_made_after_the_restart()
     {
         var connectionString = await Prepare();
-        var caller = new Caller(Guid.NewGuid(), Guid.NewGuid());
-        var photos = new InMemoryRecipePhotoRepository(EveryRecipeExists.Create());
-        var blobs = new InMemoryBlobStore();
+        var world = await PhotoWorld.StartAsync(App);
+        var caller = world.Sam;
         var photo = new RecipePhoto(
             Guid.NewGuid(),
-            Guid.NewGuid(),
-            await blobs.StoreAsync(caller.HouseholdId, new Blob([1, 2, 3], "image/jpeg")),
+            world.Recipe.Id,
+            await App.Through<IBlobStore, BlobId>(blobs =>
+                blobs.StoreAsync(caller.HouseholdId, new Blob([1, 2, 3], "image/jpeg"))
+            ),
             ImageFormat.Jpeg,
             400,
             300,
@@ -109,17 +114,14 @@ public class WolverineCheck
             caller.AccountId,
             DateTimeOffset.UnixEpoch
         );
-        await photos.ReplaceAsync(caller.HouseholdId, photo);
+        await App.Through<IRecipePhotoRepository, RecipePhoto?>(photos =>
+            photos.ReplaceAsync(caller.HouseholdId, photo)
+        );
         Action<IServiceCollection> With(IImageProcessor images) =>
-            services =>
-            {
-                services.AddSingleton<IRecipePhotoRepository>(photos);
-                services.AddSingleton<IBlobStore>(blobs);
-                services.AddSingleton(images);
-            };
+            services => services.AddSingleton(images);
 
         var held = new HeldImageProcessor(held: true);
-        await using (var first = await MessagingHost.Start(connectionString, With(held)))
+        await using (var first = await MessagingHost.Start(connectionString, With(held), System))
         {
             await first
                 .Host.MessageBus()
@@ -129,13 +131,12 @@ public class WolverineCheck
 
         await using var second = await MessagingHost.Start(
             connectionString,
-            With(new HeldImageProcessor(held: false))
+            With(new HeldImageProcessor(held: false)),
+            System
         );
-        RecipePhoto? Kept() =>
-            photos.FindAsync(caller.HouseholdId, photo.RecipeId).GetAwaiter().GetResult();
-        await WaitUntil(() => Kept()!.State != RecipePhotoState.Processing);
+        var settled = await world.SettledAsync();
 
-        await Assert.That(Kept()!.State).IsEqualTo(RecipePhotoState.Ready);
+        await Assert.That(settled.State).IsEqualTo(RecipePhotoState.Ready);
     }
 
     [Test]
