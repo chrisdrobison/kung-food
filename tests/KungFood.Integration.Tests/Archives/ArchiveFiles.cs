@@ -1,10 +1,10 @@
 using System.IO.Compression;
 using System.Text;
-using KungFood.Specs.Export;
+using KungFood.Integration.Tests.Export;
 
-namespace KungFood.Specs.Archives;
+namespace KungFood.Integration.Tests.Archives;
 
-// Zips the specs bring in: made by hand, or from an archive that Download everything produced.
+// Zips the tests bring in: made by hand, or from an archive that Download everything produced.
 internal static class ArchiveFiles
 {
     public static readonly byte[] Manifest = Encoding.UTF8.GetBytes(

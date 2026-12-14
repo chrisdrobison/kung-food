@@ -1,245 +1,209 @@
 using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using KungFood.Contracts;
-using KungFood.Domain.Blobs;
-using KungFood.Domain.Households;
-using KungFood.Domain.Images;
-using KungFood.Domain.RecipePhotos;
-using KungFood.Repositories;
-using KungFood.Testing;
-using KungFood.Web.Auth;
+using FluentResults;
+using KungFood.Application.Export;
+using KungFood.Application.Households;
+using KungFood.Application.Recipes;
+using KungFood.Web.Export;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Abstractions;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Wolverine;
-using LiveExportController = KungFood.Web.Controllers.ExportController;
-using LiveRecipesController = KungFood.Web.Controllers.RecipesController;
+using TUnit.Assertions.Enums;
 
 namespace KungFood.Web.Tests;
 
-// The real controllers and handlers behind the API host, with recipes, photos and blobs held in memory and no cookbooks.
+// The export endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
+// What an archive holds is tested on Postgres, in KungFood.Integration.Tests/Export.
 public class ExportOverTheApi
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Guid Household = Guid.NewGuid();
-    private static readonly Guid Account = Guid.NewGuid();
-    private static readonly Guid Elsewhere = Guid.NewGuid();
+    private static readonly Guid Sam = Guid.NewGuid();
+    private static readonly Guid Stranger = Guid.NewGuid();
+    private static readonly Guid RecipeId = Guid.NewGuid();
+    private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
+    private static readonly string RecipePath =
+        $"/api/households/{Household}/recipes/{RecipeId}/export";
+    private static readonly string HouseholdPath = $"/api/households/{Household}/export";
 
-    private const string Pie = """
-        {"title":"Apple Pie: the \"best\"",
-         "ingredientGroups":[
-           {"name":"Crust","lines":[{"text":"1/3 cup butter","quantity":{"numerator":1,"denominator":3},"unit":"cup","food":"butter"}]},
-           {"lines":[{"text":"6 apples"}]}],
-         "stepGroups":[
-           {"name":"Crust","steps":[{"text":"Rub the butter in."}]},
-           {"name":"Bake","steps":[{"text":"Bake 1 hour."}]}],
-         "yield":{"amount":{"numerator":6,"denominator":1},"unit":"servings"},
-         "prepMinutes":15,"cookMinutes":60,"totalMinutes":75,
-         "tags":["Dessert","Fall"]}
-        """;
+    private static EdgeOnlySite Site()
+    {
+        var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+        return site;
+    }
+
+    private static string Header(HttpResponseMessage response, string name) =>
+        (
+            response.Headers.TryGetValues(name, out var values)
+                ? values
+                : response.Content.Headers.GetValues(name)
+        ).Single();
+
+    // Answers ExportHousehold by handing the writer the archive, as the handler does, while the request runs.
+    private static void Writing(EdgeOnlySite site, HouseholdArchive archive) =>
+        site
+            .Bus.WhenInvokedMessageOf<ExportHousehold>(c =>
+            {
+                c.Write(archive, CancellationToken.None).GetAwaiter().GetResult();
+                return c.Caller.HouseholdId == Household;
+            })
+            .RespondWith(Result.Ok());
 
     [Test]
-    public async Task One_recipe_is_a_200_JSON_LD_attachment_named_after_the_recipe()
+    public async Task One_recipe_is_a_200_attachment_with_the_content_type_and_name_the_handler_gave()
     {
         using var site = Site();
-        var id = await MakeRecipe(site, Pie);
+        var bytes = "{\"@type\":\"Recipe\"}"u8.ToArray();
+        site.Bus.WhenInvokedMessageOf<ExportRecipe>(q =>
+                q.Caller.HouseholdId == Household
+                && q.Caller.AccountId == Sam
+                && q.RecipeId == RecipeId
+            )
+            .RespondWith(
+                Result.Ok(new RecipeFile("apple-pie.jsonld", "application/ld+json", bytes))
+            );
 
-        var (http, _) = await Run(site, c =>
-            c.DownloadRecipe(Household, id, CancellationToken.None)
-        );
+        var response = await site.Client(Sam).GetAsync(RecipePath);
 
-        await Assert.That(http.Response.StatusCode).IsEqualTo(StatusCodes.Status200OK);
-        await Assert.That(http.Response.ContentType).IsEqualTo("application/ld+json");
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
-            .That(http.Response.Headers.ContentDisposition.ToString())
-            .IsEqualTo("attachment; filename=\"apple-pie-the-best.jsonld\"");
-        using var document = JsonDocument.Parse(Body(http));
-        var root = document.RootElement;
-        await Assert.That(root.GetProperty("@type").GetString()).IsEqualTo("Recipe");
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/ld+json");
         await Assert
-            .That(root.GetProperty("name").GetString())
-            .IsEqualTo("Apple Pie: the \"best\"");
-        await Assert.That(root.GetProperty("recipeYield").GetString()).IsEqualTo("6 servings");
-        await Assert.That(root.GetProperty("totalTime").GetString()).IsEqualTo("PT1H15M");
-        await Assert.That(root.GetProperty("keywords").GetString()).IsEqualTo("Dessert, Fall");
-        await Assert.That(root.TryGetProperty("image", out _)).IsFalse();
+            .That(Header(response, "Content-Disposition"))
+            .IsEqualTo("attachment; filename=\"apple-pie.jsonld\"");
+        await Assert.That(response.Headers.CacheControl!.NoStore).IsTrue();
+        await Assert.That(Header(response, "X-Content-Type-Options")).IsEqualTo("nosniff");
+        await Assert
+            .That(await response.Content.ReadAsByteArrayAsync())
+            .IsEquivalentTo(bytes, CollectionOrdering.Matching);
     }
 
     [Test]
-    public async Task The_file_is_what_the_recipe_page_reader_reads_back_from_a_page()
+    public async Task A_recipe_the_handler_does_not_find_is_a_404_no_such_recipe()
     {
         using var site = Site();
-        var id = await MakeRecipe(site, Pie);
-        var (http, _) = await Run(site, c =>
-            c.DownloadRecipe(Household, id, CancellationToken.None)
-        );
-        var page =
-            $"<html><head><script type=\"application/ld+json\">{Body(http)}</script></head><body></body></html>";
+        site.Bus.WhenInvokedMessageOf<ExportRecipe>()
+            .RespondWith(Result.Fail<RecipeFile>(new NoSuchRecipe()));
 
-        var read = site
-            .Services.GetRequiredService<IRecipePageReader>()
-            .Read(page, new Uri("https://example.test/pie"));
+        var response = await site.Client(Sam).GetAsync(RecipePath);
 
-        await Assert.That(read).IsNotNull();
-        await Assert.That(read!.Title).IsEqualTo("Apple Pie: the \"best\"");
+        var problem = await AssertProblem(response, 404, "no-such-recipe");
         await Assert
-            .That(read.Ingredients)
+            .That(problem.GetProperty("detail").GetString())
+            .IsEqualTo("There is no recipe with that id in this household.");
+    }
+
+    [Test]
+    public async Task The_household_is_a_200_zip_attachment_written_as_the_archive_is_read_to_a_body_that_refuses_synchronous_writes()
+    {
+        using var site = Site();
+        var entries = new List<ArchiveEntry>
+        {
+            ArchiveEntry.Of("README.txt", Day, "Read me."u8.ToArray()),
+            ArchiveEntry.Of("photos/pie.jpg", Day, [0xFF, 0xD8, 1, 2, 3], compress: false),
+            ArchiveEntry.Of("manifest.json", Day, "{}"u8.ToArray()),
+        };
+        Writing(site, new HouseholdArchive("kung-food-2026-12-09.zip", Enumerate(entries)));
+
+        var response = await site.Client(Sam).GetAsync(HouseholdPath);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/zip");
+        await Assert
+            .That(Header(response, "Content-Disposition"))
+            .IsEqualTo("attachment; filename=\"kung-food-2026-12-09.zip\"");
+        await Assert.That(response.Headers.CacheControl!.NoStore).IsTrue();
+        await Assert.That(Header(response, "X-Content-Type-Options")).IsEqualTo("nosniff");
+        using var zip = new ZipArchive(await response.Content.ReadAsStreamAsync());
+        await Assert
+            .That(zip.Entries.Select(e => e.FullName))
             .IsEquivalentTo(
-                ["1/3 cup butter", "6 apples"],
-                TUnit.Assertions.Enums.CollectionOrdering.Matching
+                ["README.txt", "photos/pie.jpg", "manifest.json"],
+                CollectionOrdering.Matching
             );
         await Assert
-            .That(read.StepSections.Select(s => (s.Name!, string.Join("|", s.Steps))))
-            .IsEquivalentTo(
-                [("Crust", "Rub the butter in."), ("Bake", "Bake 1 hour.")],
-                TUnit.Assertions.Enums.CollectionOrdering.Matching
-            );
-        await Assert.That(read.Yield).IsEqualTo("6 servings");
-        await Assert.That(read.PrepTime).IsEqualTo(TimeSpan.FromMinutes(15));
-        await Assert.That(read.CookTime).IsEqualTo(TimeSpan.FromMinutes(60));
-        await Assert.That(read.TotalTime).IsEqualTo(TimeSpan.FromMinutes(75));
-        await Assert.That(read.Keywords).IsEquivalentTo(["Dessert, Fall"]);
-    }
-
-    [Test]
-    public async Task A_recipe_that_is_not_there_or_is_another_households_is_a_404_problem()
-    {
-        using var site = Site();
-        var id = await MakeRecipe(site, Pie);
-
-        var (missing, _) = await Run(site, c =>
-            c.DownloadRecipe(Household, Guid.NewGuid(), CancellationToken.None)
-        );
-        var (theirs, _) = await Run(
-            site,
-            c => c.DownloadRecipe(Elsewhere, id, CancellationToken.None),
-            Elsewhere
-        );
-
-        await Assert.That(missing.Response.StatusCode).IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert.That(theirs.Response.StatusCode).IsEqualTo(StatusCodes.Status404NotFound);
-    }
-
-    [Test]
-    public async Task The_household_is_a_zip_attachment_that_opens_and_holds_the_recipes_photo_versions_cookbooks_and_manifest()
-    {
-        using var site = Site();
-        var id = await MakeRecipe(site, Pie);
-        await MakeRecipe(site, """{"title":"Toast"}""");
-        await Photograph(site, id, [0xFF, 0xD8, 0xFF, 1, 2, 3]);
-
-        var (http, _) = await Run(site, c =>
-            c.DownloadHousehold(Household, CancellationToken.None)
-        );
-
-        await Assert.That(http.Response.StatusCode).IsEqualTo(StatusCodes.Status200OK);
-        await Assert.That(http.Response.ContentType).IsEqualTo("application/zip");
-        await Assert
-            .That(http.Response.Headers.ContentDisposition.ToString())
-            .Matches(@"^attachment; filename=""kung-food-\d{4}-\d{2}-\d{2}\.zip""$");
-        using var zip = new ZipArchive(
-            new MemoryStream(((MemoryStream)http.Response.Body).ToArray())
-        );
-        var names = zip.Entries.Select(e => e.FullName).ToList();
-        await Assert.That(names[0]).IsEqualTo("README.txt");
-        await Assert.That(names[^1]).IsEqualTo("manifest.json");
-        await Assert
-            .That(names.Count(n => n.StartsWith("recipes/") && n.EndsWith(".jsonld")))
-            .IsEqualTo(2);
-        await Assert.That(names.Count(n => n.StartsWith("versions/"))).IsEqualTo(2);
-        await Assert
-            .That(names.Count(n => n.StartsWith("photos/") && n.EndsWith(".jpg")))
-            .IsEqualTo(1);
-        await Assert.That(names).Contains("cookbooks.json");
-        using var manifest = JsonDocument.Parse(Read(zip, "manifest.json"));
-        var counts = manifest.RootElement.GetProperty("counts");
-        await Assert.That(counts.GetProperty("recipes").GetInt32()).IsEqualTo(2);
-        await Assert.That(counts.GetProperty("photos").GetInt32()).IsEqualTo(1);
-        await Assert
-            .That(manifest.RootElement.GetProperty("household").GetString())
-            .IsEqualTo("The Test household");
-        var photo = zip.Entries.Single(e => e.FullName.StartsWith("photos/"));
-        await Assert
-            .That(Read(zip, photo.FullName))
-            .IsEquivalentTo(new byte[] { 0xFF, 0xD8, 0xFF, 1, 2, 3 });
+            .That(ReadEntry(zip, "photos/pie.jpg"))
+            .IsEquivalentTo(new byte[] { 0xFF, 0xD8, 1, 2, 3 });
     }
 
     [Test]
     public async Task The_zip_is_written_with_asynchronous_writes_only_to_a_body_that_cannot_seek()
     {
-        using var site = Site();
-        var id = await MakeRecipe(site, Pie);
-        await Photograph(site, id, new byte[100_000]);
-        var http = HttpOf(site, Household);
         var body = new AsyncOnlyStream();
-        http.Response.Body = body;
-        var controller = new LiveExportController(
-            http.RequestServices.GetRequiredService<IMessageBus>()
-        )
-        {
-            ControllerContext = new ControllerContext { HttpContext = http },
-        };
-
-        var result = await controller.DownloadHousehold(Household, CancellationToken.None);
-        await result.ExecuteResultAsync(
-            new ActionContext(http, new RouteData(), new ActionDescriptor())
+        var http = new DefaultHttpContext { Response = { Body = body } };
+        var big = new byte[100_000];
+        new Random(7).NextBytes(big);
+        var archive = new HouseholdArchive(
+            "kung-food-2026-12-09.zip",
+            Enumerate([
+                ArchiveEntry.Of("README.txt", Day, "Read me."u8.ToArray()),
+                ArchiveEntry.Of("photos/pie.jpg", Day, big, compress: false),
+                ArchiveEntry.Of("manifest.json", Day, "{}"u8.ToArray()),
+            ])
         );
+
+        await ZipArchiveResponse.WriteAsync(http.Response, archive, CancellationToken.None);
 
         using var zip = new ZipArchive(new MemoryStream(body.Written));
-        await Assert.That(zip.Entries.Count).IsEqualTo(6);
-        await Assert
-            .That(
-                Read(zip, zip.Entries.Single(e => e.FullName.StartsWith("photos/")).FullName).Length
-            )
-            .IsEqualTo(100_000);
+        await Assert.That(zip.Entries.Count).IsEqualTo(3);
+        await Assert.That(ReadEntry(zip, "photos/pie.jpg")).IsEquivalentTo(big);
     }
 
     [Test]
-    public async Task Another_households_member_gets_an_archive_with_none_of_the_recipes()
+    public async Task A_household_the_handler_does_not_find_is_a_404_no_such_household()
     {
         using var site = Site();
-        await MakeRecipe(site, Pie);
+        site.Bus.WhenInvokedMessageOf<ExportHousehold>()
+            .RespondWith(Result.Fail(new NoSuchHousehold()));
 
-        var (http, _) = await Run(
-            site,
-            c => c.DownloadHousehold(Elsewhere, CancellationToken.None),
-            Elsewhere
-        );
+        var response = await site.Client(Sam).GetAsync(HouseholdPath);
 
-        using var zip = new ZipArchive(
-            new MemoryStream(((MemoryStream)http.Response.Body).ToArray())
-        );
-        await Assert
-            .That(zip.Entries.Select(e => e.FullName))
-            .IsEquivalentTo(
-                ["README.txt", "cookbooks.json", "manifest.json"],
-                TUnit.Assertions.Enums.CollectionOrdering.Matching
-            );
+        await AssertProblem(response, 404, "no-such-household");
     }
 
     [Test]
-    [Arguments("recipes/{r}/export")]
-    [Arguments("export")]
-    public async Task Asking_without_signing_in_is_a_401(string path)
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_export_endpoint_refuses_a_signed_out_request(string path)
     {
-        using var site = new BuiltSite();
-        using var client = site.CreateClient();
-        var request = new HttpRequestMessage(
-            HttpMethod.Get,
-            $"/api/households/{Guid.NewGuid()}/{path.Replace("{r}", Guid.NewGuid().ToString())}"
-        );
+        using var site = Site();
 
-        var response = await client.SendAsync(request);
+        var response = await site.Client().GetAsync(path);
 
-        await Assert.That(response.StatusCode).IsEqualTo(System.Net.HttpStatusCode.Unauthorized);
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
-    private static byte[] Read(ZipArchive zip, string name)
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_export_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_only_who_the_caller_is(
+        string path
+    )
+    {
+        using var site = Site();
+
+        var response = await site.Client(Stranger).GetAsync(path);
+
+        await AssertProblem(response, 404, "no-such-household");
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
+        await Assert
+            .That(((Wolverine.Envelope)site.Bus.Invoked.Single()).Message)
+            .IsTypeOf<ResolveCaller>();
+    }
+
+    public static IEnumerable<string> Endpoints() => [RecipePath, HouseholdPath];
+
+    private static async IAsyncEnumerable<ArchiveEntry> Enumerate(IEnumerable<ArchiveEntry> entries)
+    {
+        foreach (var entry in entries)
+            yield return entry;
+        await Task.CompletedTask;
+    }
+
+    private static byte[] ReadEntry(ZipArchive zip, string name)
     {
         using var entry = zip.GetEntry(name)!.Open();
         using var buffer = new MemoryStream();
@@ -247,104 +211,21 @@ public class ExportOverTheApi
         return buffer.ToArray();
     }
 
-    private static string Body(DefaultHttpContext http) =>
-        Encoding.UTF8.GetString(((MemoryStream)http.Response.Body).ToArray());
-
-    private static async Task<(DefaultHttpContext Http, ActionResult Result)> Run(
-        WebApplicationFactory<Program> site,
-        Func<LiveExportController, Task<ActionResult>> action,
-        Guid? household = null
+    private static async Task<JsonElement> AssertProblem(
+        HttpResponseMessage response,
+        int status,
+        string slug
     )
     {
-        var http = HttpOf(site, household ?? Household);
-        http.Response.Body = new MemoryStream();
-        var controller = new LiveExportController(
-            http.RequestServices.GetRequiredService<IMessageBus>()
-        )
-        {
-            ControllerContext = new ControllerContext { HttpContext = http },
-        };
-        var result = await action(controller);
-        await result.ExecuteResultAsync(
-            new ActionContext(http, new RouteData(), new ActionDescriptor())
-        );
-        return (http, result);
-    }
-
-    private static async Task<Guid> MakeRecipe(WebApplicationFactory<Program> site, string json)
-    {
-        var http = HttpOf(site, Household);
-        var recipes = new LiveRecipesController(
-            http.RequestServices.GetRequiredService<IMessageBus>()
-        )
-        {
-            ControllerContext = new ControllerContext { HttpContext = http },
-        };
-        var created = await recipes.Create(
-            Household,
-            JsonSerializer.Deserialize<NewRecipe>(json, Json)!,
-            CancellationToken.None
-        );
-        return ((RecipeDetail)((ObjectResult)created.Result!).Value!).Id;
-    }
-
-    private static async Task Photograph(
-        WebApplicationFactory<Program> site,
-        Guid recipeId,
-        byte[] bytes
-    )
-    {
-        var original = await site
-            .Services.GetRequiredService<IBlobStore>()
-            .StoreAsync(Household, new Blob(bytes, "image/jpeg"));
-        await site
-            .Services.GetRequiredService<IRecipePhotoRepository>()
-            .ReplaceAsync(
-                Household,
-                new RecipePhoto(
-                    Guid.NewGuid(),
-                    recipeId,
-                    original,
-                    ImageFormat.Jpeg,
-                    10,
-                    10,
-                    RecipePhotoState.Ready,
-                    Account,
-                    DateTimeOffset.UtcNow
-                )
-            );
-    }
-
-    private static WebApplicationFactory<Program> Site() =>
-        new BuiltSite().WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IRecipeRepository>();
-                services.AddSingleton<IRecipeRepository, InMemoryRecipes>();
-                services.RemoveAll<IRecipePhotoRepository>();
-                services.AddSingleton<IRecipePhotoRepository, InMemoryRecipePhotoRepository>();
-                services.RemoveAll<IImportRepository>();
-                services.AddSingleton<IImportRepository, InMemoryImports>();
-                services.RemoveAll<ICookbookRepository>();
-                services.AddSingleton<ICookbookRepository, NoCookbooks>();
-                services.RemoveAll<IHouseholdRepository>();
-                services.AddSingleton<IHouseholdRepository>(
-                    new NamedHouseholds("The Test household")
-                );
-                services.RemoveAll<IAccountRepository>();
-                services.AddSingleton<IAccountRepository>(new NamedAccounts("Sam"));
-                services.RemoveAll<IBlobStore>();
-                services.AddSingleton<IBlobStore, InMemoryBlobStore>();
-            })
-        );
-
-    private static DefaultHttpContext HttpOf(WebApplicationFactory<Program> site, Guid household)
-    {
-        var http = new DefaultHttpContext
-        {
-            RequestServices = site.Services.CreateScope().ServiceProvider,
-        };
-        http.Features.Set(new CallerFeature(new Caller(Account, household)));
-        return http;
+        await Assert.That((int)response.StatusCode).IsEqualTo(status);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo($"urn:kungfood:problem:{slug}");
+        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
+        return problem;
     }
 }
