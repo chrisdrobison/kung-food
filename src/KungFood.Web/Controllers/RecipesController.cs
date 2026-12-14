@@ -1,4 +1,5 @@
 using FluentResults;
+using KungFood.Application.Cookbooks;
 using KungFood.Application.Imports;
 using KungFood.Application.Recipes;
 using KungFood.Contracts;
@@ -28,10 +29,11 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     /// <param name="householdId">The household's id.</param>
     /// <param name="q">What to search for. Absent or blank lists every recipe.</param>
     /// <param name="tag">A tag the recipes must have; repeat it for several, at most 10. A recipe is listed only when it has all of them. Tags are compared ignoring case and accents. With `q`, the search runs within the recipes that have the tags.</param>
+    /// <param name="cookbook">A cookbook's id; only the recipes in it are listed, together with `q` and `tag`.</param>
     /// <response code="200">The recipes by title, or the matches best first.</response>
     /// <response code="400">The search is longer than 200 characters once trimmed, or more than 10 tags were given.</response>
     /// <response code="401">Nobody is signed in.</response>
-    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it, or `cookbook` is not a cookbook of the household.</response>
     [HttpGet(Name = "ListRecipes")]
     [ProducesResponseType<IReadOnlyList<RecipeListItem>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
@@ -41,11 +43,12 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
         Guid householdId,
         [FromQuery] string? q,
         [FromQuery] string[]? tag,
+        [FromQuery] Guid? cookbook,
         CancellationToken cancellationToken
     )
     {
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<RecipeListing>>>(
-            new ListRecipes(HttpContext.Caller(), q, tag),
+            new ListRecipes(HttpContext.Caller(), q, tag, cookbook),
             cancellationToken
         );
         return listed.IsSuccess
@@ -333,6 +336,13 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
                     Problems.RecipeTagFilterTooMany.Status,
                     Problems.RecipeTagFilterTooMany.Refusing(
                         $"A list can be filtered by at most {RecipeTags.FilterMax} tags."
+                    )
+                );
+            case NoSuchCookbook:
+                return StatusCode(
+                    Problems.NoSuchCookbook.Status,
+                    Problems.NoSuchCookbook.Refusing(
+                        "There is no cookbook with that id in this household."
                     )
                 );
             case NoSuchRecipe:

@@ -11,6 +11,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
     public async Task<IReadOnlyList<RecipeListing>> ListAsync(
         Guid householdId,
         IReadOnlyList<string>? tagKeys = null,
+        Guid? cookbookId = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -28,6 +29,10 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                                 FROM "Recipes" r
                                 WHERE r."HouseholdId" = {householdId}
                                   AND r."TagKeys" @> {keys}::text[]
+                                  AND ({cookbookId}::uuid IS NULL OR EXISTS (
+                                      SELECT 1 FROM "CookbookRecipes" c
+                                      WHERE c."HouseholdId" = r."HouseholdId"
+                                        AND c."CookbookId" = {cookbookId} AND c."RecipeId" = r."Id"))
                                 """
                             )
                             .ToListAsync(cancellationToken),
@@ -81,6 +86,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         string text,
         int limit,
         IReadOnlyList<string>? tagKeys = null,
+        Guid? cookbookId = null,
         CancellationToken cancellationToken = default
     ) =>
         [
@@ -115,6 +121,10 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                                     JOIN "Recipes" r ON r."HouseholdId" = d."HouseholdId" AND r."Id" = d."RecipeId"
                                     WHERE d."HouseholdId" = {householdId}
                                       AND r."TagKeys" @> {keys}::text[]
+                                      AND ({cookbookId}::uuid IS NULL OR EXISTS (
+                                          SELECT 1 FROM "CookbookRecipes" c
+                                          WHERE c."HouseholdId" = r."HouseholdId"
+                                            AND c."CookbookId" = {cookbookId} AND c."RecipeId" = r."Id"))
                                       AND (d."Vector" @@ q.ts OR d."FoodVector" @@ q.ts
                                            OR q.plain <% d."Text" OR q.plain <% d."FoodText")
                                     ORDER BY fts_rank DESC, fuzzy DESC, r."CreatedAt" DESC, r."Id"

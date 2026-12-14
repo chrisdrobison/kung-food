@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentResults;
+using KungFood.Application.Cookbooks;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Foods;
 using KungFood.Domain.Recipes;
@@ -18,6 +19,7 @@ public class RecipesOverTheApi
     private static readonly Guid Sam = Guid.NewGuid();
     private static readonly Guid Stranger = Guid.NewGuid();
     private static readonly Guid RecipeId = Guid.NewGuid();
+    private static readonly Guid Cookbook = Guid.NewGuid();
     private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
     private static readonly string Root = $"/api/households/{Household}/recipes";
 
@@ -48,6 +50,7 @@ public class RecipesOverTheApi
                 q.Caller.HouseholdId == Household
                 && q.Search == " lentil "
                 && q.Tags!.SequenceEqual(new[] { "weeknight", "spicy" })
+                && q.CookbookId == Cookbook
             )
             .RespondWith(
                 Result.Ok<IReadOnlyList<RecipeListing>>([
@@ -70,7 +73,7 @@ public class RecipesOverTheApi
             );
 
         var response = await site.Client(Sam)
-            .GetAsync($"{Root}?q=%20lentil%20&tag=weeknight&tag=spicy");
+            .GetAsync($"{Root}?q=%20lentil%20&tag=weeknight&tag=spicy&cookbook={Cookbook}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var items = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -507,6 +510,7 @@ public class RecipesOverTheApi
     [Test]
     [Arguments("ListRecipes", "recipe-search-too-long", 400, null, null)]
     [Arguments("ListRecipes", "recipe-tag-filter-too-many", 400, null, null)]
+    [Arguments("ListRecipes", "no-such-cookbook", 404, null, null)]
     [Arguments("GetRecipe", "no-such-recipe", 404, null, null)]
     [Arguments("CreateRecipe", "recipe-invalid", 400, "title", null)]
     [Arguments("CreateRecipe", "recipe-tag-invalid", 400, "tags[1]", "too-long")]
@@ -680,6 +684,7 @@ public class RecipesOverTheApi
             "recipe-changed" => new RecipeChanged(),
             "recipe-search-too-long" => new SearchTooLong(),
             "recipe-tag-filter-too-many" => new TooManyTagFilters(),
+            "no-such-cookbook" => new NoSuchCookbook(),
             "recipe-invalid" => new RecipeInvalid(field!, "is not valid"),
             "recipe-tag-invalid" => new RecipeTagInvalid(
                 field!,

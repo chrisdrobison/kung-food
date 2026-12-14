@@ -31,7 +31,7 @@ internal sealed class HouseholdArchiveEntries(
 
         yield return ArchiveEntry.Of("README.txt", exportedAt, ArchiveReadme.Bytes());
 
-        var listed = await recipes.ListAsync(householdId, null, cancellationToken);
+        var listed = await recipes.ListAsync(householdId, cancellationToken: cancellationToken);
         var photoOf = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>
             p.RecipeId
         );

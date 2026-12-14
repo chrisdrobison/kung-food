@@ -96,6 +96,8 @@ describe('what the list says it is showing', () => {
     [{ term: 'lentl', tags: [], count: 1 }, '1 recipe matches "lentl".'],
     [{ term: 'lentl', tags: ['soup'], count: 0 }, 'No recipes match "lentl" tagged soup.'],
     [{ term: '', tags: ['a', 'b', 'c'], count: 2 }, '2 recipes tagged a, b and c.'],
+    [{ term: '', tags: [], count: 1, cookbook: 'Sundays' }, '1 recipe in the cookbook Sundays.'],
+    [{ term: 'soup', tags: ['quick'], count: 0, cookbook: 'Sundays' }, 'No recipes match "soup" tagged quick in the cookbook Sundays.'],
   ])('says it for %j', (input, words) => {
     expect(listStatus(input)).toBe(words)
   })

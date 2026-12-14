@@ -102,10 +102,9 @@ public static class CalendarHandlers
             )
         ).ToList();
         var titles = weeks.Any(plan => plan.Meals.Any(m => m.RecipeId is not null))
-            ? (await recipes.ListAsync(householdId, null, cancellationToken)).ToDictionary(
-                r => r.Id,
-                r => r.Title
-            )
+            ? (
+                await recipes.ListAsync(householdId, cancellationToken: cancellationToken)
+            ).ToDictionary(r => r.Id, r => r.Title)
             : [];
         var views = weeks.SelectMany(plan =>
             WeekPlanRules.View(plan, roster, titles, NoAnswers, NoFoods).Meals

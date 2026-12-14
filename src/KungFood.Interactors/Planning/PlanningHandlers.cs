@@ -488,7 +488,7 @@ public static class PlanningHandlers
             query.Monday.AddDays(-7),
             cancellationToken
         );
-        var listed = await recipes.ListAsync(householdId, null, cancellationToken);
+        var listed = await recipes.ListAsync(householdId, cancellationToken: cancellationToken);
         var lastCooked = await cookLog.ListLastCookedAsync(householdId, cancellationToken);
         var verdicts = await cookLog.ListLatestVerdictsAsync(householdId, cancellationToken);
         var foodsByRecipe = roster.Any(e => e.FoodExclusions.Count > 0)
@@ -547,10 +547,9 @@ public static class PlanningHandlers
         )
             return Result.Fail<WeekPlanView>(new ProposalPicksInvalid(picks));
 
-        var titles = (await recipes.ListAsync(householdId, null, cancellationToken)).ToDictionary(
-            r => r.Id,
-            r => r.Title
-        );
+        var titles = (
+            await recipes.ListAsync(householdId, cancellationToken: cancellationToken)
+        ).ToDictionary(r => r.Id, r => r.Title);
         var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
         IReadOnlyList<Guid> everyone = [.. roster.Select(e => e.Id)];
 
@@ -766,10 +765,9 @@ public static class PlanningHandlers
                     .ToDictionary(g => g.Key, g => g.First())
                 : [];
         var titles = plan.Meals.Any(m => m.RecipeId is not null)
-            ? (await recipes.ListAsync(householdId, null, cancellationToken)).ToDictionary(
-                r => r.Id,
-                r => r.Title
-            )
+            ? (
+                await recipes.ListAsync(householdId, cancellationToken: cancellationToken)
+            ).ToDictionary(r => r.Id, r => r.Title)
             : [];
         var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
         var recipeIds = plan.Meals.Select(m => m.RecipeId).OfType<Guid>().Distinct().ToList();

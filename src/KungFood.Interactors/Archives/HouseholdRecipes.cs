@@ -51,7 +51,12 @@ internal sealed class HouseholdRecipes(Guid householdId, IRecipeRepository recip
         if (_loaded)
             return;
 
-        foreach (var listing in await recipes.ListAsync(householdId, null, cancellationToken))
+        foreach (
+            var listing in await recipes.ListAsync(
+                householdId,
+                cancellationToken: cancellationToken
+            )
+        )
         {
             var title = TextKey.Of(listing.Title);
             if (!_byTitle.TryGetValue(title, out var candidates))
