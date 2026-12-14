@@ -26,9 +26,7 @@ public class EatersOverTheApi
 
     [Test]
     [MethodDataSource(nameof(Endpoints))]
-    public async Task Every_endpoint_that_reads_or_changes_one_eater_refuses_a_signed_out_request(
-        string endpoint
-    )
+    public async Task Every_eater_endpoint_refuses_a_signed_out_request(string endpoint)
     {
         using var site = Site();
 
@@ -107,11 +105,17 @@ public class EatersOverTheApi
             .IsEqualTo($"urn:kungfood:problem:{slug}");
     }
 
-    public static IEnumerable<string> Endpoints() => ["Get", "Put", "PutFoods", "Delete"];
+    public static IEnumerable<string> Endpoints() =>
+        ["List", "Add", "Get", "Put", "PutFoods", "Delete"];
 
     private static HttpRequestMessage Request(string endpoint) =>
         endpoint switch
         {
+            "List" => new HttpRequestMessage(HttpMethod.Get, Root),
+            "Add" => new HttpRequestMessage(HttpMethod.Post, Root)
+            {
+                Content = JsonContent.Create(new EaterChanges("Robin", [])),
+            },
             "Get" => new HttpRequestMessage(HttpMethod.Get, $"{Root}/{EaterId}"),
             "Put" => new HttpRequestMessage(HttpMethod.Put, $"{Root}/{EaterId}")
             {

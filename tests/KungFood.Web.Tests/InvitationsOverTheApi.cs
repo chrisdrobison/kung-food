@@ -15,9 +15,7 @@ public class InvitationsOverTheApi
 
     [Test]
     [MethodDataSource(nameof(SignedOutRequests))]
-    public async Task Creating_and_revoking_an_invitation_refuse_a_signed_out_request(
-        string endpoint
-    )
+    public async Task Every_invitation_endpoint_refuses_a_signed_out_request(string endpoint)
     {
         using var site = new EdgeOnlySite();
         site.Member(Sam, Household);
@@ -28,12 +26,17 @@ public class InvitationsOverTheApi
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
-    public static IEnumerable<string> SignedOutRequests() => ["Create", "Revoke"];
+    public static IEnumerable<string> SignedOutRequests() => ["Create", "List", "Revoke", "Accept"];
 
     private static HttpRequestMessage Request(string endpoint) =>
         endpoint switch
         {
             "Create" => new HttpRequestMessage(HttpMethod.Post, Root),
+            "List" => new HttpRequestMessage(HttpMethod.Get, Root),
+            "Accept" => new HttpRequestMessage(HttpMethod.Post, "/api/invitations/accept")
+            {
+                Content = JsonContent.Create(new { token = "x" }),
+            },
             "Revoke" => new HttpRequestMessage(HttpMethod.Delete, $"{Root}/{Guid.NewGuid()}"),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         };
