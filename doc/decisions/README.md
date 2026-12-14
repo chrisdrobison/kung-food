@@ -78,3 +78,4 @@ A test fails when a file has no row or a row has no file.
 | [0072](0072-renaming-and-merging-tags.md) | Renaming and merging tags | recipes | accepted |
 | [0073](0073-access-token-expiry.md) | Access tokens can expire | MCP | accepted |
 | [0075](0075-model-usage-on-the-account-page.md) | A household's model usage is on the account page | models | accepted |
+| [0076](0076-the-week-solver.md) | The week solver: night rules, a plan check and a search over the whole week, in the Domain | planning | accepted |
