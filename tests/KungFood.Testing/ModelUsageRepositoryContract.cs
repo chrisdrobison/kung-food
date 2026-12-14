@@ -3,7 +3,7 @@ using KungFood.Repositories;
 
 namespace KungFood.Testing;
 
-/// <summary>What every <see cref="IModelUsageRepository"/> does. The in-memory fake and the Postgres adapter both inherit it.</summary>
+/// <summary>What every <see cref="IModelUsageRepository"/> does. The Postgres adapter inherits it.</summary>
 public abstract class ModelUsageRepositoryContract
 {
     private static readonly DateTimeOffset December = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);

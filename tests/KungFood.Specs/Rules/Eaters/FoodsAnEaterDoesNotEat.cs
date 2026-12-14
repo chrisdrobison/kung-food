@@ -1,12 +1,11 @@
 using KungFood.Domain.Eaters;
 using KungFood.Domain.Foods;
-using KungFood.Testing;
 
 namespace KungFood.Specs.Rules.Eaters;
 
 public class FoodsAnEaterDoesNotEat
 {
-    private static readonly FoodCatalogue Catalogue = InMemoryFoodCatalogue.Seeded;
+    private static readonly FoodCatalogue Catalogue = FoodSeed.Catalogue();
 
     private static EaterFoodExclusion Allergy(string food) => new(food, FoodExclusionKind.Allergy);
 

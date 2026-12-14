@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using KungFood.Domain.Foods;
 using KungFood.Kitchen;
 
-namespace KungFood.Specs.Foods;
+namespace KungFood.Specs.Rules.Foods;
 
 public partial class TheFoodSeed
 {

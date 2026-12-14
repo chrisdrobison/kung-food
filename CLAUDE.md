@@ -54,7 +54,7 @@ From the repository root. Every check is a target in `build/build.cs`, run throu
 ./build.ps1 Test-Architecture  # layout rules
 ./build.ps1 Test-Kitchen       # quantity maths, golden tables, food weighing rules
 ./build.ps1 Test-FoodWeights   # USDA weights script on an invented USDA-shaped folder
-./build.ps1 Test-Specs         # pure rules; use cases of slices not yet migrated, in-memory fakes
+./build.ps1 Test-Specs         # pure rules of the domain, no host
 ./build.ps1 Test-Imaging       # image processor on real photos
 ./build.ps1 Test-PageFetcher   # page fetcher guards against a local server
 ./build.ps1 Test-RecipePages   # recipe page reader on saved pages
