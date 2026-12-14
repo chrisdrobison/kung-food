@@ -20,6 +20,19 @@ public sealed class CookModeScreen(Device device)
         await Expect(option.GetByRole(AriaRole.Radio)).ToHaveAttributeAsync("aria-checked", "true");
     }
 
+    public async Task ChangeScaleAsync(string label)
+    {
+        await Page.Locator("[data-scale-button]").ClickAsync();
+        var sheet = Page.GetByRole(AriaRole.Dialog);
+        var option = sheet
+            .Locator("[role=radiogroup][aria-label=Scale] label")
+            .Filter(new() { HasText = label });
+        await option.ClickAsync();
+        await Expect(option.GetByRole(AriaRole.Radio)).ToHaveAttributeAsync("aria-checked", "true");
+        await device.Page.Keyboard.PressAsync("Escape");
+        await Expect(sheet).ToHaveCountAsync(0);
+    }
+
     public async Task OpenAsync()
     {
         await device

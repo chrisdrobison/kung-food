@@ -4,7 +4,6 @@ import { RouterLink } from 'vue-router'
 import AppButton from '@/ui/AppButton.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
-import { equals, ratioToString, servingsFactor, type Ratio } from '@/kitchen'
 import PlanThisButton from '../planning/PlanThisButton.vue'
 import RecipePlannedLine from '../planning/RecipePlannedLine.vue'
 import AddToShoppingButton from '../shopping/AddToShoppingButton.vue'
@@ -18,10 +17,9 @@ import DownloadRecipe from '../export/DownloadRecipe.vue'
 import RecipePhotoArea from './photo/RecipePhotoArea.vue'
 import RecipeFactsRow from './RecipeFactsRow.vue'
 import RecipeFoodConflicts from './RecipeFoodConflicts.vue'
-import ServingsStepper from './ServingsStepper.vue'
+import RecipeScale from './RecipeScale.vue'
 import IngredientAmount from './IngredientAmount.vue'
-import { foodNote, ingredientLabel, ingredientShown, parseScale, scaleOptions, stepPieces, unitOptions, weightNote, type Ingredient, type Recipe } from './recipeView'
-import { factorWords, servingsAt, servingsBase, servingsLabel } from './servings'
+import { foodNote, ingredientLabel, ingredientShown, parseScale, stepPieces, unitOptions, weightNote, type Ingredient, type Recipe } from './recipeView'
 import { useRecipeView } from './useRecipeView'
 import { useWakeLock } from './useWakeLock'
 
@@ -35,22 +33,6 @@ const timerRunning = hasRunningTimer(props.recipe.id, props.recipe.edits)
 const plannedAgain = ref(0)
 
 const factor = computed(() => parseScale(scale.value))
-
-const base = computed(() => servingsBase(props.recipe.yield))
-const servings = computed(() => (base.value ? servingsAt(base.value, factor.value) : null))
-
-// A factor that none of the choices stands for leaves them all unselected and is told in words instead.
-const choice = computed({
-  get: () => scaleOptions.find((option) => equals(parseScale(option.value), factor.value))?.value,
-  set: (value) => {
-    if (value) scale.value = value
-  },
-})
-const factorInWords = computed(() => (choice.value === undefined ? factorWords(factor.value) : null))
-
-function setServings(wanted: Ratio) {
-  scale.value = ratioToString(servingsFactor(base.value!, wanted))
-}
 
 const stepGroups = computed(() => {
   let before = 0
@@ -139,14 +121,7 @@ const panels = [
     <AppPanels :panels="panels">
       <template #ingredients>
         <div class="mb-5 grid gap-3 sm:max-w-md">
-          <ServingsStepper
-            v-if="recipe.yield && servings"
-            :label="servingsLabel(recipe.yield)"
-            :servings="servings"
-            @set="setServings"
-          />
-          <AppSegmentedControl v-model="choice" label="Scale" :options="scaleOptions" />
-          <p v-if="factorInWords" class="text-sm text-ink-muted" data-scale-words>Scaled by {{ factorInWords }}</p>
+          <RecipeScale v-model="scale" :recipe-yield="recipe.yield" />
           <AppSegmentedControl v-model="units" label="Units" :options="unitOptions" />
         </div>
         <p v-if="recipe.groups.every((group) => group.ingredients.length === 0)" class="text-ink-muted">

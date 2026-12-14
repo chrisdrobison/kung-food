@@ -51,6 +51,21 @@ const stepIngredients = (app: Mounted) =>
     li.querySelector('[data-amount]')!.textContent!.trim(),
     li.querySelector('[data-name]')!.textContent!.trim(),
   ])
+const scaleButton = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-scale-button]')!
+const sheet = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+const openScale = async (app: Mounted) => {
+  scaleButton(app).focus()
+  scaleButton(app).click()
+  await vi.waitFor(() => expect(sheet()).not.toBeNull())
+}
+const chooseScale = async (label: string) => {
+  const radio = [...sheet()!.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="Scale"] [role="radio"]')].find(
+    (r) => r.closest('label')?.textContent?.trim() === label,
+  )
+  radio!.click()
+  await flushPromises()
+}
+const announced = (app: Mounted) => app.root.querySelector('[data-cook-announcement]')!.textContent!.trim()
 const setView = (scale: string, units = 'us') => localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale, units }))
 
 function swipe(app: Mounted, from: [number, number], to: [number, number]) {
@@ -256,7 +271,7 @@ describe('the ingredients of a step', () => {
     expect(app.root.querySelector('[data-step-link]')!.textContent).toBe('oil')
   })
 
-  it('scales the amounts by the factor chosen on the recipe page, and says so', async () => {
+  it('scales the amounts by the factor chosen on the recipe page', async () => {
     setView('2')
     const app = await openCook('?step=2')
     expect(stepIngredients(app)).toEqual([
@@ -264,7 +279,7 @@ describe('the ingredients of a step', () => {
       ['⅔ cup', 'flour, sifted'],
     ])
     expect(text(app)).toBe('Add chilli (1 to 2 tsp) and flour (⅔ cup).')
-    expect(app.root.querySelector('[data-scale-note]')!.textContent).toBe('Scaled 2×')
+    expect(scaleButton(app).textContent!.trim()).toBe('Scale: 2×')
   })
 
   it('uses the units chosen on the recipe page', async () => {
@@ -273,16 +288,11 @@ describe('the ingredients of a step', () => {
     expect(stepIngredients(app)).toEqual([['30 mL', 'olive oil']])
   })
 
-  it('says the servings when the recipe has a yield', async () => {
+  it('names the servings on the scale button when the recipe has a yield', async () => {
     setView('3')
     const yielding = { ...linkedSoup, yield: { amount: { numerator: 3, denominator: 1 }, amountTo: null, unit: 'servings' } } as RecipeDetail
     const app = await openCook('', yielding)
-    expect(app.root.querySelector('[data-scale-note]')!.textContent).toBe('9 servings')
-  })
-
-  it('says nothing about scale at 1×', async () => {
-    const app = await openCook()
-    expect(app.root.querySelector('[data-scale-note]')).toBeNull()
+    expect(scaleButton(app).textContent!.trim()).toBe('Scale: 9 servings')
   })
 
   it('shows no list and no empty heading for a step with no linked ingredients', async () => {
@@ -513,5 +523,121 @@ describe('offline', () => {
     }
     expect(text(offline)).toBe('Stir in the parsley.')
     expect(offline.root.querySelector('[data-cook-group]')!.textContent).toBe('To finish')
+  })
+})
+
+describe('changing the scale in cook mode', () => {
+  const yielding = { ...linkedSoup, yield: { amount: { numerator: 3, denominator: 1 }, amountTo: null, unit: 'servings' } } as RecipeDetail
+  const timed: RecipeDetail = {
+    ...linkedSoup,
+    stepGroups: [
+      { id: 's1', name: null, steps: [{ id: 'a', text: 'Warm the oil.', links: [{ lineId: 'oil', start: 9, length: 3 }] }] },
+      { id: 's2', name: null, steps: [{ id: 'b', text: 'Simmer for 30 minutes.', links: [] }] },
+    ],
+  }
+  const boxes = () => [...document.body.querySelectorAll<HTMLElement>('[data-cook-ingredient] [role="checkbox"]')]
+
+  it('opens a sheet from a labelled button inside the night scope, moves focus in and returns it on Escape', async () => {
+    const app = await openCook()
+    expect(scaleButton(app).textContent!.trim()).toBe('Scale: 1×')
+    await openScale(app)
+    expect(sheet()!.closest('.kf-night')).not.toBeNull()
+    await vi.waitFor(() => expect(sheet()!.contains(document.activeElement)).toBe(true))
+    await press('Escape')
+    await vi.waitFor(() => expect(sheet()).toBeNull())
+    expect(app.where().path).toBe(cookPath())
+    await vi.waitFor(() => expect(document.activeElement).toBe(scaleButton(app)))
+  })
+
+  it('shows the new amounts in the step and in the whole list at once, and announces the change', async () => {
+    const app = await openCook()
+    await openScale(app)
+    await chooseScale('2×')
+    expect(stepIngredients(app)).toEqual([['2 tbsp', 'olive oil']])
+    expect(text(app)).toBe('Warm the oil (2 tbsp).')
+    expect(scaleButton(app).textContent!.trim()).toBe('Scale: 2×')
+    expect(announced(app)).toBe('Scale: 2×')
+    await press('Escape')
+    await vi.waitFor(() => expect(sheet()).toBeNull())
+    app.button('Ingredients').click()
+    await vi.waitFor(() => expect(sheet()).not.toBeNull())
+    expect(sheet()!.textContent).toContain('2 tbsp olive oil')
+    expect(sheet()!.textContent).toContain('⅔ cup flour, sifted')
+  })
+
+  it('scales by servings when the recipe has a yield', async () => {
+    const app = await openCook('', yielding)
+    await openScale(app)
+    sheet()!.querySelector<HTMLButtonElement>('[data-servings-more]')!.click()
+    await flushPromises()
+    expect(scaleButton(app).textContent!.trim()).toBe('Scale: 4 servings')
+    expect(stepIngredients(app)).toEqual([['1 tbsp + 1 tsp', 'olive oil']])
+  })
+
+  it('offers only the factors when the recipe has no yield', async () => {
+    const app = await openCook()
+    await openScale(app)
+    expect(sheet()!.querySelector('[data-servings]')).toBeNull()
+    expect(sheet()!.querySelectorAll('[role="radiogroup"][aria-label="Scale"] [role="radio"]')).toHaveLength(4)
+  })
+
+  it('keeps the step, the check-offs and a running timer', async () => {
+    const app = await openCook('?step=2', timed)
+    app.root.querySelector<HTMLElement>('[data-time-button]')!.click()
+    await flushPromises()
+    app.button('Ingredients').click()
+    await vi.waitFor(() => expect(sheet()).not.toBeNull())
+    boxes()[0]!.click()
+    await flushPromises()
+    await press('Escape')
+    await vi.waitFor(() => expect(sheet()).toBeNull())
+
+    await openScale(app)
+    await chooseScale('3×')
+    await press('Escape')
+    await vi.waitFor(() => expect(sheet()).toBeNull())
+
+    expect(heading(app)).toBe('Step 2 of 2')
+    expect(app.root.querySelector('[data-timer-tray] [data-timer-state="running"]')).not.toBeNull()
+    expect(app.root.querySelector('[data-time-button]')!.textContent).toContain('30 minutes')
+    app.button('Ingredients').click()
+    await vi.waitFor(() => expect(sheet()).not.toBeNull())
+    expect(boxes()[0]!.getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('is the scale last chosen when cook mode is opened again and on the recipe page', async () => {
+    const first = await openCook()
+    await openScale(first)
+    await chooseScale('3×')
+    first.unmount()
+    mounted.splice(0)
+
+    const again = await openCook()
+    expect(scaleButton(again).textContent!.trim()).toBe('Scale: 3×')
+    expect(stepIngredients(again)).toEqual([['3 tbsp', 'olive oil']])
+    again.unmount()
+    mounted.splice(0)
+
+    const page = track(await mountRoutedApp(`/recipes/${soupId}`, answers(), true))
+    await vi.waitFor(() => expect(page.root.querySelector('main h1')?.textContent).toBe('Lentil soup'))
+    const on = [...page.root.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="Scale"] [role="radio"]')]
+      .filter((r) => r.getAttribute('aria-checked') === 'true')
+      .map((r) => r.closest('label')?.textContent?.trim())
+    expect(on).toEqual(['3×'])
+  })
+
+  it('works from the copy kept on the device with no connection', async () => {
+    const online = track(await mountRoutedApp(`/recipes/${soupId}`, answers(), true))
+    await vi.waitFor(() => expect(online.root.querySelector('main h1')?.textContent).toBe('Lentil soup'))
+    online.unmount()
+    mounted.splice(0)
+
+    const offline = await openCook('', linkedSoup, {
+      'GET /api/auth/me': () => Response.json(cook),
+      'GET /api/households': () => Response.json([household]),
+    })
+    await openScale(offline)
+    await chooseScale('2×')
+    expect(stepIngredients(offline)).toEqual([['2 tbsp', 'olive oil']])
   })
 })

@@ -23,14 +23,20 @@ Issue 182, the first slice of the cook-mode epic (16). The recipe page is for re
 ## Not chosen
 
 1. **`localStorage` for the place.** A recipe cooked last week would open at its last step.
-2. **A cook-mode scale control.** The scale is chosen on the recipe page, where the servings stepper and the units already are; one place to change it is enough for the first slice.
+2. **A cook-mode scale control.** The scale is chosen on the recipe page, where the servings stepper and the units already are; one place to change it is enough for the first slice. Added later: see the addendum.
 3. **A push per step.** It would take many presses of Back to leave.
 4. **Re-reading the recipe's own theme tokens through a `dark` class on the wrapper alone.** Derived custom properties would stay light (see 2).
 
 ## Left for later
 
 - Timers found in step text: done in [ADR 0040](0040-cook-mode-timers.md) (issue 184).
-- A scale control inside cook mode.
+- A scale control inside cook mode: done (Addendum).
 - Voice control, and the cook log (issue 18).
 - A cook-mode-only type revisit (ADR 0012 left it open).
 - Checking the screen wake lock and offline cook mode on a real iPhone (roadmap, phase 0).
+
+## Addendum, 2026-12-14: a scale control in cook mode (issue 288)
+
+A **Scale: 2×** button (or "Scale: 9 servings" when the recipe's yield has an amount and a unit) sits above Back and Next, full width and 56 px tall, so a thumb reaches it. It opens an `AppSheet` holding `features/recipe/RecipeScale.vue`, the servings stepper, the factor choices and the "Scaled by" words that the recipe page used inline; both pages now use that one component, and a recipe with no yield gets the factors only. It replaces the "Scaled 2×" line (`data-scale-note`), so the scale is stated once. The chosen scale is still the one `kf-recipe-view:<recipeId>` in `localStorage` (`useRecipeView`), so it is kept on resume, on the recipe page and offline with no new store. A change is announced in the polite region ("Scale: 2×"); Escape closes the sheet and the arrow keys do not change step while it is open.
+
+Timers and step text are not rescaled: cooking time does not follow quantity, and a step's text is never rewritten; only the linked amounts, which are computed from the scale, change.
