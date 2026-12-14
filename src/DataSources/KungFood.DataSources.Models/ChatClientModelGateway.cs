@@ -20,6 +20,8 @@ internal sealed class ChatClientModelGateway(
     ILogger<ChatClientModelGateway> logger
 ) : IModelGateway
 {
+    public bool IsConfigured => options.Provider != ModelProvider.None && client is not null;
+
     private static readonly JsonSerializerOptions Strict = new(JsonSerializerDefaults.Web)
     {
         RespectRequiredConstructorParameters = true,

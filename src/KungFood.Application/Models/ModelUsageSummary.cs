@@ -5,5 +5,7 @@ public sealed record ModelUsageSummary(
     decimal CapUsd,
     int Calls,
     DateTimeOffset MonthStart,
-    DateTimeOffset MonthEnd
+    DateTimeOffset MonthEnd,
+    bool ModelConfigured,
+    bool BudgetSpent
 );

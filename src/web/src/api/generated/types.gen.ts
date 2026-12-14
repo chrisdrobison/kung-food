@@ -1262,6 +1262,36 @@ export type MadeAccessToken = {
 };
 
 /**
+ * What the household has spent on model calls this calendar month (UTC), against its monthly cap.
+ */
+export type ModelUsageDetail = {
+    /**
+     * False when the server has no model provider set up; then nothing is spent and the figures only repeat the cap.
+     */
+    modelConfigured: boolean;
+    /**
+     * True at or over the cap, so no model is asked until `ResetsAt`; a cap of zero is always spent.
+     */
+    budgetSpent: boolean;
+    /**
+     * What this month's calls cost, in US dollars, exactly as recorded.
+     */
+    spentUsd: number | string;
+    /**
+     * The most the household may spend in a month, in US dollars.
+     */
+    capUsd: number | string;
+    /**
+     * How many calls are counted.
+     */
+    calls: number | string;
+    /**
+     * The first instant of next month, when spending starts again from nothing.
+     */
+    resetsAt: string;
+};
+
+/**
  * An access token to make.
  */
 export type NewAccessToken = {
@@ -4838,6 +4868,40 @@ export type AcceptInvitationResponses = {
 };
 
 export type AcceptInvitationResponse = AcceptInvitationResponses[keyof AcceptInvitationResponses];
+
+export type GetModelUsageData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/model-usage';
+};
+
+export type GetModelUsageErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetModelUsageError = GetModelUsageErrors[keyof GetModelUsageErrors];
+
+export type GetModelUsageResponses = {
+    /**
+     * The spend, the cap, the number of calls and when the month ends.
+     */
+    200: ModelUsageDetail;
+};
+
+export type GetModelUsageResponse = GetModelUsageResponses[keyof GetModelUsageResponses];
 
 export type DeleteRecipePhotoData = {
     body?: never;
