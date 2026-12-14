@@ -13,7 +13,7 @@ Tests of the API host, run in process through `Microsoft.AspNetCore.Mvc.Testing`
 
 ## Where things go
 
-One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocumentation.cs`. `BuiltSite.cs` builds the host for the platform tests (documentation, contract, protection, serving the web app); it registers no repository of ours but the in-memory access tokens that `AccessTokensOverTheApi.cs` still uses.
+One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocumentation.cs`. `BuiltSite.cs` builds the host for the platform tests (documentation, contract, protection, serving the web app); it registers no repository of ours.
 
 `EdgeOnlySite.cs` is the host with nothing behind it: Wolverine's `TestMessageContext` is the bus and answers each message with what the test told it, and a request is signed in by `TestAccountAuthentication`. A migrated slice's endpoints are tested over it, one test per endpoint and mapping (`CookbooksOverTheApi.cs`); what the slice does is not tested here ([tests README](../README.md#one-home-per-behaviour)).
 
