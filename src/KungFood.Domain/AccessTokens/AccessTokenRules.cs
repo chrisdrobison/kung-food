@@ -51,6 +51,23 @@ public static class AccessTokenRules
     public static bool IsDefined(AccessTokenPermissions permissions) =>
         (permissions & ~AllPermissions) == 0;
 
+    public const AccessTokenLifetime DefaultLifetime = AccessTokenLifetime.Days90;
+
+    /// <summary>When a token made at <paramref name="now"/> with this lifetime stops working; null when it never does.</summary>
+    public static DateTimeOffset? ExpiryOf(AccessTokenLifetime lifetime, DateTimeOffset now) =>
+        lifetime switch
+        {
+            AccessTokenLifetime.Days30 => now.AddDays(30),
+            AccessTokenLifetime.Days90 => now.AddDays(90),
+            AccessTokenLifetime.Year => now.AddYears(1),
+            _ => null,
+        };
+
+    public static bool IsDefined(AccessTokenLifetime lifetime) => Enum.IsDefined(lifetime);
+
+    /// <summary>True from the instant a token expires; a token with no expiry never is.</summary>
+    public static bool IsExpired(DateTimeOffset? expiresAt, DateTimeOffset now) => expiresAt <= now;
+
     private static readonly System.Buffers.SearchValues<char> UrlSafe =
         System.Buffers.SearchValues.Create(
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"

@@ -76,3 +76,4 @@ A test fails when a file has no row or a row has no file.
 | [0070](0070-mcp-log-cook.md) | MCP `log_cook`: an assistant logs that a recipe was cooked | MCP | accepted |
 | [0071](0071-mcp-cookbook-tools.md) | MCP cookbook tools: `list_cookbooks`, `get_cookbook` and a cookbook filter on `search_recipes` | MCP | accepted |
 | [0072](0072-renaming-and-merging-tags.md) | Renaming and merging tags | recipes | accepted |
+| [0073](0073-access-token-expiry.md) | Access tokens can expire | MCP | accepted |

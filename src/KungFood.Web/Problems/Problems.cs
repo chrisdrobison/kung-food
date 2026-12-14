@@ -585,6 +585,13 @@ internal static class Problems
         "A member made an access token with a permission name that is not `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` or `ChangeCookLog`, or named one twice."
     );
 
+    internal static readonly Problem AccessTokenLifetimeInvalid = new(
+        "urn:kungfood:problem:access-token-lifetime-invalid",
+        "The access token's lifetime is not known",
+        StatusCodes.Status400BadRequest,
+        "A member made an access token with a lifetime that is not `Days30`, `Days90`, `Year` or `Never`."
+    );
+
     internal static readonly Problem AccessTokenLimitReached = new(
         "urn:kungfood:problem:access-token-limit-reached",
         "Too many access tokens",

@@ -31,8 +31,9 @@ public class AccessTokensOverTheApi
     private static AccessToken Token(
         string name,
         AccessTokenPermissions permissions = AccessTokenPermissions.ReadOnly,
-        DateTimeOffset? lastUsedAt = null
-    ) => new(TokenId, Sam, Household, name, Made, lastUsedAt, permissions);
+        DateTimeOffset? lastUsedAt = null,
+        DateTimeOffset? expiresAt = null
+    ) => new(TokenId, Sam, Household, name, Made, lastUsedAt, permissions, expiresAt);
 
     [Test]
     public async Task A_member_with_no_tokens_lists_an_empty_array_with_a_200()
@@ -167,6 +168,82 @@ public class AccessTokensOverTheApi
             );
 
         await ExpectProblem(response, 400, "access-token-permission-invalid");
+    }
+
+    [Test]
+    [Arguments(null, AccessTokenLifetime.Days90)]
+    [Arguments("Days30", AccessTokenLifetime.Days30)]
+    [Arguments("Days90", AccessTokenLifetime.Days90)]
+    [Arguments("Year", AccessTokenLifetime.Year)]
+    [Arguments("Never", AccessTokenLifetime.Never)]
+    public async Task A_lifetime_is_named_in_the_request_and_is_ninety_days_when_left_out(
+        string? name,
+        AccessTokenLifetime expected
+    )
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c => c.Lifetime == expected)
+            .RespondWith(Result.Ok(new IssuedAccessToken(Token("Timed"), Secret)));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(Root, new NewAccessToken("Timed", Lifetime: name));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
+    }
+
+    [Test]
+    [Arguments("Forever")]
+    [Arguments("days30")]
+    [Arguments("30")]
+    [Arguments("")]
+    public async Task A_lifetime_nobody_defined_reaches_the_handler_as_an_undefined_value_and_a_refusal_is_a_400(
+        string name
+    )
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c => !AccessTokenRules.IsDefined(c.Lifetime))
+            .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenLifetimeInvalid()));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(Root, new NewAccessToken("Odd", Lifetime: name));
+
+        await ExpectProblem(response, 400, "access-token-lifetime-invalid");
+    }
+
+    [Test]
+    public async Task The_expiry_is_in_a_list_and_an_answer_only_when_the_token_has_one()
+    {
+        using var site = Site();
+        var expires = Made.AddDays(30);
+        site.Bus.WhenInvokedMessageOf<ListAccessTokens>(q => q.Caller.AccountId == Sam)
+            .RespondWith(
+                Result.Ok<IReadOnlyList<AccessToken>>([
+                    Token("Month", expiresAt: expires),
+                    Token("Forever"),
+                ])
+            );
+        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c =>
+                c.Lifetime == AccessTokenLifetime.Days30
+            )
+            .RespondWith(
+                Result.Ok(new IssuedAccessToken(Token("Month", expiresAt: expires), Secret))
+            );
+
+        var listed = (
+            await (await site.Client(Sam).GetAsync(Root)).Content.ReadFromJsonAsync<JsonElement>()
+        )
+            .EnumerateArray()
+            .ToList();
+        var made = await (
+            await site.Client(Sam)
+                .PostAsJsonAsync(Root, new NewAccessToken("Month", Lifetime: "Days30"))
+        ).Content.ReadFromJsonAsync<JsonElement>();
+
+        await Assert
+            .That(listed[0].GetProperty("expiresAt").GetDateTimeOffset())
+            .IsEqualTo(expires);
+        await Assert.That(listed[1].TryGetProperty("expiresAt", out _)).IsFalse();
+        await Assert.That(made.GetProperty("expiresAt").GetDateTimeOffset()).IsEqualTo(expires);
     }
 
     [Test]
