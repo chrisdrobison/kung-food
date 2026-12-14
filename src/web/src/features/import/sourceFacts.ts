@@ -18,7 +18,9 @@ export const methodSentence = (method: ImportDraftMethod, unsplit = false) =>
     ? "Read from the page's JSON-LD recipe data."
     : method === 'Microdata'
       ? "Read from the page's microdata recipe markup."
-      : method === 'PastedText'
+      : method === 'PaprikaFile'
+        ? 'Read from the fields of the Paprika file, with no AI.'
+        : method === 'PastedText'
         ? 'Read from the headings in the text you pasted.'
         : method === 'DocumentText'
           ? 'Read from the headings in the text taken from the file.'

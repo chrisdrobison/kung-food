@@ -720,6 +720,10 @@ export type ImportDetail = {
      */
     children?: null | Array<ImportListItem>;
     image?: null | ImportImageDetail;
+    /**
+     * The entries of a Paprika file that could not be read, with the reason for each. Present only when the state is needs-choice and the import is of a Paprika file.
+     */
+    skipped?: null | Array<SkippedEntryDetail>;
 };
 
 /**
@@ -899,7 +903,7 @@ export type ImportDraftLineDetail = {
 /**
  * Which structured data of the page a draft was read from.
  */
-export type ImportDraftMethod = 'JsonLd' | 'Microdata' | 'PageText' | 'PastedText' | 'DocumentText' | 'ImageRead' | 'AssistantSaved';
+export type ImportDraftMethod = 'JsonLd' | 'Microdata' | 'PageText' | 'PastedText' | 'DocumentText' | 'ImageRead' | 'PaprikaFile' | 'AssistantSaved';
 
 export type ImportDraftStepGroupDetail = {
     /**
@@ -2239,6 +2243,20 @@ export type SignInMethods = {
      * The outside identities linked to it, oldest first.
      */
     externalLogins: Array<ExternalLoginSummary>;
+};
+
+/**
+ * An entry of a Paprika file that is not a recipe that can be read.
+ */
+export type SkippedEntryDetail = {
+    /**
+     * The entry's name in the file.
+     */
+    name: string;
+    /**
+     * Why it was left out, in a sentence.
+     */
+    reason: string;
 };
 
 export type StepDetail = {
@@ -4513,7 +4531,7 @@ export type StartFileImportData = {
 
 export type StartFileImportErrors = {
     /**
-     * The file is missing, empty, not a PDF, a `.docx` file, a JPEG, PNG or HEIC photo, or an old `.doc` file. Or the request header is missing.
+     * The file is missing, empty, not a PDF, a `.docx` file, a JPEG, PNG or HEIC photo, a Paprika export, or an old `.doc` file. Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -4525,7 +4543,7 @@ export type StartFileImportErrors = {
      */
     404: ProblemDetails;
     /**
-     * The file is larger than 10 MB.
+     * The file is larger than 10 MB, or 50 MB for a Paprika export.
      */
     413: ProblemDetails;
 };

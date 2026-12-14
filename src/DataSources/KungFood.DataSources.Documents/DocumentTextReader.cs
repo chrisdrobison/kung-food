@@ -9,7 +9,7 @@ internal sealed class DocumentTextReader : IDocumentText
     {
         try
         {
-            if (ImportFileTypes.Detect(content) != kind)
+            if (kind == ImportFileKind.Paprika || ImportFileTypes.Detect(content) != kind)
                 return DocumentTextOutcome.Failed(ImportFailure.Unreadable);
 
             return kind == ImportFileKind.Pdf ? PdfText.Read(content) : DocxText.Read(content);

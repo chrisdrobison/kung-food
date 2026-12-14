@@ -61,17 +61,36 @@ internal static class ImportMapping
                 ]
                 : null,
             import.Children is { } children ? [.. children.Select(ToListItem)] : null,
-            import.Image?.ToDetail()
+            import.Image?.ToDetail(import.Snapshot is { } held && IsPaprika(held)),
+            import.Skipped is { } skipped
+                ? [.. skipped.Select(entry => new SkippedEntryDetail(entry.Name, entry.Reason))]
+                : null
         );
 
-    private static ImportImageDetail ToDetail(this ImportImage image) =>
+    private static bool IsPaprika(PageSnapshot snapshot) =>
+        snapshot.ContentType
+            is ImportFileTypes.PaprikaContentType
+                or ImportFileTypes.PaprikaEntryContentType;
+
+    private static ImportImageDetail ToDetail(this ImportImage image, bool ofFile) =>
         new(
             Enum.Parse<Contracts.ImportImageState>(image.State.ToString()),
             image.Width,
             image.Height,
             (image.Preview ?? image.Original)?.Value.ToString("N") ?? "",
-            image.Failure is { } failure ? ReasonOf(failure) : null
+            image.Failure is { } failure
+                ? (ofFile ? FileReasonOf(failure) : ReasonOf(failure))
+                : null
         );
+
+    private static string FileReasonOf(ImportImageFailure failure) =>
+        failure switch
+        {
+            ImportImageFailure.TooLarge => "The photo in the file is too large to use.",
+            ImportImageFailure.NotAnImage or ImportImageFailure.Unsupported =>
+                "The photo in the file is not a picture that can be used.",
+            _ => "The photo in the file could not be copied.",
+        };
 
     internal static string ReasonOf(ImportImageFailure failure) =>
         failure switch
@@ -191,7 +210,7 @@ internal static class ImportMapping
             ImportFailure.NothingReadable when kind == Domain.Imports.ImportSourceKind.File =>
                 "The file was read, but no recipe could be found in its text.",
             ImportFailure.TooManyRecipes =>
-                "This document holds more than 50 recipes, which is more than can be offered at once. Split it into smaller files and import those.",
+                "This holds more recipes than can be offered at once: 50 in a document and 500 in a Paprika file. Split it into smaller files and import those.",
             ImportFailure.BlockedAddress =>
                 "That address is private, or leads somewhere private, so it was not fetched. Only public web pages on the standard ports can be imported.",
             ImportFailure.NotAllowedByRobots =>

@@ -24,7 +24,9 @@ public sealed record RecipeProvenance(
         Method switch
         {
             ExtractedMethod.PastedText => RecipeSourceKind.Text,
-            ExtractedMethod.DocumentText or ExtractedMethod.ImageRead => RecipeSourceKind.File,
+            ExtractedMethod.DocumentText
+            or ExtractedMethod.ImageRead
+            or ExtractedMethod.PaprikaFile => RecipeSourceKind.File,
             ExtractedMethod.AssistantSaved => RecipeSourceKind.Assistant,
             _ => RecipeSourceKind.Url,
         };

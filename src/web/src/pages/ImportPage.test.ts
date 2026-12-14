@@ -174,8 +174,8 @@ describe('starting an import of a file', () => {
 
     const labels = [...app.root.querySelectorAll('[role="radio"]')].map((r) => r.closest('label')?.textContent?.trim())
     expect(labels).toEqual(['Web address', 'Pasted text', 'File'])
-    expect(app.input('Recipe file').getAttribute('accept')).toBe('.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif')
-    expect(text(app)).toContain('A scan or photo is sent to an AI model.')
+    expect(app.input('Recipe file').getAttribute('accept')).toBe('.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.paprikarecipes')
+    expect(text(app)).toContain('a Paprika .paprikarecipes file, up to 50 MB. A scan or photo is sent to an AI model.')
     expect(app.root.querySelectorAll('[data-import-review-first]')).toHaveLength(1)
     expect(text(app)).toContain('Nothing is saved until you have reviewed it.')
     expect(app.button('Import file')).toBeTruthy()
@@ -209,8 +209,8 @@ describe('starting an import of a file', () => {
   })
 
   it.each([
-    ['no file', undefined, 'Choose a PDF, a Word .docx file or a photo.'],
-    ['a file of another type', pdf('stew.doc'), 'Choose a PDF, a Word .docx file or a photo. Save an old .doc file as .docx or PDF first.'],
+    ['no file', undefined, 'Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file.'],
+    ['a file of another type', pdf('stew.doc'), 'Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file. Save an old .doc file as .docx or PDF first.'],
     ['an empty file', pdf('stew.pdf', 0), 'This file is empty. Choose a different one.'],
     ['a file over 10 MB', pdf('stew.pdf', 10 * 1024 * 1024 + 1), 'This file is larger than 10 MB. Choose a smaller one.'],
   ])('refuses %s on the field, moves focus there and sends nothing', async (_name, chosen, message) => {
@@ -294,6 +294,21 @@ describe('an import of a file', () => {
     expect(panel.textContent).toContain('No steps were found in the text.')
     expect(text(app)).toContain('From the file')
     expect(app.root.querySelector('[role="status"]')!.textContent).toContain("beside the file's text")
+  })
+
+  it('shows a Paprika draft with its tags, says it was read with no AI and shows the recipe beside it', async () => {
+    const app = await view({
+      fileName: 'library.paprikarecipes',
+      text: 'Lentil Soup\n\nIngredients\n2 cups red lentils',
+      draft: draft({ method: 'PaprikaFile', sourceUrl: null, suggestedTags: ['Soups', 'Weeknight'] }),
+    })
+
+    const panel = app.root.querySelector('[data-source-panel]')!
+    expect(panel.querySelector('[data-source-file]')!.textContent).toBe('library.paprikarecipes')
+    expect(panel.querySelector('[data-source-method]')!.textContent).toBe('Read from the fields of the Paprika file, with no AI.')
+    expect(panel.querySelector('[data-pasted-text]')!.textContent).toContain('2 cups red lentils')
+    expect([...app.root.querySelectorAll('[data-tag-chip] > span')].map((chip) => chip.textContent?.trim())).toEqual(['Soups', 'Weeknight'])
+    expect(app.root.querySelector('[data-ai-notice]')).toBeNull()
   })
 
   it('shows a draft read from a photo with the file name, a line that AI read it and no text pane, and asks for the confirmation', async () => {
@@ -866,6 +881,21 @@ describe('the photo copied from the page', () => {
     expect(keep(app).getAttribute('aria-checked')).toBe('true')
     expect(photo.textContent).toContain('Keep this photo')
     expect(photo.textContent).toContain('Copied from the page')
+  })
+
+  it('says a Paprika recipe\'s photo is from the file and gives no page to copy it from', async () => {
+    const app = await open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () =>
+        Response.json(
+          detail({ kind: 'File', url: null, fileName: 'library.paprikarecipes', text: 'Soup', draft: draft({ method: 'PaprikaFile', sourceUrl: null }), image: keptImage }),
+        ),
+    })
+    await vi.waitFor(() => expect(app.root.querySelector('[data-import-photo]')).not.toBeNull())
+
+    const photo = app.root.querySelector('[data-import-photo]')!
+    expect(photo.textContent).toContain('From the file.')
+    expect(photo.textContent).not.toContain('Copied from the page')
+    expect(photo.querySelector('img')!.getAttribute('alt')).toBe('The photo from the file')
   })
 
   it('never shows or fetches the address the page gave for its image', async () => {

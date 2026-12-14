@@ -186,3 +186,19 @@ Feature: Importing recipes
     When I untick "Keep this photo"
     And I save the recipe
     Then the recipe "Smoky Lentil & Tomato Stew" has no photo
+
+  Scenario: A member uploads a Paprika file, chooses a recipe and saves it with its tags and photo
+    Given "Casey Cook" has created an account and is signed in
+    When I choose to import a recipe from a file
+    And I upload a Paprika file with three recipes named "library.paprikarecipes"
+    Then I am told the file holds 3 recipes
+    When I tick the recipe "Pear Tart" and import it
+    And I open the import screen
+    And I open "Pear Tart" from the queue
+    Then a draft appears titled "Pear Tart" with 4 ingredients and 3 steps
+    And the tags "Dessert" and "Weeknight" are offered on the draft
+    And the photo from the file is shown with "Keep this photo" ticked
+    When I save the recipe
+    Then I see the recipe "Pear Tart" imported from the file "library.paprikarecipes"
+    And the recipe shows the tags "Dessert" and "Weeknight"
+    And the recipe "Pear Tart" shows its photo from our own storage

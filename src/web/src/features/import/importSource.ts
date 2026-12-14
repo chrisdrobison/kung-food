@@ -24,14 +24,17 @@ export async function startTextImportOf(text: string): Promise<ImportDetail> {
 }
 
 export const fileMaxBytes = 10 * 1024 * 1024
+export const paprikaMaxBytes = 50 * 1024 * 1024
 
-const fileTypeAsked = 'Choose a PDF, a Word .docx file or a photo.'
+const fileTypeAsked = 'Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file.'
 
 /** Why a file cannot be imported, judged before anything is uploaded; undefined when it can. */
 export function fileRefusal(file: File | null): string | undefined {
   if (!file) return fileTypeAsked
-  if (!/\.(pdf|docx|jpe?g|png|heic|heif)$/i.test(file.name)) return `${fileTypeAsked} Save an old .doc file as .docx or PDF first.`
+  if (!/\.(pdf|docx|jpe?g|png|heic|heif|paprikarecipes)$/i.test(file.name)) return `${fileTypeAsked} Save an old .doc file as .docx or PDF first.`
   if (file.size === 0) return 'This file is empty. Choose a different one.'
+  if (/\.paprikarecipes$/i.test(file.name))
+    return file.size > paprikaMaxBytes ? 'This file is larger than 50 MB. Choose a smaller one.' : undefined
   return file.size > fileMaxBytes ? 'This file is larger than 10 MB. Choose a smaller one.' : undefined
 }
 

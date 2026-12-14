@@ -78,6 +78,11 @@ public static class HouseholdScopeAllowList
             "Reads the bytes it is handed and keeps nothing, so it has no household data to scope."
         ),
         new(
+            typeof(IPaprikaRecipes),
+            null,
+            "Reads the bytes it is handed and keeps nothing, so it has no household data to scope."
+        ),
+        new(
             typeof(IDocumentPictures),
             null,
             "Finds the pages or pictures of the bytes it is handed and keeps nothing, so it has no household data to scope."

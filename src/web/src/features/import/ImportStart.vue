@@ -105,8 +105,8 @@ async function submit() {
         v-model="file"
         label="Recipe file"
         name="file"
-        accept=".pdf,.docx,.jpg,.jpeg,.png,.heic,.heif"
-        hint="PDF, Word .docx or photo, up to 10 MB. A scan or photo is sent to an AI model."
+        accept=".pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.paprikarecipes"
+        hint="PDF, Word .docx or photo, up to 10 MB, or a Paprika .paprikarecipes file, up to 50 MB. A scan or photo is sent to an AI model."
         :error="error"
       />
       <AppTextarea

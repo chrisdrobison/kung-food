@@ -428,7 +428,7 @@ internal static class Problems
         "urn:kungfood:problem:import-file-invalid",
         "That is not a file that can be imported",
         StatusCodes.Status400BadRequest,
-        "The file to import (`POST .../imports/files`, part `file`) is missing, empty, or is not a PDF, a Word `.docx` file or a JPEG, PNG or HEIC photo, judged from its bytes and not its name or declared type. An old `.doc` file gets a detail that says to save it as `.docx` or PDF. Nothing is recorded or stored."
+        "The file to import (`POST .../imports/files`, part `file`) is missing, empty, or is not a PDF, a Word `.docx` file, a JPEG, PNG or HEIC photo or a Paprika `.paprikarecipes` export, judged from its bytes and not its name or declared type. An old `.doc` file gets a detail that says to save it as `.docx` or PDF. Nothing is recorded or stored."
     );
 
     internal static readonly Problem RecipePhotoInvalid = new(
@@ -456,7 +456,7 @@ internal static class Problems
         "urn:kungfood:problem:import-file-too-large",
         "That file is too large to import",
         StatusCodes.Status413PayloadTooLarge,
-        "The file to import is larger than 10 MB (`ImportRules.FileMaxBytes`), or the request body is larger than that plus a little for the multipart framing. Nothing is recorded or stored."
+        "The file to import is larger than 10 MB (`ImportRules.FileMaxBytes`), or 50 MB for a Paprika export (`PaprikaRules.FileMaxBytes`), or the request body is larger than 50 MB plus a little for the multipart framing. Nothing is recorded or stored."
     );
 
     internal static readonly Problem NoSuchImport = new(

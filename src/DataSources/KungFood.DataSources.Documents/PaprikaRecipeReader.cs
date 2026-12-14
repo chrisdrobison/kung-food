@@ -1,0 +1,229 @@
+using System.IO.Compression;
+using System.Text.Json;
+using KungFood.Domain.Imports;
+using KungFood.Repositories;
+
+namespace KungFood.DataSources.Documents;
+
+internal sealed class PaprikaRecipeReader : IPaprikaRecipes
+{
+    private static readonly JsonDocumentOptions Strict = new()
+    {
+        MaxDepth = PaprikaRules.JsonMaxDepth,
+    };
+
+    public PaprikaFileOutcome Read(byte[] content, bool withPhotos)
+    {
+        try
+        {
+            if (ImportFileTypes.Detect(content) != ImportFileKind.Paprika)
+                return PaprikaFileOutcome.Failed(ImportFailure.Unreadable);
+
+            using var zip = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);
+            var entries = zip
+                .Entries.Where(entry =>
+                    entry.Name.Length > 0
+                    && entry.Name.EndsWith(
+                        PaprikaRules.EntrySuffix,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                .ToList();
+            if (entries.Count > PaprikaRules.MaxRecipes)
+                return PaprikaFileOutcome.Failed(ImportFailure.TooManyRecipes);
+
+            var budget = new Budget();
+            List<PaprikaRecipe> recipes = [];
+            List<SkippedEntry> skipped = [];
+            foreach (var entry in entries)
+            {
+                var bytes = Unpack(entry, budget);
+                var (recipe, reason) = bytes is null
+                    ? (null, "It could not be unpacked.")
+                    : Parse(bytes, withPhotos);
+                if (recipe is not null)
+                    recipes.Add(recipe);
+                else
+                    skipped.Add(new SkippedEntry(NameShown(entry.Name), reason!));
+            }
+
+            return PaprikaFileOutcome.Read(recipes, skipped);
+        }
+        catch (TooMuchException)
+        {
+            return PaprikaFileOutcome.Failed(ImportFailure.TooLong);
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            return PaprikaFileOutcome.Failed(ImportFailure.Unreadable);
+        }
+    }
+
+    private static string NameShown(string name)
+    {
+        var shown = new string([
+            .. name[..^PaprikaRules.EntrySuffix.Length].Where(c => !char.IsControl(c)),
+        ]).Trim();
+        if (shown.Length == 0)
+            shown = "(no name)";
+        return shown.Length > PaprikaRules.EntryNameShownMaxLength
+            ? shown[..PaprikaRules.EntryNameShownMaxLength]
+            : shown;
+    }
+
+    // Null when the entry's bytes are damaged. Throws TooMuchException when a limit is crossed, which refuses the whole file.
+    private static byte[]? Unpack(ZipArchiveEntry entry, Budget budget)
+    {
+        byte[] stored;
+        try
+        {
+            using var source = entry.Open();
+            stored = Copy(source, entry.CompressedLength, budget);
+        }
+        catch (Exception damaged) when (damaged is InvalidDataException or NotSupportedException)
+        {
+            return null;
+        }
+
+        if (stored is not [0x1F, 0x8B, ..])
+            return stored;
+
+        try
+        {
+            using var gzip = new GZipStream(new MemoryStream(stored), CompressionMode.Decompress);
+            return Copy(gzip, stored.LongLength, budget);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static byte[] Copy(Stream source, long compressedLength, Budget budget)
+    {
+        using var content = new MemoryStream();
+        var buffer = new byte[81920];
+        int count;
+        while ((count = source.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            budget.Used += count;
+            if (
+                content.Length + count > PaprikaRules.EntryMaxBytes
+                || budget.Used > PaprikaRules.TotalMaxBytes
+            )
+                throw new TooMuchException();
+            content.Write(buffer, 0, count);
+            if (
+                content.Length > PaprikaRules.RatioFloorBytes
+                && content.Length > PaprikaRules.CompressionRatioMax * Math.Max(1, compressedLength)
+            )
+                throw new TooMuchException();
+        }
+
+        return content.ToArray();
+    }
+
+    private static (PaprikaRecipe? Recipe, string? Reason) Parse(byte[] bytes, bool withPhotos)
+    {
+        var json = bytes.AsSpan();
+        if (json.StartsWith<byte>([0xEF, 0xBB, 0xBF]))
+            json = json[3..];
+
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(json.ToArray(), Strict);
+        }
+        catch (JsonException)
+        {
+            return (null, "It is not JSON text.");
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return (null, "It is not a recipe: its JSON is not an object.");
+            if (Text(root, "name") is not { Length: > 0 } name || name.All(char.IsWhiteSpace))
+                return (null, "It is not a recipe: it has no name.");
+
+            return (
+                new PaprikaRecipe(
+                    name,
+                    Text(root, "ingredients"),
+                    Text(root, "directions"),
+                    Text(root, "notes"),
+                    Text(root, "description"),
+                    Text(root, "servings"),
+                    Text(root, "prep_time"),
+                    Text(root, "cook_time"),
+                    Text(root, "total_time"),
+                    Text(root, "source"),
+                    Text(root, "source_url"),
+                    Categories(root),
+                    Text(root, "nutritional_info"),
+                    withPhotos ? Photo(Text(root, "photo_data")) : null
+                ),
+                null
+            );
+        }
+    }
+
+    private static string? Text(JsonElement root, string field)
+    {
+        if (!root.TryGetProperty(field, out var value))
+            return null;
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Number => value.GetRawText(),
+            _ => null,
+        };
+    }
+
+    private static IReadOnlyList<string> Categories(JsonElement root)
+    {
+        if (!root.TryGetProperty("categories", out var value))
+            return [];
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.Array =>
+            [
+                .. value
+                    .EnumerateArray()
+                    .Where(item => item.ValueKind == JsonValueKind.String)
+                    .Select(item => item.GetString()!),
+            ],
+            JsonValueKind.String => [value.GetString()!],
+            _ => [],
+        };
+    }
+
+    private static byte[]? Photo(string? data)
+    {
+        if (string.IsNullOrWhiteSpace(data))
+            return null;
+
+        var comma = data.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
+            ? data.IndexOf(',')
+            : -1;
+        try
+        {
+            var decoded = Convert.FromBase64String(comma < 0 ? data : data[(comma + 1)..]);
+            return decoded.Length == 0 ? null : decoded;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    private sealed class Budget
+    {
+        public long Used { get; set; }
+    }
+
+    private sealed class TooMuchException : Exception;
+}

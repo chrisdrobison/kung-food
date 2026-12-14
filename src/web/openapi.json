@@ -3491,8 +3491,8 @@
         "tags": [
           "Imports"
         ],
-        "summary": "Starts an import of an uploaded PDF, Word file or photo. Its text is read in the background; a scan or a photo is read by an AI model.",
-        "description": "Send one \u0060multipart/form-data\u0060 part named \u0060file\u0060: a PDF, a Word \u0060.docx\u0060 file, or a JPEG, PNG or HEIC photo, up to 10 MB. A file with no text (a scanned PDF, a photo, a Word file of pictures) is read by an AI model and the draft needs the member\u0027s confirmation. The kind is judged from the file\u0027s bytes, never from its name or declared type. The answer is the queued import; read it from the \u0060Location\u0060 address until its state is no longer queued or fetched.",
+        "summary": "Starts an import of an uploaded PDF, Word file, photo or Paprika export. Its text is read in the background; a scan or a photo is read by an AI model, and a Paprika file by code alone.",
+        "description": "Send one \u0060multipart/form-data\u0060 part named \u0060file\u0060: a PDF, a Word \u0060.docx\u0060 file, or a JPEG, PNG or HEIC photo, up to 10 MB, or a Paprika \u0060.paprikarecipes\u0060 export, up to 50 MB. A Paprika file holds recipes whose fields are already separate: it is read with no model and its recipes are listed to choose from (a file with exactly one recipe goes straight to a draft). A file with no text (a scanned PDF, a photo, a Word file of pictures) is read by an AI model and the draft needs the member\u0027s confirmation. The kind is judged from the file\u0027s bytes, never from its name or declared type. The answer is the queued import; read it from the \u0060Location\u0060 address until its state is no longer queued or fetched.",
         "operationId": "StartFileImport",
         "parameters": [
           {
@@ -3534,7 +3534,7 @@
             }
           },
           "400": {
-            "description": "The file is missing, empty, not a PDF, a \u0060.docx\u0060 file, a JPEG, PNG or HEIC photo, or an old \u0060.doc\u0060 file. Or the request header is missing.",
+            "description": "The file is missing, empty, not a PDF, a \u0060.docx\u0060 file, a JPEG, PNG or HEIC photo, a Paprika export, or an old \u0060.doc\u0060 file. Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -3564,7 +3564,7 @@
             }
           },
           "413": {
-            "description": "The file is larger than 10 MB.",
+            "description": "The file is larger than 10 MB, or 50 MB for a Paprika export.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -7716,10 +7716,20 @@
                 "type": "null"
               },
               {
-                "description": "The copy of the page\u0027s photo. Present only for an import from a web address whose draft names an image, while it is being fetched, kept or failed; absent once the import is saved or discarded.",
+                "description": "The copy of the photo. Present only for an import from a web address whose draft names an image, or from a Paprika recipe with a photo, while it is being fetched, kept or failed; absent once the import is saved or discarded.",
                 "$ref": "#/components/schemas/ImportImageDetail"
               }
             ]
+          },
+          "skipped": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SkippedEntryDetail"
+            },
+            "description": "The entries of a Paprika file that could not be read, with the reason for each. Present only when the state is needs-choice and the import is of a Paprika file."
           }
         },
         "description": "An import of a web page, of pasted text or of an uploaded file into a household."
@@ -8063,6 +8073,7 @@
           "PastedText",
           "DocumentText",
           "ImageRead",
+          "PaprikaFile",
           "AssistantSaved"
         ],
         "type": "string",
@@ -10747,6 +10758,24 @@
           }
         },
         "description": "The ways the signed-in account can sign in."
+      },
+      "SkippedEntryDetail": {
+        "required": [
+          "name",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The entry\u0027s name in the file."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why it was left out, in a sentence."
+          }
+        },
+        "description": "An entry of a Paprika file that is not a recipe that can be read."
       },
       "StepDetail": {
         "required": [

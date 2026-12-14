@@ -74,6 +74,21 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     public Task WhenIUploadACookbook(string name) =>
         screens.Import.ImportFileAsync(name, RecipeFile.CookbookPdf());
 
+    [When("I upload a Paprika file with three recipes named {string}")]
+    public Task WhenIUploadAPaprikaFile(string name) =>
+        screens.Import.ImportFileAsync(name, PaprikaFile.Library(), "application/octet-stream");
+
+    [When("I tick the recipe {string} and import it")]
+    public Task WhenITickOneAndImport(string title) => screens.Import.ChooseRecipesAsync(title);
+
+    [Then("the tags {string} and {string} are offered on the draft")]
+    public Task ThenTheTagsAreOffered(string first, string second) =>
+        screens.Import.ShouldOfferTagsAsync(first, second);
+
+    [Then("the photo from the file is shown with {string} ticked")]
+    public Task ThenTheFilePhotoIsShown(string label) =>
+        screens.Import.ShouldShowThePagePhotoTickedAsync(label);
+
     [Then("I am told the file holds {int} recipes")]
     public Task ThenTheFileHolds(int count) => screens.Import.ShouldOfferAChoiceOfAsync(count);
 

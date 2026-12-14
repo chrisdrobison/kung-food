@@ -5,7 +5,7 @@ const startFileImport = vi.fn()
 vi.mock('@/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api')>()), startFileImport }))
 vi.mock('@/features/household/useHouseholdStore', () => ({ useHouseholdStore: () => ({ resolve: async () => 'household-1' }) }))
 
-const { fileMaxBytes, fileRefusal, startFileImportOf } = await import('./importSource')
+const { fileMaxBytes, fileRefusal, paprikaMaxBytes, startFileImportOf } = await import('./importSource')
 
 const file = (name: string, size: number) => {
   const made = new File(['x'], name)
@@ -22,11 +22,19 @@ describe('which files can be imported', () => {
   })
 
   it('asks for a file when there is none', () => {
-    expect(fileRefusal(null)).toBe('Choose a PDF, a Word .docx file or a photo.')
+    expect(fileRefusal(null)).toBe('Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file.')
   })
 
   it.each(['stew.doc', 'stew.txt', 'stew', 'stew.pdf.exe', 'pdf'])('refuses %s as the wrong type', (name) => {
-    expect(fileRefusal(file(name, 10))).toBe('Choose a PDF, a Word .docx file or a photo. Save an old .doc file as .docx or PDF first.')
+    expect(fileRefusal(file(name, 10))).toBe('Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file. Save an old .doc file as .docx or PDF first.')
+  })
+
+  it('allows a Paprika file up to 50 MB and refuses one byte more', () => {
+    expect(paprikaMaxBytes).toBe(50 * 1024 * 1024)
+    expect(fileRefusal(file('library.paprikarecipes', 10))).toBeUndefined()
+    expect(fileRefusal(file('Library.PaprikaRecipes', paprikaMaxBytes))).toBeUndefined()
+    expect(fileRefusal(file('library.paprikarecipes', paprikaMaxBytes + 1))).toBe('This file is larger than 50 MB. Choose a smaller one.')
+    expect(fileRefusal(file('library.paprikarecipes', fileMaxBytes + 1))).toBeUndefined()
   })
 
   it('refuses an empty file', () => {

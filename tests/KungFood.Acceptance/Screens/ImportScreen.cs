@@ -34,14 +34,18 @@ public sealed class ImportScreen(Device device)
     public Task ChooseFileAsync() =>
         Main.GetByRole(AriaRole.Radio, new() { Name = "File" }).CheckAsync(new() { Force = true });
 
-    public async Task ImportFileAsync(string name, byte[] content)
+    public async Task ImportFileAsync(
+        string name,
+        byte[] content,
+        string mimeType = "application/pdf"
+    )
     {
         await Main.GetByLabel("Recipe file")
             .SetInputFilesAsync(
                 new FilePayload
                 {
                     Name = name,
-                    MimeType = "application/pdf",
+                    MimeType = mimeType,
                     Buffer = content,
                 }
             );
@@ -142,6 +146,14 @@ public sealed class ImportScreen(Device device)
     }
 
     private ILocator PagePhoto => Main.Locator("[data-import-photo][data-photo-state=kept]");
+
+    public async Task ShouldOfferTagsAsync(string first, string second)
+    {
+        var chips = Main.Locator("[data-tag-chip]");
+        await Expect(chips).ToHaveCountAsync(2);
+        await Expect(chips.Filter(new() { HasText = first })).ToHaveCountAsync(1);
+        await Expect(chips.Filter(new() { HasText = second })).ToHaveCountAsync(1);
+    }
 
     public async Task ShouldShowThePagePhotoTickedAsync(string label)
     {

@@ -51,6 +51,6 @@ public enum ImportFailureCode
     /// <summary>A Word file with no text holds more pictures than can be read.</summary>
     TooManyImages,
 
-    /// <summary>The text holds more than 50 recipes, more than can be offered for a choice at once.</summary>
+    /// <summary>The text holds more recipes than can be offered for a choice at once: 50 in a document, 500 in a Paprika file.</summary>
     TooManyRecipes,
 }

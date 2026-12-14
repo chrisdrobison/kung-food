@@ -20,6 +20,12 @@ internal static class Documents
     public static DocumentPicturesOutcome PicturesOf(byte[] content, ImportFileKind kind) =>
         PictureReader.Of(content, kind);
 
+    private static readonly IPaprikaRecipes Paprika = Services()
+        .GetRequiredService<IPaprikaRecipes>();
+
+    public static PaprikaFileOutcome PaprikaRecipes(byte[] content, bool withPhotos = true) =>
+        Paprika.Read(content, withPhotos);
+
     private static IDocumentText Create() => Services().GetRequiredService<IDocumentText>();
 
     private static IServiceProvider Services()

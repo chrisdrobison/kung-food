@@ -12,4 +12,7 @@ public enum ImportFileKind
 
     /// <summary>HEIC or HEIF, the format of an iPhone photo.</summary>
     Heic,
+
+    /// <summary>A Paprika export: a zip of recipes whose fields are already separated. Read by code, never by a model.</summary>
+    Paprika,
 }
