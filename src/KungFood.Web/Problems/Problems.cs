@@ -312,6 +312,13 @@ internal static class Problems
         "The day already holds 12 meals (`WeekPlanRules.MaxMealsPerDay`), when adding a meal or moving one there from another day. Nothing is changed."
     );
 
+    internal static readonly Problem PlanHasAllergyConflict = new(
+        "urn:kungfood:problem:plan-has-allergy-conflict",
+        "A meal has a food someone is allergic to",
+        StatusCodes.Status409Conflict,
+        "Adding the recipes of a proposal (`POST .../proposal/accepted`) or committing a week plan over MCP named a recipe for a meal whose eaters include someone allergic to a food in its ingredient lines the catalogue recognises. `meals` lists every such pick with its `index` (from 0), `day`, `recipeId`, `title` and `conflicts` (`eaterId`, `eaterName`, `food`). Nothing is added. Adding or changing a meal by hand is not refused: the week shows the warning. Lines the catalogue does not recognise are not checked, so no answer promises a meal is safe."
+    );
+
     internal static readonly Problem LeftoversSourceInvalid = new(
         "urn:kungfood:problem:leftovers-source-invalid",
         "The meal cannot have leftovers",

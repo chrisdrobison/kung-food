@@ -306,6 +306,34 @@ describe('suggesting meals for the week', () => {
     expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull()
   })
 
+  it('tells each meal refused for an allergy in one sentence, with who and which food, and keeps the sheet open', async () => {
+    current = plan([])
+    const app = await open({
+      [`POST ${weekPath}/proposal`]: () => Response.json(proposal()),
+      [`POST ${weekPath}/proposal/accepted`]: () =>
+        Response.json(
+          {
+            type: 'urn:kungfood:problem:plan-has-allergy-conflict',
+            title: 'A meal has a food someone is allergic to',
+            status: 409,
+            detail: 'Some meals have a food someone eating them is allergic to, so none was added.',
+            meals: [
+              { index: 0, day: wednesday, recipeId: soupId, title: 'Lentil soup', conflicts: [{ eaterId: 'e1', eaterName: 'Robin', food: 'peanut' }] },
+            ],
+          },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    })
+    await suggest(app)
+
+    hook('suggest-accept').click()
+
+    await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-problem]')).not.toBeNull())
+    const lines = [...dialog()!.querySelectorAll('[data-plan-problem] p.break-words')].map((line) => text(line))
+    expect(lines).toEqual(['Nothing was added.', 'Lentil soup on Wednesday 16 December: Robin is allergic to peanut.'])
+    expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull()
+  })
+
   it('announces that it is looking and what it found', async () => {
     current = plan([])
     const app = await open({ [`POST ${weekPath}/proposal`]: () => Response.json(proposal()) })

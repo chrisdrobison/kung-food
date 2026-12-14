@@ -648,6 +648,57 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
+    public async Task Picks_refused_for_an_allergy_are_a_409_naming_every_meal_with_its_eater_and_food()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AcceptWeekProposal>()
+            .RespondWith(
+                Result.Fail<WeekPlanView>(
+                    new ProposalPicksRefused([
+                        new ProposalPickRefusal(
+                            1,
+                            new PickHasAllergyConflict(
+                                new CheckedMeal(
+                                    1,
+                                    new PlanCheckMeal(Tuesday, RecipeId, []),
+                                    "Satay",
+                                    [
+                                        new PlanFault(
+                                            new NightFault(
+                                                NightFaultKind.Allergy,
+                                                Robin,
+                                                "Robin",
+                                                "peanut"
+                                            ),
+                                            true
+                                        ),
+                                    ]
+                                )
+                            )
+                        ),
+                    ])
+                )
+            );
+
+        var response = await site.Client(Sam).SendAsync(Request("Accept"));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:plan-has-allergy-conflict");
+        var meal = problem.GetProperty("meals")[0];
+        await Assert.That(meal.GetProperty("index").GetInt32()).IsEqualTo(1);
+        await Assert.That(meal.GetProperty("day").GetString()).IsEqualTo("2026-12-15");
+        await Assert.That(meal.GetProperty("recipeId").GetGuid()).IsEqualTo(RecipeId);
+        await Assert.That(meal.GetProperty("title").GetString()).IsEqualTo("Satay");
+        var conflict = meal.GetProperty("conflicts")[0];
+        await Assert.That(conflict.GetProperty("eaterId").GetGuid()).IsEqualTo(Robin);
+        await Assert.That(conflict.GetProperty("eaterName").GetString()).IsEqualTo("Robin");
+        await Assert.That(conflict.GetProperty("food").GetString()).IsEqualTo("peanut");
+    }
+
+    [Test]
     public async Task A_monday_that_is_not_a_date_is_a_400_and_asks_nothing_of_the_plan()
     {
         using var site = Site();

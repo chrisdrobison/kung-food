@@ -6524,7 +6524,7 @@
             }
           },
           "409": {
-            "description": "A day would hold more than 12 meals (\u0060plan-day-full\u0060).",
+            "description": "A day would hold more than 12 meals (\u0060plan-day-full\u0060), or the eaters of a pick\u0027s meal include someone allergic to a food in its recipe (\u0060plan-has-allergy-conflict\u0060, naming every such pick).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {

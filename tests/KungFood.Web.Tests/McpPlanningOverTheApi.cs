@@ -496,4 +496,162 @@ public class McpPlanningOverTheApi
         await Assert.That(answer.IsToolError).IsTrue();
         await Assert.That(answer.Text).Contains("1900 to 2999");
     }
+
+    [Test]
+    public async Task Validate_is_listed_for_a_read_only_token_with_read_only_hints_and_says_to_call_it_before_commit()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+
+        var listed = await site.ListToolsAsync(token);
+
+        var tool = listed
+            .Result.GetProperty("tools")
+            .EnumerateArray()
+            .Single(t => t.GetProperty("name").GetString() == "validate_plan");
+        await Assert
+            .That(tool.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean())
+            .IsTrue();
+        await Assert
+            .That(tool.GetProperty("description").GetString())
+            .Contains("before commit_week_plan");
+    }
+
+    [Test]
+    public async Task Validate_answers_every_fault_with_its_kind_blocking_or_warning_eater_food_and_minutes_and_sends_the_days_and_limits()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+        var satay = Guid.NewGuid();
+        var roast = Guid.NewGuid();
+        PlanCheckMeal Eating(int day, Guid recipe) => new(Monday.AddDays(day), recipe, []);
+        site.Answer<CheckPlan>(
+            Result.Ok<IReadOnlyList<CheckedMeal>>([
+                new CheckedMeal(
+                    0,
+                    Eating(0, satay),
+                    "Satay",
+                    [
+                        new PlanFault(
+                            new NightFault(NightFaultKind.Allergy, Robin, "Robin", "peanut"),
+                            true
+                        ),
+                    ]
+                ),
+                new CheckedMeal(
+                    1,
+                    Eating(1, roast),
+                    "Roast",
+                    [
+                        new PlanFault(
+                            new NightFault(
+                                NightFaultKind.OverTime,
+                                Minutes: 120,
+                                BudgetMinutes: 45
+                            ),
+                            false
+                        ),
+                    ]
+                ),
+            ])
+        );
+
+        var answer = await site.CallAsync(
+            token,
+            "validate_plan",
+            new
+            {
+                meals = new[] { Meal(Day(0), satay), Meal(Day(1), roast) },
+                dayLimits = new[] { new { day = Day(1), minutes = 45 } },
+            }
+        );
+
+        await Assert.That(answer.IsToolError).IsFalse().Because(answer.Body);
+        var sent = site.Sent<CheckPlan>().Single();
+        await Assert.That(sent.Picks.Select(p => p.RecipeId)).IsEquivalentTo([satay, roast]);
+        await Assert.That(sent.Budgets).IsEquivalentTo([new PlanDayBudget(Monday.AddDays(1), 45)]);
+        await Assert.That(answer.Structured.GetProperty("wouldBeRefused").GetBoolean()).IsTrue();
+        var first = answer.Structured.GetProperty("meals")[0].GetProperty("faults")[0];
+        await Assert.That(first.GetProperty("kind").GetString()).IsEqualTo("allergy");
+        await Assert.That(first.GetProperty("blocking").GetBoolean()).IsTrue();
+        await Assert.That(first.GetProperty("eater").GetString()).IsEqualTo("Robin");
+        await Assert.That(first.GetProperty("food").GetString()).IsEqualTo("peanut");
+        var second = answer.Structured.GetProperty("meals")[1].GetProperty("faults")[0];
+        await Assert.That(second.GetProperty("kind").GetString()).IsEqualTo("over-time");
+        await Assert.That(second.GetProperty("blocking").GetBoolean()).IsFalse();
+        await Assert.That(second.GetProperty("minutes").GetInt32()).IsEqualTo(120);
+        await Assert.That(second.GetProperty("limitMinutes").GetInt32()).IsEqualTo(45);
+        await Assert
+            .That(answer.Text)
+            .Contains("Robin is allergic to peanut")
+            .And.Contains("Nothing was saved");
+    }
+
+    [Test]
+    public async Task Validate_with_no_fault_says_none_was_found_in_the_lines_it_recognises_and_never_that_the_plan_is_safe()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+        var dal = Guid.NewGuid();
+        site.Answer<CheckPlan>(
+            Result.Ok<IReadOnlyList<CheckedMeal>>([
+                new CheckedMeal(0, new PlanCheckMeal(Monday, dal, []), "Dal", []),
+            ])
+        );
+
+        var answer = await site.CallAsync(
+            token,
+            "validate_plan",
+            new { meals = new[] { Meal(Day(0), dal) } }
+        );
+
+        await Assert.That(answer.Structured.GetProperty("wouldBeRefused").GetBoolean()).IsFalse();
+        await Assert
+            .That(answer.Text)
+            .Contains("No fault was found in the ingredient lines the catalogue recognises")
+            .And.Contains("not promised safe");
+        await Assert.That(answer.Text.ToLowerInvariant()).DoesNotContain("is safe");
+    }
+
+    [Test]
+    public async Task Commit_names_each_meal_refused_for_an_allergy_with_the_eater_and_the_food()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ChangeWeekPlan);
+        var satay = Guid.NewGuid();
+        site.Answer<AcceptWeekProposal>(
+            Result.Fail<WeekPlanView>(
+                new ProposalPicksRefused([
+                    new ProposalPickRefusal(
+                        0,
+                        new PickHasAllergyConflict(
+                            new CheckedMeal(
+                                0,
+                                new PlanCheckMeal(Monday, satay, []),
+                                "Satay",
+                                [
+                                    new PlanFault(
+                                        new NightFault(
+                                            NightFaultKind.Allergy,
+                                            Robin,
+                                            "Robin",
+                                            "peanut"
+                                        ),
+                                        true
+                                    ),
+                                ]
+                            )
+                        )
+                    ),
+                ])
+            )
+        );
+
+        var answer = await Commit(site, token, [Meal(Day(0), satay)]);
+
+        await Assert.That(answer.Structured.GetProperty("added").GetBoolean()).IsFalse();
+        var reason = answer.Structured.GetProperty("refused")[0].GetProperty("reason").GetString();
+        await Assert.That(reason).Contains("Robin is allergic to peanut").And.Contains("Satay");
+        await Assert.That(answer.Text).Contains("Nothing was added");
+    }
 }

@@ -12,6 +12,8 @@ export class ApiProblem extends Error {
   readonly title: string | undefined
   readonly detail: string | undefined
   readonly field: string | undefined
+  /** The whole problem document, for the members a problem type adds. */
+  readonly body: Record<string, unknown>
 
   constructor(status: number, body: ProblemDetails | undefined) {
     super(body?.detail ?? body?.title ?? `Request failed with status ${status}`)
@@ -22,6 +24,7 @@ export class ApiProblem extends Error {
     this.detail = body?.detail ?? undefined
     const field = (body as { field?: unknown } | undefined)?.field
     this.field = typeof field === 'string' ? field : undefined
+    this.body = (body ?? {}) as Record<string, unknown>
   }
 }
 

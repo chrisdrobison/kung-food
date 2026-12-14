@@ -90,7 +90,7 @@ public class WarningOfFoodsOnTheWeekPlan
             ).Value,
             ["accept"] = (
                 await App.Send<Result<WeekPlanView>>(
-                    new AcceptWeekProposal(sam, Week, [new ProposalPick(Day(6), satay.Id)])
+                    new AcceptWeekProposal(sam, Week, [new ProposalPick(Day(6), apple.Id)])
                 )
             ).Value,
             ["shopping"] = (
