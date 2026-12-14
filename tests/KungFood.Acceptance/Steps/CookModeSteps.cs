@@ -14,6 +14,9 @@ public sealed class CookModeSteps(AppScreens screens, RecipeSeeder recipes)
     [When("I scale the recipe to {string}")]
     public Task WhenIScaleTheRecipe(string label) => screens.CookMode.ScaleAsync(label);
 
+    [When("I change the scale in cook mode to {string}")]
+    public Task WhenIChangeTheScale(string label) => screens.CookMode.ChangeScaleAsync(label);
+
     [When("I open cook mode")]
     public Task WhenIOpenCookMode() => screens.CookMode.OpenAsync();
 

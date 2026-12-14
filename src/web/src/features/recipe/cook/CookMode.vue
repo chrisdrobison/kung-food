@@ -9,6 +9,7 @@ import { useMediaQuery } from '@/layout/useMediaQuery'
 import CookedThisButton from '@/features/cookLog/CookedThisButton.vue'
 import { useCookLog } from '@/features/cookLog/useCookLog'
 import IngredientAmount from '../IngredientAmount.vue'
+import RecipeScale from '../RecipeScale.vue'
 import { parseScale, stepPieces, ingredientAmount, ingredientLabel, ingredientShown, weightNote, type Ingredient, type Recipe } from '../recipeView'
 import { factorWords, servingsAt, servingsBase, servingsInputText } from '../servings'
 import { useRecipeView } from '../useRecipeView'
@@ -64,12 +65,12 @@ const linked = computed(() => {
   })
 })
 
-const scaleNote = computed(() => {
-  if (scale.value === '1') return null
+const scaleValue = computed(() => {
   const base = servingsBase(props.recipe.yield)
   if (base && props.recipe.yield?.unit) return `${servingsInputText(servingsAt(base, factor.value))} ${props.recipe.yield.unit}`
-  return `Scaled ${factorWords(factor.value)}`
+  return factorWords(factor.value)
 })
+const scaleOpen = ref(false)
 
 const position = computed(() => `Step ${current.value} of ${total}`)
 
@@ -122,6 +123,9 @@ watch(
   { immediate: true },
 )
 watch(ticked, persist)
+watch(scaleValue, (value) => {
+  announcement.value = `Scale: ${value}`
+})
 watch(current, async () => {
   announcement.value = position.value
   await nextTick()
@@ -161,10 +165,10 @@ function finish() {
 function onKey(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
   if (event.key === 'Escape') {
-    if (!panelOpen.value) void router.push(recipePath)
+    if (!panelOpen.value && !scaleOpen.value) void router.push(recipePath)
     return
   }
-  if (panelOpen.value) return
+  if (panelOpen.value || scaleOpen.value) return
   const direction = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[event.key]
   if (!direction) return
   event.preventDefault()
@@ -269,7 +273,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
         <CookedThisButton :recipe-id="recipe.id" :scale="scale" :offline="offline" portal="#kf-night" large />
       </div>
       <div class="mx-auto max-w-[40rem] space-y-1 pb-4 text-sm text-ink-muted">
-        <p v-if="scaleNote" data-scale-note>{{ scaleNote }}</p>
         <p v-if="offline" data-offline-note>Showing the copy saved on this device.</p>
         <p v-if="wakeUnavailable" data-wake-note>This browser may let the screen sleep.</p>
       </div>
@@ -292,10 +295,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
     <footer
       class="grid grid-cols-2 gap-3 border-t border-line pt-3 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]"
     >
+      <AppButton
+        class="col-span-2 min-h-14! text-lg"
+        variant="secondary"
+        :label="`Scale: ${scaleValue}`"
+        data-scale-button
+        @click="scaleOpen = true"
+      />
       <AppButton class="min-h-14! text-lg" variant="secondary" label="Back" :disabled="current === 1" @click="back" />
       <AppButton v-if="current < total" class="min-h-14! text-lg" label="Next" @click="next" />
       <AppButton v-else class="min-h-14! text-lg" label="Finish" @click="finish" />
     </footer>
+
+    <AppSheet v-model:open="scaleOpen" title="Scale" portal="#kf-night">
+      <RecipeScale v-model="scale" :recipe-yield="recipe.yield" large />
+    </AppSheet>
 
     <AppSheet v-model:open="panelOpen" title="Ingredients" portal="#kf-night">
       <p v-if="recipe.groups.every((group) => group.ingredients.length === 0)" class="text-ink-muted">This recipe has no ingredients.</p>

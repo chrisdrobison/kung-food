@@ -89,6 +89,7 @@ const clicks = ref(0)
     <section class="space-y-3" aria-labelledby="g-segmented">
       <h2 id="g-segmented" class="text-lg font-semibold">Segmented control</h2>
       <AppSegmentedControl v-model="scale" label="Scale" :options="scaleOptions" />
+      <AppSegmentedControl v-model="scale" label="Large scale" :options="scaleOptions" large />
       <p class="text-ink-muted">Selected: {{ scale }}</p>
     </section>
 

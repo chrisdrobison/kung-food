@@ -32,3 +32,15 @@ Feature: Cook mode
     When I pause the timer "Step 3"
     Then the timer "Step 3" is paused
     When I cancel the timer "Step 3"
+
+  Scenario: A member changes the scale in cook mode and stays on the step
+    Given "Casey Cook" has created an account and is signed in
+    And my household has a recipe "Onion soup" with four steps, the third using "olive oil"
+    When I open my recipes
+    And I open the recipe "Onion soup"
+    And I open cook mode
+    And I go to the next step 2 times
+    Then the step lists "olive oil" as "2 tbsp"
+    When I change the scale in cook mode to "2×"
+    Then I am at step 3 of 4
+    And the step lists "olive oil" as "¼ cup"
