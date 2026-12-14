@@ -29,6 +29,7 @@ public class McpOverTheApi
         "list_cookbooks",
         "propose_week_plan",
         "search_recipes",
+        "validate_plan",
     ];
 
     private static readonly DateOnly Wednesday = new(2026, 12, 9);

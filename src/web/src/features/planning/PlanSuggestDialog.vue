@@ -235,7 +235,9 @@ async function confirm() {
       </template>
 
       <AppAlert v-if="error" title="Could not find meals" data-plan-problem>{{ error }}</AppAlert>
-      <AppAlert v-if="problem && proposed" title="Could not add the meals" data-plan-problem>{{ problem }}</AppAlert>
+      <AppAlert v-if="problem && proposed" title="Could not add the meals" data-plan-problem>
+        <p v-for="line in problem.split('\n')" :key="line" class="break-words">{{ line }}</p>
+      </AppAlert>
     </div>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" @click="open = false" />

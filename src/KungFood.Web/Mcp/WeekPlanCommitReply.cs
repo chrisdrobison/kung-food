@@ -70,6 +70,13 @@ internal static class WeekPlanCommitReply
                         "an eater id is not in this household; use the ids get_week_plan gives.",
                     _ => "an eater id is named twice.",
                 },
+                PickHasAllergyConflict conflict => string.Join(
+                    "; ",
+                    conflict
+                        .Meal.Faults.Where(f => f.Blocking)
+                        .Select(f => PlanCheckReply.Describe(f.Fault))
+                )
+                    + $" ({conflict.Meal.Title}); change who eats it or choose another recipe. Only ingredient lines the catalogue recognises are checked.",
                 PlanDayFull full => $"that day already holds the most meals it may ({full.Limit}).",
                 _ => "it cannot be added.",
             }

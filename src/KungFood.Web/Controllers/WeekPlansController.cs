@@ -309,7 +309,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <response code="400">The week is not a Monday (`week-invalid`), a day is not in it (`planned-place-invalid`), or there is no pick, more than 100, or a recipe twice (`proposal-picks-invalid`), or a pick's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such recipe in it (`no-such-recipe`).</response>
-    /// <response code="409">A day would hold more than 12 meals (`plan-day-full`).</response>
+    /// <response code="409">A day would hold more than 12 meals (`plan-day-full`), or the eaters of a pick's meal include someone allergic to a food in its recipe (`plan-has-allergy-conflict`, naming every such pick).</response>
     [HttpPost($"{Week}/proposal/accepted", Name = "AcceptWeekProposal")]
     [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
@@ -373,6 +373,32 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
 
     private ActionResult<WeekPlanDetail> Answer(Result<WeekPlanView> result) =>
         result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+
+    private ObjectResult AllergyConflict(IReadOnlyList<ProposalPickRefusal> refusals)
+    {
+        var problem = Problems.PlanHasAllergyConflict.Refusing(
+            "Some meals have a food someone eating them is allergic to, so none was added."
+        );
+        problem.Extensions["meals"] = refusals
+            .Select(r => ((PickHasAllergyConflict)r.Error).Meal)
+            .Select(m => new
+            {
+                m.Index,
+                Day = m.Meal.Day,
+                m.Meal.RecipeId,
+                m.Title,
+                Conflicts = m
+                    .Faults.Where(f => f.Blocking)
+                    .Select(f => new
+                    {
+                        f.Fault.EaterId,
+                        f.Fault.EaterName,
+                        Food = f.Fault.FoodName,
+                    }),
+            })
+            .ToList();
+        return StatusCode(Problems.PlanHasAllergyConflict.Status, problem);
+    }
 
     private ActionResult Refused(IError error)
     {
@@ -457,7 +483,11 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                     : "leftovers-before-source";
                 return StatusCode(Problems.LeftoversBeforeSource.Status, order);
             case ProposalPicksRefused refusal:
-                return Refused(refusal.Refusals[0].Error);
+                return refusal.Refusals.All(r => r.Error is PickHasAllergyConflict)
+                    ? AllergyConflict(refusal.Refusals)
+                    : Refused(
+                        refusal.Refusals.First(r => r.Error is not PickHasAllergyConflict).Error
+                    );
             case NoSuchPlannedMeal:
                 return StatusCode(
                     Problems.NoSuchPlannedMeal.Status,
