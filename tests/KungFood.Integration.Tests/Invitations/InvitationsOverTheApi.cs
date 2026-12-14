@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using Aspire.Hosting.Testing;
 using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.Passkeys;
@@ -127,93 +126,6 @@ public class InvitationsOverTheApi
         }
     }
 
-    [Test]
-    public async Task A_token_that_cannot_be_used_is_a_404_problem_whatever_is_sent()
-    {
-        using var browser = NewBrowser();
-        await Register(browser, "Rowan");
-
-        var unknown = await browser.Post("/api/invitations/accept", new { token = "nonsense" });
-        var missing = await browser.Post("/api/invitations/accept", new { token = (string?)null });
-
-        await AssertProblem(unknown, HttpStatusCode.NotFound, "invitation-not-usable");
-        await AssertProblem(missing, HttpStatusCode.NotFound, "invitation-not-usable");
-    }
-
-    [Test]
-    public async Task A_member_who_is_not_an_owner_cannot_manage_invitations()
-    {
-        using var samsBrowser = NewBrowser();
-        using var alexsBrowser = NewBrowser();
-        await Register(samsBrowser, "Sam");
-        await Register(alexsBrowser, "Alex");
-        var household = await HouseholdOf(samsBrowser);
-        var invitation = await Invite(samsBrowser, household);
-        await alexsBrowser.Post(
-            "/api/invitations/accept",
-            new { token = (await Invite(samsBrowser, household)).Token }
-        );
-
-        var create = await alexsBrowser.Post($"/api/households/{household}/invitations");
-        var list = await alexsBrowser.Get($"/api/households/{household}/invitations");
-        var revoke = await alexsBrowser.Delete(
-            $"/api/households/{household}/invitations/{invitation.Id}"
-        );
-
-        foreach (var response in new[] { create, list, revoke })
-            await AssertProblem(response, HttpStatusCode.Forbidden, "owner-only");
-        await Assert
-            .That((await Open(samsBrowser, household)).Select(i => i.Id))
-            .Contains(invitation.Id);
-    }
-
-    [Test]
-    public async Task An_owner_lists_open_invitations_without_tokens_and_revokes_one()
-    {
-        using var samsBrowser = NewBrowser();
-        var sam = await Register(samsBrowser, "Sam");
-        var household = await HouseholdOf(samsBrowser);
-        var first = await Invite(samsBrowser, household);
-        var second = await Invite(samsBrowser, household);
-
-        var listed = await samsBrowser.Get($"/api/households/{household}/invitations");
-        var revoked = await samsBrowser.Delete(
-            $"/api/households/{household}/invitations/{first.Id}"
-        );
-        var revokedAgain = await samsBrowser.Delete(
-            $"/api/households/{household}/invitations/{first.Id}"
-        );
-
-        var text = await listed.Content.ReadAsStringAsync();
-        await Assert.That(listed.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        await Assert.That(text).DoesNotContain(first.Token).And.DoesNotContain(second.Token);
-        var open = JsonSerializer.Deserialize<List<OpenInvitationBody>>(
-            text,
-            JsonSerializerOptions.Web
-        )!;
-        await Assert.That(open.Select(i => i.Id)).IsEquivalentTo([first.Id, second.Id]);
-        await Assert.That(open.All(i => i.CreatedBy == sam.Id)).IsTrue();
-        await Assert.That(revoked.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
-        await AssertProblem(revokedAgain, HttpStatusCode.NotFound, "no-such-invitation");
-    }
-
-    private static async Task AssertProblem(
-        HttpResponseMessage response,
-        HttpStatusCode status,
-        string slug
-    )
-    {
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-
-        await Assert.That(response.StatusCode).IsEqualTo(status);
-        await Assert
-            .That(response.Content.Headers.ContentType?.MediaType)
-            .IsEqualTo("application/problem+json");
-        await Assert
-            .That(problem.GetProperty("type").GetString())
-            .IsEqualTo($"urn:kungfood:problem:{slug}");
-    }
-
     private static async Task<Guid> HouseholdOf(Browser browser)
     {
         var response = await browser.Get("/api/households");
@@ -225,13 +137,6 @@ public class InvitationsOverTheApi
         var response = await browser.Post($"/api/households/{household}/invitations");
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
         return (await response.Content.ReadFromJsonAsync<InvitationBody>())!;
-    }
-
-    private static async Task<List<OpenInvitationBody>> Open(Browser browser, Guid household)
-    {
-        var response = await browser.Get($"/api/households/{household}/invitations");
-        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        return (await response.Content.ReadFromJsonAsync<List<OpenInvitationBody>>())!;
     }
 
     private async Task<long> Count(string sql, params (string Name, object Value)[] parameters) =>

@@ -53,10 +53,14 @@ public class InvitingToAHousehold
         var create = await App.Send<Result<IssuedInvitation>>(new CreateInvitation(asMember));
         var list = await App.Send<Result<IReadOnlyList<Invitation>>>(new ListInvitations(asMember));
         var revoke = await App.Send<Result>(new RevokeInvitation(asMember, issued.Invitation.Id));
+        var stillOpen = await App.Send<Result<IReadOnlyList<Invitation>>>(
+            new ListInvitations(sam.Caller)
+        );
 
         await Assert.That(create.HasError<NotAnOwner>()).IsTrue();
         await Assert.That(list.HasError<NotAnOwner>()).IsTrue();
         await Assert.That(revoke.HasError<NotAnOwner>()).IsTrue();
+        await Assert.That(stillOpen.Value.Select(i => i.Id)).IsEquivalentTo([issued.Invitation.Id]);
     }
 
     [Test]
