@@ -22,9 +22,11 @@ public class McpOverTheApi
 {
     private static readonly string[] ReadTools =
     [
+        "get_cookbook",
         "get_recipe",
         "get_shopping_list",
         "get_week_plan",
+        "list_cookbooks",
         "propose_week_plan",
         "search_recipes",
     ];
@@ -68,7 +70,7 @@ public class McpOverTheApi
     }
 
     [Test]
-    public async Task The_tool_list_has_exactly_the_five_read_only_tools_each_with_a_title_a_description_and_the_hints()
+    public async Task The_tool_list_has_exactly_the_seven_read_only_tools_each_with_a_title_a_description_and_the_hints()
     {
         using var site = new McpSite();
         var token = site.Token();
