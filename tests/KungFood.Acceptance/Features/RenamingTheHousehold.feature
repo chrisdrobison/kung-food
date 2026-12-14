@@ -9,4 +9,5 @@ Feature: Renaming the household
     When I open my account
     And I rename my household to "The Rivera-Cooks"
     Then my account shows the household as "The Rivera-Cooks"
-    Then "Alex Rivera" on the second device is a member of the household "The Rivera-Cooks"
+    When "Alex Rivera" opens their account on the second device
+    Then "Alex Rivera" on the second device is in the household "The Rivera-Cooks"

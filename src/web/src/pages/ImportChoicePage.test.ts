@@ -419,6 +419,8 @@ describe('the queue of imports in progress', () => {
 
   it('shows nothing when there is nothing in progress', async () => {
     const app = await open('/recipes/import', queue([]))
+    await vi.waitFor(() => expect(sent(app, 'GET', imports)).toHaveLength(1))
+    await app.settle()
 
     expect(app.root.querySelector('[data-import-queue]')).toBeNull()
   })

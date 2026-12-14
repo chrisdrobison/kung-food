@@ -1,47 +1,91 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
-import { ApiProblem, listHouseholds } from '@/api'
+import { ApiProblem, listHouseholds, type HouseholdSummary } from '@/api'
 import { offlineEpoch, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
+import { announceHouseholdChanged } from './householdChange'
+import { chooseHousehold } from './householdChoice'
 
-const cacheKey = 'household'
+const chosenKey = 'household'
+const seenKey = 'households-seen'
 
-/** The household the app works in: the first one the account belongs to. */
+/** The household the app works in: the one chosen on this device, kept apart from the others the account belongs to. */
 export const useHouseholdStore = defineStore('household', () => {
   const session = useSessionStore()
   const householdId = ref<string | null>(null)
+  const households = ref<HouseholdSummary[]>([])
+  let offered: string | null = null
+  let pending: Promise<string> | null = null
 
   watch(
     () => session.account?.id,
     (next, previous) => {
-      if (previous && next !== previous) householdId.value = null
+      if (previous && next !== previous) {
+        householdId.value = null
+        households.value = []
+        offered = null
+      }
     },
   )
 
-  async function resolve(): Promise<string> {
-    if (householdId.value) return householdId.value
+  async function settle(list: HouseholdSummary[], since: number) {
+    if (list.length === 0) throw new Error('This account belongs to no household.')
+    const [saved, seen] = await Promise.all([readOffline<string>(chosenKey), readOffline<string[]>(seenKey)])
+    const before = householdId.value ?? offered
+    const next = chooseHousehold(list, householdId.value ?? saved ?? null, seen ?? (saved ? [saved] : null))
+    households.value = list
+    householdId.value = next.id
+    offered = next.id
+    await writeOffline(chosenKey, next.id, since)
+    await writeOffline(seenKey, list.map((h) => h.id), since)
+    if (before && before !== next.id) announceHouseholdChanged()
+  }
+
+  /** Reads the account's households again and moves to another if the one in use is gone or a new one has joined. */
+  async function refresh(): Promise<HouseholdSummary[]> {
     const since = offlineEpoch()
-    let households
+    const list = (await listHouseholds()).data
+    await settle(list, since)
+    return households.value
+  }
+
+  async function start(): Promise<string> {
+    const since = offlineEpoch()
+    let list: HouseholdSummary[]
     try {
-      households = (await listHouseholds()).data
+      list = (await listHouseholds()).data
     } catch (error) {
       if (error instanceof ApiProblem && error.status < 500) throw error
-      const saved = await readOffline<string>(cacheKey)
+      const saved = await readOffline<string>(chosenKey)
       if (!saved) throw error
       householdId.value = saved
       return saved
     }
-    const first = households[0]
-    if (!first) throw new Error('This account belongs to no household.')
-    householdId.value = first.id
-    await writeOffline(cacheKey, first.id, since)
-    return first.id
+    await settle(list, since)
+    return householdId.value!
+  }
+
+  async function resolve(): Promise<string> {
+    if (householdId.value) return householdId.value
+    pending ??= start().finally(() => (pending = null))
+    return pending
   }
 
   /** The household without asking the server: the one held, or the one kept on the device. Null when neither is known. */
   async function known(): Promise<string | null> {
-    return householdId.value ?? (await readOffline<string>(cacheKey)) ?? null
+    const id = householdId.value ?? (await readOffline<string>(chosenKey)) ?? null
+    offered ??= id
+    return id
   }
 
-  return { householdId, resolve, known }
+  /** Works in another of the account's households, and keeps the choice on the device. */
+  async function choose(id: string) {
+    if (id === householdId.value || !households.value.some((h) => h.id === id)) return
+    householdId.value = id
+    offered = id
+    announceHouseholdChanged()
+    await writeOffline(chosenKey, id)
+  }
+
+  return { householdId, households, resolve, refresh, known, choose }
 })

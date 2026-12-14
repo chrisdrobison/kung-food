@@ -71,3 +71,4 @@ A test fails when a file has no row or a row has no file.
 | [0065](0065-household-scoping-without-row-level-security.md) | Households kept apart by query filters, a write check and tests, without row-level security | households | accepted |
 | [0066](0066-pre-generated-handler-code-in-production.md) | Production starts from pre-generated Wolverine handler code | platform | accepted |
 | [0067](0067-paprika-export-file.md) | A Paprika export file is read by code, and each chosen recipe is an import | import | accepted |
+| [0068](0068-choosing-a-household.md) | The household an account works in is chosen on the device | households | accepted |

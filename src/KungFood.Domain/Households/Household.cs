@@ -14,7 +14,7 @@ public sealed record Household(Guid Id, string Name, IReadOnlyList<Member> Membe
     public static Household StartedBy(Account owner, Guid id) =>
         new(
             id,
-            $"{owner.DisplayName}'s household",
+            HouseholdRules.StartingName(owner.DisplayName),
             [new Member(owner.Id, owner.DisplayName, HouseholdRole.Owner)]
         );
 }

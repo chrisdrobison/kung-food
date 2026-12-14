@@ -17,4 +17,11 @@ export function useLiveConnection() {
     },
     { immediate: true },
   )
+
+  watch(
+    () => household.householdId,
+    (next, previous) => {
+      if (previous && next && next !== previous && session.status === 'signedIn') live.connect(() => household.resolve())
+    },
+  )
 }

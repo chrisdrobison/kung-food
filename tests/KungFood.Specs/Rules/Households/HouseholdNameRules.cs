@@ -1,3 +1,4 @@
+using KungFood.Domain.Accounts;
 using KungFood.Domain.Households;
 
 namespace KungFood.Specs.Rules.Households;
@@ -38,5 +39,46 @@ public class HouseholdNameRules
         await Assert.That(renamed.Name).IsEqualTo("New");
         await Assert.That(renamed.Id).IsEqualTo(household.Id);
         await Assert.That(renamed.Members).IsEquivalentTo(household.Members);
+    }
+
+    [Test]
+    public async Task A_new_household_is_named_for_its_owner()
+    {
+        var owner = new Account(Guid.NewGuid(), "sam@example.com", "Sam");
+
+        var household = Household.StartedBy(owner, Guid.NewGuid());
+
+        await Assert.That(household.Name).IsEqualTo("Sam's household");
+    }
+
+    [Test]
+    [Arguments(100)]
+    [Arguments(89)]
+    [Arguments(88)]
+    public async Task A_new_household_name_fits_the_limit_however_long_the_owners_name_is(
+        int length
+    )
+    {
+        var owner = new Account(Guid.NewGuid(), "sam@example.com", new string('a', length));
+
+        var household = Household.StartedBy(owner, Guid.NewGuid());
+
+        await Assert.That(HouseholdRules.NameProblem(household.Name)).IsNull();
+        await Assert.That(household.Name).EndsWith("'s household");
+        await Assert.That(household.Name.Length).IsEqualTo(Math.Min(length, 88) + 12);
+    }
+
+    [Test]
+    public async Task A_new_household_name_does_not_cut_a_character_in_two()
+    {
+        var owner = new Account(
+            Guid.NewGuid(),
+            "sam@example.com",
+            new string('a', 87) + "\U0001F600\U0001F600"
+        );
+
+        var household = Household.StartedBy(owner, Guid.NewGuid());
+
+        await Assert.That(household.Name).IsEqualTo(new string('a', 87) + "'s household");
     }
 }

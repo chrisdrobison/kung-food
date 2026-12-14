@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import DownloadEverything from '@/features/export/DownloadEverything.vue'
 import EaterFoods from '@/features/household/EaterFoods.vue'
@@ -28,10 +28,21 @@ const route = useRoute()
 const notice = ref<HTMLElement | null>(null)
 const signOutFailure = ref<string | null>(null)
 const signingOut = ref(false)
+const switches = ref(0)
 
 const refused = computed(() => googleProblemIn(route))
 const linked = computed(() => route.query.linked === 'google' && methods.googleLinked)
 const passkeys = computed(() => Number(methods.methods?.passkeys ?? 0))
+
+watch(
+  () => household.householdId,
+  (next, previous) => {
+    if (!previous || !next || next === previous) return
+    switches.value += 1
+    roster.eaters = null
+    void roster.load()
+  },
+)
 
 async function signOut() {
   signingOut.value = true
@@ -102,18 +113,18 @@ onMounted(async () => {
 
       <HouseholdSection :view="current" :offline="methods.failed" />
 
-      <EatersSection :roster="roster" :offline="methods.failed" />
+      <EatersSection :key="switches" :roster="roster" :offline="methods.failed" />
 
-      <EaterFoods :roster="roster" :offline="methods.failed" />
+      <EaterFoods :key="switches" :roster="roster" :offline="methods.failed" />
 
       <section aria-labelledby="appearance" class="rounded-lg border border-line bg-surface p-4 sm:p-6">
         <h2 id="appearance" class="text-lg font-semibold">Appearance</h2>
         <AppThemeToggle class="mt-4" />
       </section>
 
-      <ConnectClaudeSection />
+      <ConnectClaudeSection :key="switches" />
 
-      <DownloadEverything :offline="methods.failed" />
+      <DownloadEverything :key="switches" :offline="methods.failed" />
 
       <section aria-labelledby="sign-out" class="rounded-lg border border-line bg-surface p-4 sm:p-6">
         <h2 id="sign-out" class="text-lg font-semibold">Sign out</h2>
