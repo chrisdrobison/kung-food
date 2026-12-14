@@ -30,8 +30,6 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
         {
             services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear());
             services.DisableAllWolverineMessagePersistence();
-            services.RemoveAll<IAccessTokenRepository>();
-            services.AddSingleton<IAccessTokenRepository, InMemoryAccessTokenRepository>();
         });
     }
 
