@@ -4,7 +4,9 @@ import { useRoute } from 'vue-router'
 import DownloadEverything from '@/features/export/DownloadEverything.vue'
 import EaterFoods from '@/features/household/EaterFoods.vue'
 import EatersSection from '@/features/household/EatersSection.vue'
+import HouseholdSection from '@/features/household/HouseholdSection.vue'
 import { useEaters } from '@/features/household/useEaters'
+import { useHousehold } from '@/features/household/useHousehold'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import ConnectClaudeSection from '@/features/mcp/ConnectClaudeSection.vue'
 import { googleProblemIn, linkGoogleUrl } from '@/features/session/googleSignIn'
@@ -21,6 +23,7 @@ const providers = useProvidersStore()
 const methods = useSignInMethodsStore()
 const household = useHouseholdStore()
 const roster = useEaters()
+const current = useHousehold()
 const route = useRoute()
 const notice = ref<HTMLElement | null>(null)
 const signOutFailure = ref<string | null>(null)
@@ -40,6 +43,7 @@ onMounted(async () => {
   void providers.load()
   void household.resolve().catch(() => undefined)
   void roster.load()
+  void current.load()
   await methods.load()
   await nextTick()
   const message = notice.value?.querySelector<HTMLElement>('[role]')
@@ -95,6 +99,8 @@ onMounted(async () => {
           </li>
         </ul>
       </section>
+
+      <HouseholdSection :view="current" :offline="methods.failed" />
 
       <EatersSection :roster="roster" :offline="methods.failed" />
 

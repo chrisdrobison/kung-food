@@ -1,5 +1,6 @@
 using FluentResults;
 using KungFood.Application.Households;
+using KungFood.Application.Invitations;
 using KungFood.Domain.Households;
 using KungFood.Repositories;
 using Wolverine.Attributes;
@@ -35,4 +36,30 @@ public static class HouseholdHandlers
         await households.FindAsync(query.Caller.HouseholdId, cancellationToken) is { } household
             ? Result.Ok(household)
             : Result.Fail<Household>(new NoSuchHousehold());
+
+    public static async Task<Result<Household>> Handle(
+        RenameHousehold command,
+        IHouseholdRepository households,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            await households.FindAsync(command.Caller.HouseholdId, cancellationToken)
+            is not { } household
+        )
+            return Result.Fail<Household>(new NoSuchHousehold());
+        if (!household.IsOwnedBy(command.Caller.AccountId))
+            return Result.Fail<Household>(new NotAnOwner());
+
+        var renamed = household.Renamed(command.Name);
+        if (HouseholdRules.NameProblem(renamed.Name) is { } problem)
+            return Result.Fail<Household>(
+                problem == HouseholdNameProblem.Missing
+                    ? new HouseholdNameMissing()
+                    : new HouseholdNameTooLong(HouseholdRules.NameMaxLength)
+            );
+
+        await households.RenameAsync(renamed.Id, renamed.Name, cancellationToken);
+        return Result.Ok(renamed);
+    }
 }

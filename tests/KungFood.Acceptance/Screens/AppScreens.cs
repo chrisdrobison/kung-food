@@ -41,6 +41,8 @@ public sealed class AppScreens(Device device)
 
     public AccountMenu Account { get; } = new(device);
 
+    public HouseholdScreen Household { get; } = new(device);
+
     public PeopleScreen People { get; } = new(device);
 
     public EaterFoodsScreen EaterFoods { get; } = new(device);
