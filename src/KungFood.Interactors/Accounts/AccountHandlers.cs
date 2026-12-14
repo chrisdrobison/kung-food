@@ -96,13 +96,27 @@ public static class AccountHandlers
         IAccountRepository accounts,
         CancellationToken cancellationToken
     ) =>
-        await accounts.RemovePasskeyAsync(
-            command.AccountId,
-            command.CredentialId,
-            cancellationToken
-        )
-            ? Result.Ok()
-            : Result.Fail(new NoSuchPasskey());
+        Refusal<NoSuchPasskey>(
+            await accounts.RemovePasskeyAsync(
+                command.AccountId,
+                command.CredentialId,
+                cancellationToken
+            )
+        );
+
+    public static async Task<Result> Handle(
+        UnlinkExternalLogin command,
+        IAccountRepository accounts,
+        CancellationToken cancellationToken
+    ) =>
+        Refusal<NoSuchExternalLogin>(
+            await accounts.RemoveExternalLoginAsync(
+                command.AccountId,
+                command.Provider,
+                command.Subject,
+                cancellationToken
+            )
+        );
 
     public static async Task<Result<Account>> Handle(
         SignInWithExternalLogin command,
@@ -193,6 +207,15 @@ public static class AccountHandlers
         IAccountRepository accounts,
         CancellationToken cancellationToken
     ) => Result.Ok(await accounts.ExternalLoginsAsync(query.AccountId, cancellationToken));
+
+    private static Result Refusal<TMissing>(SignInMethodRemoval removal)
+        where TMissing : Error, new() =>
+        removal switch
+        {
+            SignInMethodRemoval.Removed => Result.Ok(),
+            SignInMethodRemoval.NotFound => Result.Fail(new TMissing()),
+            _ => Result.Fail(new LastSignInMethod()),
+        };
 
     private static Error? Refusal(string email, string displayName)
     {

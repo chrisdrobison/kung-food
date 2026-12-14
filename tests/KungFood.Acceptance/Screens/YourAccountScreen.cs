@@ -12,6 +12,21 @@ public sealed class YourAccountScreen(Device device)
     public async Task LinkGoogleAsync() =>
         await SignInMethods.GetByRole(AriaRole.Link, new() { Name = "Link Google" }).ClickAsync();
 
+    public async Task RemoveGoogleAsync()
+    {
+        await SignInMethods
+            .GetByRole(AriaRole.Button, new() { Name = "Remove Google sign-in" })
+            .ClickAsync();
+        await device
+            .Page.GetByRole(AriaRole.Dialog)
+            .GetByRole(AriaRole.Button, new() { Name = "Remove" })
+            .ClickAsync();
+    }
+
+    public async Task ShouldOfferToLinkGoogleAsync() =>
+        await Expect(SignInMethods.GetByRole(AriaRole.Link, new() { Name = "Link Google" }))
+            .ToBeVisibleAsync();
+
     public async Task ShouldShowGoogleLinkedAsync()
     {
         await Expect(SignInMethods).ToContainTextAsync("Linked");

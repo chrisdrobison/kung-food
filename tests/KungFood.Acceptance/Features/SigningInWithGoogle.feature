@@ -15,3 +15,9 @@ Feature: Signing in with Google
     And I continue with Google
     Then I am signed in as "Casey Cook"
     And I am on my household's home screen
+
+  Scenario: A person with a passkey removes the Google account they linked
+    Given "Casey Cook" has created an account and is signed in
+    When I link my Google account
+    And I remove Google from my account
+    Then my account offers to link Google again

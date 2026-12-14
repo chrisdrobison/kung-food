@@ -28,6 +28,7 @@ public static class HouseholdScopeAllowList
                 "The account exists before any household; a first sign-in starts its first.",
             [typeof(LinkExternalLogin)] = AccountBelongsToAPerson,
             [typeof(ListExternalLogins)] = AccountBelongsToAPerson,
+            [typeof(UnlinkExternalLogin)] = AccountBelongsToAPerson,
             [typeof(RegisterAccount)] =
                 "The account exists before any household; registering it starts its first.",
             [typeof(ResolveCaller)] =

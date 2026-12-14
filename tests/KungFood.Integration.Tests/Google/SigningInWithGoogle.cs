@@ -229,6 +229,33 @@ public class SigningInWithGoogle
     }
 
     [Test]
+    public async Task A_removed_google_link_is_gone_from_the_list_and_no_longer_signs_in_to_the_account()
+    {
+        var (account, signedIn) = await PasskeyAccount(new SoftwareAuthenticator());
+        var alex = System.Google.NewPerson();
+        await GoogleFlow.Run(signedIn, System.Google, "/api/auth/google/link", alex);
+        var subject = (await Methods(signedIn))
+            .GetProperty("externalLogins")[0]
+            .GetProperty("subject")
+            .GetString();
+
+        var removed = await signedIn.Delete(
+            $"/api/auth/external-logins/google/{Uri.EscapeDataString(subject!)}"
+        );
+        using var viaGoogle = NewBrowser();
+        await GoogleFlow.Run(viaGoogle, System.Google, "/api/auth/google/sign-in", alex);
+        var googleMe = (
+            await (await viaGoogle.Get("/api/auth/me")).Content.ReadFromJsonAsync<AccountBody>()
+        )!;
+
+        await Assert.That(removed.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert
+            .That((await Methods(signedIn)).GetProperty("externalLogins").GetArrayLength())
+            .IsEqualTo(0);
+        await Assert.That(googleMe.Id).IsNotEqualTo(account.Id);
+    }
+
+    [Test]
     public async Task A_google_identity_already_linked_to_another_account_cannot_be_linked_again()
     {
         var alex = System.Google.NewPerson();

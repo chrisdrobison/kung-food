@@ -9,8 +9,8 @@ import { useEaters } from '@/features/household/useEaters'
 import { useHousehold } from '@/features/household/useHousehold'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import ConnectClaudeSection from '@/features/mcp/ConnectClaudeSection.vue'
-import { googleProblemIn, linkGoogleUrl } from '@/features/session/googleSignIn'
-import { useProvidersStore } from '@/features/session/useProvidersStore'
+import GoogleSignInRows from '@/features/session/GoogleSignInRows.vue'
+import { googleProblemIn } from '@/features/session/googleSignIn'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import { useSignInMethodsStore } from '@/features/session/useSignInMethodsStore'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -19,7 +19,6 @@ import AppChip from '@/ui/AppChip.vue'
 import AppThemeToggle from '@/ui/AppThemeToggle.vue'
 
 const session = useSessionStore()
-const providers = useProvidersStore()
 const methods = useSignInMethodsStore()
 const household = useHouseholdStore()
 const roster = useEaters()
@@ -51,7 +50,6 @@ async function signOut() {
 }
 
 onMounted(async () => {
-  void providers.load()
   void household.resolve().catch(() => undefined)
   void roster.load()
   void current.load()
@@ -96,18 +94,7 @@ onMounted(async () => {
               :tone="passkeys > 0 ? 'good' : 'neutral'"
             />
           </li>
-          <li class="flex min-h-11 flex-wrap items-center justify-between gap-3 py-3">
-            <span>Google</span>
-            <AppChip v-if="methods.googleLinked" label="Linked" tone="good" icon="lucide:check" />
-            <AppButton
-              v-else-if="providers.google"
-              variant="secondary"
-              label="Link Google"
-              external
-              :to="linkGoogleUrl()"
-            />
-            <AppChip v-else label="Not set up on this server" />
-          </li>
+          <GoogleSignInRows />
         </ul>
       </section>
 
