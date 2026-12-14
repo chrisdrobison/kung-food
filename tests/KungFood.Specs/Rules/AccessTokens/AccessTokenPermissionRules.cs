@@ -14,10 +14,11 @@ public class AccessTokenPermissionRules
             (int)AccessTokenPermissions.ChangeShoppingList,
             (int)AccessTokenPermissions.ChangeWeekPlan,
             (int)AccessTokenPermissions.ChangeRecipes,
+            (int)AccessTokenPermissions.ChangeCookLog,
             (int)AccessTokenRules.AllPermissions,
         ];
 
-        await Assert.That(values).IsEquivalentTo([0, 1, 2, 4, 7], CollectionOrdering.Matching);
+        await Assert.That(values).IsEquivalentTo([0, 1, 2, 4, 8, 15], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -26,16 +27,17 @@ public class AccessTokenPermissionRules
     [Arguments(2)]
     [Arguments(3)]
     [Arguments(4)]
-    [Arguments(7)]
+    [Arguments(8)]
+    [Arguments(15)]
     public async Task A_value_made_only_of_defined_permissions_is_defined(int value)
     {
         await Assert.That(AccessTokenRules.IsDefined((AccessTokenPermissions)value)).IsTrue();
     }
 
     [Test]
-    [Arguments(8)]
+    [Arguments(16)]
     [Arguments(64)]
-    [Arguments(2 | 8)]
+    [Arguments(2 | 16)]
     public async Task A_value_with_a_permission_nobody_defined_is_not_defined(int value)
     {
         await Assert.That(AccessTokenRules.IsDefined((AccessTokenPermissions)value)).IsFalse();
@@ -57,6 +59,23 @@ public class AccessTokenPermissionRules
         await Assert.That(AccessTokenRules.Holds(shopping | plan, plan)).IsTrue();
         await Assert.That(AccessTokenRules.Holds(shopping | plan, shopping | plan)).IsTrue();
         await Assert.That(AccessTokenRules.Holds(shopping | plan, shopping | recipes)).IsFalse();
+    }
+
+    [Test]
+    public async Task Only_a_token_that_may_change_the_cook_log_passes_a_check_for_it()
+    {
+        const AccessTokenPermissions cookLog = AccessTokenPermissions.ChangeCookLog;
+
+        await Assert
+            .That(AccessTokenRules.Holds(AccessTokenPermissions.ReadOnly, cookLog))
+            .IsFalse();
+        await Assert
+            .That(AccessTokenRules.Holds(AccessTokenPermissions.ChangeRecipes, cookLog))
+            .IsFalse();
+        await Assert.That(AccessTokenRules.Holds(cookLog, cookLog)).IsTrue();
+        await Assert
+            .That(AccessTokenRules.Holds(AccessTokenRules.AllPermissions, cookLog))
+            .IsTrue();
     }
 
     [Test]

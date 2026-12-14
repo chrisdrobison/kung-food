@@ -147,9 +147,9 @@ public class AccessTokensKeptApart
 
         await Assert.That((int)foundWriter!.Permissions).IsEqualTo(4);
         await Assert.That(foundWriter.Name).IsEqualTo(writer.Name);
-        await Assert.That((int)foundAll!.Permissions).IsEqualTo(7);
+        await Assert.That((int)foundAll!.Permissions).IsEqualTo(15);
         await Assert.That((int)listed.Single(t => t.Id == writer.Id).Permissions).IsEqualTo(4);
-        await Assert.That((int)listed.Single(t => t.Id == all.Id).Permissions).IsEqualTo(7);
+        await Assert.That((int)listed.Single(t => t.Id == all.Id).Permissions).IsEqualTo(15);
     }
 
     [Test]

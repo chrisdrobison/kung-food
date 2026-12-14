@@ -6,7 +6,7 @@ namespace KungFood.Contracts;
 /// <param name="Id">The token's id, used to revoke it.</param>
 /// <param name="Name">What the member called it.</param>
 /// <param name="CreatedAt">When it was made.</param>
-/// <param name="Permissions">What it may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan` and `ChangeRecipes`; none when it only reads.</param>
+/// <param name="Permissions">What it may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` and `ChangeCookLog`; none when it only reads.</param>
 /// <param name="LastUsedAt">When it was last used, to within a minute. Absent until it is first used.</param>
 public sealed record AccessTokenDetail(
     Guid Id,

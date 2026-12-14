@@ -113,7 +113,7 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
             AccessTokenPermissionInvalid => StatusCode(
                 Problems.AccessTokenPermissionInvalid.Status,
                 Problems.AccessTokenPermissionInvalid.Refusing(
-                    "A token's permissions are any of ChangeShoppingList, ChangeWeekPlan and ChangeRecipes, each once."
+                    "A token's permissions are any of ChangeShoppingList, ChangeWeekPlan, ChangeRecipes and ChangeCookLog, each once."
                 )
             ),
             AccessTokenLimitReached => StatusCode(

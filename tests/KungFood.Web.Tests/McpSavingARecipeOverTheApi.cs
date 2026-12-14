@@ -76,6 +76,7 @@ public class McpSavingARecipeOverTheApi
             ("shop", AccessTokenPermissions.ChangeShoppingList, ["update_shopping_list"]),
             ("plan", AccessTokenPermissions.ChangeWeekPlan, ["commit_week_plan"]),
             ("recipes", AccessTokenPermissions.ChangeRecipes, ["save_recipe"]),
+            ("cook log", AccessTokenPermissions.ChangeCookLog, ["log_cook"]),
             (
                 "shop and plan",
                 AccessTokenPermissions.ChangeShoppingList | AccessTokenPermissions.ChangeWeekPlan,
@@ -89,7 +90,7 @@ public class McpSavingARecipeOverTheApi
             (
                 "all",
                 AccessTokenRules.AllPermissions,
-                ["commit_week_plan", "save_recipe", "update_shopping_list"]
+                ["commit_week_plan", "log_cook", "save_recipe", "update_shopping_list"]
             ),
         };
 

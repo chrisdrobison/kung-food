@@ -215,20 +215,20 @@ public static class CookLogHandlers
         {
             if (verdicts.Any(v => v.EaterId == given.EaterId))
                 return Result.Fail<CookLogEntry>(
-                    new CookLogVerdictInvalid(CookLogVerdictProblem.RepeatedEater)
+                    new CookLogVerdictInvalid(CookLogVerdictProblem.RepeatedEater, given.EaterId)
                 );
 
             var name = roster.FirstOrDefault(e => e.Id == given.EaterId)?.Name
                 ?? basis.Verdicts.FirstOrDefault(v => v.EaterId == given.EaterId)?.EaterName;
             if (name is null)
                 return Result.Fail<CookLogEntry>(
-                    new CookLogVerdictInvalid(CookLogVerdictProblem.UnknownEater)
+                    new CookLogVerdictInvalid(CookLogVerdictProblem.UnknownEater, given.EaterId)
                 );
 
             var verdictNote = CookLogRules.CleanNote(given.Note);
             if (verdictNote is { Length: > CookLogRules.VerdictNoteMaxLength })
                 return Result.Fail<CookLogEntry>(
-                    new CookLogNoteTooLong(CookLogRules.VerdictNoteMaxLength)
+                    new CookLogNoteTooLong(CookLogRules.VerdictNoteMaxLength, given.EaterId)
                 );
 
             verdicts.Add(new EaterVerdict(given.EaterId, name, given.Verdict, verdictNote));

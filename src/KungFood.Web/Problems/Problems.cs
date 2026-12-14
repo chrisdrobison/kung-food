@@ -568,7 +568,7 @@ internal static class Problems
         "urn:kungfood:problem:access-token-permission-invalid",
         "The access token's permission is not known",
         StatusCodes.Status400BadRequest,
-        "A member made an access token with a permission name that is not `ChangeShoppingList`, `ChangeWeekPlan` or `ChangeRecipes`, or named one twice."
+        "A member made an access token with a permission name that is not `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` or `ChangeCookLog`, or named one twice."
     );
 
     internal static readonly Problem AccessTokenLimitReached = new(
