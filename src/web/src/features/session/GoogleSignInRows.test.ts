@@ -1,0 +1,124 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { stubViewport } from '@/test/viewport'
+
+let browser: ReturnType<typeof stubPasskeyBrowser>
+
+const google = (subject: string) => ({ provider: 'google', subject, linkedAt: '2026-12-07T10:00:00Z' })
+const unlinkPath = (subject: string) => `DELETE /api/auth/external-logins/google/${subject}`
+
+const open = (methods: () => object, extra: Record<string, () => Response> = {}) =>
+  mountRoutedApp(
+    '/account',
+    {
+      'GET /api/auth/me': () => Response.json(cook),
+      'GET /api/auth/providers': () => Response.json({ google: true }),
+      'GET /api/auth/sign-in-methods': () => Response.json(methods()),
+      ...extra,
+    },
+    true,
+  )
+
+const rows = (root: HTMLElement) => root.querySelectorAll('[data-google-login]')
+const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+const inDialog = (name: string) => dialog()!.querySelector<HTMLButtonElement>(`[data-google-${name}]`)!
+
+beforeEach(() => {
+  localStorage.clear()
+  stubViewport(1280)
+  browser = stubPasskeyBrowser()
+})
+afterEach(() => {
+  browser.restore()
+  vi.unstubAllGlobals()
+})
+
+describe('removing a Google sign-in', () => {
+  it('asks first, then removes the link and shows the Link Google button again', async () => {
+    let logins = [google('sub-1')]
+    const app = await open(() => ({ passkeys: 1, externalLogins: logins }), {
+      [unlinkPath('sub-1')]: () => {
+        logins = []
+        return new Response(null, { status: 204 })
+      },
+    })
+
+    app.root.querySelector<HTMLElement>('[data-google-remove]')!.click()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    expect(dialog()!.textContent).toContain('You will no longer be able to sign in with this Google account.')
+    expect(app.requests.some((r) => r.method === 'DELETE')).toBe(false)
+    inDialog('confirm').click()
+
+    await vi.waitFor(() => expect(rows(app.root).length).toBe(0))
+    expect([...app.root.querySelectorAll('a')].some((a) => a.textContent?.includes('Link Google'))).toBe(true)
+    app.stop()
+  })
+
+  it('removes nothing when the confirmation is cancelled', async () => {
+    const app = await open(() => ({ passkeys: 1, externalLogins: [google('sub-1')] }))
+
+    app.root.querySelector<HTMLElement>('[data-google-remove]')!.click()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    inDialog('cancel').click()
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(app.requests.some((r) => r.method === 'DELETE')).toBe(false)
+    expect(rows(app.root).length).toBe(1)
+    app.stop()
+  })
+
+  it('has a Remove for each of two links and removes the one chosen', async () => {
+    let logins = [google('sub-1'), google('sub-2')]
+    const app = await open(() => ({ passkeys: 0, externalLogins: logins }), {
+      [unlinkPath('sub-2')]: () => {
+        logins = [logins[0]!]
+        return new Response(null, { status: 204 })
+      },
+    })
+
+    const removes = app.root.querySelectorAll<HTMLElement>('[data-google-remove]')
+    expect(removes.length).toBe(2)
+    removes[1]!.click()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    inDialog('confirm').click()
+
+    await vi.waitFor(() => expect(rows(app.root).length).toBe(1))
+    expect(app.requests.filter((r) => r.method === 'DELETE').map((r) => new URL(r.url).pathname)).toEqual([
+      '/api/auth/external-logins/google/sub-2',
+    ])
+    app.stop()
+  })
+
+  it('gives the only way to sign in no button, and says why in one sentence', async () => {
+    const app = await open(() => ({ passkeys: 0, externalLogins: [google('sub-1')] }))
+
+    expect(app.root.querySelector('[data-google-remove]')).toBeNull()
+    expect(app.root.querySelector('[data-google-only]')?.textContent).toBe('It is your only way to sign in.')
+    app.stop()
+  })
+
+  it('says what the server said when it refuses, and shows the list as it now is', async () => {
+    const app = await open(() => ({ passkeys: 1, externalLogins: [google('sub-1')] }), {
+      [unlinkPath('sub-1')]: () =>
+        problem(409, 'It is the only way to sign in', 'This is the only way to sign in, so it cannot be removed.'),
+    })
+
+    app.root.querySelector<HTMLElement>('[data-google-remove]')!.click()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    inDialog('confirm').click()
+
+    await vi.waitFor(() => expect(app.root.querySelector('[data-google-problem]')).not.toBeNull())
+    expect(app.root.querySelector('[data-google-problem]')!.textContent).toContain('cannot be removed')
+    app.stop()
+  })
+
+  it('needs a connection: offline it offers no Remove and says so', async () => {
+    vi.stubGlobal('navigator', { ...navigator, onLine: false })
+    const app = await open(() => ({ passkeys: 1, externalLogins: [google('sub-1')] }))
+
+    expect(app.root.querySelector('[data-google-remove]')).toBeNull()
+    expect(app.root.querySelector('[data-google-offline]')?.textContent).toBe('Removing needs a connection.')
+    app.stop()
+  })
+})

@@ -12,7 +12,7 @@ const signedIn = (methods: object, google = true) => ({
 })
 
 const passkeyOnly = { passkeys: 1, externalLogins: [] }
-const withGoogle = { passkeys: 1, externalLogins: [{ provider: 'google', linkedAt: '2026-12-07T10:00:00Z' }] }
+const withGoogle = { passkeys: 1, externalLogins: [{ provider: 'google', subject: 'sub-1', linkedAt: '2026-12-07T10:00:00Z' }] }
 
 const link = (root: HTMLElement, text: string) =>
   [...root.querySelectorAll('a')].find((a) => a.textContent?.includes(text))

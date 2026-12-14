@@ -539,6 +539,10 @@ export type ExternalLoginSummary = {
      */
     provider: string;
     /**
+     * The provider's identifier for the person, which names the login when it is removed.
+     */
+    subject: string;
+    /**
      * When the account gained this login.
      */
     linkedAt: string;
@@ -3035,6 +3039,48 @@ export type GetSignInMethodsResponses = {
 };
 
 export type GetSignInMethodsResponse = GetSignInMethodsResponses[keyof GetSignInMethodsResponses];
+
+export type UnlinkExternalLoginData = {
+    body?: never;
+    path: {
+        /**
+         * The provider's name, for example `google`.
+         */
+        provider: string;
+        /**
+         * The provider's identifier for the person, as listed by the sign-in methods.
+         */
+        subject: string;
+    };
+    query?: never;
+    url: '/api/auth/external-logins/{provider}/{subject}';
+};
+
+export type UnlinkExternalLoginErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The account has no such login.
+     */
+    404: ProblemDetails;
+    /**
+     * It is the account's only way to sign in.
+     */
+    409: ProblemDetails;
+};
+
+export type UnlinkExternalLoginError = UnlinkExternalLoginErrors[keyof UnlinkExternalLoginErrors];
+
+export type UnlinkExternalLoginResponses = {
+    /**
+     * The login is removed.
+     */
+    204: void;
+};
+
+export type UnlinkExternalLoginResponse = UnlinkExternalLoginResponses[keyof UnlinkExternalLoginResponses];
 
 export type ReadCalendarFeedData = {
     body?: never;

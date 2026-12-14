@@ -157,14 +157,16 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         return true;
     }
 
-    public async Task<bool> RemovePasskeyAsync(
+    public Task<Domain.Accounts.SignInMethodRemoval> RemovePasskeyAsync(
         Guid accountId,
         byte[] credentialId,
         CancellationToken cancellationToken = default
     ) =>
-        await db
-            .Passkeys.Where(p => p.AccountId == accountId && p.CredentialId == credentialId)
-            .ExecuteDeleteAsync(cancellationToken) > 0;
+        RemoveSignInMethodAsync(
+            accountId,
+            db.Passkeys.Where(p => p.AccountId == accountId && p.CredentialId == credentialId),
+            cancellationToken
+        );
 
     public async Task<Domain.Accounts.Account?> FindByExternalLoginAsync(
         string provider,
@@ -218,4 +220,52 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             return false;
         }
     }
+
+    public Task<Domain.Accounts.SignInMethodRemoval> RemoveExternalLoginAsync(
+        Guid accountId,
+        string provider,
+        string subject,
+        CancellationToken cancellationToken = default
+    ) =>
+        RemoveSignInMethodAsync(
+            accountId,
+            db.ExternalLogins.Where(l =>
+                l.AccountId == accountId && l.Provider == provider && l.Subject == subject
+            ),
+            cancellationToken
+        );
+
+    // Every removal for an account takes this lock first, so the count and the delete are one step: two removals,
+    // or a passkey beside a login, cannot each see the other's way in and both go.
+    private Task<Domain.Accounts.SignInMethodRemoval> RemoveSignInMethodAsync<T>(
+        Guid accountId,
+        IQueryable<T> target,
+        CancellationToken cancellationToken
+    )
+        where T : class =>
+        db.InTransactionAsync(
+            async () =>
+            {
+                var key = $"sign-in-methods:{accountId}";
+                await db.Database.ExecuteSqlAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))",
+                    cancellationToken
+                );
+                if (!await target.AnyAsync(cancellationToken))
+                    return Domain.Accounts.SignInMethodRemoval.NotFound;
+
+                var ways =
+                    await db.Passkeys.CountAsync(p => p.AccountId == accountId, cancellationToken)
+                    + await db.ExternalLogins.CountAsync(
+                        l => l.AccountId == accountId,
+                        cancellationToken
+                    );
+                if (ways <= 1)
+                    return Domain.Accounts.SignInMethodRemoval.WouldLeaveNone;
+
+                await target.ExecuteDeleteAsync(cancellationToken);
+                return Domain.Accounts.SignInMethodRemoval.Removed;
+            },
+            cancellationToken
+        );
 }
