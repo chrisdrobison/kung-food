@@ -4,7 +4,7 @@ using KungFood.Testing;
 namespace KungFood.Integration.Tests.RowLevelSecurity;
 
 [InheritsTests]
-public sealed class PostgresCookLogContract : CookLogRepositoryContract
+public class PostgresCookLogContract : CookLogRepositoryContract
 {
     private ContractHost? _host;
 

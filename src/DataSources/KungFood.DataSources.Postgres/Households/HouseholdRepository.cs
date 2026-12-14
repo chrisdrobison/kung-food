@@ -46,7 +46,8 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
             accountId,
             () =>
                 db
-                    .HouseholdMembers.AsNoTracking()
+                    .HouseholdMembers.IgnoreQueryFilters()
+                    .AsNoTracking()
                     .Where(m => m.AccountId == accountId)
                     .Select(m => m.HouseholdId)
                     .OrderBy(id => id)

@@ -11,6 +11,7 @@ public class RepositoriesUnderRowLevelSecurity
     public required RunningSystem System { get; init; }
 
     [Test]
+    [HouseholdScoping.RowLevelSecurityOnly]
     public async Task A_pooled_connection_reused_after_a_command_for_a_household_does_not_still_see_it()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);

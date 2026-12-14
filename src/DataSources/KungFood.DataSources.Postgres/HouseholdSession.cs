@@ -16,14 +16,14 @@ internal static class HouseholdSession
         Guid householdId,
         Func<Task<T>> work,
         CancellationToken cancellationToken
-    ) => RunAsync(db, Household, householdId.ToString(), work, cancellationToken);
+    ) => RunAsync(db, Household, householdId.ToString(), householdId, work, cancellationToken);
 
     public static Task<T> ForAccountAsync<T>(
         this KungFoodDbContext db,
         Guid accountId,
         Func<Task<T>> work,
         CancellationToken cancellationToken
-    ) => RunAsync(db, Account, accountId.ToString(), work, cancellationToken);
+    ) => RunAsync(db, Account, accountId.ToString(), null, work, cancellationToken);
 
     public static Task<T> ForInvitationAsync<T>(
         this KungFoodDbContext db,
@@ -35,6 +35,7 @@ internal static class HouseholdSession
             db,
             InvitationTokenHash,
             Convert.ToHexStringLower(tokenHash),
+            null,
             work,
             cancellationToken
         );
@@ -49,6 +50,7 @@ internal static class HouseholdSession
             db,
             CalendarSecretHash,
             Convert.ToHexStringLower(secretHash),
+            null,
             work,
             cancellationToken
         );
@@ -63,6 +65,7 @@ internal static class HouseholdSession
             db,
             AccessTokenHash,
             Convert.ToHexStringLower(secretHash),
+            null,
             work,
             cancellationToken
         );
@@ -71,6 +74,7 @@ internal static class HouseholdSession
         KungFoodDbContext db,
         string setting,
         string value,
+        Guid? household,
         Func<Task<T>> work,
         CancellationToken cancellationToken
     )
@@ -84,7 +88,17 @@ internal static class HouseholdSession
             $"SELECT set_config({setting}, {value}, true)",
             cancellationToken
         );
-        var result = await work();
+        var previous = db.CurrentHouseholdId;
+        db.CurrentHouseholdId = household ?? previous;
+        T result;
+        try
+        {
+            result = await work();
+        }
+        finally
+        {
+            db.CurrentHouseholdId = previous;
+        }
 
         if (owned is null)
             await db.Database.ExecuteSqlAsync(

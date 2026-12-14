@@ -95,6 +95,7 @@ public class CalendarFeedsUnderRowLevelSecurity
     }
 
     [Test]
+    [HouseholdScoping.RowLevelSecurityOnly]
     public async Task A_secret_hash_alone_lets_the_application_find_one_feed_but_change_nothing()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
@@ -152,6 +153,7 @@ public class CalendarFeedsUnderRowLevelSecurity
     }
 
     [Test]
+    [HouseholdScoping.RowLevelSecurityOnly]
     public async Task Finding_a_household_by_hash_leaves_no_setting_behind()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);

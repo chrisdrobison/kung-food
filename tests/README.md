@@ -63,6 +63,8 @@ App.Models.Answer(ModelAsk.Mentioning("Pancakes"), answer, usage);   // no model
 
 Assert on results and later queries, never on tables. What only an adapter can show behind the handlers' own checks (an index in a race, forced row-level security) stays an adapter test beside them. A fake remains only for what a test cannot run for real: a model, the page fetcher, the clock.
 
+Households are kept apart by the context's query filter and write check as well as by row-level security (ADR 0065). The Integration tier proves the filter alone by running the two-household repository tests again as the database owner (`Integration.Tests/HouseholdScoping/`), and `HouseholdScopeGuard` there fails a household entity with no filter or a raw statement with no `"HouseholdId"`.
+
 ## Rules
 
 1. A project under `tests/` may reference only what the architecture tests allow: Specs reference no data source, EF Core, Npgsql or Aspire, and Testing references only ports and the domain (`DependencyRules`). A port whose adapter needs no infrastructure has its contract run in its own project, as Imaging does, so no Docker is needed. Acceptance references only the AppHost and the stand-ins, which reference nothing of ours, and never touches the database (`AcceptanceRules`).

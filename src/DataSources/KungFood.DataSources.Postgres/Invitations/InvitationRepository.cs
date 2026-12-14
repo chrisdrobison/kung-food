@@ -84,7 +84,8 @@ internal sealed class InvitationRepository(KungFoodDbContext db) : IInvitationRe
             async () =>
             {
                 var found = await db
-                    .Invitations.AsNoTracking()
+                    .Invitations.IgnoreQueryFilters()
+                    .AsNoTracking()
                     .Where(i =>
                         i.TokenHash == tokenHash
                         && i.UsedAt == null
