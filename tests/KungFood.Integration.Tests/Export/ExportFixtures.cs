@@ -2,9 +2,9 @@ using KungFood.Domain.Imports;
 using KungFood.Domain.Recipes;
 using KungFood.Kitchen;
 
-namespace KungFood.Specs.Export;
+namespace KungFood.Integration.Tests.Export;
 
-// Recipes with fixed ids and times, so the files written from them can be compared with files checked in.
+// Recipes with fixed times and, unless a test gives its own, fixed ids, so the files written from them can be compared with files checked in.
 internal static class ExportFixtures
 {
     public static readonly DateTimeOffset Created = new(2026, 11, 2, 10, 20, 30, TimeSpan.Zero);
@@ -12,7 +12,17 @@ internal static class ExportFixtures
 
     public static Guid Id(int n) => new($"00000000-0000-7000-8000-{n:D12}");
 
-    public static Recipe ImportedApplePie() =>
+    // Ids that no other test holds, for a recipe that is kept in a database every test shares.
+    public static Func<int, Guid> OwnIds()
+    {
+        var own = new Dictionary<int, Guid>();
+        return n => own.TryGetValue(n, out var id) ? id : own[n] = Guid.CreateVersion7();
+    }
+
+    public static Recipe ImportedApplePie(Func<int, Guid>? ids = null) =>
+        ImportedApplePieWith(ids ?? Id);
+
+    private static Recipe ImportedApplePieWith(Func<int, Guid> Id) =>
         new(
             Id(1),
             "Grand-mère's Apple Pie",
@@ -101,7 +111,10 @@ internal static class ExportFixtures
             Tags = ["Dessert", "Fall"],
         };
 
-    public static Recipe HandwrittenToast() =>
+    public static Recipe HandwrittenToast(Func<int, Guid>? ids = null) =>
+        HandwrittenToastWith(ids ?? Id);
+
+    private static Recipe HandwrittenToastWith(Func<int, Guid> Id) =>
         new(
             Id(2),
             "Toast",

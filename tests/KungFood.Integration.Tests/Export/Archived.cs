@@ -1,7 +1,7 @@
 using System.Text.Json;
 using KungFood.Application.Export;
 
-namespace KungFood.Specs.Export;
+namespace KungFood.Integration.Tests.Export;
 
 // An archive read to the end: its entries in order with their bytes.
 internal sealed class Archived

@@ -28,5 +28,10 @@
       Link="fixtures/recipe-pages/%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"
     />
+    <None
+      Include="Export/Expected/*.jsonld"
+      Link="Export/Expected/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 </Project>
