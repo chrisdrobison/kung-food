@@ -25,7 +25,7 @@ Server-side AI jobs (import extraction first, photos and plan explanations later
 
 1. No model call is made by any feature yet, and nothing is saved from a model answer. The next slice turns an extraction into a proposal for a person to accept (hard rule 3). No quantity arithmetic is done with model output.
 2. No automatic retry, fallback model or streaming.
-3. No per-household key, no usage screen, no endpoint for usage.
+3. No per-household key, no usage screen, no endpoint for usage (added later: see [ADR 0075](0075-model-usage-on-the-account-page.md)).
 4. No default route for OpenAI or OpenAI-compatible providers: model ids and prices there change often and were not verified, so they are configured.
 
 ## Costs accepted

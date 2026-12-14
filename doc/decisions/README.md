@@ -77,3 +77,4 @@ A test fails when a file has no row or a row has no file.
 | [0071](0071-mcp-cookbook-tools.md) | MCP cookbook tools: `list_cookbooks`, `get_cookbook` and a cookbook filter on `search_recipes` | MCP | accepted |
 | [0072](0072-renaming-and-merging-tags.md) | Renaming and merging tags | recipes | accepted |
 | [0073](0073-access-token-expiry.md) | Access tokens can expire | MCP | accepted |
+| [0075](0075-model-usage-on-the-account-page.md) | A household's model usage is on the account page | models | accepted |
