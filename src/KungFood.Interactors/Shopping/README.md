@@ -10,7 +10,7 @@ The household's one shopping list. Decisions: [ADR 0048](../../../doc/decisions/
 4. An item's amount is `ShoppingSum` in Kitchen (exact sums per dimension, or one estimated total in grams through `FoodWeigher`), worked out on every read and never stored.
 5. Adding twice adds once: `POST .../shopping-list/items` takes an optional client `id`, kept as the contribution's id, and `ShoppingListRules.AddOnce` gives no change when the list already has it.
 6. `UpdateShoppingList` (the MCP tool) applies its entries in order with `ShoppingBatch` (Domain) over the same rules in one update: one version, one notice. A batch with a removal and no `confirm` changes nothing and answers the items it would remove.
-7. Tables `ShoppingLists`, `ShoppingItems`, `ShoppingContributions`: household id on all three, forced row-level security.
+7. Tables `ShoppingLists`, `ShoppingItems`, `ShoppingContributions`: household id on all three.
 
 ## Where things are
 

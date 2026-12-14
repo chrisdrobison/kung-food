@@ -4,7 +4,7 @@ Bringing a Download everything zip back in as a background restore. Decision: [A
 
 ## Rules
 
-1. `StartArchiveRestore` runs only cheap guards (size, entry count, declared sizes, entry names, a manifest), keeps the upload in the blob store, records a queued restore in `IArchiveRestoreRepository` (`ArchiveRestores`, household-scoped, row-level security) and emits `RunArchiveRestore`.
+1. `StartArchiveRestore` runs only cheap guards (size, entry count, declared sizes, entry names, a manifest), keeps the upload in the blob store, records a queued restore in `IArchiveRestoreRepository` (`ArchiveRestores`, household-scoped) and emits `RunArchiveRestore`.
 2. `ArchiveRestorer` first reads every entry once, counting real bytes (size, total and compression-ratio guards). A failure there adds nothing.
 3. Each recipe is rebuilt from its `kungFood` object with `RecipeBuilder` (Recipes) under new ids: version 1, no kept versions. One whose title and content the household already has is skipped.
 4. A photo is handed to the `AddRecipePhoto` handler, so the existing pipeline makes the sizes. Cookbooks are made or filled by name.

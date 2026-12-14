@@ -67,17 +67,12 @@ internal sealed class CalendarFeedRepository(KungFoodDbContext db) : ICalendarFe
         byte[] secretHash,
         CancellationToken cancellationToken = default
     ) =>
-        db.ForCalendarSecretAsync(
-            secretHash,
-            () =>
-                db
-                    .CalendarFeeds.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .Where(f => f.SecretHash == secretHash)
-                    .Select(f => (Guid?)f.HouseholdId)
-                    .FirstOrDefaultAsync(cancellationToken),
-            cancellationToken
-        );
+        db
+            .CalendarFeeds.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(f => f.SecretHash == secretHash)
+            .Select(f => (Guid?)f.HouseholdId)
+            .FirstOrDefaultAsync(cancellationToken);
 
     private async Task<Domain.Calendar.CalendarFeed?> ReadAsync(
         Guid householdId,

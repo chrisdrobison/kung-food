@@ -160,7 +160,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
         Domain.CookLog.CookLogEntry entry,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.InHouseholdTransactionAsync(
             householdId,
             async () =>
             {

@@ -2,7 +2,7 @@ using KungFood.Domain.Foods;
 
 namespace KungFood.DataSources.Postgres.Foods;
 
-/// <summary>A food of the shared catalogue. Reference data: no household, no row-level security.</summary>
+/// <summary>A food of the shared catalogue. Reference data: no household.</summary>
 public sealed class Food
 {
     public string Id { get; set; } = "";

@@ -61,9 +61,9 @@ App.Models.Answer(ModelAsk.Mentioning("Pancakes"), answer, usage);   // no model
 
 `App.Pages` (page fetcher), `App.Models` (model gateway; unavailable unless scripted), `App.Blobs` (counts, failed stores, refused removals around the real blob store) and `App.Images` (refusals and timings per picture around the real processor) are the stand-ins. The page reader, document readers, image processor and model budget are real.
 
-Assert on results and later queries, never on tables. What only an adapter can show behind the handlers' own checks (an index in a race, forced row-level security) stays an adapter test beside them. A fake remains only for what a test cannot run for real: a model, the page fetcher, the clock.
+Assert on results and later queries, never on tables. What only an adapter can show behind the handlers' own checks (an index in a race, a lock) stays an adapter test beside them. A fake remains only for what a test cannot run for real: a model, the page fetcher, the clock.
 
-Households are kept apart by the context's query filter and write check as well as by row-level security (ADR 0065). The Integration tier proves the filter alone by running the two-household repository tests again as the database owner (`Integration.Tests/HouseholdScoping/`), and `HouseholdScopeGuard` there fails a household entity with no filter or a raw statement with no `"HouseholdId"`.
+Households are kept apart by the context's query filter and write check, with no row-level security (ADR 0065). The Integration tier runs each repository against real Postgres with two households, once (`Integration.Tests/HouseholdsApart/`, `<Thing>KeptApart`), and `HouseholdScopeGuard` there fails a household entity with no filter or a raw statement with no `"HouseholdId"`.
 
 ## Rules
 

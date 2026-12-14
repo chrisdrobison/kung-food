@@ -24,7 +24,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
         Func<Domain.Planning.WeekPlan, Domain.Planning.WeekPlan?> change,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.InHouseholdTransactionAsync(
             householdId,
             async () =>
             {

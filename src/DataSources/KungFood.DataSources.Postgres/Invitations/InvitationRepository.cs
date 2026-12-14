@@ -73,74 +73,69 @@ internal sealed class InvitationRepository(KungFoodDbContext db) : IInvitationRe
             cancellationToken
         ) > 0;
 
-    public Task<InvitationAcceptance?> AcceptAsync(
+    public async Task<InvitationAcceptance?> AcceptAsync(
         byte[] tokenHash,
         Guid accountId,
         DateTimeOffset now,
         CancellationToken cancellationToken = default
-    ) =>
-        db.ForInvitationAsync(
-            tokenHash,
+    )
+    {
+        var found = await db
+            .Invitations.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(i =>
+                i.TokenHash == tokenHash
+                && i.UsedAt == null
+                && i.RevokedAt == null
+                && i.ExpiresAt > now
+            )
+            .Select(i => new { i.HouseholdId, i.Id })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (found is null)
+            return null;
+
+        // The row lock makes a second simultaneous accept wait, then match nothing.
+        return await db.InHouseholdTransactionAsync<InvitationAcceptance?>(
+            found.HouseholdId,
             async () =>
             {
-                var found = await db
-                    .Invitations.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .Where(i =>
-                        i.TokenHash == tokenHash
+                if (
+                    await db.HouseholdMembers.AnyAsync(
+                        m => m.HouseholdId == found.HouseholdId && m.AccountId == accountId,
+                        cancellationToken
+                    )
+                )
+                    return new InvitationAcceptance(found.HouseholdId, false);
+
+                var used = await db
+                    .Invitations.Where(i =>
+                        i.HouseholdId == found.HouseholdId
+                        && i.Id == found.Id
                         && i.UsedAt == null
                         && i.RevokedAt == null
                         && i.ExpiresAt > now
                     )
-                    .Select(i => new { i.HouseholdId, i.Id })
-                    .FirstOrDefaultAsync(cancellationToken);
-                if (found is null)
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(i => i.UsedAt, now)
+                                .SetProperty(i => i.UsedBy, accountId),
+                        cancellationToken
+                    );
+                if (used == 0)
                     return null;
 
-                return await db.InHouseholdAsync<InvitationAcceptance?>(
-                    found.HouseholdId,
-                    async () =>
+                db.HouseholdMembers.Add(
+                    new Households.Member
                     {
-                        if (
-                            await db.HouseholdMembers.AnyAsync(
-                                m => m.HouseholdId == found.HouseholdId && m.AccountId == accountId,
-                                cancellationToken
-                            )
-                        )
-                            return new InvitationAcceptance(found.HouseholdId, false);
-
-                        // The row lock makes a second simultaneous accept wait, then match nothing.
-                        var used = await db
-                            .Invitations.Where(i =>
-                                i.HouseholdId == found.HouseholdId
-                                && i.Id == found.Id
-                                && i.UsedAt == null
-                                && i.RevokedAt == null
-                                && i.ExpiresAt > now
-                            )
-                            .ExecuteUpdateAsync(
-                                set =>
-                                    set.SetProperty(i => i.UsedAt, now)
-                                        .SetProperty(i => i.UsedBy, accountId),
-                                cancellationToken
-                            );
-                        if (used == 0)
-                            return null;
-
-                        db.HouseholdMembers.Add(
-                            new Households.Member
-                            {
-                                HouseholdId = found.HouseholdId,
-                                AccountId = accountId,
-                                Role = HouseholdRole.Member,
-                            }
-                        );
-                        await db.SaveChangesAsync(cancellationToken);
-                        return new InvitationAcceptance(found.HouseholdId, true);
-                    },
-                    cancellationToken
+                        HouseholdId = found.HouseholdId,
+                        AccountId = accountId,
+                        Role = HouseholdRole.Member,
+                    }
                 );
+                await db.SaveChangesAsync(cancellationToken);
+                return new InvitationAcceptance(found.HouseholdId, true);
             },
             cancellationToken
         );
+    }
 }

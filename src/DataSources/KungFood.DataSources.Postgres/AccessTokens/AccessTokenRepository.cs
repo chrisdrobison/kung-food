@@ -13,7 +13,7 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
         int limit,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.InHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -82,23 +82,18 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
         byte[] secretHash,
         CancellationToken cancellationToken = default
     ) =>
-        db.ForAccessTokenAsync(
-            secretHash,
-            () =>
-                db
-                    .AccessTokens.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .Where(t => t.SecretHash == secretHash)
-                    .Select(t => new AccessTokenOwner(
-                        t.Id,
-                        t.AccountId,
-                        t.HouseholdId,
-                        (AccessTokenPermissions)t.Permissions,
-                        t.Name
-                    ))
-                    .FirstOrDefaultAsync(cancellationToken),
-            cancellationToken
-        );
+        db
+            .AccessTokens.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(t => t.SecretHash == secretHash)
+            .Select(t => new AccessTokenOwner(
+                t.Id,
+                t.AccountId,
+                t.HouseholdId,
+                (AccessTokenPermissions)t.Permissions,
+                t.Name
+            ))
+            .FirstOrDefaultAsync(cancellationToken);
 
     public async Task TouchAsync(
         Guid householdId,

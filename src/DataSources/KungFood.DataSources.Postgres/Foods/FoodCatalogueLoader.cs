@@ -144,22 +144,15 @@ public static class FoodCatalogueLoader
             ];
     }
 
-    // The tables are household data, held to row-level security even for their owner, so the three read or written here are released
-    // for the rebuild and forced again before the transaction ends.
     private static async Task<int> ReindexAsync(
         KungFoodDbContext db,
         FoodCatalogue catalogue,
         CancellationToken cancellationToken
     )
     {
-        // Writers of these tables take a recipe's row first; holding Recipes makes them wait here, not deadlock with the rebuild.
+        // Holding Recipes makes a recipe write wait for the rebuild: it cannot deadlock with it, nor have its food names overwritten from older lines.
         await db.Database.ExecuteSqlRawAsync(
-            """
-            LOCK TABLE "Recipes" IN SHARE ROW EXCLUSIVE MODE;
-            ALTER TABLE "RecipeIngredientGroups" NO FORCE ROW LEVEL SECURITY;
-            ALTER TABLE "RecipeIngredientLines" NO FORCE ROW LEVEL SECURITY;
-            ALTER TABLE "RecipeSearch" NO FORCE ROW LEVEL SECURITY;
-            """,
+            """LOCK TABLE "Recipes" IN SHARE ROW EXCLUSIVE MODE""",
             cancellationToken
         );
         await db.Database.ExecuteSqlRawAsync(
@@ -203,14 +196,6 @@ public static class FoodCatalogueLoader
             recipes++;
         }
 
-        await db.Database.ExecuteSqlRawAsync(
-            """
-            ALTER TABLE "RecipeIngredientGroups" FORCE ROW LEVEL SECURITY;
-            ALTER TABLE "RecipeIngredientLines" FORCE ROW LEVEL SECURITY;
-            ALTER TABLE "RecipeSearch" FORCE ROW LEVEL SECURITY;
-            """,
-            cancellationToken
-        );
         return recipes;
     }
 }

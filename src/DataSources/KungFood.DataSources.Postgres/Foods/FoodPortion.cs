@@ -2,7 +2,7 @@ using KungFood.Domain.Foods;
 
 namespace KungFood.DataSources.Postgres.Foods;
 
-/// <summary>What an amount of a catalogue food weighs, in the order the seed gives them. Reference data: no household, no row-level security.</summary>
+/// <summary>What an amount of a catalogue food weighs, in the order the seed gives them. Reference data: no household.</summary>
 public sealed class FoodPortion
 {
     public string FoodId { get; set; } = "";

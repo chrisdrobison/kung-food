@@ -4,7 +4,7 @@ var postgres = builder.AddPostgres("postgres").WithImage("pgvector/pgvector").Wi
 
 var database = postgres.AddDatabase("kungfood");
 
-// The migrator connects with the server's own role and creates this one. It owns nothing and cannot bypass row-level security.
+// The migrator connects with the server's own role and creates this one. It owns nothing and cannot read the migration history.
 const string appRole = "kungfood_app";
 var appRolePassword = builder.AddParameter(
     "kungfood-app-password",

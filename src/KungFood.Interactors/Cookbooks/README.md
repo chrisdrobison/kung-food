@@ -6,7 +6,7 @@ Named, ordered collections of a household's recipes. Decision: [ADR 0041](../../
 
 1. `Cookbook` (Domain) holds its recipe ids in order. Recipes do not know their cookbooks.
 2. `CookbookRules` checks the name and description. `TextKey.Of` (shared with `TagKey`) makes the name key, and `(HouseholdId, NameKey)` is unique.
-3. `ICookbookRepository` is `CookbookRepository` over `Cookbooks` and `CookbookRecipes`: household id on both, forced row-level security, cascade from `Recipes` and from `Cookbooks`, a dense `Position`.
+3. `ICookbookRepository` is `CookbookRepository` over `Cookbooks` and `CookbookRecipes`: household id on both, cascade from `Recipes` and from `Cookbooks`, a dense `Position`.
 4. `CookbooksHandlers` answers create, update, delete, list, get, add and remove a recipe, set the order, and the cookbooks of a recipe.
 5. Online only.
 

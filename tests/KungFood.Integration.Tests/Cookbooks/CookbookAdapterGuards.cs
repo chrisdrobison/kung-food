@@ -1,5 +1,5 @@
 using KungFood.Domain.Cookbooks;
-using KungFood.Integration.Tests.RowLevelSecurity;
+using KungFood.Integration.Tests.HouseholdsApart;
 using KungFood.Repositories;
 using KungFood.Testing;
 using Microsoft.Extensions.DependencyInjection;
