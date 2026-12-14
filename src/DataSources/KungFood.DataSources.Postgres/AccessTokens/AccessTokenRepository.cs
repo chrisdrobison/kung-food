@@ -86,7 +86,8 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
             secretHash,
             () =>
                 db
-                    .AccessTokens.AsNoTracking()
+                    .AccessTokens.IgnoreQueryFilters()
+                    .AsNoTracking()
                     .Where(t => t.SecretHash == secretHash)
                     .Select(t => new AccessTokenOwner(
                         t.Id,

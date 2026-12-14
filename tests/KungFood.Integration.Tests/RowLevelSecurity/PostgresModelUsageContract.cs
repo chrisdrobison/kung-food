@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace KungFood.Integration.Tests.RowLevelSecurity;
 
 [InheritsTests]
-public sealed class PostgresModelUsageContract : ModelUsageRepositoryContract
+public class PostgresModelUsageContract : ModelUsageRepositoryContract
 {
     private readonly List<ServiceProvider> _hosts = [];
 

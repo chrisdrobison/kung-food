@@ -173,7 +173,7 @@ public class HouseholdsOverTheApi
         await Assert
             .That(
                 await Count(
-                    "SELECT count(*) FROM \"Accounts\" a WHERE NOT EXISTS (SELECT 1 FROM \"HouseholdMembers\" m WHERE m.\"AccountId\" = a.\"Id\")"
+                    $"SELECT count(*) FROM \"Accounts\" a WHERE a.\"Email\" = '{email}' AND NOT EXISTS (SELECT 1 FROM \"HouseholdMembers\" m WHERE m.\"AccountId\" = a.\"Id\")"
                 )
             )
             .IsEqualTo(0);

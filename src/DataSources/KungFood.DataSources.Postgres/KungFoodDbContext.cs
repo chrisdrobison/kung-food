@@ -15,11 +15,14 @@ using KungFood.DataSources.Postgres.RecipePhotos;
 using KungFood.DataSources.Postgres.Recipes;
 using KungFood.DataSources.Postgres.Shopping;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace KungFood.DataSources.Postgres;
 
 public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : DbContext(options)
 {
+    internal Guid? CurrentHouseholdId { get; set; }
+
     public DbSet<Account> Accounts => Set<Account>();
 
     public DbSet<Passkey> Passkeys => Set<Passkey>();
@@ -761,5 +764,63 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasForeignKey(c => c.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<Household>().HasQueryFilter(h => h.Id == CurrentHouseholdId);
+        foreach (var type in modelBuilder.Model.GetEntityTypes())
+            if (type.BaseType is null && HouseholdScope.PropertyOf(type) is { Name: "HouseholdId" })
+                FilterMethod.MakeGenericMethod(type.ClrType).Invoke(this, [modelBuilder]);
+    }
+
+    private static readonly System.Reflection.MethodInfo FilterMethod =
+        typeof(KungFoodDbContext).GetMethod(
+            nameof(FilterToCurrentHousehold),
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance
+        )!;
+
+    private void FilterToCurrentHousehold<T>(ModelBuilder modelBuilder)
+        where T : class =>
+        modelBuilder
+            .Entity<T>()
+            .HasQueryFilter(e => EF.Property<Guid>(e, "HouseholdId") == CurrentHouseholdId);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        RefuseOtherHouseholds();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default
+    )
+    {
+        RefuseOtherHouseholds();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void RefuseOtherHouseholds()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (
+                entry.State
+                is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            )
+                continue;
+            if (HouseholdScope.PropertyOf(entry.Metadata) is not { } property)
+                continue;
+
+            var member = entry.Property(property.Name);
+            var values = entry.State switch
+            {
+                EntityState.Added => [member.CurrentValue],
+                EntityState.Deleted => [member.OriginalValue],
+                _ => new[] { member.CurrentValue, member.OriginalValue },
+            };
+            if (values.Any(v => v is not Guid id || id != CurrentHouseholdId))
+                throw new InvalidOperationException(
+                    $"{entry.Metadata.DisplayName()} row is not in the household this context is working in."
+                );
+        }
     }
 }

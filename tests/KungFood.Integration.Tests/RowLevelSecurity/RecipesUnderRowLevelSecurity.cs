@@ -486,6 +486,24 @@ public class RecipesUnderRowLevelSecurity
         await Assert.That(none).IsEmpty();
     }
 
+    [Test]
+    public async Task The_ingredient_lines_of_a_household_are_read_and_never_another_households()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
+        var mine = Sample("Mine");
+        var theirs = Sample("Theirs");
+        await recipes.AddAsync(seeded.HouseholdA, mine, seeded.AccountA);
+        await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
+
+        var lines = await recipes.ListIngredientLinesAsync(seeded.HouseholdA);
+
+        await Assert.That(lines.Select(l => l.RecipeId).Distinct()).IsEquivalentTo([mine.Id]);
+        await Assert.That(lines).Count().IsEqualTo(3);
+    }
+
     private static Recipe Sample(string title) =>
         new(
             Guid.NewGuid(),

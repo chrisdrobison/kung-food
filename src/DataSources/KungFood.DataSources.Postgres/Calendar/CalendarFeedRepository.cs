@@ -71,7 +71,8 @@ internal sealed class CalendarFeedRepository(KungFoodDbContext db) : ICalendarFe
             secretHash,
             () =>
                 db
-                    .CalendarFeeds.AsNoTracking()
+                    .CalendarFeeds.IgnoreQueryFilters()
+                    .AsNoTracking()
                     .Where(f => f.SecretHash == secretHash)
                     .Select(f => (Guid?)f.HouseholdId)
                     .FirstOrDefaultAsync(cancellationToken),

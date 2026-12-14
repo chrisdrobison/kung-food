@@ -47,6 +47,7 @@ public class InvitationsUnderRowLevelSecurity
     }
 
     [Test]
+    [HouseholdScoping.RowLevelSecurityOnly]
     public async Task Accepting_by_token_adds_a_member_in_the_invitations_household_and_leaves_no_setting_behind()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
@@ -119,6 +120,7 @@ public class InvitationsUnderRowLevelSecurity
     }
 
     [Test]
+    [HouseholdScoping.RowLevelSecurityOnly]
     public async Task A_token_hash_alone_lets_the_application_find_one_invitation_but_change_nothing()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);

@@ -281,6 +281,7 @@ public class AccessTokensUnderRowLevelSecurity
     }
 
     [Test]
+    [HouseholdScoping.RowLevelSecurityOnly]
     public async Task A_secret_hash_alone_reveals_one_token_row_and_changes_nothing()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
@@ -331,6 +332,7 @@ public class AccessTokensUnderRowLevelSecurity
     }
 
     [Test]
+    [HouseholdScoping.RowLevelSecurityOnly]
     public async Task Finding_an_owner_by_hash_leaves_no_setting_behind()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
