@@ -29,6 +29,13 @@ public sealed class SigningInWithGoogleSteps(AppScreens screens, Visitor visitor
         await screens.Google.ChooseAccountAsync(visitor.GoogleEmail, visitor.Name);
     }
 
+    [When("I remove Google from my account")]
+    public Task WhenIRemoveGoogleFromMyAccount() => screens.YourAccount.RemoveGoogleAsync();
+
+    [Then("my account offers to link Google again")]
+    public Task ThenMyAccountOffersToLinkGoogleAgain() =>
+        screens.YourAccount.ShouldOfferToLinkGoogleAsync();
+
     [Then("my account shows Google as linked")]
     public Task ThenMyAccountShowsGoogleAsLinked() =>
         screens.YourAccount.ShouldShowGoogleLinkedAsync();

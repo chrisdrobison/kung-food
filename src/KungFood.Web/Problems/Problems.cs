@@ -655,6 +655,20 @@ internal static class Problems
         "The Google identity is already linked to another account."
     );
 
+    internal static readonly Problem NoSuchExternalLogin = new(
+        "urn:kungfood:problem:no-such-external-login",
+        "The account has no such login",
+        StatusCodes.Status404NotFound,
+        "The account has no login with that provider and subject."
+    );
+
+    internal static readonly Problem LastSignInMethod = new(
+        "urn:kungfood:problem:last-sign-in-method",
+        "It is the only way to sign in",
+        StatusCodes.Status409Conflict,
+        "The login is the account's only way to sign in, so it cannot be removed."
+    );
+
     internal static readonly Problem MissingRequestHeader = new(
         "urn:kungfood:problem:missing-request-header",
         "The request header is missing",

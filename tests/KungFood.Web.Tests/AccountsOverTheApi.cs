@@ -49,4 +49,61 @@ public class AccountsOverTheApi
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
     }
+
+    [Test]
+    public async Task Unlinking_a_login_sends_the_signed_in_accounts_own_id_and_answers_204()
+    {
+        using var site = new EdgeOnlySite();
+        site.Bus.WhenInvokedMessageOf<UnlinkExternalLogin>(c =>
+                c.AccountId == Sam && c.Provider == "google" && c.Subject == "sub-1"
+            )
+            .RespondWith(Result.Ok());
+
+        var response = await site.Client(Sam).DeleteAsync("/api/auth/external-logins/google/sub-1");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+    }
+
+    [Test]
+    public async Task Unlinking_with_nobody_signed_in_is_a_401_and_sends_nothing()
+    {
+        using var site = new EdgeOnlySite();
+
+        var response = await site.Client().DeleteAsync("/api/auth/external-logins/google/sub-1");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Unlinking_a_login_the_account_does_not_have_is_a_404_with_its_problem()
+    {
+        using var site = new EdgeOnlySite();
+        site.Bus.WhenInvokedMessageOf<UnlinkExternalLogin>(_ => true)
+            .RespondWith(Result.Fail(new NoSuchExternalLogin()));
+
+        var response = await site.Client(Sam).DeleteAsync("/api/auth/external-logins/google/sub-1");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:no-such-external-login");
+    }
+
+    [Test]
+    public async Task Unlinking_the_only_way_to_sign_in_is_a_409_with_its_problem()
+    {
+        using var site = new EdgeOnlySite();
+        site.Bus.WhenInvokedMessageOf<UnlinkExternalLogin>(_ => true)
+            .RespondWith(Result.Fail(new LastSignInMethod()));
+
+        var response = await site.Client(Sam).DeleteAsync("/api/auth/external-logins/google/sub-1");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:last-sign-in-method");
+    }
 }

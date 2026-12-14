@@ -754,6 +754,70 @@
         }
       }
     },
+    "/api/auth/external-logins/{provider}/{subject}": {
+      "delete": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Removes a linked outside login from the signed-in account. An account keeps at least one way to sign in.",
+        "operationId": "UnlinkExternalLogin",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "description": "The provider\u0027s name, for example \u0060google\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "path",
+            "description": "The provider\u0027s identifier for the person, as listed by the sign-in methods.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The login is removed."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account has no such login.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is the account\u0027s only way to sign in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/calendar/{secret}.ics": {
       "get": {
         "tags": [
@@ -7524,6 +7588,7 @@
       "ExternalLoginSummary": {
         "required": [
           "provider",
+          "subject",
           "linkedAt"
         ],
         "type": "object",
@@ -7531,6 +7596,10 @@
           "provider": {
             "type": "string",
             "description": "The provider\u0027s name, for example \u0060google\u0060."
+          },
+          "subject": {
+            "type": "string",
+            "description": "The provider\u0027s identifier for the person, which names the login when it is removed."
           },
           "linkedAt": {
             "type": "string",
