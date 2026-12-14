@@ -14,6 +14,8 @@ public sealed class ScriptedModels : IModelGateway
     private readonly List<(Func<ModelAsk, bool> When, Func<Type, object> Outcome)> _rules = [];
     private readonly List<ModelAsk> _asked = [];
 
+    public bool IsConfigured => true;
+
     public void Answer<T>(Func<ModelAsk, bool> when, T value, ModelUsage usage) =>
         Add<T>(when, _ => ModelOutcome<T>.Answered(new ModelAnswer<T>(value, usage)));
 

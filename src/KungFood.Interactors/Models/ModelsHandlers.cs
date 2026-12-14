@@ -12,6 +12,7 @@ public static class ModelsHandlers
         GetModelUsage query,
         IModelUsageRepository usage,
         ModelBudget budget,
+        IModelGateway gateway,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -23,7 +24,9 @@ public static class ModelsHandlers
             budget.MonthlyCapUsd,
             spend.Calls,
             month.Start,
-            month.End
+            month.End,
+            gateway.IsConfigured,
+            budget.IsSpent(spend.CostUsd)
         );
     }
 }

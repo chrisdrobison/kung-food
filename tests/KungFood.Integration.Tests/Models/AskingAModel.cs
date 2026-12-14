@@ -58,6 +58,17 @@ public class AskingAModel
     }
 
     [Test]
+    public async Task The_usage_says_whether_a_model_is_configured_and_whether_the_budget_is_spent()
+    {
+        var sam = await App.NewHouseholdAsync();
+
+        var summary = await UsageOfAsync(sam);
+
+        await Assert.That(summary.ModelConfigured).IsTrue();
+        await Assert.That(summary.BudgetSpent).IsFalse();
+    }
+
+    [Test]
     public async Task With_no_model_available_the_caller_is_told_so_and_nothing_is_recorded()
     {
         var sam = await App.NewHouseholdAsync();
@@ -91,6 +102,7 @@ public class AskingAModel
         await Assert.That(((ModelBudgetSpent)error).CapUsd).IsEqualTo(1m);
         await Assert.That(App.Models.Asked(ModelAsk.Mentioning(input)).Count).IsEqualTo(sentBefore);
         await Assert.That((await UsageOfAsync(sam)).Calls).IsEqualTo(callsBefore);
+        await Assert.That((await UsageOfAsync(sam)).BudgetSpent).IsTrue();
     }
 
     [Test]

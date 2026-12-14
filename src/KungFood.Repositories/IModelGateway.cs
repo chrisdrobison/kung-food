@@ -8,6 +8,9 @@ namespace KungFood.Repositories;
 /// </summary>
 public interface IModelGateway
 {
+    /// <summary>False when no provider is set up, so every call would be unavailable.</summary>
+    bool IsConfigured { get; }
+
     /// <summary>Asks for a <typeparamref name="T"/> by the capability's configured model, and checks the answer against the schema of <typeparamref name="T"/>.</summary>
     Task<ModelOutcome<T>> AskAsync<T>(
         ModelCapability capability,
