@@ -9,6 +9,7 @@ import { useEaters } from '@/features/household/useEaters'
 import { useHousehold } from '@/features/household/useHousehold'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import ConnectClaudeSection from '@/features/mcp/ConnectClaudeSection.vue'
+import ModelUsageSection from '@/features/models/ModelUsageSection.vue'
 import GoogleSignInRows from '@/features/session/GoogleSignInRows.vue'
 import { googleProblemIn } from '@/features/session/googleSignIn'
 import { useSessionStore } from '@/features/session/useSessionStore'
@@ -108,6 +109,8 @@ onMounted(async () => {
         <h2 id="appearance" class="text-lg font-semibold">Appearance</h2>
         <AppThemeToggle class="mt-4" />
       </section>
+
+      <ModelUsageSection :key="switches" />
 
       <ConnectClaudeSection :key="switches" />
 

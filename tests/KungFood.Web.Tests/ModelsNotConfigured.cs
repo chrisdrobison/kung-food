@@ -14,10 +14,15 @@ public class ModelsNotConfigured
     {
         using var site = new BuiltSite();
 
-        var outcome = await site
-            .Services.GetRequiredService<IModelGateway>()
-            .AskAsync<Probe>(ModelCapability.ExtractRecipe, "Read it.", "A page.");
+        var gateway = site.Services.GetRequiredService<IModelGateway>();
 
+        var outcome = await gateway.AskAsync<Probe>(
+            ModelCapability.ExtractRecipe,
+            "Read it.",
+            "A page."
+        );
+
+        await Assert.That(gateway.IsConfigured).IsFalse();
         await Assert.That(outcome.Kind).IsEqualTo(ModelOutcomeKind.Unavailable);
         await Assert
             .That(site.Services.GetRequiredService<ModelBudget>().MonthlyCapUsd)
@@ -37,6 +42,6 @@ public class ModelsNotConfigured
         var health = await client.GetAsync("/api/auth/providers");
 
         await Assert.That(health.IsSuccessStatusCode).IsTrue();
-        await Assert.That(site.Services.GetRequiredService<IModelGateway>()).IsNotNull();
+        await Assert.That(site.Services.GetRequiredService<IModelGateway>().IsConfigured).IsTrue();
     }
 }

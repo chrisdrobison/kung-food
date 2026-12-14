@@ -4022,6 +4022,60 @@
         }
       }
     },
+    "/api/households/{householdId}/model-usage": {
+      "get": {
+        "tags": [
+          "ModelUsage"
+        ],
+        "summary": "Reads the household\u0027s model usage this calendar month (UTC).",
+        "description": "Any member may read it. The amounts are US dollars, the unit the cap is set in, and are not rounded.",
+        "operationId": "GetModelUsage",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The spend, the cap, the number of calls and when the month ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelUsageDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/recipes/{recipeId}/photo": {
       "put": {
         "tags": [
@@ -8889,6 +8943,60 @@
         },
         "description": "An access token just made, with its secret, shown once. It cannot be read again."
       },
+      "ModelUsageDetail": {
+        "required": [
+          "modelConfigured",
+          "budgetSpent",
+          "spentUsd",
+          "capUsd",
+          "calls",
+          "resetsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "modelConfigured": {
+            "type": "boolean",
+            "description": "False when the server has no model provider set up; then nothing is spent and the figures only repeat the cap."
+          },
+          "budgetSpent": {
+            "type": "boolean",
+            "description": "True at or over the cap, so no model is asked until \u0060ResetsAt\u0060; a cap of zero is always spent."
+          },
+          "spentUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What this month\u0027s calls cost, in US dollars, exactly as recorded.",
+            "format": "double"
+          },
+          "capUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The most the household may spend in a month, in US dollars.",
+            "format": "double"
+          },
+          "calls": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many calls are counted.",
+            "format": "int32"
+          },
+          "resetsAt": {
+            "type": "string",
+            "description": "The first instant of next month, when spending starts again from nothing.",
+            "format": "date-time"
+          }
+        },
+        "description": "What the household has spent on model calls this calendar month (UTC), against its monthly cap."
+      },
       "NewAccessToken": {
         "required": [
           "name"
@@ -11701,6 +11809,9 @@
     },
     {
       "name": "Invitations"
+    },
+    {
+      "name": "ModelUsage"
     },
     {
       "name": "RecipePhotos"
