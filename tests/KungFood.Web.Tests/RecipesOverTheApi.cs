@@ -550,6 +550,8 @@ public class RecipesOverTheApi
         await Assert
             .That(problem.TryGetProperty("field", out var named) ? named.GetString() : null)
             .IsEqualTo(field);
+        if (field is not null)
+            await Assert.That(problem.GetProperty("detail").GetString()).Contains(field);
         await Assert
             .That(problem.TryGetProperty("reason", out var given) ? given.GetString() : null)
             .IsEqualTo(reason);
