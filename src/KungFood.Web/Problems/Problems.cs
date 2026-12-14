@@ -46,6 +46,20 @@ internal static class Problems
         "No household has that id, or the signed-in account is not a member of it. The two cases are the same response."
     );
 
+    internal static readonly Problem HouseholdNameMissing = new(
+        "urn:kungfood:problem:household-name-missing",
+        "The household's name is missing",
+        StatusCodes.Status400BadRequest,
+        "A household's name is empty once trimmed."
+    );
+
+    internal static readonly Problem HouseholdNameTooLong = new(
+        "urn:kungfood:problem:household-name-too-long",
+        "The household's name is too long",
+        StatusCodes.Status400BadRequest,
+        "A household's name is over 100 characters."
+    );
+
     internal static readonly Problem EaterNameMissing = new(
         "urn:kungfood:problem:eater-name-missing",
         "The eater's name is missing",
@@ -505,7 +519,7 @@ internal static class Problems
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",
         StatusCodes.Status403Forbidden,
-        "A member who is not an owner of the household tried to create, list or revoke its invitations."
+        "A member who is not an owner of the household tried to rename the household or to create, list or revoke its invitations."
     );
 
     internal static readonly Problem NoSuchInvitation = new(

@@ -1,5 +1,6 @@
 using FluentResults;
 using KungFood.Application.Households;
+using KungFood.Application.Invitations;
 using KungFood.Contracts;
 using KungFood.Domain.Households;
 using KungFood.Web.Auth;
@@ -62,9 +63,52 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
         return read.IsSuccess ? Ok(read.Value.ToSummary(caller.AccountId)) : Refused(read);
     }
 
+    /// <summary>Renames the household. Only an owner may.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="request">What the household becomes.</param>
+    /// <response code="200">The household as renamed.</response>
+    /// <response code="400">The name is empty or too long, or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="403">The signed-in account is a member but not an owner.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    [HttpPut("{householdId:guid}", Name = "RenameHousehold")]
+    [Authorize(Policy = HouseholdMemberPolicy.Name)]
+    [ProducesResponseType<HouseholdSummary>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<HouseholdSummary>> Rename(
+        Guid householdId,
+        HouseholdChanges request,
+        CancellationToken cancellationToken
+    )
+    {
+        var caller = HttpContext.Caller();
+        var renamed = await bus.InvokeAsync<Result<Household>>(
+            new RenameHousehold(caller, request.Name ?? ""),
+            cancellationToken
+        );
+        return renamed.IsSuccess ? Ok(renamed.Value.ToSummary(caller.AccountId)) : Refused(renamed);
+    }
+
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
         {
+            HouseholdNameMissing => StatusCode(
+                Problems.HouseholdNameMissing.Status,
+                Problems.HouseholdNameMissing.Refusing("A household needs a name.")
+            ),
+            HouseholdNameTooLong refusal => StatusCode(
+                Problems.HouseholdNameTooLong.Status,
+                Problems.HouseholdNameTooLong.Refusing(
+                    $"A household's name is at most {refusal.Limit} characters."
+                )
+            ),
+            NotAnOwner => StatusCode(
+                Problems.OwnerOnly.Status,
+                Problems.OwnerOnly.Refusing("Only an owner of the household may rename it.")
+            ),
             NoSuchHousehold => StatusCode(
                 Problems.NoSuchHousehold.Status,
                 Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)

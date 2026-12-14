@@ -23,4 +23,7 @@ public interface IHouseholdRepository
         Guid accountId,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>Keeps a new name for the household. Does nothing when there is no such household.</summary>
+    Task RenameAsync(Guid householdId, string name, CancellationToken cancellationToken = default);
 }
