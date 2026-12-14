@@ -1,6 +1,7 @@
 using FluentResults;
 using KungFood.Application.Eaters;
 using KungFood.Domain.Eaters;
+using KungFood.Domain.Foods;
 using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.UseCases;
 using KungFood.Testing;
@@ -136,9 +137,7 @@ public class KeepingFoodsAnEaterDoesNotEat
     {
         var sam = await SignedUp.RegisterAsync(App, "Sam");
         var robin = await AddRobin(sam);
-        var ids = InMemoryFoodCatalogue
-            .Seeded.Foods.Select(f => f.Id)
-            .Take(EaterFoodRules.MaxPerEater);
+        var ids = FoodSeed.Foods.Select(f => f.Id).Take(EaterFoodRules.MaxPerEater);
 
         var fifty = await App.Send<Result<Eater>>(
             new SetEaterFoods(sam.Caller, robin.Id, [.. ids.Select(Avoids)])

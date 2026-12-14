@@ -7,7 +7,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Testing;
 
-/// <summary>What every <see cref="IWeekPlanRepository"/> does. The in-memory fake and the Postgres adapter both inherit it.</summary>
+/// <summary>What every <see cref="IWeekPlanRepository"/> does. The Postgres adapter inherits it.</summary>
 public abstract class WeekPlanRepositoryContract
 {
     private static readonly DateOnly ThisMonday = new(2026, 12, 14);

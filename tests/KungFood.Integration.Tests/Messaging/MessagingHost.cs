@@ -1,4 +1,6 @@
+using Aspire.Hosting.Testing;
 using KungFood.DataSources.Postgres;
+using KungFood.DataSources.S3;
 using KungFood.Interactors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -52,11 +54,12 @@ public sealed class MessagingHost : IAsyncDisposable
 
     public static async Task<MessagingHost> Start(
         string connectionString,
-        Action<IServiceCollection>? replace = null
+        Action<IServiceCollection>? replace = null,
+        RunningSystem? withBlobStoreOf = null
     )
     {
         var log = new ProbeLog();
-        var host = Build(connectionString, log, replace);
+        var host = Build(connectionString, log, replace, withBlobStoreOf);
         await host.StartAsync();
         return new MessagingHost(host, log);
     }
@@ -72,12 +75,24 @@ public sealed class MessagingHost : IAsyncDisposable
     private static IHost Build(
         string connectionString,
         ProbeLog log,
-        Action<IServiceCollection>? replace = null
+        Action<IServiceCollection>? replace = null,
+        RunningSystem? withBlobStoreOf = null
     )
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
         builder.Configuration["ConnectionStrings:kungfood"] = connectionString;
         builder.AddKungFoodPostgres();
+        if (withBlobStoreOf is not null)
+        {
+            // The SDK reads credentials from the environment; the emulator takes any non-empty pair.
+            Environment.SetEnvironmentVariable("AWS_ACCESS_KEY_ID", "test");
+            Environment.SetEnvironmentVariable("AWS_SECRET_ACCESS_KEY", "test");
+            builder.Configuration["AWS:ServiceURL"] = withBlobStoreOf
+                .App.GetEndpoint("s3", "edge")
+                .ToString();
+            builder.Configuration["AWS:AuthenticationRegion"] = "us-east-1";
+            builder.AddKungFoodS3();
+        }
         builder.AddKungFoodInteractors(options =>
         {
             options.Discovery.IncludeAssembly(typeof(MessagingHost).Assembly);
