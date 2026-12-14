@@ -15,3 +15,5 @@ aspire.config.json
 dist/
 *.feature.cs
 src/web/test-results/
+src/KungFood.Web/Internal/
+artifacts/

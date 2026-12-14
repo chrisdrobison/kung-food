@@ -1,3 +1,4 @@
+using JasperFx;
 using KungFood.DataSources.Documents;
 using KungFood.DataSources.Imaging;
 using KungFood.DataSources.Models;
@@ -41,7 +42,11 @@ switch (ModelsOptions.From(builder.Configuration).Provider)
         builder.AddKungFoodOpenAICompatibleModels();
         break;
 }
-builder.AddKungFoodInteractors(options => options.UseKungFoodPostgres(builder.Configuration));
+builder.AddKungFoodInteractors(options =>
+{
+    options.ApplicationAssembly = typeof(Program).Assembly;
+    options.UseKungFoodPostgres(builder.Configuration);
+});
 builder.AddApi();
 builder.AddAuth();
 builder.AddMcp();
@@ -59,4 +64,4 @@ app.MapKungFoodLive("/api/households/{householdId:guid}/live")
     .RequireAuthorization(HouseholdMemberPolicy.Name);
 app.MapWebApp();
 
-app.Run();
+return await app.RunJasperFxCommands(args);

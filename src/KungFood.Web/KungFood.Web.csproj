@@ -13,6 +13,10 @@
   <ItemGroup>
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
   </ItemGroup>
+  <!-- codegen write puts the Wolverine handlers here; only Publish-Web and Test-Integration build them in (ADR 0066). -->
+  <ItemGroup Condition="'$(PregeneratedWolverine)' != 'true'">
+    <Compile Remove="Internal/Generated/**" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../KungFood.Application/KungFood.Application.csproj" />
     <ProjectReference Include="../KungFood.Interactors/KungFood.Interactors.csproj" />
@@ -33,6 +37,13 @@
   <ItemGroup>
     <InternalsVisibleTo Include="KungFood.Web.Tests" />
   </ItemGroup>
+  <!-- Production starts from pre-generated code, so a publish without it would make an image that fails to start. -->
+  <Target Name="RequirePregeneratedWolverine" BeforeTargets="PrepareForPublish">
+    <Error
+      Condition="'$(PregeneratedWolverine)' != 'true' Or !Exists('$(MSBuildProjectDirectory)/Internal/Generated/WolverineHandlers/GeneratedHandlerRegistry.cs')"
+      Text="Publish with ./build.ps1 Publish-Web, which writes the Wolverine handler code first (ADR 0066)."
+    />
+  </Target>
   <PropertyGroup>
     <WebAppDirectory>$(MSBuildProjectDirectory)/../web/</WebAppDirectory>
   </PropertyGroup>

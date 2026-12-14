@@ -21,6 +21,8 @@ public static class InteractorServices
 
         builder.Services.AddWolverine(options =>
         {
+            options.EnableRelayOfUserName = false;
+
             options.Discovery.IncludeAssembly(typeof(InteractorServices).Assembly);
 
             // The adapter is internal to its data source, so generated code cannot construct it.

@@ -15,7 +15,8 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
    The Google routes are GET navigations, so the `X-KF-Request` rule never applies to them; the handler's state and correlation cookie are their forgery defence. Any other write route needs the header.
 5. Each refusal from `KungFood.Application` becomes a problem listed in [doc/problems.md](../../doc/problems.md) (`ProblemRules`; the file is generated, `./build.ps1 Generate-Problems`).
 6. The committed OpenAPI document `src/web/openapi.json` matches what this project serves (`OpenApiContract`).
-7. The root holds `Program.cs` and `AssemblyInfo.cs` only. Every other file goes in a folder named for what it holds (`WebLayoutRules`, hard rule 17).
+7. Production starts from pre-generated Wolverine code. `Internal/Generated` is written by `./build.ps1 Generate-Code`, never committed, and compiled in only by `./build.ps1 Publish-Web` (`PregeneratedWolverine=true`); `Program.cs` sets `ApplicationAssembly` to this assembly and ends in `RunJasperFxCommands` ([ADR 0066](../../doc/decisions/0066-pre-generated-handler-code-in-production.md)). `ProductionStart` in the Integration tier proves it.
+8. The root holds `Program.cs` and `AssemblyInfo.cs` only. Every other file goes in a folder named for what it holds (`WebLayoutRules`, hard rule 17).
 
 ## Where things go
 
