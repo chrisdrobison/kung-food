@@ -46,4 +46,17 @@ public sealed class TaggingRecipesSteps(AppScreens screens, RecipeSeeder recipes
     [Then("the list shows the recipes {string}, {string} and {string}")]
     public Task ThenTheListShowsThree(string a, string b, string c) =>
         screens.Tags.ShouldListAsync([a, b, c], null);
+
+    [When("I rename the tag {string} to {string}")]
+    public Task WhenIRenameTheTag(string from, string to) => screens.Tags.RenameAsync(from, to);
+
+    [Then("the tag filter offers {string} and {string}")]
+    public Task ThenTheFilterOffersTwo(string a, string b) => screens.Tags.ShouldOfferAsync([a, b]);
+
+    [Then("the tag filter offers only {string}")]
+    public Task ThenTheFilterOffersOne(string a) => screens.Tags.ShouldOfferAsync([a]);
+
+    [Then("the list shows the recipes {string} and {string} and says {string}")]
+    public Task ThenTheListShowsTwoAndSays(string a, string b, string status) =>
+        screens.Tags.ShouldListAsync([a, b], status);
 }

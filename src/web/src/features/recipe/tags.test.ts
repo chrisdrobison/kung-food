@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RecipeListItem } from '@/api'
 import { listStatus } from './listStatus'
-import { addNotice, addTags, cleanTag, countTags, hasEveryTag, suggestTags, tagKey, tagsInAddress } from './tags'
+import { addNotice, addTags, cleanTag, countTags, hasEveryTag, renameTagIn, suggestTags, tagKey, tagNameRefusal, tagsInAddress } from './tags'
 
 const item = (id: string, createdAt: string, tags: string[]): RecipeListItem => ({ id, title: id, createdAt, tags })
 
@@ -100,5 +100,31 @@ describe('what the list says it is showing', () => {
     [{ term: 'soup', tags: ['quick'], count: 0, cookbook: 'Sundays' }, 'No recipes match "soup" tagged quick in the cookbook Sundays.'],
   ])('says it for %j', (input, words) => {
     expect(listStatus(input)).toBe(words)
+  })
+})
+
+describe('renaming a tag', () => {
+  it('puts the new label where the old one was', () => {
+    expect(renameTagIn(['quick', 'Weeknight', 'spicy'], tagKey('weeknight'), 'Dinner')).toEqual(['quick', 'Dinner', 'spicy'])
+  })
+
+  it('leaves one tag, with its own spelling, when the recipe has the new one already', () => {
+    expect(renameTagIn(['Weeknight', 'quick', 'supper'], tagKey('weeknight'), 'Supper')).toEqual(['quick', 'supper'])
+  })
+
+  it('changes only the spelling when the key stays the same', () => {
+    expect(renameTagIn(['quick', 'dinner'], tagKey('dinner'), 'Dinner')).toEqual(['quick', 'Dinner'])
+  })
+
+  it('leaves a recipe without the tag alone', () => {
+    expect(renameTagIn(['quick'], tagKey('dinner'), 'supper')).toEqual(['quick'])
+    expect(renameTagIn(undefined, tagKey('dinner'), 'supper')).toEqual([])
+  })
+
+  it('refuses a name that is blank, over 40 characters or has a comma, in words', () => {
+    expect(tagNameRefusal('  ')).toBe('Give the tag a name.')
+    expect(tagNameRefusal('x'.repeat(41))).toBe('A tag can be 40 characters or fewer.')
+    expect(tagNameRefusal('a, b')).toBe('A tag cannot have a comma.')
+    expect(tagNameRefusal('Dinner')).toBeNull()
   })
 })

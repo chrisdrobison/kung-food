@@ -77,6 +77,67 @@ public static class RecipesHandlers
         CancellationToken cancellationToken
     ) => await recipes.ListTagsAsync(query.Caller.HouseholdId, cancellationToken);
 
+    public static async Task<Result<RecipeTagCount>> Handle(
+        RenameTag command,
+        IRecipeRepository recipes,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (RecipeTags.NameFault(command.To) is { } fault)
+            return Result.Fail<RecipeTagCount>(new TagNameInvalid(fault));
+        var to = RecipeTags.Clean(command.To)!;
+        var fromKey = TagKey.Of(command.From);
+        var toKey = TagKey.Of(to);
+
+        var inUse = await recipes.ListTagsAsync(householdId, cancellationToken);
+        if (inUse.All(t => TagKey.Of(t.Label) != fromKey))
+            return Result.Fail<RecipeTagCount>(new NoSuchTag());
+        if (toKey != fromKey && inUse.FirstOrDefault(t => TagKey.Of(t.Label) == toKey) is { } kept)
+            to = kept.Label;
+
+        foreach (
+            var listed in await recipes.ListAsync(householdId, [fromKey], null, cancellationToken)
+        )
+        {
+            var renamed = false;
+            for (var attempt = 0; attempt < RenameAttempts && !renamed; attempt++)
+            {
+                if (
+                    await recipes.FindAsync(householdId, listed.Id, cancellationToken)
+                    is not { } current
+                )
+                    break;
+                var tags = RecipeTags.Rename(current.Tags, fromKey, to);
+                if (tags.SequenceEqual(current.Tags))
+                    break;
+                renamed = await recipes.ReplaceAsync(
+                    householdId,
+                    current with
+                    {
+                        Tags = tags,
+                        UpdatedAt = clock.GetUtcNow(),
+                        Version = current.Version + 1,
+                    },
+                    current.Version,
+                    command.Caller.AccountId,
+                    cancellationToken
+                );
+                if (!renamed && attempt == RenameAttempts - 1)
+                    return Result.Fail<RecipeTagCount>(new RecipeChanged());
+            }
+        }
+
+        return Result.Ok(
+            (await recipes.ListTagsAsync(householdId, cancellationToken)).FirstOrDefault(t =>
+                TagKey.Of(t.Label) == toKey
+            ) ?? new RecipeTagCount(to, 0)
+        );
+    }
+
+    private const int RenameAttempts = 3;
+
     public static async Task<Result<Recipe>> Handle(
         GetRecipe query,
         IRecipeRepository recipes,

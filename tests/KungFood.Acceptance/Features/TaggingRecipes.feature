@@ -18,3 +18,15 @@ Feature: Tagging recipes
     When I remove the filter "weeknight"
     And I remove the filter "vegetarian"
     Then the list shows the recipes "Chickpea stew", "Flatbread" and "Lentil soup"
+
+  Scenario: A member renames a tag and then merges it into another
+    Given "Casey Cook" has created an account and is signed in
+    And my household has a recipe "Lentil soup" tagged "weeknight"
+    And my household has a recipe "Chickpea stew" tagged "weeknight" and "vegetarian"
+    When I open my recipes
+    And I rename the tag "weeknight" to "dinner"
+    Then the tag filter offers "dinner (2)" and "vegetarian (1)"
+    When I rename the tag "vegetarian" to "Dinner"
+    Then the tag filter offers only "dinner (2)"
+    When I filter the list by the tag "dinner"
+    Then the list shows the recipes "Chickpea stew" and "Lentil soup" and says "2 recipes tagged dinner."

@@ -130,6 +130,20 @@ internal static class Problems
         "A tag of a recipe (`tags` of a create or an update) is empty after trimming, longer than 40 characters, holds a comma or a control character, repeats an earlier tag (the same once case and accents are ignored), or there are more than 20 tags. The body carries `field` (`tags` for too many, otherwise `tags[2]`) and `reason` (`too-long`, `too-many`, `has-comma`, `has-control-character`, `duplicate`). Nothing is saved."
     );
 
+    internal static readonly Problem TagNameInvalid = new(
+        "urn:kungfood:problem:tag-name-invalid",
+        "The new tag name is not valid",
+        StatusCodes.Status400BadRequest,
+        "The new name of a tag (`to` of `POST .../recipes/tags/rename`) is blank once trimmed (`reason` is `blank`), longer than 40 characters, or holds a comma or a control character (`too-long`, `has-comma`, `has-control-character`). Nothing is changed."
+    );
+
+    internal static readonly Problem NoSuchTag = new(
+        "urn:kungfood:problem:no-such-tag",
+        "No such tag",
+        StatusCodes.Status404NotFound,
+        "No recipe of the household has the tag to rename (`from` of `POST .../recipes/tags/rename`), ignoring case and accents. Another household's tag is the same response."
+    );
+
     internal static readonly Problem RecipeTagFilterTooMany = new(
         "urn:kungfood:problem:recipe-tag-filter-too-many",
         "That list is filtered by too many tags",

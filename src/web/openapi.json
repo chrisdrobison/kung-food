@@ -4445,6 +4445,101 @@
         }
       }
     },
+    "/api/households/{householdId}/recipes/tags/rename": {
+      "post": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Renames a tag on every recipe of the household that has it, or merges it into another tag.",
+        "description": "Each recipe that has the tag gets the new name in the same place and is saved as a new version, so its history shows the old tag removed and the new one added.\nWhen another tag already has the new name, ignoring case and accents, the two become one: each recipe has the surviving tag once, with its existing spelling.\nOther households\u0027 tags are not touched.",
+        "operationId": "RenameRecipeTag",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The tag to rename and its new name.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagRename"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagRename"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/TagRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The tag as it is now, with how many recipes have it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeTagItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The new name is blank, over 40 characters, or has a comma or a control character.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no recipe of it has the tag.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A recipe was changed by someone else while the tag was being renamed. Ask again to finish.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/recipes/{recipeId}": {
       "get": {
         "tags": [
@@ -10910,6 +11005,30 @@
           }
         },
         "description": "A span of a step\u0027s text that links an ingredient line. Name the line by exactly one of \u0060lineId\u0060 and \u0060lineRef\u0060."
+      },
+      "TagRename": {
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tag to rename, found ignoring case and accents."
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new name, under the rules for a tag. When another tag already has it, ignoring case and accents, the two become one and that tag\u0027s spelling stays."
+          }
+        },
+        "description": "Which tag to rename and what it becomes."
       },
       "UpdatedIngredientGroup": {
         "required": [

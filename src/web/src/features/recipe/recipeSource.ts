@@ -9,6 +9,7 @@ import {
   listRecipeTags,
   listRecipes,
   putRecipePhoto,
+  renameRecipeTag,
   restoreRecipeVersion,
   updateRecipe,
   type NewRecipe,
@@ -19,7 +20,7 @@ import {
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { offlineEpoch, readOffline, readOfflineWithPrefix, removeOffline, writeOffline } from '@/features/offline/offlineStore'
 import { searchKept } from './keptSearch'
-import type { TagCount } from './tags'
+import { renameTagIn, tagKey, type TagCount } from './tags'
 
 export interface Loaded<T> {
   data: T
@@ -195,4 +196,18 @@ export async function sendRecipePhotoChange(recipeId: string, change: { file: Fi
   } catch {
     // The photo is sent; the recipe page reads it again.
   }
+}
+
+/** Renames a tag of the household on the server, then in the copies kept for offline use. */
+export async function renameTag(from: string, to: string): Promise<TagCount> {
+  const householdId = await useHouseholdStore().resolve()
+  const since = offlineEpoch()
+  const { data } = await renameRecipeTag({ path: { householdId }, body: { from, to } })
+  const fromKey = tagKey(from)
+  const list = await readOffline<RecipeListItem[]>(`recipes:${householdId}`)
+  if (list)
+    await writeOffline(`recipes:${householdId}`, list.map((r) => ({ ...r, tags: renameTagIn(r.tags, fromKey, data.label) })), since)
+  for (const detail of await readOfflineWithPrefix<RecipeDetail>(`recipe:${householdId}:`))
+    await writeOffline(`recipe:${householdId}:${detail.id}`, { ...detail, tags: renameTagIn(detail.tags, fromKey, data.label) }, since)
+  return { label: data.label, count: Number(data.count) }
 }
