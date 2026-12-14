@@ -15,7 +15,8 @@ public sealed class ConnectClaudeScreen(Device device)
         string name,
         bool canChangeTheShoppingList = false,
         bool canChangeTheMealPlan = false,
-        bool canChangeRecipes = false
+        bool canChangeRecipes = false,
+        bool canChangeTheCookLog = false
     )
     {
         await Section.Locator("[data-mcp-name]").ScrollIntoViewIfNeededAsync();
@@ -26,6 +27,8 @@ public sealed class ConnectClaudeScreen(Device device)
             await Section.Locator("[data-mcp-permission-plan]").ClickAsync();
         if (canChangeRecipes)
             await Section.Locator("[data-mcp-permission-recipes]").ClickAsync();
+        if (canChangeTheCookLog)
+            await Section.Locator("[data-mcp-permission-cook-log]").ClickAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () => Section.Locator("[data-mcp-make-button]").ClickAsync(),
             response =>
@@ -96,6 +99,36 @@ public sealed class ConnectClaudeScreen(Device device)
         await CallAsync(
             "commit_week_plan",
             new { date = wednesday, meals = new[] { new { day = wednesday, recipeId } } }
+        );
+    }
+
+    // The recipe and the eater are found as the assistant would, with search_recipes and get_week_plan; the day is the browser's own today.
+    public async Task LogCookWithTheTokenAsync(string title, string eaterName, string verdict)
+    {
+        var search = await CallAsync("search_recipes", new { query = title });
+        var recipeId = search
+            .GetProperty("structuredContent")
+            .GetProperty("recipes")[0]
+            .GetProperty("id")
+            .GetString();
+        var plan = await CallAsync("get_week_plan", new { });
+        var eaterId = plan.GetProperty("structuredContent")
+            .GetProperty("eaterRefs")
+            .EnumerateArray()
+            .First(e => e.GetProperty("name").GetString() == eaterName)
+            .GetProperty("id")
+            .GetString();
+        var today = await device.Page.EvaluateAsync<string>(
+            "() => new Date().toLocaleDateString('en-CA')"
+        );
+        await CallAsync(
+            "log_cook",
+            new
+            {
+                recipeId,
+                date = today,
+                verdicts = new[] { new { eaterId, verdict } },
+            }
         );
     }
 

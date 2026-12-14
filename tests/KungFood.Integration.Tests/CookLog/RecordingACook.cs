@@ -176,6 +176,10 @@ public class RecordingACook
         await Assert
             .That(verdictOver.Errors.OfType<CookLogNoteTooLong>().Single().Limit)
             .IsEqualTo(CookLogRules.VerdictNoteMaxLength);
+        await Assert
+            .That(verdictOver.Errors.OfType<CookLogNoteTooLong>().Single().EaterId)
+            .IsEqualTo(samEater.Id);
+        await Assert.That(over.Errors.OfType<CookLogNoteTooLong>().Single().EaterId).IsNull();
         await Assert.That((await App.Entries(sam, chili)).Count).IsEqualTo(1);
     }
 
@@ -186,10 +190,11 @@ public class RecordingACook
         var robin = await App.AddEater(sam, "Robin");
         var chili = await App.MakeRecipe(sam, "Chili");
 
+        var outsider = Guid.NewGuid();
         var stranger = await App.Record(
             sam,
             chili,
-            Draft(verdicts: [Says(Guid.NewGuid(), Verdict.Liked)])
+            Draft(verdicts: [Says(outsider, Verdict.Liked)])
         );
         var twice = await App.Record(
             sam,
@@ -201,8 +206,14 @@ public class RecordingACook
             .That(stranger.Errors.OfType<CookLogVerdictInvalid>().Single().Problem)
             .IsEqualTo(CookLogVerdictProblem.UnknownEater);
         await Assert
+            .That(stranger.Errors.OfType<CookLogVerdictInvalid>().Single().EaterId)
+            .IsEqualTo(outsider);
+        await Assert
             .That(twice.Errors.OfType<CookLogVerdictInvalid>().Single().Problem)
             .IsEqualTo(CookLogVerdictProblem.RepeatedEater);
+        await Assert
+            .That(twice.Errors.OfType<CookLogVerdictInvalid>().Single().EaterId)
+            .IsEqualTo(robin.Id);
         await Assert.That(await App.Entries(sam, chili)).IsEmpty();
     }
 

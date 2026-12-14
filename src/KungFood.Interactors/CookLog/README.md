@@ -8,7 +8,8 @@
 2. Tables `CookLogEntries` and `CookLogVerdicts`: household id on both, cascade from `Recipes` and `CookLogEntries`, no foreign key to eaters.
 3. `CookLogEntry.PlannedMealId` (nullable, no foreign key, unique per household where set) says which planned meal an entry answers. `RecordCookLogEntry` may carry a `PlannedMealReference` (week and meal id); the handler checks it against `IWeekPlanRepository` before adding (the meal is in the household's week, is a recipe meal of this recipe, has no entry) and clears a skip on it.
 4. Planning reads this slice through `ICookLogRepository` only: `ListForPlannedMealsAsync`, `ListLastCookedAsync` and `ListLatestVerdictsAsync`, each one query.
-5. Changes are online only. The summary is in the kept `RecipeDetail`, so it shows offline.
+5. `CookLogVerdictInvalid` and `CookLogNoteTooLong` carry the eater's id (null for the entry's own note) so the MCP `log_cook` tool can name the eater ([ADR 0070](../../../doc/decisions/0070-mcp-log-cook.md)).
+6. Changes are online only. The summary is in the kept `RecipeDetail`, so it shows offline.
 
 ## Where things are
 

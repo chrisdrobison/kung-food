@@ -6498,7 +6498,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060 and \u0060ChangeRecipes\u0060; none when it only reads."
+            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060, \u0060ChangeRecipes\u0060 and \u0060ChangeCookLog\u0060; none when it only reads."
           },
           "lastUsedAt": {
             "type": [
@@ -8691,7 +8691,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060 and \u0060ChangeRecipes\u0060; none when it only reads."
+            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060, \u0060ChangeRecipes\u0060 and \u0060ChangeCookLog\u0060; none when it only reads."
           },
           "secret": {
             "type": "string",
@@ -8721,7 +8721,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What the token may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060 and \u0060ChangeRecipes\u0060, each once. Read only when left out or empty. They cannot be changed later."
+            "description": "What the token may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060, \u0060ChangeRecipes\u0060 and \u0060ChangeCookLog\u0060, each once. Read only when left out or empty. They cannot be changed later."
           }
         },
         "description": "An access token to make."

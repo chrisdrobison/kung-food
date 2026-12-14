@@ -47,6 +47,14 @@ internal static class McpHosting
                     .AddRequirements(
                         new McpPermissionRequirement(AccessTokenPermissions.ChangeRecipes)
                     )
+            )
+            .AddPolicy(McpAccessPolicy.ChangeCookLog, policy =>
+                policy
+                    .AddAuthenticationSchemes(AccessTokenAuthentication.SchemeName)
+                    .RequireAuthenticatedUser()
+                    .AddRequirements(
+                        new McpPermissionRequirement(AccessTokenPermissions.ChangeCookLog)
+                    )
             );
         builder.Services.AddScoped<IAuthorizationHandler, McpPermissionHandler>();
         builder
@@ -63,6 +71,7 @@ internal static class McpHosting
                     + "update_shopping_list, listed only for a token made to change the shopping list, adds, checks off and removes items; it removes only when the person has agreed. "
                     + "commit_week_plan, listed only for a token made to change the meal plan, adds meals to a week and never moves or removes one; add only what the person has agreed to. "
                     + "save_recipe, listed only for a token made to add and change recipes, makes a recipe from ingredient lines as a cook would write them, which the server reads, or replaces a whole recipe you read with get_recipe; every change is kept as a version the person can restore, and it never deletes a recipe or touches its photo. "
+                    + "log_cook, listed only for a token made to change the cook log, records one cook of a recipe with a date, an exact scale, a note and a verdict per eater (ids from get_week_plan); it adds an entry and never changes or deletes one. "
                     + "Save only what the person has agreed to, and tell them to check any line the answer says it was unsure of. "
                     + "Amounts come already worked out for the scale and units asked for: use them as given.";
             })
@@ -70,6 +79,7 @@ internal static class McpHosting
             .WithTools<Mcp.RecipeTools>()
             .WithTools<Mcp.PlanTools>()
             .WithTools<Mcp.ShoppingTools>()
+            .WithTools<Mcp.CookLogTools>()
             .AddAuthorizationFilters();
         return builder;
     }

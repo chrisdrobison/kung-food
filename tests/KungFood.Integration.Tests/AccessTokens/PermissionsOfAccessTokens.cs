@@ -91,7 +91,25 @@ public class PermissionsOfAccessTokens
             new ResolveAccessToken(everything.Secret)
         );
         await Assert.That((int)resolvedWriter.Value.Permissions).IsEqualTo(4);
-        await Assert.That((int)resolvedAll.Value.Permissions).IsEqualTo(7);
+        await Assert.That((int)resolvedAll.Value.Permissions).IsEqualTo(15);
+    }
+
+    [Test]
+    public async Task A_token_made_to_change_the_cook_log_keeps_that_and_one_made_before_it_does_not_have_it()
+    {
+        var sam = await SignedUp.RegisterAsync(App, "Sam");
+
+        var cook = await MakeAsync(sam, "Cook", AccessTokenPermissions.ChangeCookLog);
+        var reader = await MakeAsync(sam, "Reader");
+
+        var resolvedCook = await App.Send<Result<AccessTokenOwner>>(
+            new ResolveAccessToken(cook.Secret)
+        );
+        var resolvedReader = await App.Send<Result<AccessTokenOwner>>(
+            new ResolveAccessToken(reader.Secret)
+        );
+        await Assert.That((int)resolvedCook.Value.Permissions).IsEqualTo(8);
+        await Assert.That((int)resolvedReader.Value.Permissions).IsEqualTo(0);
     }
 
     [Test]

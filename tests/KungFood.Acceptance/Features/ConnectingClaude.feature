@@ -42,3 +42,15 @@ Feature: Connecting Claude
     When I open the recipe "Smoky lentil stew"
     Then I see the ingredient "brown lentils" and the step "Simmer for 25 minutes."
     And the recipe says it was saved by an assistant with the token "Recipe helper"
+
+  Scenario: A token made to log what is cooked records a cook with a verdict that the recipe page then shows
+    Given "Casey Cook" has created an account and is signed in
+    And my household has a recipe "Lentil soup" with the ingredient "lentils" and the step "Simmer."
+    When I open my account
+    And I make an access token named "Cook helper" that can log what I cook
+    Then asking the MCP server for its tools with the token lists 6 tools
+    When I ask the MCP server with the token to log that I cooked "Lentil soup" today with "Casey Cook" loving it
+    And I open my recipes
+    And I open the recipe "Lentil soup"
+    Then the recipe says it was cooked once, today
+    And the recipe shows that "Casey Cook" gave the verdict "Loved"

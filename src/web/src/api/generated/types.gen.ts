@@ -31,7 +31,7 @@ export type AccessTokenDetail = {
      */
     createdAt: string;
     /**
-     * What it may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan` and `ChangeRecipes`; none when it only reads.
+     * What it may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` and `ChangeCookLog`; none when it only reads.
      */
     permissions: Array<string>;
     /**
@@ -1240,7 +1240,7 @@ export type MadeAccessToken = {
      */
     createdAt: string;
     /**
-     * What it may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan` and `ChangeRecipes`; none when it only reads.
+     * What it may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` and `ChangeCookLog`; none when it only reads.
      */
     permissions: Array<string>;
     /**
@@ -1258,7 +1258,7 @@ export type NewAccessToken = {
      */
     name: null | string;
     /**
-     * What the token may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan` and `ChangeRecipes`, each once. Read only when left out or empty. They cannot be changed later.
+     * What the token may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` and `ChangeCookLog`, each once. Read only when left out or empty. They cannot be changed later.
      */
     permissions?: null | Array<string>;
 };

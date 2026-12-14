@@ -19,6 +19,7 @@ export const readPermission = 'ReadOnly'
 export const shoppingPermission = 'ChangeShoppingList'
 export const planPermission = 'ChangeWeekPlan'
 export const recipesPermission = 'ChangeRecipes'
+export const cookLogPermission = 'ChangeCookLog'
 
 export interface TokenPermission {
   value: string
@@ -63,6 +64,14 @@ export const tokenPermissions: readonly TokenPermission[] = [
     detail: 'add recipes and change them, as you, a whole recipe at a time; every change is kept as a version you can restore, and it cannot delete a recipe or change its photo. Claude is asked to check with you before it saves, but the token itself can save.',
     can: 'add and change recipes',
     hook: 'data-mcp-permission-recipes',
+  },
+  {
+    value: cookLogPermission,
+    label: 'Log what you cook',
+    allows: 'Add cook log entries, not change them',
+    detail: 'add entries to a recipe’s cook log, with a date, a scale and each eater’s verdict, as you; it cannot change or delete an entry. Claude is asked to check with you before it logs, but the token itself can log.',
+    can: 'log cooks',
+    hook: 'data-mcp-permission-cook-log',
   },
 ]
 

@@ -21,6 +21,16 @@ public sealed class ConnectingClaudeSteps(AppScreens screens)
     public Task WhenIMakeARecipeToken(string name) =>
         screens.ConnectClaude.MakeAsync(name, canChangeRecipes: true);
 
+    [When("I make an access token named {string} that can log what I cook")]
+    public Task WhenIMakeACookLogToken(string name) =>
+        screens.ConnectClaude.MakeAsync(name, canChangeTheCookLog: true);
+
+    [When(
+        "I ask the MCP server with the token to log that I cooked {string} today with {string} loving it"
+    )]
+    public Task WhenIAskToLogACook(string title, string eater) =>
+        screens.ConnectClaude.LogCookWithTheTokenAsync(title, eater, "Loved");
+
     [When(
         "I ask the MCP server with the token to save the recipe {string} with the ingredient {string} and the step {string}"
     )]
