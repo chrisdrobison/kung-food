@@ -64,7 +64,7 @@ An LLM asked to plan a week from 400 recipes forgets constraints and repeats its
 
 1. **Filter.** Hard constraints remove recipes: dietary flags and allergens per eater, time available that night, equipment, excluded foods.
 2. **Score.** Each remaining recipe gets a score per slot from: eater verdicts (a kid refusal weighs heavily), time since last cooked, pantry fit including substitutes, use of items nearing use-by, season, effort against the night's time budget.
-3. **Solve.** A constraint solver (OR-Tools CP-SAT, with beam search as a fallback) picks the week: the right number of dinners, variety across cuisine and protein, ingredient overlap so a bunch of cilantro gets used up, and leftovers as paired slots ("cook double on Tuesday, eat Thursday").
+3. **Solve.** A constraint solver (OR-Tools CP-SAT, with beam search as a fallback; the beam search was chosen first: see [ADR 0076](../decisions/0076-the-week-solver.md)) picks the week: the right number of dinners, variety across cuisine and protein, ingredient overlap so a bunch of cilantro gets used up, and leftovers as paired slots ("cook double on Tuesday, eat Thursday").
 4. **Explain.** A model writes one line per meal on why it was chosen and offers two alternates per slot. It may suggest swaps; every suggestion is passed through `validate_plan`.
 5. **Approve.** The plan is a proposal. You swap, lock, regenerate the unlocked slots, then accept. Accepting produces the shopping list, less what the pantry holds.
 
