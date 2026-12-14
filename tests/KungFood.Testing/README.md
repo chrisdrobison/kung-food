@@ -13,7 +13,7 @@ A library of in-memory fakes and port contracts, shared by Specs, Imaging and In
 
 ## Contracts
 
-Three more ports have a contract, issue 238: `CookLogRepositoryContract`, `ShoppingListRepositoryContract` and `WeekPlanRepositoryContract`. The cookbook port has neither contract nor fake since issue 245: its behaviour is tested on Postgres ([tests README](../README.md#one-home-per-behaviour)), and `NoCookbooks` stands in for it where another slice's handler only reads cookbooks. Each is run in Integration against the Postgres adapter; the in-memory runs of the cook log, shopping list and week plan contracts were removed with their slices' migration (issue 264), so the fakes are no longer held to a contract. Others keep a run in Specs against the fake (`InMemory<Port>Contract`, in the folder of its slice) and one in Integration against the Postgres adapter (`Postgres<Port>Contract`, in `HouseholdsApart/`, over `ContractHost`). The one that refers to recipes asks the subclass to make and remove a recipe, so the fake reads through the same recipe repository the cascade needs. A contract keeps times to whole seconds and states list order, household scope and the version rules; row-level security itself stays in the `*UnderRowLevelSecurity` tests.
+Three more ports have a contract, issue 238: `CookLogRepositoryContract`, `ShoppingListRepositoryContract` and `WeekPlanRepositoryContract`. The cookbook port has neither contract nor fake since issue 245: its behaviour is tested on Postgres ([tests README](../README.md#one-home-per-behaviour)). Each is run in Integration against the Postgres adapter; their in-memory fakes are gone (issue 270). Others keep a run in Specs against the fake (`InMemory<Port>Contract`, in the folder of its slice) and one in Integration against the Postgres adapter (`Postgres<Port>Contract`, in `HouseholdsApart/`, over `ContractHost`). The one that refers to recipes asks the subclass to make and remove a recipe, so the fake reads through the same recipe repository the cascade needs. A contract keeps times to whole seconds and states list order, household scope and the version rules; row-level security itself stays in the `*UnderRowLevelSecurity` tests.
 
 ## Where things go
 
@@ -23,6 +23,4 @@ One contract and one fake per port with an adapter, in the project root. `ImageF
 
 Through the tiers that use it: `./build.ps1 Test-Specs`, `./build.ps1 Test-Imaging` and `./build.ps1 Test-Integration`.
 
-`RecipeSearchApproximation` is the substring search the in-memory recipe repositories answer `SearchAsync` with. It is an honest approximation, not a model of Postgres: no typo tolerance and no stemming.
-
-`InMemoryFoodCatalogue` is the `IFoodCatalogue` over the same seed the migrator loads; `RecipeSearchApproximation` also matches a line whose food is the food of the query ([ADR 0044](../../doc/decisions/0044-food-catalogue.md)).
+`InMemoryFoodCatalogue` is the `IFoodCatalogue` over the same seed the migrator loads ([ADR 0044](../../doc/decisions/0044-food-catalogue.md)).

@@ -1,97 +1,133 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
+using FluentResults;
+using KungFood.Application.AccessTokens;
 using KungFood.Contracts;
-using KungFood.Domain.Households;
-using KungFood.Web.Auth;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Wolverine;
-using LiveAccessTokensController = KungFood.Web.Controllers.AccessTokensController;
+using KungFood.Domain.AccessTokens;
 
 namespace KungFood.Web.Tests;
 
-// The real controller and handlers behind the API host, with the tokens held in memory.
+// The access token endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
+// What a token may do and how it is kept is tested in KungFood.Specs/Rules/AccessTokens and on Postgres in KungFood.Integration.Tests/AccessTokens.
 public class AccessTokensOverTheApi
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Guid Household = Guid.NewGuid();
-    private static readonly Guid Account = Guid.NewGuid();
+    private static readonly Guid Sam = Guid.NewGuid();
+    private static readonly Guid Stranger = Guid.NewGuid();
+    private static readonly Guid TokenId = Guid.NewGuid();
+    private static readonly DateTimeOffset Made = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Used = new(2026, 12, 8, 10, 30, 0, TimeSpan.Zero);
+    private static readonly string Secret = AccessTokenRules.Prefix + new string('s', 43);
+    private static readonly string Root = $"/api/households/{Household}/access-tokens";
+
+    private static EdgeOnlySite Site()
+    {
+        var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+        return site;
+    }
+
+    private static AccessToken Token(
+        string name,
+        AccessTokenPermissions permissions = AccessTokenPermissions.ReadOnly,
+        DateTimeOffset? lastUsedAt = null
+    ) => new(TokenId, Sam, Household, name, Made, lastUsedAt, permissions);
 
     [Test]
-    public async Task A_member_with_no_tokens_lists_none()
+    public async Task A_member_with_no_tokens_lists_an_empty_array_with_a_200()
     {
-        using var site = new BuiltSite();
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ListAccessTokens>(q => q.Caller.HouseholdId == Household)
+            .RespondWith(Result.Ok<IReadOnlyList<AccessToken>>([]));
 
-        var listed = await Tokens(site).List(Household, CancellationToken.None);
+        var response = await site.Client(Sam).GetAsync(Root);
 
-        await Assert.That(StatusOf(listed)).IsEqualTo(StatusCodes.Status200OK);
-        await Assert.That(ValueOf(listed)).IsEmpty();
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("[]");
     }
 
     [Test]
-    public async Task Making_a_token_is_a_201_with_the_secret_once_and_the_list_after_it_never_holds_the_secret()
+    public async Task A_list_names_each_token_with_its_permissions_and_shows_the_last_use_only_when_there_is_one()
     {
-        using var site = new BuiltSite();
-
-        var made = await Tokens(site)
-            .Make(
-                Household,
-                new NewAccessToken("Claude Code on my laptop"),
-                CancellationToken.None
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ListAccessTokens>(q => q.Caller.AccountId == Sam)
+            .RespondWith(
+                Result.Ok<IReadOnlyList<AccessToken>>([
+                    Token("Shopper", AccessTokenPermissions.ChangeShoppingList),
+                    Token("Reader", lastUsedAt: Used),
+                ])
             );
 
-        var token = ValueOf(made);
-        var listed = ValueOf(await Tokens(site).List(Household, CancellationToken.None));
-        await Assert.That(StatusOf(made)).IsEqualTo(StatusCodes.Status201Created);
-        await Assert.That(token.Secret).StartsWith("kf_");
-        await Assert.That(token.Secret.Length).IsEqualTo(46);
-        await Assert.That(token.Name).IsEqualTo("Claude Code on my laptop");
-        await Assert.That(listed.Single().Id).IsEqualTo(token.Id);
-        await Assert.That(listed.Single().LastUsedAt).IsNull();
-        await Assert.That(JsonSerializer.Serialize(listed, Json)).DoesNotContain(token.Secret);
-        await Assert.That(JsonSerializer.Serialize(listed, Json)).DoesNotContain("lastUsedAt");
+        var response = await site.Client(Sam).GetAsync(Root);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var listed = (await response.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()
+            .ToList();
+        await Assert
+            .That(listed[0].EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo(["id", "name", "createdAt", "permissions"]);
+        await Assert.That(listed[0].GetProperty("id").GetGuid()).IsEqualTo(TokenId);
+        await Assert.That(listed[0].GetProperty("name").GetString()).IsEqualTo("Shopper");
+        await Assert.That(listed[0].GetProperty("createdAt").GetDateTimeOffset()).IsEqualTo(Made);
+        await Assert
+            .That(listed[0].GetProperty("permissions").EnumerateArray().Select(p => p.GetString()!))
+            .IsEquivalentTo(["ChangeShoppingList"]);
+        await Assert.That(listed[1].GetProperty("permissions").GetArrayLength()).IsEqualTo(0);
+        await Assert.That(listed[1].GetProperty("lastUsedAt").GetDateTimeOffset()).IsEqualTo(Used);
     }
 
     [Test]
-    public async Task A_token_is_read_only_unless_given_permissions_and_the_list_names_them()
+    public async Task Making_a_token_is_a_201_with_the_secret_and_no_permission_when_none_are_named()
     {
-        using var site = new BuiltSite();
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c =>
+                c.Caller.HouseholdId == Household
+                && c.Name == "Claude Code on my laptop"
+                && c.Permissions == AccessTokenPermissions.ReadOnly
+            )
+            .RespondWith(
+                Result.Ok(new IssuedAccessToken(Token("Claude Code on my laptop"), Secret))
+            );
 
-        var plain = ValueOf(
-            await Tokens(site).Make(Household, new NewAccessToken("Reader"), CancellationToken.None)
-        );
-        var shopper = ValueOf(
-            await Tokens(site)
-                .Make(
-                    Household,
-                    new NewAccessToken("Shopper", ["ChangeShoppingList"]),
-                    CancellationToken.None
-                )
-        );
-        var both = ValueOf(
-            await Tokens(site)
-                .Make(
-                    Household,
-                    new NewAccessToken("Both", ["ChangeShoppingList", "ChangeWeekPlan"]),
-                    CancellationToken.None
-                )
-        );
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(Root, new NewAccessToken("Claude Code on my laptop"));
 
-        var listed = ValueOf(await Tokens(site).List(Household, CancellationToken.None));
-        await Assert.That(plain.Permissions).IsEmpty();
-        await Assert.That(shopper.Permissions).IsEquivalentTo(["ChangeShoppingList"]);
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        var made = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert
-            .That(both.Permissions)
+            .That(made.EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo(["id", "name", "createdAt", "permissions", "secret"]);
+        await Assert.That(made.GetProperty("id").GetGuid()).IsEqualTo(TokenId);
+        await Assert
+            .That(made.GetProperty("name").GetString())
+            .IsEqualTo("Claude Code on my laptop");
+        await Assert.That(made.GetProperty("createdAt").GetDateTimeOffset()).IsEqualTo(Made);
+        await Assert.That(made.GetProperty("permissions").GetArrayLength()).IsEqualTo(0);
+        await Assert.That(made.GetProperty("secret").GetString()).IsEqualTo(Secret);
+    }
+
+    [Test]
+    public async Task Permissions_are_named_in_the_request_and_in_the_answer()
+    {
+        using var site = Site();
+        const AccessTokenPermissions both =
+            AccessTokenPermissions.ChangeShoppingList | AccessTokenPermissions.ChangeWeekPlan;
+        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c => c.Permissions == both)
+            .RespondWith(Result.Ok(new IssuedAccessToken(Token("Both", both), Secret)));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                Root,
+                new NewAccessToken("Both", ["ChangeShoppingList", "ChangeWeekPlan"])
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        var made = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(made.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()!))
             .IsEquivalentTo(["ChangeShoppingList", "ChangeWeekPlan"]);
-        await Assert.That(listed.Single(t => t.Id == plain.Id).Permissions).IsEmpty();
-        await Assert
-            .That(listed.Single(t => t.Id == both.Id).Permissions)
-            .IsEquivalentTo(["ChangeShoppingList", "ChangeWeekPlan"]);
-        await Assert
-            .That(JsonSerializer.Serialize(listed.Single(t => t.Id == shopper.Id), Json))
-            .Contains("\"permissions\":[\"ChangeShoppingList\"]");
     }
 
     [Test]
@@ -99,118 +135,142 @@ public class AccessTokensOverTheApi
     [Arguments("ReadOnly")]
     [Arguments("1")]
     [Arguments("changeweekplan")]
-    public async Task A_permission_nobody_defined_is_a_400_and_makes_no_token(string name)
+    public async Task A_permission_nobody_defined_reaches_the_handler_as_an_undefined_value_and_a_refusal_is_a_400(
+        string name
+    )
     {
-        using var site = new BuiltSite();
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c =>
+                c.Permissions == (AccessTokenPermissions)(-1)
+            )
+            .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenPermissionInvalid()));
 
-        var made = await Tokens(site)
-            .Make(
-                Household,
-                new NewAccessToken("Odd", ["ChangeShoppingList", name]),
-                CancellationToken.None
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(Root, new NewAccessToken("Odd", ["ChangeShoppingList", name]));
+
+        await ExpectProblem(response, 400, "access-token-permission-invalid");
+    }
+
+    [Test]
+    public async Task A_permission_named_twice_reaches_the_handler_as_an_undefined_value_and_a_refusal_is_a_400()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c =>
+                c.Permissions == (AccessTokenPermissions)(-1)
+            )
+            .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenPermissionInvalid()));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                Root,
+                new NewAccessToken("Twice", ["ChangeWeekPlan", "ChangeWeekPlan"])
             );
 
-        await Assert.That(StatusOf(made)).IsEqualTo(StatusCodes.Status400BadRequest);
-        await Assert
-            .That(ProblemOf(made).Type)
-            .IsEqualTo("urn:kungfood:problem:access-token-permission-invalid");
-        await Assert
-            .That(ValueOf(await Tokens(site).List(Household, CancellationToken.None)))
-            .IsEmpty();
+        await ExpectProblem(response, 400, "access-token-permission-invalid");
     }
 
     [Test]
-    public async Task A_permission_named_twice_is_a_400()
+    public async Task A_name_that_will_not_do_is_a_400_with_the_name_problem()
     {
-        using var site = new BuiltSite();
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c => c.Name == "  ")
+            .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenNameInvalid()));
 
-        var made = await Tokens(site)
-            .Make(
-                Household,
-                new NewAccessToken("Twice", ["ChangeWeekPlan", "ChangeWeekPlan"]),
-                CancellationToken.None
-            );
+        var response = await site.Client(Sam).PostAsJsonAsync(Root, new NewAccessToken("  "));
 
-        await Assert.That(StatusOf(made)).IsEqualTo(StatusCodes.Status400BadRequest);
+        await ExpectProblem(response, 400, "access-token-name-invalid");
     }
 
     [Test]
-    public async Task A_name_that_is_blank_is_a_400_and_the_eleventh_token_is_a_409()
+    public async Task A_member_with_ten_tokens_gets_a_409_with_the_limit_problem()
     {
-        using var site = new BuiltSite();
-        var blank = await Tokens(site)
-            .Make(Household, new NewAccessToken("  "), CancellationToken.None);
-        for (var i = 0; i < 10; i++)
-            await Tokens(site)
-                .Make(Household, new NewAccessToken($"Token {i}"), CancellationToken.None);
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c => c.Caller.AccountId == Sam)
+            .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenLimitReached()));
 
-        var eleventh = await Tokens(site)
-            .Make(Household, new NewAccessToken("One too many"), CancellationToken.None);
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(Root, new NewAccessToken("One too many"));
 
-        await Assert.That(StatusOf(blank)).IsEqualTo(StatusCodes.Status400BadRequest);
-        await Assert
-            .That(ProblemOf(blank).Type)
-            .IsEqualTo("urn:kungfood:problem:access-token-name-invalid");
-        await Assert.That(StatusOf(eleventh)).IsEqualTo(StatusCodes.Status409Conflict);
-        await Assert
-            .That(ProblemOf(eleventh).Type)
-            .IsEqualTo("urn:kungfood:problem:access-token-limit-reached");
+        await ExpectProblem(response, 409, "access-token-limit-reached");
     }
 
     [Test]
-    public async Task Revoking_is_a_204_the_second_time_a_404_and_the_token_is_gone_from_the_list()
+    public async Task Revoking_is_a_204_with_no_body()
     {
-        using var site = new BuiltSite();
-        var token = ValueOf(
-            await Tokens(site).Make(Household, new NewAccessToken("Laptop"), CancellationToken.None)
-        );
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<RevokeAccessToken>(c =>
+                c.Caller.HouseholdId == Household && c.TokenId == TokenId
+            )
+            .RespondWith(Result.Ok());
 
-        var first = await Tokens(site).Revoke(Household, token.Id, CancellationToken.None);
-        var second = await Tokens(site).Revoke(Household, token.Id, CancellationToken.None);
+        var response = await site.Client(Sam).DeleteAsync($"{Root}/{TokenId}");
 
-        await Assert.That(first).IsTypeOf<NoContentResult>();
-        await Assert
-            .That(((ObjectResult)second).StatusCode)
-            .IsEqualTo(StatusCodes.Status404NotFound);
-        await Assert
-            .That(ValueOf(await Tokens(site).List(Household, CancellationToken.None)))
-            .IsEmpty();
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("");
     }
 
     [Test]
-    public async Task The_endpoints_refuse_a_request_that_is_not_signed_in()
+    public async Task Revoking_a_token_the_member_does_not_have_is_a_404_with_the_no_such_token_problem()
     {
-        using var site = new BuiltSite();
-        using var client = site.CreateClient();
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<RevokeAccessToken>(c => c.TokenId == TokenId)
+            .RespondWith(Result.Fail(new NoSuchAccessToken()));
 
-        var response = await client.GetAsync($"/api/households/{Household}/access-tokens");
+        var response = await site.Client(Sam).DeleteAsync($"{Root}/{TokenId}");
+
+        await ExpectProblem(response, 404, "no-such-access-token");
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_endpoint_refuses_a_signed_out_request(string endpoint)
+    {
+        using var site = Site();
+
+        var response = await site.Client().SendAsync(Request(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
-    private static LiveAccessTokensController Tokens(WebApplicationFactory<Program> site)
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_tokens(
+        string endpoint
+    )
     {
-        var http = new DefaultHttpContext
-        {
-            RequestServices = site.Services.CreateScope().ServiceProvider,
-        };
-        http.Features.Set(new CallerFeature(new Caller(Account, Household)));
-        return new LiveAccessTokensController(
-            http.RequestServices.GetRequiredService<IMessageBus>()
-        )
-        {
-            ControllerContext = new ControllerContext { HttpContext = http },
-        };
+        using var site = Site();
+
+        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+
+        await ExpectProblem(response, 404, "no-such-household");
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
     }
 
-    private static ProblemDetails ProblemOf<T>(ActionResult<T> result) =>
-        (ProblemDetails)((ObjectResult)result.Result!).Value!;
+    public static IEnumerable<string> Endpoints() => ["List", "Make", "Revoke"];
 
-    private static T ValueOf<T>(ActionResult<T> result) =>
-        ((ObjectResult)result.Result!).Value is ProblemDetails problem
-            ? throw new InvalidOperationException($"{problem.Status}: {problem.Detail}")
-            : (T)((ObjectResult)result.Result!).Value!;
+    private static HttpRequestMessage Request(string endpoint) =>
+        endpoint switch
+        {
+            "List" => new HttpRequestMessage(HttpMethod.Get, Root),
+            "Make" => new HttpRequestMessage(HttpMethod.Post, Root)
+            {
+                Content = JsonContent.Create(new NewAccessToken("Laptop")),
+            },
+            "Revoke" => new HttpRequestMessage(HttpMethod.Delete, $"{Root}/{TokenId}"),
+            _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
+        };
 
-    private static int StatusOf<T>(ActionResult<T> result) =>
-        ((ObjectResult)result.Result!).StatusCode ?? StatusCodes.Status200OK;
+    private static async Task ExpectProblem(HttpResponseMessage response, int status, string slug)
+    {
+        await Assert.That((int)response.StatusCode).IsEqualTo(status);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo($"urn:kungfood:problem:{slug}");
+        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
+    }
 }
