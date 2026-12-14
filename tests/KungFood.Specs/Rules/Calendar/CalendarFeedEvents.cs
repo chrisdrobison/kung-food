@@ -1,29 +1,13 @@
-using System.Text;
 using KungFood.Domain.Calendar;
-using KungFood.Domain.Eaters;
 using KungFood.Domain.Planning;
 using KungFood.Kitchen;
 using TUnit.Assertions.Enums;
+using static KungFood.Specs.Rules.Calendar.CalendarFeedScenes;
 
-namespace KungFood.Specs.Calendar;
+namespace KungFood.Specs.Rules.Calendar;
 
-public class WritingTheCalendarFeed
+public class CalendarFeedEvents
 {
-    private static readonly DateTimeOffset Stamp = new(2026, 12, 11, 8, 30, 15, TimeSpan.Zero);
-    private static readonly Eater Sam = new(
-        Guid.Parse("00000000-0000-0000-0000-00000000000a"),
-        "Sam",
-        null,
-        []
-    );
-    private static readonly Eater Robin = new(
-        Guid.Parse("00000000-0000-0000-0000-00000000000b"),
-        "Robin",
-        null,
-        []
-    );
-    private static readonly IReadOnlyList<Eater> Roster = [Sam, Robin];
-
     [Test]
     public async Task An_empty_feed_is_a_calendar_with_its_version_producer_scale_and_name_and_every_line_ends_in_CRLF()
     {
@@ -168,108 +152,4 @@ public class WritingTheCalendarFeed
                 CollectionOrdering.Matching
             );
     }
-
-    [Test]
-    public async Task Text_is_escaped_with_backslashes_semicolons_commas_and_newlines()
-    {
-        var meal = RecipeMeal(
-            "Mac; cheese, with \\ more",
-            new DateOnly(2026, 12, 15),
-            note: "one\r\ntwo\nthree\rfour"
-        );
-
-        var text = CalendarFeedText.Write(Stamp, [meal], Roster);
-
-        await Assert.That(Unfold(text)).Contains("SUMMARY:Mac\\; cheese\\, with \\\\ more\r\n");
-        await Assert.That(Unfold(text)).Contains("Note: one\\ntwo\\nthree\\nfour\r\n");
-        await Assert.That(text.Replace("\r\n", "")).DoesNotContain("\n");
-        await Assert.That(text.Replace("\r\n", "")).DoesNotContain("\r");
-    }
-
-    [Test]
-    public async Task A_line_longer_than_75_octets_is_folded_with_CRLF_and_a_space_and_unfolds_to_the_original()
-    {
-        var title = string.Concat(Enumerable.Repeat("Slow-cooked chili with beans ", 8)).Trim();
-        var meal = RecipeMeal(title, new DateOnly(2026, 12, 15));
-
-        var text = CalendarFeedText.Write(Stamp, [meal], Roster);
-
-        await Assert
-            .That(PhysicalLines(text).Max(l => Encoding.UTF8.GetByteCount(l)))
-            .IsLessThanOrEqualTo(75);
-        await Assert.That(text).Contains("\r\n ");
-        await Assert.That(Lines(text)).Contains($"SUMMARY:{title}");
-    }
-
-    [Test]
-    [Arguments("é")]
-    [Arguments("日")]
-    [Arguments("🍲")]
-    public async Task Folding_never_splits_a_multi_byte_character_wherever_the_fold_falls(
-        string character
-    )
-    {
-        for (var shift = 0; shift < 5; shift++)
-        {
-            var title =
-                new string('a', 60 + shift) + string.Concat(Enumerable.Repeat(character, 30));
-            var meal = RecipeMeal(title, new DateOnly(2026, 12, 15));
-
-            var text = CalendarFeedText.Write(Stamp, [meal], Roster);
-
-            await Assert
-                .That(PhysicalLines(text).Max(l => Encoding.UTF8.GetByteCount(l)))
-                .IsLessThanOrEqualTo(75);
-            await Assert.That(Lines(text)).Contains($"SUMMARY:{title}");
-            await Assert
-                .That(Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(text)))
-                .IsEqualTo(text);
-            foreach (var line in PhysicalLines(text))
-                await Assert
-                    .That(char.IsLowSurrogate(line[^1]) && !char.IsHighSurrogate(line[^2]))
-                    .IsFalse();
-        }
-    }
-
-    private static PlannedMealView RecipeMeal(
-        string title,
-        DateOnly day,
-        int position = 0,
-        Rational? scale = null,
-        string? note = null
-    ) => Meal(PlannedMealKind.Recipe, title, day, position, scale ?? Rational.One, note);
-
-    private static PlannedMealView Meal(
-        PlannedMealKind kind,
-        string? title,
-        DateOnly day,
-        int position,
-        Rational? scale = null,
-        string? note = null
-    )
-    {
-        var planned = new PlannedMeal(
-            Guid.NewGuid(),
-            day,
-            position,
-            kind,
-            kind == PlannedMealKind.Recipe ? Guid.NewGuid() : null,
-            kind == PlannedMealKind.Recipe ? title : null,
-            scale ?? Rational.One,
-            [Sam.Id, Robin.Id],
-            note
-        );
-        return new PlannedMealView(planned, title, false, [Sam.Id, Robin.Id], true, []);
-    }
-
-    private static string Unfold(string text) => text.Replace("\r\n ", "");
-
-    private static string[] PhysicalLines(string text) =>
-        text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
-
-    private static string[] Lines(string text) =>
-        Unfold(text).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
-
-    private static string Description(string text) =>
-        Lines(text).Single(l => l.StartsWith("DESCRIPTION:"))["DESCRIPTION:".Length..];
 }

@@ -1,0 +1,69 @@
+using KungFood.Domain.Eaters;
+using KungFood.Domain.Planning;
+using KungFood.Kitchen;
+
+namespace KungFood.Specs.Rules.Calendar;
+
+// The meals and the roster the feed text rules are checked with.
+internal static class CalendarFeedScenes
+{
+    public static readonly DateTimeOffset Stamp = new(2026, 12, 11, 8, 30, 15, TimeSpan.Zero);
+
+    public static readonly Eater Sam = new(
+        Guid.Parse("00000000-0000-0000-0000-00000000000a"),
+        "Sam",
+        null,
+        []
+    );
+
+    public static readonly Eater Robin = new(
+        Guid.Parse("00000000-0000-0000-0000-00000000000b"),
+        "Robin",
+        null,
+        []
+    );
+
+    public static readonly IReadOnlyList<Eater> Roster = [Sam, Robin];
+
+    public static PlannedMealView RecipeMeal(
+        string title,
+        DateOnly day,
+        int position = 0,
+        Rational? scale = null,
+        string? note = null
+    ) => Meal(PlannedMealKind.Recipe, title, day, position, scale ?? Rational.One, note);
+
+    public static PlannedMealView Meal(
+        PlannedMealKind kind,
+        string? title,
+        DateOnly day,
+        int position,
+        Rational? scale = null,
+        string? note = null
+    )
+    {
+        var planned = new PlannedMeal(
+            Guid.NewGuid(),
+            day,
+            position,
+            kind,
+            kind == PlannedMealKind.Recipe ? Guid.NewGuid() : null,
+            kind == PlannedMealKind.Recipe ? title : null,
+            scale ?? Rational.One,
+            [Sam.Id, Robin.Id],
+            note
+        );
+        return new PlannedMealView(planned, title, false, [Sam.Id, Robin.Id], true, []);
+    }
+
+    public static string Unfold(string text) => text.Replace("\r\n ", "");
+
+    public static string[] PhysicalLines(string text) =>
+        text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+
+    public static string[] Lines(string text) =>
+        Unfold(text).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+
+    public static string Description(string text) =>
+        Lines(text).Single(l => l.StartsWith("DESCRIPTION:"))["DESCRIPTION:".Length..];
+}
