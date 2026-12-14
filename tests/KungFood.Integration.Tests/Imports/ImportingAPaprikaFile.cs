@@ -265,6 +265,45 @@ public class ImportingAPaprikaFile
     }
 
     [Test]
+    public async Task A_lone_paprikarecipe_file_goes_straight_to_a_draft_with_its_photo_and_tags()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var tag = ImportFlows.Tag();
+        var picture = Pictures.Png(1200, 800);
+        var lone = PaprikaFixtures
+            .Entry(Dish("Lentil Soup", tag, PaprikaFixtures.PhotoData(picture)))
+            .Content;
+
+        var started = await App.Send<Result<Import>>(
+            new StartFileImport(sam, "Lentil Soup.paprikarecipe", lone)
+        );
+        var import = await ImageSettledAsync(sam, started.Value.Id);
+
+        await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
+        await Assert.That(import.Draft!.Title).IsEqualTo($"Lentil Soup {tag}");
+        await Assert.That(import.Draft.Method).IsEqualTo(ExtractedMethod.PaprikaFile);
+        await Assert.That(import.Image!.State).IsEqualTo(ImportImageState.Kept);
+        await Assert.That((await ImportFlows.ReadAsync(App, sam, import.Id)).Found).IsNull();
+        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(tag))).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_lone_gzip_that_is_not_a_recipe_is_refused_at_the_start()
+    {
+        var sam = await App.NewHouseholdAsync();
+
+        var started = await App.Send<Result<Import>>(
+            new StartFileImport(
+                sam,
+                "notes.paprikarecipe",
+                PaprikaFixtures.Gzip("{\"servings\":\"4\"}")
+            )
+        );
+
+        await Assert.That(started.HasError<ImportFileInvalid>()).IsTrue();
+    }
+
+    [Test]
     public async Task A_file_with_one_recipe_and_one_that_is_not_goes_to_a_choice_so_the_skipped_entry_is_seen()
     {
         var sam = await App.NewHouseholdAsync();

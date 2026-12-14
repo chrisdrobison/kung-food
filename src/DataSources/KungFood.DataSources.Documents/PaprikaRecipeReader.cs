@@ -19,6 +19,9 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
             if (ImportFileTypes.Detect(content) != ImportFileKind.Paprika)
                 return PaprikaFileOutcome.Failed(ImportFailure.Unreadable);
 
+            if (content is [0x1F, 0x8B, ..])
+                return ReadLone(content, withPhotos);
+
             using var zip = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);
             var entries = zip
                 .Entries.Where(entry =>
@@ -59,6 +62,15 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
         }
     }
 
+    private static PaprikaFileOutcome ReadLone(byte[] content, bool withPhotos)
+    {
+        var bytes = Gunzip(content, new Budget());
+        var (recipe, _) = bytes is null ? (null, null) : Parse(bytes, withPhotos);
+        return recipe is null
+            ? PaprikaFileOutcome.Failed(ImportFailure.Unreadable)
+            : PaprikaFileOutcome.Read([recipe], []);
+    }
+
     private static string NameShown(string name)
     {
         var shown = new string([
@@ -88,6 +100,11 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
         if (stored is not [0x1F, 0x8B, ..])
             return stored;
 
+        return Gunzip(stored, budget);
+    }
+
+    private static byte[]? Gunzip(byte[] stored, Budget budget)
+    {
         try
         {
             using var gzip = new GZipStream(new MemoryStream(stored), CompressionMode.Decompress);

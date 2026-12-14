@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text.Json;
 
 namespace KungFood.Domain.Imports;
 
@@ -38,7 +39,7 @@ public static class ImportFileTypes
         0xE1,
     ];
 
-    /// <summary>A PDF starts with <c>%PDF-</c>; a Word file is a zip with a content-types part and <c>word/document.xml</c>; a Paprika export is a zip with a <c>.paprikarecipe</c> entry and no Word document. Null for anything else.</summary>
+    /// <summary>A PDF starts with <c>%PDF-</c>; a Word file is a zip with a content-types part and <c>word/document.xml</c>; a Paprika export is a zip with a <c>.paprikarecipe</c> entry and no Word document, and a lone <c>.paprikarecipe</c> is a gzip of one recipe's JSON with a name. Null for anything else.</summary>
     public static ImportFileKind? Detect(byte[] content)
     {
         if (content.AsSpan().StartsWith("%PDF-"u8))
@@ -57,7 +58,7 @@ public static class ImportFileTypes
         if (IsDocx(content))
             return ImportFileKind.Docx;
 
-        return IsPaprika(content) ? ImportFileKind.Paprika : null;
+        return IsPaprika(content) || IsLonePaprika(content) ? ImportFileKind.Paprika : null;
     }
 
     /// <summary>True for the binary header of a Word 97-2003 <c>.doc</c> file (and other old Office files).</summary>
@@ -174,6 +175,48 @@ public static class ImportFileTypes
                 ) && !zip.Entries.Any(entry => entry.FullName == "word/document.xml");
         }
         catch (Exception failure) when (failure is InvalidDataException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsLonePaprika(byte[] content)
+    {
+        if (!content.AsSpan().StartsWith(new byte[] { 0x1F, 0x8B }))
+            return false;
+
+        try
+        {
+            using var gzip = new GZipStream(new MemoryStream(content), CompressionMode.Decompress);
+            using var json = new MemoryStream();
+            var buffer = new byte[81920];
+            int count;
+            while ((count = gzip.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                if (
+                    json.Length + count > PaprikaRules.EntryMaxBytes
+                    || (
+                        json.Length + count > PaprikaRules.RatioFloorBytes
+                        && json.Length + count > PaprikaRules.CompressionRatioMax * content.Length
+                    )
+                )
+                    return false;
+                json.Write(buffer, 0, count);
+            }
+
+            var bytes = json.GetBuffer().AsSpan(0, (int)json.Length);
+            if (bytes.StartsWith<byte>([0xEF, 0xBB, 0xBF]))
+                bytes = bytes[3..];
+            using var document = JsonDocument.Parse(
+                bytes.ToArray(),
+                new JsonDocumentOptions { MaxDepth = PaprikaRules.JsonMaxDepth }
+            );
+            return document.RootElement is { ValueKind: JsonValueKind.Object } root
+                && root.TryGetProperty("name", out var name)
+                && name.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(name.GetString());
+        }
+        catch (Exception failure) when (failure is InvalidDataException or JsonException)
         {
             return false;
         }
