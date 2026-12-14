@@ -4237,6 +4237,15 @@
                 "type": "string"
               }
             }
+          },
+          {
+            "name": "cookbook",
+            "in": "query",
+            "description": "A cookbook\u0027s id; only the recipes in it are listed, together with \u0060q\u0060 and \u0060tag\u0060.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -4274,7 +4283,7 @@
             }
           },
           "404": {
-            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "description": "There is no such household, or the signed-in account is not a member of it, or \u0060cookbook\u0060 is not a cookbook of the household.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {

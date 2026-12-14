@@ -31,9 +31,9 @@ public static class CookbooksHandlers
         )
             return Result.Fail<CookbookContents>(new NoSuchCookbook());
 
-        var byId = (await recipes.ListAsync(householdId, null, cancellationToken)).ToDictionary(r =>
-            r.Id
-        );
+        var byId = (
+            await recipes.ListAsync(householdId, cancellationToken: cancellationToken)
+        ).ToDictionary(r => r.Id);
         var photoOf = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>
             p.RecipeId
         );

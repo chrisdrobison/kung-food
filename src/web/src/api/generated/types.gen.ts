@@ -4920,6 +4920,10 @@ export type ListRecipesData = {
          * A tag the recipes must have; repeat it for several, at most 10. A recipe is listed only when it has all of them. Tags are compared ignoring case and accents. With `q`, the search runs within the recipes that have the tags.
          */
         tag?: Array<string>;
+        /**
+         * A cookbook's id; only the recipes in it are listed, together with `q` and `tag`.
+         */
+        cookbook?: string;
     };
     url: '/api/households/{householdId}/recipes';
 };
@@ -4934,7 +4938,7 @@ export type ListRecipesErrors = {
      */
     401: ProblemDetails;
     /**
-     * There is no such household, or the signed-in account is not a member of it.
+     * There is no such household, or the signed-in account is not a member of it, or `cookbook` is not a cookbook of the household.
      */
     404: ProblemDetails;
 };

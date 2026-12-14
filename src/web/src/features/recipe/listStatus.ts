@@ -6,16 +6,20 @@ export interface ListStatus {
   /** The labels of the tags the list is filtered by. */
   tags: readonly string[]
   count: number
+  /** The name of the cookbook the list is filtered by, when it is. */
+  cookbook?: string
 }
 
 const recipes = (count: number) => (count === 1 ? 'recipe' : 'recipes')
 
-/** What the list says it is showing when it is a search, a tag filter, or both. */
-export function listStatus({ term, tags, count }: ListStatus): string {
-  const tagged = tags.length > 0 ? `tagged ${listWords(tags)}` : ''
+/** What the list says it is showing when it is a search, a tag filter, a cookbook, or any of them together. */
+export function listStatus({ term, tags, count, cookbook }: ListStatus): string {
+  const narrowed = [tags.length > 0 ? `tagged ${listWords(tags)}` : '', cookbook === undefined ? '' : `in the cookbook ${cookbook}`]
+    .filter(Boolean)
+    .join(' ')
   if (term) {
     const match = count === 0 ? 'No recipes match' : `${count} ${count === 1 ? 'recipe matches' : 'recipes match'}`
-    return `${match} "${term}"${tagged ? ` ${tagged}` : ''}.`
+    return `${match} "${term}"${narrowed ? ` ${narrowed}` : ''}.`
   }
-  return count === 0 ? `No recipes ${tagged}.` : `${count} ${recipes(count)} ${tagged}.`
+  return count === 0 ? `No recipes ${narrowed}.` : `${count} ${recipes(count)} ${narrowed}.`
 }

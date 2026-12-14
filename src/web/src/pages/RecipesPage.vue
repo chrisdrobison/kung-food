@@ -7,17 +7,21 @@ import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import RecipeThumbnail from '@/features/recipe/photo/RecipeThumbnail.vue'
 import { takeListNotice } from '@/features/recipe/listNotice'
 import { listStatus } from '@/features/recipe/listStatus'
+import { cookbookInAddress } from '@/features/cookbook/cookbookFilter'
+import { useCookbookList } from '@/features/cookbook/useCookbooks'
 import { loadRecipeTags } from '@/features/recipe/recipeSource'
 import { TAG_FILTER_MAX, TAGS_SHOWN, countTags, tagKey, tagsInAddress, type TagCount } from '@/features/recipe/tags'
 import { useRecipeList } from '@/features/recipe/useRecipes'
 import { useRecipeSearch } from '@/features/recipe/useRecipeSearch'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import AppSelect from '@/ui/AppSelect.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 
 const searchPause = 250
 const searchMaxLength = 200
+const needsConnection = 'Cookbooks need a connection.'
 
 const { status, data: recipes, failure, fromCache, retry } = useRecipeList()
 const notice = takeListNotice()
@@ -66,8 +70,34 @@ onBeforeUnmount(() => clearTimeout(timer))
 const ready = computed(() => status.value === 'ready' && (recipes.value?.length ?? 0) > 0)
 const term = computed(() => (ready.value ? inTheAddress() : ''))
 const selected = computed(() => (ready.value ? tagsInAddress(route.query.tag) : []))
-const filtering = computed(() => !!term.value || selected.value.length > 0)
-const search = useRecipeSearch(term, selected)
+const cookbookId = computed(() => (ready.value ? cookbookInAddress(route.query.cookbook) : null))
+const filtering = computed(() => !!term.value || selected.value.length > 0 || !!cookbookId.value)
+const search = useRecipeSearch(term, selected, cookbookId)
+
+const cookbooks = useCookbookList()
+const cookbooksOffline = computed(() => cookbooks.status.value === 'failed' && cookbooks.failure.value?.kind === 'unreachable')
+const showCookbooks = computed(
+  () => cookbooksOffline.value || (cookbooks.status.value === 'ready' && (cookbooks.data.value?.length ?? 0) > 0),
+)
+const cookbookOptions = computed(() => [
+  { label: 'Any cookbook', value: '' },
+  ...(cookbooks.data.value ?? []).map((cookbook) => ({ label: cookbook.name, value: cookbook.id })),
+])
+const chosenCookbook = computed({
+  get: () => cookbookId.value ?? '',
+  set: (value: string) => {
+    void router.replace({ query: { ...route.query, cookbook: value || undefined } })
+  },
+})
+const cookbookName = computed(() => cookbooks.data.value?.find((cookbook) => cookbook.id === cookbookId.value)?.name)
+const cookbookGone = computed(() => !!cookbookId.value && search.failure.value?.kind === 'notFound')
+const failureShown = computed(() => !!search.failure.value && !(cookbookId.value && cookbooksOffline.value))
+const failureWords = computed(() => {
+  const failure = search.failure.value
+  if (!failure) return ''
+  if (cookbookId.value && failure.kind === 'unreachable') return needsConnection
+  return cookbookGone.value ? 'That cookbook is not in this household.' : failure.message
+})
 
 const served = ref<TagCount[] | null>(null)
 watch(
@@ -99,7 +129,7 @@ function clearAll() {
   draft.value = ''
   clearTimeout(timer)
   committed = ''
-  void router.replace({ query: { ...route.query, q: undefined, tag: undefined } })
+  void router.replace({ query: { ...route.query, q: undefined, tag: undefined, cookbook: undefined } })
 }
 
 const listShown = ref(false)
@@ -124,7 +154,7 @@ const statusText = computed(() => {
   if (search.searching.value) return 'Searching…'
   const found = search.results.value
   if (!found || search.failure.value) return ''
-  return listStatus({ term: term.value, tags: selected.value, count: found.length })
+  return listStatus({ term: term.value, tags: selected.value, count: found.length, cookbook: cookbookId.value ? (cookbookName.value ?? 'chosen') : undefined })
 })
 
 const kindWords = { Ingredient: 'Ingredient', Step: 'Step', Note: 'Note', Tag: 'Tag' } as const
@@ -185,6 +215,10 @@ const matchLine = (recipe: RecipeListItem) =>
           @click="showAllTags = true"
         />
       </fieldset>
+      <div v-if="showCookbooks" data-cookbook-filter>
+        <AppSelect v-model="chosenCookbook" label="Filter by cookbook" :options="cookbookOptions" :disabled="cookbooksOffline" />
+        <p v-if="cookbooksOffline" class="mt-1 text-sm text-ink-muted" data-cookbook-offline>{{ needsConnection }}</p>
+      </div>
       <AppAlert v-if="filtering && search.fromDevice.value" tone="caution" data-search-on-device>
         Searching the recipes kept on this device.
       </AppAlert>
@@ -196,13 +230,11 @@ const matchLine = (recipe: RecipeListItem) =>
       <p role="status" data-search-status :class="filtering ? (noMatch ? '' : 'text-sm text-ink-muted') : 'sr-only'">
         {{ statusText }}
       </p>
-      <AppAlert v-if="filtering && search.failure.value" title="Could not search your recipes">
-        {{ search.failure.value.message }}
-      </AppAlert>
+      <AppAlert v-if="filtering && failureShown" title="Could not search your recipes">{{ failureWords }}</AppAlert>
       <AppButton
-        v-if="noMatch"
+        v-if="noMatch || cookbookGone"
         variant="secondary"
-        :label="selected.length > 0 ? 'Clear search and filters' : 'Clear search'"
+        :label="selected.length > 0 || cookbookId ? 'Clear search and filters' : 'Clear search'"
         @click="clearAll"
       />
       <ul v-if="rows && !noMatch" class="grid gap-3" data-recipe-list>

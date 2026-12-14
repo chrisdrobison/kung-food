@@ -7,10 +7,12 @@ public interface IRecipeRepository
 {
     /// <summary>
     /// The household's recipes by title, then id. With <paramref name="tagKeys"/> (<see cref="TagKey"/>s) only those that have all of them.
+    /// With <paramref name="cookbookId"/> only the recipes in that cookbook.
     /// </summary>
     Task<IReadOnlyList<RecipeListing>> ListAsync(
         Guid householdId,
         IReadOnlyList<string>? tagKeys = null,
+        Guid? cookbookId = null,
         CancellationToken cancellationToken = default
     );
 
@@ -18,12 +20,14 @@ public interface IRecipeRepository
     /// The household's recipes that match <paramref name="text"/> in their title, ingredient lines, notes or steps, best first,
     /// at most <paramref name="limit"/> of them. Each carries where it matched unless the title did. A search nothing matches is empty.
     /// Only recipes that have all of <paramref name="tagKeys"/> are searched. Tags are searched too.
+    /// With <paramref name="cookbookId"/> only recipes in that cookbook are searched.
     /// </summary>
     Task<IReadOnlyList<RecipeListing>> SearchAsync(
         Guid householdId,
         string text,
         int limit,
         IReadOnlyList<string>? tagKeys = null,
+        Guid? cookbookId = null,
         CancellationToken cancellationToken = default
     );
 

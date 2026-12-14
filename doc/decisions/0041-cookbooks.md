@@ -48,3 +48,10 @@ Sections inside a cookbook, covers, sharing outside the household, filtering the
 1. **Cookbook ids stored on the recipe.** Every cookbook change would be a recipe edit and a new version.
 2. **A dedicated sort column on `Recipes`.** A recipe is in many cookbooks, each with its own order.
 3. **Fractional positions.** Dense positions rewritten under a lock are simple and the cap is 500.
+
+## Addendum, 2026-12-14: filtering the recipe list by cookbook (issue 295)
+
+1. **The query.** `GET .../recipes` takes an optional `cookbook` (an id) beside `q` and `tag`; all that are given must hold. `ListRecipes.CookbookId` reaches `ListAsync` and `SearchAsync`, which keep a recipe only when `CookbookRecipes` holds it for that cookbook and household, inside the search's top 50 rather than after it. A cookbook the household does not have, another household's included, is refused as `no-such-cookbook` (404), as every other cookbook id is; it is not an empty list.
+2. **The address.** The recipes page keeps the choice in `?cookbook=<id>` next to `q` and `tag`, so a filtered list survives a reload and can be linked. Something in `cookbook` that is not an id is no filter. The cookbook page does not link to the filtered list: it already shows its recipes, in order.
+3. **The chooser.** A "Filter by cookbook" select (Any cookbook, then the cookbooks by name) under the search box, left out when the household has no cookbooks. "Clear search and filters" clears it too.
+4. **Offline.** The cookbook list and the filtered list are read from the server and never from the device, so a saved list could not honour the filter and a wrong list is not shown. Offline the chooser is disabled with "Cookbooks need a connection."; an address that holds a cookbook shows that line and no list, and never falls back to the on-device search. Searching and tags offline are unchanged.

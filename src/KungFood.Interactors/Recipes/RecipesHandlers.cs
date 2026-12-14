@@ -1,4 +1,5 @@
 using FluentResults;
+using KungFood.Application.Cookbooks;
 using KungFood.Application.Imports;
 using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
@@ -25,6 +26,7 @@ public static class RecipesHandlers
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
         ICookLogRepository cookLog,
+        ICookbookRepository cookbooks,
         CancellationToken cancellationToken
     )
     {
@@ -36,13 +38,20 @@ public static class RecipesHandlers
         if (tagKeys.Count > RecipeTags.FilterMax)
             return Result.Fail<IReadOnlyList<RecipeListing>>(new TooManyTagFilters());
 
+        if (
+            query.CookbookId is { } cookbookId
+            && await cookbooks.FindAsync(householdId, cookbookId, cancellationToken) is null
+        )
+            return Result.Fail<IReadOnlyList<RecipeListing>>(new NoSuchCookbook());
+
         var listed = string.IsNullOrEmpty(search)
-            ? await recipes.ListAsync(householdId, tagKeys, cancellationToken)
+            ? await recipes.ListAsync(householdId, tagKeys, query.CookbookId, cancellationToken)
             : await recipes.SearchAsync(
                 householdId,
                 search,
                 RecipeRules.SearchResultLimit,
                 tagKeys,
+                query.CookbookId,
                 cancellationToken
             );
         var byRecipe = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>

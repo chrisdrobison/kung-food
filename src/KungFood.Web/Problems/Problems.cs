@@ -141,7 +141,7 @@ internal static class Problems
         "urn:kungfood:problem:no-such-cookbook",
         "No such cookbook",
         StatusCodes.Status404NotFound,
-        "The household has no cookbook with that id, whether reading, changing, deleting or ordering it, or adding or removing a recipe. Another household's cookbook is the same response."
+        "The household has no cookbook with that id, whether reading, changing, deleting or ordering it, adding or removing a recipe, or filtering the recipe list by it (`cookbook` of `GET .../recipes`). Another household's cookbook is the same response."
     );
 
     internal static readonly Problem CookbookNameInvalid = new(

@@ -14,6 +14,10 @@ public sealed class SearchScreen(Device device)
 
     public Task SearchForAsync(string text) => Field.FillAsync(text);
 
+    public Task FilterByCookbookAsync(string name) =>
+        Main.GetByLabel("Filter by cookbook")
+            .SelectOptionAsync(new SelectOptionValue { Label = name });
+
     public async Task ShouldListOnlyAsync(string title)
     {
         await Expect(Results).ToHaveCountAsync(1);

@@ -78,17 +78,23 @@ export interface Searched {
   fromDevice: boolean
 }
 
-export async function searchRecipeList(text: string, tags: readonly string[], signal?: AbortSignal): Promise<Searched> {
+/** With a cookbook the server must answer: cookbooks are not kept on the device, so a saved list could not honour the filter. */
+export async function searchRecipeList(
+  text: string,
+  tags: readonly string[],
+  cookbookId: string | null,
+  signal?: AbortSignal,
+): Promise<Searched> {
   const householdId = await useHouseholdStore().resolve()
   try {
     const { data } = await listRecipes({
       path: { householdId },
-      query: { ...(text ? { q: text } : {}), ...(tags.length > 0 ? { tag: [...tags] } : {}) },
+      query: { ...(text ? { q: text } : {}), ...(tags.length > 0 ? { tag: [...tags] } : {}), ...(cookbookId ? { cookbook: cookbookId } : {}) },
       signal,
     })
     return { data, fromDevice: false }
   } catch (error) {
-    if (signal?.aborted || !mayUseSavedCopy(error)) throw error
+    if (signal?.aborted || cookbookId || !mayUseSavedCopy(error)) throw error
     const list = (await readOffline<RecipeListItem[]>(`recipes:${householdId}`)) ?? []
     const details = await readOfflineWithPrefix<RecipeDetail>(`recipe:${householdId}:`)
     return { data: searchKept(list, details, text, tags), fromDevice: true }
