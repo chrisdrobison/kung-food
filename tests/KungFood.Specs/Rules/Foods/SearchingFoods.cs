@@ -21,11 +21,11 @@ public class SearchingFoods
     public async Task The_start_of_a_name_finds_it_and_case_and_accents_do_not_matter()
     {
         var byStart = Found("PEAN");
-        var byAccent = Found("jalapeno");
+        var byAccent = Found("jalapeño");
 
         await Assert.That(byStart.Select(f => f.Id)).Contains("peanut");
         await Assert.That(byStart.Select(f => f.Id)).Contains("peanut-butter");
-        await Assert.That(byAccent.Count).IsGreaterThanOrEqualTo(0);
+        await Assert.That(byAccent.Select(f => f.Id)).Contains("jalapeno");
     }
 
     [Test]

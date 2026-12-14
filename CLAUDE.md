@@ -24,7 +24,7 @@ Read only what the task needs.
 ## Hard rules
 
 1. Dependencies point inward: Domain ← Application and Repositories ← Interactors ← Web. A data source (`src/DataSources`) implements Repositories and never references Application or Interactors. Transports send commands and queries through the Wolverine message bus and contain no logic.
-2. Test behaviour, not code, and each behaviour once. A pure rule: a test calling the domain's public API. A use case: the real handlers on real Postgres. The HTTP edge: one test per endpoint and mapping, never a domain rule again. Write the failing test first. No tests of private methods. No fakes of our own repositories in a migrated slice (`tests/README.md` says where each kind goes and which slices are migrated).
+2. Test behaviour, not code, and each behaviour once. A pure rule: a test calling the domain's public API. A use case: the real handlers on real Postgres. The HTTP edge: one test per endpoint and mapping, never a domain rule again. Write the failing test first. No tests of private methods. No fakes of our own repositories (`tests/README.md` says where each kind goes).
 3. AI proposes, people approve. AI output is saved only as a Proposal the user accepts. AI never does quantity arithmetic.
 4. Stored quantities are exact. Rounding happens at display time.
 5. Every query and command is scoped to a household.

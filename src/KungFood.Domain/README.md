@@ -21,7 +21,7 @@ One folder per slice, one type per file: `Eaters/Eater.cs`, `Eaters/EaterRules.c
 
 ## Tests
 
-No project of its own. Specs exercise it through the use cases:
+No project of its own. Specs call its public API directly:
 
 ```
 ./build.ps1 Test-Specs

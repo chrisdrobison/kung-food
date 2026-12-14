@@ -19,8 +19,8 @@ The messages of the system: commands, queries, their results and the refusals a 
 
 ## Tests
 
-No project of its own. Specs send these messages:
+No project of its own. The use cases in Integration send these messages:
 
 ```
-./build.ps1 Test-Specs
+./build.ps1 Test-Integration
 ```

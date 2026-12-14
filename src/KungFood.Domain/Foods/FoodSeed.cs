@@ -7,7 +7,7 @@ namespace KungFood.Domain.Foods;
 
 /// <summary>
 /// The foods checked in to the repository (<c>Foods/foods.json</c> and the USDA weights in <c>Foods/food-weights.json</c>, both embedded in
-/// this assembly): the one source the migrator loads into Postgres and the in-memory fakes are built from.
+/// this assembly): the one source the migrator loads into Postgres and the catalogue is built from.
 /// </summary>
 public static class FoodSeed
 {
