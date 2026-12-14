@@ -11,37 +11,36 @@ export function useRecipeSearch(text: Ref<string>, tags: Ref<readonly string[]>,
   let latest = 0
   let pending: AbortController | undefined
 
-  watch(
-    () => [text.value, tags.value.join('\n'), cookbookId.value] as const,
-    async ([value]) => {
-      pending?.abort()
-      const mine = ++latest
-      if (!value && tags.value.length === 0 && !cookbookId.value) {
-        results.value = null
-        searching.value = false
-        fromDevice.value = false
-        failure.value = null
-        return
-      }
+  async function ask() {
+    const value = text.value
+    pending?.abort()
+    const mine = ++latest
+    if (!value && tags.value.length === 0 && !cookbookId.value) {
+      results.value = null
+      searching.value = false
+      fromDevice.value = false
+      failure.value = null
+      return
+    }
 
-      searching.value = true
-      pending = new AbortController()
-      try {
-        const found = await searchRecipeList(value, tags.value, cookbookId.value, pending.signal)
-        if (mine !== latest) return
-        results.value = found.data
-        fromDevice.value = found.fromDevice
-        failure.value = null
-      } catch (error) {
-        if (mine !== latest) return
-        results.value = null
-        failure.value = failureOf(error)
-      } finally {
-        if (mine === latest) searching.value = false
-      }
-    },
-    { immediate: true },
-  )
+    searching.value = true
+    pending = new AbortController()
+    try {
+      const found = await searchRecipeList(value, tags.value, cookbookId.value, pending.signal)
+      if (mine !== latest) return
+      results.value = found.data
+      fromDevice.value = found.fromDevice
+      failure.value = null
+    } catch (error) {
+      if (mine !== latest) return
+      results.value = null
+      failure.value = failureOf(error)
+    } finally {
+      if (mine === latest) searching.value = false
+    }
+  }
 
-  return { results, searching, fromDevice, failure }
+  watch(() => [text.value, tags.value.join('\n'), cookbookId.value] as const, ask, { immediate: true })
+
+  return { results, searching, fromDevice, failure, refresh: ask }
 }

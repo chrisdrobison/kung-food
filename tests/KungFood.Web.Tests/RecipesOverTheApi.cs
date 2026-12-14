@@ -116,6 +116,24 @@ public class RecipesOverTheApi
     }
 
     [Test]
+    public async Task Renaming_a_tag_is_a_200_of_the_tag_as_it_is_now()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<RenameTag>(c =>
+                c.Caller.HouseholdId == Household && c.From == "weeknight" && c.To == "Dinner"
+            )
+            .RespondWith(Result.Ok(new RecipeTagCount("Dinner", 3)));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync($"{Root}/tags/rename", new { from = "weeknight", to = "Dinner" });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo("""{"label":"Dinner","count":3}""");
+    }
+
+    [Test]
     public async Task Reading_a_recipe_is_a_200_with_its_lines_known_foods_weights_step_links_and_facts()
     {
         using var site = Site();
@@ -511,6 +529,10 @@ public class RecipesOverTheApi
     [Arguments("ListRecipes", "recipe-search-too-long", 400, null, null)]
     [Arguments("ListRecipes", "recipe-tag-filter-too-many", 400, null, null)]
     [Arguments("ListRecipes", "no-such-cookbook", 404, null, null)]
+    [Arguments("RenameRecipeTag", "tag-name-invalid", 400, null, "blank")]
+    [Arguments("RenameRecipeTag", "tag-name-invalid", 400, null, "has-comma")]
+    [Arguments("RenameRecipeTag", "no-such-tag", 404, null, null)]
+    [Arguments("RenameRecipeTag", "recipe-changed", 409, null, null)]
     [Arguments("GetRecipe", "no-such-recipe", 404, null, null)]
     [Arguments("CreateRecipe", "recipe-invalid", 400, "title", null)]
     [Arguments("CreateRecipe", "recipe-tag-invalid", 400, "tags[1]", "too-long")]
@@ -596,6 +618,7 @@ public class RecipesOverTheApi
         [
             "ListRecipes",
             "ListRecipeTags",
+            "RenameRecipeTag",
             "GetRecipe",
             "CreateRecipe",
             "UpdateRecipe",
@@ -612,6 +635,11 @@ public class RecipesOverTheApi
         {
             "ListRecipes" => (HttpMethod.Get, Root, null),
             "ListRecipeTags" => (HttpMethod.Get, $"{Root}/tags", null),
+            "RenameRecipeTag" => (
+                HttpMethod.Post,
+                $"{Root}/tags/rename",
+                new { from = "a", to = "b" }
+            ),
             "GetRecipe" => (HttpMethod.Get, recipe, null),
             "CreateRecipe" => (HttpMethod.Post, Root, (object?)new { title = "x" }),
             "UpdateRecipe" => (HttpMethod.Put, recipe, new { version = 1, title = "x" }),
@@ -643,6 +671,10 @@ public class RecipesOverTheApi
             case "ListRecipes":
                 site.Bus.WhenInvokedMessageOf<ListRecipes>()
                     .RespondWith(Result.Fail<IReadOnlyList<RecipeListing>>(refusal));
+                break;
+            case "RenameRecipeTag":
+                site.Bus.WhenInvokedMessageOf<RenameTag>()
+                    .RespondWith(Result.Fail<RecipeTagCount>(refusal));
                 break;
             case "GetRecipe":
                 site.Bus.WhenInvokedMessageOf<GetRecipe>()
@@ -685,6 +717,10 @@ public class RecipesOverTheApi
             "recipe-search-too-long" => new SearchTooLong(),
             "recipe-tag-filter-too-many" => new TooManyTagFilters(),
             "no-such-cookbook" => new NoSuchCookbook(),
+            "no-such-tag" => new NoSuchTag(),
+            "tag-name-invalid" => new TagNameInvalid(
+                reason == "blank" ? TagProblem.Blank : TagProblem.HasComma
+            ),
             "recipe-invalid" => new RecipeInvalid(field!, "is not valid"),
             "recipe-tag-invalid" => new RecipeTagInvalid(
                 field!,

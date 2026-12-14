@@ -70,4 +70,23 @@ public sealed class TagsScreen(Device device)
         if (status is not null)
             await Expect(Main.Locator("[data-search-status]")).ToHaveTextAsync(status);
     }
+
+    public async Task RenameAsync(string from, string to)
+    {
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Rename a tag", Exact = true })
+            .ClickAsync();
+        await Main.GetByLabel("Tag", new() { Exact = true }).SelectOptionAsync(from);
+        await Main.GetByLabel("New name", new() { Exact = true }).FillAsync(to);
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Rename", Exact = true }).ClickAsync();
+        await Expect(Main.Locator("[data-tag-rename-notice]"))
+            .ToContainTextAsync($"Renamed {from} to");
+    }
+
+    public async Task ShouldOfferAsync(IReadOnlyList<string> labelsWithCounts)
+    {
+        var toggles = Main.Locator("[data-tag-toggle]");
+        await Expect(toggles).ToHaveCountAsync(labelsWithCounts.Count);
+        for (var i = 0; i < labelsWithCounts.Count; i++)
+            await Expect(toggles.Nth(i)).ToHaveAttributeAsync("aria-label", labelsWithCounts[i]);
+    }
 }

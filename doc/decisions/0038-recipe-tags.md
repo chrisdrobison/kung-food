@@ -36,13 +36,13 @@ Issue 179. A household has no way to group its recipes ("weeknight", "vegetarian
 ## Costs accepted
 
 1. Two columns hold the same tags twice, and both must be written together; the check constraint catches a length mismatch, not a wrong key.
-2. A tag has no rename or merge: renaming means editing each recipe.
+2. A tag has no rename or merge: renaming means editing each recipe. Added later: see [0072](0072-renaming-and-merging-tags.md).
 3. The household's tag list reads every recipe's tags each time it is asked.
 4. A suggested tag from an import is as good as the page's own keywords.
 
 ## Left for later
 
-Renaming and merging tags, tag colours, tags on the shopping list or meal plan, "any of" filtering, and model-suggested tags (which would arrive as a Proposal the member accepts).
+Renaming and merging tags (added later: see [0072](0072-renaming-and-merging-tags.md)), tag colours, tags on the shopping list or meal plan, "any of" filtering, and model-suggested tags (which would arrive as a Proposal the member accepts).
 
 ## Not chosen
 

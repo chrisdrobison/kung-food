@@ -7,4 +7,5 @@ public enum TagProblem
     HasComma,
     HasControlCharacter,
     Duplicate,
+    Blank,
 }
