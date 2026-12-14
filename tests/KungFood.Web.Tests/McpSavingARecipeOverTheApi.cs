@@ -13,9 +13,11 @@ public class McpSavingARecipeOverTheApi
 {
     private static readonly string[] Reading =
     [
+        "get_cookbook",
         "get_recipe",
         "get_shopping_list",
         "get_week_plan",
+        "list_cookbooks",
         "propose_week_plan",
         "search_recipes",
     ];
