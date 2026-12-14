@@ -19,7 +19,9 @@ internal static class WeekProposalReply
                     d.Day.ToString("yyyy-MM-dd"),
                     d.Day.DayOfWeek.ToString(),
                     d.Pick is null ? null : Recipe(d.Pick),
-                    [.. d.Alternates.Select(Recipe)]
+                    [.. d.Alternates.Select(Recipe)],
+                    [.. d.Eaters.Select(e => new EaterRefOutput(e.Id, e.Name))],
+                    d.BudgetMinutes
                 )),
             ],
             proposal.LeftOut,
@@ -39,7 +41,11 @@ internal static class WeekProposalReply
             text.AppendLine("There is no empty day left in this week to propose for.");
         foreach (var day in proposal.Days)
         {
-            text.AppendLine($"{day.Weekday} {day.Date}:");
+            text.AppendLine(
+                $"{day.Weekday} {day.Date} (for {string.Join(", ", day.Eaters.Select(e => $"{e.Name} {e.Id}"))}"
+                    + (day.BudgetMinutes is { } budget ? $"; up to {budget} minutes" : "")
+                    + "):"
+            );
             text.AppendLine(
                 day.Pick is null ? "  no recipe left to propose" : $"  pick: {Line(day.Pick)}"
             );

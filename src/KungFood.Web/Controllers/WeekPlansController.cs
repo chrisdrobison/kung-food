@@ -250,14 +250,16 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <remarks>
     /// Chosen by code from the household's recipes, what each eater last said of them, when each was last cooked and what the week and
     /// the week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an
-    /// answer. A recipe already planned in the week is never proposed, nor one in `without`. The same facts always give the same answer.
+    /// answer. A recipe already planned in the week is never proposed, nor one in `without`, nor on a day when someone eating that day is allergic to or avoids
+    /// a food in it, when it takes longer than that day's time limit, or when someone eating that day refused it at both of their last two verdicts. `nights` say who eats and the
+    /// limit for some days; the rest are for everyone with no limit. The same facts always give the same answer.
     /// It changes nothing, and is a POST only because of its body. The client passes its own date as `today`.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
     /// <param name="request">The days to fill, the caller's date, and recipes to leave out.</param>
     /// <response code="200">The days in date order, each with a pick and alternates and the reasons for each; a day no recipe is left for has none.</response>
-    /// <response code="400">The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today` (`proposal-days-invalid`), or `without` names more than 100 recipes (`proposal-without-too-long`). Or the request header is missing.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today`, or a night is named twice or for a day not asked for (`proposal-days-invalid`), `without` names more than 100 recipes (`proposal-without-too-long`), a time limit is not 5 to 600 minutes (`proposal-budget-invalid`), or a night's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household.</response>
     [HttpPost($"{Week}/proposal", Name = "ProposeWeek")]
@@ -278,7 +280,17 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                 monday,
                 request.Days,
                 request.Today,
-                request.Without ?? []
+                request.Without ?? [],
+                request.Nights is null
+                    ? null
+                    :
+                    [
+                        .. request.Nights.Select(n => new ProposalNightInput(
+                            n.Day,
+                            n.EaterIds,
+                            n.BudgetMinutes
+                        )),
+                    ]
             ),
             cancellationToken
         );
@@ -287,14 +299,14 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
 
     /// <summary>Adds the recipes of a proposal to a week.</summary>
     /// <remarks>
-    /// Each pick becomes a recipe meal at the end of its day, at scale 1, for everyone in the household, with no note, all in one change:
+    /// Each pick becomes a recipe meal at the end of its day, at scale 1, for the eaters it names or everyone in the household, with no note, all in one change:
     /// if one cannot be added none is. The picks need not have come from a proposal, and a recipe already planned that week may be added again.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
     /// <param name="request">The days and recipes to add, one to 100, each recipe once.</param>
     /// <response code="200">The week as it is now.</response>
-    /// <response code="400">The week is not a Monday (`week-invalid`), a day is not in it (`planned-place-invalid`), or there is no pick, more than 100, or a recipe twice (`proposal-picks-invalid`). Or the request header is missing.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), a day is not in it (`planned-place-invalid`), or there is no pick, more than 100, or a recipe twice (`proposal-picks-invalid`), or a pick's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such recipe in it (`no-such-recipe`).</response>
     /// <response code="409">A day would hold more than 12 meals (`plan-day-full`).</response>
@@ -315,7 +327,14 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                 new AcceptWeekProposal(
                     HttpContext.Caller(),
                     monday,
-                    [.. request.Picks.Select(p => new ProposalPick(p.Day, p.RecipeId))]
+                    [
+                        .. request.Picks.Select(p => new ProposalPick(
+                            p.Day,
+                            p.RecipeId,
+                            null,
+                            p.EaterIds
+                        )),
+                    ]
                 ),
                 cancellationToken
             )
@@ -486,6 +505,13 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                     Problems.ProposalWithoutTooLong.Status,
                     Problems.ProposalWithoutTooLong.Refusing(
                         $"At most {refusal.Limit} recipes can be left out."
+                    )
+                );
+            case ProposalBudgetInvalid refusal:
+                return StatusCode(
+                    Problems.ProposalBudgetInvalid.Status,
+                    Problems.ProposalBudgetInvalid.Refusing(
+                        $"A time limit is {refusal.Min} to {refusal.Max} minutes."
                     )
                 );
             case ProposalPicksInvalid refusal:

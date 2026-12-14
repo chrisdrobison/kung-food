@@ -426,6 +426,10 @@ public class WeekPlansOverTheApi
                 && c.Days!.SequenceEqual(new[] { Tuesday })
                 && c.Today == new DateOnly(2026, 12, 14)
                 && c.Without.SequenceEqual(new[] { other })
+                && c.Nights!.Count == 1
+                && c.Nights[0].Day == Tuesday
+                && c.Nights[0].EaterIds!.SequenceEqual(new[] { Robin })
+                && c.Nights[0].BudgetMinutes == 30
             )
             .RespondWith(
                 Result.Ok(
@@ -434,9 +438,11 @@ public class WeekPlansOverTheApi
                             new ProposedDay(
                                 Tuesday,
                                 new ProposedRecipe(RecipeId, "Chili", ["Never cooked"]),
-                                [new ProposedRecipe(other, "Soup", [])]
+                                [new ProposedRecipe(other, "Soup", [])],
+                                [new ProposedEater(Robin, "Robin")],
+                                30
                             ),
-                            new ProposedDay(new DateOnly(2026, 12, 16), null, []),
+                            new ProposedDay(new DateOnly(2026, 12, 16), null, [], [], null),
                         ],
                         3
                     )
@@ -451,6 +457,15 @@ public class WeekPlansOverTheApi
                     days = new[] { "2026-12-15" },
                     today = "2026-12-14",
                     without = new[] { other },
+                    nights = new[]
+                    {
+                        new
+                        {
+                            day = "2026-12-15",
+                            eaterIds = new[] { Robin },
+                            budgetMinutes = 30,
+                        },
+                    },
                 }
             );
 
@@ -466,15 +481,19 @@ public class WeekPlansOverTheApi
             );
         await Assert.That(first.GetProperty("alternates").GetArrayLength()).IsEqualTo(1);
         await Assert
+            .That(first.GetProperty("eaters")[0].GetProperty("id").GetGuid())
+            .IsEqualTo(Robin);
+        await Assert.That(first.GetProperty("budgetMinutes").GetInt32()).IsEqualTo(30);
+        await Assert
             .That(proposal.GetProperty("days")[1].GetProperty("pick").ValueKind)
             .IsEqualTo(JsonValueKind.Null);
     }
 
     [Test]
-    public async Task Proposing_witheatingOutnaming_witheatingOutsends_an_empty_list()
+    public async Task Proposing_witheatingOutnaming_witheatingOutsends_an_empty_list_and_no_nights()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<ProposeWeek>(c => c.Without.Count == 0)
+        site.Bus.WhenInvokedMessageOf<ProposeWeek>(c => c.Without.Count == 0 && c.Nights is null)
             .RespondWith(Result.Ok(new WeekProposal([])));
 
         var response = await site.Client(Sam)
@@ -495,13 +514,25 @@ public class WeekPlansOverTheApi
                 && c.Picks.Count == 1
                 && c.Picks[0].Day == Tuesday
                 && c.Picks[0].RecipeId == RecipeId
+                && c.Picks[0].EaterIds!.SequenceEqual(new[] { Robin })
             )
             .RespondWith(Result.Ok(Week(Recipe())));
 
         var response = await site.Client(Sam)
             .PostAsJsonAsync(
                 $"{Root}/proposal/accepted",
-                new { picks = new[] { new { day = "2026-12-15", recipeId = RecipeId } } }
+                new
+                {
+                    picks = new[]
+                    {
+                        new
+                        {
+                            day = "2026-12-15",
+                            recipeId = RecipeId,
+                            eaterIds = new[] { Robin },
+                        },
+                    },
+                }
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -582,6 +613,7 @@ public class WeekPlansOverTheApi
             ("Shop", "no-recipe-meals-to-shop", 400, null),
             ("Propose", "proposal-days-invalid", 400, null),
             ("Propose", "proposal-without-too-long", 400, null),
+            ("Propose", "proposal-budget-invalid", 400, null),
             ("Accept", "proposal-picks-invalid", 400, "empty"),
             ("Accept", "proposal-picks-invalid", 400, "too-many"),
             ("Accept", "proposal-picks-invalid", 400, "recipe-repeated"),
@@ -717,7 +749,18 @@ public class WeekPlansOverTheApi
             "Accept" => (
                 HttpMethod.Post,
                 $"{Root}/proposal/accepted",
-                new { picks = new[] { new { day = "2026-12-15", recipeId = RecipeId } } }
+                new
+                {
+                    picks = new[]
+                    {
+                        new
+                        {
+                            day = "2026-12-15",
+                            recipeId = RecipeId,
+                            eaterIds = new[] { Robin },
+                        },
+                    },
+                }
             ),
             "Planned" => (
                 HttpMethod.Get,
@@ -806,6 +849,7 @@ public class WeekPlansOverTheApi
             "no-recipe-meals-to-shop" => new NoRecipeMealsToShop(),
             "proposal-days-invalid" => new ProposalDaysInvalid(),
             "proposal-without-too-long" => new ProposalWithoutTooLong(100),
+            "proposal-budget-invalid" => new ProposalBudgetInvalid(5, 600),
             "proposal-picks-invalid" => new ProposalPicksInvalid(
                 reason switch
                 {

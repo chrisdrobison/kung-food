@@ -1,9 +1,7 @@
-using KungFood.Domain.Eaters;
-
 namespace KungFood.Domain.Planning;
 
 /// <summary>
-/// Picks recipes for the empty days of a week by code: leave out what must not be proposed, rank the rest by points, and give each day,
+/// Picks recipes for the empty days of a week by code: leave out what breaks the rules of that night, rank the rest by the points of that night, and give each day,
 /// in date order, the best recipe left and the next two as alternates. Ties go by title, ignoring case, then by id. There is no
 /// randomness and no clock, so the same facts always give the same answer.
 /// </summary>
@@ -46,44 +44,79 @@ public static class WeekProposer
                 !facts.PlannedThisWeek.Contains(r.Id) && !facts.Without.Contains(r.Id)
             )
             .ToList();
-        var left = open.Where(r => !Excluded(r)).ToList();
-        var leftOut = open.Count - left.Count;
+        var nights = facts.Nights.OrderBy(n => n.Day).ToList();
+        var faults = nights.ToDictionary(
+            n => n.Day,
+            n => open.ToDictionary(r => r.Id, r => Faults(n, r))
+        );
+        var leftOut = open.Count(r =>
+            nights.Count > 0
+            && nights.All(n =>
+                faults[n.Day]
+                    [r.Id]
+                    .Any(f => f.Kind is NightFaultKind.Allergy or NightFaultKind.Avoided)
+            )
+        );
 
+        var left = open.ToList();
         List<ProposedDay> days = [];
-        foreach (var day in facts.Days.Order())
+        foreach (var night in nights)
         {
-            var ranked = left.OrderByDescending(r => Score(r, day))
+            var ranked = left.Where(r => faults[night.Day][r.Id].Count == 0)
+                .OrderByDescending(r => Score(night, r))
                 .ThenBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(r => r.Id)
                 .Take(1 + Alternates)
                 .ToList();
             left.RemoveAll(ranked.Contains);
-            var proposed = ranked.Select(Proposed).ToList();
-            days.Add(new ProposedDay(day, proposed.FirstOrDefault(), [.. proposed.Skip(1)]));
+            var proposed = ranked.Select(r => Proposed(night, r)).ToList();
+            days.Add(
+                new ProposedDay(
+                    night.Day,
+                    proposed.FirstOrDefault(),
+                    [.. proposed.Skip(1)],
+                    [.. night.Eaters.Select(e => new ProposedEater(e.Id, e.Name))],
+                    night.BudgetMinutes
+                )
+            );
         }
         return new WeekProposal(days, leftOut);
 
-        bool Excluded(ProposalRecipe recipe) =>
-            facts.FoodsByRecipe.TryGetValue(recipe.Id, out var foods)
-            && FoodConflicts.Any(foods, facts.Eaters);
+        IReadOnlyList<NightFault> Faults(ProposalNight night, ProposalRecipe recipe) =>
+            NightRules.Faults(
+                night.Eaters,
+                night.BudgetMinutes,
+                facts.FoodsByRecipe.TryGetValue(recipe.Id, out var foods) ? foods : [],
+                recipe.TotalMinutes,
+                NightVerdicts(night, recipe)
+            );
 
-        int Score(ProposalRecipe recipe, DateOnly day) =>
-            verdicts[recipe.Id].Sum(v => WeekProposalScoring.ForVerdict(v.Verdict))
-            + WeekProposalScoring.ForRecency(LastCooked(recipe), day)
-            + (facts.PlannedLastWeek.Contains(recipe.Id) ? WeekProposalScoring.PlannedLastWeek : 0);
+        List<ProposalVerdict> NightVerdicts(ProposalNight night, ProposalRecipe recipe) =>
+            [.. verdicts[recipe.Id].Where(v => night.Eaters.Any(e => e.Id == v.EaterId))];
+
+        int Score(ProposalNight night, ProposalRecipe recipe) =>
+            NightVerdicts(night, recipe).Sum(v => WeekProposalScoring.ForVerdict(v.Verdict))
+            + WeekProposalScoring.ForRecency(LastCooked(recipe), night.Day)
+            + (facts.PlannedLastWeek.Contains(recipe.Id) ? WeekProposalScoring.PlannedLastWeek : 0)
+            + (
+                night.BudgetMinutes is not null && recipe.TotalMinutes is null
+                    ? WeekProposalScoring.NoTimeOnBudgetedNight
+                    : 0
+            );
 
         DateOnly? LastCooked(ProposalRecipe recipe) =>
             facts.LastCooked.TryGetValue(recipe.Id, out var on) ? on : null;
 
-        ProposedRecipe Proposed(ProposalRecipe recipe) =>
+        ProposedRecipe Proposed(ProposalNight night, ProposalRecipe recipe) =>
             new(
                 recipe.Id,
                 recipe.Title,
                 WeekProposalReasons.For(
-                    [.. verdicts[recipe.Id]],
+                    NightVerdicts(night, recipe),
                     LastCooked(recipe),
                     facts.Today,
-                    facts.PlannedLastWeek.Contains(recipe.Id)
+                    facts.PlannedLastWeek.Contains(recipe.Id),
+                    night.BudgetMinutes is not null ? recipe.TotalMinutes : null
                 )
             );
     }

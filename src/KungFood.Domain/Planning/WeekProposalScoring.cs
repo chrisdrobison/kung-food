@@ -18,6 +18,8 @@ public static class WeekProposalScoring
 
     public const int PlannedLastWeek = -4;
 
+    public const int NoTimeOnBudgetedNight = -2;
+
     public static int ForVerdict(Verdict verdict) =>
         verdict switch
         {

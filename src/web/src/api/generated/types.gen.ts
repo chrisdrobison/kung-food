@@ -1739,6 +1739,24 @@ export type ProblemDetails = {
 };
 
 /**
+ * Who eats on a day being proposed for, and how long the cook has.
+ */
+export type ProposalNightRequest = {
+    /**
+     * The calendar date, `yyyy-MM-dd`; one of the request's `days`, named once.
+     */
+    day: string;
+    /**
+     * The eaters of that night; leave out for everyone in the household. Not empty, each once, each in the household.
+     */
+    eaterIds?: null | Array<string>;
+    /**
+     * The most minutes a recipe may take, 5 to 600; leave out for no limit. A recipe with no total time passes it but ranks lower.
+     */
+    budgetMinutes?: null | number | string;
+};
+
+/**
  * A recipe to put on a day.
  */
 export type ProposalPickRequest = {
@@ -1750,6 +1768,10 @@ export type ProposalPickRequest = {
      * The recipe's id.
      */
     recipeId: string;
+    /**
+     * Who eats it; leave out for everyone in the household. Not empty, each once, each in the household.
+     */
+    eaterIds?: null | Array<string>;
 };
 
 /**
@@ -1765,6 +1787,14 @@ export type ProposedDayDetail = {
      * Up to two more recipes that could take the day; none when no recipe is left.
      */
     alternates: Array<ProposedRecipeDetail>;
+    /**
+     * Who the day was proposed for, to pass on when the recipe is added.
+     */
+    eaters: Array<PlannedEaterDetail>;
+    /**
+     * The time limit the day was proposed for; left out when there was none.
+     */
+    budgetMinutes: null | number | string;
 };
 
 /**
@@ -2545,7 +2575,7 @@ export type WeekProposalDetail = {
      */
     days: Array<ProposedDayDetail>;
     /**
-     * How many recipes that could have been proposed were left out because an eater of the household does not eat a food the catalogue found in them. Recipes already planned that week or named in `without` are not counted. Kept to the foods the catalogue recognises, so it is no promise about the rest.
+     * How many recipes that could have been proposed were left out from every day asked for because an eater of that day does not eat a food the catalogue found in them. A recipe kept from only some days is not counted, and nor are recipes already planned that week or named in `without`. Kept to the foods the catalogue recognises, so it is no promise about the rest.
      */
     leftOut: number | string;
 };
@@ -2566,6 +2596,10 @@ export type WeekProposalRequest = {
      * Recipes to leave out, at most 100; the ones an earlier answer showed, when asking for others.
      */
     without?: null | Array<string>;
+    /**
+     * Who eats and the time limit of some of the `days`; a day with no entry is for everyone with no limit.
+     */
+    nights?: null | Array<ProposalNightRequest>;
 };
 
 /**
@@ -6126,7 +6160,7 @@ export type ProposeWeekData = {
 
 export type ProposeWeekErrors = {
     /**
-     * The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today` (`proposal-days-invalid`), or `without` names more than 100 recipes (`proposal-without-too-long`). Or the request header is missing.
+     * The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today`, or a night is named twice or for a day not asked for (`proposal-days-invalid`), `without` names more than 100 recipes (`proposal-without-too-long`), a time limit is not 5 to 600 minutes (`proposal-budget-invalid`), or a night's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`). Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -6171,7 +6205,7 @@ export type AcceptWeekProposalData = {
 
 export type AcceptWeekProposalErrors = {
     /**
-     * The week is not a Monday (`week-invalid`), a day is not in it (`planned-place-invalid`), or there is no pick, more than 100, or a recipe twice (`proposal-picks-invalid`). Or the request header is missing.
+     * The week is not a Monday (`week-invalid`), a day is not in it (`planned-place-invalid`), or there is no pick, more than 100, or a recipe twice (`proposal-picks-invalid`), or a pick's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`). Or the request header is missing.
      */
     400: ProblemDetails;
     /**

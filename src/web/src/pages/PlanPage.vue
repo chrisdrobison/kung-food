@@ -168,7 +168,7 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
             :week="week"
             :today="today"
             :online="online"
-            :propose="(days, without) => propose(days, today, without)"
+            :propose="(days, without, nights) => propose(days, today, without, nights)"
             :accept="accept"
             :problem="problem"
           />

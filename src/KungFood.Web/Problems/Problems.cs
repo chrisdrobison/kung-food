@@ -302,7 +302,7 @@ internal static class Problems
         "urn:kungfood:problem:planned-meal-eaters-invalid",
         "The eaters are not valid",
         StatusCodes.Status400BadRequest,
-        "The eaters of a planned meal are an empty list (`reason` is `empty`), name someone who is not in the household (`unknown`), or name someone twice (`repeated`). Leaving the eaters out means everyone and is not refused. Nothing is saved."
+        "The eaters of a planned meal, of a pick being added from a proposal or of a night being proposed for are an empty list (`reason` is `empty`), name someone who is not in the household (`unknown`), or name someone twice (`repeated`). Leaving the eaters out means everyone and is not refused. Nothing is saved."
     );
 
     internal static readonly Problem PlanDayFull = new(
@@ -380,6 +380,13 @@ internal static class Problems
         "Too many recipes to leave out",
         StatusCodes.Status400BadRequest,
         "The proposal request's `without` named more than 100 recipes. Nothing is changed."
+    );
+
+    internal static readonly Problem ProposalBudgetInvalid = new(
+        "urn:kungfood:problem:proposal-budget-invalid",
+        "The time limit is not valid",
+        StatusCodes.Status400BadRequest,
+        "A night of the proposal request (`POST .../week-plans/{monday}/proposal`) gave a time limit under 5 or over 600 minutes. Leaving it out means no limit. Nothing is changed."
     );
 
     internal static readonly Problem ProposalPicksInvalid = new(

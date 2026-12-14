@@ -47,11 +47,16 @@ public class SuggestingMealsWithoutExcludedFoods
                 new Dictionary<Guid, DateOnly>(),
                 (plannedThisWeek ?? []).Select(r => r.Id).ToHashSet(),
                 new HashSet<Guid>(),
-                days.Length == 0 ? [Day(1)] : days,
+                [
+                    .. (days.Length == 0 ? [Day(1)] : days).Select(d => new ProposalNight(
+                        d,
+                        eaters,
+                        null
+                    )),
+                ],
                 Day(0),
                 (without ?? []).Select(r => r.Id).ToHashSet(),
-                new Dictionary<Guid, IReadOnlyList<LineFood>>(foods),
-                eaters
+                new Dictionary<Guid, IReadOnlyList<LineFood>>(foods)
             )
         );
 

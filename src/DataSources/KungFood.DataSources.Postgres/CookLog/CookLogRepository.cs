@@ -88,7 +88,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
             ).Select(g => new RecipeLastCooked(g.RecipeId, g.Last)),
         ];
 
-    public async Task<IReadOnlyList<RecipeEaterVerdict>> ListLatestVerdictsAsync(
+    public async Task<IReadOnlyList<RecipeEaterVerdict>> ListRecentVerdictsAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
@@ -120,11 +120,11 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
                 )
             )
                 .GroupBy(v => (v.RecipeId, v.EaterId))
-                .Select(g =>
+                .SelectMany(g =>
                     g.OrderByDescending(v => v.CookedOn)
                         .ThenByDescending(v => v.RecordedAt)
                         .ThenByDescending(v => v.EntryId)
-                        .First()
+                        .Take(2)
                 )
                 .Select(v => new RecipeEaterVerdict(v.RecipeId, v.EaterId, v.Verdict, v.CookedOn)),
         ];

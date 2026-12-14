@@ -14,7 +14,7 @@ internal sealed record WeekMealEntry(
     )]
         string? Scale = null,
     [property: Description(
-        "Who eats it, as eater ids from get_week_plan. Leave out for everyone in the household, as the app does."
+        "Who eats it, as eater ids from get_week_plan or the eaters of a day of propose_week_plan. Leave out for everyone in the household, as the app does."
     )]
         IReadOnlyList<string>? EaterIds = null,
     [property: Description("A note on the meal, at most 200 characters.")] string? Note = null

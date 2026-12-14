@@ -2,6 +2,7 @@ using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
 using KungFood.Kitchen;
 using KungFood.Repositories;
+using TUnit.Assertions.Enums;
 
 namespace KungFood.Testing;
 
@@ -41,7 +42,7 @@ public abstract class CookLogRepositoryContract
             .IsEmpty();
         await Assert.That(await repository.ListForPlannedMealsAsync(household, [])).IsEmpty();
         await Assert.That(await repository.ListLastCookedAsync(household)).IsEmpty();
-        await Assert.That(await repository.ListLatestVerdictsAsync(household)).IsEmpty();
+        await Assert.That(await repository.ListRecentVerdictsAsync(household)).IsEmpty();
     }
 
     [Test]
@@ -313,7 +314,7 @@ public abstract class CookLogRepositoryContract
         await Assert
             .That((await repository.FindAsync(household, recipe, entry.Id))!.Verdicts)
             .IsEmpty();
-        await Assert.That(await repository.ListLatestVerdictsAsync(household)).IsEmpty();
+        await Assert.That(await repository.ListRecentVerdictsAsync(household)).IsEmpty();
     }
 
     [Test]
@@ -376,7 +377,7 @@ public abstract class CookLogRepositoryContract
             .That((await repository.ListForPlannedMealsAsync(household, [meal])).Single().Id)
             .IsEqualTo(answeredAgain.Id);
         await Assert
-            .That((await repository.ListLatestVerdictsAsync(household)).Select(v => v.RecipeId))
+            .That((await repository.ListRecentVerdictsAsync(household)).Select(v => v.RecipeId))
             .IsEquivalentTo([soup]);
         await Assert.That(await repository.FindAsync(household, soup, kept.Id)).IsNotNull();
     }
@@ -415,7 +416,7 @@ public abstract class CookLogRepositoryContract
     }
 
     [Test]
-    public async Task Each_eaters_latest_verdict_on_each_recipe_is_the_one_from_the_newest_entry()
+    public async Task Each_eaters_two_newest_verdicts_on_each_recipe_come_newest_first()
     {
         var repository = await CreateRepositoryAsync();
         var household = await NewHouseholdAsync();
@@ -467,15 +468,21 @@ public abstract class CookLogRepositoryContract
             Entry(soup, new DateOnly(2026, 12, 6), Rational.One, null)
         );
 
-        var latest = await repository.ListLatestVerdictsAsync(household);
+        var latest = await repository.ListRecentVerdictsAsync(household);
 
         await Assert
             .That(latest.Select(v => (v.RecipeId, v.EaterId, v.Verdict, v.CookedOn)))
             .IsEquivalentTo([
                 (stew, robin, Verdict.Tolerated, new DateOnly(2026, 12, 3)),
+                (stew, robin, Verdict.Liked, new DateOnly(2026, 11, 20)),
                 (stew, ada, Verdict.Refused, new DateOnly(2026, 11, 1)),
                 (soup, robin, Verdict.Refused, new DateOnly(2026, 12, 5)),
             ]);
+        await Assert
+            .That(
+                latest.Where(v => v.RecipeId == stew && v.EaterId == robin).Select(v => v.Verdict)
+            )
+            .IsEquivalentTo([Verdict.Tolerated, Verdict.Liked], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -503,11 +510,19 @@ public abstract class CookLogRepositoryContract
         await repository.AddAsync(household, Cooked(soup, LowerId, 5, Verdict.Liked));
         await repository.AddAsync(household, Cooked(soup, HigherId, 5, Verdict.Tolerated));
 
-        var latest = await repository.ListLatestVerdictsAsync(household);
+        var latest = await repository.ListRecentVerdictsAsync(household);
 
         await Assert
             .That(latest.Select(v => (v.RecipeId, v.Verdict)))
-            .IsEquivalentTo([(stew, Verdict.Refused), (soup, Verdict.Tolerated)]);
+            .IsEquivalentTo([
+                (stew, Verdict.Refused),
+                (stew, Verdict.Loved),
+                (soup, Verdict.Tolerated),
+                (soup, Verdict.Liked),
+            ]);
+        await Assert
+            .That(latest.Where(v => v.RecipeId == soup).Select(v => v.Verdict))
+            .IsEquivalentTo([Verdict.Tolerated, Verdict.Liked], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -537,7 +552,7 @@ public abstract class CookLogRepositoryContract
         await Assert.That(await repository.FindAsync(other, soup, entry.Id)).IsNull();
         await Assert.That(await repository.ListForPlannedMealsAsync(other, [meal])).IsEmpty();
         await Assert.That(await repository.ListLastCookedAsync(other)).IsEmpty();
-        await Assert.That(await repository.ListLatestVerdictsAsync(other)).IsEmpty();
+        await Assert.That(await repository.ListRecentVerdictsAsync(other)).IsEmpty();
         await Assert.That(replaced).IsFalse();
         await Assert.That(removed).IsFalse();
         await AssertSameAsync(entry, await repository.FindAsync(household, soup, entry.Id));
@@ -568,7 +583,7 @@ public abstract class CookLogRepositoryContract
             .That((await repository.ListLastCookedAsync(household)).Select(l => l.RecipeId))
             .IsEquivalentTo([kept]);
         await Assert
-            .That((await repository.ListLatestVerdictsAsync(household)).Select(v => v.RecipeId))
+            .That((await repository.ListRecentVerdictsAsync(household)).Select(v => v.RecipeId))
             .IsEquivalentTo([kept]);
         await Assert
             .That((await repository.ListAsync(household, kept)).Select(e => e.Id))
