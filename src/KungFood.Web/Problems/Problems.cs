@@ -263,6 +263,62 @@ internal static class Problems
         "The `id` given with an item to add by hand is not a non-empty GUID. Nothing is added."
     );
 
+    internal static readonly Problem PantryNameInvalid = new(
+        "urn:kungfood:problem:pantry-name-invalid",
+        "The name of the location is not valid",
+        StatusCodes.Status400BadRequest,
+        "The name of a pantry location to add or rename to is missing or blank (`reason` is `missing`) or over 40 characters once trimmed (`too-long`). Nothing is changed."
+    );
+
+    internal static readonly Problem PantryNameTaken = new(
+        "urn:kungfood:problem:pantry-name-taken",
+        "That location name is taken",
+        StatusCodes.Status409Conflict,
+        "Another location of the household's pantry has that name, ignoring case. Nothing is changed."
+    );
+
+    internal static readonly Problem NoSuchPantryLocation = new(
+        "urn:kungfood:problem:no-such-pantry-location",
+        "No such pantry location",
+        StatusCodes.Status404NotFound,
+        "The household's pantry has no location with that id. A location of another household is the same response."
+    );
+
+    internal static readonly Problem NoSuchPantryStock = new(
+        "urn:kungfood:problem:no-such-pantry-stock",
+        "No such pantry stock",
+        StatusCodes.Status404NotFound,
+        "The household's pantry has no stock with that id. A stock of another household is the same response."
+    );
+
+    internal static readonly Problem PantryFoodUnknown = new(
+        "urn:kungfood:problem:pantry-food-unknown",
+        "The catalogue has no such food",
+        StatusCodes.Status400BadRequest,
+        "The `foodId` of a food to put in a pantry location is missing, or the catalogue has no food with that id. Nothing is added."
+    );
+
+    internal static readonly Problem PantryFoodAlreadyStocked = new(
+        "urn:kungfood:problem:pantry-food-already-stocked",
+        "That food is already in the location",
+        StatusCodes.Status409Conflict,
+        "The location already holds stock of that food; change its state or amount instead. Nothing is added."
+    );
+
+    internal static readonly Problem PantryAmountInvalid = new(
+        "urn:kungfood:problem:pantry-amount-invalid",
+        "The amount is not valid",
+        StatusCodes.Status400BadRequest,
+        "The amount of a stock is not an exact fraction above 0 with a numerator and a denominator of at most 1,000,000,000, only one part was given, or its unit is not one we know. Nothing is changed."
+    );
+
+    internal static readonly Problem PantryOrderInvalid = new(
+        "urn:kungfood:problem:pantry-order-invalid",
+        "The order of the locations is not valid",
+        StatusCodes.Status400BadRequest,
+        "The ids given to put the pantry's locations in order do not name each location of the household exactly once. Nothing is changed."
+    );
+
     internal static readonly Problem WeekInvalid = new(
         "urn:kungfood:problem:week-invalid",
         "The week is not valid",

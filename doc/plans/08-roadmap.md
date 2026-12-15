@@ -60,7 +60,7 @@ Exit: you plan a week in ten minutes, in the app or by talking to Claude, and sh
 
 Answers frustrations 5, 7, 8, 12, 13.
 
-1. Pantry with locations, fuzzy stock, photo, barcode and receipt capture.
+1. Pantry with locations, fuzzy stock, photo, barcode and receipt capture. Built: locations a household names itself (1 to 40 characters, unique ignoring case; add, rename, reorder, remove, removing takes the stock in it), catalogue foods stocked in a location as have, low or out (one food once per location, in several locations), an optional exact amount per item, a `/pantry` page with adding by food name, a one-tap state, removing and live updates for the household, online only ([ADR 0079](../decisions/0079-pantry-by-hand.md), issue 327). Not built: photo, barcode and receipt capture, moving checked shopping items in, cooking proposing decrements, pantry subtraction on the shopping list, pantry fit, shelf life and expiry nudges, MCP pantry tools, an offline copy, a note on an item, and the pantry in the household export (as with the shopping list and the week plan, the archive does not hold it).
 2. Pantry fit on every recipe, substitutions, "what can I make".
 3. Pantry-aware planning.
 4. Scale by anchor ingredient, weight view, scale modes.

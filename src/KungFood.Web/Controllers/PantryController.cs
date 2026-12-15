@@ -1,0 +1,314 @@
+using FluentResults;
+using KungFood.Application.Pantry;
+using KungFood.Contracts;
+using KungFood.Domain.Pantry;
+using KungFood.Web.Auth;
+using KungFood.Web.Mapping;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Wolverine;
+
+namespace KungFood.Web.Controllers;
+
+/// <summary>The household's pantry: locations it names itself and the foods in them as have, low or out.</summary>
+[ApiController]
+[Route("/api/households/{householdId:guid}/pantry")]
+[Authorize(Policy = HouseholdMemberPolicy.Name)]
+public sealed class PantryController(IMessageBus bus) : ControllerBase
+{
+    /// <summary>Reads the pantry.</summary>
+    /// <remarks>The pantry is made on first use, so a household that never used it reads one with no locations.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <response code="200">The locations in the household's order, each with its stock by food name.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household.</response>
+    [HttpGet(Name = "GetPantry")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> Get(
+        Guid householdId,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                new GetPantry(HttpContext.Caller()),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Adds a location, last in the household's order.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="request">The name.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">The name is missing or too long (`pantry-name-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household.</response>
+    /// <response code="409">Another location has that name, ignoring case (`pantry-name-taken`).</response>
+    [HttpPost("locations", Name = "AddPantryLocation")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> AddLocation(
+        Guid householdId,
+        NewPantryLocation request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                new AddPantryLocation(HttpContext.Caller(), request.Name),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Puts the locations in an order.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="request">Every location's id once, in the order to show them.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">The ids are not each of the household's locations once (`pantry-order-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household.</response>
+    [HttpPut("locations/order", Name = "ReorderPantryLocations")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> ReorderLocations(
+        Guid householdId,
+        PantryLocationOrder request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                new ReorderPantryLocations(HttpContext.Caller(), request.LocationIds ?? []),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Renames a location.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="locationId">The location's id.</param>
+    /// <param name="request">The new name.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">The name is missing or too long (`pantry-name-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such location in its pantry.</response>
+    /// <response code="409">Another location has that name, ignoring case (`pantry-name-taken`).</response>
+    [HttpPut("locations/{locationId:guid}", Name = "RenamePantryLocation")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> RenameLocation(
+        Guid householdId,
+        Guid locationId,
+        PantryLocationName request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                new RenamePantryLocation(HttpContext.Caller(), locationId, request.Name),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Removes a location and the stock in it.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="locationId">The location's id.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such location in its pantry.</response>
+    [HttpDelete("locations/{locationId:guid}", Name = "RemovePantryLocation")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> RemoveLocation(
+        Guid householdId,
+        Guid locationId,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                new RemovePantryLocation(HttpContext.Caller(), locationId),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Puts a catalogue food in a location.</summary>
+    /// <remarks>A food is in a location once, and can be in several locations. The amount is optional and kept exactly.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="locationId">The location's id.</param>
+    /// <param name="request">The food, its state and an optional amount.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">The food is missing or not in the catalogue (`pantry-food-unknown`), or the amount is not valid (`pantry-amount-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such location in its pantry.</response>
+    /// <response code="409">The location already holds that food (`pantry-food-already-stocked`).</response>
+    [HttpPost("locations/{locationId:guid}/stock", Name = "StockPantryFood")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> StockFood(
+        Guid householdId,
+        Guid locationId,
+        NewPantryStock request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                request.ToCommand(HttpContext.Caller(), locationId),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Sets a stock to have, low or out.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="stockId">The stock's id.</param>
+    /// <param name="request">The state.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such stock in its pantry.</response>
+    [HttpPut("stock/{stockId:guid}/state", Name = "SetPantryStockState")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> SetStockState(
+        Guid householdId,
+        Guid stockId,
+        PantryStockState request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                new SetPantryStockState(HttpContext.Caller(), stockId, request.State.ToDomain()),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Sets or clears the exact amount of a stock.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="stockId">The stock's id.</param>
+    /// <param name="request">The amount, or none to clear it.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">The amount is not valid (`pantry-amount-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such stock in its pantry.</response>
+    [HttpPut("stock/{stockId:guid}/amount", Name = "SetPantryStockAmount")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> SetStockAmount(
+        Guid householdId,
+        Guid stockId,
+        PantryStockAmount request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                request.ToCommand(HttpContext.Caller(), stockId),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Removes a stock.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="stockId">The stock's id.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such stock in its pantry.</response>
+    [HttpDelete("stock/{stockId:guid}", Name = "RemovePantryStock")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> RemoveStock(
+        Guid householdId,
+        Guid stockId,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                new RemovePantryStock(HttpContext.Caller(), stockId),
+                cancellationToken
+            )
+        );
+
+    private ActionResult<PantryDetail> Answer(Result<PantryView> result)
+    {
+        if (result.IsSuccess)
+            return Ok(result.Value.ToDetail());
+
+        switch (result.Errors[0])
+        {
+            case PantryNameInvalid refusal:
+                var name = Problems.PantryNameInvalid.Refusing(
+                    refusal.Problem == PantryProblem.NameMissing
+                        ? "Say what to call the location."
+                        : $"A location's name is at most {PantryRules.NameMaxLength} characters."
+                );
+                name.Extensions["reason"] =
+                    refusal.Problem == PantryProblem.NameMissing ? "missing" : "too-long";
+                return StatusCode(Problems.PantryNameInvalid.Status, name);
+            case PantryNameTaken:
+                return StatusCode(
+                    Problems.PantryNameTaken.Status,
+                    Problems.PantryNameTaken.Refusing(
+                        "Another location of this household's pantry has that name."
+                    )
+                );
+            case NoSuchPantryLocation:
+                return StatusCode(
+                    Problems.NoSuchPantryLocation.Status,
+                    Problems.NoSuchPantryLocation.Refusing(
+                        "There is no location with that id in this household's pantry."
+                    )
+                );
+            case NoSuchPantryStock:
+                return StatusCode(
+                    Problems.NoSuchPantryStock.Status,
+                    Problems.NoSuchPantryStock.Refusing(
+                        "There is no stock with that id in this household's pantry."
+                    )
+                );
+            case PantryFoodUnknown:
+                return StatusCode(
+                    Problems.PantryFoodUnknown.Status,
+                    Problems.PantryFoodUnknown.Refusing("Name a food of the catalogue by its id.")
+                );
+            case PantryFoodAlreadyStocked:
+                return StatusCode(
+                    Problems.PantryFoodAlreadyStocked.Status,
+                    Problems.PantryFoodAlreadyStocked.Refusing(
+                        "That food is already in the location."
+                    )
+                );
+            case PantryAmountInvalid:
+                return StatusCode(
+                    Problems.PantryAmountInvalid.Status,
+                    Problems.PantryAmountInvalid.Refusing(
+                        "The amount must be an exact fraction above 0, with a unit we know or none."
+                    )
+                );
+            case PantryOrderInvalid:
+                return StatusCode(
+                    Problems.PantryOrderInvalid.Status,
+                    Problems.PantryOrderInvalid.Refusing(
+                        "Give the id of every location of the household once."
+                    )
+                );
+            default:
+                return StatusCode(StatusCodes.Status500InternalServerError);
+        }
+    }
+}

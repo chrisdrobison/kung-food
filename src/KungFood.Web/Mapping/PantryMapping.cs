@@ -1,0 +1,70 @@
+using KungFood.Application.Pantry;
+using KungFood.Contracts;
+using KungFood.Domain.Pantry;
+using KungFood.Kitchen;
+
+namespace KungFood.Web.Mapping;
+
+internal static class PantryMapping
+{
+    public static PantryDetail ToDetail(this PantryView view) =>
+        new(
+            [
+                .. view.Locations.Select(l => new PantryLocationDetail(
+                    l.Id,
+                    l.Name,
+                    [.. l.Stock.Select(ToDetail)]
+                )),
+            ],
+            view.Version
+        );
+
+    public static StockPantryFood ToCommand(
+        this NewPantryStock request,
+        Domain.Households.Caller caller,
+        Guid locationId
+    ) =>
+        new(
+            caller,
+            locationId,
+            request.FoodId,
+            request.State.ToDomain(),
+            request.Amount?.Quantity?.Numerator,
+            request.Amount?.Quantity?.Denominator,
+            request.Amount?.Unit
+        );
+
+    public static SetPantryStockAmount ToCommand(
+        this PantryStockAmount request,
+        Domain.Households.Caller caller,
+        Guid stockId
+    ) =>
+        new(
+            caller,
+            stockId,
+            request.Amount?.Quantity?.Numerator,
+            request.Amount?.Quantity?.Denominator,
+            request.Amount?.Unit
+        );
+
+    public static Domain.Pantry.StockState ToDomain(this Contracts.StockState state) =>
+        Enum.Parse<Domain.Pantry.StockState>(state.ToString());
+
+    private static PantryStockDetail ToDetail(PantryStockView view) =>
+        new(
+            view.Stock.Id,
+            view.Stock.FoodId,
+            view.Name,
+            Enum.Parse<Contracts.StockState>(view.Stock.State.ToString()),
+            view.Stock.Amount is { } amount ? ToDetail(amount) : null
+        );
+
+    // An amount too large for a fraction of 64-bit parts is left out rather than shown wrong.
+    private static PantryAmount? ToDetail(Quantity amount) =>
+        amount.Lo.Numerator <= long.MaxValue && amount.Lo.Denominator <= long.MaxValue
+            ? new PantryAmount(
+                new Fraction((long)amount.Lo.Numerator, (long)amount.Lo.Denominator),
+                amount.Unit?.Code
+            )
+            : null;
+}
