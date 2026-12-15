@@ -5,6 +5,7 @@ using KungFood.Application.AccessTokens;
 using KungFood.Application.Households;
 using KungFood.Domain.AccessTokens;
 using KungFood.Domain.Households;
+using KungFood.Web.OAuth;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using Wolverine;
@@ -12,14 +13,17 @@ using Wolverine;
 namespace KungFood.Web.Auth;
 
 /// <summary>
-/// Authenticates a request that carries <c>Authorization: Bearer &lt;access token&gt;</c> and nothing else; no cookie is read.
-/// Every way of failing is the same 401 with <c>WWW-Authenticate: Bearer</c>, so a token cannot be probed.
+/// Authenticates a request that carries <c>Authorization: Bearer &lt;token&gt;</c> and nothing else; no cookie is read. The token is a hand-made access token
+/// or, if it is not one, an OAuth access token; either way the principal and the caller are the same kind.
+/// Every way of failing is the same 401 with <c>WWW-Authenticate: Bearer resource_metadata="..."</c>, so a token cannot be probed.
 /// </summary>
 internal sealed class AccessTokenAuthentication(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    IMessageBus bus
+    IMessageBus bus,
+    IOAuthAccessTokens oauth,
+    OAuthSettings settings
 ) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "AccessToken";
@@ -34,26 +38,36 @@ internal sealed class AccessTokenAuthentication(
         if (!header.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
             return AuthenticateResult.NoResult();
 
+        var token = header[BearerPrefix.Length..].Trim();
         var owner = await bus.InvokeAsync<Result<AccessTokenOwner>>(
-            new ResolveAccessToken(header[BearerPrefix.Length..].Trim()),
+            new ResolveAccessToken(token),
             Context.RequestAborted
         );
-        var caller = owner.IsSuccess
-            ? await bus.InvokeAsync<Result<Caller>>(
-                new ResolveCaller(owner.Value.AccountId, owner.Value.HouseholdId),
-                Context.RequestAborted
+        var held = owner.IsSuccess
+            ? new Holder(
+                owner.Value.AccountId,
+                owner.Value.HouseholdId,
+                (int)owner.Value.Permissions,
+                owner.Value.Id,
+                owner.Value.Name
             )
-            : null;
-        if (caller is not { IsSuccess: true })
+            : await OAuthHolderAsync();
+        var caller = held is null
+            ? null
+            : await bus.InvokeAsync<Result<Caller>>(
+                new ResolveCaller(held.AccountId, held.HouseholdId),
+                Context.RequestAborted
+            );
+        if (held is null || caller is not { IsSuccess: true })
             return AuthenticateResult.Fail(nameof(InvalidAccessToken));
 
         Context.Features.Set(new CallerFeature(caller.Value));
         var identity = new ClaimsIdentity(
             [
                 new Claim(ClaimTypes.NameIdentifier, caller.Value.AccountId.ToString()),
-                new Claim(PermissionsClaim, ((int)owner.Value.Permissions).ToString()),
-                new Claim(TokenIdClaim, owner.Value.Id.ToString()),
-                new Claim(TokenNameClaim, owner.Value.Name),
+                new Claim(PermissionsClaim, held.Permissions.ToString()),
+                new Claim(TokenIdClaim, held.TokenId.ToString()),
+                new Claim(TokenNameClaim, held.TokenName),
             ],
             SchemeName
         );
@@ -62,10 +76,30 @@ internal sealed class AccessTokenAuthentication(
         );
     }
 
+    private async Task<Holder?> OAuthHolderAsync() =>
+        await oauth.ReadAsync(Context) is { } access
+            ? new Holder(
+                access.AccountId,
+                access.HouseholdId,
+                access.Permissions,
+                access.AuthorizationId,
+                access.ClientHost
+            )
+            : null;
+
+    private sealed record Holder(
+        Guid AccountId,
+        Guid HouseholdId,
+        int Permissions,
+        Guid TokenId,
+        string TokenName
+    );
+
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
-        Response.Headers.WWWAuthenticate = "Bearer";
+        Response.Headers.WWWAuthenticate =
+            $"Bearer resource_metadata=\"{settings.ResourceMetadataUrl}\"";
         return Task.CompletedTask;
     }
 }

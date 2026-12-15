@@ -6,6 +6,7 @@ using KungFood.Application.AccessTokens;
 using KungFood.Application.Households;
 using KungFood.Application.OAuth;
 using KungFood.Domain.AccessTokens;
+using KungFood.Domain.OAuth;
 
 namespace KungFood.Web.Tests;
 
@@ -297,5 +298,142 @@ public class OAuthOverTheApi
             .IsTrue();
         await Assert.That(meta.TryGetProperty("registration_endpoint", out _)).IsFalse();
         await Assert.That(meta.TryGetProperty("jwks_uri", out _)).IsFalse();
+    }
+
+    [Test]
+    [Arguments("/.well-known/oauth-protected-resource/mcp")]
+    [Arguments("/.well-known/oauth-protected-resource")]
+    public async Task The_protected_resource_document_names_mcp_on_the_public_origin_and_the_one_authorization_server_the_metadata_names(
+        string path
+    )
+    {
+        using var site = Site();
+        var client = site.Client();
+
+        var response = await client.GetAsync(path);
+        var server = await (
+            await client.GetAsync("/.well-known/oauth-authorization-server")
+        ).Content.ReadFromJsonAsync<JsonElement>();
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/json");
+        var meta = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(client.BaseAddress!.Host).IsNotEqualTo(new Uri(BuiltSite.Origin).Host);
+        await Assert
+            .That(meta.GetProperty("resource").GetString())
+            .IsEqualTo(BuiltSite.Origin + "/mcp");
+        await Assert
+            .That(
+                meta.GetProperty("authorization_servers")
+                    .EnumerateArray()
+                    .Select(e => e.GetString()!)
+            )
+            .IsEquivalentTo([server.GetProperty("issuer").GetString()!]);
+        await Assert
+            .That(
+                meta.GetProperty("bearer_methods_supported")
+                    .EnumerateArray()
+                    .Select(e => e.GetString()!)
+            )
+            .IsEquivalentTo(["header"]);
+        await Assert
+            .That(meta.GetProperty("scopes_supported").EnumerateArray().Select(e => e.GetString()!))
+            .IsEquivalentTo(["shopping:write", "plan:write", "recipes:write", "cooklog:write"]);
+    }
+
+    [Test]
+    public async Task The_connections_are_the_members_own_with_the_client_host_what_it_may_do_and_the_household()
+    {
+        using var site = Site();
+        var id = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<ListOAuthConnections>(q => q.AccountId == Sam)
+            .RespondWith(
+                Result.Ok<IReadOnlyList<OAuthConnectionListing>>([
+                    new OAuthConnectionListing(
+                        new OAuthConnection(
+                            id,
+                            ClientId,
+                            "Claude",
+                            Household,
+                            AccessTokenPermissions.ChangeShoppingList
+                                | AccessTokenPermissions.ChangeCookLog,
+                            new DateTimeOffset(2026, 12, 15, 9, 30, 0, TimeSpan.Zero)
+                        ),
+                        "Home"
+                    ),
+                    new OAuthConnectionListing(
+                        new OAuthConnection(
+                            Guid.NewGuid(),
+                            "https://chatgpt.com/oauth/client.json",
+                            "ChatGPT",
+                            Guid.NewGuid(),
+                            AccessTokenPermissions.ReadOnly,
+                            new DateTimeOffset(2026, 12, 14, 9, 30, 0, TimeSpan.Zero)
+                        ),
+                        null
+                    ),
+                ])
+            );
+
+        var response = await site.Client(Sam).GetAsync("/api/oauth/connections");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var rows = (await response.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()
+            .ToList();
+        await Assert.That(rows.Count).IsEqualTo(2);
+        await Assert.That(rows[0].GetProperty("id").GetGuid()).IsEqualTo(id);
+        await Assert.That(rows[0].GetProperty("clientHost").GetString()).IsEqualTo("claude.ai");
+        await Assert.That(rows[0].GetProperty("clientName").GetString()).IsEqualTo("Claude");
+        await Assert.That(rows[0].GetProperty("householdId").GetGuid()).IsEqualTo(Household);
+        await Assert.That(rows[0].GetProperty("householdName").GetString()).IsEqualTo("Home");
+        await Assert
+            .That(rows[0].GetProperty("permissions").EnumerateArray().Select(e => e.GetString()!))
+            .IsEquivalentTo(["ChangeShoppingList", "ChangeCookLog"]);
+        await Assert
+            .That(rows[0].GetProperty("createdAt").GetDateTimeOffset())
+            .IsEqualTo(new DateTimeOffset(2026, 12, 15, 9, 30, 0, TimeSpan.Zero));
+        await Assert.That(rows[1].TryGetProperty("householdName", out _)).IsFalse();
+        await Assert.That(rows[1].GetProperty("permissions").GetArrayLength()).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Ending_a_connection_is_a_204_and_one_the_member_does_not_have_is_a_404_problem()
+    {
+        using var site = Site();
+        var mine = Guid.NewGuid();
+        var theirs = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<EndOAuthConnection>(c =>
+                c.AccountId == Sam && c.ConnectionId == mine
+            )
+            .RespondWith(Result.Ok());
+        site.Bus.WhenInvokedMessageOf<EndOAuthConnection>(c => c.ConnectionId == theirs)
+            .RespondWith(Result.Fail(new NoSuchOAuthConnection()));
+
+        var ended = await site.Client(Sam).DeleteAsync($"/api/oauth/connections/{mine}");
+        var missing = await site.Client(Sam).DeleteAsync($"/api/oauth/connections/{theirs}");
+
+        await Assert.That(ended.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await ExpectProblem(missing, 404, "no-such-oauth-connection");
+    }
+
+    [Test]
+    public async Task The_connections_need_a_signed_in_member_and_a_write_needs_the_request_header()
+    {
+        using var site = Site();
+        var id = Guid.NewGuid();
+        var noHeader = site.Client(Sam);
+        noHeader.DefaultRequestHeaders.Remove("X-KF-Request");
+
+        var list = await site.Client().GetAsync("/api/oauth/connections");
+        var end = await site.Client().DeleteAsync($"/api/oauth/connections/{id}");
+        var forged = await noHeader.DeleteAsync($"/api/oauth/connections/{id}");
+
+        await Assert.That(list.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(end.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(forged.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(0);
     }
 }
