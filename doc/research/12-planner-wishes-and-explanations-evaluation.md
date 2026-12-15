@@ -1,6 +1,6 @@
 # Planner wishes and explanations: evaluation on real model calls
 
-The evaluation [ADR 0076](../decisions/0076-the-week-solver.md) point 10 asks for before issue 313 is built. Run on 2026-12-14 with [`tools/planner-model-evaluation`](../../tools/planner-model-evaluation/README.md): 104 invented wishes and 24 invented weeks, one call each, through the product's own model gateway, on `global.anthropic.claude-haiku-5-5` on Bedrock. Scored by code; the misses were then read by a person. One run, one model, invented cases: the rates below are a first measure, not a guarantee.
+The evaluation [ADR 0076](../decisions/0076-the-week-solver.md) point 10 asks for before issue 313 is built. Run on 2026-12-14 with a throwaway program that is not kept in the repository: 104 invented wishes and 24 invented weeks, one call each, through the product's own model gateway, on `global.anthropic.claude-haiku-5-5` on Bedrock. Scored by code; the misses were then read by a person. One run, one model, invented cases: the rates below are a first measure, not a guarantee.
 
 ## Wishes
 
