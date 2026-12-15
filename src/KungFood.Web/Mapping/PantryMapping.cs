@@ -19,6 +19,18 @@ internal static class PantryMapping
             view.Version
         );
 
+    public static PantryPhotoProposalDetail ToDetail(this PantryPhotoProposal proposal) =>
+        new(
+            [
+                .. proposal.Foods.Select(f => new PantryPhotoFoodDetail(
+                    f.FoodId,
+                    f.Name,
+                    f.StockedIn
+                )),
+            ],
+            proposal.NotMatched
+        );
+
     public static StockPantryFood ToCommand(
         this NewPantryStock request,
         Domain.Households.Caller caller,

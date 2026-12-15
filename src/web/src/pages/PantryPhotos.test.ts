@@ -1,0 +1,207 @@
+import 'fake-indexeddb/auto'
+import { File as NodeFile } from 'node:buffer'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ModelUsageDetail, PantryDetail, PantryPhotoProposalDetail } from '@/api'
+import { clearOffline } from '@/features/offline/offlineStore'
+import { cook, problem } from '@/test/authFakes'
+import { stubContainerWidth } from '@/test/containerWidth'
+import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { household, householdId } from '@/test/recipeFakes'
+import { stubViewport } from '@/test/viewport'
+
+const base = `/api/households/${householdId}`
+const pantryPath = `${base}/pantry`
+const freezerId = 'bbbbbbbb-0000-4000-8000-000000000001'
+const cupboardId = 'bbbbbbbb-0000-4000-8000-000000000002'
+
+const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
+
+let pantry: PantryDetail
+let proposal: PantryPhotoProposalDetail
+let sentPhotos: string[]
+let stocked: unknown
+let stockCalls: number
+
+const withLocations = (locations = true) => {
+  pantry = {
+    version: 3,
+    locations: locations
+      ? [
+          { id: freezerId, name: 'Freezer', stock: [{ id: 'cccccccc-0000-4000-8000-000000000001', foodId: 'peas', name: 'Peas', state: 'Out' }] },
+          { id: cupboardId, name: 'Cupboard', stock: [] },
+        ]
+      : [],
+  }
+}
+
+async function open(model: () => Response = () => Response.json(usage()), extra: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
+  stubViewport(1360)
+  stubContainerWidth(1120)
+  const app = await mountRoutedApp(
+    '/pantry',
+    {
+      'GET /api/auth/me': () => Response.json(cook),
+      'GET /api/households': () => Response.json([household]),
+      [`GET ${pantryPath}`]: () => Response.json(pantry),
+      [`GET ${base}/model-usage`]: model,
+      [`POST ${pantryPath}/photos`]: async (request) => {
+        sentPhotos = [...(await request.text()).matchAll(/name="files"/g)].map(() => 'files')
+        return Response.json(proposal)
+      },
+      [`POST ${pantryPath}/stock`]: async (request) => {
+        stockCalls += 1
+        stocked = await request.json()
+        return Response.json({ ...pantry, version: Number(pantry.version) + 1 })
+      },
+      ...extra,
+    },
+    true,
+  )
+  await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-page]')).not.toBeNull())
+  return app
+}
+
+type App = Awaited<ReturnType<typeof open>>
+const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
+const offered = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-pantry-photo]')
+const sheet = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+const rowOf = (foodId: string) => sheet()!.querySelector<HTMLElement>(`[data-pantry-put][data-food-id="${foodId}"]`)!
+const selectOf = (foodId: string) => rowOf(foodId).querySelector<HTMLSelectElement>('select')!
+const tickOf = (foodId: string) => rowOf(foodId).querySelector<HTMLElement>('[role="checkbox"]')!
+
+function pick(...names: string[]) {
+  const input = sheet()!.querySelector<HTMLInputElement>('input[type="file"]')!
+  Object.defineProperty(input, 'files', { value: names.map((name) => new NodeFile(['x'], name)), configurable: true })
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+async function openSheet(app: App) {
+  await vi.waitFor(() => expect(offered(app)).not.toBeNull())
+  offered(app)!.click()
+  await vi.waitFor(() => expect(sheet()).not.toBeNull())
+}
+
+async function readPhotos(...names: string[]) {
+  pick(...names)
+  await vi.waitFor(() => expect(sheet()!.querySelector('[data-files-chosen]')).not.toBeNull())
+  sheet()!.querySelector<HTMLButtonElement>('[data-pantry-photo-read]')!.click()
+}
+
+let mounted: { unmount: () => void } | null = null
+
+describe('Pantry: add from a photo', () => {
+  beforeEach(() => {
+    withLocations()
+    proposal = {
+      foods: [
+        { foodId: 'peas', name: 'Peas', stockedIn: freezerId },
+        { foodId: 'flour', name: 'Flour', stockedIn: null },
+      ],
+      notMatched: ['mystery jar'],
+    }
+    sentPhotos = []
+    stocked = undefined
+    stockCalls = 0
+  })
+
+  afterEach(async () => {
+    mounted?.unmount()
+    mounted = null
+    document.body.innerHTML = ''
+    await clearOffline()
+  })
+
+  it('is offered with a model, budget left and a location', async () => {
+    mounted = await open()
+
+    await vi.waitFor(() => expect(offered(mounted as App)).not.toBeNull())
+    expect(text(offered(mounted as App))).toBe('Add from a photo')
+  })
+
+  it.each([
+    ['no model is set up', () => Response.json(usage({ modelConfigured: false }))],
+    ['the budget is spent', () => Response.json(usage({ budgetSpent: true }))],
+    ['the usage cannot be read', () => problem(500, 'boom', 'Broke.')],
+  ])('is not offered when %s', async (_why, model) => {
+    const app = await open(model)
+
+    await vi.waitFor(() => expect(app.requests.some((request) => request.url.endsWith('/model-usage'))).toBe(true))
+    expect(offered(app)).toBeNull()
+    mounted = app
+  })
+
+  it('is not offered when the household has no location', async () => {
+    withLocations(false)
+    const app = await open()
+
+    await vi.waitFor(() => expect(app.requests.some((request) => request.url.endsWith('/model-usage'))).toBe(true))
+    expect(offered(app)).toBeNull()
+    mounted = app
+  })
+
+  it('sends the photos, proposes each food ticked in the place it is stocked or the one chosen, and puts in only the ticked ones on confirm', async () => {
+    const app = await open()
+    mounted = app
+    await openSheet(app)
+    const where = sheet()!.querySelector<HTMLSelectElement>('select')!
+    where.value = cupboardId
+    where.dispatchEvent(new Event('change', { bubbles: true }))
+
+    await readPhotos('a.jpg', 'b.png')
+
+    await vi.waitFor(() => expect(sheet()!.querySelector('[data-pantry-photo-proposed]')).not.toBeNull())
+    expect(sentPhotos).toHaveLength(2)
+    expect(stockCalls).toBe(0)
+    expect(selectOf('peas').value).toBe(freezerId)
+    expect(selectOf('flour').value).toBe(cupboardId)
+    expect(tickOf('peas').getAttribute('aria-checked')).toBe('true')
+    expect(text(sheet()!.querySelector('[data-pantry-photo-not-matched]'))).toContain('mystery jar')
+
+    tickOf('flour').click()
+    await vi.waitFor(() => expect(tickOf('flour').getAttribute('aria-checked')).toBe('false'))
+    sheet()!.querySelector<HTMLButtonElement>('[data-pantry-photo-confirm]')!.click()
+
+    await vi.waitFor(() => expect(stocked).toEqual({ entries: [{ foodId: 'peas', locationId: freezerId }] }))
+    await vi.waitFor(() => expect(sheet()).toBeNull())
+  })
+
+  it('says so when no food was found', async () => {
+    proposal = { foods: [], notMatched: [] }
+    const app = await open()
+    mounted = app
+    await openSheet(app)
+
+    await readPhotos('a.jpg')
+
+    await vi.waitFor(() => expect(sheet()!.querySelector('[data-pantry-photo-nothing]')).not.toBeNull())
+    expect(sheet()!.querySelector<HTMLButtonElement>('[data-pantry-photo-confirm]')!.disabled).toBe(true)
+  })
+
+  it('shows one short sentence when the model refuses and keeps the photos to try again', async () => {
+    const app = await open(undefined, {
+      [`POST ${pantryPath}/photos`]: () => problem(503, 'model-unavailable', 'No model is available right now.'),
+    })
+    mounted = app
+    await openSheet(app)
+
+    await readPhotos('a.jpg')
+
+    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-pantry-photo-refusal]'))).toContain('No model is available right now.'))
+    expect(sheet()!.querySelector('[data-pantry-photo-choose]')).not.toBeNull()
+  })
+
+  it('asks for one to three photos of the kinds the server reads before sending anything', async () => {
+    const app = await open()
+    mounted = app
+    await openSheet(app)
+
+    await readPhotos('a.jpg', 'b.jpg', 'c.jpg', 'd.jpg')
+    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-pantry-photo-refusal]'))).toContain('one to three photos'))
+    pick('notes.pdf')
+    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-files-chosen]'))).toBe('notes.pdf'))
+    sheet()!.querySelector<HTMLButtonElement>('[data-pantry-photo-read]')!.click()
+
+    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-pantry-photo-refusal]'))).toContain('JPEG, PNG or HEIC'))
+    expect(sentPhotos).toEqual([])
+  })
+})

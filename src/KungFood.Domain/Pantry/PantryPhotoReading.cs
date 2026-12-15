@@ -1,0 +1,62 @@
+using System.Text;
+using KungFood.Domain.Foods;
+
+namespace KungFood.Domain.Pantry;
+
+/// <summary>
+/// The guards on what a model named from photos of a shelf. Pure: the answer is never trusted past the catalogue's own matcher, the model
+/// names no id, and a name that matches nothing comes back only as plain text.
+/// </summary>
+public static class PantryPhotoReading
+{
+    public const int MaxPhotos = 3;
+    public const int MaxItems = 60;
+    public const int MaxNameLength = 60;
+    public const int MaxNotMatched = 20;
+
+    public static PantryPhotoProposal Read(
+        PantryPhotoAnswer answer,
+        FoodCatalogue catalogue,
+        HouseholdPantry pantry
+    )
+    {
+        var foods = new List<PantryPhotoFood>();
+        var notMatched = new List<string>();
+
+        foreach (var item in answer.Items.Take(MaxItems))
+        {
+            var name = item.Name?.Trim();
+            if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength)
+                continue;
+
+            if (catalogue.Match(name) is { } food)
+            {
+                if (foods.All(f => f.FoodId != food.Id))
+                    foods.Add(new PantryPhotoFood(food.Id, food.Name, StockedIn(pantry, food.Id)));
+            }
+            else if (
+                PlainText(name) is { Length: > 0 } plain
+                && notMatched.Count < MaxNotMatched
+                && !notMatched.Contains(plain, StringComparer.OrdinalIgnoreCase)
+            )
+                notMatched.Add(plain);
+        }
+
+        return new PantryPhotoProposal(foods, notMatched);
+    }
+
+    private static Guid? StockedIn(HouseholdPantry pantry, string foodId) =>
+        pantry.Locations.FirstOrDefault(l => l.Stock.Any(s => s.FoodId == foodId))?.Id;
+
+    // Letters, digits, spaces and hyphens only; runs of spaces become one.
+    private static string PlainText(string name)
+    {
+        var plain = new StringBuilder(name.Length);
+        foreach (var c in name)
+            if (char.IsLetterOrDigit(c) || c == '-')
+                plain.Append(c);
+            else if (char.IsWhiteSpace(c) && plain.Length > 0 && plain[^1] != ' ')
+                plain.Append(' ');
+        return plain.ToString().Trim();
+    }
+}

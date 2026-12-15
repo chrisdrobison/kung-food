@@ -11,4 +11,7 @@ public enum ModelCapability
 
     /// <summary>Reads a member's free-text wishes for a week into preferences the member then accepts.</summary>
     ReadWeekWishes,
+
+    /// <summary>Names the foods clearly visible in one to three photos of a shelf, for the member to confirm. Takes attachments.</summary>
+    ReadPantryPhoto,
 }

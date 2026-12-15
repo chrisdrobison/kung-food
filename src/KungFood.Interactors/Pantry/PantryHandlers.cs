@@ -1,8 +1,12 @@
 using FluentResults;
 using KungFood.Application.Pantry;
 using KungFood.Domain.Households;
+using KungFood.Domain.Imports;
 using KungFood.Domain.Live;
+using KungFood.Domain.Models;
 using KungFood.Domain.Pantry;
+using KungFood.Interactors.Imports;
+using KungFood.Interactors.Models;
 using KungFood.Repositories;
 using Wolverine.Attributes;
 
@@ -23,6 +27,57 @@ public static class PantryHandlers
                 await foods.GetAsync(cancellationToken)
             )
         );
+
+    public static async Task<Result<PantryPhotoProposal>> Handle(
+        ProposePantryFoodsFromPhotos query,
+        IPantryRepository pantry,
+        IFoodCatalogue foods,
+        IImageProcessor images,
+        ModelCaller models,
+        CancellationToken cancellationToken
+    )
+    {
+        if (query.Photos.Count is 0 or > PantryPhotoReading.MaxPhotos)
+            return Result.Fail<PantryPhotoProposal>(new PantryPhotosInvalid());
+        if (query.Photos.Any(p => p.LongLength > ImportRules.FileMaxBytes))
+            return Result.Fail<PantryPhotoProposal>(new PantryPhotoTooLarge());
+        if (
+            query.Photos.Any(p =>
+                p.Length == 0 || ImportFileTypes.Detect(p) is not { } kind || !kind.IsPicture()
+            )
+        )
+            return Result.Fail<PantryPhotoProposal>(new PantryPhotosInvalid());
+
+        List<ModelAttachment> attachments = [];
+        foreach (var photo in query.Photos)
+        {
+            if (
+                await ImportScanReading.UprightJpegAsync(photo, images, cancellationToken)
+                is not { } jpeg
+            )
+                return Result.Fail<PantryPhotoProposal>(new PantryPhotosInvalid());
+            attachments.Add(new ModelAttachment(jpeg, ImportFileTypes.JpegContentType));
+        }
+
+        var asked = await models.AskAsync<PantryPhotoAnswer>(
+            query.Caller,
+            ModelCapability.ReadPantryPhoto,
+            PantryPhotoPrompt.Instructions,
+            PantryPhotoPrompt.Input,
+            attachments,
+            cancellationToken
+        );
+        if (asked.IsFailed)
+            return asked.ToResult<PantryPhotoProposal>();
+
+        return Result.Ok(
+            PantryPhotoReading.Read(
+                asked.Value.Value,
+                await foods.GetAsync(cancellationToken),
+                await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken)
+            )
+        );
+    }
 
     public static Task<Result<PantryView>> Handle(
         AddPantryLocation command,

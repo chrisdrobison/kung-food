@@ -23,7 +23,6 @@ import {
   type WeekPlanDetail,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { loadModelUsage } from '@/features/models/modelUsageSource'
 import { failureOf } from '@/features/recipe/recipeSource'
 import { dayInWords } from './weekDates'
 
@@ -88,16 +87,6 @@ export async function proposeMeals(
 export async function readWishes(monday: string, days: string[], text: string): Promise<WeekWishesDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await readWeekWishes({ path: { householdId, monday }, body: { days, text } })).data
-}
-
-/** Whether the server has a model and the household has budget left; false when that cannot be read. */
-export async function canReadWishes(): Promise<boolean> {
-  try {
-    const usage = await loadModelUsage()
-    return usage.modelConfigured && !usage.budgetSpent
-  } catch {
-    return false
-  }
 }
 
 export async function acceptProposal(monday: string, picks: ProposalPickRequest[]): Promise<WeekPlanDetail> {

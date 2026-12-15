@@ -84,3 +84,4 @@ A test fails when a file has no row or a row has no file.
 | [0078](0078-wishes-for-the-week.md) | Wishes for the week: a model reads the words, code guards the answer, the member accepts | planning | accepted |
 | [0079](0079-pantry-by-hand.md) | The pantry by hand: locations, stock as have, low or out, live like the shopping list | pantry | accepted |
 | [0081](0081-checked-items-to-the-pantry.md) | Checked shopping items to the pantry: the member chooses, one command, the list is left alone | pantry, shopping | accepted |
+| [0082](0082-pantry-from-a-photo.md) | Pantry from a photo: a model names what it can see, code matches it, the member confirms | pantry | accepted |

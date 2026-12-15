@@ -4673,6 +4673,126 @@
         }
       }
     },
+    "/api/households/{householdId}/pantry/photos": {
+      "post": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Reads photos of a shelf and proposes the catalogue foods in them, for the member to confirm.",
+        "description": "Send 1 to 3 \u0060multipart/form-data\u0060 parts named \u0060files\u0060: JPEG, PNG or HEIC photos up to 10 MB each, judged from their bytes. An AI model names the foods it can clearly see; each name is matched to one catalogue food by code, and the model names no id and no amount.\nThe answer lists each catalogue food once, with the first location in the household\u0027s order that already stocks it, and the names that matched no food, as plain text. It changes nothing and keeps nothing, not even the photos: put foods in with \u0060POST .../pantry/stock\u0060.",
+        "operationId": "ProposePantryFoodsFromPhotos",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The photos.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "$ref": "#/components/schemas/IFormFileCollection"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The foods proposed and the names not matched.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantryPhotoProposalDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "There are no photos or more than 3, or one is empty, not a JPEG, PNG or HEIC photo, or cannot be read (\u0060pantry-photos-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A photo is larger than 10 MB, or the body is larger than three of them (\u0060pantry-photo-too-large\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The household has spent its model budget for the month (\u0060model-budget-spent\u0060); the model was not asked.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model did not answer in the form asked for (\u0060model-answer-not-usable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/pantry/stock/{stockId}/state": {
       "put": {
         "tags": [
@@ -8786,6 +8906,12 @@
         "type": "string",
         "format": "binary"
       },
+      "IFormFileCollection": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/IFormFile"
+        }
+      },
       "ImportDetail": {
         "required": [
           "id",
@@ -10736,6 +10862,57 @@
           }
         },
         "description": "The household\u0027s locations in the order they are to be shown."
+      },
+      "PantryPhotoFoodDetail": {
+        "required": [
+          "foodId",
+          "name",
+          "stockedIn"
+        ],
+        "type": "object",
+        "properties": {
+          "foodId": {
+            "type": "string",
+            "description": "The catalogue food\u0027s id."
+          },
+          "name": {
+            "type": "string",
+            "description": "The food\u0027s name."
+          },
+          "stockedIn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first location in the household\u0027s order that already stocks the food, or none.",
+            "format": "uuid"
+          }
+        },
+        "description": "A catalogue food a model saw in the photos."
+      },
+      "PantryPhotoProposalDetail": {
+        "required": [
+          "foods",
+          "notMatched"
+        ],
+        "type": "object",
+        "properties": {
+          "foods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PantryPhotoFoodDetail"
+            },
+            "description": "The catalogue foods the model named, each once."
+          },
+          "notMatched": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the model named that is no catalogue food, as plain text of letters, digits, spaces and hyphens, each once."
+          }
+        },
+        "description": "What photos of a shelf came to. Nothing is kept: the member confirms what to put in the pantry with a separate request."
       },
       "PantryPlacement": {
         "required": [
