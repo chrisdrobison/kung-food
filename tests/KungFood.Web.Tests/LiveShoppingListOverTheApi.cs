@@ -4,6 +4,7 @@ using System.Threading.Channels;
 using KungFood.Domain.Live;
 using KungFood.Repositories;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -97,6 +98,15 @@ public class LiveShoppingListOverTheApi
         );
     }
 
+    // StartAsync returns before the hub has joined the group; the hub answers a call, even to a method it does not have, only after.
+    private static async Task JoinAsync(HubConnection connection)
+    {
+        await connection.StartAsync();
+        await Assert
+            .That(async () => await connection.InvokeAsync("NoSuchMethod"))
+            .Throws<HubException>();
+    }
+
     private static async Task<bool> FailsToConnect(HubConnection connection)
     {
         try
@@ -122,7 +132,7 @@ public class LiveShoppingListOverTheApi
         await using var scene = new Scene();
         var connection = scene.Connection(scene.Ours, scene.Sam);
         var notices = Listen(connection);
-        await connection.StartAsync();
+        await JoinAsync(connection);
 
         await scene.TellAsync(scene.Ours, 1);
 
@@ -139,7 +149,7 @@ public class LiveShoppingListOverTheApi
         await using var scene = new Scene();
         var connection = scene.Connection(scene.Ours, scene.Sam);
         var notices = Listen(connection);
-        await connection.StartAsync();
+        await JoinAsync(connection);
 
         await scene.TellAsync(scene.Ours, 5, LiveEntity.Pantry);
 
@@ -154,7 +164,7 @@ public class LiveShoppingListOverTheApi
         await using var scene = new Scene();
         var connection = scene.Connection(scene.Ours, scene.Sam);
         var notices = Listen(connection);
-        await connection.StartAsync();
+        await JoinAsync(connection);
 
         await scene.TellAsync(scene.Ours, 1);
         await scene.TellAsync(scene.Ours, 2);
@@ -171,7 +181,7 @@ public class LiveShoppingListOverTheApi
         await using var scene = new Scene();
         var theirs = scene.Connection(scene.Theirs, scene.Robin);
         var theirNotices = Listen(theirs);
-        await theirs.StartAsync();
+        await JoinAsync(theirs);
 
         await scene.TellAsync(scene.Ours, 1);
         await scene.TellAsync(scene.Ours, 2);
