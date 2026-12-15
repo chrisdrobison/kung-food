@@ -22,10 +22,13 @@ public static class WeekProposalReasons
         DateOnly today,
         bool plannedLastWeek,
         int? readyInMinutes = null,
-        WeekLinks? links = null
+        WeekLinks? links = null,
+        string? asked = null
     )
     {
         List<string> reasons = [];
+        if (asked is not null)
+            reasons.Add(asked);
         foreach (var (verdict, words) in Said)
         {
             var names = verdicts
@@ -48,6 +51,17 @@ public static class WeekProposalReasons
             reasons.Add("Planned last week");
         return [.. reasons.Take(Max)];
     }
+
+    /// <summary>The phrase for a pick that earned the points of a preference.</summary>
+    public static string Asked(WeekPreference preference) =>
+        preference.Kind == PreferenceKind.UseFood
+            ? $"Uses the {preference.FoodName?.ToLowerInvariant()} you asked for"
+            : preference.Meal!.Type switch
+            {
+                MealKindType.Tag => $"You asked for {preference.Meal.Tag!.ToLowerInvariant()}",
+                MealKindType.Meatless => "You asked for a meatless meal",
+                _ => $"You asked for {Group(preference.Meal.Group!.Value)}",
+            };
 
     private static string Foods(IReadOnlyList<string> foods)
     {

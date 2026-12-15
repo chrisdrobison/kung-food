@@ -7,11 +7,13 @@ namespace KungFood.Contracts;
 /// <param name="Nights">Who eats and the time limit of some of the `days`; a day with no entry is for everyone with no limit.</param>
 /// <param name="Locked">Picks to keep, each on one of the `days`, named once, each recipe once. They stay as they are, count for the week, and only the other days are chosen. Nothing is stored.</param>
 /// <param name="LeftoversNights">How many of the `days` to give to leftovers of an earlier pick, none by default and at most one fewer than the `days`. Fewer are given when too few days have a pick one to three days before.</param>
+/// <param name="Preferences">At most 12 wishes for the week, kept by points that outweigh the others: a recipe is never forced in, so the rules of each night still hold. The answer says which are met.</param>
 public sealed record WeekProposalRequest(
     IReadOnlyList<DateOnly> Days,
     DateOnly Today,
     IReadOnlyList<Guid>? Without = null,
     IReadOnlyList<ProposalNightRequest>? Nights = null,
     IReadOnlyList<ProposalLockRequest>? Locked = null,
-    int? LeftoversNights = null
+    int? LeftoversNights = null,
+    IReadOnlyList<ProposalPreferenceRequest>? Preferences = null
 );

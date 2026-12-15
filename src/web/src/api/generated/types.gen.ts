@@ -1753,6 +1753,21 @@ export type ProposalLockRequest = {
 };
 
 /**
+ * A kind of meal: give exactly one of the three.
+ */
+export type ProposalMealKind = {
+    /**
+     * A recipe tag of the household, in any case.
+     */
+    tag?: null | string;
+    group?: null | ProteinGroup;
+    /**
+     * True for a recipe whose recognised lines have no meat, poultry or seafood.
+     */
+    meatless?: null | boolean;
+};
+
+/**
  * Who eats on a day being proposed for, and how long the cook has.
  */
 export type ProposalNightRequest = {
@@ -1794,6 +1809,77 @@ export type ProposalPickRequest = {
      * A whole number to cook a recipe meal at, 2 for a meal that leftovers are of; leave out for 1. Not read for leftovers.
      */
     scale?: null | number | string;
+};
+
+/**
+ * A preference of the request with whether the proposed week meets it.
+ */
+export type ProposalPreferenceDetail = {
+    /**
+     * What it asked.
+     */
+    kind: ProposalPreferenceKind;
+    meal: null | ProposalMealKind;
+    /**
+     * The fewest meals, for `nights`.
+     */
+    min: null | number | string;
+    /**
+     * The most meals, for `nights`; left out when there was no limit.
+     */
+    max: null | number | string;
+    /**
+     * The day, for `day`.
+     */
+    day: null | string;
+    /**
+     * The catalogue food id, for `use-food` and `avoid-food`.
+     */
+    foodId: null | string;
+    /**
+     * The food's name, for `use-food` and `avoid-food`.
+     */
+    foodName: null | string;
+    /**
+     * Whether the week meets it. `avoid-food` is always met; `use-food` when a pick uses the food.
+     */
+    met: boolean;
+    /**
+     * For `nights`: how many of the week's meals, planned ones and kept picks included, are of the kind.
+     */
+    found: null | number | string;
+};
+
+/**
+ * What a preference for the week asks.
+ */
+export type ProposalPreferenceKind = 'nights' | 'day' | 'use-food' | 'avoid-food';
+
+/**
+ * One wish for the week, which the proposal keeps by points that outweigh the others.
+ */
+export type ProposalPreferenceRequest = {
+    /**
+     * What it asks; the fields below that it does not use must be left out.
+     */
+    kind: ProposalPreferenceKind;
+    meal?: null | ProposalMealKind;
+    /**
+     * `nights`: the fewest meals of that kind in the week, 0 to 7; 0 when left out. Meals already planned that week and kept picks count.
+     */
+    min?: null | number | string;
+    /**
+     * `nights`: the most meals of that kind in the week, at least `min` and at most 7; no limit when left out.
+     */
+    max?: null | number | string;
+    /**
+     * `day`: a day being proposed for, with no kept pick, whose pick is of that kind.
+     */
+    day?: null | string;
+    /**
+     * `use-food` and `avoid-food`: a catalogue food id.
+     */
+    foodId?: null | string;
 };
 
 /**
@@ -1863,6 +1949,8 @@ export type ProposedRecipeDetail = {
      */
     reasons: Array<string>;
 };
+
+export type ProteinGroup = 'Meat' | 'Poultry' | 'Seafood' | 'Legume' | 'Egg';
 
 /**
  * One difference between two versions of a recipe. Kind says which of the other members are set;
@@ -2627,6 +2715,10 @@ export type WeekProposalDetail = {
      * How many recipes that could have been proposed were left out from every day asked for because an eater of that day does not eat a food the catalogue found in them. A recipe kept from only some days is not counted, and nor are recipes already planned that week or named in `without`. Kept to the foods the catalogue recognises, so it is no promise about the rest.
      */
     leftOut: number | string;
+    /**
+     * One entry for each preference asked for, in the order asked; empty when none was.
+     */
+    preferences: Array<ProposalPreferenceDetail>;
 };
 
 /**
@@ -2657,6 +2749,10 @@ export type WeekProposalRequest = {
      * How many of the `days` to give to leftovers of an earlier pick, none by default and at most one fewer than the `days`. Fewer are given when too few days have a pick one to three days before.
      */
     leftoversNights?: null | number | string;
+    /**
+     * At most 12 wishes for the week, kept by points that outweigh the others: a recipe is never forced in, so the rules of each night still hold. The answer says which are met.
+     */
+    preferences?: null | Array<ProposalPreferenceRequest>;
 };
 
 /**
@@ -6217,7 +6313,7 @@ export type ProposeWeekData = {
 
 export type ProposeWeekErrors = {
     /**
-     * The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today`, or a night is named twice or for a day not asked for (`proposal-days-invalid`), `without` names more than 100 recipes (`proposal-without-too-long`), a time limit is not 5 to 600 minutes (`proposal-budget-invalid`), or a night's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`), the leftovers nights are fewer than none or leave no night to cook on (`proposal-leftovers-invalid`), a kept pick is for a day not asked for or a day named twice (`proposal-days-invalid`), or kept picks repeat a recipe or keep one the week already holds (`proposal-picks-invalid`). Or the request header is missing.
+     * The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today`, or a night is named twice or for a day not asked for (`proposal-days-invalid`), `without` names more than 100 recipes (`proposal-without-too-long`), a time limit is not 5 to 600 minutes (`proposal-budget-invalid`), or a night's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`), the leftovers nights are fewer than none or leave no night to cook on (`proposal-leftovers-invalid`), a kept pick is for a day not asked for or a day named twice (`proposal-days-invalid`), or kept picks repeat a recipe or keep one the week already holds (`proposal-picks-invalid`), or a preference is not valid (`proposal-preference-invalid`). Or the request header is missing.
      */
     400: ProblemDetails;
     /**

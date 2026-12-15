@@ -6396,7 +6396,7 @@
           "WeekPlans"
         ],
         "summary": "Proposes recipes for days of a week.",
-        "description": "Chosen by code from the household\u0027s recipes, what each eater last said of them, when each was last cooked and what the week and\nthe week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an\nanswer. A recipe already planned in the week is never proposed, nor one in \u0060without\u0060, nor on a day when someone eating that day is allergic to or avoids\na food in it, when it takes longer than that day\u0027s time limit, or when someone eating that day refused it at both of their last two verdicts. \u0060nights\u0060 say who eats and the\nlimit for some days; the rest are for everyone with no limit. \u0060locked\u0060 keeps picks of an earlier answer: they stay on their days, count for the week\u0027s variety and overlap, are never proposed for another day and have no alternates, and only\nthe other days are chosen; a kept pick is checked against the rules of its night as it is now. \u0060leftoversNights\u0060 gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;\nfewer are given when too few days have such a pick. The same facts always give the same answer.\nIt changes nothing, and is a POST only because of its body. The client passes its own date as \u0060today\u0060.",
+        "description": "Chosen by code from the household\u0027s recipes, what each eater last said of them, when each was last cooked and what the week and\nthe week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an\nanswer. A recipe already planned in the week is never proposed, nor one in \u0060without\u0060, nor on a day when someone eating that day is allergic to or avoids\na food in it, when it takes longer than that day\u0027s time limit, or when someone eating that day refused it at both of their last two verdicts. \u0060nights\u0060 say who eats and the\nlimit for some days; the rest are for everyone with no limit. \u0060locked\u0060 keeps picks of an earlier answer: they stay on their days, count for the week\u0027s variety and overlap, are never proposed for another day and have no alternates, and only\nthe other days are chosen; a kept pick is checked against the rules of its night as it is now. \u0060leftoversNights\u0060 gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;\nfewer are given when too few days have such a pick. \u0060preferences\u0060 are wishes for the week, at most 12, kept by points that outweigh the others, so they never break a night\u0027s rules: \u0060nights\u0060 (between \u0060min\u0060 and \u0060max\u0060 meals of a \u0060meal\u0060 kind: a tag, a protein group or meatless), \u0060day\u0060 (that day\u0027s pick is of the kind), \u0060use-food\u0060 (recipes with a catalogue food are preferred) and \u0060avoid-food\u0060 (a recipe with the food is never proposed or offered as an alternate). Each comes back in \u0060preferences\u0060 in the order asked, with whether the week meets it. The same facts always give the same answer.\nIt changes nothing, and is a POST only because of its body. The client passes its own date as \u0060today\u0060.",
         "operationId": "ProposeWeek",
         "parameters": [
           {
@@ -6453,7 +6453,7 @@
             }
           },
           "400": {
-            "description": "The week is not a Monday (\u0060week-invalid\u0060), no day is named, a day is named twice, is not in the week or is before \u0060today\u0060, or a night is named twice or for a day not asked for (\u0060proposal-days-invalid\u0060), \u0060without\u0060 names more than 100 recipes (\u0060proposal-without-too-long\u0060), a time limit is not 5 to 600 minutes (\u0060proposal-budget-invalid\u0060), or a night\u0027s eaters are none, unknown or repeated (\u0060planned-meal-eaters-invalid\u0060), the leftovers nights are fewer than none or leave no night to cook on (\u0060proposal-leftovers-invalid\u0060), a kept pick is for a day not asked for or a day named twice (\u0060proposal-days-invalid\u0060), or kept picks repeat a recipe or keep one the week already holds (\u0060proposal-picks-invalid\u0060). Or the request header is missing.",
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), no day is named, a day is named twice, is not in the week or is before \u0060today\u0060, or a night is named twice or for a day not asked for (\u0060proposal-days-invalid\u0060), \u0060without\u0060 names more than 100 recipes (\u0060proposal-without-too-long\u0060), a time limit is not 5 to 600 minutes (\u0060proposal-budget-invalid\u0060), or a night\u0027s eaters are none, unknown or repeated (\u0060planned-meal-eaters-invalid\u0060), the leftovers nights are fewer than none or leave no night to cook on (\u0060proposal-leftovers-invalid\u0060), a kept pick is for a day not asked for or a day named twice (\u0060proposal-days-invalid\u0060), or kept picks repeat a recipe or keep one the week already holds (\u0060proposal-picks-invalid\u0060), or a preference is not valid (\u0060proposal-preference-invalid\u0060). Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -9968,6 +9968,37 @@
         },
         "description": "A proposed pick to keep."
       },
+      "ProposalMealKind": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A recipe tag of the household, in any case."
+          },
+          "group": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "A protein group among the recipe\u0027s recognised ingredient lines.",
+                "$ref": "#/components/schemas/ProteinGroup"
+              }
+            ]
+          },
+          "meatless": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True for a recipe whose recognised lines have no meat, poultry or seafood."
+          }
+        },
+        "description": "A kind of meal: give exactly one of the three."
+      },
       "ProposalNightRequest": {
         "required": [
           "day"
@@ -10048,6 +10079,163 @@
           }
         },
         "description": "A recipe to put on a day, or leftovers of one."
+      },
+      "ProposalPreferenceDetail": {
+        "required": [
+          "kind",
+          "meal",
+          "min",
+          "max",
+          "day",
+          "foodId",
+          "foodName",
+          "met",
+          "found"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "What it asked.",
+            "$ref": "#/components/schemas/ProposalPreferenceKind"
+          },
+          "meal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The kind of meal, for \u0060nights\u0060 and \u0060day\u0060; a tag is the household\u0027s spelling of it.",
+                "$ref": "#/components/schemas/ProposalMealKind"
+              }
+            ]
+          },
+          "min": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The fewest meals, for \u0060nights\u0060.",
+            "format": "int32"
+          },
+          "max": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The most meals, for \u0060nights\u0060; left out when there was no limit.",
+            "format": "int32"
+          },
+          "day": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day, for \u0060day\u0060.",
+            "format": "date"
+          },
+          "foodId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The catalogue food id, for \u0060use-food\u0060 and \u0060avoid-food\u0060."
+          },
+          "foodName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The food\u0027s name, for \u0060use-food\u0060 and \u0060avoid-food\u0060."
+          },
+          "met": {
+            "type": "boolean",
+            "description": "Whether the week meets it. \u0060avoid-food\u0060 is always met; \u0060use-food\u0060 when a pick uses the food."
+          },
+          "found": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "For \u0060nights\u0060: how many of the week\u0027s meals, planned ones and kept picks included, are of the kind.",
+            "format": "int32"
+          }
+        },
+        "description": "A preference of the request with whether the proposed week meets it."
+      },
+      "ProposalPreferenceKind": {
+        "enum": [
+          "nights",
+          "day",
+          "use-food",
+          "avoid-food"
+        ],
+        "type": "string",
+        "description": "What a preference for the week asks."
+      },
+      "ProposalPreferenceRequest": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "What it asks; the fields below that it does not use must be left out.",
+            "$ref": "#/components/schemas/ProposalPreferenceKind"
+          },
+          "meal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "\u0060nights\u0060 and \u0060day\u0060: the kind of meal.",
+                "$ref": "#/components/schemas/ProposalMealKind"
+              }
+            ]
+          },
+          "min": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "\u0060nights\u0060: the fewest meals of that kind in the week, 0 to 7; 0 when left out. Meals already planned that week and kept picks count.",
+            "format": "int32"
+          },
+          "max": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "\u0060nights\u0060: the most meals of that kind in the week, at least \u0060min\u0060 and at most 7; no limit when left out.",
+            "format": "int32"
+          },
+          "day": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "\u0060day\u0060: a day being proposed for, with no kept pick, whose pick is of that kind.",
+            "format": "date"
+          },
+          "foodId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "\u0060use-food\u0060 and \u0060avoid-food\u0060: a catalogue food id."
+          }
+        },
+        "description": "One wish for the week, which the proposal keeps by points that outweigh the others."
       },
       "ProposedDayDetail": {
         "required": [
@@ -10180,6 +10368,16 @@
           }
         },
         "description": "A recipe proposed for a day."
+      },
+      "ProteinGroup": {
+        "enum": [
+          "Meat",
+          "Poultry",
+          "Seafood",
+          "Legume",
+          "Egg",
+          null
+        ]
       },
       "RecipeChangeDetail": {
         "required": [
@@ -11752,7 +11950,8 @@
       "WeekProposalDetail": {
         "required": [
           "days",
-          "leftOut"
+          "leftOut",
+          "preferences"
         ],
         "type": "object",
         "properties": {
@@ -11771,6 +11970,13 @@
             ],
             "description": "How many recipes that could have been proposed were left out from every day asked for because an eater of that day does not eat a food the catalogue found in them. A recipe kept from only some days is not counted, and nor are recipes already planned that week or named in \u0060without\u0060. Kept to the foods the catalogue recognises, so it is no promise about the rest.",
             "format": "int32"
+          },
+          "preferences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalPreferenceDetail"
+            },
+            "description": "One entry for each preference asked for, in the order asked; empty when none was."
           }
         },
         "description": "The meals proposed for the days asked for, in date order. Nothing of it is stored."
@@ -11835,6 +12041,16 @@
             ],
             "description": "How many of the \u0060days\u0060 to give to leftovers of an earlier pick, none by default and at most one fewer than the \u0060days\u0060. Fewer are given when too few days have a pick one to three days before.",
             "format": "int32"
+          },
+          "preferences": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProposalPreferenceRequest"
+            },
+            "description": "At most 12 wishes for the week, kept by points that outweigh the others: a recipe is never forced in, so the rules of each night still hold. The answer says which are met."
           }
         },
         "description": "What to propose meals for."

@@ -80,3 +80,4 @@ A test fails when a file has no row or a row has no file.
 | [0074](0074-unlinking-google.md) | A Google sign-in can be unlinked, and an account always keeps one way in | auth | accepted |
 | [0075](0075-model-usage-on-the-account-page.md) | A household's model usage is on the account page | models | accepted |
 | [0076](0076-the-week-solver.md) | The week solver: night rules, a plan check and a search over the whole week, in the Domain | planning | accepted |
+| [0077](0077-preferences-for-the-week.md) | Preferences for the week: wishes the solver keeps by points, and the answer says which are met | planning | accepted |

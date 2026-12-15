@@ -7,6 +7,7 @@ using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
+using KungFood.Domain.Foods;
 using KungFood.Domain.Planning;
 using KungFood.Kitchen;
 
@@ -565,6 +566,98 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
+    public async Task Proposing_sends_the_preferences_and_answers_each_with_whether_the_week_meets_it()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ProposeWeek>(c =>
+                c.Preferences!.Count == 4
+                && c.Preferences[0]
+                    == new WeekPreference(PreferenceKind.Nights, MealKind.OfTag("Soup"), 1, 2)
+                && c.Preferences[1]
+                    == new WeekPreference(
+                        PreferenceKind.Day,
+                        MealKind.OfGroup(FoodCategory.Seafood),
+                        Day: Tuesday
+                    )
+                && c.Preferences[2] == new WeekPreference(PreferenceKind.UseFood, FoodId: "spinach")
+                && c.Preferences[3]
+                    == new WeekPreference(PreferenceKind.Nights, MealKind.Meatless, 0)
+            )
+            .RespondWith(
+                Result.Ok(
+                    new WeekProposal(
+                        [],
+                        0,
+                        [
+                            new PreferenceOutcome(
+                                new WeekPreference(
+                                    PreferenceKind.Nights,
+                                    MealKind.OfTag("Soup"),
+                                    1,
+                                    2
+                                ),
+                                true,
+                                1
+                            ),
+                            new PreferenceOutcome(
+                                new WeekPreference(
+                                    PreferenceKind.UseFood,
+                                    FoodId: "spinach",
+                                    FoodName: "Spinach"
+                                ),
+                                false
+                            ),
+                        ]
+                    )
+                )
+            );
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/proposal",
+                new
+                {
+                    days = new[] { "2026-12-15" },
+                    today = "2026-12-14",
+                    preferences = new object[]
+                    {
+                        new
+                        {
+                            kind = "nights",
+                            meal = new { tag = "Soup" },
+                            min = 1,
+                            max = 2,
+                        },
+                        new
+                        {
+                            kind = "day",
+                            meal = new { group = "Seafood" },
+                            day = "2026-12-15",
+                        },
+                        new { kind = "use-food", foodId = "spinach" },
+                        new { kind = "nights", meal = new { meatless = true } },
+                    },
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var answered = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(
+            "preferences"
+        );
+        await Assert.That(answered.GetArrayLength()).IsEqualTo(2);
+        await Assert.That(answered[0].GetProperty("kind").GetString()).IsEqualTo("nights");
+        await Assert
+            .That(answered[0].GetProperty("meal").GetProperty("tag").GetString())
+            .IsEqualTo("Soup");
+        await Assert.That(answered[0].GetProperty("min").GetInt32()).IsEqualTo(1);
+        await Assert.That(answered[0].GetProperty("met").GetBoolean()).IsTrue();
+        await Assert.That(answered[0].GetProperty("found").GetInt32()).IsEqualTo(1);
+        await Assert.That(answered[1].GetProperty("kind").GetString()).IsEqualTo("use-food");
+        await Assert.That(answered[1].GetProperty("foodName").GetString()).IsEqualTo("Spinach");
+        await Assert.That(answered[1].GetProperty("met").GetBoolean()).IsFalse();
+    }
+
+    [Test]
     public async Task Kept_picks_that_break_the_rules_of_their_night_are_a_409_naming_each_with_its_faults()
     {
         using var site = Site();
@@ -771,6 +864,7 @@ public class WeekPlansOverTheApi
             ("Propose", "proposal-without-too-long", 400, null),
             ("Propose", "proposal-budget-invalid", 400, null),
             ("Propose", "proposal-leftovers-invalid", 400, null),
+            ("Propose", "proposal-preference-invalid", 400, null),
             ("Accept", "proposal-picks-invalid", 400, "empty"),
             ("Accept", "proposal-picks-invalid", 400, "too-many"),
             ("Accept", "proposal-picks-invalid", 400, "recipe-repeated"),
@@ -1059,6 +1153,9 @@ public class WeekPlansOverTheApi
             "proposal-without-too-long" => new ProposalWithoutTooLong(100),
             "proposal-budget-invalid" => new ProposalBudgetInvalid(5, 600),
             "proposal-leftovers-invalid" => new ProposalLeftoversInvalid(2),
+            "proposal-preference-invalid" => new ProposalPreferenceInvalid(
+                PreferenceProblem.UnknownTag
+            ),
             "proposal-picks-invalid" => new ProposalPicksInvalid(
                 reason switch
                 {

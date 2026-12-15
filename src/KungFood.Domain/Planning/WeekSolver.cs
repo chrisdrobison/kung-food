@@ -7,6 +7,8 @@ namespace KungFood.Domain.Planning;
 /// break by <see cref="WeekTieBreak"/>, then by id, at every step, so the same facts and week always give the same answer.
 /// A locked night keeps its one candidate. Leftovers nights are chosen in the same search: a night that is not locked may be the leftovers
 /// of the earliest pick before it, one to <see cref="LeftoversReach"/> days earlier, that no other leftovers night is of.
+/// Preferences are points (<see cref="WeekProposalScoring.ForPreferences"/>) added as each meal joins the week; so the 40 cannot cut every
+/// recipe of a kind asked for, the <see cref="KindCut"/> best of each such kind are always among a night's candidates.
 /// </summary>
 public static class WeekSolver
 {
@@ -14,6 +16,7 @@ public static class WeekSolver
     public const int Beam = 200;
     public const int Alternates = 2;
     public const int LeftoversReach = 3;
+    public const int KindCut = 5;
 
     // A night's slot: a recipe pick (or none), or leftovers of the night at index Source.
     private sealed record Slot(WeekCandidate? Pick, int? Source = null);
@@ -29,13 +32,21 @@ public static class WeekSolver
     /// <param name="nights">The nights to fill, in date order.</param>
     /// <param name="planned">The meals the week already holds.</param>
     /// <param name="leftoversNights">How many nights to give to leftovers; fewer when too few have a pick in reach.</param>
+    /// <param name="preferences">The nights and day preferences to score; the others are the caller's to apply.</param>
     public static IReadOnlyList<SolvedNight> Solve(
         DateOnly monday,
         IReadOnlyList<SolverNight> nights,
         IReadOnlyList<PlacedMeal> planned,
-        int leftoversNights = 0
+        int leftoversNights = 0,
+        IReadOnlyList<WeekPreference>? preferences = null
     )
     {
+        preferences =
+        [
+            .. (preferences ?? []).Where(p =>
+                p.Kind is PreferenceKind.Nights or PreferenceKind.Day
+            ),
+        ];
         var keys = nights
             .SelectMany(n => n.Candidates)
             .Select(c => c.Recipe.Id)
@@ -56,14 +67,25 @@ public static class WeekSolver
                 ? o
                 : (a.Source ?? -1).CompareTo(b.Source ?? -1);
 
+        IEnumerable<WeekCandidate> Best(IEnumerable<WeekCandidate> candidates) =>
+            candidates
+                .OrderByDescending(c => c.NightPoints)
+                .ThenBy(c => keys[c.Recipe.Id])
+                .ThenBy(c => c.Recipe.Id);
+
         var cut = nights
             .Select(n =>
-                n.Candidates.OrderByDescending(c => c.NightPoints)
-                    .ThenBy(c => keys[c.Recipe.Id])
-                    .ThenBy(c => c.Recipe.Id)
-                    .Take(PerNight)
-                    .ToList()
-            )
+            {
+                var top = Best(n.Candidates).Take(PerNight).ToList();
+                if (n.Locked)
+                    return top;
+                var extra = preferences
+                    .Where(p => p.Kind == PreferenceKind.Nights || p.Day == n.Day)
+                    .SelectMany(p =>
+                        Best(n.Candidates.Where(c => p.Meal!.Matches(c.Profile))).Take(KindCut)
+                    );
+                return top.Concat(extra).DistinctBy(c => c.Recipe.Id).ToList();
+            })
             .ToList();
 
         int Compare(Partial a, Partial b)
@@ -93,7 +115,13 @@ public static class WeekSolver
                         new Partial(
                             partial.Points
                                 + c.NightPoints
-                                + WeekProposalScoring.ForJoining(partial.Placed, day, c.Profile),
+                                + WeekProposalScoring.ForJoining(partial.Placed, day, c.Profile)
+                                + WeekProposalScoring.ForPreferences(
+                                    partial.Placed,
+                                    day,
+                                    c.Profile,
+                                    preferences
+                                ),
                             [.. partial.Placed, new PlacedMeal(day, c.Profile)],
                             [.. partial.Slots, new Slot(c)],
                             partial.Leftovers
@@ -163,7 +191,9 @@ public static class WeekSolver
                 .Select(c =>
                     (
                         Candidate: c,
-                        Total: c.NightPoints + WeekProposalScoring.ForJoining(rest, day, c.Profile)
+                        Total: c.NightPoints
+                            + WeekProposalScoring.ForJoining(rest, day, c.Profile)
+                            + WeekProposalScoring.ForPreferences(rest, day, c.Profile, preferences)
                     )
                 )
                 .OrderByDescending(x => x.Total)

@@ -26,6 +26,9 @@ public static class WeekProposalScoring
     public const int SharedFreshFood = 1;
     public const int SharedFreshFoodsMaxPerPair = 3;
 
+    public const int PreferencePoints = 100;
+    public const int UseFoodPoints = 3;
+
     public static readonly IReadOnlySet<FoodCategory> ProteinGroups = new HashSet<FoodCategory>
     {
         FoodCategory.Meat,
@@ -86,4 +89,45 @@ public static class WeekProposalScoring
                 points += ProteinGroupInThirdMeal;
         return points;
     }
+
+    /// <summary>
+    /// The points a meal on <paramref name="day"/> earns for the nights and day preferences, against the <paramref name="others"/> already in
+    /// the week: <see cref="PreferencePoints"/> for each meal of the kind up to the minimum and minus that for each beyond the maximum, and
+    /// that for the pick of a day that asked for its kind. Summed over every meal added in any order they give 100 times the shortfall or
+    /// excess, up to a constant.
+    /// </summary>
+    public static int ForPreferences(
+        IReadOnlyList<PlacedMeal> others,
+        DateOnly day,
+        MealProfile meal,
+        IReadOnlyList<WeekPreference> preferences
+    )
+    {
+        var points = 0;
+        foreach (var p in preferences)
+        {
+            if (p.Meal is not { } kind || !kind.Matches(meal))
+                continue;
+            if (p.Kind == PreferenceKind.Day)
+            {
+                if (p.Day == day)
+                    points += PreferencePoints;
+            }
+            else if (p.Kind == PreferenceKind.Nights)
+            {
+                var placed = others.Count(o => kind.Matches(o.Profile));
+                if (placed < p.Min)
+                    points += PreferencePoints;
+                if (p.Max is { } max && placed >= max)
+                    points -= PreferencePoints;
+            }
+        }
+        return points;
+    }
+
+    /// <summary>The night points of a recipe for the foods asked for: <see cref="UseFoodPoints"/> once, however many of them it uses.</summary>
+    public static int ForUsingFoods(MealProfile meal, IReadOnlyList<WeekPreference> preferences) =>
+        preferences.Any(p => p.Kind == PreferenceKind.UseFood && meal.Foods.Contains(p.FoodId!))
+            ? UseFoodPoints
+            : 0;
 }

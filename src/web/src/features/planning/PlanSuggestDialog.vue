@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import type { ProposalLockRequest, ProposalNightRequest, ProposalPickRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail } from '@/api'
+import type { ProposalLockRequest, ProposalNightRequest, ProposalPickRequest, ProposalPreferenceDetail, ProposalPreferenceRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import AppIcon from '@/ui/AppIcon.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
+import { preferencesToSend, preferenceWords } from './preferenceWords'
 import { failureMessage } from './planningSource'
 import { dayInWords, weekDays } from './weekDates'
 
 const props = defineProps<{
   week: WeekPlanDetail
   today: string
-  propose: (days: string[], without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number) => Promise<WeekProposalDetail>
+  propose: (days: string[], without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number, preferences: ProposalPreferenceRequest[]) => Promise<WeekProposalDetail>
   /** Whether the meals were added. */
   accept: (picks: ProposalPickRequest[]) => Promise<boolean>
   problem?: string | null
@@ -87,6 +89,7 @@ const leftOutWords = computed(() =>
 )
 
 const kept = ref<Record<string, boolean>>({})
+const wishes = ref<ProposalPreferenceDetail[]>([])
 
 const picks = computed<ProposalPickRequest[]>(() =>
   (proposed.value ?? []).flatMap((entry) => {
@@ -105,7 +108,8 @@ async function ask(forDays: string[], others: boolean) {
   try {
     const locked: ProposalLockRequest[] = (proposed.value ?? []).flatMap((entry) => (entry.pick && kept.value[entry.day] ? [{ day: entry.day, recipeId: entry.pick.recipeId }] : []))
     const leftovers = others ? (proposed.value ?? []).filter((entry) => entry.leftovers).length : leftoversCount.value
-    const answer = await props.propose(forDays, seen.value.slice(-withoutLimit), nightsFor(forDays), locked, leftovers)
+    const choosing = forDays.filter((day) => !locked.some((keep) => keep.day === day))
+    const answer = await props.propose(forDays, seen.value.slice(-withoutLimit), nightsFor(forDays), locked, leftovers, preferencesToSend(wishes.value, choosing))
     leftOut.value = Number(answer.leftOut) || 0
     const found = answer.days.some((entry) => entry.pick)
     if (!found) {
@@ -117,6 +121,7 @@ async function ask(forDays: string[], others: boolean) {
     noMore.value = false
     nothing.value = false
     proposed.value = answer.days
+    wishes.value = answer.preferences ?? wishes.value
     kept.value = Object.fromEntries(answer.days.map((entry) => [entry.day, entry.locked]))
     const shown = answer.days.flatMap((entry) => [entry.pick, ...entry.alternates]).flatMap((recipe) => (recipe ? [recipe.recipeId] : []))
     seen.value = [...new Set([...seen.value, ...shown])]
@@ -210,6 +215,12 @@ async function confirm() {
         <p v-if="noMore" class="break-words" data-plan-suggest-nomore>There are no other recipes to suggest.</p>
         <p v-if="proposed.length === 0" class="text-ink-muted">Every day was left out.</p>
         <p v-if="leftOut > 0" class="break-words text-ink-muted" data-plan-suggest-left-out :data-count="leftOut">{{ leftOutWords }}</p>
+        <ul v-if="wishes.length > 0" class="space-y-1" aria-label="Your wishes" data-plan-preferences>
+          <li v-for="(wish, at) in wishes" :key="at" class="flex items-center gap-2" data-plan-preference :data-met="wish.met">
+            <AppIcon :name="wish.met ? 'lucide:check' : 'lucide:x'" class="size-4 shrink-0" aria-hidden="true" />
+            <span class="break-words">{{ preferenceWords(wish) }}<span class="sr-only">{{ wish.met ? ', met' : ', not met' }}</span></span>
+          </li>
+        </ul>
         <section v-for="entry in proposed" :key="entry.day" class="space-y-2" data-plan-proposed-day :data-day="entry.day">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">

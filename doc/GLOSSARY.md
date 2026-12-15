@@ -102,6 +102,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Term | Meaning |
 |---|---|
 | Leftovers | A planned meal that eats what an earlier recipe meal of the same week cooked ([ADR 0053](decisions/0053-leftovers-in-the-week-plan.md)). |
+| Preference (for the week) | A wish the week solver keeps by points, never against a night's rules: meals of a kind (a tag, a protein group or meatless) between a minimum and a maximum, a kind on a day, a food to use or a food to avoid. The answer says whether each is met ([ADR 0077](decisions/0077-preferences-for-the-week.md)). Type: `WeekPreference`. |
 | Planned meal | One slot in a week plan: a recipe at a scale, eating out, or leftovers ([ADR 0051](decisions/0051-week-plan-by-hand.md)). |
 | Planned meal outcome | How a planned recipe meal went: none, cooked or skipped ([ADR 0054](decisions/0054-how-did-it-go.md)). |
 | Calendar feed | A household's planned meals as an iCalendar address a calendar app subscribes to ([ADR 0060](decisions/0060-calendar-feed.md)). |
