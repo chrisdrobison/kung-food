@@ -1,6 +1,7 @@
 using FluentResults;
 using KungFood.Application.Households;
 using KungFood.Domain.Households;
+using KungFood.Web.OAuth;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -27,6 +28,8 @@ internal sealed class EdgeOnlySite : IDisposable
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IMessageBus>();
+                services.RemoveAll<IOAuthAccessTokens>();
+                services.AddSingleton<IOAuthAccessTokens, NoOAuthAccessTokens>();
                 services.AddSingleton<IMessageBus>(Bus);
                 services
                     .AddAuthentication()

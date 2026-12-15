@@ -9,6 +9,7 @@ import { useEaters } from '@/features/household/useEaters'
 import { useHousehold } from '@/features/household/useHousehold'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import ConnectClaudeSection from '@/features/mcp/ConnectClaudeSection.vue'
+import OAuthConnectionsSection from '@/features/mcp/OAuthConnectionsSection.vue'
 import ModelUsageSection from '@/features/models/ModelUsageSection.vue'
 import GoogleSignInRows from '@/features/session/GoogleSignInRows.vue'
 import { googleProblemIn } from '@/features/session/googleSignIn'
@@ -112,6 +113,7 @@ onMounted(async () => {
 
       <ModelUsageSection :key="switches" />
 
+      <OAuthConnectionsSection />
       <ConnectClaudeSection :key="switches" />
 
       <DownloadEverything :key="switches" :offline="methods.failed" />

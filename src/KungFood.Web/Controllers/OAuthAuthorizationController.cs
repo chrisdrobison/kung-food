@@ -1,6 +1,9 @@
 using System.Collections.Immutable;
 using System.Security.Claims;
+using System.Text.Json;
+using KungFood.Application.OAuth;
 using KungFood.Domain.AccessTokens;
+using KungFood.Domain.OAuth;
 using KungFood.Web.Auth;
 using KungFood.Web.OAuth;
 using Microsoft.AspNetCore;
@@ -9,6 +12,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
+using Wolverine;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace KungFood.Web.Controllers;
@@ -25,7 +29,9 @@ public sealed class OAuthAuthorizationController(
     OAuthConsentTickets tickets,
     OAuthSettings settings,
     IOpenIddictApplicationManager applications,
-    IOpenIddictAuthorizationManager authorizations
+    IOpenIddictAuthorizationManager authorizations,
+    IMessageBus bus,
+    TimeProvider clock
 ) : ControllerBase
 {
     /// <summary>Starts or finishes a client's request to connect.</summary>
@@ -84,10 +90,27 @@ public sealed class OAuthAuthorizationController(
             Status = Statuses.Valid,
             Subject = subject,
             Type = AuthorizationTypes.Permanent,
+            CreationDate = clock.GetUtcNow(),
         };
         descriptor.Scopes.UnionWith(granted);
-        identity.SetAuthorizationId(
-            await authorizations.GetIdAsync(await authorizations.CreateAsync(descriptor))
+        descriptor.Properties[OAuthGrantProperties.Household] = JsonSerializer.SerializeToElement(
+            answer.HouseholdId.ToString()
+        );
+        descriptor.Properties[OAuthGrantProperties.Permissions] = JsonSerializer.SerializeToElement(
+            answer.Permissions
+        );
+        var authorizationId = await authorizations.GetIdAsync(
+            await authorizations.CreateAsync(descriptor)
+        );
+        identity.SetAuthorizationId(authorizationId);
+        await bus.InvokeAsync(
+            new EndEarlierOAuthConnections(
+                User.AccountId(),
+                request.ClientId!,
+                answer.HouseholdId,
+                Guid.Parse(authorizationId!)
+            ),
+            HttpContext.RequestAborted
         );
 
         return SignIn(

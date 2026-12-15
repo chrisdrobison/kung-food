@@ -14,4 +14,15 @@ internal static class OAuthMapping
             consent.Requested.ToNames(),
             [.. consent.Households.Select(h => new OAuthHouseholdOption(h.Id, h.Name))]
         );
+
+    public static OAuthConnectionDetail ToDetail(this OAuthConnectionListing listing) =>
+        new(
+            listing.Connection.Id,
+            new Uri(listing.Connection.ClientId).Host,
+            listing.Connection.ClientName,
+            listing.Connection.HouseholdId,
+            listing.Connection.Permissions.ToNames(),
+            listing.Connection.CreatedAt,
+            listing.HouseholdName
+        );
 }

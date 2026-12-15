@@ -123,6 +123,7 @@ describe('the shopping page', () => {
     app.root.querySelector<HTMLElement>('[data-food-id="lemon"] [data-shopping-check] [role="checkbox"]')!.click()
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-food-id="lemon"]')?.getAttribute('data-checked')).toBe('true'))
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(1))
     expect(sent).toEqual({ checked: true })
     expect(app.root.querySelector('[data-shopping-clear]')).not.toBeNull()
   })
