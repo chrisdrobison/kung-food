@@ -1,6 +1,7 @@
 using KungFood.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace KungFood.DataSources.PageFetcher;
@@ -15,5 +16,13 @@ public static class PageFetcherServices
                 ?? new PageFetcherOptions()
         );
         builder.Services.AddSingleton<IPageFetcher, GuardedPageFetcher>();
+        builder.Services.AddSingleton(
+            builder
+                .Configuration.GetSection(ClientMetadataOptions.Section)
+                .Get<ClientMetadataOptions>()
+                ?? new ClientMetadataOptions()
+        );
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<IClientMetadataSource, GuardedClientMetadataSource>();
     }
 }

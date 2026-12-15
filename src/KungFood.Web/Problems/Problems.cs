@@ -718,6 +718,13 @@ internal static class Problems
         "A member already has 10 access tokens in the household. Revoke one first."
     );
 
+    internal static readonly Problem OAuthClientNotAccepted = new(
+        "urn:kungfood:problem:oauth-client-not-accepted",
+        "The app that wants to connect is not accepted",
+        StatusCodes.Status400BadRequest,
+        "The app's `clientId` is not the address of a client metadata document on a host the server allows, the document could not be had or is not acceptable, the `redirectUri` is not one the document lists, or the answer's `query` is not an authorization request. Nothing is allowed."
+    );
+
     internal static readonly Problem NoSuchAccessToken = new(
         "urn:kungfood:problem:no-such-access-token",
         "No such access token",

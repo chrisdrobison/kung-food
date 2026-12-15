@@ -1582,6 +1582,72 @@ export type NewStepGroup = {
 };
 
 /**
+ * The member's answer to a client's request to connect.
+ */
+export type OAuthConsentAnswer = {
+    /**
+     * The query string the client's authorization request came with, as the page received it.
+     */
+    query: null | string;
+    /**
+     * True to allow, false to deny.
+     */
+    allow: boolean;
+    /**
+     * The household to allow it in. Needed to allow.
+     */
+    householdId?: null | string;
+    /**
+     * What to allow besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` and `ChangeCookLog`, each once. Read only when left out or empty.
+     */
+    permissions?: null | Array<string>;
+};
+
+/**
+ * What a member is asked to allow a client that wants to connect.
+ */
+export type OAuthConsentDetails = {
+    /**
+     * The host of the client's address, which is who is asking.
+     */
+    clientHost: string;
+    /**
+     * What the client calls itself. Anyone can claim any name.
+     */
+    clientName: string;
+    /**
+     * The host the answer is sent to.
+     */
+    redirectHost: string;
+    /**
+     * True when the answer goes only to this device, which any program on it could claim to be.
+     */
+    onlyLoopbackRedirects: boolean;
+    /**
+     * The permissions the client asked for besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` and `ChangeCookLog`.
+     */
+    requested: Array<string>;
+    /**
+     * The households the member belongs to.
+     */
+    households: Array<OAuthHouseholdOption>;
+};
+
+/**
+ * A household the member may let a client act in.
+ */
+export type OAuthHouseholdOption = {
+    /**
+     * The household's id.
+     */
+    id: string;
+    /**
+     * The household's name.
+     */
+    name: string;
+};
+
+/**
  * An exact amount of a food kept in the pantry.
  */
 export type PantryAmount = {
@@ -5349,6 +5415,84 @@ export type GetModelUsageResponses = {
 };
 
 export type GetModelUsageResponse = GetModelUsageResponses[keyof GetModelUsageResponses];
+
+export type GetOAuthConsentData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The app's `client_id`, the address of its metadata document.
+         */
+        clientId?: string;
+        /**
+         * Where the answer is sent.
+         */
+        redirectUri?: string;
+        /**
+         * The scopes the app asked for, separated by spaces.
+         */
+        scope?: string;
+    };
+    url: '/api/oauth/consent';
+};
+
+export type GetOAuthConsentErrors = {
+    /**
+     * The app is not accepted (`oauth-client-not-accepted`).
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+};
+
+export type GetOAuthConsentError = GetOAuthConsentErrors[keyof GetOAuthConsentErrors];
+
+export type GetOAuthConsentResponses = {
+    /**
+     * Who is asking, where the answer goes, what was asked for and the member's households.
+     */
+    200: OAuthConsentDetails;
+};
+
+export type GetOAuthConsentResponse = GetOAuthConsentResponses[keyof GetOAuthConsentResponses];
+
+export type AnswerOAuthConsentData = {
+    /**
+     * The request's query, and allow or deny with the household and permissions.
+     */
+    body: OAuthConsentAnswer;
+    path?: never;
+    query?: never;
+    url: '/api/oauth/consent';
+};
+
+export type AnswerOAuthConsentErrors = {
+    /**
+     * The app is not accepted (`oauth-client-not-accepted`), a permission is not known (`access-token-permission-invalid`), or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household that the member belongs to.
+     */
+    404: ProblemDetails;
+};
+
+export type AnswerOAuthConsentError = AnswerOAuthConsentErrors[keyof AnswerOAuthConsentErrors];
+
+export type AnswerOAuthConsentResponses = {
+    /**
+     * The answer is kept.
+     */
+    204: void;
+};
+
+export type AnswerOAuthConsentResponse = AnswerOAuthConsentResponses[keyof AnswerOAuthConsentResponses];
 
 export type GetPantryData = {
     body?: never;

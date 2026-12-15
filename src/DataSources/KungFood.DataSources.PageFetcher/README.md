@@ -15,9 +15,11 @@ The page fetcher behind `IPageFetcher`: it fetches the web page of an import and
 5. No cookies, credentials or proxy. The `User-Agent` carries a product name and no contact details.
 6. `PageFetcher:AllowLoopbackForTests` is for tests only. It defaults to off and the AppHost project never sets it; only test fixtures do (the integration tests' `RunningSystem` adds it to the API resource they build). Do not set it on a running system.
 
+7. `GuardedClientMetadataSource` implements `IClientMetadataSource` for the OAuth server ([ADR 0080](../../../doc/decisions/0080-oauth-authorization-server.md)). It shares the connect guard (`PublicAddresses`) but follows no redirect, accepts only a 200 JSON answer of at most 5 KB, fetches only a `client_id` the Domain's `ClientIdUrl` allows, and caches a good document as its headers say up to 24 hours and never an error. `ClientMetadata:LoopbackOriginForTests`, with `AllowLoopbackForTests`, answers every allowed host from a local server; only test fixtures set them.
+
 ## Settings
 
-The `PageFetcher` section, bound to `PageFetcherOptions`: `MaxBytes` (5 MiB), `Timeout` (20 s), `MaxRedirects` (5), `UserAgent` (`KungFoodImporter/1.0`), `AllowLoopbackForTests` (false).
+The `PageFetcher` section, bound to `PageFetcherOptions`: `MaxBytes` (5 MiB), `Timeout` (20 s), `MaxRedirects` (5), `UserAgent` (`KungFoodImporter/1.0`), `AllowLoopbackForTests` (false). The `ClientMetadata` section (`ClientMetadataOptions`): `ExtraHosts`, `Timeout` (5 s), `MaxCache` (24 h), `DefaultCache` (5 min), `LoopbackOriginForTests`.
 
 ## Where things go
 
