@@ -1,22 +1,25 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, toRaw } from 'vue'
 import { RouterLink } from 'vue-router'
-import type { ProposalLockRequest, ProposalNightRequest, ProposalPickRequest, ProposalPreferenceDetail, ProposalPreferenceRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail } from '@/api'
+import type { ProposalLockRequest, ProposalNightRequest, ProposalPickRequest, ProposalPreferenceDetail, ProposalPreferenceRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail, WishConflictKind } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import AppTextarea from '@/ui/AppTextarea.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
-import { preferencesToSend, preferenceWords } from './preferenceWords'
-import { failureMessage } from './planningSource'
+import { conflictWords, preferencesToSend, preferenceWords } from './preferenceWords'
+import { canReadWishes, failureMessage } from './planningSource'
 import { dayInWords, weekDays } from './weekDates'
 
 const props = defineProps<{
   week: WeekPlanDetail
   today: string
   propose: (days: string[], without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number, preferences: ProposalPreferenceRequest[]) => Promise<WeekProposalDetail>
+  /** Reads the member's own words into preferences; when left out, the wish box is not offered. */
+  readWishes?: (days: string[], text: string) => Promise<WeekWishesDetail>
   /** Whether the meals were added. */
   accept: (picks: ProposalPickRequest[]) => Promise<boolean>
   problem?: string | null
@@ -43,6 +46,11 @@ const limits = [
 const everyone = () => props.week.eaters.map((eater) => eater.id)
 const eating = ref<Record<string, string[]>>(Object.fromEntries(days.value.map((day) => [day, everyone()])))
 const limit = ref<Record<string, string>>(Object.fromEntries(days.value.map((day) => [day, ''])))
+
+const limitOptions = (day: string) => {
+  const given = limit.value[day]
+  return given && !limits.some((option) => option.value === given) ? [...limits, { label: `${given} minutes`, value: given }] : limits
+}
 
 function toggleEater(day: string, id: string) {
   const now = eating.value[day] ?? []
@@ -90,6 +98,58 @@ const leftOutWords = computed(() =>
 
 const kept = ref<Record<string, boolean>>({})
 const wishes = ref<ProposalPreferenceDetail[]>([])
+
+const wishLimit = 500
+const wishesOffered = ref(false)
+const wishText = ref('')
+const reading = ref(false)
+const wishError = ref<string | null>(null)
+const wishesRead = ref(false)
+const notUnderstood = ref<string[]>([])
+const wishConflicts = ref<{ kind: WishConflictKind; members: ProposalPreferenceDetail[] }[]>([])
+const wishedMinutes = ref<Record<string, number>>({})
+const canRead = computed(() => wishText.value.trim().length > 0 && wishText.value.length <= wishLimit && chosen.value.length > 0 && !reading.value)
+const standing = computed(() => wishConflicts.value.filter((conflict) => conflict.members.every((member) => wishes.value.some((wish) => toRaw(wish) === toRaw(member)))))
+const limitLines = computed(() => Object.entries(wishedMinutes.value).filter(([day, minutes]) => limit.value[day] === String(minutes)))
+const nothingRead = computed(() => wishesRead.value && wishes.value.length === 0 && limitLines.value.length === 0 && notUnderstood.value.length === 0)
+
+onMounted(async () => {
+  if (props.readWishes) wishesOffered.value = await canReadWishes()
+})
+
+async function readOutWishes() {
+  if (!props.readWishes || !canRead.value) return
+  reading.value = true
+  wishError.value = null
+  try {
+    const answer = await props.readWishes(chosen.value, wishText.value.trim())
+    for (const day of Object.keys(wishedMinutes.value)) if (limit.value[day] === String(wishedMinutes.value[day])) limit.value[day] = ''
+    wishes.value = answer.preferences
+    notUnderstood.value = answer.notUnderstood
+    wishConflicts.value = answer.conflicts.map((conflict) => ({ kind: conflict.kind, members: conflict.preferences.flatMap((at) => answer.preferences.slice(Number(at), Number(at) + 1)) }))
+    wishedMinutes.value = {}
+    for (const night of answer.nightLimits) {
+      if (!days.value.includes(night.day)) continue
+      limit.value[night.day] = String(night.minutes)
+      wishedMinutes.value[night.day] = Number(night.minutes)
+    }
+    wishesRead.value = true
+    announcement.value = 'Wishes read.'
+  } catch (failure) {
+    wishError.value = failureMessage(failure)
+  } finally {
+    reading.value = false
+  }
+}
+
+function dropWish(at: number) {
+  wishes.value = wishes.value.filter((_, index) => index !== at)
+}
+
+function dropLimit(day: string) {
+  limit.value[day] = ''
+  delete wishedMinutes.value[day]
+}
 
 const picks = computed<ProposalPickRequest[]>(() =>
   (proposed.value ?? []).flatMap((entry) => {
@@ -195,13 +255,38 @@ async function confirm() {
                   @toggle="toggleEater(day, eater.id)"
                 />
               </div>
-              <AppSelect v-model="limit[day]" label="Time" :options="limits" :name="`limit-${day}`" class="w-36" data-plan-suggest-limit />
+              <AppSelect v-model="limit[day]" label="Time" :options="limitOptions(day)" :name="`limit-${day}`" class="w-36" data-plan-suggest-limit />
             </div>
           </li>
         </ul>
         <div v-if="chosen.length > 1" class="space-y-1" data-plan-suggest-leftovers>
           <AppSelect v-model="leftoversAsked" label="Leftovers nights" :options="leftoversOptions" name="leftovers-nights" class="w-44" />
           <p v-if="leftoversCount > 0" class="text-ink-muted">Each eats an earlier meal again.</p>
+        </div>
+        <div v-if="wishesOffered" class="space-y-2" data-plan-wishes>
+          <AppTextarea v-model="wishText" label="Anything for this week?" :hint="`${wishText.length}/${wishLimit}`" :rows="2" name="wishes" data-plan-wishes-text />
+          <AppButton variant="secondary" label="Read" :loading="reading" :disabled="!canRead" data-plan-wishes-read @click="readOutWishes" />
+          <AppAlert v-if="wishError" title="Could not read the wishes" data-plan-wishes-problem>{{ wishError }}</AppAlert>
+          <template v-if="wishesRead">
+            <p v-if="nothingRead" class="text-ink-muted" data-plan-wishes-nothing>Nothing was understood.</p>
+            <ul v-if="wishes.length > 0 || limitLines.length > 0" class="space-y-1" aria-label="Understood" data-plan-wish-lines>
+              <li v-for="(wish, at) in wishes" :key="`wish-${at}-${preferenceWords(wish)}`" class="flex items-center justify-between gap-2" data-plan-wish>
+                <span class="min-w-0 break-words">{{ preferenceWords(wish) }}</span>
+                <AppButton variant="quiet" label="Remove" class="shrink-0" :aria-label="`Remove ${preferenceWords(wish)}`" data-plan-wish-drop @click="dropWish(at)" />
+              </li>
+              <li v-for="[day, minutes] in limitLines" :key="`limit-${day}`" class="flex items-center justify-between gap-2" data-plan-wish-limit :data-day="day">
+                <span class="min-w-0 break-words">{{ dayInWords(day) }}: {{ minutes }} minutes or less</span>
+                <AppButton variant="quiet" label="Remove" class="shrink-0" :aria-label="`Remove ${dayInWords(day)}: ${minutes} minutes or less`" data-plan-wish-limit-drop @click="dropLimit(day)" />
+              </li>
+            </ul>
+            <p v-for="(conflict, at) in standing" :key="`conflict-${at}`" class="break-words" data-plan-wish-conflict>{{ conflictWords(conflict.kind, conflict.members) }}</p>
+            <div v-if="notUnderstood.length > 0" class="space-y-1" data-plan-wish-unread>
+              <p class="font-medium">Not understood</p>
+              <ul class="space-y-0.5 text-ink-muted">
+                <li v-for="part in notUnderstood" :key="part" class="break-words" data-plan-wish-part>“{{ part }}”</li>
+              </ul>
+            </div>
+          </template>
         </div>
         <p v-if="working" class="text-ink-muted" data-plan-suggest-loading>Looking for meals…</p>
         <p v-if="nothing" class="break-words" data-plan-suggest-empty>

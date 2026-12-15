@@ -84,6 +84,7 @@ export function usePlanWeek(monday: Ref<string>) {
     shop,
     propose: (days: string[], today: string, without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number, preferences: ProposalPreferenceRequest[]) =>
       source.proposeMeals(monday.value, days, today, without, nights, locked, leftoversNights, preferences),
+    readWishes: (days: string[], text: string) => source.readWishes(monday.value, days, text),
     accept: (picks: ProposalPickRequest[]) => change((asked) => source.acceptProposal(asked, picks)),
   }
 }

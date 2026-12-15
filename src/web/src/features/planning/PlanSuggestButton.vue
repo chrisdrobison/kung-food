@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { ProposalLockRequest, ProposalNightRequest, ProposalPreferenceRequest, ProposalPickRequest, WeekPlanDetail, WeekProposalDetail } from '@/api'
+import type { ProposalLockRequest, ProposalNightRequest, ProposalPreferenceRequest, ProposalPickRequest, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import PlanSuggestDialog from './PlanSuggestDialog.vue'
 import { weekDays } from './weekDates'
@@ -10,6 +10,7 @@ const props = defineProps<{
   today: string
   online: boolean
   propose: (days: string[], without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number, preferences: ProposalPreferenceRequest[]) => Promise<WeekProposalDetail>
+  readWishes?: (days: string[], text: string) => Promise<WeekWishesDetail>
   /** Whether the meals were added. */
   accept: (picks: ProposalPickRequest[]) => Promise<boolean>
   problem?: string | null
@@ -35,6 +36,6 @@ const noteId = 'plan-suggest-note'
       @click="open = true"
     />
     <p v-if="reason" :id="noteId" class="text-sm text-ink-muted" data-plan-suggest-reason>{{ reason }}</p>
-    <PlanSuggestDialog v-if="open" v-model:open="open" :week="week" :today="today" :propose="propose" :accept="accept" :problem="problem" />
+    <PlanSuggestDialog v-if="open" v-model:open="open" :week="week" :today="today" :propose="propose" :read-wishes="readWishes" :accept="accept" :problem="problem" />
   </div>
 </template>

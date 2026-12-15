@@ -2756,6 +2756,75 @@ export type WeekProposalRequest = {
 };
 
 /**
+ * What a member's wishes came to. Nothing is kept: the member sees it, and sends what they accept with the proposal request.
+ */
+export type WeekWishesDetail = {
+    /**
+     * The wishes that were understood, in the shape a proposal request takes: send them back as `preferences`. `met` is false and `found` is left out, as nothing was proposed yet.
+     */
+    preferences: Array<ProposalPreferenceDetail>;
+    /**
+     * Time limits for nights, each to be sent as that night's `budgetMinutes`.
+     */
+    nightLimits: Array<WishNightLimitDetail>;
+    /**
+     * Parts of the text that could not be placed, in the member's own words.
+     */
+    notUnderstood: Array<string>;
+    /**
+     * Wishes in `preferences` that cannot all be met.
+     */
+    conflicts: Array<WishConflictDetail>;
+};
+
+/**
+ * A member's wishes for a week in their own words.
+ */
+export type WeekWishesRequest = {
+    /**
+     * The days a proposal will be asked for, `yyyy-MM-dd`: at least one, each a different day of the week. Wishes about other days are not understood.
+     */
+    days: Array<string>;
+    /**
+     * What the member would like, 1 to 500 characters.
+     */
+    text: string;
+};
+
+/**
+ * Wishes that disagree.
+ */
+export type WishConflictDetail = {
+    /**
+     * How they disagree.
+     */
+    kind: WishConflictKind;
+    /**
+     * Their places in the answer's `preferences`.
+     */
+    preferences: Array<number | string>;
+};
+
+/**
+ * How wishes cannot all be met.
+ */
+export type WishConflictKind = 'same-day' | 'food-both' | 'too-many-nights' | 'min-above-max';
+
+/**
+ * A wish that a night take no more than some minutes.
+ */
+export type WishNightLimitDetail = {
+    /**
+     * The day, `yyyy-MM-dd`, one of the request's `days`.
+     */
+    day: string;
+    /**
+     * The most minutes, 5 to 600; the `budgetMinutes` of that night in a proposal request.
+     */
+    minutes: number | string;
+};
+
+/**
  * What a recipe makes. With no amount it is words only and cannot drive scaling by servings.
  */
 export type YieldDetail = {
@@ -6340,6 +6409,63 @@ export type ProposeWeekResponses = {
 };
 
 export type ProposeWeekResponse = ProposeWeekResponses[keyof ProposeWeekResponses];
+
+export type ReadWeekWishesData = {
+    /**
+     * The days a proposal will be asked for, and the text.
+     */
+    body: WeekWishesRequest;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The week's Monday, `yyyy-MM-dd`.
+         */
+        monday: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/week-plans/{monday}/wishes';
+};
+
+export type ReadWeekWishesErrors = {
+    /**
+     * The week is not a Monday (`week-invalid`), no day is named, a day is named twice or is not in the week (`proposal-days-invalid`), or the text is blank or over 500 characters (`wish-text-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     */
+    429: ProblemDetails;
+    /**
+     * The model did not answer in the form asked for (`model-answer-not-usable`).
+     */
+    502: ProblemDetails;
+    /**
+     * No model is available (`model-unavailable`).
+     */
+    503: ProblemDetails;
+};
+
+export type ReadWeekWishesError = ReadWeekWishesErrors[keyof ReadWeekWishesErrors];
+
+export type ReadWeekWishesResponses = {
+    /**
+     * What the text came to.
+     */
+    200: WeekWishesDetail;
+};
+
+export type ReadWeekWishesResponse = ReadWeekWishesResponses[keyof ReadWeekWishesResponses];
 
 export type AcceptWeekProposalData = {
     /**

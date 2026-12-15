@@ -5,9 +5,11 @@ using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
 using KungFood.Domain.Foods;
 using KungFood.Domain.Live;
+using KungFood.Domain.Models;
 using KungFood.Domain.Planning;
 using KungFood.Domain.Recipes;
 using KungFood.Domain.Shopping;
+using KungFood.Interactors.Models;
 using KungFood.Repositories;
 using Wolverine.Attributes;
 
@@ -453,6 +455,49 @@ public static class PlanningHandlers
                     foods,
                     cancellationToken
                 )
+            )
+        );
+    }
+
+    public static async Task<Result<WeekWishes>> Handle(
+        ReadWeekWishes query,
+        IRecipeRepository recipes,
+        IFoodCatalogue foods,
+        ModelCaller models,
+        CancellationToken cancellationToken
+    )
+    {
+        if (WeekPlanRules.ProblemWithWeek(query.Monday) is { } problem)
+            return Result.Fail<WeekWishes>(new WeekInvalid(problem));
+        if (!WeekWishReading.TextFits(query.Text))
+            return Result.Fail<WeekWishes>(new WishTextInvalid(WeekWishReading.MaxTextLength));
+        if (
+            query.Days.Count == 0
+            || query.Days.Distinct().Count() != query.Days.Count
+            || query.Days.Any(d => !WeekPlanRules.IsInWeek(query.Monday, d))
+        )
+            return Result.Fail<WeekWishes>(new ProposalDaysInvalid());
+
+        var tags = (await recipes.ListTagsAsync(query.Caller.HouseholdId, cancellationToken))
+            .Select(t => t.Label)
+            .ToList();
+        var asked = await models.AskAsync<WeekWishesAnswer>(
+            query.Caller,
+            ModelCapability.ReadWeekWishes,
+            WeekWishPrompt.Instructions,
+            WeekWishPrompt.Input(query.Text, tags, query.Days),
+            cancellationToken
+        );
+        if (asked.IsFailed)
+            return asked.ToResult<WeekWishes>();
+
+        return Result.Ok(
+            WeekWishReading.Read(
+                query.Text,
+                asked.Value.Value,
+                tags,
+                query.Days,
+                await foods.GetAsync(cancellationToken)
             )
         );
     }

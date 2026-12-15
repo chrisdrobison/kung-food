@@ -1,4 +1,4 @@
-import type { ProposalMealKind, ProposalPreferenceDetail, ProposalPreferenceRequest } from '@/api'
+import type { ProposalMealKind, ProposalPreferenceDetail, ProposalPreferenceRequest, WishConflictKind } from '@/api'
 import { weekdayName } from './weekDates'
 
 const counts = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']
@@ -38,4 +38,10 @@ export function preferencesToSend(preferences: ProposalPreferenceDetail[], choos
       },
     ]
   })
+}
+
+/** One short line for wishes that cannot all be met, naming them as the list does. */
+export function conflictWords(kind: WishConflictKind, wishes: ProposalPreferenceDetail[]) {
+  if (kind === 'too-many-nights') return 'These ask for more nights than the week has.'
+  return `${wishes.map((wish) => `“${preferenceWords(wish)}”`).join(' and ')} disagree.`
 }

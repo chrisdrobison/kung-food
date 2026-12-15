@@ -8,4 +8,7 @@ public enum ModelCapability
 
     /// <summary>Reads one recipe from the pages of a scanned PDF or from photos. Takes attachments.</summary>
     ReadRecipeFromImage,
+
+    /// <summary>Reads a member's free-text wishes for a week into preferences the member then accepts.</summary>
+    ReadWeekWishes,
 }
