@@ -308,6 +308,51 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         return proposed.IsSuccess ? Ok(proposed.Value.ToDetail()) : Refused(proposed.Errors[0]);
     }
 
+    /// <summary>Reads a member's wishes for a week, written in their own words, into preferences to accept.</summary>
+    /// <remarks>
+    /// A model reads the text; it changes nothing and keeps nothing, and no preference applies until the member sends it with a proposal request.
+    /// The answer gives, in the shape a proposal request takes, the `preferences` that were understood (a tag is the household's spelling, a food is a catalogue food), the time limits for nights, the parts of the text that could not be placed
+    /// in the member's own words, and the wishes that disagree. An allergy, a person, a cost or anything else outside those kinds is never turned into a preference: it comes back in `notUnderstood`. At most 12 preferences; a tag the household has no recipe with, a food the catalogue does not know or a day not in `days` is left out and its words come back.
+    /// A POST only because of its body.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
+    /// <param name="request">The days a proposal will be asked for, and the text.</param>
+    /// <response code="200">What the text came to.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), no day is named, a day is named twice or is not in the week (`proposal-days-invalid`), or the text is blank or over 500 characters (`wish-text-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household.</response>
+    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.</response>
+    /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
+    /// <response code="503">No model is available (`model-unavailable`).</response>
+    [HttpPost($"{Week}/wishes", Name = "ReadWeekWishes")]
+    [ProducesResponseType<WeekWishesDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status429TooManyRequests,
+        Problems.ContentType
+    )]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status503ServiceUnavailable,
+        Problems.ContentType
+    )]
+    public async Task<ActionResult<WeekWishesDetail>> ReadWishes(
+        Guid householdId,
+        DateOnly monday,
+        WeekWishesRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var read = await bus.InvokeAsync<Result<WeekWishes>>(
+            new ReadWeekWishes(HttpContext.Caller(), monday, request.Days, request.Text),
+            cancellationToken
+        );
+        return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read.Errors[0]);
+    }
+
     /// <summary>Adds the recipes of a proposal to a week.</summary>
     /// <remarks>
     /// Each pick becomes a recipe meal at the end of its day, at its `scale` (1 when it names none), for the eaters it names or everyone in the household, with no note, all in one change:
@@ -658,8 +703,17 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                         "There is no recipe with that id in this household."
                     )
                 );
+            case WishTextInvalid refusal:
+                return StatusCode(
+                    Problems.WishTextInvalid.Status,
+                    Problems.WishTextInvalid.Refusing(
+                        $"Write 1 to {refusal.Limit} characters about the week."
+                    )
+                );
             default:
-                return StatusCode(StatusCodes.Status500InternalServerError);
+                return ModelRefusals.ToProblem(error) is { Status: { } status } model
+                    ? StatusCode(status, model)
+                    : StatusCode(StatusCodes.Status500InternalServerError);
         }
     }
 }

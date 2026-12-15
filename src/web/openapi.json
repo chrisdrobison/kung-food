@@ -6495,6 +6495,131 @@
         }
       }
     },
+    "/api/households/{householdId}/week-plans/{monday}/wishes": {
+      "post": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Reads a member\u0027s wishes for a week, written in their own words, into preferences to accept.",
+        "description": "A model reads the text; it changes nothing and keeps nothing, and no preference applies until the member sends it with a proposal request.\nThe answer gives, in the shape a proposal request takes, the \u0060preferences\u0060 that were understood (a tag is the household\u0027s spelling, a food is a catalogue food), the time limits for nights, the parts of the text that could not be placed\nin the member\u0027s own words, and the wishes that disagree. An allergy, a person, a cost or anything else outside those kinds is never turned into a preference: it comes back in \u0060notUnderstood\u0060. At most 12 preferences; a tag the household has no recipe with, a food the catalogue does not know or a day not in \u0060days\u0060 is left out and its words come back.\nA POST only because of its body.",
+        "operationId": "ReadWeekWishes",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "monday",
+            "in": "path",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The days a proposal will be asked for, and the text.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekWishesRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekWishesRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekWishesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What the text came to.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekWishesDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), no day is named, a day is named twice or is not in the week (\u0060proposal-days-invalid\u0060), or the text is blank or over 500 characters (\u0060wish-text-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The household has spent its model budget for the month (\u0060model-budget-spent\u0060); the model was not asked.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model did not answer in the form asked for (\u0060model-answer-not-usable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/week-plans/{monday}/proposal/accepted": {
       "post": {
         "tags": [
@@ -12054,6 +12179,128 @@
           }
         },
         "description": "What to propose meals for."
+      },
+      "WeekWishesDetail": {
+        "required": [
+          "preferences",
+          "nightLimits",
+          "notUnderstood",
+          "conflicts"
+        ],
+        "type": "object",
+        "properties": {
+          "preferences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalPreferenceDetail"
+            },
+            "description": "The wishes that were understood, in the shape a proposal request takes: send them back as \u0060preferences\u0060. \u0060met\u0060 is false and \u0060found\u0060 is left out, as nothing was proposed yet."
+          },
+          "nightLimits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WishNightLimitDetail"
+            },
+            "description": "Time limits for nights, each to be sent as that night\u0027s \u0060budgetMinutes\u0060."
+          },
+          "notUnderstood": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Parts of the text that could not be placed, in the member\u0027s own words."
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WishConflictDetail"
+            },
+            "description": "Wishes in \u0060preferences\u0060 that cannot all be met."
+          }
+        },
+        "description": "What a member\u0027s wishes came to. Nothing is kept: the member sees it, and sends what they accept with the proposal request."
+      },
+      "WeekWishesRequest": {
+        "required": [
+          "days",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "The days a proposal will be asked for, \u0060yyyy-MM-dd\u0060: at least one, each a different day of the week. Wishes about other days are not understood."
+          },
+          "text": {
+            "type": "string",
+            "description": "What the member would like, 1 to 500 characters."
+          }
+        },
+        "description": "A member\u0027s wishes for a week in their own words."
+      },
+      "WishConflictDetail": {
+        "required": [
+          "kind",
+          "preferences"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "How they disagree.",
+            "$ref": "#/components/schemas/WishConflictKind"
+          },
+          "preferences": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "Their places in the answer\u0027s \u0060preferences\u0060."
+          }
+        },
+        "description": "Wishes that disagree."
+      },
+      "WishConflictKind": {
+        "enum": [
+          "same-day",
+          "food-both",
+          "too-many-nights",
+          "min-above-max"
+        ],
+        "type": "string",
+        "description": "How wishes cannot all be met."
+      },
+      "WishNightLimitDetail": {
+        "required": [
+          "day",
+          "minutes"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The day, \u0060yyyy-MM-dd\u0060, one of the request\u0027s \u0060days\u0060.",
+            "format": "date"
+          },
+          "minutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The most minutes, 5 to 600; the \u0060budgetMinutes\u0060 of that night in a proposal request.",
+            "format": "int32"
+          }
+        },
+        "description": "A wish that a night take no more than some minutes."
       },
       "YieldDetail": {
         "required": [

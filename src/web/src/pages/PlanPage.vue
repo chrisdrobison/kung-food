@@ -34,7 +34,7 @@ const monday = computed(() => {
 const thisWeek = computed(() => mondayOf(today.value))
 const days = computed(() => weekDays(monday.value))
 
-const { week, status, problem, load, refresh, add, edit, place, remove, skip, shop, propose, accept } = usePlanWeek(monday)
+const { week, status, problem, load, refresh, add, edit, place, remove, skip, shop, propose, readWishes, accept } = usePlanWeek(monday)
 const shopping = useShoppingList()
 const shopOpen = ref(false)
 const suggestOpen = ref(false)
@@ -169,6 +169,7 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
             :today="today"
             :online="online"
             :propose="(days, without, nights, locked, leftoversNights, preferences) => propose(days, today, without, nights, locked, leftoversNights, preferences)"
+            :read-wishes="readWishes"
             :accept="accept"
             :problem="problem"
           />

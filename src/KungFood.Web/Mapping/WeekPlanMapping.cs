@@ -45,9 +45,30 @@ internal static class WeekPlanMapping
             [.. (proposal.Preferences ?? []).Select(ToDetail)]
         );
 
-    private static ProposalPreferenceDetail ToDetail(PreferenceOutcome outcome)
+    public static WeekWishesDetail ToDetail(this WeekWishes wishes) =>
+        new(
+            [.. wishes.Preferences.Select(p => ToDetail(p, false, null))],
+            [.. wishes.NightLimits.Select(l => new WishNightLimitDetail(l.Day, l.Minutes))],
+            wishes.NotUnderstood,
+            [
+                .. wishes.Contradictions.Select(c => new WishConflictDetail(
+                    c.Kind switch
+                    {
+                        WishContradictionKind.SameDay => WishConflictKind.SameDay,
+                        WishContradictionKind.FoodBoth => WishConflictKind.FoodBoth,
+                        WishContradictionKind.TooManyNights => WishConflictKind.TooManyNights,
+                        _ => WishConflictKind.MinAboveMax,
+                    },
+                    c.Preferences
+                )),
+            ]
+        );
+
+    private static ProposalPreferenceDetail ToDetail(PreferenceOutcome outcome) =>
+        ToDetail(outcome.Preference, outcome.Met, outcome.Found);
+
+    private static ProposalPreferenceDetail ToDetail(WeekPreference p, bool met, int? found)
     {
-        var p = outcome.Preference;
         return new(
             p.Kind switch
             {
@@ -71,8 +92,8 @@ internal static class WeekPlanMapping
             p.Day,
             p.FoodId,
             p.FoodName,
-            outcome.Met,
-            outcome.Found
+            met,
+            found
         );
     }
 

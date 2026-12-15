@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Households;
+using KungFood.Application.Models;
 using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
 using KungFood.Domain.CookLog;
@@ -658,6 +659,73 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
+    public async Task Reading_wishes_sends_the_days_and_the_text_and_answers_what_was_understood()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ReadWeekWishes>(c =>
+                c.Monday == Monday
+                && c.Days.SequenceEqual(new[] { Tuesday })
+                && c.Text == "one soup night, no mushroom, Tuesday in 30 minutes, cheap"
+            )
+            .RespondWith(
+                Result.Ok(
+                    new WeekWishes(
+                        [
+                            new WeekPreference(
+                                PreferenceKind.Nights,
+                                MealKind.OfTag("Soup"),
+                                1,
+                                null
+                            ),
+                            new WeekPreference(
+                                PreferenceKind.AvoidFood,
+                                FoodId: "mushroom",
+                                FoodName: "Mushroom"
+                            ),
+                        ],
+                        [new WishNightLimit(Tuesday, 30)],
+                        ["cheap"],
+                        [new WishContradiction(WishContradictionKind.FoodBoth, [0, 1])]
+                    )
+                )
+            );
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/wishes",
+                new
+                {
+                    days = new[] { "2026-12-15" },
+                    text = "one soup night, no mushroom, Tuesday in 30 minutes, cheap",
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var read = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var preferences = read.GetProperty("preferences");
+        await Assert.That(preferences.GetArrayLength()).IsEqualTo(2);
+        await Assert.That(preferences[0].GetProperty("kind").GetString()).IsEqualTo("nights");
+        await Assert
+            .That(preferences[0].GetProperty("meal").GetProperty("tag").GetString())
+            .IsEqualTo("Soup");
+        await Assert.That(preferences[0].GetProperty("met").GetBoolean()).IsFalse();
+        await Assert.That(preferences[1].GetProperty("foodName").GetString()).IsEqualTo("Mushroom");
+        await Assert
+            .That(read.GetProperty("nightLimits")[0].GetProperty("day").GetString())
+            .IsEqualTo("2026-12-15");
+        await Assert
+            .That(read.GetProperty("nightLimits")[0].GetProperty("minutes").GetInt32())
+            .IsEqualTo(30);
+        await Assert.That(read.GetProperty("notUnderstood")[0].GetString()).IsEqualTo("cheap");
+        await Assert
+            .That(read.GetProperty("conflicts")[0].GetProperty("kind").GetString())
+            .IsEqualTo("food-both");
+        await Assert
+            .That(read.GetProperty("conflicts")[0].GetProperty("preferences")[1].GetInt32())
+            .IsEqualTo(1);
+    }
+
+    [Test]
     public async Task Kept_picks_that_break_the_rules_of_their_night_are_a_409_naming_each_with_its_faults()
     {
         using var site = Site();
@@ -865,6 +933,10 @@ public class WeekPlansOverTheApi
             ("Propose", "proposal-budget-invalid", 400, null),
             ("Propose", "proposal-leftovers-invalid", 400, null),
             ("Propose", "proposal-preference-invalid", 400, null),
+            ("Wishes", "wish-text-invalid", 400, null),
+            ("Wishes", "model-budget-spent", 429, null),
+            ("Wishes", "model-answer-not-usable", 502, null),
+            ("Wishes", "model-unavailable", 503, null),
             ("Accept", "proposal-picks-invalid", 400, "empty"),
             ("Accept", "proposal-picks-invalid", 400, "too-many"),
             ("Accept", "proposal-picks-invalid", 400, "recipe-repeated"),
@@ -1014,7 +1086,19 @@ public class WeekPlansOverTheApi
     }
 
     public static IEnumerable<string> Endpoints() =>
-        ["Get", "Add", "Change", "Place", "Remove", "Skip", "Shop", "Propose", "Accept", "Planned"];
+        [
+            "Get",
+            "Add",
+            "Change",
+            "Place",
+            "Remove",
+            "Skip",
+            "Shop",
+            "Propose",
+            "Wishes",
+            "Accept",
+            "Planned",
+        ];
 
     private static HttpRequestMessage Request(string endpoint)
     {
@@ -1047,6 +1131,11 @@ public class WeekPlansOverTheApi
                 HttpMethod.Post,
                 $"{Root}/proposal",
                 new { days = new[] { "2026-12-15" }, today = "2026-12-14" }
+            ),
+            "Wishes" => (
+                HttpMethod.Post,
+                $"{Root}/wishes",
+                new { days = new[] { "2026-12-15" }, text = "soup" }
             ),
             "Accept" => (
                 HttpMethod.Post,
@@ -1111,6 +1200,10 @@ public class WeekPlansOverTheApi
                 site.Bus.WhenInvokedMessageOf<ProposeWeek>()
                     .RespondWith(Result.Fail<WeekProposal>(refusal));
                 break;
+            case "Wishes":
+                site.Bus.WhenInvokedMessageOf<ReadWeekWishes>()
+                    .RespondWith(Result.Fail<WeekWishes>(refusal));
+                break;
             case "Planned":
                 site.Bus.WhenInvokedMessageOf<GetNextPlanned>()
                     .RespondWith(Result.Fail<DateOnly?>(refusal));
@@ -1156,6 +1249,10 @@ public class WeekPlansOverTheApi
             "proposal-preference-invalid" => new ProposalPreferenceInvalid(
                 PreferenceProblem.UnknownTag
             ),
+            "wish-text-invalid" => new WishTextInvalid(500),
+            "model-budget-spent" => new ModelBudgetSpent(1.5m, 1m),
+            "model-answer-not-usable" => new ModelAnswerNotUsable("not json"),
+            "model-unavailable" => new ModelUnavailable("no model"),
             "proposal-picks-invalid" => new ProposalPicksInvalid(
                 reason switch
                 {

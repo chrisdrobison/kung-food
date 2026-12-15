@@ -34,6 +34,14 @@ internal static class ModelRouting
             "claude-haiku-5-5",
             new ModelPrice(0.10m, 0.50m)
         ),
+        [(ModelCapability.ReadWeekWishes, ModelProvider.Bedrock)] = (
+            "global.anthropic.claude-haiku-5-5",
+            new ModelPrice(0.10m, 0.50m)
+        ),
+        [(ModelCapability.ReadWeekWishes, ModelProvider.Anthropic)] = (
+            "claude-haiku-5-5",
+            new ModelPrice(0.10m, 0.50m)
+        ),
     };
 
     /// <summary>The route, or null with the reason there is none.</summary>
