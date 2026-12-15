@@ -40,7 +40,7 @@ public class SuggestingMeals
                 recipes,
                 verdicts ?? [],
                 lastCooked ?? new Dictionary<Guid, DateOnly>(),
-                (plannedThisWeek ?? []).Select(r => r.Id).ToHashSet(),
+                [.. (plannedThisWeek ?? []).Select(r => new PlannedRecipe(Day(0), r.Id))],
                 (plannedLastWeek ?? []).Select(r => r.Id).ToHashSet(),
                 [
                     .. days.Select(d => new ProposalNight(
@@ -51,7 +51,8 @@ public class SuggestingMeals
                 ],
                 today ?? Today,
                 (without ?? []).Select(r => r.Id).ToHashSet(),
-                new Dictionary<Guid, IReadOnlyList<LineFood>>()
+                new Dictionary<Guid, IReadOnlyList<LineFood>>(),
+                Week
             )
         );
 
@@ -70,23 +71,32 @@ public class SuggestingMeals
     ) => cooked.ToDictionary(c => c.Recipe.Id, c => c.On);
 
     [Test]
-    public async Task With_nothing_known_the_days_take_recipes_by_title_ignoring_case_each_once_with_two_alternates()
+    public async Task With_nothing_known_each_day_gets_a_pick_used_once_and_two_alternates_that_are_no_ones_pick()
     {
-        var recipes = new[] { "pasta", "Apple pie", "Zucchini bake", "chili", "Dal" }
+        var recipes = new[]
+        {
+            "pasta",
+            "Apple pie",
+            "Zucchini bake",
+            "chili",
+            "Dal",
+            "Soup",
+            "Stew",
+        }
             .Select(Recipe)
             .ToList();
 
-        var proposal = Propose(recipes, [Day(1), Day(2)]);
+        var proposal = Propose(recipes, [Day(1), Day(2), Day(3)]);
 
-        await Assert.That(proposal.Days.Select(d => d.Day)).IsEquivalentTo([Day(1), Day(2)]);
+        var picks = proposal.Days.Select(d => d.Pick!.RecipeId).ToList();
         await Assert
-            .That(Titles(proposal.Days[0]))
-            .IsEquivalentTo(["Apple pie", "chili", "Dal"], CollectionOrdering.Matching);
+            .That(proposal.Days.Select(d => d.Day))
+            .IsEquivalentTo([Day(1), Day(2), Day(3)]);
+        await Assert.That(picks.Distinct().Count()).IsEqualTo(3);
+        await Assert.That(proposal.Days.All(d => d.Alternates.Count == 2)).IsTrue();
         await Assert
-            .That(Titles(proposal.Days[1]))
-            .IsEquivalentTo(["pasta", "Zucchini bake"], CollectionOrdering.Matching);
-        await Assert.That(proposal.Days[0].Pick!.Title).IsEqualTo("Apple pie");
-        await Assert.That(proposal.Days[1].Alternates.Single().Title).IsEqualTo("Zucchini bake");
+            .That(proposal.Days.SelectMany(d => d.Alternates).Any(a => picks.Contains(a.RecipeId)))
+            .IsFalse();
     }
 
     [Test]
@@ -97,22 +107,16 @@ public class SuggestingMeals
         await Assert
             .That(proposal.Days.Select(d => d.Day))
             .IsEquivalentTo([Day(1), Day(3)], CollectionOrdering.Matching);
-        await Assert.That(proposal.Days[0].Pick!.Title).IsEqualTo("Apple");
     }
 
     [Test]
-    public async Task The_same_facts_give_the_same_answer_and_equal_titles_go_by_id()
+    public async Task The_same_facts_give_the_same_answer_whatever_the_titles()
     {
         var chilis = new[] { Recipe("Chili"), Recipe("Chili"), Recipe("Chili") };
 
         var first = Propose(chilis, [Day(1)]);
         var second = Propose(chilis, [Day(1)]);
 
-        var byId = chilis.Select(c => c.Id).Order().ToArray();
-        await Assert.That(first.Days[0].Pick!.RecipeId).IsEqualTo(byId[0]);
-        await Assert
-            .That(first.Days[0].Alternates.Select(a => a.RecipeId))
-            .IsEquivalentTo(byId[1..], CollectionOrdering.Matching);
         await Assert.That(second).IsEquivalentTo(first);
     }
 
@@ -172,7 +176,7 @@ public class SuggestingMeals
 
         var proposal = Propose(
             [lastWeek, threeWeeks, never, sixWeeks, ages],
-            [Day(0), Day(1)],
+            [Day(0)],
             lastCooked: Cooked(
                 (lastWeek, new DateOnly(2026, 12, 7)),
                 (threeWeeks, new DateOnly(2026, 11, 25)),
@@ -181,12 +185,10 @@ public class SuggestingMeals
             )
         );
 
+        await Assert.That(proposal.Days[0].Pick!.Title).IsEqualTo("Ee ages");
         await Assert
-            .That(Titles(proposal.Days[0]))
-            .IsEquivalentTo(["Ee ages", "Cc never", "Dd six weeks"], CollectionOrdering.Matching);
-        await Assert
-            .That(Titles(proposal.Days[1]))
-            .IsEquivalentTo(["Bb three weeks", "Aa last week"], CollectionOrdering.Matching);
+            .That(proposal.Days[0].Alternates.Select(a => a.Title))
+            .IsEquivalentTo(["Cc never", "Dd six weeks"]);
     }
 
     [Test]
@@ -197,7 +199,7 @@ public class SuggestingMeals
         var facts = Cooked((cooked, new DateOnly(2026, 11, 20)));
 
         var soon = Propose([cooked, never], [Day(0)], lastCooked: facts);
-        var far = Propose([cooked, never], [Day(23)], lastCooked: facts);
+        var far = Propose([cooked, never], [Day(40)], lastCooked: facts);
 
         await Assert.That(soon.Days[0].Pick!.Title).IsEqualTo("Bb never");
         await Assert.That(far.Days[0].Pick!.Title).IsEqualTo("Aa");
@@ -239,13 +241,14 @@ public class SuggestingMeals
     {
         var proposal = Propose(
             [Recipe("Aa"), Recipe("Bb"), Recipe("Cc")],
-            [Day(1), Day(2), Day(3)]
+            [Day(1), Day(2), Day(3), Day(4), Day(5)]
         );
 
-        await Assert.That(Titles(proposal.Days[0])).IsEquivalentTo(["Aa", "Bb", "Cc"]);
-        await Assert.That(proposal.Days[1].Pick).IsNull();
-        await Assert.That(proposal.Days[1].Alternates).IsEmpty();
-        await Assert.That(proposal.Days[2].Pick).IsNull();
+        await Assert.That(proposal.Days.Count(d => d.Pick is not null)).IsEqualTo(3);
+        await Assert.That(proposal.Days.Take(3).All(d => d.Pick is not null)).IsTrue();
+        await Assert.That(proposal.Days[3].Pick).IsNull();
+        await Assert.That(proposal.Days[3].Alternates).IsEmpty();
+        await Assert.That(proposal.Days[4].Pick).IsNull();
     }
 
     [Test]

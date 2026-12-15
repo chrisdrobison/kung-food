@@ -522,7 +522,8 @@ public static class PlanningHandlers
             null,
             recipes,
             foods,
-            cancellationToken
+            cancellationToken,
+            always: true
         );
 
         return Result.Ok(
@@ -531,12 +532,17 @@ public static class PlanningHandlers
                     [.. listed.Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes))],
                     verdicts,
                     lastCooked.ToDictionary(c => c.RecipeId, c => c.LastCookedOn),
-                    PlannedRecipes(thisWeek),
+                    [
+                        .. thisWeek
+                            .Meals.Where(m => m.Kind == PlannedMealKind.Recipe)
+                            .Select(m => new PlannedRecipe(m.Day, m.RecipeId!.Value)),
+                    ],
                     PlannedRecipes(lastWeek),
                     nights,
                     query.Today,
                     query.Without.ToHashSet(),
-                    foodsByRecipe
+                    foodsByRecipe,
+                    query.Monday
                 )
             )
         );
@@ -785,16 +791,17 @@ public static class PlanningHandlers
         ];
     }
 
-    // The matched foods of the recipes named (every recipe when null), read only when someone keeps a food.
+    // The matched foods of the recipes named (every recipe when null), read only when someone keeps a food unless `always`.
     private static async Task<Dictionary<Guid, IReadOnlyList<LineFood>>> FoodsOfAsync(
         Guid householdId,
         IReadOnlyList<Eater> roster,
         IReadOnlyList<Guid>? recipeIds,
         IRecipeRepository recipes,
         IFoodCatalogue foods,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        bool always = false
     ) =>
-        roster.Any(e => e.FoodExclusions.Count > 0)
+        always || roster.Any(e => e.FoodExclusions.Count > 0)
             ? FoodsByRecipe(
                 recipeIds is null
                     ? await recipes.ListIngredientLinesAsync(householdId, cancellationToken)

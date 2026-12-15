@@ -151,13 +151,16 @@ public sealed class PlanScreen(Device device)
             .ToHaveCountAsync(1);
     }
 
-    public async Task ShouldOfferForTodayAsync(string title, string reason)
+    public async Task ShouldSuggestAsync(string title, string reason)
     {
-        var alternate = ProposedToday(await TodayAsync())
-            .Locator("[data-plan-proposed-alternate]")
-            .Filter(new() { HasText = title });
-        await Expect(alternate).ToContainTextAsync(reason);
+        var pick = Dialog.Locator("[data-plan-proposed-pick]").Filter(new() { HasText = title });
+        await Expect(pick.Locator("[data-plan-proposed-reason]").Filter(new() { HasText = reason }))
+            .ToHaveCountAsync(1);
     }
+
+    public async Task ShouldListMealAsync(string title) =>
+        await Expect(Page.Locator("[data-planned-meal]").Filter(new() { HasText = title }))
+            .ToHaveCountAsync(1);
 
     public async Task ShouldNotSuggestForTodayAsync(string title)
     {

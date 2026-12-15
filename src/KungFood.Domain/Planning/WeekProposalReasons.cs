@@ -1,4 +1,5 @@
 using KungFood.Domain.CookLog;
+using KungFood.Domain.Foods;
 
 namespace KungFood.Domain.Planning;
 
@@ -20,7 +21,8 @@ public static class WeekProposalReasons
         DateOnly? lastCooked,
         DateOnly today,
         bool plannedLastWeek,
-        int? readyInMinutes = null
+        int? readyInMinutes = null,
+        WeekLinks? links = null
     )
     {
         List<string> reasons = [];
@@ -36,12 +38,34 @@ public static class WeekProposalReasons
         }
         if (readyInMinutes is { } minutes)
             reasons.Add(minutes == 1 ? "Ready in 1 minute" : $"Ready in {minutes} minutes");
+        if (links is { SharedFoods.Count: > 0, SharedWith: { } other })
+            reasons.Add($"Shares {Foods(links.SharedFoods)} with {other.DayOfWeek}");
+        if (links is { NewGroups.Count: > 0 })
+            reasons.Add($"No {Group(links.NewGroups[0])} yet this week");
         if (Recency(lastCooked, today) is { } recency)
             reasons.Add(recency);
         if (plannedLastWeek)
             reasons.Add("Planned last week");
         return [.. reasons.Take(Max)];
     }
+
+    private static string Foods(IReadOnlyList<string> foods)
+    {
+        var names = foods.Select(f => f.ToLowerInvariant()).ToList();
+        return names.Count == 1
+            ? names[0]
+            : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+    }
+
+    private static string Group(FoodCategory group) =>
+        group switch
+        {
+            FoodCategory.Meat => "meat",
+            FoodCategory.Poultry => "poultry",
+            FoodCategory.Seafood => "seafood",
+            FoodCategory.Legume => "legumes",
+            _ => "eggs",
+        };
 
     private static string Who(IReadOnlyList<string> names) =>
         names.Count switch
