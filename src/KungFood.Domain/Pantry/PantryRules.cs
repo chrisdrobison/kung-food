@@ -142,6 +142,47 @@ public static class PantryRules
             );
     }
 
+    public const int PlacementsMax = 100;
+
+    /// <summary>
+    /// Each food in its location as have: added last when absent, low or out turned to have, an amount left as it is. All or nothing.
+    /// </summary>
+    public static PantryChange StockFoods(
+        HouseholdPantry pantry,
+        IReadOnlyList<PantryPlacement> placements,
+        Func<Guid> newId
+    )
+    {
+        if (
+            placements.Count is 0 or > PlacementsMax
+            || placements.Distinct().Count() != placements.Count
+        )
+            return PantryChange.Refused(PantryProblem.EntriesInvalid);
+        if (placements.Any(p => Find(pantry, p.LocationId) is null))
+            return PantryChange.Refused(PantryProblem.NoSuchLocation);
+
+        var locations = pantry.Locations.Select(location =>
+        {
+            var wanted = placements.Where(p => p.LocationId == location.Id).Select(p => p.FoodId);
+            var stock = location.Stock.ToList();
+            foreach (var food in wanted)
+            {
+                var at = stock.FindIndex(s => s.FoodId == food);
+                if (at < 0)
+                    stock.Add(new PantryStock(newId(), food, StockState.Have, null));
+                else
+                    stock[at] = stock[at] with { State = StockState.Have };
+            }
+            return location with { Stock = stock };
+        });
+        var changed = pantry with { Locations = [.. locations] };
+        return changed
+            .Locations.Zip(pantry.Locations)
+            .All(p => p.First.Stock.SequenceEqual(p.Second.Stock))
+            ? PantryChange.Unchanged
+            : PantryChange.Kept(changed);
+    }
+
     public static PantryChange SetState(HouseholdPantry pantry, Guid stockId, StockState state) =>
         ChangeStock(pantry, stockId, s => s.State == state ? s : s with { State = state });
 

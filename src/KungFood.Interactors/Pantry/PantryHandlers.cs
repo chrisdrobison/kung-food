@@ -126,6 +126,28 @@ public static class PantryHandlers
         );
     }
 
+    public static async Task<Result<PantryView>> Handle(
+        StockFoodsInPantry command,
+        IPantryRepository pantry,
+        IHouseholdNotices notices,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        var catalogue = await foods.GetAsync(cancellationToken);
+        if (command.Entries.Any(e => catalogue.Find(e.FoodId ?? "") is null))
+            return Result.Fail<PantryView>(new PantryFoodUnknown());
+
+        return await ChangeAsync(
+            command.Caller,
+            current => PantryRules.StockFoods(current, command.Entries, Guid.CreateVersion7),
+            pantry,
+            notices,
+            foods,
+            cancellationToken
+        );
+    }
+
     public static Task<Result<PantryView>> Handle(
         SetPantryStockState command,
         IPantryRepository pantry,
@@ -239,6 +261,7 @@ public static class PantryHandlers
             PantryProblem.NoSuchStock => new NoSuchPantryStock(),
             PantryProblem.FoodAlreadyStocked => new PantryFoodAlreadyStocked(),
             PantryProblem.OrderInvalid => new PantryOrderInvalid(),
+            PantryProblem.EntriesInvalid => new PantryEntriesInvalid(),
             _ => throw new ArgumentOutOfRangeException(nameof(problem)),
         };
 }

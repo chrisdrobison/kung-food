@@ -319,6 +319,13 @@ internal static class Problems
         "The ids given to put the pantry's locations in order do not name each location of the household exactly once. Nothing is changed."
     );
 
+    internal static readonly Problem PantryEntriesInvalid = new(
+        "urn:kungfood:problem:pantry-entries-invalid",
+        "The foods to put in the pantry are not valid",
+        StatusCodes.Status400BadRequest,
+        "The entries of a request to put foods in the pantry are fewer than 1 or more than 100, or name a food more than once for the same location. Nothing is changed."
+    );
+
     internal static readonly Problem WeekInvalid = new(
         "urn:kungfood:problem:week-invalid",
         "The week is not valid",

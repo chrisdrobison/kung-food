@@ -56,6 +56,20 @@ public sealed class ShoppingScreen(Device device)
         await Expect(box).ToBeCheckedAsync();
     }
 
+    public async Task PutCheckedInPantryAsync()
+    {
+        await Page.Locator("[data-shopping-put-in-pantry]").ClickAsync();
+        var confirm = Dialog.Locator("[data-pantry-put-confirm]");
+        await Expect(confirm).ToBeVisibleAsync();
+        await device.Page.RunAndWaitForResponseAsync(
+            () => confirm.ClickAsync(),
+            response =>
+                response.Url.EndsWith("/pantry/stock", StringComparison.Ordinal)
+                && response.Request.Method == "POST"
+        );
+        await Expect(Page.Locator("[data-shopping-pantry-notice]")).ToBeVisibleAsync();
+    }
+
     public async Task ShouldBeTickedAsync(string foodId) =>
         await Expect(ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]"))
             .ToBeCheckedAsync();
