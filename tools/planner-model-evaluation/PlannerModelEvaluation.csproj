@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>KungFood.PlannerModelEvaluation</AssemblyName>
+    <RootNamespace>KungFood.PlannerModelEvaluation</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/KungFood.Domain/KungFood.Domain.csproj" />
+    <ProjectReference Include="../../src/KungFood.Repositories/KungFood.Repositories.csproj" />
+    <ProjectReference Include="../../src/DataSources/KungFood.DataSources.Models/KungFood.DataSources.Models.csproj" />
+    <ProjectReference Include="../../src/DataSources/KungFood.DataSources.Models.Bedrock/KungFood.DataSources.Models.Bedrock.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="cases/wishes.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="model-configs.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

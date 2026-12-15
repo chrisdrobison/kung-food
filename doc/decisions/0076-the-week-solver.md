@@ -49,7 +49,7 @@ What a recipe gives the planner today: its total time when it has one, its tags,
 
 9. **Lock, regenerate and leftovers** (issue 312). The request carries locked meals (day and recipe): the solver keeps them and counts them in the week points. The request carries a number of leftovers nights: the solver gives each to a day at least 1 and at most 3 days after a picked or locked recipe meal that has a yield, the source's scale is doubled, and accepting adds the leftovers meal after its source as [ADR 0053](0053-leftovers-in-the-week-plan.md) stores it. A proposal is still not stored; the sheet holds the locks.
 
-10. **A model comes last and only explains** (issue 313). Free-text wishes become preferences the member sees and accepts before the solver uses them; a model writes one line per meal from the facts the solver used; any swap it suggests goes through `PlanCheck`. With no model or the cap spent, everything above works unchanged. It needs an evaluation on real calls, approved by the owner, before it is built.
+10. **A model comes last and only explains** (issue 313). Free-text wishes become preferences the member sees and accepts before the solver uses them; a model writes one line per meal from the facts the solver used; any swap it suggests goes through `PlanCheck`. With no model or the cap spent, everything above works unchanged. It needs an evaluation on real calls, approved by the owner, before it is built. (Added later: see the addendum for issues 321 and 313; no model writes the lines.)
 
 11. **Transports.** The Suggest sheet on `/plan` and the MCP tools `propose_week_plan`, `validate_plan` and `commit_week_plan` send the same messages with the same inputs. `get_planning_context` waits for the pantry.
 
@@ -115,3 +115,9 @@ Pantry fit, use-by and the pantry-first dial (epic 25); equipment and season; br
 7. **`validate_plan`** takes `leftovers` on a meal as `commit_week_plan` does and checks it as the recipe it is of.
 
 Costs: the leftovers source is the earliest within reach, so a leftovers night can come three days after its meal when a nearer one was free; a person cannot ask for a given night to be leftovers; and a kept pick refused for a warning-only fault may surprise someone who changed a night's eaters.
+
+## Addendum: issues 321 and 313, what was measured
+
+1. **The beam search stays (issue 321, closed).** Measured against OR-Tools CP-SAT on invented libraries of 30 to 3,000 recipes ([research 11](../research/11-beam-search-versus-cp-sat.md)): the beam search found the best week among its 40 candidates per night in 405 of 416 proven cases, in 17 to 280 ms against a median of 0.5 to 5 s, and CP-SAT over every candidate proved nothing from 100 recipes up. The points the beam search leaves are in the cut to 40 per night, which it can widen itself.
+2. **A model reads wishes and writes no lines (issue 313, changes point 10).** Measured on real calls ([research 12](../research/12-planner-wishes-and-explanations-evaluation.md)): wishes became the expected preferences in 90 of 104 cases, with every refusal case refused and the misses mild, so wishes are built, shown to the member before they apply and checked by code. The one-line explanations restated the code's reasons at greater length and drifted from them in wording, so the reasons stay code (point 8) and no model writes them.
+3. **The tools stay** in `tools/solver-comparison` and `tools/planner-model-evaluation`, outside the solution, to measure a change to the cut or to the wish instructions again.

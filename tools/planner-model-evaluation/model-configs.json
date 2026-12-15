@@ -1,0 +1,8 @@
+{
+  "default": {
+    "Models": {
+      "Provider": "Bedrock",
+      "Bedrock": { "Region": "us-east-1" }
+    }
+  }
+}
