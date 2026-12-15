@@ -1436,6 +1436,31 @@ export type NewIngredientLine = {
 };
 
 /**
+ * A location to add.
+ */
+export type NewPantryLocation = {
+    /**
+     * 1 to 40 characters once trimmed, and not the name of another location of the household ignoring case.
+     */
+    name: null | string;
+};
+
+/**
+ * A food to put in a location.
+ */
+export type NewPantryStock = {
+    /**
+     * The catalogue food's id, as the foods search gives it.
+     */
+    foodId: null | string;
+    /**
+     * Have, low or out. Required.
+     */
+    state: StockState;
+    amount?: null | PantryAmount;
+};
+
+/**
  * A meal to put at the end of a day.
  */
 export type NewPlannedMeal = {
@@ -1618,6 +1643,109 @@ export type OAuthHouseholdOption = {
      * The household's name.
      */
     name: string;
+};
+
+/**
+ * An exact amount of a food kept in the pantry.
+ */
+export type PantryAmount = {
+    quantity: null | Fraction;
+    /**
+     * The unit code, such as `cup`, `ml` or `kg`. Absent for a count.
+     */
+    unit?: null | string;
+};
+
+/**
+ * The household's pantry.
+ */
+export type PantryDetail = {
+    /**
+     * The locations in the household's order. Empty for a household that added none.
+     */
+    locations: Array<PantryLocationDetail>;
+    /**
+     * Starts at 0 for a pantry nobody has used and goes up by one with every change that is kept. A notice that carries a version no higher than this one has already been caught up with.
+     */
+    version: number | string;
+};
+
+/**
+ * A place the household keeps food, with its stock.
+ */
+export type PantryLocationDetail = {
+    /**
+     * The location's id.
+     */
+    id: string;
+    /**
+     * The name the household gave it.
+     */
+    name: string;
+    /**
+     * The foods in it, by name.
+     */
+    stock: Array<PantryStockDetail>;
+};
+
+/**
+ * The new name of a location.
+ */
+export type PantryLocationName = {
+    /**
+     * 1 to 40 characters once trimmed, and not the name of another location of the household ignoring case.
+     */
+    name: null | string;
+};
+
+/**
+ * The household's locations in the order they are to be shown.
+ */
+export type PantryLocationOrder = {
+    /**
+     * Every location of the household once.
+     */
+    locationIds: null | Array<string>;
+};
+
+/**
+ * The exact amount to set on a stock.
+ */
+export type PantryStockAmount = {
+    amount: null | PantryAmount;
+};
+
+/**
+ * A food in a location.
+ */
+export type PantryStockDetail = {
+    /**
+     * The stock's id.
+     */
+    id: string;
+    /**
+     * The catalogue food's id, such as `peas`.
+     */
+    foodId: string;
+    /**
+     * The food's name in the catalogue, or its id when the catalogue no longer has it.
+     */
+    name: string;
+    /**
+     * Have, low or out.
+     */
+    state: StockState;
+    amount?: null | PantryAmount;
+};
+
+/**
+ * The state to set on a stock.
+ */
+export type PantryStockState = {
+    /**
+     * Have, low or out. Required.
+     */
+    state: StockState;
 };
 
 /**
@@ -2589,6 +2717,11 @@ export type StepLinkRequest = {
      */
     length: null | number | string;
 };
+
+/**
+ * How much of a food the household has in a location.
+ */
+export type StockState = 'Have' | 'Low' | 'Out';
 
 /**
  * Which tag to rename and what it becomes.
@@ -5302,6 +5435,398 @@ export type AnswerOAuthConsentResponses = {
 };
 
 export type AnswerOAuthConsentResponse = AnswerOAuthConsentResponses[keyof AnswerOAuthConsentResponses];
+
+export type GetPantryData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry';
+};
+
+export type GetPantryErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type GetPantryError = GetPantryErrors[keyof GetPantryErrors];
+
+export type GetPantryResponses = {
+    /**
+     * The locations in the household's order, each with its stock by food name.
+     */
+    200: PantryDetail;
+};
+
+export type GetPantryResponse = GetPantryResponses[keyof GetPantryResponses];
+
+export type AddPantryLocationData = {
+    /**
+     * The name.
+     */
+    body: NewPantryLocation;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/locations';
+};
+
+export type AddPantryLocationErrors = {
+    /**
+     * The name is missing or too long (`pantry-name-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * Another location has that name, ignoring case (`pantry-name-taken`).
+     */
+    409: ProblemDetails;
+};
+
+export type AddPantryLocationError = AddPantryLocationErrors[keyof AddPantryLocationErrors];
+
+export type AddPantryLocationResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type AddPantryLocationResponse = AddPantryLocationResponses[keyof AddPantryLocationResponses];
+
+export type ReorderPantryLocationsData = {
+    /**
+     * Every location's id once, in the order to show them.
+     */
+    body: PantryLocationOrder;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/locations/order';
+};
+
+export type ReorderPantryLocationsErrors = {
+    /**
+     * The ids are not each of the household's locations once (`pantry-order-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type ReorderPantryLocationsError = ReorderPantryLocationsErrors[keyof ReorderPantryLocationsErrors];
+
+export type ReorderPantryLocationsResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type ReorderPantryLocationsResponse = ReorderPantryLocationsResponses[keyof ReorderPantryLocationsResponses];
+
+export type RemovePantryLocationData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The location's id.
+         */
+        locationId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/locations/{locationId}';
+};
+
+export type RemovePantryLocationErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such location in its pantry.
+     */
+    404: ProblemDetails;
+};
+
+export type RemovePantryLocationError = RemovePantryLocationErrors[keyof RemovePantryLocationErrors];
+
+export type RemovePantryLocationResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type RemovePantryLocationResponse = RemovePantryLocationResponses[keyof RemovePantryLocationResponses];
+
+export type RenamePantryLocationData = {
+    /**
+     * The new name.
+     */
+    body: PantryLocationName;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The location's id.
+         */
+        locationId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/locations/{locationId}';
+};
+
+export type RenamePantryLocationErrors = {
+    /**
+     * The name is missing or too long (`pantry-name-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such location in its pantry.
+     */
+    404: ProblemDetails;
+    /**
+     * Another location has that name, ignoring case (`pantry-name-taken`).
+     */
+    409: ProblemDetails;
+};
+
+export type RenamePantryLocationError = RenamePantryLocationErrors[keyof RenamePantryLocationErrors];
+
+export type RenamePantryLocationResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type RenamePantryLocationResponse = RenamePantryLocationResponses[keyof RenamePantryLocationResponses];
+
+export type StockPantryFoodData = {
+    /**
+     * The food, its state and an optional amount.
+     */
+    body: NewPantryStock;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The location's id.
+         */
+        locationId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/locations/{locationId}/stock';
+};
+
+export type StockPantryFoodErrors = {
+    /**
+     * The food is missing or not in the catalogue (`pantry-food-unknown`), or the amount is not valid (`pantry-amount-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such location in its pantry.
+     */
+    404: ProblemDetails;
+    /**
+     * The location already holds that food (`pantry-food-already-stocked`).
+     */
+    409: ProblemDetails;
+};
+
+export type StockPantryFoodError = StockPantryFoodErrors[keyof StockPantryFoodErrors];
+
+export type StockPantryFoodResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type StockPantryFoodResponse = StockPantryFoodResponses[keyof StockPantryFoodResponses];
+
+export type SetPantryStockStateData = {
+    /**
+     * The state.
+     */
+    body: PantryStockState;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The stock's id.
+         */
+        stockId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/stock/{stockId}/state';
+};
+
+export type SetPantryStockStateErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such stock in its pantry.
+     */
+    404: ProblemDetails;
+};
+
+export type SetPantryStockStateError = SetPantryStockStateErrors[keyof SetPantryStockStateErrors];
+
+export type SetPantryStockStateResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type SetPantryStockStateResponse = SetPantryStockStateResponses[keyof SetPantryStockStateResponses];
+
+export type SetPantryStockAmountData = {
+    /**
+     * The amount, or none to clear it.
+     */
+    body: PantryStockAmount;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The stock's id.
+         */
+        stockId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/stock/{stockId}/amount';
+};
+
+export type SetPantryStockAmountErrors = {
+    /**
+     * The amount is not valid (`pantry-amount-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such stock in its pantry.
+     */
+    404: ProblemDetails;
+};
+
+export type SetPantryStockAmountError = SetPantryStockAmountErrors[keyof SetPantryStockAmountErrors];
+
+export type SetPantryStockAmountResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type SetPantryStockAmountResponse = SetPantryStockAmountResponses[keyof SetPantryStockAmountResponses];
+
+export type RemovePantryStockData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The stock's id.
+         */
+        stockId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/stock/{stockId}';
+};
+
+export type RemovePantryStockErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such stock in its pantry.
+     */
+    404: ProblemDetails;
+};
+
+export type RemovePantryStockError = RemovePantryStockErrors[keyof RemovePantryStockErrors];
+
+export type RemovePantryStockResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type RemovePantryStockResponse = RemovePantryStockResponses[keyof RemovePantryStockResponses];
 
 export type DeleteRecipePhotoData = {
     body?: never;

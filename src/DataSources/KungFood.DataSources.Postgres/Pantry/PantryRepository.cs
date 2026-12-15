@@ -1,0 +1,151 @@
+using KungFood.Domain.Pantry;
+using KungFood.Kitchen;
+using KungFood.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace KungFood.DataSources.Postgres.Pantry;
+
+internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
+{
+    public Task<Domain.Pantry.HouseholdPantry> GetAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            () => ReadAsync(householdId, cancellationToken),
+            cancellationToken
+        );
+
+    public Task<Domain.Pantry.HouseholdPantry?> UpdateAsync(
+        Guid householdId,
+        Func<Domain.Pantry.HouseholdPantry, Domain.Pantry.HouseholdPantry?> change,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdTransactionAsync(
+            householdId,
+            async () =>
+            {
+                await db.Database.ExecuteSqlAsync(
+                    $"""INSERT INTO "Pantries" ("HouseholdId", "CreatedAt") VALUES ({householdId}, now()) ON CONFLICT DO NOTHING""",
+                    cancellationToken
+                );
+                await db.Database.ExecuteSqlAsync(
+                    $"""SELECT "HouseholdId" FROM "Pantries" WHERE "HouseholdId" = {householdId} FOR UPDATE""",
+                    cancellationToken
+                );
+
+                var changed = change(await ReadAsync(householdId, cancellationToken));
+                if (changed is null)
+                    return null;
+
+                await db
+                    .PantryLocations.Where(l => l.HouseholdId == householdId)
+                    .ExecuteDeleteAsync(cancellationToken);
+                Forget();
+                for (var at = 0; at < changed.Locations.Count; at++)
+                {
+                    var location = changed.Locations[at];
+                    db.PantryLocations.Add(
+                        new PantryLocation
+                        {
+                            HouseholdId = householdId,
+                            Id = location.Id,
+                            Name = location.Name,
+                            Position = at,
+                        }
+                    );
+                    db.PantryStocks.AddRange(
+                        location.Stock.Select(stock => RowOf(householdId, location.Id, stock))
+                    );
+                }
+                await db.SaveChangesAsync(cancellationToken);
+                await db
+                    .Pantries.Where(p => p.HouseholdId == householdId)
+                    .ExecuteUpdateAsync(
+                        p => p.SetProperty(x => x.Version, x => x.Version + 1),
+                        cancellationToken
+                    );
+                Forget();
+                return changed with { Version = changed.Version + 1 };
+            },
+            cancellationToken
+        );
+
+    private async Task<Domain.Pantry.HouseholdPantry> ReadAsync(
+        Guid householdId,
+        CancellationToken cancellationToken
+    )
+    {
+        // The version is read first: a change that lands between these reads then leaves a version too old, never too new.
+        var version = await db
+            .Pantries.AsNoTracking()
+            .Where(p => p.HouseholdId == householdId)
+            .Select(p => p.Version)
+            .FirstOrDefaultAsync(cancellationToken);
+        var locations = await db
+            .PantryLocations.AsNoTracking()
+            .Where(l => l.HouseholdId == householdId)
+            .OrderBy(l => l.Position)
+            .ToListAsync(cancellationToken);
+        var stock = (
+            await db
+                .PantryStocks.AsNoTracking()
+                .Where(s => s.HouseholdId == householdId)
+                .OrderBy(s => s.Id)
+                .ToListAsync(cancellationToken)
+        ).ToLookup(s => s.LocationId);
+        return new Domain.Pantry.HouseholdPantry(
+            [
+                .. locations.Select(l => new Domain.Pantry.PantryLocation(
+                    l.Id,
+                    l.Name,
+                    [.. stock[l.Id].Select(ToDomain)]
+                )),
+            ],
+            version
+        );
+    }
+
+    // The deletes above bypass the change tracker, which may still hold these rows from an earlier read or add.
+    private void Forget()
+    {
+        foreach (
+            var held in db
+                .ChangeTracker.Entries()
+                .Where(e => e.Entity is PantryLocation or PantryStock)
+                .ToList()
+        )
+            held.State = EntityState.Detached;
+    }
+
+    private static PantryStock RowOf(
+        Guid householdId,
+        Guid locationId,
+        Domain.Pantry.PantryStock stock
+    ) =>
+        new()
+        {
+            HouseholdId = householdId,
+            Id = stock.Id,
+            LocationId = locationId,
+            FoodId = stock.FoodId,
+            State = stock.State,
+            AmountNumerator = stock.Amount?.Lo.Numerator,
+            AmountDenominator = stock.Amount?.Lo.Denominator,
+            AmountUnit = stock.Amount?.Unit?.Code,
+        };
+
+    private static Domain.Pantry.PantryStock ToDomain(PantryStock row) =>
+        new(
+            row.Id,
+            row.FoodId,
+            row.State,
+            row is { AmountNumerator: { } numerator, AmountDenominator: { } denominator }
+                ? Quantity.Exact(
+                    new Rational(numerator, denominator),
+                    row.AmountUnit is null ? null : Unit.Find(row.AmountUnit)
+                )
+                : null
+        );
+}

@@ -23,8 +23,8 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/pantry',
     name: 'pantry',
-    component: () => import('./pages/PlaceholderPage.vue'),
-    meta: { title: 'Pantry', description: 'What the household has in stock will be kept here.' },
+    component: () => import('./pages/PantryPage.vue'),
+    meta: { title: 'Pantry', description: 'What the household keeps in each place, and whether it is in stock, low or out.' },
   },
   { path: '/shopping', name: 'shopping', component: () => import('./pages/ShoppingPage.vue') },
   { path: '/list', redirect: '/shopping' },

@@ -1,0 +1,18 @@
+using System.Text.Json.Serialization;
+
+namespace KungFood.Contracts;
+
+/// <summary>A food in a location.</summary>
+/// <param name="Id">The stock's id.</param>
+/// <param name="FoodId">The catalogue food's id, such as `peas`.</param>
+/// <param name="Name">The food's name in the catalogue, or its id when the catalogue no longer has it.</param>
+/// <param name="State">Have, low or out.</param>
+/// <param name="Amount">The exact amount, left out when the household did not give one.</param>
+public sealed record PantryStockDetail(
+    Guid Id,
+    string FoodId,
+    string Name,
+    StockState State,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        PantryAmount? Amount = null
+);

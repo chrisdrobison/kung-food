@@ -28,6 +28,9 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Device copy | The shopping list as the device last had it from the server, shown when offline ([ADR 0050](decisions/0050-offline-shopping-list.md)). |
 | Change queue | The shopping list changes a device made while offline, kept in order and sent when the connection returns ([ADR 0050](decisions/0050-offline-shopping-list.md)). |
 | Live notice | What the server sends connected devices when something changed: the entity and its new version, no data ([ADR 0049](decisions/0049-live-shopping-list.md)). |
+| Pantry | What a household has in the house: its locations and the foods stocked in each ([ADR 0079](decisions/0079-pantry-by-hand.md)). Type: `HouseholdPantry`. |
+| Location (pantry) | A place the household names itself, such as Freezer. Its name is 1 to 40 characters and unique in the household ignoring case. Type: `PantryLocation`. |
+| Stock | A catalogue food in one location with a state (have, low or out) and an optional exact amount. A food is in a location once. Type: `PantryStock`. |
 | Contribution | What one ingredient line adds to a shopping item: its recipe, text, exact amount and scale. |
 | Cook mode | A full-screen layout for cooking, one step at a time ([ADR 0039](decisions/0039-cook-mode.md)). |
 | Fork | A copy of a shared recipe saved into your household, with attribution and a link to the original. |

@@ -11,6 +11,7 @@ using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
 using KungFood.DataSources.Postgres.Models;
 using KungFood.DataSources.Postgres.OAuth;
+using KungFood.DataSources.Postgres.Pantry;
 using KungFood.DataSources.Postgres.Planning;
 using KungFood.DataSources.Postgres.RecipePhotos;
 using KungFood.DataSources.Postgres.Recipes;
@@ -63,6 +64,12 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<ShoppingItem> ShoppingItems => Set<ShoppingItem>();
 
     public DbSet<ShoppingContribution> ShoppingContributions => Set<ShoppingContribution>();
+
+    public DbSet<HouseholdPantry> Pantries => Set<HouseholdPantry>();
+
+    public DbSet<PantryLocation> PantryLocations => Set<PantryLocation>();
+
+    public DbSet<PantryStock> PantryStocks => Set<PantryStock>();
 
     public DbSet<WeekPlan> WeekPlans => Set<WeekPlan>();
 
@@ -511,6 +518,64 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<ShoppingItem>()
                 .WithMany()
                 .HasForeignKey(c => new { c.HouseholdId, c.ItemId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<HouseholdPantry>(pantry =>
+        {
+            pantry.ToTable("Pantries");
+            pantry.HasKey(p => p.HouseholdId);
+            pantry.Property(p => p.Version).HasDefaultValue(0L);
+            pantry
+                .HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(p => p.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PantryLocation>(location =>
+        {
+            location.ToTable("PantryLocations");
+            location.HasKey(l => new { l.HouseholdId, l.Id });
+            location
+                .Property(l => l.Name)
+                .HasColumnType("citext")
+                .HasMaxLength(Domain.Pantry.PantryRules.NameMaxLength);
+            location.HasIndex(l => new { l.HouseholdId, l.Name }).IsUnique();
+            location.HasIndex(l => new { l.HouseholdId, l.Position });
+            location
+                .HasOne<HouseholdPantry>()
+                .WithMany()
+                .HasForeignKey(l => l.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PantryStock>(stock =>
+        {
+            stock.ToTable("PantryStocks", table =>
+                table.HasCheckConstraint(
+                    "CK_PantryStocks_Amount",
+                    "(\"AmountNumerator\" IS NULL AND \"AmountDenominator\" IS NULL AND \"AmountUnit\" IS NULL) OR (\"AmountNumerator\" > 0 AND \"AmountDenominator\" > 0)"
+                )
+            );
+            stock.HasKey(s => new { s.HouseholdId, s.Id });
+            stock.Property(s => s.FoodId).HasMaxLength(100);
+            stock.Property(s => s.State).HasConversion<string>().HasMaxLength(10);
+            stock.Property(s => s.AmountNumerator).HasColumnType("numeric");
+            stock.Property(s => s.AmountDenominator).HasColumnType("numeric");
+            stock.Property(s => s.AmountUnit).HasMaxLength(20);
+            stock
+                .HasIndex(s => new
+                {
+                    s.HouseholdId,
+                    s.LocationId,
+                    s.FoodId,
+                })
+                .IsUnique();
+            stock
+                .HasOne<PantryLocation>()
+                .WithMany()
+                .HasForeignKey(s => new { s.HouseholdId, s.LocationId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -1,0 +1,98 @@
+import {
+  ApiProblem,
+  addPantryLocation,
+  getPantry,
+  removePantryLocation,
+  removePantryStock,
+  renamePantryLocation,
+  reorderPantryLocations,
+  searchFoods,
+  setPantryStockAmount,
+  setPantryStockState,
+  stockPantryFood,
+  type KnownFoodDetail,
+  type PantryAmount,
+  type PantryDetail,
+  type StockState,
+} from '@/api'
+import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import { failureOf } from '@/features/recipe/recipeSource'
+
+export const needsConnection = 'The pantry needs a connection.'
+
+const householdOf = () => useHouseholdStore().resolve()
+
+export async function loadPantry(): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await getPantry({ path: { householdId } })).data
+}
+
+export async function addLocation(name: string): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await addPantryLocation({ path: { householdId }, body: { name } })).data
+}
+
+export async function reorderLocations(locationIds: string[]): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await reorderPantryLocations({ path: { householdId }, body: { locationIds } })).data
+}
+
+export async function renameLocation(locationId: string, name: string): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await renamePantryLocation({ path: { householdId, locationId }, body: { name } })).data
+}
+
+export async function removeLocation(locationId: string): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await removePantryLocation({ path: { householdId, locationId } })).data
+}
+
+export async function stockFood(locationId: string, foodId: string, state: StockState = 'Have'): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await stockPantryFood({ path: { householdId, locationId }, body: { foodId, state } })).data
+}
+
+export async function setState(stockId: string, state: StockState): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await setPantryStockState({ path: { householdId, stockId }, body: { state } })).data
+}
+
+export async function setAmount(stockId: string, amount: PantryAmount | null): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await setPantryStockAmount({ path: { householdId, stockId }, body: { amount } })).data
+}
+
+export async function removeStock(stockId: string): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await removePantryStock({ path: { householdId, stockId } })).data
+}
+
+export async function findFoods(text: string, signal?: AbortSignal): Promise<KnownFoodDetail[]> {
+  const householdId = await householdOf()
+  return (await searchFoods({ path: { householdId }, query: { q: text }, signal })).data
+}
+
+const sentences: Record<string, string> = {
+  'pantry-name-taken': 'A location with that name already exists.',
+  'no-such-pantry-location': 'That location is no longer there.',
+  'no-such-pantry-stock': 'That food is no longer there.',
+  'pantry-food-unknown': 'Kung Food does not know that food.',
+  'pantry-food-already-stocked': 'That food is already in the location.',
+  'pantry-amount-invalid': 'The amount must be above 0.',
+  'pantry-order-invalid': 'The locations changed. Try again.',
+}
+
+const typeOf = (error: ApiProblem) => error.type?.replace('urn:kungfood:problem:', '')
+
+export function failureMessage(error: unknown) {
+  if (error instanceof ApiProblem) {
+    const type = typeOf(error)
+    if (type === 'pantry-name-invalid') return error.body.reason === 'too-long' ? 'A location name is 40 characters at most.' : 'Give the location a name.'
+    if (type && sentences[type]) return sentences[type]
+  }
+  const failure = failureOf(error)
+  return failure.kind === 'unreachable' ? needsConnection : failure.message
+}
+
+/** The server says what was changed is no longer there: the pantry held is out of date. */
+export const isGone = (error: unknown) => error instanceof ApiProblem && error.status === 404

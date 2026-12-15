@@ -40,6 +40,7 @@ internal sealed class SignalRHouseholdNotices(
         entity switch
         {
             LiveEntity.ShoppingList => "shopping-list",
+            LiveEntity.Pantry => "pantry",
             _ => throw new ArgumentOutOfRangeException(nameof(entity)),
         };
 }

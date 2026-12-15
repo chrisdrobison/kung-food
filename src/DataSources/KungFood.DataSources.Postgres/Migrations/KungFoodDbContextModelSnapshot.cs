@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215151258_AddOAuthServer";
+    public override string LastMigrationId => "20261215164241_AddOAuthServer";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1002,6 +1002,92 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("OAuthTokens");
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.HouseholdPantry", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long>("Version")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasDefaultValue(0L);
+
+                b.HasKey("HouseholdId");
+
+                b.ToTable("Pantries");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.PantryLocation", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("citext");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "Name")
+                    .IsUnique();
+
+                b.HasIndex("HouseholdId", "Position");
+
+                b.ToTable("PantryLocations");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.PantryStock", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<BigInteger?>("AmountDenominator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger?>("AmountNumerator")
+                    .HasColumnType("numeric");
+
+                b.Property<string>("AmountUnit")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("FoodId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<Guid>("LocationId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "LocationId", "FoodId")
+                    .IsUnique();
+
+                b.ToTable("PantryStocks", t =>
+                    {
+                        t.HasCheckConstraint("CK_PantryStocks_Amount", "(\"AmountNumerator\" IS NULL AND \"AmountDenominator\" IS NULL AND \"AmountUnit\" IS NULL) OR (\"AmountNumerator\" > 0 AND \"AmountDenominator\" > 0)");
+                    });
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Planning.PlannedMeal", b =>
             {
                 b.Property<Guid>("HouseholdId")
@@ -1821,6 +1907,33 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Application");
 
                 b.Navigation("Authorization");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.HouseholdPantry", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.PantryLocation", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Pantry.HouseholdPantry", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.PantryStock", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Pantry.PantryLocation", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "LocationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Planning.PlannedMeal", b =>

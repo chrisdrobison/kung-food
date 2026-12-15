@@ -4,4 +4,5 @@ namespace KungFood.Domain.Live;
 public enum LiveEntity
 {
     ShoppingList,
+    Pantry,
 }
