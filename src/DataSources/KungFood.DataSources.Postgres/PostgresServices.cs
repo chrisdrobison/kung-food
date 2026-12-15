@@ -48,6 +48,7 @@ public static class PostgresServices
 
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddScoped<IOAuthKeyStore, OAuthKeyStore>();
+        builder.Services.AddScoped<IOAuthConnectionRepository, OAuthConnectionRepository>();
         builder.Services.AddScoped<IAccountRepository, AccountRepository>();
         builder.Services.AddScoped<IHouseholdRepository, HouseholdRepository>();
         builder.Services.AddScoped<IEaterRepository, EaterRepository>();

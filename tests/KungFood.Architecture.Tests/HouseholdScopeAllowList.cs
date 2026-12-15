@@ -52,6 +52,12 @@ public static class HouseholdScopeAllowList
                 "The household is part of the answer, checked against the account's memberships; it cannot start inside one.",
             [typeof(CheckOAuthGrant)] =
                 "Asks whether the account still belongs to the household a grant was made in; it reads and changes nothing in it.",
+            [typeof(ListOAuthConnections)] =
+                "A member's connections span the households they allowed a client in, so the question cannot start inside one.",
+            [typeof(EndOAuthConnection)] =
+                "Ends the connections of one account, whatever household each was made in, and never another account's.",
+            [typeof(EndEarlierOAuthConnections)] =
+                "Ends the account's earlier consents of one client in the household just allowed, asked by the authorization endpoint while it signs the member's answer in.",
             [typeof(FindOAuthSigningKey)] = "The server's own key belongs to no household.",
             [typeof(KeepOAuthSigningKey)] = "The server's own key belongs to no household.",
         };
@@ -88,6 +94,11 @@ public static class HouseholdScopeAllowList
             typeof(IOAuthKeyStore),
             null,
             "Keeps the authorization server's own signing key, which belongs to no household."
+        ),
+        new(
+            typeof(IOAuthConnectionRepository),
+            null,
+            "Keeps the consents of an account; each names its household, and an account's connections are listed and ended across all of them."
         ),
         new(
             typeof(IReadableText),

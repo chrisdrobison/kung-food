@@ -18,7 +18,14 @@ public sealed record OAuthSettings(
 )
 {
     public const string McpPath = "/mcp";
+    private const string ResourceMetadataPath = "/.well-known/oauth-protected-resource";
     public const int MinimumSecretLength = 32;
+
+    /// <summary>The issuer both metadata documents give, character for character.</summary>
+    public string Issuer => Origin + "/";
+
+    /// <summary>Where a client finds the protected resource metadata of <c>/mcp</c>, as the 401 says.</summary>
+    public string ResourceMetadataUrl => Origin + ResourceMetadataPath + McpPath;
 
     public static OAuthSettings From(IConfiguration configuration)
     {

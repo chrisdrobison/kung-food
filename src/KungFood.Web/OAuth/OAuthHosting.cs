@@ -19,6 +19,7 @@ internal static class OAuthHosting
         var settings = OAuthSettings.From(builder.Configuration);
         builder.Services.AddSingleton(settings);
         builder.Services.AddScoped<ClientRegistration>();
+        builder.Services.AddScoped<IOAuthAccessTokens, OpenIddictAccessTokens>();
         builder.Services.AddSingleton<
             IConfigureOptions<OpenIddictServerOptions>,
             OAuthSigningKeyOptions
@@ -32,7 +33,7 @@ internal static class OAuthHosting
             .AddServer(server =>
             {
                 server
-                    .SetIssuer(new Uri(settings.Origin + "/"))
+                    .SetIssuer(new Uri(settings.Issuer))
                     .SetConfigurationEndpointUris(
                         "/.well-known/oauth-authorization-server",
                         "/.well-known/openid-configuration"

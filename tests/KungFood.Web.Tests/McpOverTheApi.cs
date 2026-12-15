@@ -32,6 +32,9 @@ public class McpOverTheApi
         "validate_plan",
     ];
 
+    private const string Challenge =
+        $"Bearer resource_metadata=\"{BuiltSite.Origin}/.well-known/oauth-protected-resource/mcp\"";
+
     private static readonly DateOnly Wednesday = new(2026, 12, 9);
 
     private static IReadOnlyList<RecipeListing> Listings(params RecipeListing[] listings) =>
@@ -557,14 +560,14 @@ public class McpOverTheApi
     }
 
     [Test]
-    public async Task No_token_is_a_401_with_a_bearer_challenge()
+    public async Task No_token_is_a_401_with_a_bearer_challenge_that_names_the_protected_resource_document()
     {
         using var site = new McpSite();
 
         var answer = await McpWire.PostAsync(site.Client, null, "tools/list");
 
         await Assert.That(answer.Response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(answer.Response.Headers.WwwAuthenticate.ToString()).IsEqualTo("Bearer");
+        await Assert.That(answer.Response.Headers.WwwAuthenticate.ToString()).IsEqualTo(Challenge);
     }
 
     [Test]
@@ -594,7 +597,7 @@ public class McpOverTheApi
             await Assert.That(answer.Response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
             await Assert
                 .That(answer.Response.Headers.WwwAuthenticate.ToString())
-                .IsEqualTo("Bearer");
+                .IsEqualTo(Challenge);
             await Assert.That(WithoutTrace(answer.Body)).IsEqualTo(WithoutTrace(answers[0].Body));
         }
         await Assert.That(works.Response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -629,7 +632,7 @@ public class McpOverTheApi
         );
 
         await Assert.That(answer.Response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(answer.Response.Headers.WwwAuthenticate.ToString()).IsEqualTo("Bearer");
+        await Assert.That(answer.Response.Headers.WwwAuthenticate.ToString()).IsEqualTo(Challenge);
         await Assert.That(call.Response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Sent<GetShoppingList>()).IsEmpty();
     }

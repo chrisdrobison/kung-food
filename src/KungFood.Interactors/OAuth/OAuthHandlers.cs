@@ -94,6 +94,45 @@ public static class OAuthHandlers
             ? Result.Ok()
             : Result.Fail(new NoSuchHousehold());
 
+    public static async Task<Result<IReadOnlyList<OAuthConnectionListing>>> Handle(
+        ListOAuthConnections query,
+        IOAuthConnectionRepository connections,
+        IHouseholdRepository households,
+        CancellationToken cancellationToken
+    )
+    {
+        var names = (
+            await households.ForAccountAsync(query.AccountId, cancellationToken)
+        ).ToDictionary(h => h.Id, h => h.Name);
+        return Result.Ok<IReadOnlyList<OAuthConnectionListing>>([
+            .. (await connections.ListAsync(query.AccountId, cancellationToken)).Select(
+                c => new OAuthConnectionListing(c, names.GetValueOrDefault(c.HouseholdId))
+            ),
+        ]);
+    }
+
+    public static async Task<Result> Handle(
+        EndOAuthConnection command,
+        IOAuthConnectionRepository connections,
+        CancellationToken cancellationToken
+    ) =>
+        await connections.EndAsync(command.AccountId, command.ConnectionId, cancellationToken)
+            ? Result.Ok()
+            : Result.Fail(new NoSuchOAuthConnection());
+
+    public static Task Handle(
+        EndEarlierOAuthConnections command,
+        IOAuthConnectionRepository connections,
+        CancellationToken cancellationToken
+    ) =>
+        connections.EndAllExceptAsync(
+            command.AccountId,
+            command.ClientId,
+            command.HouseholdId,
+            command.KeepId,
+            cancellationToken
+        );
+
     public static async Task<StoredOAuthSigningKey> Handle(
         FindOAuthSigningKey query,
         IOAuthKeyStore keys,

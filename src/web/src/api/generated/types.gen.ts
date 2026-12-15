@@ -1582,6 +1582,40 @@ export type NewStepGroup = {
 };
 
 /**
+ * An app a member allowed to use the household through `/mcp` by signing in.
+ */
+export type OAuthConnectionDetail = {
+    /**
+     * The connection's id, used to end it.
+     */
+    id: string;
+    /**
+     * The host of the app's address, which is who it is.
+     */
+    clientHost: string;
+    /**
+     * What the app calls itself. Anyone can claim any name.
+     */
+    clientName: string;
+    /**
+     * The household it was allowed in.
+     */
+    householdId: string;
+    /**
+     * What it may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` and `ChangeCookLog`; none when it only reads.
+     */
+    permissions: Array<string>;
+    /**
+     * When it was allowed.
+     */
+    createdAt: string;
+    /**
+     * The household's name. Absent when the member no longer belongs to it.
+     */
+    householdName?: null | string;
+};
+
+/**
  * The member's answer to a client's request to connect.
  */
 export type OAuthConsentAnswer = {
@@ -5415,6 +5449,69 @@ export type GetModelUsageResponses = {
 };
 
 export type GetModelUsageResponse = GetModelUsageResponses[keyof GetModelUsageResponses];
+
+export type ListOAuthConnectionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/oauth/connections';
+};
+
+export type ListOAuthConnectionsErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+};
+
+export type ListOAuthConnectionsError = ListOAuthConnectionsErrors[keyof ListOAuthConnectionsErrors];
+
+export type ListOAuthConnectionsResponses = {
+    /**
+     * The member's connections.
+     */
+    200: Array<OAuthConnectionDetail>;
+};
+
+export type ListOAuthConnectionsResponse = ListOAuthConnectionsResponses[keyof ListOAuthConnectionsResponses];
+
+export type EndOAuthConnectionData = {
+    body?: never;
+    path: {
+        /**
+         * The connection's id.
+         */
+        connectionId: string;
+    };
+    query?: never;
+    url: '/api/oauth/connections/{connectionId}';
+};
+
+export type EndOAuthConnectionErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The member has no such connection (`no-such-oauth-connection`). Another member's reads the same.
+     */
+    404: ProblemDetails;
+};
+
+export type EndOAuthConnectionError = EndOAuthConnectionErrors[keyof EndOAuthConnectionErrors];
+
+export type EndOAuthConnectionResponses = {
+    /**
+     * The connection is ended.
+     */
+    204: void;
+};
+
+export type EndOAuthConnectionResponse = EndOAuthConnectionResponses[keyof EndOAuthConnectionResponses];
 
 export type GetOAuthConsentData = {
     body?: never;

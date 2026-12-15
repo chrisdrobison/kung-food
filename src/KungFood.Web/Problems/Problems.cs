@@ -732,6 +732,13 @@ internal static class Problems
         "A member revoked a token that does not exist, was revoked already, or is another member's."
     );
 
+    internal static readonly Problem NoSuchOAuthConnection = new(
+        "urn:kungfood:problem:no-such-oauth-connection",
+        "No such connection",
+        StatusCodes.Status404NotFound,
+        "A member ended a connection that does not exist, was ended already, or is another member's."
+    );
+
     internal static readonly Problem PasskeyRejected = new(
         "urn:kungfood:problem:passkey-rejected",
         "The passkey was not accepted",

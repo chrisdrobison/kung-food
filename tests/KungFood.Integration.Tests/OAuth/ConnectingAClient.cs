@@ -19,41 +19,6 @@ public class ConnectingAClient
             redirect
         );
 
-    private static async Task<string> CodeAsync(OAuthPerson person, OAuthRequest request)
-    {
-        var first = await person.Browser.Get(request.AuthorizePath);
-        await Assert.That(first.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
-        await Assert.That(first.Headers.Location!.OriginalString).StartsWith("/consent?");
-        var decided = await person.Browser.Post(
-            "/api/oauth/consent",
-            new
-            {
-                query = request.Query(),
-                allow = true,
-                householdId = person.Household,
-                permissions = new[] { "ChangeShoppingList" },
-            }
-        );
-        await Assert.That(decided.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
-        var second = await person.Browser.Get(request.AuthorizePath);
-        await Assert.That(second.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
-        var back = OAuthRequest.Parse(second);
-        await Assert.That(OAuthRequest.Param(back, "state")).IsEqualTo(request.State);
-        return OAuthRequest.Param(back, "code")!;
-    }
-
-    private static async Task<(string Access, string Refresh)> TokensAsync(
-        HttpResponseMessage response
-    )
-    {
-        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var json = await OAuthRequest.JsonOf(response);
-        return (
-            json.GetProperty("access_token").GetString()!,
-            json.GetProperty("refresh_token").GetString()!
-        );
-    }
-
     [Test]
     public async Task A_member_who_allows_it_gives_the_client_a_code_that_gets_tokens_for_the_scopes_chosen()
     {
@@ -61,7 +26,7 @@ public class ConnectingAClient
         var request = NewRequest(person.Browser);
         request.Scope = "shopping:write plan:write offline_access";
 
-        var code = await CodeAsync(person, request);
+        var code = await OAuthFlow.CodeAsync(person, request);
         var response = await person.Browser.Post(
             "/oauth/token",
             request.CodeForm(code),
@@ -146,7 +111,7 @@ public class ConnectingAClient
     {
         using var person = await OAuthPerson.RegisterAsync(System);
         var request = NewRequest(person.Browser);
-        var code = await CodeAsync(person, request);
+        var code = await OAuthFlow.CodeAsync(person, request);
 
         var none = await person.Browser.Post(
             "/oauth/token",
@@ -200,7 +165,7 @@ public class ConnectingAClient
             "http://127.0.0.1:53124/cb"
         );
 
-        var code = await CodeAsync(person, request);
+        var code = await OAuthFlow.CodeAsync(person, request);
         var tokens = await person.Browser.Post(
             "/oauth/token",
             request.CodeForm(code),
@@ -215,8 +180,8 @@ public class ConnectingAClient
     {
         using var person = await OAuthPerson.RegisterAsync(System);
         var request = NewRequest(person.Browser);
-        var code = await CodeAsync(person, request);
-        var (_, refresh) = await TokensAsync(
+        var code = await OAuthFlow.CodeAsync(person, request);
+        var (_, refresh) = await OAuthFlow.TokensAsync(
             await person.Browser.Post(
                 "/oauth/token",
                 request.CodeForm(code),
@@ -250,8 +215,8 @@ public class ConnectingAClient
     {
         using var person = await OAuthPerson.RegisterAsync(System);
         var request = NewRequest(person.Browser);
-        var code = await CodeAsync(person, request);
-        var (_, first) = await TokensAsync(
+        var code = await OAuthFlow.CodeAsync(person, request);
+        var (_, first) = await OAuthFlow.TokensAsync(
             await person.Browser.Post(
                 "/oauth/token",
                 request.CodeForm(code),
@@ -259,7 +224,7 @@ public class ConnectingAClient
             )
         );
 
-        var (_, second) = await TokensAsync(
+        var (_, second) = await OAuthFlow.TokensAsync(
             await person.Browser.Post(
                 "/oauth/token",
                 request.RefreshForm(first),
@@ -380,7 +345,7 @@ public class ConnectingAClient
         using var person = await OAuthPerson.RegisterAsync(System);
         var request = NewRequest(person.Browser);
         request.Scope = null;
-        var code = await CodeAsync(person, request);
+        var code = await OAuthFlow.CodeAsync(person, request);
 
         var response = await person.Browser.Post(
             "/oauth/token",
@@ -405,8 +370,8 @@ public class ConnectingAClient
     {
         using var person = await OAuthPerson.RegisterAsync(System);
         var request = NewRequest(person.Browser);
-        var code = await CodeAsync(person, request);
-        var (_, refresh) = await TokensAsync(
+        var code = await OAuthFlow.CodeAsync(person, request);
+        var (_, refresh) = await OAuthFlow.TokensAsync(
             await person.Browser.Post(
                 "/oauth/token",
                 request.CodeForm(code),
@@ -416,7 +381,7 @@ public class ConnectingAClient
         try
         {
             System.Clients.Behave(request.ClientId, ClientSiteMode.ServerError);
-            var (_, next) = await TokensAsync(
+            var (_, next) = await OAuthFlow.TokensAsync(
                 await person.Browser.Post(
                     "/oauth/token",
                     request.RefreshForm(refresh),
@@ -448,8 +413,8 @@ public class ConnectingAClient
     {
         using var person = await OAuthPerson.RegisterAsync(System);
         var request = NewRequest(person.Browser);
-        var code = await CodeAsync(person, request);
-        var (_, refresh) = await TokensAsync(
+        var code = await OAuthFlow.CodeAsync(person, request);
+        var (_, refresh) = await OAuthFlow.TokensAsync(
             await person.Browser.Post(
                 "/oauth/token",
                 request.CodeForm(code),
