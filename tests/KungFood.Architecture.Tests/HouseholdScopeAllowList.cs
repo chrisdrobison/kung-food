@@ -3,6 +3,7 @@ using KungFood.Application.Accounts;
 using KungFood.Application.Calendar;
 using KungFood.Application.Households;
 using KungFood.Application.Invitations;
+using KungFood.Application.OAuth;
 using KungFood.Repositories;
 
 namespace KungFood.Architecture.Tests;
@@ -43,6 +44,16 @@ public static class HouseholdScopeAllowList
                 "Asks only whether the permissions a token was given include one; it reads and changes nothing in any household.",
             [typeof(ResolveAccessToken)] =
                 "Made by an assistant that is not signed in; the secret in the Authorization header names the member and household and is the only credential.",
+            [typeof(LookUpOAuthClient)] =
+                "Made by the authorization server for an app that is not signed in; it reads a public document and no household data.",
+            [typeof(GetOAuthConsent)] =
+                "The member chooses the household in the answer; the question lists the households the account has, so it cannot start inside one.",
+            [typeof(DecideOAuthConsent)] =
+                "The household is part of the answer, checked against the account's memberships; it cannot start inside one.",
+            [typeof(CheckOAuthGrant)] =
+                "Asks whether the account still belongs to the household a grant was made in; it reads and changes nothing in it.",
+            [typeof(FindOAuthSigningKey)] = "The server's own key belongs to no household.",
+            [typeof(KeepOAuthSigningKey)] = "The server's own key belongs to no household.",
         };
 
     public static IReadOnlyList<PortExemption> Ports { get; } =
@@ -67,6 +78,16 @@ public static class HouseholdScopeAllowList
             typeof(IPageFetcher),
             null,
             "Fetches a public address and keeps nothing, so it has no household data to scope."
+        ),
+        new(
+            typeof(IClientMetadataSource),
+            null,
+            "Fetches a client's public metadata document and keeps nothing of any household, so it has no household data to scope."
+        ),
+        new(
+            typeof(IOAuthKeyStore),
+            null,
+            "Keeps the authorization server's own signing key, which belongs to no household."
         ),
         new(
             typeof(IReadableText),

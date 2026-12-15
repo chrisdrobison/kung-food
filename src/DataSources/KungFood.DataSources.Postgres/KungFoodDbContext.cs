@@ -10,6 +10,7 @@ using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
 using KungFood.DataSources.Postgres.Models;
+using KungFood.DataSources.Postgres.OAuth;
 using KungFood.DataSources.Postgres.Planning;
 using KungFood.DataSources.Postgres.RecipePhotos;
 using KungFood.DataSources.Postgres.Recipes;
@@ -68,6 +69,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<PlannedMeal> PlannedMeals => Set<PlannedMeal>();
 
     public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
+
+    public DbSet<OAuthSigningKey> OAuthSigningKeys => Set<OAuthSigningKey>();
 
     public DbSet<AccessToken> AccessTokens => Set<AccessToken>();
 
@@ -764,6 +767,22 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasForeignKey(c => c.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.UseOpenIddict<OAuthClient, OAuthGrant, OAuthScope, OAuthToken, Guid>();
+        modelBuilder.Entity<OAuthClient>(client =>
+        {
+            client.ToTable("OAuthClients");
+            // The client_id is the address of the client's document.
+            client.Property(c => c.ClientId).HasMaxLength(2048);
+        });
+        modelBuilder.Entity<OAuthSigningKey>(key =>
+        {
+            key.ToTable("OAuthSigningKeys");
+            key.HasKey(k => k.Id);
+        });
+        modelBuilder.Entity<OAuthGrant>().ToTable("OAuthGrants");
+        modelBuilder.Entity<OAuthScope>().ToTable("OAuthScopes");
+        modelBuilder.Entity<OAuthToken>().ToTable("OAuthTokens");
 
         modelBuilder.Entity<Household>().HasQueryFilter(h => h.Id == CurrentHouseholdId);
         foreach (var type in modelBuilder.Model.GetEntityTypes())

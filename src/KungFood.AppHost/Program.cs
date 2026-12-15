@@ -21,6 +21,14 @@ var appDatabase = builder.AddConnectionString(
 
 const string blobBucket = "blobs";
 
+// The secret the OAuth server derives its keys from. Changing it ends every connection an assistant has made.
+var oauthKeySecret = builder.AddParameter(
+    "oauth-key-secret",
+    new GenerateParameterDefault { MinLength = 48, Special = false },
+    secret: true,
+    persist: true
+);
+
 var storage = builder
     .AddContainer("s3", "floci/floci", "2.6.0-compat")
     .WithHttpEndpoint(targetPort: 4566, name: "edge")
@@ -57,6 +65,7 @@ var api = builder
     .WithEnvironment("AWS_ACCESS_KEY_ID", "test")
     .WithEnvironment("AWS_SECRET_ACCESS_KEY", "test")
     .WithEnvironment("BlobStore__Bucket", blobBucket)
+    .WithEnvironment("OAuth__KeySecret", oauthKeySecret)
     .WithHttpHealthCheck("/health")
     .WithUrls(context =>
         context.Urls.Add(

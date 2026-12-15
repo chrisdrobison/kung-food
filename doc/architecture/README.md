@@ -60,7 +60,7 @@ flowchart LR
     KIT -. "TypeScript port, same golden fixtures" .-> UI
 ```
 
-`KungFood.Web` is the only host of the API: it holds the controllers, the MCP server and the composition root. `KungFood.Migrator` applies migrations and loads the food catalogue. `KungFood.AppHost` starts everything. `KungFood.Contracts` holds the API's request and response types.
+`KungFood.Web` is the only host of the API: it holds the controllers, the MCP server and the composition root. `KungFood.Migrator` applies migrations and loads the food catalogue. `KungFood.AppHost` starts everything. `KungFood.Contracts` holds the API's request and response types. The app is also its own OAuth authorization server ([ADR 0080](../decisions/0080-oauth-authorization-server.md)): OpenIddict runs in `KungFood.Web` on pass-through endpoints, its stores are tables in the Postgres data source, and every decision that is ours goes through the bus like any other.
 
 ## Rules
 

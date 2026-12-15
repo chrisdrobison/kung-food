@@ -85,7 +85,11 @@ public partial class IdentityBoundaryRules
             .SelectMany(project =>
                 SourceTree
                     .ResolvedPackages(project)
-                    .Where(p => p.Contains("Identity", StringComparison.OrdinalIgnoreCase))
+                    .Where(p =>
+                        p.Contains("Identity", StringComparison.OrdinalIgnoreCase)
+                        // The token library OpenIddict's stores bring is not ASP.NET Core Identity.
+                        && !p.StartsWith("Microsoft.IdentityModel.", StringComparison.Ordinal)
+                    )
                     .Select(p => $"{project} resolves {p}")
             );
 

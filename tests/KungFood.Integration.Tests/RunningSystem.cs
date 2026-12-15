@@ -27,6 +27,9 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
     // Stands in for the model provider: the API reaches it as an OpenAI-compatible provider, so no real model is called.
     public StandInModel Model { get; private set; } = null!;
 
+    // Stands in for the host a client's metadata document is on (claude.ai), so the OAuth server is tested without calling it.
+    public StandInClientSite Clients { get; private set; } = null!;
+
     public DistributedApplication App =>
         _app ?? throw new InvalidOperationException("The system has not started.");
 
@@ -37,6 +40,7 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
         using var cts = new CancellationTokenSource(StartupTimeout);
         Google = await StandInGoogle.StartAsync();
         Model = await StandInModel.StartAsync();
+        Clients = await StandInClientSite.StartAsync();
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(
             [
                 $"--Parameters:google-client-id={StandInGoogle.ClientId}",
@@ -53,6 +57,13 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
             .Annotations.Add(
                 new EnvironmentCallbackAnnotation("PageFetcher__AllowLoopbackForTests", () =>
                     "true"
+                )
+            );
+        builder
+            .Resources.Single(resource => resource.Name == "api")
+            .Annotations.Add(
+                new EnvironmentCallbackAnnotation("ClientMetadata__LoopbackOriginForTests", () =>
+                    Clients.Address.ToString()
                 )
             );
         // The AppHost forwards no routes; the stand-in needs one per job, and they are free so a call never nears the cap.
@@ -111,5 +122,7 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
             await Google.DisposeAsync();
         if (Model is not null)
             await Model.DisposeAsync();
+        if (Clients is not null)
+            await Clients.DisposeAsync();
     }
 }

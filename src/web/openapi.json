@@ -4076,6 +4076,137 @@
         }
       }
     },
+    "/api/oauth/consent": {
+      "get": {
+        "tags": [
+          "OAuthConsent"
+        ],
+        "summary": "What the member is asked to allow.",
+        "operationId": "GetOAuthConsent",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "description": "The app\u0027s \u0060client_id\u0060, the address of its metadata document.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "redirectUri",
+            "in": "query",
+            "description": "Where the answer is sent.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "The scopes the app asked for, separated by spaces.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Who is asking, where the answer goes, what was asked for and the member\u0027s households.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthConsentDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The app is not accepted (\u0060oauth-client-not-accepted\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "OAuthConsent"
+        ],
+        "summary": "Answers an app\u0027s request to connect.",
+        "description": "The answer is kept for two minutes in a cookie that only the authorization endpoint reads, for this member and this request.\nThe page then goes to \u0060/oauth/authorize\u0060 again with the same query, which sends the member back to the app.",
+        "operationId": "AnswerOAuthConsent",
+        "requestBody": {
+          "description": "The request\u0027s query, and allow or deny with the household and permissions.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthConsentAnswer"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthConsentAnswer"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthConsentAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The answer is kept."
+          },
+          "400": {
+            "description": "The app is not accepted (\u0060oauth-client-not-accepted\u0060), a permission is not known (\u0060access-token-permission-invalid\u0060), or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household that the member belongs to.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/recipes/{recipeId}/photo": {
       "put": {
         "tags": [
@@ -9715,6 +9846,108 @@
           }
         }
       },
+      "OAuthConsentAnswer": {
+        "required": [
+          "query",
+          "allow"
+        ],
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The query string the client\u0027s authorization request came with, as the page received it."
+          },
+          "allow": {
+            "type": "boolean",
+            "description": "True to allow, false to deny."
+          },
+          "householdId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The household to allow it in. Needed to allow.",
+            "format": "uuid"
+          },
+          "permissions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "What to allow besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060, \u0060ChangeRecipes\u0060 and \u0060ChangeCookLog\u0060, each once. Read only when left out or empty."
+          }
+        },
+        "description": "The member\u0027s answer to a client\u0027s request to connect."
+      },
+      "OAuthConsentDetails": {
+        "required": [
+          "clientHost",
+          "clientName",
+          "redirectHost",
+          "onlyLoopbackRedirects",
+          "requested",
+          "households"
+        ],
+        "type": "object",
+        "properties": {
+          "clientHost": {
+            "type": "string",
+            "description": "The host of the client\u0027s address, which is who is asking."
+          },
+          "clientName": {
+            "type": "string",
+            "description": "What the client calls itself. Anyone can claim any name."
+          },
+          "redirectHost": {
+            "type": "string",
+            "description": "The host the answer is sent to."
+          },
+          "onlyLoopbackRedirects": {
+            "type": "boolean",
+            "description": "True when the answer goes only to this device, which any program on it could claim to be."
+          },
+          "requested": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The permissions the client asked for besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060, \u0060ChangeRecipes\u0060 and \u0060ChangeCookLog\u0060."
+          },
+          "households": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OAuthHouseholdOption"
+            },
+            "description": "The households the member belongs to."
+          }
+        },
+        "description": "What a member is asked to allow a client that wants to connect."
+      },
+      "OAuthHouseholdOption": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The household\u0027s id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The household\u0027s name."
+          }
+        },
+        "description": "A household the member may let a client act in."
+      },
       "PhotoState": {
         "enum": [
           "Processing",
@@ -12392,6 +12625,9 @@
     },
     {
       "name": "ModelUsage"
+    },
+    {
+      "name": "OAuthConsent"
     },
     {
       "name": "RecipePhotos"

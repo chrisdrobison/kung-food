@@ -328,47 +328,15 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
         AddressPolicy.IsPublic(address)
         || (_options.AllowLoopbackForTests && AddressPolicy.IsLoopback(address));
 
-    // Checks the address the socket will actually use, after name resolution, so a name that resolves somewhere else cannot get past.
-    private async ValueTask<Stream> ConnectAsync(
+    private ValueTask<Stream> ConnectAsync(
         SocketsHttpConnectionContext context,
         CancellationToken cancellationToken
-    )
-    {
-        var host = context.DnsEndPoint.Host;
-        var addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
-        if (addresses.Length == 0 || addresses.Any(a => !Allowed(a)))
-            throw new BlockedAddressException();
+    ) =>
+        PublicAddresses.ConnectAsync(
+            context.DnsEndPoint,
+            _options.AllowLoopbackForTests,
+            cancellationToken
+        );
 
-        Exception? last = null;
-        foreach (var address in addresses)
-        {
-            var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp)
-            {
-                NoDelay = true,
-            };
-            try
-            {
-                await socket.ConnectAsync(
-                    new IPEndPoint(address, context.DnsEndPoint.Port),
-                    cancellationToken
-                );
-                return new NetworkStream(socket, ownsSocket: true);
-            }
-            catch (SocketException problem)
-            {
-                socket.Dispose();
-                last = problem;
-            }
-        }
-
-        throw last!;
-    }
-
-    private static bool IsBlocked(Exception problem)
-    {
-        for (var inner = problem; inner is not null; inner = inner.InnerException)
-            if (inner is BlockedAddressException)
-                return true;
-        return false;
-    }
+    private static bool IsBlocked(Exception problem) => PublicAddresses.IsBlocked(problem);
 }

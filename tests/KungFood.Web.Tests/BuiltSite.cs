@@ -16,6 +16,12 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
         "<!doctype html><html><body><div id=\"app\"></div></body></html>";
     public const string ServerDomain = "kitchen.test";
     public const string Origin = "https://kitchen.test";
+    public const string KeySecret = "a secret of the web tests that is long enough";
+
+    // The tests have no database to keep the key in.
+    private static readonly string SigningKey = Convert.ToBase64String(
+        System.Security.Cryptography.RSA.Create(2048).ExportPkcs8PrivateKey()
+    );
 
     private readonly string _webRoot = BuildWebRoot();
 
@@ -26,6 +32,8 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
         builder.UseSetting("ConnectionStrings:kungfood", "Host=localhost;Database=unused");
         builder.UseSetting("Passkeys:ServerDomain", ServerDomain);
         builder.UseSetting("Passkeys:Origins:0", Origin);
+        builder.UseSetting("OAuth:KeySecret", KeySecret);
+        builder.UseSetting("OAuth:SigningKey", SigningKey);
         builder.ConfigureServices(services =>
         {
             services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear());

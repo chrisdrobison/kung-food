@@ -78,6 +78,7 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 | `urn:kungfood:problem:no-such-recipe-version` | 404 | The recipe has no saved version with that number, for a comparison or a restore. A recipe saved before history was kept has none. |
 | `urn:kungfood:problem:no-such-shopping-item` | 404 | The household's shopping list has no item with that id, when checking or deleting one. An item of another household is the same response. |
 | `urn:kungfood:problem:no-such-tag` | 404 | No recipe of the household has the tag to rename (`from` of `POST .../recipes/tags/rename`), ignoring case and accents. Another household's tag is the same response. |
+| `urn:kungfood:problem:oauth-client-not-accepted` | 400 | The app's `clientId` is not the address of a client metadata document on a host the server allows, the document could not be had or is not acceptable, the `redirectUri` is not one the document lists, or the answer's `query` is not an authorization request. Nothing is allowed. |
 | `urn:kungfood:problem:owner-only` | 403 | A member who is not an owner of the household tried to rename the household or to create, list or revoke its invitations. |
 | `urn:kungfood:problem:passkey-rejected` | 400 | The passkey could not be verified. A registration that is refused leaves no account or passkey behind. |
 | `urn:kungfood:problem:plan-day-full` | 409 | The day already holds 12 meals (`WeekPlanRules.MaxMealsPerDay`), when adding a meal or moving one there from another day. Nothing is changed. |

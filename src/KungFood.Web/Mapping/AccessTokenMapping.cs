@@ -51,7 +51,7 @@ internal static class AccessTokenMapping
                 .FirstOrDefault(l => l.ToString() == name)
                 ?? (AccessTokenLifetime)(-1);
 
-    private static IReadOnlyList<string> ToNames(this AccessTokenPermissions permissions) =>
+    internal static IReadOnlyList<string> ToNames(this AccessTokenPermissions permissions) =>
         [
             .. Enum.GetValues<AccessTokenPermissions>()
                 .Where(p => p != AccessTokenPermissions.ReadOnly && permissions.HasFlag(p))
