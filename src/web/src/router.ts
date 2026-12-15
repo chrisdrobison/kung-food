@@ -28,6 +28,7 @@ export const routes: RouteRecordRaw[] = [
   },
   { path: '/shopping', name: 'shopping', component: () => import('./pages/ShoppingPage.vue') },
   { path: '/list', redirect: '/shopping' },
+  { path: '/consent', name: 'consent', component: () => import('./pages/OAuthConsentPage.vue'), meta: { fullscreen: true } },
   { path: '/account', name: 'account', component: () => import('./pages/AccountPage.vue') },
   { path: '/status', name: 'status', component: () => import('./pages/HomePage.vue') },
   { path: '/about', name: 'about', component: () => import('./pages/AboutPage.vue') },

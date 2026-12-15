@@ -14,7 +14,7 @@ Tests of the page fetcher's guards ([ADR 0020](../../doc/decisions/0020-guarded-
 
 ## Where things go
 
-One file per behaviour: `FetchingAPage.cs` (good pages, redirects, content type, size, time, status), `RefusingBlockedAddresses.cs`, `HonouringRobots.cs`. `LocalSite.cs` is the server and `FetcherHost.cs` builds the fetcher.
+One file per behaviour: `FetchingAPage.cs` (good pages, redirects, content type, size, time, status), `RefusingBlockedAddresses.cs`, `HonouringRobots.cs`. `FetchingAClientMetadataDocument.cs` covers the OAuth client metadata source (`ClientMetadataHost.cs` builds it, `ManualTime.cs` moves its cache clock). `LocalSite.cs` is the server and `FetcherHost.cs` builds the fetcher.
 
 ## Run
 

@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215140344_AddPantry";
+    public override string LastMigrationId => "20261215164241_AddOAuthServer";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -774,6 +774,232 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("HouseholdId", "At");
 
                 b.ToTable("ModelCalls");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.OAuth.OAuthClient", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ApplicationType")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<string>("ClientId")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
+                b.Property<string>("ClientSecret")
+                    .HasColumnType("text");
+
+                b.Property<string>("ClientType")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<string>("ConcurrencyToken")
+                    .IsConcurrencyToken()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<string>("ConsentType")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<string>("DisplayName")
+                    .HasColumnType("text");
+
+                b.Property<string>("DisplayNames")
+                    .HasColumnType("text");
+
+                b.Property<string>("JsonWebKeySet")
+                    .HasColumnType("text");
+
+                b.Property<string>("Permissions")
+                    .HasColumnType("text");
+
+                b.Property<string>("PostLogoutRedirectUris")
+                    .HasColumnType("text");
+
+                b.Property<string>("Properties")
+                    .HasColumnType("text");
+
+                b.Property<string>("RedirectUris")
+                    .HasColumnType("text");
+
+                b.Property<string>("Requirements")
+                    .HasColumnType("text");
+
+                b.Property<string>("Settings")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ClientId")
+                    .IsUnique();
+
+                b.ToTable("OAuthClients");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.OAuth.OAuthGrant", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ApplicationId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ConcurrencyToken")
+                    .IsConcurrencyToken()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<DateTime?>("CreationDate")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Properties")
+                    .HasColumnType("text");
+
+                b.Property<string>("Scopes")
+                    .HasColumnType("text");
+
+                b.Property<string>("Status")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<string>("Subject")
+                    .HasMaxLength(400)
+                    .HasColumnType("character varying(400)");
+
+                b.Property<string>("Type")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ApplicationId", "Status", "Subject", "Type");
+
+                b.ToTable("OAuthGrants");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.OAuth.OAuthScope", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ConcurrencyToken")
+                    .IsConcurrencyToken()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text");
+
+                b.Property<string>("Descriptions")
+                    .HasColumnType("text");
+
+                b.Property<string>("DisplayName")
+                    .HasColumnType("text");
+
+                b.Property<string>("DisplayNames")
+                    .HasColumnType("text");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("Properties")
+                    .HasColumnType("text");
+
+                b.Property<string>("Resources")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("OAuthScopes");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.OAuth.OAuthSigningKey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<byte[]>("Sealed")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.HasKey("Id");
+
+                b.ToTable("OAuthSigningKeys");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.OAuth.OAuthToken", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ApplicationId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("AuthorizationId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ConcurrencyToken")
+                    .IsConcurrencyToken()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<DateTime?>("CreationDate")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("ExpirationDate")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Payload")
+                    .HasColumnType("text");
+
+                b.Property<string>("Properties")
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("RedemptionDate")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ReferenceId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Status")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<string>("Subject")
+                    .HasMaxLength(400)
+                    .HasColumnType("character varying(400)");
+
+                b.Property<string>("Type")
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AuthorizationId");
+
+                b.HasIndex("ReferenceId")
+                    .IsUnique();
+
+                b.HasIndex("ApplicationId", "Status", "Subject", "Type");
+
+                b.ToTable("OAuthTokens");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.HouseholdPantry", b =>
@@ -1659,6 +1885,30 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.OAuth.OAuthGrant", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.OAuth.OAuthClient", "Application")
+                    .WithMany("Authorizations")
+                    .HasForeignKey("ApplicationId");
+
+                b.Navigation("Application");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.OAuth.OAuthToken", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.OAuth.OAuthClient", "Application")
+                    .WithMany("Tokens")
+                    .HasForeignKey("ApplicationId");
+
+                b.HasOne("KungFood.DataSources.Postgres.OAuth.OAuthGrant", "Authorization")
+                    .WithMany("Tokens")
+                    .HasForeignKey("AuthorizationId");
+
+                b.Navigation("Application");
+
+                b.Navigation("Authorization");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.HouseholdPantry", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
@@ -1840,6 +2090,18 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Household", b =>
             {
                 b.Navigation("Members");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.OAuth.OAuthClient", b =>
+            {
+                b.Navigation("Authorizations");
+
+                b.Navigation("Tokens");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.OAuth.OAuthGrant", b =>
+            {
+                b.Navigation("Tokens");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.IngredientGroup", b =>

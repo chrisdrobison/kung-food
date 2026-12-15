@@ -15,6 +15,7 @@ using KungFood.ServiceDefaults;
 using KungFood.Web;
 using KungFood.Web.Auth;
 using KungFood.Web.Hosting;
+using KungFood.Web.OAuth;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -50,6 +51,7 @@ builder.AddKungFoodInteractors(options =>
 builder.AddApi();
 builder.AddAuth();
 builder.AddMcp();
+builder.AddOAuth();
 
 var app = builder.Build();
 

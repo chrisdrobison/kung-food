@@ -171,6 +171,7 @@ Task("Generate-Code")
                 ["ConnectionStrings__kungfood"] = "Host=localhost;Database=kungfood",
                 ["Passkeys__ServerDomain"] = "localhost",
                 ["Passkeys__Origins__0"] = "http://localhost",
+                ["OAuth__KeySecret"] = "a placeholder that only the code generator sees",
             }
         );
     });

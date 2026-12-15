@@ -48,6 +48,10 @@ dotnet user-secrets set "Parameters:google-client-secret" "<client secret>" --pr
 
    The AppHost declares `google-client-id` and `google-client-secret` (a secret) only when the first is set, and passes them to the API as `Google__ClientId` and `Google__ClientSecret`. A production host sets those two environment variables, and forwards the scheme and host from its proxy (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`) so the redirect URI the handler builds is the `https` one registered. `Google__Authority` is for tests and is normally left unset.
 
+## Setting up the OAuth server
+
+`OAuth:KeySecret` (at least 32 characters) is required; the AppHost generates and keeps it as the parameter `oauth-key-secret`. Every key of the authorization server comes from it ([ADR 0080](../../doc/decisions/0080-oauth-authorization-server.md), decision 10), so keep it: changing it ends every connection an assistant has made, and the host refuses to start if the stored signing key cannot be opened with it. The issuer and the resource are the first of `Passkeys:Origins` and its `/mcp`. `ClientMetadata:ExtraHosts` adds hosts a `client_id` may name beside `claude.ai` and `chatgpt.com`. `OAuth/` holds the wiring; the endpoints are `OAuth*Controller` and are not in the OpenAPI document except the consent API.
+
 ## Live notices
 
 `/api/households/{householdId}/live` is a SignalR hub, mapped in `Program.cs` with the `HouseholdMember` policy (`KungFood.DataSources.SignalR`, [ADR 0049](../../doc/decisions/0049-live-shopping-list.md)). It is not in OpenAPI. WebSockets only, no negotiate step, and the session cookie authenticates the upgrade: a signed-out caller gets 401 and a non-member 404. A client receives the method `changed` with `{"entity": "shopping-list", "version": <number>}` and reads the list again when the version is higher than the one it holds.

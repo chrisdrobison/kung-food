@@ -10,6 +10,7 @@ using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
 using KungFood.DataSources.Postgres.Models;
+using KungFood.DataSources.Postgres.OAuth;
 using KungFood.DataSources.Postgres.Pantry;
 using KungFood.DataSources.Postgres.Planning;
 using KungFood.DataSources.Postgres.RecipePhotos;
@@ -18,6 +19,7 @@ using KungFood.DataSources.Postgres.Shopping;
 using KungFood.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Wolverine.EntityFrameworkCore;
@@ -36,6 +38,16 @@ public static class PostgresServices
                 options.UseNpgsql(services.GetRequiredService<NpgsqlDataSource>())
         );
 
+        builder
+            .Services.AddOpenIddict()
+            .AddCore(core =>
+                core.UseEntityFrameworkCore()
+                    .UseDbContext<KungFoodDbContext>()
+                    .ReplaceDefaultEntities<OAuthClient, OAuthGrant, OAuthScope, OAuthToken, Guid>()
+            );
+
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddScoped<IOAuthKeyStore, OAuthKeyStore>();
         builder.Services.AddScoped<IAccountRepository, AccountRepository>();
         builder.Services.AddScoped<IHouseholdRepository, HouseholdRepository>();
         builder.Services.AddScoped<IEaterRepository, EaterRepository>();

@@ -110,6 +110,9 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Planned meal | One slot in a week plan: a recipe at a scale, eating out, or leftovers ([ADR 0051](decisions/0051-week-plan-by-hand.md)). |
 | Planned meal outcome | How a planned recipe meal went: none, cooked or skipped ([ADR 0054](decisions/0054-how-did-it-go.md)). |
 | Calendar feed | A household's planned meals as an iCalendar address a calendar app subscribes to ([ADR 0060](decisions/0060-calendar-feed.md)). |
+| Authorization server | The part of the app that gives an assistant a token after a member allows it, by OAuth ([ADR 0080](decisions/0080-oauth-authorization-server.md)). |
+| Client ID Metadata Document | The JSON an assistant publishes at its `client_id` address to say its name and redirect addresses; the only way this server knows a client ([ADR 0080](decisions/0080-oauth-authorization-server.md)). |
+| Consent | A member's answer to an assistant's request to connect: allow or deny, in one household, with the permissions chosen ([ADR 0080](decisions/0080-oauth-authorization-server.md)). |
 | Access token | A secret a member makes so an assistant can reach the household's data through the MCP server ([ADR 0061](decisions/0061-mcp-server-with-access-tokens.md)). Type: `AccessToken`. |
 | Token permission | What an access token may do besides read ([ADR 0062](decisions/0062-mcp-shopping-list-changes.md), [ADR 0063](decisions/0063-mcp-week-plan-tools.md), [ADR 0064](decisions/0064-mcp-save-recipe.md)). Type: `AccessTokenPermissions`. |
 | MCP server | The `/mcp` endpoint of the main host, for a member's own assistant ([ADR 0061](decisions/0061-mcp-server-with-access-tokens.md)). |
