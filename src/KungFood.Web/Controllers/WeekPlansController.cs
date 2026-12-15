@@ -252,21 +252,25 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// the week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an
     /// answer. A recipe already planned in the week is never proposed, nor one in `without`, nor on a day when someone eating that day is allergic to or avoids
     /// a food in it, when it takes longer than that day's time limit, or when someone eating that day refused it at both of their last two verdicts. `nights` say who eats and the
-    /// limit for some days; the rest are for everyone with no limit. The same facts always give the same answer.
+    /// limit for some days; the rest are for everyone with no limit. `locked` keeps picks of an earlier answer: they stay on their days, count for the week's variety and overlap, are never proposed for another day and have no alternates, and only
+    /// the other days are chosen; a kept pick is checked against the rules of its night as it is now. `leftoversNights` gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;
+    /// fewer are given when too few days have such a pick. The same facts always give the same answer.
     /// It changes nothing, and is a POST only because of its body. The client passes its own date as `today`.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
     /// <param name="request">The days to fill, the caller's date, and recipes to leave out.</param>
     /// <response code="200">The days in date order, each with a pick and alternates and the reasons for each; a day no recipe is left for has none.</response>
-    /// <response code="400">The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today`, or a night is named twice or for a day not asked for (`proposal-days-invalid`), `without` names more than 100 recipes (`proposal-without-too-long`), a time limit is not 5 to 600 minutes (`proposal-budget-invalid`), or a night's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`). Or the request header is missing.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today`, or a night is named twice or for a day not asked for (`proposal-days-invalid`), `without` names more than 100 recipes (`proposal-without-too-long`), a time limit is not 5 to 600 minutes (`proposal-budget-invalid`), or a night's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`), the leftovers nights are fewer than none or leave no night to cook on (`proposal-leftovers-invalid`), a kept pick is for a day not asked for or a day named twice (`proposal-days-invalid`), or kept picks repeat a recipe or keep one the week already holds (`proposal-picks-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
-    /// <response code="404">There is no such household.</response>
+    /// <response code="404">There is no such household, or a kept recipe is not in it (`no-such-recipe`).</response>
+    /// <response code="409">A kept pick breaks a rule of its night (`locked-pick-breaks-night-rules`, naming each).</response>
     [HttpPost($"{Week}/proposal", Name = "ProposeWeek")]
     [ProducesResponseType<WeekProposalDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult<WeekProposalDetail>> Propose(
         Guid householdId,
         DateOnly monday,
@@ -290,7 +294,11 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                             n.EaterIds,
                             n.BudgetMinutes
                         )),
-                    ]
+                    ],
+                request.Locked is null
+                    ? null
+                    : [.. request.Locked.Select(l => new LockedPick(l.Day, l.RecipeId))],
+                request.LeftoversNights ?? 0
             ),
             cancellationToken
         );
@@ -299,17 +307,18 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
 
     /// <summary>Adds the recipes of a proposal to a week.</summary>
     /// <remarks>
-    /// Each pick becomes a recipe meal at the end of its day, at scale 1, for the eaters it names or everyone in the household, with no note, all in one change:
-    /// if one cannot be added none is. The picks need not have come from a proposal, and a recipe already planned that week may be added again.
+    /// Each pick becomes a recipe meal at the end of its day, at its `scale` (1 when it names none), for the eaters it names or everyone in the household, with no note, all in one change:
+    /// if one cannot be added none is. A pick with `leftovers` becomes a leftovers meal of the recipe meal of that recipe on that day or the latest day before, in the week or added by this request, and is checked for its own eaters against that recipe.
+    /// The picks need not have come from a proposal, and a recipe already planned that week may be added again.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
     /// <param name="request">The days and recipes to add, one to 100, each recipe once.</param>
     /// <response code="200">The week as it is now.</response>
-    /// <response code="400">The week is not a Monday (`week-invalid`), a day is not in it (`planned-place-invalid`), or there is no pick, more than 100, or a recipe twice (`proposal-picks-invalid`), or a pick's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`). Or the request header is missing.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), a day is not in it (`planned-place-invalid`), or there is no pick, more than 100, or a recipe twice as a meal (`proposal-picks-invalid`), or a pick's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
-    /// <response code="404">There is no such household, or no such recipe in it (`no-such-recipe`).</response>
-    /// <response code="409">A day would hold more than 12 meals (`plan-day-full`), or the eaters of a pick's meal include someone allergic to a food in its recipe (`plan-has-allergy-conflict`, naming every such pick).</response>
+    /// <response code="404">There is no such household, or no such recipe in it (`no-such-recipe`), or leftovers of a recipe the week does not hold (`no-such-planned-meal`).</response>
+    /// <response code="409">A day would hold more than 12 meals (`plan-day-full`), or the eaters of a pick's meal include someone allergic to a food in its recipe (`plan-has-allergy-conflict`, naming every such pick, leftovers included), or leftovers would come before their meal (`leftovers-before-source`).</response>
     [HttpPost($"{Week}/proposal/accepted", Name = "AcceptWeekProposal")]
     [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
@@ -331,8 +340,10 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                         .. request.Picks.Select(p => new ProposalPick(
                             p.Day,
                             p.RecipeId,
+                            p.Scale?.ToString(),
+                            p.EaterIds,
                             null,
-                            p.EaterIds
+                            p.Leftovers
                         )),
                     ]
                 ),
@@ -373,6 +384,49 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
 
     private ActionResult<WeekPlanDetail> Answer(Result<WeekPlanView> result) =>
         result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+
+    private ObjectResult LockedPickRefused(LockedPicksRefused refusal)
+    {
+        var problem = Problems.LockedPickBreaksNightRules.Refusing(
+            "Nothing was proposed: "
+                + string.Join(
+                    "; ",
+                    refusal.Meals.Select(m =>
+                        $"{m.Title} on {m.Meal.Day:yyyy-MM-dd} ("
+                        + string.Join(
+                            ", ",
+                            m.Faults.Select(f => Mcp.PlanCheckReply.Describe(f.Fault))
+                        )
+                        + ")"
+                    )
+                )
+                + ". Ask again without the kept pick."
+        );
+        problem.Extensions["meals"] = refusal
+            .Meals.Select(m => new
+            {
+                Day = m.Meal.Day,
+                m.Meal.RecipeId,
+                m.Title,
+                Faults = m.Faults.Select(f => new
+                {
+                    Kind = f.Fault.Kind switch
+                    {
+                        NightFaultKind.Allergy => "allergy",
+                        NightFaultKind.Avoided => "avoided",
+                        NightFaultKind.OverTime => "over-time",
+                        _ => "refused-twice",
+                    },
+                    f.Fault.EaterId,
+                    f.Fault.EaterName,
+                    Food = f.Fault.FoodName,
+                    f.Fault.Minutes,
+                    LimitMinutes = f.Fault.BudgetMinutes,
+                }),
+            })
+            .ToList();
+        return StatusCode(Problems.LockedPickBreaksNightRules.Status, problem);
+    }
 
     private ObjectResult AllergyConflict(IReadOnlyList<ProposalPickRefusal> refusals)
     {
@@ -537,6 +591,17 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                         $"At most {refusal.Limit} recipes can be left out."
                     )
                 );
+            case ProposalLeftoversInvalid refusal:
+                return StatusCode(
+                    Problems.ProposalLeftoversInvalid.Status,
+                    Problems.ProposalLeftoversInvalid.Refusing(
+                        refusal.Max == 0
+                            ? "These days leave no night to give to leftovers."
+                            : $"Ask for 0 to {refusal.Max} leftovers nights, leaving a night to cook on."
+                    )
+                );
+            case LockedPicksRefused refusal:
+                return LockedPickRefused(refusal);
             case ProposalBudgetInvalid refusal:
                 return StatusCode(
                     Problems.ProposalBudgetInvalid.Status,

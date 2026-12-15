@@ -506,6 +506,162 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
+    public async Task Proposing_sends_the_kept_picks_and_the_leftovers_nights_and_answers_what_was_kept_and_what_is_leftovers()
+    {
+        using var site = Site();
+        var kept = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<ProposeWeek>(c =>
+                c.Locked!.Count == 1
+                && c.Locked[0] == new LockedPick(Tuesday, kept)
+                && c.LeftoversNights == 1
+            )
+            .RespondWith(
+                Result.Ok(
+                    new WeekProposal([
+                        new ProposedDay(
+                            Tuesday,
+                            new ProposedRecipe(kept, "Chili", []),
+                            [],
+                            [],
+                            null,
+                            true,
+                            2
+                        ),
+                        new ProposedDay(
+                            new DateOnly(2026, 12, 16),
+                            null,
+                            [],
+                            [],
+                            null,
+                            Leftovers: new ProposedLeftovers(Tuesday, kept, "Chili")
+                        ),
+                    ])
+                )
+            );
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/proposal",
+                new
+                {
+                    days = new[] { "2026-12-15", "2026-12-16" },
+                    today = "2026-12-14",
+                    locked = new[] { new { day = "2026-12-15", recipeId = kept } },
+                    leftoversNights = 1,
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var days = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("days");
+        await Assert.That(days[0].GetProperty("locked").GetBoolean()).IsTrue();
+        await Assert.That(days[0].GetProperty("scale").GetInt32()).IsEqualTo(2);
+        await Assert.That(days[0].GetProperty("leftovers").ValueKind).IsEqualTo(JsonValueKind.Null);
+        await Assert.That(days[1].GetProperty("locked").GetBoolean()).IsFalse();
+        await Assert.That(days[1].GetProperty("scale").GetInt32()).IsEqualTo(1);
+        var of = days[1].GetProperty("leftovers");
+        await Assert.That(of.GetProperty("sourceDay").GetString()).IsEqualTo("2026-12-15");
+        await Assert.That(of.GetProperty("recipeId").GetGuid()).IsEqualTo(kept);
+        await Assert.That(of.GetProperty("title").GetString()).IsEqualTo("Chili");
+    }
+
+    [Test]
+    public async Task Kept_picks_that_break_the_rules_of_their_night_are_a_409_naming_each_with_its_faults()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ProposeWeek>()
+            .RespondWith(
+                Result.Fail<WeekProposal>(
+                    new LockedPicksRefused([
+                        new CheckedMeal(
+                            0,
+                            new PlanCheckMeal(Tuesday, RecipeId, []),
+                            "Satay",
+                            [
+                                new PlanFault(
+                                    new NightFault(
+                                        NightFaultKind.Allergy,
+                                        Robin,
+                                        "Robin",
+                                        "peanut"
+                                    ),
+                                    true
+                                ),
+                                new PlanFault(
+                                    new NightFault(
+                                        NightFaultKind.OverTime,
+                                        Minutes: 90,
+                                        BudgetMinutes: 30
+                                    ),
+                                    false
+                                ),
+                            ]
+                        ),
+                    ])
+                )
+            );
+
+        var response = await site.Client(Sam).SendAsync(Request("Propose"));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:locked-pick-breaks-night-rules");
+        var meal = problem.GetProperty("meals")[0];
+        await Assert.That(meal.GetProperty("day").GetString()).IsEqualTo("2026-12-15");
+        await Assert.That(meal.GetProperty("recipeId").GetGuid()).IsEqualTo(RecipeId);
+        await Assert.That(meal.GetProperty("title").GetString()).IsEqualTo("Satay");
+        var allergy = meal.GetProperty("faults")[0];
+        await Assert.That(allergy.GetProperty("kind").GetString()).IsEqualTo("allergy");
+        await Assert.That(allergy.GetProperty("eaterName").GetString()).IsEqualTo("Robin");
+        await Assert.That(allergy.GetProperty("food").GetString()).IsEqualTo("peanut");
+        var time = meal.GetProperty("faults")[1];
+        await Assert.That(time.GetProperty("kind").GetString()).IsEqualTo("over-time");
+        await Assert.That(time.GetProperty("minutes").GetInt32()).IsEqualTo(90);
+        await Assert.That(time.GetProperty("limitMinutes").GetInt32()).IsEqualTo(30);
+    }
+
+    [Test]
+    public async Task Accepting_sends_a_picks_leftovers_and_scale()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AcceptWeekProposal>(c =>
+                c.Picks.Count == 2
+                && c.Picks[0].Scale == "2"
+                && !c.Picks[0].Leftovers
+                && c.Picks[1].Scale is null
+                && c.Picks[1].Leftovers
+                && c.Picks[1].RecipeId == RecipeId
+            )
+            .RespondWith(Result.Ok(Week(Recipe())));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/proposal/accepted",
+                new
+                {
+                    picks = new object[]
+                    {
+                        new
+                        {
+                            day = "2026-12-15",
+                            recipeId = RecipeId,
+                            scale = 2,
+                        },
+                        new
+                        {
+                            day = "2026-12-17",
+                            recipeId = RecipeId,
+                            leftovers = true,
+                        },
+                    },
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
     public async Task Accepting_a_proposal_sends_each_pick_and_is_a_200_of_the_week()
     {
         using var site = Site();
@@ -614,6 +770,7 @@ public class WeekPlansOverTheApi
             ("Propose", "proposal-days-invalid", 400, null),
             ("Propose", "proposal-without-too-long", 400, null),
             ("Propose", "proposal-budget-invalid", 400, null),
+            ("Propose", "proposal-leftovers-invalid", 400, null),
             ("Accept", "proposal-picks-invalid", 400, "empty"),
             ("Accept", "proposal-picks-invalid", 400, "too-many"),
             ("Accept", "proposal-picks-invalid", 400, "recipe-repeated"),
@@ -901,6 +1058,7 @@ public class WeekPlansOverTheApi
             "proposal-days-invalid" => new ProposalDaysInvalid(),
             "proposal-without-too-long" => new ProposalWithoutTooLong(100),
             "proposal-budget-invalid" => new ProposalBudgetInvalid(5, 600),
+            "proposal-leftovers-invalid" => new ProposalLeftoversInvalid(2),
             "proposal-picks-invalid" => new ProposalPicksInvalid(
                 reason switch
                 {

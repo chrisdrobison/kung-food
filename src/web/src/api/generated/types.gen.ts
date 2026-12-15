@@ -1739,6 +1739,20 @@ export type ProblemDetails = {
 };
 
 /**
+ * A proposed pick to keep.
+ */
+export type ProposalLockRequest = {
+    /**
+     * The calendar date, `yyyy-MM-dd`; one of the request's `days`, named once.
+     */
+    day: string;
+    /**
+     * The recipe kept for that day, as an earlier answer proposed it.
+     */
+    recipeId: string;
+};
+
+/**
  * Who eats on a day being proposed for, and how long the cook has.
  */
 export type ProposalNightRequest = {
@@ -1757,7 +1771,7 @@ export type ProposalNightRequest = {
 };
 
 /**
- * A recipe to put on a day.
+ * A recipe to put on a day, or leftovers of one.
  */
 export type ProposalPickRequest = {
     /**
@@ -1765,13 +1779,21 @@ export type ProposalPickRequest = {
      */
     day: string;
     /**
-     * The recipe's id.
+     * The recipe's id. For leftovers, the recipe of the meal they are of.
      */
     recipeId: string;
     /**
      * Who eats it; leave out for everyone in the household. Not empty, each once, each in the household.
      */
     eaterIds?: null | Array<string>;
+    /**
+     * True to add leftovers of the recipe's meal, which the week must hold on that day or an earlier one or this request must add; not a second meal of the recipe. Leave out for a recipe meal.
+     */
+    leftovers?: boolean;
+    /**
+     * A whole number to cook a recipe meal at, 2 for a meal that leftovers are of; leave out for 1. Not read for leftovers.
+     */
+    scale?: null | number | string;
 };
 
 /**
@@ -1795,6 +1817,33 @@ export type ProposedDayDetail = {
      * The time limit the day was proposed for; left out when there was none.
      */
     budgetMinutes: null | number | string;
+    /**
+     * True when the pick is one that was kept; it has no alternates.
+     */
+    locked: boolean;
+    /**
+     * How much to cook the pick: 2 when a leftovers night is of it, else 1. Pass it as `scale` when the pick is added.
+     */
+    scale: number | string;
+    leftovers: null | ProposedLeftoversDetail;
+};
+
+/**
+ * The meal a leftovers night is of.
+ */
+export type ProposedLeftoversDetail = {
+    /**
+     * The day the recipe is cooked, `yyyy-MM-dd`; one to three days before the leftovers night.
+     */
+    sourceDay: string;
+    /**
+     * The recipe the leftovers are of. Pass it as `recipeId` of a pick with `leftovers` true.
+     */
+    recipeId: string;
+    /**
+     * The recipe's title.
+     */
+    title: string;
 };
 
 /**
@@ -2600,6 +2649,14 @@ export type WeekProposalRequest = {
      * Who eats and the time limit of some of the `days`; a day with no entry is for everyone with no limit.
      */
     nights?: null | Array<ProposalNightRequest>;
+    /**
+     * Picks to keep, each on one of the `days`, named once, each recipe once. They stay as they are, count for the week, and only the other days are chosen. Nothing is stored.
+     */
+    locked?: null | Array<ProposalLockRequest>;
+    /**
+     * How many of the `days` to give to leftovers of an earlier pick, none by default and at most one fewer than the `days`. Fewer are given when too few days have a pick one to three days before.
+     */
+    leftoversNights?: null | number | string;
 };
 
 /**
@@ -6160,7 +6217,7 @@ export type ProposeWeekData = {
 
 export type ProposeWeekErrors = {
     /**
-     * The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today`, or a night is named twice or for a day not asked for (`proposal-days-invalid`), `without` names more than 100 recipes (`proposal-without-too-long`), a time limit is not 5 to 600 minutes (`proposal-budget-invalid`), or a night's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`). Or the request header is missing.
+     * The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today`, or a night is named twice or for a day not asked for (`proposal-days-invalid`), `without` names more than 100 recipes (`proposal-without-too-long`), a time limit is not 5 to 600 minutes (`proposal-budget-invalid`), or a night's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`), the leftovers nights are fewer than none or leave no night to cook on (`proposal-leftovers-invalid`), a kept pick is for a day not asked for or a day named twice (`proposal-days-invalid`), or kept picks repeat a recipe or keep one the week already holds (`proposal-picks-invalid`). Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -6168,9 +6225,13 @@ export type ProposeWeekErrors = {
      */
     401: ProblemDetails;
     /**
-     * There is no such household.
+     * There is no such household, or a kept recipe is not in it (`no-such-recipe`).
      */
     404: ProblemDetails;
+    /**
+     * A kept pick breaks a rule of its night (`locked-pick-breaks-night-rules`, naming each).
+     */
+    409: ProblemDetails;
 };
 
 export type ProposeWeekError = ProposeWeekErrors[keyof ProposeWeekErrors];
@@ -6205,7 +6266,7 @@ export type AcceptWeekProposalData = {
 
 export type AcceptWeekProposalErrors = {
     /**
-     * The week is not a Monday (`week-invalid`), a day is not in it (`planned-place-invalid`), or there is no pick, more than 100, or a recipe twice (`proposal-picks-invalid`), or a pick's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`). Or the request header is missing.
+     * The week is not a Monday (`week-invalid`), a day is not in it (`planned-place-invalid`), or there is no pick, more than 100, or a recipe twice as a meal (`proposal-picks-invalid`), or a pick's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`). Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -6213,11 +6274,11 @@ export type AcceptWeekProposalErrors = {
      */
     401: ProblemDetails;
     /**
-     * There is no such household, or no such recipe in it (`no-such-recipe`).
+     * There is no such household, or no such recipe in it (`no-such-recipe`), or leftovers of a recipe the week does not hold (`no-such-planned-meal`).
      */
     404: ProblemDetails;
     /**
-     * A day would hold more than 12 meals (`plan-day-full`), or the eaters of a pick's meal include someone allergic to a food in its recipe (`plan-has-allergy-conflict`, naming every such pick).
+     * A day would hold more than 12 meals (`plan-day-full`), or the eaters of a pick's meal include someone allergic to a food in its recipe (`plan-has-allergy-conflict`, naming every such pick, leftovers included), or leftovers would come before their meal (`leftovers-before-source`).
      */
     409: ProblemDetails;
 };

@@ -21,7 +21,16 @@ internal static class WeekProposalReply
                     d.Pick is null ? null : Recipe(d.Pick),
                     [.. d.Alternates.Select(Recipe)],
                     [.. d.Eaters.Select(e => new EaterRefOutput(e.Id, e.Name))],
-                    d.BudgetMinutes
+                    d.BudgetMinutes,
+                    d.Locked,
+                    d.Scale,
+                    d.Leftovers is { } of
+                        ? new ProposedLeftoversOutput(
+                            of.SourceDay.ToString("yyyy-MM-dd"),
+                            of.RecipeId,
+                            of.Title
+                        )
+                        : null
                 )),
             ],
             proposal.LeftOut,
@@ -46,9 +55,21 @@ internal static class WeekProposalReply
                     + (day.BudgetMinutes is { } budget ? $"; up to {budget} minutes" : "")
                     + "):"
             );
-            text.AppendLine(
-                day.Pick is null ? "  no recipe left to propose" : $"  pick: {Line(day.Pick)}"
-            );
+            if (day.Leftovers is { } of)
+                text.AppendLine(
+                    $"  leftovers of {of.Title} (id {of.Id}) from {of.SourceDate}: add as an entry with leftovers true"
+                );
+            else
+                text.AppendLine(
+                    day.Pick is null
+                        ? "  no recipe left to propose"
+                        : $"  {(day.Locked ? "kept" : "pick")}: {Line(day.Pick)}"
+                            + (
+                                day.Scale > 1
+                                    ? $" - cook at scale {day.Scale} to cover leftovers"
+                                    : ""
+                            )
+                );
             foreach (var other in day.Alternates)
                 text.AppendLine($"  alternate: {Line(other)}");
         }

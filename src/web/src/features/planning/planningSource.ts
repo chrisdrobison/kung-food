@@ -13,6 +13,7 @@ import {
   type Fraction,
   type NewPlannedMeal,
   type WeekAddedToShoppingListDetail,
+  type ProposalLockRequest,
   type ProposalNightRequest,
   type ProposalPickRequest,
   type WeekProposalDetail,
@@ -63,9 +64,19 @@ export async function addWeekToShopping(monday: string, mealIds: string[]): Prom
   return (await addWeekToShoppingList({ path: { householdId, monday }, body: { mealIds } })).data
 }
 
-export async function proposeMeals(monday: string, days: string[], today: string, without: string[], nights: ProposalNightRequest[]): Promise<WeekProposalDetail> {
+export async function proposeMeals(
+  monday: string,
+  days: string[],
+  today: string,
+  without: string[],
+  nights: ProposalNightRequest[],
+  locked: ProposalLockRequest[],
+  leftoversNights: number,
+): Promise<WeekProposalDetail> {
   const householdId = await useHouseholdStore().resolve()
-  return (await proposeWeek({ path: { householdId, monday }, body: { days, today, without, nights } })).data
+  const kept = locked.length > 0 ? { locked } : {}
+  const leftovers = leftoversNights > 0 ? { leftoversNights } : {}
+  return (await proposeWeek({ path: { householdId, monday }, body: { days, today, without, nights, ...kept, ...leftovers } })).data
 }
 
 export async function acceptProposal(monday: string, picks: ProposalPickRequest[]): Promise<WeekPlanDetail> {

@@ -246,6 +246,164 @@ public class McpPlanningOverTheApi
     }
 
     [Test]
+    public async Task Propose_passes_kept_picks_and_leftovers_nights_on_and_answers_what_was_kept_and_what_is_leftovers()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+        var dal = Guid.NewGuid();
+        site.Answer<ProposeWeek>(
+            Result.Ok(
+                new WeekProposal([
+                    new ProposedDay(
+                        Monday.AddDays(4),
+                        new ProposedRecipe(dal, "Dal", []),
+                        [],
+                        [],
+                        null,
+                        true,
+                        2
+                    ),
+                    new ProposedDay(
+                        Monday.AddDays(5),
+                        null,
+                        [],
+                        [],
+                        null,
+                        Leftovers: new ProposedLeftovers(Monday.AddDays(4), dal, "Dal")
+                    ),
+                ])
+            )
+        );
+
+        var answer = await Propose(
+            site,
+            token,
+            new
+            {
+                date = Day(0),
+                days = new[] { Day(4), Day(5) },
+                locked = new[] { new { day = Day(4), recipeId = dal.ToString() } },
+                leftoversNights = 1,
+            }
+        );
+
+        var asked = site.Sent<ProposeWeek>().Single();
+        await Assert.That(asked.Locked!).IsEquivalentTo([new LockedPick(Monday.AddDays(4), dal)]);
+        await Assert.That(asked.LeftoversNights).IsEqualTo(1);
+        await Assert.That(answer.IsToolError).IsFalse().Because(answer.Body);
+        var days = answer.Structured.GetProperty("days").EnumerateArray().ToList();
+        await Assert.That(days[0].GetProperty("locked").GetBoolean()).IsTrue();
+        await Assert.That(days[0].GetProperty("scale").GetInt32()).IsEqualTo(2);
+        var of = days[1].GetProperty("leftovers");
+        await Assert.That(of.GetProperty("sourceDate").GetString()).IsEqualTo(Day(4));
+        await Assert.That(of.GetProperty("id").GetGuid()).IsEqualTo(dal);
+        await Assert.That(answer.Text).Contains("kept: Dal").And.Contains("leftovers of Dal");
+    }
+
+    [Test]
+    public async Task Propose_turns_a_kept_pick_that_breaks_its_night_or_a_leftovers_count_it_refuses_into_tool_errors_that_say_what_to_fix()
+    {
+        var satay = new CheckedMeal(
+            0,
+            new PlanCheckMeal(Monday.AddDays(1), Guid.NewGuid(), []),
+            "Satay",
+            [new PlanFault(new NightFault(NightFaultKind.Allergy, Robin, "Robin", "peanut"), true)]
+        );
+        (IError Refusal, string Expected)[] refusals =
+        [
+            (new LockedPicksRefused([satay]), "satay on " + Day(1)),
+            (new ProposalLeftoversInvalid(2), "from 0 to 2"),
+            (new ProposalLeftoversInvalid(0), "must be 0"),
+            (new ProposalPicksInvalid(ProposalPicksProblem.RecipeRepeated), "locked recipe"),
+        ];
+        foreach (var (refusal, expected) in refusals)
+        {
+            using var site = new McpSite();
+            var token = site.Token(AccessTokenPermissions.ReadOnly);
+            site.Answer<ProposeWeek>(Result.Fail<WeekProposal>(refusal));
+
+            var answer = await Propose(site, token, new { date = Day(0) });
+
+            await Assert.That(answer.IsToolError).IsTrue();
+            await Assert.That(answer.Text.ToLowerInvariant()).Contains(expected.ToLowerInvariant());
+        }
+
+        using var unread = new McpSite();
+        var bad = await Propose(
+            unread,
+            unread.Token(AccessTokenPermissions.ReadOnly),
+            new { locked = new[] { new { day = Day(1), recipeId = "dal" } } }
+        );
+        await Assert.That(bad.IsToolError).IsTrue();
+        await Assert.That(unread.Sent<ProposeWeek>()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Commit_and_validate_send_an_entrys_leftovers_flag_and_commit_names_leftovers_it_refuses()
+    {
+        using var site = new McpSite();
+        var write = site.Token(AccessTokenPermissions.ChangeWeekPlan);
+        var dal = Guid.NewGuid();
+        site.Answer<AcceptWeekProposal>(
+            Result.Fail<WeekPlanView>(
+                new ProposalPicksRefused([
+                    new ProposalPickRefusal(0, new NoSuchPlannedMeal()),
+                    new ProposalPickRefusal(1, new LeftoversBeforeSource(false)),
+                ])
+            )
+        );
+        site.Answer<CheckPlan>(Result.Ok<IReadOnlyList<CheckedMeal>>([]));
+
+        var committed = await Commit(
+            site,
+            write,
+            [
+                new
+                {
+                    day = Day(3),
+                    recipeId = dal.ToString(),
+                    leftovers = true,
+                },
+                new
+                {
+                    day = Day(1),
+                    recipeId = dal.ToString(),
+                    leftovers = true,
+                },
+            ]
+        );
+        var checkedPlan = await site.CallAsync(
+            write,
+            "validate_plan",
+            new
+            {
+                meals = new[]
+                {
+                    new
+                    {
+                        day = Day(3),
+                        recipeId = dal.ToString(),
+                        leftovers = true,
+                    },
+                },
+            }
+        );
+
+        await Assert
+            .That(site.Sent<AcceptWeekProposal>().Single().Picks.All(p => p.Leftovers))
+            .IsTrue();
+        await Assert.That(site.Sent<CheckPlan>().Single().Picks.Single().Leftovers).IsTrue();
+        await Assert.That(checkedPlan.IsToolError).IsFalse().Because(checkedPlan.Body);
+        var reasons = committed
+            .Structured.GetProperty("refused")
+            .EnumerateArray()
+            .Select(r => r.GetProperty("reason").GetString()!)
+            .ToList();
+        await Assert.That(reasons[0]).Contains("holds none of that recipe");
+        await Assert.That(reasons[1]).Contains("later day");
+    }
+
+    [Test]
     public async Task Propose_with_a_date_or_a_day_it_cannot_read_is_a_tool_error_and_asks_for_nothing()
     {
         using var site = new McpSite();

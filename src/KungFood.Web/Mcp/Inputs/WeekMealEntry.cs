@@ -17,5 +17,9 @@ internal sealed record WeekMealEntry(
         "Who eats it, as eater ids from get_week_plan or the eaters of a day of propose_week_plan. Leave out for everyone in the household, as the app does."
     )]
         IReadOnlyList<string>? EaterIds = null,
-    [property: Description("A note on the meal, at most 200 characters.")] string? Note = null
+    [property: Description("A note on the meal, at most 200 characters.")] string? Note = null,
+    [property: Description(
+        "True for leftovers of an earlier meal, not a second meal: recipeId is then the recipe of the meal they are of, which the week holds on that day or an earlier one or another entry of the call adds. Leave out for a recipe meal."
+    )]
+        bool Leftovers = false
 );

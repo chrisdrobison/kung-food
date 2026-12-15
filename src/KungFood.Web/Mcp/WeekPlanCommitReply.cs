@@ -18,7 +18,11 @@ internal static class WeekPlanCommitReply
                         i + 1,
                         p.Day.ToString("yyyy-MM-dd"),
                         p.RecipeId,
-                        week.Meals.FirstOrDefault(m => m.Meal.RecipeId == p.RecipeId)?.Title ?? "?"
+                        (p.Leftovers ? "Leftovers of " : "")
+                            + (
+                                week.Meals.FirstOrDefault(m => m.Meal.RecipeId == p.RecipeId)?.Title
+                                ?? "?"
+                            )
                     )
             )
             .ToList();
@@ -77,6 +81,10 @@ internal static class WeekPlanCommitReply
                         .Select(f => PlanCheckReply.Describe(f.Fault))
                 )
                     + $" ({conflict.Meal.Title}); change who eats it or choose another recipe. Only ingredient lines the catalogue recognises are checked.",
+                NoSuchPlannedMeal =>
+                    "leftovers are of a recipe meal the week holds, and it holds none of that recipe; add the meal in the same call or an earlier one.",
+                LeftoversBeforeSource =>
+                    "leftovers must come on a later day than the meal they are of, or the same day.",
                 PlanDayFull full => $"that day already holds the most meals it may ({full.Limit}).",
                 _ => "it cannot be added.",
             }

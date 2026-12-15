@@ -6396,7 +6396,7 @@
           "WeekPlans"
         ],
         "summary": "Proposes recipes for days of a week.",
-        "description": "Chosen by code from the household\u0027s recipes, what each eater last said of them, when each was last cooked and what the week and\nthe week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an\nanswer. A recipe already planned in the week is never proposed, nor one in \u0060without\u0060, nor on a day when someone eating that day is allergic to or avoids\na food in it, when it takes longer than that day\u0027s time limit, or when someone eating that day refused it at both of their last two verdicts. \u0060nights\u0060 say who eats and the\nlimit for some days; the rest are for everyone with no limit. The same facts always give the same answer.\nIt changes nothing, and is a POST only because of its body. The client passes its own date as \u0060today\u0060.",
+        "description": "Chosen by code from the household\u0027s recipes, what each eater last said of them, when each was last cooked and what the week and\nthe week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an\nanswer. A recipe already planned in the week is never proposed, nor one in \u0060without\u0060, nor on a day when someone eating that day is allergic to or avoids\na food in it, when it takes longer than that day\u0027s time limit, or when someone eating that day refused it at both of their last two verdicts. \u0060nights\u0060 say who eats and the\nlimit for some days; the rest are for everyone with no limit. \u0060locked\u0060 keeps picks of an earlier answer: they stay on their days, count for the week\u0027s variety and overlap, are never proposed for another day and have no alternates, and only\nthe other days are chosen; a kept pick is checked against the rules of its night as it is now. \u0060leftoversNights\u0060 gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;\nfewer are given when too few days have such a pick. The same facts always give the same answer.\nIt changes nothing, and is a POST only because of its body. The client passes its own date as \u0060today\u0060.",
         "operationId": "ProposeWeek",
         "parameters": [
           {
@@ -6453,7 +6453,7 @@
             }
           },
           "400": {
-            "description": "The week is not a Monday (\u0060week-invalid\u0060), no day is named, a day is named twice, is not in the week or is before \u0060today\u0060, or a night is named twice or for a day not asked for (\u0060proposal-days-invalid\u0060), \u0060without\u0060 names more than 100 recipes (\u0060proposal-without-too-long\u0060), a time limit is not 5 to 600 minutes (\u0060proposal-budget-invalid\u0060), or a night\u0027s eaters are none, unknown or repeated (\u0060planned-meal-eaters-invalid\u0060). Or the request header is missing.",
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), no day is named, a day is named twice, is not in the week or is before \u0060today\u0060, or a night is named twice or for a day not asked for (\u0060proposal-days-invalid\u0060), \u0060without\u0060 names more than 100 recipes (\u0060proposal-without-too-long\u0060), a time limit is not 5 to 600 minutes (\u0060proposal-budget-invalid\u0060), or a night\u0027s eaters are none, unknown or repeated (\u0060planned-meal-eaters-invalid\u0060), the leftovers nights are fewer than none or leave no night to cook on (\u0060proposal-leftovers-invalid\u0060), a kept pick is for a day not asked for or a day named twice (\u0060proposal-days-invalid\u0060), or kept picks repeat a recipe or keep one the week already holds (\u0060proposal-picks-invalid\u0060). Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -6473,7 +6473,17 @@
             }
           },
           "404": {
-            "description": "There is no such household.",
+            "description": "There is no such household, or a kept recipe is not in it (\u0060no-such-recipe\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A kept pick breaks a rule of its night (\u0060locked-pick-breaks-night-rules\u0060, naming each).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -6491,7 +6501,7 @@
           "WeekPlans"
         ],
         "summary": "Adds the recipes of a proposal to a week.",
-        "description": "Each pick becomes a recipe meal at the end of its day, at scale 1, for the eaters it names or everyone in the household, with no note, all in one change:\nif one cannot be added none is. The picks need not have come from a proposal, and a recipe already planned that week may be added again.",
+        "description": "Each pick becomes a recipe meal at the end of its day, at its \u0060scale\u0060 (1 when it names none), for the eaters it names or everyone in the household, with no note, all in one change:\nif one cannot be added none is. A pick with \u0060leftovers\u0060 becomes a leftovers meal of the recipe meal of that recipe on that day or the latest day before, in the week or added by this request, and is checked for its own eaters against that recipe.\nThe picks need not have come from a proposal, and a recipe already planned that week may be added again.",
         "operationId": "AcceptWeekProposal",
         "parameters": [
           {
@@ -6548,7 +6558,7 @@
             }
           },
           "400": {
-            "description": "The week is not a Monday (\u0060week-invalid\u0060), a day is not in it (\u0060planned-place-invalid\u0060), or there is no pick, more than 100, or a recipe twice (\u0060proposal-picks-invalid\u0060), or a pick\u0027s eaters are none, unknown or repeated (\u0060planned-meal-eaters-invalid\u0060). Or the request header is missing.",
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), a day is not in it (\u0060planned-place-invalid\u0060), or there is no pick, more than 100, or a recipe twice as a meal (\u0060proposal-picks-invalid\u0060), or a pick\u0027s eaters are none, unknown or repeated (\u0060planned-meal-eaters-invalid\u0060). Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -6568,7 +6578,7 @@
             }
           },
           "404": {
-            "description": "There is no such household, or no such recipe in it (\u0060no-such-recipe\u0060).",
+            "description": "There is no such household, or no such recipe in it (\u0060no-such-recipe\u0060), or leftovers of a recipe the week does not hold (\u0060no-such-planned-meal\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -6578,7 +6588,7 @@
             }
           },
           "409": {
-            "description": "A day would hold more than 12 meals (\u0060plan-day-full\u0060), or the eaters of a pick\u0027s meal include someone allergic to a food in its recipe (\u0060plan-has-allergy-conflict\u0060, naming every such pick).",
+            "description": "A day would hold more than 12 meals (\u0060plan-day-full\u0060), or the eaters of a pick\u0027s meal include someone allergic to a food in its recipe (\u0060plan-has-allergy-conflict\u0060, naming every such pick, leftovers included), or leftovers would come before their meal (\u0060leftovers-before-source\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -9938,6 +9948,26 @@
           }
         }
       },
+      "ProposalLockRequest": {
+        "required": [
+          "day",
+          "recipeId"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The calendar date, \u0060yyyy-MM-dd\u0060; one of the request\u0027s \u0060days\u0060, named once.",
+            "format": "date"
+          },
+          "recipeId": {
+            "type": "string",
+            "description": "The recipe kept for that day, as an earlier answer proposed it.",
+            "format": "uuid"
+          }
+        },
+        "description": "A proposed pick to keep."
+      },
       "ProposalNightRequest": {
         "required": [
           "day"
@@ -9987,7 +10017,7 @@
           },
           "recipeId": {
             "type": "string",
-            "description": "The recipe\u0027s id.",
+            "description": "The recipe\u0027s id. For leftovers, the recipe of the meal they are of.",
             "format": "uuid"
           },
           "eaterIds": {
@@ -10000,9 +10030,24 @@
               "format": "uuid"
             },
             "description": "Who eats it; leave out for everyone in the household. Not empty, each once, each in the household."
+          },
+          "leftovers": {
+            "type": "boolean",
+            "description": "True to add leftovers of the recipe\u0027s meal, which the week must hold on that day or an earlier one or this request must add; not a second meal of the recipe. Leave out for a recipe meal.",
+            "default": false
+          },
+          "scale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "A whole number to cook a recipe meal at, 2 for a meal that leftovers are of; leave out for 1. Not read for leftovers.",
+            "format": "int32"
           }
         },
-        "description": "A recipe to put on a day."
+        "description": "A recipe to put on a day, or leftovers of one."
       },
       "ProposedDayDetail": {
         "required": [
@@ -10010,7 +10055,10 @@
           "pick",
           "alternates",
           "eaters",
-          "budgetMinutes"
+          "budgetMinutes",
+          "locked",
+          "scale",
+          "leftovers"
         ],
         "type": "object",
         "properties": {
@@ -10053,9 +10101,58 @@
             ],
             "description": "The time limit the day was proposed for; left out when there was none.",
             "format": "int32"
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "True when the pick is one that was kept; it has no alternates."
+          },
+          "scale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How much to cook the pick: 2 when a leftovers night is of it, else 1. Pass it as \u0060scale\u0060 when the pick is added.",
+            "format": "int32"
+          },
+          "leftovers": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Set when the day is a leftovers night: it has no pick and is of the meal named.",
+                "$ref": "#/components/schemas/ProposedLeftoversDetail"
+              }
+            ]
           }
         },
         "description": "What is proposed for one day."
+      },
+      "ProposedLeftoversDetail": {
+        "required": [
+          "sourceDay",
+          "recipeId",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceDay": {
+            "type": "string",
+            "description": "The day the recipe is cooked, \u0060yyyy-MM-dd\u0060; one to three days before the leftovers night.",
+            "format": "date"
+          },
+          "recipeId": {
+            "type": "string",
+            "description": "The recipe the leftovers are of. Pass it as \u0060recipeId\u0060 of a pick with \u0060leftovers\u0060 true.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "The recipe\u0027s title."
+          }
+        },
+        "description": "The meal a leftovers night is of."
       },
       "ProposedRecipeDetail": {
         "required": [
@@ -11718,6 +11815,26 @@
               "$ref": "#/components/schemas/ProposalNightRequest"
             },
             "description": "Who eats and the time limit of some of the \u0060days\u0060; a day with no entry is for everyone with no limit."
+          },
+          "locked": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProposalLockRequest"
+            },
+            "description": "Picks to keep, each on one of the \u0060days\u0060, named once, each recipe once. They stay as they are, count for the week, and only the other days are chosen. Nothing is stored."
+          },
+          "leftoversNights": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How many of the \u0060days\u0060 to give to leftovers of an earlier pick, none by default and at most one fewer than the \u0060days\u0060. Fewer are given when too few days have a pick one to three days before.",
+            "format": "int32"
           }
         },
         "description": "What to propose meals for."
