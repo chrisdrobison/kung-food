@@ -22,6 +22,7 @@ let proposal: PantryPhotoProposalDetail
 let sentPhotos: string[]
 let stocked: unknown
 let stockCalls: number
+let searched: string[]
 
 const withLocations = (locations = true) => {
   pantry = {
@@ -45,6 +46,13 @@ async function open(model: () => Response = () => Response.json(usage()), extra:
       'GET /api/households': () => Response.json([household]),
       [`GET ${pantryPath}`]: () => Response.json(pantry),
       [`GET ${base}/model-usage`]: model,
+      [`GET ${base}/foods`]: (request) => {
+        searched.push(new URL(request.url).searchParams.get('q') ?? '')
+        return Response.json([
+          { id: 'flour', name: 'Flour', aisle: 'BakingAndSweeteners', category: 'BakingStaple' },
+          { id: 'rice', name: 'Rice', aisle: 'GrainsAndPasta', category: 'Grain' },
+        ])
+      },
       [`POST ${pantryPath}/photos`]: async (request) => {
         sentPhotos = [...(await request.text()).matchAll(/name="files"/g)].map(() => 'files')
         return Response.json(proposal)
@@ -103,6 +111,7 @@ describe('Pantry: add from a photo', () => {
     sentPhotos = []
     stocked = undefined
     stockCalls = 0
+    searched = []
   })
 
   afterEach(async () => {
@@ -164,6 +173,57 @@ describe('Pantry: add from a photo', () => {
 
     await vi.waitFor(() => expect(stocked).toEqual({ entries: [{ foodId: 'peas', locationId: freezerId }] }))
     await vi.waitFor(() => expect(sheet()).toBeNull())
+  })
+
+  const results = (within: Element) => [...within.querySelectorAll<HTMLElement>('[data-pantry-food-result]')]
+  const proposed = () => [...sheet()!.querySelectorAll('[data-pantry-put]')].map((row) => row.getAttribute('data-food-id'))
+  const useRice = (within: Element) => within.querySelector<HTMLButtonElement>('[data-food-id="rice"] [data-pantry-add-food]')!.click()
+  const confirm = () => sheet()!.querySelector<HTMLButtonElement>('[data-pantry-photo-confirm]')!.click()
+
+  it('changes a suggested food to another one in its place, keeping its location and the other choices', async () => {
+    const app = await open()
+    mounted = app
+    await openSheet(app)
+    await readPhotos('a.jpg')
+    await vi.waitFor(() => expect(sheet()!.querySelector('[data-pantry-photo-proposed]')).not.toBeNull())
+    tickOf('flour').click()
+    const location = selectOf('peas')
+    location.value = cupboardId
+    location.dispatchEvent(new Event('change', { bubbles: true }))
+
+    rowOf('peas').querySelector<HTMLButtonElement>('[data-pantry-change-food]')!.click()
+    await vi.waitFor(() => expect(rowOf('peas').querySelector('input[type="search"]')).not.toBeNull())
+    const search = rowOf('peas').querySelector<HTMLInputElement>('input[type="search"]')!
+    search.value = 'rice'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(results(rowOf('peas')).map((r) => r.getAttribute('data-food-id'))).toEqual(['rice']), { timeout: 2000 })
+    useRice(rowOf('peas'))
+
+    await vi.waitFor(() => expect(proposed()).toEqual(['rice', 'flour']))
+    expect(tickOf('flour').getAttribute('aria-checked')).toBe('false')
+    expect(selectOf('rice').value).toBe(cupboardId)
+    expect(sheet()!.querySelector('input[type="search"]')).toBeNull()
+    confirm()
+    await vi.waitFor(() => expect(stocked).toEqual({ entries: [{ foodId: 'rice', locationId: cupboardId }] }))
+  })
+
+  it('finds a food for a name that matched none, starting from that name, and offers it with the rest', async () => {
+    const app = await open()
+    mounted = app
+    await openSheet(app)
+    await readPhotos('a.jpg')
+    await vi.waitFor(() => expect(sheet()!.querySelector('[data-pantry-photo-not-matched]')).not.toBeNull())
+    const missing = sheet()!.querySelector('[data-pantry-photo-not-matched]')!
+
+    missing.querySelector<HTMLButtonElement>('[data-pantry-choose-food]')!.click()
+    await vi.waitFor(() => expect(results(missing)).toHaveLength(1), { timeout: 2000 })
+    expect(searched).toEqual(['mystery jar'])
+    useRice(missing)
+
+    await vi.waitFor(() => expect(proposed()).toEqual(['peas', 'flour', 'rice']))
+    expect(sheet()!.querySelector('[data-pantry-photo-not-matched]')).toBeNull()
+    confirm()
+    await vi.waitFor(() => expect(stocked).toEqual({ entries: expect.arrayContaining([{ foodId: 'rice', locationId: freezerId }]) }))
   })
 
   it('says so when no food was found', async () => {

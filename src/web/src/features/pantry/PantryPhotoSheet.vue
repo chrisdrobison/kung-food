@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { PantryLocationDetail, PantryPhotoProposalDetail, PantryPlacement } from '@/api'
+import type { KnownFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppFilesInput from '@/ui/AppFilesInput.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppSheet from '@/ui/AppSheet.vue'
-import PantryFoodChoices from './PantryFoodChoices.vue'
+import PantryFoodChoices, { type PantryFood } from './PantryFoodChoices.vue'
+import PantryFoodSearch from './PantryFoodSearch.vue'
 import { failureMessage, photosRefusal, proposeFromPhotos } from './pantrySource'
 import { usePantry } from './usePantry'
 
@@ -19,13 +20,14 @@ const files = ref<File[]>([])
 const location = ref('')
 const stage = ref<'choose' | 'reading' | 'proposed'>('choose')
 const refusal = ref<string | null>(null)
-const proposal = ref<PantryPhotoProposalDetail | null>(null)
+const foods = ref<PantryFood[]>([])
+const notMatched = ref<string[]>([])
+const choosingFor = ref<string | null>(null)
 const entries = ref<PantryPlacement[]>([])
 const working = ref(false)
 
 const options = computed(() => props.locations.map((place) => ({ label: place.name, value: place.id })))
-const foods = computed(() => (proposal.value?.foods ?? []).map((food) => ({ id: food.foodId, name: food.name })))
-const nothing = computed(() => proposal.value !== null && proposal.value.foods.length === 0 && proposal.value.notMatched.length === 0)
+const nothing = computed(() => foods.value.length === 0 && notMatched.value.length === 0)
 
 watch(
   open,
@@ -34,7 +36,7 @@ watch(
     files.value = []
     stage.value = 'choose'
     refusal.value = null
-    proposal.value = null
+    entries.value = []
     problem.value = null
     if (!props.locations.some((place) => place.id === location.value)) location.value = props.locations[0]?.id ?? ''
   },
@@ -50,12 +52,25 @@ async function read() {
   refusal.value = null
   stage.value = 'reading'
   try {
-    proposal.value = await proposeFromPhotos(files.value)
+    const proposal = await proposeFromPhotos(files.value)
+    foods.value = proposal.foods.map((food) => ({ id: food.foodId, name: food.name }))
+    notMatched.value = proposal.notMatched
+    choosingFor.value = null
     stage.value = 'proposed'
   } catch (error) {
     refusal.value = failureMessage(error)
     stage.value = 'choose'
   }
+}
+
+function change(foodId: string, to: KnownFoodDetail) {
+  foods.value = foods.value.map((food) => (food.id === foodId ? { id: to.id, name: to.name } : food))
+}
+
+function useFor(name: string, food: KnownFoodDetail) {
+  foods.value = [...foods.value, { id: food.id, name: food.name }]
+  notMatched.value = notMatched.value.filter((other) => other !== name)
+  choosingFor.value = null
 }
 
 async function confirm() {
@@ -87,12 +102,32 @@ async function confirm() {
       <p v-if="nothing" class="text-ink-muted" data-pantry-photo-nothing>No foods found in the photos.</p>
       <template v-if="foods.length > 0">
         <p class="text-ink-muted">Checked foods go in as have.</p>
-        <PantryFoodChoices v-model:entries="entries" :foods="foods" :locations="locations" :fallback="location" />
+        <PantryFoodChoices v-model:entries="entries" :foods="foods" :locations="locations" :fallback="location" changeable @change="change" />
       </template>
-      <div v-if="proposal && proposal.notMatched.length > 0" data-pantry-photo-not-matched>
-        <p class="text-ink-muted">Not added, add by hand:</p>
-        <ul class="list-disc pl-6">
-          <li v-for="name in proposal.notMatched" :key="name">{{ name }}</li>
+      <div v-if="notMatched.length > 0" data-pantry-photo-not-matched>
+        <p class="text-ink-muted">Not added. Choose a food to add one.</p>
+        <ul class="divide-y divide-line">
+          <li v-for="name in notMatched" :key="name" class="space-y-2 py-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="min-w-0 break-words">{{ name }}</span>
+              <AppButton
+                variant="quiet"
+                :label="choosingFor === name ? 'Skip' : 'Choose a food'"
+                :aria-label="choosingFor === name ? `Skip ${name}` : `Choose a food for ${name}`"
+                data-pantry-choose-food
+                @click="choosingFor = choosingFor === name ? null : name"
+              />
+            </div>
+            <PantryFoodSearch
+              v-if="choosingFor === name"
+              :label="`Food for ${name}`"
+              action="Use"
+              :action-for="(food) => `Use ${food} for ${name}`"
+              :held="foods.map((food) => food.id)"
+              :start="name"
+              @choose="useFor(name, $event)"
+            />
+          </li>
         </ul>
       </div>
       <AppAlert v-if="problem" data-pantry-photo-problem>{{ problem }}</AppAlert>
