@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, toRaw } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { ProposalLockRequest, ProposalNightRequest, ProposalPickRequest, ProposalPreferenceDetail, ProposalPreferenceRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail, WishConflictKind } from '@/api'
+import { modelIsAvailable } from '@/features/models/modelUsageSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
@@ -11,7 +12,7 @@ import AppSelect from '@/ui/AppSelect.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 import { conflictWords, preferencesToSend, preferenceWords } from './preferenceWords'
-import { canReadWishes, failureMessage } from './planningSource'
+import { failureMessage } from './planningSource'
 import { dayInWords, weekDays } from './weekDates'
 
 const props = defineProps<{
@@ -114,7 +115,7 @@ const limitLines = computed(() => Object.entries(wishedMinutes.value).filter(([d
 const nothingRead = computed(() => wishesRead.value && wishes.value.length === 0 && limitLines.value.length === 0 && notUnderstood.value.length === 0)
 
 onMounted(async () => {
-  if (props.readWishes) wishesOffered.value = await canReadWishes()
+  if (props.readWishes) wishesOffered.value = await modelIsAvailable()
 })
 
 async function readOutWishes() {

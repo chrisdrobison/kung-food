@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { KnownFoodDetail, PantryAmount, PantryLocationDetail, StockState } from '@/api'
-import PantryAddFood from './PantryAddFood.vue'
+import PantryFoodSearch from './PantryFoodSearch.vue'
 import PantryStockRow from './PantryStockRow.vue'
 
 defineProps<{ location: PantryLocationDetail; locked: boolean }>()
@@ -27,6 +27,13 @@ const emit = defineEmits<{
         @remove="emit('remove', stock.id)"
       />
     </ul>
-    <PantryAddFood :location-name="location.name" :held="location.stock.map((stock) => stock.foodId)" :locked="locked" @add="(food) => emit('add', food)" />
+    <PantryFoodSearch
+      :label="`Add a food to ${location.name}`"
+      action="Add"
+      :action-for="(name) => `Add ${name} to ${location.name}`"
+      :held="location.stock.map((stock) => stock.foodId)"
+      :locked="locked"
+      @choose="(food) => emit('add', food)"
+    />
   </section>
 </template>

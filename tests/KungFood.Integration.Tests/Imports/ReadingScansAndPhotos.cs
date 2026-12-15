@@ -59,7 +59,7 @@ public class ReadingScansAndPhotos
             ask.Capability == ModelCapability.ReadRecipeFromImage
             && ask.Attachments.Select(a => JpegSize(a.Content)).SequenceEqual(sizes);
 
-    private static (int Width, int Height) JpegSize(byte[] file)
+    internal static (int Width, int Height) JpegSize(byte[] file)
     {
         if (file.Length < 4 || file[0] != 0xFF || file[1] != 0xD8)
             return (0, 0);

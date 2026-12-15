@@ -2,8 +2,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useOnline } from '@/features/export/useOnline'
 import { useLiveStore } from '@/features/live/useLiveStore'
+import { modelIsAvailable } from '@/features/models/modelUsageSource'
 import PantryLocationSection from '@/features/pantry/PantryLocationSection.vue'
 import PantryLocationsDialog from '@/features/pantry/PantryLocationsDialog.vue'
+import PantryPhotoSheet from '@/features/pantry/PantryPhotoSheet.vue'
 import { needsConnection } from '@/features/pantry/pantrySource'
 import { usePantry } from '@/features/pantry/usePantry'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -33,6 +35,8 @@ let unfollow: (() => void) | null = null
 const name = ref('')
 const working = ref(false)
 const managing = ref(false)
+const photographing = ref(false)
+const modelOffered = ref(false)
 
 const locations = computed(() => pantry.value?.locations ?? [])
 const locked = computed(() => working.value || !online.value)
@@ -54,6 +58,7 @@ async function add() {
 onMounted(() => {
   unfollow = follow()
   void load()
+  void modelIsAvailable().then((offered) => (modelOffered.value = offered))
 })
 onBeforeUnmount(() => unfollow?.())
 watch(online, (now) => {
@@ -88,7 +93,15 @@ watch(online, (now) => {
           Add a location, such as Freezer, to say what you keep in it.
         </p>
         <template v-else>
-          <div class="flex justify-end">
+          <div class="flex justify-end gap-2">
+            <AppButton
+              v-if="modelOffered"
+              variant="secondary"
+              label="Add from a photo"
+              :disabled="!online"
+              data-pantry-photo
+              @click="photographing = true"
+            />
             <AppButton variant="secondary" label="Manage locations" data-pantry-manage @click="managing = true" />
           </div>
           <div class="space-y-6">
@@ -112,6 +125,7 @@ watch(online, (now) => {
           <AppButton type="submit" label="Add a location" :loading="working" :disabled="!online" data-pantry-add-location />
         </form>
 
+        <PantryPhotoSheet v-model:open="photographing" :locations="locations" />
         <PantryLocationsDialog
           v-model:open="managing"
           :locations="locations"

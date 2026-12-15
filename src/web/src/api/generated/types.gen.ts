@@ -660,6 +660,8 @@ export type HouseholdSummary = {
 
 export type IFormFile = Blob | File;
 
+export type IFormFileCollection = Array<IFormFile>;
+
 /**
  * An import of a web page, of pasted text or of an uploaded file into a household.
  */
@@ -1740,6 +1742,38 @@ export type PantryLocationOrder = {
      * Every location of the household once.
      */
     locationIds: null | Array<string>;
+};
+
+/**
+ * A catalogue food a model saw in the photos.
+ */
+export type PantryPhotoFoodDetail = {
+    /**
+     * The catalogue food's id.
+     */
+    foodId: string;
+    /**
+     * The food's name.
+     */
+    name: string;
+    /**
+     * The first location in the household's order that already stocks the food, or none.
+     */
+    stockedIn: null | string;
+};
+
+/**
+ * What photos of a shelf came to. Nothing is kept: the member confirms what to put in the pantry with a separate request.
+ */
+export type PantryPhotoProposalDetail = {
+    /**
+     * The catalogue foods the model named, each once.
+     */
+    foods: Array<PantryPhotoFoodDetail>;
+    /**
+     * What the model named that is no catalogue food, as plain text of letters, digits, spaces and hyphens, each once.
+     */
+    notMatched: Array<string>;
 };
 
 /**
@@ -5857,6 +5891,65 @@ export type StockPantryFoodsResponses = {
 };
 
 export type StockPantryFoodsResponse = StockPantryFoodsResponses[keyof StockPantryFoodsResponses];
+
+export type ProposePantryFoodsFromPhotosData = {
+    /**
+     * The photos.
+     */
+    body: {
+        files?: IFormFileCollection;
+    };
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/photos';
+};
+
+export type ProposePantryFoodsFromPhotosErrors = {
+    /**
+     * There are no photos or more than 3, or one is empty, not a JPEG, PNG or HEIC photo, or cannot be read (`pantry-photos-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * A photo is larger than 20 MB, or the body is larger than three of them (`pantry-photo-too-large`).
+     */
+    413: ProblemDetails;
+    /**
+     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     */
+    429: ProblemDetails;
+    /**
+     * The model did not answer in the form asked for (`model-answer-not-usable`).
+     */
+    502: ProblemDetails;
+    /**
+     * No model is available (`model-unavailable`).
+     */
+    503: ProblemDetails;
+};
+
+export type ProposePantryFoodsFromPhotosError = ProposePantryFoodsFromPhotosErrors[keyof ProposePantryFoodsFromPhotosErrors];
+
+export type ProposePantryFoodsFromPhotosResponses = {
+    /**
+     * The foods proposed and the names not matched.
+     */
+    200: PantryPhotoProposalDetail;
+};
+
+export type ProposePantryFoodsFromPhotosResponse = ProposePantryFoodsFromPhotosResponses[keyof ProposePantryFoodsFromPhotosResponses];
 
 export type SetPantryStockStateData = {
     /**

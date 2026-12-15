@@ -4,6 +4,7 @@ using KungFood.Contracts;
 using KungFood.Domain.Pantry;
 using KungFood.Web.Auth;
 using KungFood.Web.Mapping;
+using KungFood.Web.Pantry;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
@@ -193,6 +194,64 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
             )
         );
 
+    /// <summary>Reads photos of a shelf and proposes the catalogue foods in them, for the member to confirm.</summary>
+    /// <remarks>
+    /// Send 1 to 3 `multipart/form-data` parts named `files`: JPEG, PNG or HEIC photos up to 20 MB each, judged from their bytes. An AI model names the foods it can clearly see; each name is matched to one catalogue food by code, and the model names no id and no amount.
+    /// The answer lists each catalogue food once, with the first location in the household's order that already stocks it, and the names that matched no food, as plain text. It changes nothing and keeps nothing, not even the photos: put foods in with `POST .../pantry/stock`.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="files">The photos.</param>
+    /// <response code="200">The foods proposed and the names not matched.</response>
+    /// <response code="400">There are no photos or more than 3, or one is empty, not a JPEG, PNG or HEIC photo, or cannot be read (`pantry-photos-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household.</response>
+    /// <response code="413">A photo is larger than 20 MB, or the body is larger than three of them (`pantry-photo-too-large`).</response>
+    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.</response>
+    /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
+    /// <response code="503">No model is available (`model-unavailable`).</response>
+    [HttpPost("photos", Name = "ProposePantryFoodsFromPhotos")]
+    [Consumes("multipart/form-data")]
+    [PantryPhotoSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = PantryPhotoSizeLimitAttribute.BodyLimit)]
+    [ProducesResponseType<PantryPhotoProposalDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status413PayloadTooLarge,
+        Problems.ContentType
+    )]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status429TooManyRequests,
+        Problems.ContentType
+    )]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status503ServiceUnavailable,
+        Problems.ContentType
+    )]
+    public async Task<ActionResult<PantryPhotoProposalDetail>> ProposeFromPhotos(
+        Guid householdId,
+        IFormFileCollection? files,
+        CancellationToken cancellationToken
+    )
+    {
+        List<byte[]> photos = [];
+        foreach (var file in files ?? (IEnumerable<IFormFile>)[])
+        {
+            await using var stream = file.OpenReadStream();
+            var content = new byte[file.Length];
+            await stream.ReadExactlyAsync(content, cancellationToken);
+            photos.Add(content);
+        }
+
+        var proposed = await bus.InvokeAsync<Result<PantryPhotoProposal>>(
+            new ProposePantryFoodsFromPhotos(HttpContext.Caller(), photos),
+            cancellationToken
+        );
+        return proposed.IsSuccess ? Ok(proposed.Value.ToDetail()) : Refused(proposed.Errors[0]);
+    }
+
     /// <summary>Sets a stock to have, low or out.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="stockId">The stock's id.</param>
@@ -269,13 +328,27 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
             )
         );
 
-    private ActionResult<PantryDetail> Answer(Result<PantryView> result)
-    {
-        if (result.IsSuccess)
-            return Ok(result.Value.ToDetail());
+    private ActionResult<PantryDetail> Answer(Result<PantryView> result) =>
+        result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
 
-        switch (result.Errors[0])
+    private ActionResult Refused(IError error)
+    {
+        switch (error)
         {
+            case PantryPhotosInvalid:
+                return StatusCode(
+                    Problems.PantryPhotosInvalid.Status,
+                    Problems.PantryPhotosInvalid.Refusing(
+                        "Choose 1 to 3 photos, each a JPEG, PNG or HEIC picture."
+                    )
+                );
+            case PantryPhotoTooLarge:
+                return StatusCode(
+                    Problems.PantryPhotoTooLarge.Status,
+                    Problems.PantryPhotoTooLarge.Refusing(
+                        PantryPhotoSizeLimitAttribute.TooLargeDetail
+                    )
+                );
             case PantryNameInvalid refusal:
                 var name = Problems.PantryNameInvalid.Refusing(
                     refusal.Problem == PantryProblem.NameMissing
@@ -340,7 +413,9 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
                     )
                 );
             default:
-                return StatusCode(StatusCodes.Status500InternalServerError);
+                return ModelRefusals.ToProblem(error) is { Status: { } status } model
+                    ? StatusCode(status, model)
+                    : StatusCode(StatusCodes.Status500InternalServerError);
         }
     }
 }

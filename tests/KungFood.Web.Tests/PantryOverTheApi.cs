@@ -1,7 +1,9 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentResults;
+using KungFood.Application.Models;
 using KungFood.Application.Pantry;
 using KungFood.Domain.Pantry;
 using KungFood.Kitchen;
@@ -50,6 +52,11 @@ public class PantryOverTheApi
         4
     );
 
+    private static readonly PantryPhotoProposal Proposed = new(
+        [new PantryPhotoFood("green-pea", "Green pea", LocationId), new("rice", "Rice", null)],
+        ["mystery jar"]
+    );
+
     private static EdgeOnlySite Site()
     {
         var site = new EdgeOnlySite();
@@ -86,6 +93,47 @@ public class PantryOverTheApi
                     .GetRawText()
             )
             .IsEqualTo("""{"quantity":{"numerator":3,"denominator":2},"unit":"kg"}""");
+    }
+
+    [Test]
+    public async Task Photos_sent_as_files_reach_the_command_in_order_and_the_proposal_is_a_200_of_foods_and_names_not_matched()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ProposePantryFoodsFromPhotos>(c =>
+                c.Caller.HouseholdId == Household
+                && c.Photos.Count == 2
+                && c.Photos[0].SequenceEqual(new byte[] { 1, 2 })
+                && c.Photos[1].SequenceEqual(new byte[] { 3 })
+            )
+            .RespondWith(Result.Ok(Proposed));
+
+        var response = await site.Client(Sam).PostAsync($"{Root}/photos", Upload([1, 2], [3]));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"foods":[{"foodId":"green-pea","name":"Green pea","stockedIn":"{{LocationId}}"},{"foodId":"rice","name":"Rice","stockedIn":null}],"notMatched":["mystery jar"]}"""
+            );
+    }
+
+    [Test]
+    public async Task A_request_declaring_a_body_over_the_limit_is_a_413_before_it_is_read()
+    {
+        using var site = Site();
+
+        var response = await site.Client(Sam)
+            .PostAsync(
+                $"{Root}/photos",
+                Upload(new byte[3 * PantryPhotoReading.MaxPhotoBytes + 2 * 64 * 1024])
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.RequestEntityTooLarge);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:pantry-photo-too-large");
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
     }
 
     [Test]
@@ -296,6 +344,11 @@ public class PantryOverTheApi
     [Arguments("SetAmount", "pantry-amount-invalid", 400, null)]
     [Arguments("SetAmount", "no-such-pantry-stock", 404, null)]
     [Arguments("RemoveStock", "no-such-pantry-stock", 404, null)]
+    [Arguments("Photos", "pantry-photos-invalid", 400, null)]
+    [Arguments("Photos", "pantry-photo-too-large", 413, null)]
+    [Arguments("Photos", "model-budget-spent", 429, null)]
+    [Arguments("Photos", "model-answer-not-usable", 502, null)]
+    [Arguments("Photos", "model-unavailable", 503, null)]
     public async Task Each_refusal_is_its_problem_with_its_status(
         string endpoint,
         string slug,
@@ -364,6 +417,7 @@ public class PantryOverTheApi
             "SetState",
             "SetAmount",
             "RemoveStock",
+            "Photos",
         ];
 
     private static HttpRequestMessage Request(string endpoint)
@@ -400,12 +454,31 @@ public class PantryOverTheApi
             "SetState" => (HttpMethod.Put, $"{Root}/stock/{StockId}/state", new { state = "Low" }),
             "SetAmount" => (HttpMethod.Put, $"{Root}/stock/{StockId}/amount", new { }),
             "RemoveStock" => (HttpMethod.Delete, $"{Root}/stock/{StockId}", null),
+            "Photos" => (HttpMethod.Post, $"{Root}/photos", null),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         };
         return new HttpRequestMessage(method, path)
         {
-            Content = body is null ? null : JsonContent.Create(body),
+            Content =
+                endpoint == "Photos"
+                    ? Upload([
+                        [1, 2, 3],
+                    ])
+                : body is null ? null
+                : JsonContent.Create(body),
         };
+    }
+
+    private static MultipartFormDataContent Upload(params byte[][] photos)
+    {
+        var form = new MultipartFormDataContent();
+        foreach (var photo in photos)
+        {
+            var file = new ByteArrayContent(photo);
+            file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+            form.Add(file, "files", "shelf.jpg");
+        }
+        return form;
     }
 
     private static void Answer(EdgeOnlySite site, string endpoint, IError? refusal)
@@ -413,6 +486,14 @@ public class PantryOverTheApi
         var answer = refusal is null ? Result.Ok(Listed) : Result.Fail<PantryView>(refusal);
         switch (endpoint)
         {
+            case "Photos":
+                site.Bus.WhenInvokedMessageOf<ProposePantryFoodsFromPhotos>()
+                    .RespondWith(
+                        refusal is null
+                            ? Result.Ok(Proposed)
+                            : Result.Fail<PantryPhotoProposal>(refusal)
+                    );
+                break;
             case "AddLocation":
                 site.Bus.WhenInvokedMessageOf<AddPantryLocation>().RespondWith(answer);
                 break;
@@ -461,6 +542,11 @@ public class PantryOverTheApi
             "pantry-amount-invalid" => new PantryAmountInvalid(),
             "pantry-order-invalid" => new PantryOrderInvalid(),
             "pantry-entries-invalid" => new PantryEntriesInvalid(),
+            "pantry-photos-invalid" => new PantryPhotosInvalid(),
+            "pantry-photo-too-large" => new PantryPhotoTooLarge(),
+            "model-budget-spent" => new ModelBudgetSpent(1.5m, 1m),
+            "model-answer-not-usable" => new ModelAnswerNotUsable("not json"),
+            "model-unavailable" => new ModelUnavailable("no model"),
             _ => throw new ArgumentOutOfRangeException(nameof(slug)),
         };
 }

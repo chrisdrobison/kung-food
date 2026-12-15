@@ -2,6 +2,7 @@ import {
   ApiProblem,
   addPantryLocation,
   getPantry,
+  proposePantryFoodsFromPhotos,
   removePantryLocation,
   removePantryStock,
   renamePantryLocation,
@@ -14,6 +15,7 @@ import {
   type KnownFoodDetail,
   type PantryAmount,
   type PantryDetail,
+  type PantryPhotoProposalDetail,
   type PantryPlacement,
   type StockState,
 } from '@/api'
@@ -57,6 +59,24 @@ export async function stockFood(locationId: string, foodId: string, state: Stock
 export async function stockFoods(entries: PantryPlacement[]): Promise<PantryDetail> {
   const householdId = await householdOf()
   return (await stockPantryFoods({ path: { householdId }, body: { entries } })).data
+}
+
+/** Nothing is kept by the server: not the photos, not the answer. */
+export async function proposeFromPhotos(files: File[]): Promise<PantryPhotoProposalDetail> {
+  const householdId = await householdOf()
+  return (await proposePantryFoodsFromPhotos({ path: { householdId }, body: { files } })).data
+}
+
+export const photoLimit = 3
+const photoBytes = 20 * 1024 * 1024
+
+/** Why photos cannot be sent, judged before anything is uploaded; undefined when they can. */
+export function photosRefusal(files: File[]): string | undefined {
+  if (files.length === 0 || files.length > photoLimit) return 'Choose one to three photos.'
+  if (files.some((file) => !/\.(jpe?g|png|heic|heif)$/i.test(file.name))) return 'Choose JPEG, PNG or HEIC photos.'
+  if (files.some((file) => file.size === 0)) return 'A photo is empty. Choose a different one.'
+  if (files.some((file) => file.size > photoBytes)) return 'A photo is larger than 20 MB. Choose a smaller one.'
+  return undefined
 }
 
 export async function setState(stockId: string, state: StockState): Promise<PantryDetail> {

@@ -110,7 +110,7 @@ internal static class ImportScanReading
             : (null, ImportFailure.NothingReadable);
     }
 
-    private static async Task<byte[]?> UprightJpegAsync(
+    internal static async Task<byte[]?> UprightJpegAsync(
         byte[] original,
         IImageProcessor images,
         CancellationToken cancellationToken

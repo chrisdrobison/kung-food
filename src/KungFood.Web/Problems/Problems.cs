@@ -326,6 +326,20 @@ internal static class Problems
         "The entries of a request to put foods in the pantry are fewer than 1 or more than 100, or name a food more than once for the same location. Nothing is changed."
     );
 
+    internal static readonly Problem PantryPhotosInvalid = new(
+        "urn:kungfood:problem:pantry-photos-invalid",
+        "The photos are not valid",
+        StatusCodes.Status400BadRequest,
+        "The photos of a shelf (`POST .../pantry/photos`, parts `files`) are fewer than 1 or more than 3, or one is empty, is not a JPEG, PNG or HEIC photo judged from its bytes, or cannot be read. The model was not asked and nothing is stored."
+    );
+
+    internal static readonly Problem PantryPhotoTooLarge = new(
+        "urn:kungfood:problem:pantry-photo-too-large",
+        "A photo is too large",
+        StatusCodes.Status413PayloadTooLarge,
+        "A photo of a shelf is larger than 20 MB (`PantryPhotoReading.MaxPhotoBytes`), or the request body is larger than three such photos plus a little for the multipart framing. The model was not asked and nothing is stored."
+    );
+
     internal static readonly Problem WeekInvalid = new(
         "urn:kungfood:problem:week-invalid",
         "The week is not valid",
