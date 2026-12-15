@@ -100,6 +100,41 @@ public class SuggestingMeals
     }
 
     [Test]
+    public async Task A_week_varies_its_protein_by_the_catalogues_groups_and_says_so()
+    {
+        var sam = await App.NewHouseholdAsync();
+        await App.Recipe(sam, "Chicken curry", "1 lb chicken breast");
+        await App.Recipe(sam, "Chicken salad", "1 lb chicken thigh");
+        await App.Recipe(sam, "Baked salmon", "1 lb salmon");
+
+        var proposal = await Proposed(sam, Day(1), Day(2));
+
+        var picks = proposal.Days.Select(d => d.Pick!).ToList();
+        await Assert.That(picks.Select(p => p.Title)).Contains("Baked salmon");
+        await Assert
+            .That(picks.Single(p => p.Title != "Baked salmon").Reasons)
+            .Contains("No poultry yet this week");
+    }
+
+    [Test]
+    public async Task A_week_uses_up_a_fresh_food_across_two_meals_and_names_it()
+    {
+        var sam = await App.NewHouseholdAsync();
+        await App.Recipe(sam, "Leek pie", "2 leeks");
+        await App.Recipe(sam, "Leek soup", "1 leek");
+        foreach (var i in Enumerable.Range(0, 6))
+            await App.Recipe(sam, $"Plain rice {i}", "1 cup rice");
+
+        var proposal = await Proposed(sam, Day(1), Day(4));
+
+        await Assert
+            .That(proposal.Days.Select(d => d.Pick!.Title))
+            .IsEquivalentTo(["Leek pie", "Leek soup"]);
+        await Assert.That(proposal.Days[0].Pick!.Reasons).Contains("Shares leek with Friday");
+        await Assert.That(proposal.Days[1].Pick!.Reasons).Contains("Shares leek with Tuesday");
+    }
+
+    [Test]
     public async Task Recipes_to_leave_out_are_left_out()
     {
         var sam = await App.NewHouseholdAsync();
@@ -107,9 +142,7 @@ public class SuggestingMeals
 
         var proposal = (await Propose(sam, [Day(1)], [recipes[0].Id, Guid.NewGuid()])).Value;
 
-        await Assert
-            .That(Titles(proposal.Days[0]))
-            .IsEquivalentTo(["Bb", "Cc"], CollectionOrdering.Matching);
+        await Assert.That(Titles(proposal.Days[0])).IsEquivalentTo(["Bb", "Cc"]);
     }
 
     [Test]
@@ -129,9 +162,7 @@ public class SuggestingMeals
 
         var proposal = await Proposed(sam, Day(1));
 
-        await Assert
-            .That(Titles(proposal.Days[0]))
-            .IsEquivalentTo(["Aa mine", "Bb mine"], CollectionOrdering.Matching);
+        await Assert.That(Titles(proposal.Days[0])).IsEquivalentTo(["Aa mine", "Bb mine"]);
         await Assert.That(proposal.Days[0].Pick!.Reasons).IsEquivalentTo(["Cooked 7 days ago"]);
     }
 

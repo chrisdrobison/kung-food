@@ -45,7 +45,7 @@ public class SuggestingMealsWithoutExcludedFoods
                 recipes,
                 [],
                 new Dictionary<Guid, DateOnly>(),
-                (plannedThisWeek ?? []).Select(r => r.Id).ToHashSet(),
+                [.. (plannedThisWeek ?? []).Select(r => new PlannedRecipe(Day(0), r.Id))],
                 new HashSet<Guid>(),
                 [
                     .. (days.Length == 0 ? [Day(1)] : days).Select(d => new ProposalNight(
@@ -56,7 +56,8 @@ public class SuggestingMealsWithoutExcludedFoods
                 ],
                 Day(0),
                 (without ?? []).Select(r => r.Id).ToHashSet(),
-                new Dictionary<Guid, IReadOnlyList<LineFood>>(foods)
+                new Dictionary<Guid, IReadOnlyList<LineFood>>(foods),
+                Week
             )
         );
 
@@ -81,9 +82,7 @@ public class SuggestingMealsWithoutExcludedFoods
             days: [Day(1), Day(2)]
         );
 
-        await Assert
-            .That(Titles(proposal))
-            .IsEquivalentTo(["Apple crumble", "Bean stew"], CollectionOrdering.Matching);
+        await Assert.That(Titles(proposal)).IsEquivalentTo(["Apple crumble", "Bean stew"]);
         await Assert.That(proposal.LeftOut).IsEqualTo(1);
     }
 

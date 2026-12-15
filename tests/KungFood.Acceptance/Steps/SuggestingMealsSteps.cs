@@ -27,9 +27,12 @@ public sealed class SuggestingMealsSteps(AppScreens screens)
     public Task ThenTheSuggestionForToday(string title, string reason) =>
         screens.Plan.ShouldSuggestForTodayAsync(title, reason);
 
-    [Then("{string} is offered as another choice for today, saying {string}")]
-    public Task ThenIsOffered(string title, string reason) =>
-        screens.Plan.ShouldOfferForTodayAsync(title, reason);
+    [Then("the suggestions include {string}, because it says {string}")]
+    public Task ThenTheSuggestionsInclude(string title, string reason) =>
+        screens.Plan.ShouldSuggestAsync(title, reason);
+
+    [Then("the plan lists the meal {string}")]
+    public Task ThenThePlanListsTheMeal(string title) => screens.Plan.ShouldListMealAsync(title);
 
     [When("I add the suggested meals to my plan")]
     public Task WhenIAddTheSuggestedMeals() => screens.Plan.AddTheSuggestedMealsAsync();
