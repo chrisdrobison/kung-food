@@ -4719,6 +4719,91 @@
         }
       }
     },
+    "/api/households/{householdId}/pantry/stock": {
+      "post": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Puts catalogue foods in locations as have, in one change.",
+        "description": "Each food is added to its location when absent, or turned to have when low or out; an exact amount already on a stock is left as it is. All or nothing: one refused entry changes none. A request that changes nothing answers the pantry as it is, with no new version.",
+        "operationId": "StockPantryFoods",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "1 to 100 entries, each a food and a location; a food at most once per location.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryPlacements"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryPlacements"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryPlacements"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The pantry as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantryDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "There are no entries, more than 100, or a food twice for one location (\u0060pantry-entries-invalid\u0060); a food is missing or not in the catalogue (\u0060pantry-food-unknown\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or an entry names no such location in its pantry.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/pantry/stock/{stockId}/state": {
       "put": {
         "tags": [
@@ -10884,6 +10969,47 @@
           }
         },
         "description": "The household\u0027s locations in the order they are to be shown."
+      },
+      "PantryPlacement": {
+        "required": [
+          "foodId",
+          "locationId"
+        ],
+        "type": "object",
+        "properties": {
+          "foodId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The catalogue food\u0027s id, as the foods search gives it."
+          },
+          "locationId": {
+            "type": "string",
+            "description": "The location\u0027s id.",
+            "format": "uuid"
+          }
+        },
+        "description": "A catalogue food to have in a location."
+      },
+      "PantryPlacements": {
+        "required": [
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PantryPlacement"
+            },
+            "description": "1 to 100 entries; a food at most once per location."
+          }
+        },
+        "description": "Foods to have in locations, in one change."
       },
       "PantryStockAmount": {
         "required": [

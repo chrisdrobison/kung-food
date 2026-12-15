@@ -184,6 +184,29 @@ public class PantryOverTheApi
     }
 
     [Test]
+    public async Task Stocking_foods_sends_each_food_and_location_on_and_no_entries_as_none()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<StockFoodsInPantry>(c =>
+                c.Caller.HouseholdId == Household
+                && c.Entries.SequenceEqual(new[] { new PantryPlacement(LocationId, "rice") })
+            )
+            .RespondWith(Result.Ok(Listed));
+        site.Bus.WhenInvokedMessageOf<StockFoodsInPantry>(c => c.Entries.Count == 0)
+            .RespondWith(Result.Fail<PantryView>(new PantryEntriesInvalid()));
+
+        var sent = await site.Client(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/stock",
+                new { entries = new[] { new { foodId = "rice", locationId = LocationId } } }
+            );
+        var none = await site.Client(Sam).PostAsJsonAsync($"{Root}/stock", new { });
+
+        await Assert.That(sent.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(none.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
     public async Task A_stock_without_a_state_is_refused_as_a_malformed_request_before_the_pantry_is_asked()
     {
         using var site = Site();
@@ -266,6 +289,9 @@ public class PantryOverTheApi
     [Arguments("StockFood", "pantry-food-already-stocked", 409, null)]
     [Arguments("StockFood", "pantry-amount-invalid", 400, null)]
     [Arguments("StockFood", "no-such-pantry-location", 404, null)]
+    [Arguments("StockFoods", "pantry-entries-invalid", 400, null)]
+    [Arguments("StockFoods", "pantry-food-unknown", 400, null)]
+    [Arguments("StockFoods", "no-such-pantry-location", 404, null)]
     [Arguments("SetState", "no-such-pantry-stock", 404, null)]
     [Arguments("SetAmount", "pantry-amount-invalid", 400, null)]
     [Arguments("SetAmount", "no-such-pantry-stock", 404, null)]
@@ -334,6 +360,7 @@ public class PantryOverTheApi
             "RenameLocation",
             "RemoveLocation",
             "StockFood",
+            "StockFoods",
             "SetState",
             "SetAmount",
             "RemoveStock",
@@ -364,6 +391,11 @@ public class PantryOverTheApi
                 HttpMethod.Post,
                 $"{Root}/locations/{LocationId}/stock",
                 new { foodId = "flour", state = "Have" }
+            ),
+            "StockFoods" => (
+                HttpMethod.Post,
+                $"{Root}/stock",
+                new { entries = new[] { new { foodId = "rice", locationId = LocationId } } }
             ),
             "SetState" => (HttpMethod.Put, $"{Root}/stock/{StockId}/state", new { state = "Low" }),
             "SetAmount" => (HttpMethod.Put, $"{Root}/stock/{StockId}/amount", new { }),
@@ -397,6 +429,9 @@ public class PantryOverTheApi
             case "StockFood":
                 site.Bus.WhenInvokedMessageOf<StockPantryFood>().RespondWith(answer);
                 break;
+            case "StockFoods":
+                site.Bus.WhenInvokedMessageOf<StockFoodsInPantry>().RespondWith(answer);
+                break;
             case "SetState":
                 site.Bus.WhenInvokedMessageOf<SetPantryStockState>().RespondWith(answer);
                 break;
@@ -425,6 +460,7 @@ public class PantryOverTheApi
             "pantry-food-already-stocked" => new PantryFoodAlreadyStocked(),
             "pantry-amount-invalid" => new PantryAmountInvalid(),
             "pantry-order-invalid" => new PantryOrderInvalid(),
+            "pantry-entries-invalid" => new PantryEntriesInvalid(),
             _ => throw new ArgumentOutOfRangeException(nameof(slug)),
         };
 }

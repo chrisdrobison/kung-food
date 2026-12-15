@@ -1709,6 +1709,30 @@ export type PantryLocationOrder = {
 };
 
 /**
+ * A catalogue food to have in a location.
+ */
+export type PantryPlacement = {
+    /**
+     * The catalogue food's id, as the foods search gives it.
+     */
+    foodId: null | string;
+    /**
+     * The location's id.
+     */
+    locationId: string;
+};
+
+/**
+ * Foods to have in locations, in one change.
+ */
+export type PantryPlacements = {
+    /**
+     * 1 to 100 entries; a food at most once per location.
+     */
+    entries: null | Array<PantryPlacement>;
+};
+
+/**
  * The exact amount to set on a stock.
  */
 export type PantryStockAmount = {
@@ -5695,6 +5719,47 @@ export type StockPantryFoodResponses = {
 };
 
 export type StockPantryFoodResponse = StockPantryFoodResponses[keyof StockPantryFoodResponses];
+
+export type StockPantryFoodsData = {
+    /**
+     * 1 to 100 entries, each a food and a location; a food at most once per location.
+     */
+    body: PantryPlacements;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/stock';
+};
+
+export type StockPantryFoodsErrors = {
+    /**
+     * There are no entries, more than 100, or a food twice for one location (`pantry-entries-invalid`); a food is missing or not in the catalogue (`pantry-food-unknown`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or an entry names no such location in its pantry.
+     */
+    404: ProblemDetails;
+};
+
+export type StockPantryFoodsError = StockPantryFoodsErrors[keyof StockPantryFoodsErrors];
+
+export type StockPantryFoodsResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type StockPantryFoodsResponse = StockPantryFoodsResponses[keyof StockPantryFoodsResponses];
 
 export type SetPantryStockStateData = {
     /**
