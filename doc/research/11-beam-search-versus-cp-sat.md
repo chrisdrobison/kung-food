@@ -1,6 +1,6 @@
 # 11: The beam search versus CP-SAT
 
-Measured on 2026-12-14 for issue 321. Throwaway code in `tools/solver-comparison/`, run with `dotnet run -c Release --project tools/solver-comparison -- --sizes 30,100 --checks` (flags: `--sizes`, `--checks`, `--determinism-only`, `--quick`). Not a check, not in the solution.
+Measured on 2026-12-14 for issue 321. Measured with a throwaway program that is not kept in the repository. Not a check, not in the solution.
 
 ## Question
 
