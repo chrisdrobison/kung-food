@@ -6,7 +6,7 @@ Date: 2026-12-15. Status: accepted.
 
 Issue 333, after the pantry by hand ([ADR 0079](0079-pantry-by-hand.md)), the checked items to the pantry ([ADR 0081](0081-checked-items-to-the-pantry.md)) and the wishes for the week ([ADR 0078](0078-wishes-for-the-week.md)), whose way of calling a model this copies. Stocking a shelf by typing each food is slow. AI proposes, people approve ([hard rule 3](../../CLAUDE.md#hard-rules)): nothing the model says is saved until the member confirms.
 
-No real model was called while building this. The instructions, the guards and the page were tested against stand-ins only, so how accurate the model is on real shelves is not measured.
+No real model was called while building this. The instructions, the guards and the page were tested against stand-ins only, so how accurate the model is on real shelves is not measured. Added later: see [First check on real shelves](#first-check-on-real-shelves).
 
 ## Decision
 
@@ -28,7 +28,7 @@ No real model was called while building this. The instructions, the guards and t
 
 ## Not built
 
-Counts and amounts from a photo, crops of a region of a photo, a confidence per food, barcode capture, receipt capture, an MCP tool, and any measure of accuracy on real shelves.
+Counts and amounts from a photo, crops of a region of a photo, a confidence per food, barcode capture, receipt capture, an MCP tool, and any measure of accuracy on real shelves. Added later: a first check was made, see below.
 
 ## Not chosen
 
@@ -36,3 +36,28 @@ Counts and amounts from a photo, crops of a region of a photo, a confidence per 
 2. **Stocking the foods at once.** AI proposes, people approve.
 3. **Keeping the photos.** Nothing asked to see them again, and a kept photo is a stored image of a household's kitchen.
 4. **A second image pipeline.** The photo import's limits and processing are reused.
+
+## First check on real shelves
+
+2026-12-15: nine phone photos of one household's pantry shelves, one call per photo, through the same image path, instructions, guards and catalogue as the use case, on `claude-haiku-5-5` (Bedrock). Most were close-ups with two to five foods in front and more behind. One person compared the answers with the photos, from a list written before the answers were read.
+
+| | Count |
+|---|---|
+| Photos refused before a call, over 10 MB | 1 of 9 |
+| Foods with a clear label or look, in the eight read | 25 |
+| Named by the model | 22 of 25 |
+| Offered as the right catalogue food | 15 of 25 |
+| Named but listed as "Not added" (the catalogue has no such food or name) | 6 of 25 |
+| Foods offered in all, background ones included | 23 |
+| Offered and not right, or not supported by the photo | 6 of 23 |
+
+A call took 1.3 to 2.5 seconds and cost about $0.0005 at the configured price.
+
+What went wrong:
+
+1. **The form of a food is lost.** Dried chopped onion was named "chopped onion" and offered as fresh onion; a can was named "tuna" and offered as fresh tuna, though the catalogue has canned tuna.
+2. **A flavour is taken for a food.** A vanilla-flavoured vinegar was offered as vanilla extract too.
+3. **Guesses at what is cut off or blurred**, which the instructions forbid: vinegar twice and sweet potato.
+4. **An ordinary phone photo can be over 10 MB.** The eight read were 8 to 10 MB, and were sent as 0.3 to 0.5 MB.
+
+Every offered food starts ticked, so a wrong one is stocked unless the member unticks it. The check is small: one household, no fridge or freezer, no wide view of a full shelf, one run per photo.
