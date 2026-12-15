@@ -110,10 +110,24 @@ public class ProposingPantryFoodsFromPhotos
     }
 
     [Test]
-    public async Task A_photo_over_10_MB_is_refused_as_too_large_and_one_the_processor_refuses_as_not_readable()
+    public async Task A_phone_photo_of_15_MB_is_read()
     {
         var sam = await App.NewHouseholdAsync();
-        var huge = new byte[ImportRules.FileMaxBytes + 1];
+        var photo = Pictures.Png(431, 321);
+        Array.Resize(ref photo, 15 * 1024 * 1024);
+        App.Models.Answer(SendingPictures((431, 321)), Named("rice"), Used());
+
+        var read = await Propose(sam, photo);
+
+        await Assert.That(read.IsSuccess).IsTrue();
+        await Assert.That(read.Value.Foods.Single().FoodId).IsEqualTo("rice");
+    }
+
+    [Test]
+    public async Task A_photo_over_the_limit_is_refused_as_too_large_and_one_the_processor_refuses_as_not_readable()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var huge = new byte[PantryPhotoReading.MaxPhotoBytes + 1];
         huge[0] = 0xFF;
         huge[1] = 0xD8;
         huge[2] = 0xFF;

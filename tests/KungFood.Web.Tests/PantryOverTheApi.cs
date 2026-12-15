@@ -5,7 +5,6 @@ using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Models;
 using KungFood.Application.Pantry;
-using KungFood.Domain.Imports;
 using KungFood.Domain.Pantry;
 using KungFood.Kitchen;
 
@@ -126,7 +125,7 @@ public class PantryOverTheApi
         var response = await site.Client(Sam)
             .PostAsync(
                 $"{Root}/photos",
-                Upload(new byte[3 * ImportRules.FileMaxBytes + 2 * 64 * 1024])
+                Upload(new byte[3 * PantryPhotoReading.MaxPhotoBytes + 2 * 64 * 1024])
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.RequestEntityTooLarge);

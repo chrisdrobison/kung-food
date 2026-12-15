@@ -626,7 +626,7 @@ export const stockPantryFoods = <ThrowOnError extends boolean = true>(options: O
 /**
  * Reads photos of a shelf and proposes the catalogue foods in them, for the member to confirm.
  *
- * Send 1 to 3 `multipart/form-data` parts named `files`: JPEG, PNG or HEIC photos up to 10 MB each, judged from their bytes. An AI model names the foods it can clearly see; each name is matched to one catalogue food by code, and the model names no id and no amount.
+ * Send 1 to 3 `multipart/form-data` parts named `files`: JPEG, PNG or HEIC photos up to 20 MB each, judged from their bytes. An AI model names the foods it can clearly see; each name is matched to one catalogue food by code, and the model names no id and no amount.
  * The answer lists each catalogue food once, with the first location in the household's order that already stocks it, and the names that matched no food, as plain text. It changes nothing and keeps nothing, not even the photos: put foods in with `POST .../pantry/stock`.
  */
 export const proposePantryFoodsFromPhotos = <ThrowOnError extends boolean = true>(options: Options<ProposePantryFoodsFromPhotosData, ThrowOnError>): RequestResult<ProposePantryFoodsFromPhotosResponses, ProposePantryFoodsFromPhotosErrors, ThrowOnError> => (options.client ?? client).post<ProposePantryFoodsFromPhotosResponses, ProposePantryFoodsFromPhotosErrors, ThrowOnError>({

@@ -10,6 +10,7 @@ namespace KungFood.Domain.Pantry;
 public static class PantryPhotoReading
 {
     public const int MaxPhotos = 3;
+    public const int MaxPhotoBytes = 20 * 1024 * 1024;
     public const int MaxItems = 60;
     public const int MaxNameLength = 60;
     public const int MaxNotMatched = 20;

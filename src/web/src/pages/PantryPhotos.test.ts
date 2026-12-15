@@ -3,6 +3,7 @@ import { File as NodeFile } from 'node:buffer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ModelUsageDetail, PantryDetail, PantryPhotoProposalDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
+import { photosRefusal } from '@/features/pantry/pantrySource'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
@@ -188,6 +189,12 @@ describe('Pantry: add from a photo', () => {
 
     await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-pantry-photo-refusal]'))).toContain('No model is available right now.'))
     expect(sheet()!.querySelector('[data-pantry-photo-choose]')).not.toBeNull()
+  })
+
+  it('allows a photo of exactly 20 MB and refuses one byte more', () => {
+    const photo = (size: number) => ({ name: 'shelf.jpg', size }) as File
+    expect(photosRefusal([photo(20 * 1024 * 1024)])).toBeUndefined()
+    expect(photosRefusal([photo(20 * 1024 * 1024 + 1)])).toBe('A photo is larger than 20 MB. Choose a smaller one.')
   })
 
   it('asks for one to three photos of the kinds the server reads before sending anything', async () => {

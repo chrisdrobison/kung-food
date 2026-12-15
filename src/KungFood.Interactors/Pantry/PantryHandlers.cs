@@ -39,7 +39,7 @@ public static class PantryHandlers
     {
         if (query.Photos.Count is 0 or > PantryPhotoReading.MaxPhotos)
             return Result.Fail<PantryPhotoProposal>(new PantryPhotosInvalid());
-        if (query.Photos.Any(p => p.LongLength > ImportRules.FileMaxBytes))
+        if (query.Photos.Any(p => p.LongLength > PantryPhotoReading.MaxPhotoBytes))
             return Result.Fail<PantryPhotoProposal>(new PantryPhotoTooLarge());
         if (
             query.Photos.Any(p =>

@@ -337,7 +337,7 @@ internal static class Problems
         "urn:kungfood:problem:pantry-photo-too-large",
         "A photo is too large",
         StatusCodes.Status413PayloadTooLarge,
-        "A photo of a shelf is larger than 10 MB, or the request body is larger than three such photos plus a little for the multipart framing. The model was not asked and nothing is stored."
+        "A photo of a shelf is larger than 20 MB (`PantryPhotoReading.MaxPhotoBytes`), or the request body is larger than three such photos plus a little for the multipart framing. The model was not asked and nothing is stored."
     );
 
     internal static readonly Problem WeekInvalid = new(

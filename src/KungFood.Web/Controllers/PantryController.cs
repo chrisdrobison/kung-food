@@ -196,7 +196,7 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
 
     /// <summary>Reads photos of a shelf and proposes the catalogue foods in them, for the member to confirm.</summary>
     /// <remarks>
-    /// Send 1 to 3 `multipart/form-data` parts named `files`: JPEG, PNG or HEIC photos up to 10 MB each, judged from their bytes. An AI model names the foods it can clearly see; each name is matched to one catalogue food by code, and the model names no id and no amount.
+    /// Send 1 to 3 `multipart/form-data` parts named `files`: JPEG, PNG or HEIC photos up to 20 MB each, judged from their bytes. An AI model names the foods it can clearly see; each name is matched to one catalogue food by code, and the model names no id and no amount.
     /// The answer lists each catalogue food once, with the first location in the household's order that already stocks it, and the names that matched no food, as plain text. It changes nothing and keeps nothing, not even the photos: put foods in with `POST .../pantry/stock`.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
@@ -205,7 +205,7 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     /// <response code="400">There are no photos or more than 3, or one is empty, not a JPEG, PNG or HEIC photo, or cannot be read (`pantry-photos-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household.</response>
-    /// <response code="413">A photo is larger than 10 MB, or the body is larger than three of them (`pantry-photo-too-large`).</response>
+    /// <response code="413">A photo is larger than 20 MB, or the body is larger than three of them (`pantry-photo-too-large`).</response>
     /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.</response>
     /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
     /// <response code="503">No model is available (`model-unavailable`).</response>

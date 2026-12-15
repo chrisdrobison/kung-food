@@ -4902,7 +4902,7 @@
           "Pantry"
         ],
         "summary": "Reads photos of a shelf and proposes the catalogue foods in them, for the member to confirm.",
-        "description": "Send 1 to 3 \u0060multipart/form-data\u0060 parts named \u0060files\u0060: JPEG, PNG or HEIC photos up to 10 MB each, judged from their bytes. An AI model names the foods it can clearly see; each name is matched to one catalogue food by code, and the model names no id and no amount.\nThe answer lists each catalogue food once, with the first location in the household\u0027s order that already stocks it, and the names that matched no food, as plain text. It changes nothing and keeps nothing, not even the photos: put foods in with \u0060POST .../pantry/stock\u0060.",
+        "description": "Send 1 to 3 \u0060multipart/form-data\u0060 parts named \u0060files\u0060: JPEG, PNG or HEIC photos up to 20 MB each, judged from their bytes. An AI model names the foods it can clearly see; each name is matched to one catalogue food by code, and the model names no id and no amount.\nThe answer lists each catalogue food once, with the first location in the household\u0027s order that already stocks it, and the names that matched no food, as plain text. It changes nothing and keeps nothing, not even the photos: put foods in with \u0060POST .../pantry/stock\u0060.",
         "operationId": "ProposePantryFoodsFromPhotos",
         "parameters": [
           {
@@ -4974,7 +4974,7 @@
             }
           },
           "413": {
-            "description": "A photo is larger than 10 MB, or the body is larger than three of them (\u0060pantry-photo-too-large\u0060).",
+            "description": "A photo is larger than 20 MB, or the body is larger than three of them (\u0060pantry-photo-too-large\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {

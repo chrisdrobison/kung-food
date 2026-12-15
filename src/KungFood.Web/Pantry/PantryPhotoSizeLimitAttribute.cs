@@ -1,4 +1,3 @@
-using KungFood.Domain.Imports;
 using KungFood.Domain.Pantry;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
@@ -13,10 +12,10 @@ internal sealed class PantryPhotoSizeLimitAttribute : Attribute, IResourceFilter
     internal const long Framing = 64 * 1024;
 
     internal const long BodyLimit =
-        PantryPhotoReading.MaxPhotos * ImportRules.FileMaxBytes + Framing;
+        PantryPhotoReading.MaxPhotos * PantryPhotoReading.MaxPhotoBytes + Framing;
 
     internal const string TooLargeDetail =
-        "A photo may be at most 10 MB, and at most 3 photos can be sent at once. Choose smaller photos.";
+        "A photo may be at most 20 MB, and at most 3 photos can be sent at once. Choose smaller photos.";
 
     public void OnResourceExecuting(ResourceExecutingContext context)
     {

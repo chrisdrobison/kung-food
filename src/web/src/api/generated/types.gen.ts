@@ -5923,7 +5923,7 @@ export type ProposePantryFoodsFromPhotosErrors = {
      */
     404: ProblemDetails;
     /**
-     * A photo is larger than 10 MB, or the body is larger than three of them (`pantry-photo-too-large`).
+     * A photo is larger than 20 MB, or the body is larger than three of them (`pantry-photo-too-large`).
      */
     413: ProblemDetails;
     /**

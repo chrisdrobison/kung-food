@@ -68,14 +68,14 @@ export async function proposeFromPhotos(files: File[]): Promise<PantryPhotoPropo
 }
 
 export const photoLimit = 3
-const photoBytes = 10 * 1024 * 1024
+const photoBytes = 20 * 1024 * 1024
 
 /** Why photos cannot be sent, judged before anything is uploaded; undefined when they can. */
 export function photosRefusal(files: File[]): string | undefined {
   if (files.length === 0 || files.length > photoLimit) return 'Choose one to three photos.'
   if (files.some((file) => !/\.(jpe?g|png|heic|heif)$/i.test(file.name))) return 'Choose JPEG, PNG or HEIC photos.'
   if (files.some((file) => file.size === 0)) return 'A photo is empty. Choose a different one.'
-  if (files.some((file) => file.size > photoBytes)) return 'A photo is larger than 10 MB. Choose a smaller one.'
+  if (files.some((file) => file.size > photoBytes)) return 'A photo is larger than 20 MB. Choose a smaller one.'
   return undefined
 }
 
