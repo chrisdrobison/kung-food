@@ -32,7 +32,12 @@ internal static class WeekPlanMapping
                     d.Pick is { } pick ? ToDetail(pick) : null,
                     [.. d.Alternates.Select(ToDetail)],
                     [.. d.Eaters.Select(e => new PlannedEaterDetail(e.Id, e.Name))],
-                    d.BudgetMinutes
+                    d.BudgetMinutes,
+                    d.Locked,
+                    d.Scale,
+                    d.Leftovers is { } of
+                        ? new ProposedLeftoversDetail(of.SourceDay, of.RecipeId, of.Title)
+                        : null
                 )),
             ],
             proposal.LeftOut

@@ -396,11 +396,25 @@ internal static class Problems
         "A night of the proposal request (`POST .../week-plans/{monday}/proposal`) gave a time limit under 5 or over 600 minutes. Leaving it out means no limit. Nothing is changed."
     );
 
+    internal static readonly Problem ProposalLeftoversInvalid = new(
+        "urn:kungfood:problem:proposal-leftovers-invalid",
+        "The number of leftovers nights is not valid",
+        StatusCodes.Status400BadRequest,
+        "The proposal request (`POST .../week-plans/{monday}/proposal`) asked for fewer than 0 leftovers nights or for as many as there are days, which leaves no night to cook on. Nothing is changed."
+    );
+
+    internal static readonly Problem LockedPickBreaksNightRules = new(
+        "urn:kungfood:problem:locked-pick-breaks-night-rules",
+        "A kept pick breaks the rules of its night",
+        StatusCodes.Status409Conflict,
+        "The proposal request (`POST .../week-plans/{monday}/proposal`) kept a pick (`locked`) whose recipe breaks a rule of that night as the night is now: an allergy or an avoided food of an eater of that night, more minutes than the night's limit, or a refusal at both of an eater's last two verdicts. `meals` lists each such pick with its `day`, `recipeId`, `title` and `faults` (`kind`, `eaterId`, `eaterName`, `food`, `minutes`, `limitMinutes`). Nothing is proposed: ask again without the pick or with the night changed. A kept pick naming a day not asked for or named twice is `proposal-days-invalid`, a recipe twice or already in the week is `proposal-picks-invalid`, and an unknown recipe is `no-such-recipe`."
+    );
+
     internal static readonly Problem ProposalPicksInvalid = new(
         "urn:kungfood:problem:proposal-picks-invalid",
         "The recipes to add are not valid",
         StatusCodes.Status400BadRequest,
-        "Adding the recipes of a proposal (`POST .../proposal/accepted`) named no pick, more than 100, or one recipe twice; `reason` is `empty`, `too-many` or `recipe-repeated`. A day outside the week is `planned-place-invalid`, a recipe the household lacks is `no-such-recipe` (404) and a day that would hold more than 12 meals is `plan-day-full` (409). Nothing is added."
+        "Adding the recipes of a proposal (`POST .../proposal/accepted`) named no pick, more than 100, or one recipe twice (leftovers of a recipe are not a second meal of it), or a proposal request kept one recipe twice or one the week already holds; `reason` is `empty`, `too-many` or `recipe-repeated`. A day outside the week is `planned-place-invalid`, a recipe the household lacks is `no-such-recipe` (404) and a day that would hold more than 12 meals is `plan-day-full` (409). Nothing is added."
     );
 
     internal static readonly Problem ArchiveInvalid = new(

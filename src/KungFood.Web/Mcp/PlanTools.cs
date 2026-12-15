@@ -73,6 +73,8 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             + "a recipe is never proposed for a night when someone eating that night is allergic to or avoids a food in it, when it takes longer than that night's time limit, or when someone eating that night refused it at their last two verdicts; "
             + "recipes kept from every night by a food are counted. Give nights to say who eats and how many minutes the cook has on some days (default: everyone, no limit). "
             + "Each proposed day answers with its eaters (ids): pass them as eaterIds to commit_week_plan so a meal is added for the people it was chosen for. "
+            + "To keep picks and ask again for the rest, give them as locked (day and recipeId of an earlier answer): they stay, count for the week, and only the other days are chosen; a kept pick that breaks a rule of its night is refused. "
+            + "Give leftoversNights to make that many of the days leftovers of an earlier pick (one to three days before it): the answer marks each such day with leftovers and the pick it is of with scale 2; commit the leftovers as an entry with leftovers true and that recipe, and the pick at scale 2. "
             + "Nothing is saved. You may put your own choices into commit_week_plan instead of the picks. Read-only."
     )]
     public async Task<CallToolResult> ProposeWeekPlan(
@@ -88,6 +90,14 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             "Who eats and the time limit for some of those days. A day with no entry is for everyone with no limit."
         )]
             IReadOnlyList<NightEntry>? nights = null,
+        [Description(
+            "Picks of an earlier answer to keep on their days; the other days are chosen again."
+        )]
+            IReadOnlyList<LockedEntry>? locked = null,
+        [Description(
+            "How many of the days to give to leftovers of an earlier pick: none by default, at most one fewer than the days."
+        )]
+            int leftoversNights = 0,
         CancellationToken cancellationToken = default
     )
     {
@@ -135,9 +145,36 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             }
         }
 
+        List<LockedPick>? kept = null;
+        if (locked is not null)
+        {
+            kept = [];
+            foreach (var entry in locked)
+            {
+                if (!DateOnly.TryParseExact(entry.Day?.Trim(), "yyyy-MM-dd", out var keptDay))
+                    return McpReply.Error(
+                        $"\"{entry.Day}\" is not a calendar date written yyyy-MM-dd; a kept pick's day is one of the days being proposed for."
+                    );
+                if (!Guid.TryParse(entry.RecipeId, out var keptRecipe))
+                    return McpReply.Error(
+                        "a locked recipeId is not a recipe id; use the id propose_week_plan gave as the pick."
+                    );
+                kept.Add(new LockedPick(keptDay, keptRecipe));
+            }
+        }
+
         var monday = WeekPlanRules.MondayOf(anchor);
         var proposed = await bus.InvokeAsync<Result<WeekProposal>>(
-            new ProposeWeek(http.HttpContext!.Caller(), monday, named, today, [], asked),
+            new ProposeWeek(
+                http.HttpContext!.Caller(),
+                monday,
+                named,
+                today,
+                [],
+                asked,
+                kept,
+                leftoversNights
+            ),
             cancellationToken
         );
         return proposed.HasError<WeekInvalid>() ? McpReply.Error(OutsideWeeks)
@@ -150,6 +187,32 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             : proposed.HasError<PlannedMealEatersInvalid>()
                 ? McpReply.Error(
                     "a night's eaterIds must be one or more different eaters of the household, from get_week_plan's eaterRefs; leave them out for everyone."
+                )
+            : proposed.IsFailed && proposed.Errors[0] is ProposalLeftoversInvalid leftoversRefusal
+                ? McpReply.Error(
+                    leftoversRefusal.Max == 0
+                        ? "leftoversNights must be 0: these days leave no night to give to leftovers."
+                        : $"leftoversNights must be from 0 to {leftoversRefusal.Max}, leaving a night to cook on."
+                )
+            : proposed.IsFailed && proposed.Errors[0] is LockedPicksRefused lockRefusal
+                ? McpReply.Error(
+                    "Nothing was proposed: "
+                        + string.Join(
+                            "; ",
+                            lockRefusal.Meals.Select(m =>
+                                $"the kept pick {m.Title} on {m.Meal.Day:yyyy-MM-dd} breaks a rule of that night ("
+                                + string.Join(
+                                    ", ",
+                                    m.Faults.Select(f => PlanCheckReply.Describe(f.Fault))
+                                )
+                                + ")"
+                            )
+                        )
+                        + ". Leave it out of locked, or change who eats that night."
+                )
+            : proposed.IsFailed && proposed.Errors[0] is ProposalPicksInvalid
+                ? McpReply.Error(
+                    "each locked recipe must be named once and must not already be in the week's plan."
                 )
             : proposed.IsFailed ? McpReply.Error(proposed.Errors[0].Message)
             : WeekProposalReply.From(monday, proposed.Value);
@@ -202,7 +265,8 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
                 new ProposalPick(
                     day,
                     recipeId,
-                    EaterIds: entry.EaterIds?.Select(Guid.Parse).ToList()
+                    EaterIds: entry.EaterIds?.Select(Guid.Parse).ToList(),
+                    Leftovers: entry.Leftovers
                 )
             );
         }
@@ -255,6 +319,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
     [Description(
         "Adds 1 to 21 recipe meals to the household's meal plan for one week, as ordinary meals at the end of their days, in one change that is all or nothing. "
             + "Each entry names a day of that week and a recipe, and may give a scale (exact, such as 1/2 or 1.5; default 1), who eats (eater ids from get_week_plan; default everyone) and a note. "
+            + "An entry with leftovers true adds leftovers, not a recipe meal: its recipeId is the recipe of the meal they are of, which the week holds on that day or an earlier one or another entry adds (cook that one at scale 2). "
             + "If any entry cannot be added, nothing is added and the answer names each refused entry and why. "
             + "A meal whose eaters include someone allergic to a food in its recipe (as far as the catalogue recognises the lines) is refused, and the answer names the eater and the food; call validate_plan first to see this and the warnings. "
             + "On success it answers what was added and the week as it now stands, with any food a meal's eaters avoid, shown and never a reason to refuse. "
@@ -316,7 +381,8 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
                         recipeId,
                         entry.Scale,
                         entry.EaterIds is null ? null : eaters,
-                        entry.Note
+                        entry.Note,
+                        entry.Leftovers
                     )
                 );
         }

@@ -5,26 +5,35 @@ namespace KungFood.Domain.Planning;
 /// <see cref="PerNight"/> candidates by night points; the <see cref="Beam"/> best partial weeks by night points plus week points
 /// (<see cref="WeekProposalScoring.ForJoining"/>, meals already planned included) go on; a recipe is used at most once. Equal points
 /// break by <see cref="WeekTieBreak"/>, then by id, at every step, so the same facts and week always give the same answer.
+/// A locked night keeps its one candidate. Leftovers nights are chosen in the same search: a night that is not locked may be the leftovers
+/// of the earliest pick before it, one to <see cref="LeftoversReach"/> days earlier, that no other leftovers night is of.
 /// </summary>
 public static class WeekSolver
 {
     public const int PerNight = 40;
     public const int Beam = 200;
     public const int Alternates = 2;
+    public const int LeftoversReach = 3;
+
+    // A night's slot: a recipe pick (or none), or leftovers of the night at index Source.
+    private sealed record Slot(WeekCandidate? Pick, int? Source = null);
 
     private sealed record Partial(
         int Points,
         IReadOnlyList<PlacedMeal> Placed,
-        IReadOnlyList<WeekCandidate?> Picks
+        IReadOnlyList<Slot> Slots,
+        int Leftovers
     );
 
     /// <param name="monday">The week's Monday, which seeds the tie-break.</param>
     /// <param name="nights">The nights to fill, in date order.</param>
     /// <param name="planned">The meals the week already holds.</param>
+    /// <param name="leftoversNights">How many nights to give to leftovers; fewer when too few have a pick in reach.</param>
     public static IReadOnlyList<SolvedNight> Solve(
         DateOnly monday,
         IReadOnlyList<SolverNight> nights,
-        IReadOnlyList<PlacedMeal> planned
+        IReadOnlyList<PlacedMeal> planned,
+        int leftoversNights = 0
     )
     {
         var keys = nights
@@ -42,6 +51,10 @@ public static class WeekSolver
                     ? k
                     : a.Recipe.Id.CompareTo(b.Recipe.Id),
             };
+        int OrderSlots(Slot a, Slot b) =>
+            Order(a.Pick, b.Pick) is var o and not 0
+                ? o
+                : (a.Source ?? -1).CompareTo(b.Source ?? -1);
 
         var cut = nights
             .Select(n =>
@@ -53,14 +66,25 @@ public static class WeekSolver
             )
             .ToList();
 
-        List<Partial> beam = [new(0, planned, [])];
+        int Compare(Partial a, Partial b)
+        {
+            if (a.Points != b.Points)
+                return b.Points.CompareTo(a.Points);
+            for (var k = 0; k < a.Slots.Count; k++)
+                if (OrderSlots(a.Slots[k], b.Slots[k]) is var o and not 0)
+                    return o;
+            return 0;
+        }
+
+        List<Partial> beam = [new(0, planned, [], 0)];
         for (var i = 0; i < nights.Count; i++)
         {
             var day = nights[i].Day;
             List<Partial> grown = [];
             foreach (var partial in beam)
             {
-                var open = cut[i].Where(c => !partial.Picks.Any(p => p?.Recipe.Id == c.Recipe.Id));
+                var open = cut[i]
+                    .Where(c => !partial.Slots.Any(p => p.Pick?.Recipe.Id == c.Recipe.Id));
                 var any = false;
                 foreach (var c in open)
                 {
@@ -71,36 +95,66 @@ public static class WeekSolver
                                 + c.NightPoints
                                 + WeekProposalScoring.ForJoining(partial.Placed, day, c.Profile),
                             [.. partial.Placed, new PlacedMeal(day, c.Profile)],
-                            [.. partial.Picks, c]
+                            [.. partial.Slots, new Slot(c)],
+                            partial.Leftovers
                         )
                     );
                 }
                 if (!any)
-                    grown.Add(partial with { Picks = [.. partial.Picks, null] });
+                    grown.Add(partial with { Slots = [.. partial.Slots, new Slot(null)] });
+                if (
+                    !nights[i].Locked
+                    && partial.Leftovers < leftoversNights
+                    && SourceFor(partial, nights, i) is { } source
+                )
+                    grown.Add(
+                        partial with
+                        {
+                            Slots = [.. partial.Slots, new Slot(null, source)],
+                            Leftovers = partial.Leftovers + 1,
+                        }
+                    );
             }
-            grown.Sort(
-                (a, b) =>
-                {
-                    if (a.Points != b.Points)
-                        return b.Points.CompareTo(a.Points);
-                    for (var k = 0; k < a.Picks.Count; k++)
-                        if (Order(a.Picks[k], b.Picks[k]) is var o and not 0)
-                            return o;
-                    return 0;
-                }
-            );
-            beam = grown.Count > Beam ? grown[..Beam] : grown;
+            grown.Sort(Compare);
+            // Each count of leftovers nights keeps its own beam, since a leftovers night earns no points and would be cut.
+            beam = [.. grown.GroupBy(p => p.Leftovers).SelectMany(g => g.Take(Beam))];
+            beam.Sort(Compare);
         }
 
-        var best = beam[0];
-        var chosen = best.Picks.Where(p => p is not null).Select(p => p!.Recipe.Id).ToHashSet();
+        var most = beam.Max(p => p.Leftovers);
+        var best = beam.First(p => p.Leftovers == most);
+        var chosen = best
+            .Slots.Where(p => p.Pick is not null)
+            .Select(p => p.Pick!.Recipe.Id)
+            .ToHashSet();
         List<SolvedNight> solved = [];
         for (var i = 0; i < nights.Count; i++)
         {
             var day = nights[i].Day;
-            if (best.Picks[i] is not { } pick)
+            if (best.Slots[i].Source is { } source)
+            {
+                solved.Add(new SolvedNight(day, null, [], new SolvedLeftovers(source)));
+                continue;
+            }
+            if (best.Slots[i].Pick is not { } pick)
             {
                 solved.Add(new SolvedNight(day, null, []));
+                continue;
+            }
+            if (nights[i].Locked)
+            {
+                solved.Add(
+                    new SolvedNight(
+                        day,
+                        new SolvedPick(
+                            pick,
+                            LinksOf(RestOfWeek(best, planned.Count, i), day, pick)
+                        ),
+                        [],
+                        null,
+                        CoversLeftovers(best, i)
+                    )
+                );
                 continue;
             }
             var rest = RestOfWeek(best, planned.Count, i);
@@ -121,7 +175,9 @@ public static class WeekSolver
                 new SolvedNight(
                     day,
                     new SolvedPick(pick, LinksOf(rest, day, pick)),
-                    [.. alternates.Select(a => new SolvedPick(a, LinksOf(rest, day, a)))]
+                    [.. alternates.Select(a => new SolvedPick(a, LinksOf(rest, day, a)))],
+                    null,
+                    CoversLeftovers(best, i)
                 )
             );
         }
@@ -132,8 +188,27 @@ public static class WeekSolver
     private static List<PlacedMeal> RestOfWeek(Partial week, int plannedCount, int skip)
     {
         var rest = week.Placed.ToList();
-        rest.RemoveAt(plannedCount + week.Picks.Take(skip).Count(p => p is not null));
+        rest.RemoveAt(plannedCount + week.Slots.Take(skip).Count(p => p.Pick is not null));
         return rest;
+    }
+
+    private static bool CoversLeftovers(Partial week, int night) =>
+        week.Slots.Any(s => s.Source == night);
+
+    // The earliest unused pick one to LeftoversReach days before night i, so later nights keep the nearer ones.
+    private static int? SourceFor(Partial week, IReadOnlyList<SolverNight> nights, int i)
+    {
+        for (var j = 0; j < i; j++)
+        {
+            var days = nights[i].Day.DayNumber - nights[j].Day.DayNumber;
+            if (
+                days is >= 1 and <= LeftoversReach
+                && week.Slots[j] is { Pick: not null, Source: null }
+                && week.Slots.All(s => s.Source != j)
+            )
+                return j;
+        }
+        return null;
     }
 
     private static WeekLinks LinksOf(

@@ -112,6 +112,70 @@ public sealed class PlanScreen(Device device)
         await Expect(Dialog.Locator("[data-plan-proposed-day]").First).ToBeVisibleAsync();
     }
 
+    private string? _kept;
+    private List<string> _shown = [];
+
+    public async Task SuggestMealsForTheFirstDaysAsync(int days, int leftoversNights)
+    {
+        await Page.Locator("[data-plan-suggest]").ClickAsync();
+        var rows = Dialog.Locator("[data-plan-suggest-day]");
+        for (var index = await rows.CountAsync() - 1; index >= days; index--)
+            await rows.Nth(index).GetByRole(AriaRole.Checkbox).ClickAsync();
+        await Dialog
+            .Locator("[data-plan-suggest-leftovers] select")
+            .SelectOptionAsync(leftoversNights.ToString());
+        await device.Page.RunAndWaitForResponseAsync(
+            () => Dialog.Locator("[data-plan-suggest-go]").ClickAsync(),
+            response =>
+                response.Url.EndsWith("/proposal", StringComparison.Ordinal)
+                && response.Request.Method == "POST"
+        );
+        await Expect(Dialog.Locator("[data-plan-proposed-day]").First).ToBeVisibleAsync();
+    }
+
+    public async Task ShouldSuggestMealsAndLeftoversAsync(int meals, int leftovers)
+    {
+        await Expect(Dialog.Locator("[data-plan-proposed-pick]")).ToHaveCountAsync(meals);
+        await Expect(Dialog.Locator("[data-plan-proposed-leftovers]")).ToHaveCountAsync(leftovers);
+    }
+
+    public async Task KeepTheFirstSuggestionAsync()
+    {
+        _shown = [.. await Dialog.Locator("[data-plan-proposed-pick] a").AllInnerTextsAsync()];
+        _kept = _shown[0];
+        var keep = Dialog.Locator("[data-plan-proposed-keep]").First;
+        await keep.ClickAsync();
+        await Expect(keep).ToHaveAttributeAsync("aria-pressed", "true");
+    }
+
+    public async Task AskForOtherSuggestionsAsync()
+    {
+        await device.Page.RunAndWaitForResponseAsync(
+            () => Dialog.Locator("[data-plan-suggest-others]").ClickAsync(),
+            response =>
+                response.Url.EndsWith("/proposal", StringComparison.Ordinal)
+                && response.Request.Method == "POST"
+        );
+        await Expect(Dialog.Locator("[data-plan-suggest-loading]")).ToHaveCountAsync(0);
+    }
+
+    public async Task ShouldStillSuggestTheKeptMealAsync() =>
+        await Expect(Dialog.Locator("[data-plan-proposed-pick] a").First).ToHaveTextAsync(_kept!);
+
+    public async Task ShouldSuggestADifferentOtherMealAsync()
+    {
+        var now = await Dialog.Locator("[data-plan-proposed-pick] a").AllInnerTextsAsync();
+        await Assert.That(now.Where(title => title != _kept).Intersect(_shown)).IsEmpty();
+        await Assert.That(now.Count(title => title != _kept)).IsEqualTo(now.Count - 1);
+    }
+
+    public async Task ShouldListTheKeptMealAsync() =>
+        await Expect(Page.Locator("[data-planned-meal]").Filter(new() { HasText = _kept! }).First)
+            .ToBeVisibleAsync();
+
+    public async Task ShouldListLeftoversMealsAsync(int count) =>
+        await Expect(Page.Locator("[data-planned-leftovers-of]")).ToHaveCountAsync(count);
+
     public async Task SuggestMealsForTodayWithoutAsync(string eater, int minutes)
     {
         await Page.Locator("[data-plan-suggest]").ClickAsync();

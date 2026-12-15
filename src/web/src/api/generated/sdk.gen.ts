@@ -813,7 +813,9 @@ export const addWeekToShoppingList = <ThrowOnError extends boolean = true>(optio
  * the week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an
  * answer. A recipe already planned in the week is never proposed, nor one in `without`, nor on a day when someone eating that day is allergic to or avoids
  * a food in it, when it takes longer than that day's time limit, or when someone eating that day refused it at both of their last two verdicts. `nights` say who eats and the
- * limit for some days; the rest are for everyone with no limit. The same facts always give the same answer.
+ * limit for some days; the rest are for everyone with no limit. `locked` keeps picks of an earlier answer: they stay on their days, count for the week's variety and overlap, are never proposed for another day and have no alternates, and only
+ * the other days are chosen; a kept pick is checked against the rules of its night as it is now. `leftoversNights` gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;
+ * fewer are given when too few days have such a pick. The same facts always give the same answer.
  * It changes nothing, and is a POST only because of its body. The client passes its own date as `today`.
  */
 export const proposeWeek = <ThrowOnError extends boolean = true>(options: Options<ProposeWeekData, ThrowOnError>): RequestResult<ProposeWeekResponses, ProposeWeekErrors, ThrowOnError> => (options.client ?? client).post<ProposeWeekResponses, ProposeWeekErrors, ThrowOnError>({
@@ -828,8 +830,9 @@ export const proposeWeek = <ThrowOnError extends boolean = true>(options: Option
 /**
  * Adds the recipes of a proposal to a week.
  *
- * Each pick becomes a recipe meal at the end of its day, at scale 1, for the eaters it names or everyone in the household, with no note, all in one change:
- * if one cannot be added none is. The picks need not have come from a proposal, and a recipe already planned that week may be added again.
+ * Each pick becomes a recipe meal at the end of its day, at its `scale` (1 when it names none), for the eaters it names or everyone in the household, with no note, all in one change:
+ * if one cannot be added none is. A pick with `leftovers` becomes a leftovers meal of the recipe meal of that recipe on that day or the latest day before, in the week or added by this request, and is checked for its own eaters against that recipe.
+ * The picks need not have come from a proposal, and a recipe already planned that week may be added again.
  */
 export const acceptWeekProposal = <ThrowOnError extends boolean = true>(options: Options<AcceptWeekProposalData, ThrowOnError>): RequestResult<AcceptWeekProposalResponses, AcceptWeekProposalErrors, ThrowOnError> => (options.client ?? client).post<AcceptWeekProposalResponses, AcceptWeekProposalErrors, ThrowOnError>({
     url: '/api/households/{householdId}/week-plans/{monday}/proposal/accepted',

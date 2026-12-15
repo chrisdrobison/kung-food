@@ -1,4 +1,5 @@
 using KungFood.Domain.Households;
+using KungFood.Domain.Planning;
 
 namespace KungFood.Application.Planning;
 
@@ -6,7 +7,9 @@ namespace KungFood.Application.Planning;
 /// Proposes a recipe, with alternates, for each of <paramref name="Days"/> of the week that starts on <paramref name="Monday"/>, from
 /// <paramref name="Today"/> (the caller's own date) on; when null, for every day of the week from today on that has no meal.
 /// Recipes in <paramref name="Without"/> are left out. <paramref name="Nights"/> say who eats and the time budget of the days they
-/// name, each a day being proposed for; a day with none is for every eater, with no budget. Nothing is changed.
+/// name, each a day being proposed for; a day with none is for every eater, with no budget. <paramref name="Locked"/> are picks kept
+/// on days being proposed for: they stay, count for the week, and only the other days are chosen; a kept pick that breaks the rules of its night is
+/// refused. <paramref name="LeftoversNights"/> days, from none to one fewer than the days, are given to leftovers of an earlier pick. Nothing is changed.
 /// </summary>
 public sealed record ProposeWeek(
     Caller Caller,
@@ -14,5 +17,7 @@ public sealed record ProposeWeek(
     IReadOnlyList<DateOnly>? Days,
     DateOnly Today,
     IReadOnlyList<Guid> Without,
-    IReadOnlyList<ProposalNightInput>? Nights = null
+    IReadOnlyList<ProposalNightInput>? Nights = null,
+    IReadOnlyList<LockedPick>? Locked = null,
+    int LeftoversNights = 0
 ) : IHouseholdScoped;

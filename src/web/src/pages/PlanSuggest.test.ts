@@ -76,8 +76,8 @@ async function suggest(app: Awaited<ReturnType<typeof open>>) {
 
 const proposal = (): WeekProposalDetail => ({
   days: [
-    { day: wednesday, pick: recipe(dalId, 'Dal', ['Ada and Sam loved it', 'Not cooked for 6 weeks']), alternates: [recipe(breadId, 'Soda bread'), recipe(stewId, 'Stew')], eaters: [sam], budgetMinutes: null },
-    { day: thursday, pick: recipe(pieId, 'Pie'), alternates: [], eaters: [sam], budgetMinutes: null },
+    { day: wednesday, pick: recipe(dalId, 'Dal', ['Ada and Sam loved it', 'Not cooked for 6 weeks']), alternates: [recipe(breadId, 'Soda bread'), recipe(stewId, 'Stew')], eaters: [sam], budgetMinutes: null, locked: false, scale: 1, leftovers: null },
+    { day: thursday, pick: recipe(pieId, 'Pie'), alternates: [], eaters: [sam], budgetMinutes: null, locked: false, scale: 1, leftovers: null },
   ],
   leftOut: 0,
 })
@@ -420,6 +420,137 @@ describe('suggesting meals for the week', () => {
       hook('suggest-accept').click()
       await vi.waitFor(() => expect(accepted).not.toBeNull())
       expect(accepted).toEqual({ picks: [{ day: wednesday, recipeId: dalId, eaterIds: [sam.id] }] })
+    })
+  })
+
+  describe('keeping picks and leftovers nights', () => {
+    const keep = (day: string) => proposedDay(day).querySelector<HTMLButtonElement>('[data-plan-proposed-keep]')!
+    const night = (day: string, rest: object = {}) => ({ day, pick: null, alternates: [], eaters: [sam], budgetMinutes: null, locked: false, scale: 1, leftovers: null, ...rest })
+    const leftoversProposal = (): WeekProposalDetail => ({
+      days: [
+        night(wednesday, { pick: recipe(dalId, 'Dal'), alternates: [recipe(breadId, 'Soda bread')], scale: 2 }),
+        night(thursday, { leftovers: { sourceDay: wednesday, recipeId: dalId, title: 'Dal' } }),
+        night(friday, { pick: recipe(pieId, 'Pie') }),
+      ],
+      leftOut: 0,
+    })
+    const leftoversSelect = () => dialog()!.querySelector<HTMLSelectElement>('[data-plan-suggest-leftovers] select')!
+
+    it('offers leftovers nights only with more than one day ticked, up to one fewer than the days and at most three', async () => {
+      current = plan([])
+      const app = await open()
+      await openDialog(app)
+
+      expect([...leftoversSelect().options].map((option) => option.textContent)).toEqual(['None', '1', '2', '3'])
+      for (const day of ['2026-12-18', '2026-12-19', '2026-12-20']) dayBox(day).click()
+      await vi.waitFor(() => expect(ticks()).toEqual([true, true, false, false, false]))
+      expect([...leftoversSelect().options].map((option) => option.textContent)).toEqual(['None', '1'])
+      dayBox(thursday).click()
+      await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-suggest-leftovers]')).toBeNull())
+    })
+
+    it('sends the number of leftovers nights only when one is asked for', async () => {
+      current = plan([])
+      const sent: Record<string, unknown>[] = []
+      const app = await open({
+        [`POST ${weekPath}/proposal`]: async (request) => {
+          sent.push(await request.json())
+          return Response.json(leftoversProposal())
+        },
+      })
+      await openDialog(app)
+
+      leftoversSelect().value = '1'
+      leftoversSelect().dispatchEvent(new Event('change'))
+      hook('suggest-go').click()
+      await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull())
+
+      expect(sent[0]!.leftoversNights).toBe(1)
+      expect('locked' in sent[0]!).toBe(false)
+    })
+
+    it('shows a leftovers night as leftovers of its meal, cook double on that meal, and adds both with the scale and the flag', async () => {
+      current = plan([])
+      let accepted: unknown = null
+      const app = await open({
+        [`POST ${weekPath}/proposal`]: () => Response.json(leftoversProposal()),
+        [`POST ${weekPath}/proposal/accepted`]: async (request) => {
+          accepted = await request.json()
+          return Response.json(plan([]))
+        },
+      })
+      await suggest(app)
+
+      expect([...proposedDay(thursday).querySelectorAll('[data-plan-proposed-leftovers] p')].map(text)).toEqual(['Leftovers of Dal', 'Cooked Wednesday 16 December.'])
+      expect(proposedDay(thursday).querySelector('[data-plan-proposed-keep]')).toBeNull()
+      expect(proposedDay(wednesday).querySelector('[data-plan-proposed-double]')).not.toBeNull()
+      expect(proposedDay(thursday).querySelector('[data-plan-proposed-drop]')!.getAttribute('aria-label')).toBe('Leave out leftovers on Thursday 17 December')
+      hook('suggest-accept').click()
+
+      await vi.waitFor(() => expect(accepted).not.toBeNull())
+      expect(accepted).toEqual({
+        picks: [
+          { day: wednesday, recipeId: dalId, eaterIds: [sam.id], scale: 2 },
+          { day: thursday, recipeId: dalId, eaterIds: [sam.id], leftovers: true },
+          { day: friday, recipeId: pieId, eaterIds: [sam.id] },
+        ],
+      })
+    })
+
+    it('leaves out the leftovers with the meal they are of and follows a swapped meal', async () => {
+      current = plan([])
+      const app = await open({ [`POST ${weekPath}/proposal`]: () => Response.json(leftoversProposal()) })
+      await suggest(app)
+
+      proposedDay(wednesday).querySelector<HTMLButtonElement>('[data-plan-proposed-use]')!.click()
+      await vi.waitFor(() => expect(text(proposedDay(thursday).querySelector('[data-plan-proposed-leftovers]'))).toContain('Leftovers of Soda bread'))
+      proposedDay(wednesday).querySelector<HTMLButtonElement>('[data-plan-proposed-drop]')!.click()
+
+      await vi.waitFor(() => expect(hooks('proposed-day').map((day) => day.getAttribute('data-day'))).toEqual([friday]))
+    })
+
+    it('sends the kept picks and the leftovers nights shown when asking for others, and keeps a kept pick pressed', async () => {
+      current = plan([])
+      const sent: Record<string, unknown>[] = []
+      const app = await open({
+        [`POST ${weekPath}/proposal`]: async (request) => {
+          sent.push(await request.json())
+          return Response.json(
+            sent.length === 1
+              ? leftoversProposal()
+              : { days: [night(wednesday, { pick: recipe(dalId, 'Dal'), locked: true, scale: 2 }), night(thursday, { leftovers: { sourceDay: wednesday, recipeId: dalId, title: 'Dal' } }), night(friday, { pick: recipe(stewId, 'Stew') })] },
+          )
+        },
+      })
+      await suggest(app)
+
+      expect(keep(wednesday).getAttribute('aria-pressed')).toBe('false')
+      expect(keep(wednesday).getAttribute('aria-label')).toBe('Keep Dal on Wednesday 16 December')
+      keep(wednesday).click()
+      await vi.waitFor(() => expect(keep(wednesday).getAttribute('aria-pressed')).toBe('true'))
+      hook('suggest-others').click()
+      await vi.waitFor(() => expect(text(proposedDay(friday).querySelector('[data-plan-proposed-pick] a'))).toBe('Stew'))
+
+      expect(sent[1]!.locked).toEqual([{ day: wednesday, recipeId: dalId }])
+      expect(sent[1]!.leftoversNights).toBe(1)
+      expect(sent[1]!.days).toEqual([wednesday, thursday, friday])
+      expect(keep(wednesday).getAttribute('aria-pressed')).toBe('true')
+      expect(keep(friday).getAttribute('aria-pressed')).toBe('false')
+    })
+
+    it('shows the refusal of a kept pick in the sheet', async () => {
+      current = plan([])
+      let asked = 0
+      const app = await open({
+        [`POST ${weekPath}/proposal`]: () => (++asked === 1 ? Response.json(proposal()) : problem(409, 'locked-pick-breaks-night-rules', 'Nothing was proposed: Dal on 2026-12-16 (Robin is allergic to peanut). Ask again without the kept pick.')),
+      })
+      await suggest(app)
+
+      keep(wednesday).click()
+      hook('suggest-others').click()
+
+      await vi.waitFor(() => expect(text(dialog()!.querySelector('[data-plan-problem]'))).toContain('Robin is allergic to peanut'))
+      expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull()
     })
   })
 })

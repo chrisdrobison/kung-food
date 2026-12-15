@@ -36,23 +36,53 @@ public static class WeekProposer
         : recipeIds.Distinct().Count() != recipeIds.Count ? ProposalPicksProblem.RecipeRepeated
         : null;
 
+    /// <summary>
+    /// As <see cref="ProblemWithPicks(IReadOnlyList{Guid}, int)"/> for picks some of which are leftovers of a meal: those name a recipe
+    /// already named, so only <paramref name="recipeIds"/> of the other picks must differ, and all picks are counted.
+    /// </summary>
+    public static ProposalPicksProblem? ProblemWithPicks(
+        IReadOnlyList<Guid> recipeIds,
+        int leftovers,
+        int max = MaxPicks
+    ) =>
+        recipeIds.Count + leftovers == 0 ? ProposalPicksProblem.Empty
+        : recipeIds.Count + leftovers > max ? ProposalPicksProblem.TooMany
+        : recipeIds.Distinct().Count() != recipeIds.Count ? ProposalPicksProblem.RecipeRepeated
+        : null;
+
     public static WeekProposal Propose(WeekProposalFacts facts)
     {
         var verdicts = facts.Verdicts.ToLookup(v => v.RecipeId);
         var plannedIds = facts.PlannedThisWeek.Select(p => p.RecipeId).ToHashSet();
+        var locked = (facts.Locked ?? []).ToDictionary(l => l.Day, l => l.RecipeId);
+        var lockedIds = locked.Values.ToHashSet();
         var open = facts
-            .Recipes.Where(r => !plannedIds.Contains(r.Id) && !facts.Without.Contains(r.Id))
+            .Recipes.Where(r =>
+                !plannedIds.Contains(r.Id)
+                && !facts.Without.Contains(r.Id)
+                && !lockedIds.Contains(r.Id)
+            )
             .ToList();
         var nights = facts.Nights.OrderBy(n => n.Day).ToList();
         var profiles = facts.FoodsByRecipe.ToDictionary(f => f.Key, f => MealProfile.Of(f.Value));
 
         var leftOut = 0;
         var candidates = nights.Select(_ => new List<WeekCandidate>()).ToList();
+        var free = Enumerable
+            .Range(0, nights.Count)
+            .Where(i => !locked.ContainsKey(nights[i].Day))
+            .ToList();
+        foreach (
+            var i in nights.Index().Where(x => locked.ContainsKey(x.Item.Day)).Select(x => x.Index)
+        )
+            if (facts.Recipes.FirstOrDefault(r => r.Id == locked[nights[i].Day]) is { } kept)
+                candidates[i]
+                    .Add(new WeekCandidate(kept, Score(nights[i], kept), ProfileOf(kept.Id)));
         foreach (var recipe in open)
         {
             var profile = ProfileOf(recipe.Id);
             var kept = 0;
-            for (var i = 0; i < nights.Count; i++)
+            foreach (var i in free)
             {
                 var faults = Faults(nights[i], recipe);
                 if (faults.Count == 0)
@@ -60,24 +90,40 @@ public static class WeekProposer
                 if (faults.Any(f => f.Kind is NightFaultKind.Allergy or NightFaultKind.Avoided))
                     kept++;
             }
-            if (nights.Count > 0 && kept == nights.Count)
+            if (free.Count > 0 && kept == free.Count)
                 leftOut++;
         }
 
         var solved = WeekSolver.Solve(
             facts.Monday,
-            [.. nights.Select((n, i) => new SolverNight(n.Day, candidates[i]))],
-            [.. facts.PlannedThisWeek.Select(p => new PlacedMeal(p.Day, ProfileOf(p.RecipeId)))]
+            [
+                .. nights.Select(
+                    (n, i) => new SolverNight(n.Day, candidates[i], locked.ContainsKey(n.Day))
+                ),
+            ],
+            [.. facts.PlannedThisWeek.Select(p => new PlacedMeal(p.Day, ProfileOf(p.RecipeId)))],
+            facts.LeftoversNights
         );
         var days = nights
             .Select(
                 (night, i) =>
                     new ProposedDay(
                         night.Day,
-                        solved[i].Pick is { } pick ? Proposed(night, pick) : null,
+                        solved[i].Pick is { } pick
+                            ? Proposed(night, pick, locked.ContainsKey(night.Day))
+                            : null,
                         [.. solved[i].Alternates.Select(a => Proposed(night, a))],
                         [.. night.Eaters.Select(e => new ProposedEater(e.Id, e.Name))],
-                        night.BudgetMinutes
+                        night.BudgetMinutes,
+                        locked.ContainsKey(night.Day),
+                        solved[i].CoversLeftovers ? 2 : 1,
+                        solved[i].Leftovers is { } of
+                            ? new ProposedLeftovers(
+                                nights[of.SourceNight].Day,
+                                solved[of.SourceNight].Pick!.Candidate.Recipe.Id,
+                                solved[of.SourceNight].Pick!.Candidate.Recipe.Title
+                            )
+                            : null
                     )
             )
             .ToList();
@@ -111,20 +157,22 @@ public static class WeekProposer
         DateOnly? LastCooked(ProposalRecipe recipe) =>
             facts.LastCooked.TryGetValue(recipe.Id, out var on) ? on : null;
 
-        ProposedRecipe Proposed(ProposalNight night, SolvedPick pick)
+        ProposedRecipe Proposed(ProposalNight night, SolvedPick pick, bool kept = false)
         {
             var recipe = pick.Candidate.Recipe;
             return new(
                 recipe.Id,
                 recipe.Title,
-                WeekProposalReasons.For(
-                    NightVerdicts(night, recipe),
-                    LastCooked(recipe),
-                    facts.Today,
-                    facts.PlannedLastWeek.Contains(recipe.Id),
-                    night.BudgetMinutes is not null ? recipe.TotalMinutes : null,
-                    pick.Links
-                )
+                kept
+                    ? []
+                    : WeekProposalReasons.For(
+                        NightVerdicts(night, recipe),
+                        LastCooked(recipe),
+                        facts.Today,
+                        facts.PlannedLastWeek.Contains(recipe.Id),
+                        night.BudgetMinutes is not null ? recipe.TotalMinutes : null,
+                        pick.Links
+                    )
             );
         }
     }

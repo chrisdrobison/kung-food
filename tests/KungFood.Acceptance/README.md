@@ -27,6 +27,8 @@ Warning of foods on the plan (`Features/WarningOfFoodsOnThePlan.feature`, `Steps
 
 Suggesting meals for a night (`Features/SuggestingMeals.feature`, second scenario): a member takes a child off today's night and sets a 30 minute limit in the Suggest sheet, sees who the night is for, and the added meal lists only the member as eating.
 
+Keeping suggestions (`Features/SuggestingMeals.feature`, third scenario): a member asks for three days of next week with one leftovers night, keeps the first suggestion, asks for others, sees it stay while the other meal changes, and the plan gets the meals and one leftovers meal.
+
 People who eat here (`Features/PeopleWhoEatHere.feature`, `Screens/PeopleScreen.cs`): a member adds a child on the account page, sees them under the foods someone does not eat, finds a verdict row for them in the cook form, and removes them after the question. The cook form is closed before the next page is opened.
 
 ## References

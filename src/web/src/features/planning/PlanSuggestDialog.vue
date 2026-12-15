@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import type { ProposalNightRequest, ProposalPickRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail } from '@/api'
+import type { ProposalLockRequest, ProposalNightRequest, ProposalPickRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
@@ -14,7 +14,7 @@ import { dayInWords, weekDays } from './weekDates'
 const props = defineProps<{
   week: WeekPlanDetail
   today: string
-  propose: (days: string[], without: string[], nights: ProposalNightRequest[]) => Promise<WeekProposalDetail>
+  propose: (days: string[], without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number) => Promise<WeekProposalDetail>
   /** Whether the meals were added. */
   accept: (picks: ProposalPickRequest[]) => Promise<boolean>
   problem?: string | null
@@ -49,6 +49,11 @@ function toggleEater(day: string, id: string) {
   eating.value[day] = props.week.eaters.map((eater) => eater.id).filter((each) => next.includes(each))
 }
 
+const leftoversAsked = ref('0')
+const leftoversMax = computed(() => Math.min(chosen.value.length - 1, 3))
+const leftoversOptions = computed(() => Array.from({ length: Math.max(leftoversMax.value, 0) + 1 }, (_, count) => ({ label: count === 0 ? 'None' : String(count), value: String(count) })))
+const leftoversCount = computed(() => Math.min(Number(leftoversAsked.value) || 0, Math.max(leftoversMax.value, 0)))
+
 function nightsFor(forDays: string[]): ProposalNightRequest[] {
   return forDays.flatMap((day) => {
     const ids = eating.value[day] ?? everyone()
@@ -81,8 +86,15 @@ const leftOutWords = computed(() =>
     : `${leftOut.value} recipes were left out for foods someone does not eat; ${leftOutLimit}`,
 )
 
+const kept = ref<Record<string, boolean>>({})
+
 const picks = computed<ProposalPickRequest[]>(() =>
-  (proposed.value ?? []).flatMap((entry) => (entry.pick ? [{ day: entry.day, recipeId: entry.pick.recipeId, eaterIds: entry.eaters.map((eater) => eater.id) }] : [])),
+  (proposed.value ?? []).flatMap((entry) => {
+    const eaterIds = entry.eaters.map((eater) => eater.id)
+    if (entry.pick) return [{ day: entry.day, recipeId: entry.pick.recipeId, eaterIds, ...(Number(entry.scale) > 1 ? { scale: Number(entry.scale) } : {}) }]
+    if (entry.leftovers) return [{ day: entry.day, recipeId: entry.leftovers.recipeId, eaterIds, leftovers: true }]
+    return []
+  }),
 )
 
 async function ask(forDays: string[], others: boolean) {
@@ -91,7 +103,9 @@ async function ask(forDays: string[], others: boolean) {
   error.value = null
   announcement.value = 'Looking for meals…'
   try {
-    const answer = await props.propose(forDays, seen.value.slice(-withoutLimit), nightsFor(forDays))
+    const locked: ProposalLockRequest[] = (proposed.value ?? []).flatMap((entry) => (entry.pick && kept.value[entry.day] ? [{ day: entry.day, recipeId: entry.pick.recipeId }] : []))
+    const leftovers = others ? (proposed.value ?? []).filter((entry) => entry.leftovers).length : leftoversCount.value
+    const answer = await props.propose(forDays, seen.value.slice(-withoutLimit), nightsFor(forDays), locked, leftovers)
     leftOut.value = Number(answer.leftOut) || 0
     const found = answer.days.some((entry) => entry.pick)
     if (!found) {
@@ -103,6 +117,7 @@ async function ask(forDays: string[], others: boolean) {
     noMore.value = false
     nothing.value = false
     proposed.value = answer.days
+    kept.value = Object.fromEntries(answer.days.map((entry) => [entry.day, entry.locked]))
     const shown = answer.days.flatMap((entry) => [entry.pick, ...entry.alternates]).flatMap((recipe) => (recipe ? [recipe.recipeId] : []))
     seen.value = [...new Set([...seen.value, ...shown])]
     announcement.value = others ? 'Showing other meals.' : 'Showing suggested meals.'
@@ -123,11 +138,15 @@ function use(entry: ProposedDayDetail, at: number) {
   if (!picked || !chosenRecipe) return
   entry.pick = chosenRecipe
   entry.alternates = entry.alternates.map((recipe, index) => (index === at ? picked : recipe))
+  for (const other of proposed.value ?? []) {
+    if (other.leftovers?.recipeId === picked.recipeId) other.leftovers = { ...other.leftovers, recipeId: chosenRecipe.recipeId, title: chosenRecipe.title }
+  }
   announcement.value = `${chosenRecipe.title} is now suggested for ${dayInWords(entry.day)}.`
 }
 
 function leaveOut(entry: ProposedDayDetail) {
-  proposed.value = (proposed.value ?? []).filter((other) => other.day !== entry.day)
+  const source = entry.pick?.recipeId
+  proposed.value = (proposed.value ?? []).filter((other) => other.day !== entry.day && !(source && other.leftovers?.recipeId === source))
   announcement.value = `${dayInWords(entry.day)} was left out.`
 }
 
@@ -175,6 +194,10 @@ async function confirm() {
             </div>
           </li>
         </ul>
+        <div v-if="chosen.length > 1" class="space-y-1" data-plan-suggest-leftovers>
+          <AppSelect v-model="leftoversAsked" label="Leftovers nights" :options="leftoversOptions" name="leftovers-nights" class="w-44" />
+          <p v-if="leftoversCount > 0" class="text-ink-muted">Each eats an earlier meal again.</p>
+        </div>
         <p v-if="working" class="text-ink-muted" data-plan-suggest-loading>Looking for meals…</p>
         <p v-if="nothing" class="break-words" data-plan-suggest-empty>
           There is no recipe to suggest.
@@ -193,13 +216,27 @@ async function confirm() {
               <h3 class="font-semibold">{{ dayInWords(entry.day) }}</h3>
               <p v-if="nightWords(entry)" class="break-words text-sm text-ink-muted" data-plan-proposed-night>{{ nightWords(entry) }}</p>
             </div>
-            <AppButton
-              variant="quiet"
-              label="Leave out"
-              :aria-label="entry.pick ? `Leave out ${entry.pick.title} on ${dayInWords(entry.day)}` : `Leave out ${dayInWords(entry.day)}`"
-              data-plan-proposed-drop
-              @click="leaveOut(entry)"
-            />
+            <div class="flex shrink-0 items-center gap-1">
+              <AppToggleChip
+                v-if="entry.pick"
+                label="Keep"
+                :pressed="kept[entry.day] ?? false"
+                :aria-label="`Keep ${entry.pick.title} on ${dayInWords(entry.day)}`"
+                data-plan-proposed-keep
+                @toggle="kept[entry.day] = !kept[entry.day]"
+              />
+              <AppButton
+                variant="quiet"
+                label="Leave out"
+                :aria-label="entry.pick ? `Leave out ${entry.pick.title} on ${dayInWords(entry.day)}` : entry.leftovers ? `Leave out leftovers on ${dayInWords(entry.day)}` : `Leave out ${dayInWords(entry.day)}`"
+                data-plan-proposed-drop
+                @click="leaveOut(entry)"
+              />
+            </div>
+          </div>
+          <div v-if="entry.leftovers" class="space-y-1" data-plan-proposed-leftovers :data-recipe-id="entry.leftovers.recipeId">
+            <p class="break-words font-medium">Leftovers of {{ entry.leftovers.title }}</p>
+            <p class="break-words text-sm text-ink-muted">Cooked {{ dayInWords(entry.leftovers.sourceDay) }}.</p>
           </div>
           <div v-if="entry.pick" class="space-y-1" data-plan-proposed-pick :data-recipe-id="entry.pick.recipeId">
             <RouterLink :to="`/recipes/${entry.pick.recipeId}`" class="inline-flex min-h-11 items-center break-words font-medium underline" @click="open = false">{{
@@ -207,9 +244,10 @@ async function confirm() {
             }}</RouterLink>
             <ul class="space-y-0.5 text-sm text-ink-muted">
               <li v-for="reason in entry.pick.reasons" :key="reason" class="break-words" data-plan-proposed-reason>{{ reason }}</li>
+              <li v-if="Number(entry.scale) > 1" data-plan-proposed-double>Cook double for the leftovers.</li>
             </ul>
           </div>
-          <p v-else class="text-ink-muted" data-plan-proposed-none>No recipe is left for this day.</p>
+          <p v-else-if="!entry.leftovers" class="text-ink-muted" data-plan-proposed-none>No recipe is left for this day.</p>
           <ul v-if="entry.alternates.length > 0" class="space-y-2 border-l-2 border-line pl-3">
             <li
               v-for="(alternate, at) in entry.alternates"
