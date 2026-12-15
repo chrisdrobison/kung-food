@@ -1,5 +1,6 @@
 using KungFood.Application.Planning;
 using KungFood.Contracts;
+using KungFood.Domain.Foods;
 using KungFood.Domain.Planning;
 using KungFood.Kitchen;
 
@@ -40,8 +41,86 @@ internal static class WeekPlanMapping
                         : null
                 )),
             ],
-            proposal.LeftOut
+            proposal.LeftOut,
+            [.. (proposal.Preferences ?? []).Select(ToDetail)]
         );
+
+    private static ProposalPreferenceDetail ToDetail(PreferenceOutcome outcome)
+    {
+        var p = outcome.Preference;
+        return new(
+            p.Kind switch
+            {
+                PreferenceKind.Nights => ProposalPreferenceKind.Nights,
+                PreferenceKind.Day => ProposalPreferenceKind.Day,
+                PreferenceKind.UseFood => ProposalPreferenceKind.UseFood,
+                _ => ProposalPreferenceKind.AvoidFood,
+            },
+            p.Meal is { } meal
+                ? meal.Type switch
+                {
+                    MealKindType.Tag => new ProposalMealKind(Tag: meal.Tag),
+                    MealKindType.Group => new ProposalMealKind(
+                        Group: ToProteinGroup(meal.Group!.Value)
+                    ),
+                    _ => new ProposalMealKind(Meatless: true),
+                }
+                : null,
+            p.Kind == PreferenceKind.Nights ? p.Min : null,
+            p.Max,
+            p.Day,
+            p.FoodId,
+            p.FoodName,
+            outcome.Met,
+            outcome.Found
+        );
+    }
+
+    public static WeekPreference ToPreference(this ProposalPreferenceRequest request) =>
+        new(
+            request.Kind switch
+            {
+                ProposalPreferenceKind.Nights => PreferenceKind.Nights,
+                ProposalPreferenceKind.Day => PreferenceKind.Day,
+                ProposalPreferenceKind.UseFood => PreferenceKind.UseFood,
+                _ => PreferenceKind.AvoidFood,
+            },
+            request.Meal is { } meal ? ToMealKind(meal) : null,
+            request.Min ?? 0,
+            request.Max,
+            request.Day,
+            request.FoodId
+        );
+
+    // A meal that names none of the three or more than one becomes a tag with no name, which the Domain refuses as a wrong shape.
+    private static MealKind ToMealKind(ProposalMealKind meal) =>
+        (meal.Tag is not null, meal.Group is not null, meal.Meatless == true) switch
+        {
+            (true, false, false) => MealKind.OfTag(meal.Tag!),
+            (false, true, false) => MealKind.OfGroup(ToCategory(meal.Group!.Value)),
+            (false, false, true) => MealKind.Meatless,
+            _ => new MealKind(MealKindType.Tag),
+        };
+
+    private static FoodCategory ToCategory(ProteinGroup group) =>
+        group switch
+        {
+            ProteinGroup.Meat => FoodCategory.Meat,
+            ProteinGroup.Poultry => FoodCategory.Poultry,
+            ProteinGroup.Seafood => FoodCategory.Seafood,
+            ProteinGroup.Legume => FoodCategory.Legume,
+            _ => FoodCategory.Egg,
+        };
+
+    private static ProteinGroup ToProteinGroup(FoodCategory category) =>
+        category switch
+        {
+            FoodCategory.Meat => ProteinGroup.Meat,
+            FoodCategory.Poultry => ProteinGroup.Poultry,
+            FoodCategory.Seafood => ProteinGroup.Seafood,
+            FoodCategory.Legume => ProteinGroup.Legume,
+            _ => ProteinGroup.Egg,
+        };
 
     private static ProposedRecipeDetail ToDetail(ProposedRecipe recipe) =>
         new(recipe.RecipeId, recipe.Title, recipe.Reasons);

@@ -9,7 +9,9 @@ namespace KungFood.Application.Planning;
 /// Recipes in <paramref name="Without"/> are left out. <paramref name="Nights"/> say who eats and the time budget of the days they
 /// name, each a day being proposed for; a day with none is for every eater, with no budget. <paramref name="Locked"/> are picks kept
 /// on days being proposed for: they stay, count for the week, and only the other days are chosen; a kept pick that breaks the rules of its night is
-/// refused. <paramref name="LeftoversNights"/> days, from none to one fewer than the days, are given to leftovers of an earlier pick. Nothing is changed.
+/// refused. <paramref name="LeftoversNights"/> days, from none to one fewer than the days, are given to leftovers of an earlier pick.
+/// <paramref name="Preferences"/> are wishes for the week the solver keeps; a tag is named as typed and a food by its catalogue id.
+/// Nothing is changed.
 /// </summary>
 public sealed record ProposeWeek(
     Caller Caller,
@@ -19,5 +21,6 @@ public sealed record ProposeWeek(
     IReadOnlyList<Guid> Without,
     IReadOnlyList<ProposalNightInput>? Nights = null,
     IReadOnlyList<LockedPick>? Locked = null,
-    int LeftoversNights = 0
+    int LeftoversNights = 0,
+    IReadOnlyList<WeekPreference>? Preferences = null
 ) : IHouseholdScoped;

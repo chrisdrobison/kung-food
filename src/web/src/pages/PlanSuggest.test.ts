@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PlannedMealDetail, ProposedRecipeDetail, WeekPlanDetail, WeekProposalDetail } from '@/api'
+import type { PlannedMealDetail, ProposalPreferenceDetail, ProposedRecipeDetail, WeekPlanDetail, WeekProposalDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
@@ -80,6 +80,7 @@ const proposal = (): WeekProposalDetail => ({
     { day: thursday, pick: recipe(pieId, 'Pie'), alternates: [], eaters: [sam], budgetMinutes: null, locked: false, scale: 1, leftovers: null },
   ],
   leftOut: 0,
+  preferences: [],
 })
 
 beforeEach(async () => {
@@ -218,6 +219,53 @@ describe('suggesting meals for the week', () => {
     await vi.waitFor(() => expect(proposedDay(wednesday).querySelector('[data-plan-proposed-pick] a')!.textContent).toBe('Rice'))
     expect((sent[1] as { without: string[]; days: string[] }).without).toEqual([dalId, breadId, stewId, pieId])
     expect((sent[1] as { days: string[] }).days).toEqual([wednesday, thursday])
+  })
+
+  it('shows each preference of the answer as met or not met and sends them back when asking for others', async () => {
+    current = plan([])
+    const wish = (kind: ProposalPreferenceDetail['kind'], extra: Partial<ProposalPreferenceDetail>): ProposalPreferenceDetail => ({
+      kind,
+      meal: null,
+      min: null,
+      max: null,
+      day: null,
+      foodId: null,
+      foodName: null,
+      met: true,
+      found: null,
+      ...extra,
+    })
+    const preferences = [
+      wish('nights', { meal: { tag: 'Soup' }, min: 1, found: 1 }),
+      wish('day', { meal: { group: 'Seafood' }, day: thursday, met: false }),
+      wish('use-food', { foodId: 'spinach', foodName: 'Spinach' }),
+      wish('avoid-food', { foodId: 'mushroom', foodName: 'Mushroom' }),
+    ]
+    const sent: unknown[] = []
+    const app = await open({
+      [`POST ${weekPath}/proposal`]: async (request) => {
+        sent.push(await request.json())
+        const answer = proposal()
+        answer.days[0]!.pick = recipe(dalId, 'Dal', ['You asked for soup', 'Not cooked for 6 weeks'])
+        return Response.json({ ...answer, preferences })
+      },
+    })
+    await suggest(app)
+
+    const rows = hooks('preference')
+    expect(rows.map(text)).toEqual(['One soup night, met', 'Seafood on Thursday, not met', 'Use spinach, met', 'No mushroom, met'])
+    expect(rows.map((row) => row.getAttribute('data-met'))).toEqual(['true', 'false', 'true', 'true'])
+    expect([...proposedDay(wednesday).querySelectorAll('[data-plan-proposed-reason]')].map(text)[0]).toBe('You asked for soup')
+
+    hook('suggest-others').click()
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[0]).not.toHaveProperty('preferences')
+    expect((sent[1] as { preferences: unknown }).preferences).toEqual([
+      { kind: 'nights', meal: { tag: 'Soup' }, min: 1 },
+      { kind: 'day', meal: { group: 'Seafood' }, day: thursday },
+      { kind: 'use-food', foodId: 'spinach' },
+      { kind: 'avoid-food', foodId: 'mushroom' },
+    ])
   })
 
   it('says so when no recipe can be suggested', async () => {
@@ -433,6 +481,7 @@ describe('suggesting meals for the week', () => {
         night(friday, { pick: recipe(pieId, 'Pie') }),
       ],
       leftOut: 0,
+      preferences: [],
     })
     const leftoversSelect = () => dialog()!.querySelector<HTMLSelectElement>('[data-plan-suggest-leftovers] select')!
 

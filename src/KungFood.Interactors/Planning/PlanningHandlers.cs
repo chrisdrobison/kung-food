@@ -504,6 +504,21 @@ public static class PlanningHandlers
             return Result.Fail<WeekProposal>(
                 new ProposalPicksInvalid(ProposalPicksProblem.RecipeRepeated)
             );
+        var preferences = query.Preferences ?? [];
+        if (
+            WeekPreferences.Problem(preferences, days, [.. locked.Select(l => l.Day)]) is
+            { } preferenceProblem
+        )
+            return Result.Fail<WeekProposal>(new ProposalPreferenceInvalid(preferenceProblem));
+        var resolved = await ResolvedAsync(
+            householdId,
+            preferences,
+            recipes,
+            foods,
+            cancellationToken
+        );
+        if (resolved.IsFailed)
+            return resolved.ToResult<WeekProposal>();
         if (days.Count == 0)
             return Result.Ok(new WeekProposal([]));
 
@@ -545,7 +560,7 @@ public static class PlanningHandlers
         );
         ProposalRecipe[] known =
         [
-            .. listed.Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes)),
+            .. listed.Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes, r.Tags)),
         ];
 
         var faulty = PlanCheck
@@ -585,7 +600,8 @@ public static class PlanningHandlers
                     foodsByRecipe,
                     query.Monday,
                     locked,
-                    query.LeftoversNights
+                    query.LeftoversNights,
+                    resolved.Value
                 )
             )
         );
@@ -883,6 +899,47 @@ public static class PlanningHandlers
                 await foods.GetAsync(cancellationToken)
             )
             : [];
+
+    // A tag is found by its key and takes the household's spelling; a food must be in the catalogue.
+    private static async Task<Result<IReadOnlyList<WeekPreference>>> ResolvedAsync(
+        Guid householdId,
+        IReadOnlyList<WeekPreference> preferences,
+        IRecipeRepository recipes,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        var tags = preferences.Any(p => p.Meal?.Type == MealKindType.Tag)
+            ? await recipes.ListTagsAsync(householdId, cancellationToken)
+            : [];
+        var catalogue = preferences.Any(p => p.FoodId is not null)
+            ? await foods.GetAsync(cancellationToken)
+            : null;
+        List<WeekPreference> resolved = [];
+        foreach (var p in preferences)
+        {
+            var preference = p;
+            if (p.Meal is { Type: MealKindType.Tag } kind)
+            {
+                var key = TagKey.Of(kind.Tag!);
+                if (tags.FirstOrDefault(t => TagKey.Of(t.Label) == key) is not { } tag)
+                    return Result.Fail<IReadOnlyList<WeekPreference>>(
+                        new ProposalPreferenceInvalid(PreferenceProblem.UnknownTag)
+                    );
+                preference = p with { Meal = MealKind.OfTag(tag.Label) };
+            }
+            if (p.FoodId is { } foodId)
+            {
+                if (catalogue!.Find(foodId) is not { } food)
+                    return Result.Fail<IReadOnlyList<WeekPreference>>(
+                        new ProposalPreferenceInvalid(PreferenceProblem.UnknownFood)
+                    );
+                preference = preference with { FoodName = food.Name };
+            }
+            resolved.Add(preference);
+        }
+        return Result.Ok<IReadOnlyList<WeekPreference>>(resolved);
+    }
 
     private static HashSet<Guid> PlannedRecipes(WeekPlan plan) =>
         [.. plan.Meals.Where(m => m.Kind == PlannedMealKind.Recipe).Select(m => m.RecipeId!.Value)];

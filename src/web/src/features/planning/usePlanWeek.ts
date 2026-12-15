@@ -1,5 +1,5 @@
 import { ref, type Ref } from 'vue'
-import type { NewPlannedMeal, ProposalLockRequest, ProposalNightRequest, ProposalPickRequest, WeekAddedToShoppingListDetail, WeekPlanDetail } from '@/api'
+import type { NewPlannedMeal, ProposalLockRequest, ProposalPreferenceRequest, ProposalNightRequest, ProposalPickRequest, WeekAddedToShoppingListDetail, WeekPlanDetail } from '@/api'
 import * as source from './planningSource'
 
 /** One week's plan as the page shows it. Every change answers with the whole week, which replaces what is held. */
@@ -82,8 +82,8 @@ export function usePlanWeek(monday: Ref<string>) {
     remove: (mealId: string) => change((asked) => source.removeMeal(asked, mealId)),
     skip: (mealId: string, skipped: boolean, today: string) => change((asked) => source.skipMeal(asked, mealId, skipped, today)),
     shop,
-    propose: (days: string[], today: string, without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number) =>
-      source.proposeMeals(monday.value, days, today, without, nights, locked, leftoversNights),
+    propose: (days: string[], today: string, without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number, preferences: ProposalPreferenceRequest[]) =>
+      source.proposeMeals(monday.value, days, today, without, nights, locked, leftoversNights, preferences),
     accept: (picks: ProposalPickRequest[]) => change((asked) => source.acceptProposal(asked, picks)),
   }
 }

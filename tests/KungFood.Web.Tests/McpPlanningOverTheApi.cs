@@ -3,6 +3,7 @@ using FluentResults;
 using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
 using KungFood.Domain.AccessTokens;
+using KungFood.Domain.Foods;
 using KungFood.Domain.Planning;
 using KungFood.Kitchen;
 
@@ -298,6 +299,82 @@ public class McpPlanningOverTheApi
         await Assert.That(of.GetProperty("sourceDate").GetString()).IsEqualTo(Day(4));
         await Assert.That(of.GetProperty("id").GetGuid()).IsEqualTo(dal);
         await Assert.That(answer.Text).Contains("kept: Dal").And.Contains("leftovers of Dal");
+    }
+
+    [Test]
+    public async Task Propose_passes_preferences_on_answers_each_with_whether_it_is_met_and_turns_a_bad_one_into_a_tool_error()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+        var soup = new WeekPreference(PreferenceKind.Nights, MealKind.OfTag("Soup"), 1);
+        site.Answer<ProposeWeek>(
+            Result.Ok(new WeekProposal([], 0, [new PreferenceOutcome(soup, true, 1)]))
+        );
+
+        var answer = await Propose(
+            site,
+            token,
+            new
+            {
+                date = Day(0),
+                preferences = new object[]
+                {
+                    new
+                    {
+                        kind = "nights",
+                        meal = new { tag = "Soup" },
+                        min = 1,
+                    },
+                    new
+                    {
+                        kind = "day",
+                        meal = new { group = "seafood" },
+                        day = Day(4),
+                    },
+                    new { kind = "avoid-food", foodId = "mushroom" },
+                },
+            }
+        );
+
+        var asked = site.Sent<ProposeWeek>().Single();
+        await Assert
+            .That(asked.Preferences!)
+            .IsEquivalentTo([
+                soup,
+                new WeekPreference(
+                    PreferenceKind.Day,
+                    MealKind.OfGroup(FoodCategory.Seafood),
+                    Day: Monday.AddDays(4)
+                ),
+                new WeekPreference(PreferenceKind.AvoidFood, FoodId: "mushroom"),
+            ]);
+        await Assert.That(answer.IsToolError).IsFalse().Because(answer.Body);
+        var first = answer.Structured.GetProperty("preferences")[0];
+        await Assert.That(first.GetProperty("kind").GetString()).IsEqualTo("nights");
+        await Assert.That(first.GetProperty("met").GetBoolean()).IsTrue();
+        await Assert.That(first.GetProperty("found").GetInt32()).IsEqualTo(1);
+        await Assert.That(answer.Text).Contains("Preference met: Soup: at least 1 meal");
+
+        using var unread = new McpSite();
+        var bad = await Propose(
+            unread,
+            unread.Token(AccessTokenPermissions.ReadOnly),
+            new { preferences = new[] { new { kind = "wish" } } }
+        );
+        await Assert.That(bad.IsToolError).IsTrue();
+        await Assert.That(unread.Sent<ProposeWeek>()).IsEmpty();
+
+        using var refused = new McpSite();
+        refused.Answer<ProposeWeek>(
+            Result.Fail<WeekProposal>(new ProposalPreferenceInvalid(PreferenceProblem.UnknownTag))
+        );
+        var unknown = await Propose(
+            refused,
+            refused.Token(AccessTokenPermissions.ReadOnly),
+            new { date = Day(0) }
+        );
+        await Assert.That(unknown.IsToolError).IsTrue();
+        await Assert.That(unknown.Text).Contains("tag");
     }
 
     [Test]

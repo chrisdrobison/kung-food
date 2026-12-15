@@ -254,14 +254,14 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// a food in it, when it takes longer than that day's time limit, or when someone eating that day refused it at both of their last two verdicts. `nights` say who eats and the
     /// limit for some days; the rest are for everyone with no limit. `locked` keeps picks of an earlier answer: they stay on their days, count for the week's variety and overlap, are never proposed for another day and have no alternates, and only
     /// the other days are chosen; a kept pick is checked against the rules of its night as it is now. `leftoversNights` gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;
-    /// fewer are given when too few days have such a pick. The same facts always give the same answer.
+    /// fewer are given when too few days have such a pick. `preferences` are wishes for the week, at most 12, kept by points that outweigh the others, so they never break a night's rules: `nights` (between `min` and `max` meals of a `meal` kind: a tag, a protein group or meatless), `day` (that day's pick is of the kind), `use-food` (recipes with a catalogue food are preferred) and `avoid-food` (a recipe with the food is never proposed or offered as an alternate). Each comes back in `preferences` in the order asked, with whether the week meets it. The same facts always give the same answer.
     /// It changes nothing, and is a POST only because of its body. The client passes its own date as `today`.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
     /// <param name="request">The days to fill, the caller's date, and recipes to leave out.</param>
     /// <response code="200">The days in date order, each with a pick and alternates and the reasons for each; a day no recipe is left for has none.</response>
-    /// <response code="400">The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today`, or a night is named twice or for a day not asked for (`proposal-days-invalid`), `without` names more than 100 recipes (`proposal-without-too-long`), a time limit is not 5 to 600 minutes (`proposal-budget-invalid`), or a night's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`), the leftovers nights are fewer than none or leave no night to cook on (`proposal-leftovers-invalid`), a kept pick is for a day not asked for or a day named twice (`proposal-days-invalid`), or kept picks repeat a recipe or keep one the week already holds (`proposal-picks-invalid`). Or the request header is missing.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), no day is named, a day is named twice, is not in the week or is before `today`, or a night is named twice or for a day not asked for (`proposal-days-invalid`), `without` names more than 100 recipes (`proposal-without-too-long`), a time limit is not 5 to 600 minutes (`proposal-budget-invalid`), or a night's eaters are none, unknown or repeated (`planned-meal-eaters-invalid`), the leftovers nights are fewer than none or leave no night to cook on (`proposal-leftovers-invalid`), a kept pick is for a day not asked for or a day named twice (`proposal-days-invalid`), or kept picks repeat a recipe or keep one the week already holds (`proposal-picks-invalid`), or a preference is not valid (`proposal-preference-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or a kept recipe is not in it (`no-such-recipe`).</response>
     /// <response code="409">A kept pick breaks a rule of its night (`locked-pick-breaks-night-rules`, naming each).</response>
@@ -298,7 +298,10 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                 request.Locked is null
                     ? null
                     : [.. request.Locked.Select(l => new LockedPick(l.Day, l.RecipeId))],
-                request.LeftoversNights ?? 0
+                request.LeftoversNights ?? 0,
+                request.Preferences is null
+                    ? null
+                    : [.. request.Preferences.Select(p => p.ToPreference())]
             ),
             cancellationToken
         );
@@ -589,6 +592,28 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                     Problems.ProposalWithoutTooLong.Status,
                     Problems.ProposalWithoutTooLong.Refusing(
                         $"At most {refusal.Limit} recipes can be left out."
+                    )
+                );
+            case ProposalPreferenceInvalid refusal:
+                return StatusCode(
+                    Problems.ProposalPreferenceInvalid.Status,
+                    Problems.ProposalPreferenceInvalid.Refusing(
+                        refusal.Problem switch
+                        {
+                            PreferenceProblem.TooMany =>
+                                $"At most {WeekPreferences.Max} preferences can be given.",
+                            PreferenceProblem.Shape =>
+                                "A preference gives the fields its kind uses and no others.",
+                            PreferenceProblem.Counts =>
+                                $"A nights preference has 0 to {WeekPreferences.MaxNights} meals, and a maximum of at least its minimum.",
+                            PreferenceProblem.DayNotProposed =>
+                                "A day preference names a day being proposed for.",
+                            PreferenceProblem.DayKept =>
+                                "A day with a kept pick cannot have a preference.",
+                            PreferenceProblem.UnknownTag =>
+                                "The household has no recipe with that tag.",
+                            _ => "That food is not in the catalogue.",
+                        }
                     )
                 );
             case ProposalLeftoversInvalid refusal:

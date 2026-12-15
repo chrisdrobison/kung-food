@@ -403,6 +403,13 @@ internal static class Problems
         "The proposal request (`POST .../week-plans/{monday}/proposal`) asked for fewer than 0 leftovers nights or for as many as there are days, which leaves no night to cook on. Nothing is changed."
     );
 
+    internal static readonly Problem ProposalPreferenceInvalid = new(
+        "urn:kungfood:problem:proposal-preference-invalid",
+        "A preference for the week is not valid",
+        StatusCodes.Status400BadRequest,
+        "The proposal request (`POST .../week-plans/{monday}/proposal`, or `propose_week_plan`) has more than 12 preferences, one whose fields do not fit its kind, a `nights` count outside 0 to 7 or a `max` under its `min`, a `day` that is not being proposed for or has a kept pick, a tag the household does not have or a food that is not in the catalogue. Nothing is changed."
+    );
+
     internal static readonly Problem LockedPickBreaksNightRules = new(
         "urn:kungfood:problem:locked-pick-breaks-night-rules",
         "A kept pick breaks the rules of its night",

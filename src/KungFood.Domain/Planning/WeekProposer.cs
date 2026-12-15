@@ -1,3 +1,5 @@
+using KungFood.Domain.Recipes;
+
 namespace KungFood.Domain.Planning;
 
 /// <summary>
@@ -64,7 +66,24 @@ public static class WeekProposer
             )
             .ToList();
         var nights = facts.Nights.OrderBy(n => n.Day).ToList();
-        var profiles = facts.FoodsByRecipe.ToDictionary(f => f.Key, f => MealProfile.Of(f.Value));
+        var preferences = facts.Preferences ?? [];
+        var avoided = preferences
+            .Where(p => p.Kind == PreferenceKind.AvoidFood)
+            .Select(p => p.FoodId!)
+            .ToHashSet();
+        IReadOnlyList<LineFood> noLines = [];
+        var profiles = facts
+            .Recipes.Select(r => r.Id)
+            .Concat(facts.FoodsByRecipe.Keys)
+            .Distinct()
+            .ToDictionary(
+                id => id,
+                id =>
+                    MealProfile.Of(
+                        facts.FoodsByRecipe.TryGetValue(id, out var lines) ? lines : noLines,
+                        facts.Recipes.FirstOrDefault(r => r.Id == id)?.Tags
+                    )
+            );
 
         var leftOut = 0;
         var candidates = nights.Select(_ => new List<WeekCandidate>()).ToList();
@@ -81,6 +100,8 @@ public static class WeekProposer
         foreach (var recipe in open)
         {
             var profile = ProfileOf(recipe.Id);
+            if (avoided.Overlaps(profile.Foods))
+                continue;
             var kept = 0;
             foreach (var i in free)
             {
@@ -102,8 +123,18 @@ public static class WeekProposer
                 ),
             ],
             [.. facts.PlannedThisWeek.Select(p => new PlacedMeal(p.Day, ProfileOf(p.RecipeId)))],
-            facts.LeftoversNights
+            facts.LeftoversNights,
+            preferences
         );
+        var picked = solved
+            .Where(n => n.Pick is not null)
+            .Select(n => (n.Day, n.Pick!.Candidate.Profile))
+            .ToList();
+        List<(DateOnly Day, MealProfile Profile)> week =
+        [
+            .. facts.PlannedThisWeek.Select(p => (p.Day, ProfileOf(p.RecipeId))),
+            .. picked,
+        ];
         var days = nights
             .Select(
                 (night, i) =>
@@ -112,7 +143,7 @@ public static class WeekProposer
                         solved[i].Pick is { } pick
                             ? Proposed(night, pick, locked.ContainsKey(night.Day))
                             : null,
-                        [.. solved[i].Alternates.Select(a => Proposed(night, a))],
+                        [.. solved[i].Alternates.Select(a => Proposed(night, a, false, true))],
                         [.. night.Eaters.Select(e => new ProposedEater(e.Id, e.Name))],
                         night.BudgetMinutes,
                         locked.ContainsKey(night.Day),
@@ -127,7 +158,55 @@ public static class WeekProposer
                     )
             )
             .ToList();
-        return new WeekProposal(days, leftOut);
+        return new WeekProposal(days, leftOut, [.. preferences.Select(Outcome)]);
+
+        PreferenceOutcome Outcome(WeekPreference p)
+        {
+            switch (p.Kind)
+            {
+                case PreferenceKind.Nights:
+                    var found = week.Count(m => p.Meal!.Matches(m.Profile));
+                    return new(p, found >= p.Min && (p.Max is null || found <= p.Max), found);
+                case PreferenceKind.Day:
+                    return new(
+                        p,
+                        solved.Any(n =>
+                            n.Day == p.Day
+                            && n.Pick is { } pick
+                            && p.Meal!.Matches(pick.Candidate.Profile)
+                        )
+                    );
+                case PreferenceKind.UseFood:
+                    return new(p, picked.Any(m => m.Profile.Foods.Contains(p.FoodId!)));
+                default:
+                    return new(p, true);
+            }
+        }
+
+        // The first preference this meal earned points for: a pick counts when it is within the minimum of the meals before it in
+        // the week (the planned ones, then the picks in date order); an alternate when the rest of the week is short of it.
+        string? Asked(DateOnly day, MealProfile profile, bool alternate)
+        {
+            var before = alternate
+                ? [.. week.Where(m => !(m.Day == day && picked.Contains(m))).Select(m => m.Profile)]
+                : week.Take(facts.PlannedThisWeek.Count + picked.FindIndex(m => m.Day == day))
+                    .Select(m => m.Profile)
+                    .ToList();
+            foreach (var p in preferences)
+                if (
+                    p.Kind switch
+                    {
+                        PreferenceKind.Day => p.Day == day && p.Meal!.Matches(profile),
+                        PreferenceKind.Nights => p.Min > 0
+                            && p.Meal!.Matches(profile)
+                            && before.Count(b => p.Meal.Matches(b)) < p.Min,
+                        PreferenceKind.UseFood => profile.Foods.Contains(p.FoodId!),
+                        _ => false,
+                    }
+                )
+                    return WeekProposalReasons.Asked(p);
+            return null;
+        }
 
         MealProfile ProfileOf(Guid recipeId) =>
             profiles.TryGetValue(recipeId, out var profile) ? profile : MealProfile.None;
@@ -147,6 +226,7 @@ public static class WeekProposer
         int Score(ProposalNight night, ProposalRecipe recipe) =>
             NightVerdicts(night, recipe).Sum(v => WeekProposalScoring.ForVerdict(v.Verdict))
             + WeekProposalScoring.ForRecency(LastCooked(recipe), night.Day)
+            + WeekProposalScoring.ForUsingFoods(ProfileOf(recipe.Id), preferences)
             + (facts.PlannedLastWeek.Contains(recipe.Id) ? WeekProposalScoring.PlannedLastWeek : 0)
             + (
                 night.BudgetMinutes is not null && recipe.TotalMinutes is null
@@ -157,7 +237,12 @@ public static class WeekProposer
         DateOnly? LastCooked(ProposalRecipe recipe) =>
             facts.LastCooked.TryGetValue(recipe.Id, out var on) ? on : null;
 
-        ProposedRecipe Proposed(ProposalNight night, SolvedPick pick, bool kept = false)
+        ProposedRecipe Proposed(
+            ProposalNight night,
+            SolvedPick pick,
+            bool kept,
+            bool alternate = false
+        )
         {
             var recipe = pick.Candidate.Recipe;
             return new(
@@ -171,7 +256,8 @@ public static class WeekProposer
                         facts.Today,
                         facts.PlannedLastWeek.Contains(recipe.Id),
                         night.BudgetMinutes is not null ? recipe.TotalMinutes : null,
-                        pick.Links
+                        pick.Links,
+                        Asked(night.Day, pick.Candidate.Profile, alternate)
                     )
             );
         }

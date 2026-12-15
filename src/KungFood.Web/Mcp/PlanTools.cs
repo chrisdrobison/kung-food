@@ -2,8 +2,10 @@ using System.ComponentModel;
 using FluentResults;
 using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
+using KungFood.Contracts;
 using KungFood.Domain.Planning;
 using KungFood.Web.Auth;
+using KungFood.Web.Mapping;
 using KungFood.Web.Mcp.Inputs;
 using KungFood.Web.Mcp.Outputs;
 using Microsoft.AspNetCore.Authorization;
@@ -75,6 +77,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             + "Each proposed day answers with its eaters (ids): pass them as eaterIds to commit_week_plan so a meal is added for the people it was chosen for. "
             + "To keep picks and ask again for the rest, give them as locked (day and recipeId of an earlier answer): they stay, count for the week, and only the other days are chosen; a kept pick that breaks a rule of its night is refused. "
             + "Give leftoversNights to make that many of the days leftovers of an earlier pick (one to three days before it): the answer marks each such day with leftovers and the pick it is of with scale 2; commit the leftovers as an entry with leftovers true and that recipe, and the pick at scale 2. "
+            + "Give preferences (at most 12) for wishes about the week, such as at least one soup night, seafood on Friday, use spinach or no mushroom: they are kept by points, never against a night's rules, and the answer says for each whether the week meets it. "
             + "Nothing is saved. You may put your own choices into commit_week_plan instead of the picks. Read-only."
     )]
     public async Task<CallToolResult> ProposeWeekPlan(
@@ -98,6 +101,10 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             "How many of the days to give to leftovers of an earlier pick: none by default, at most one fewer than the days."
         )]
             int leftoversNights = 0,
+        [Description(
+            "Wishes for the week, at most 12: nights, day, use-food or avoid-food. A tag must be one of the household's recipe tags and a food a catalogue food id."
+        )]
+            IReadOnlyList<PreferenceEntry>? preferences = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -163,6 +170,19 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             }
         }
 
+        List<WeekPreference>? wished = null;
+        if (preferences is not null)
+        {
+            wished = [];
+            foreach (var entry in preferences)
+            {
+                var read = Wished(entry);
+                if (read.Error is not null)
+                    return McpReply.Error(read.Error);
+                wished.Add(read.Preference!);
+            }
+        }
+
         var monday = WeekPlanRules.MondayOf(anchor);
         var proposed = await bus.InvokeAsync<Result<WeekProposal>>(
             new ProposeWeek(
@@ -173,7 +193,8 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
                 [],
                 asked,
                 kept,
-                leftoversNights
+                leftoversNights,
+                wished
             ),
             cancellationToken
         );
@@ -210,12 +231,79 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
                         )
                         + ". Leave it out of locked, or change who eats that night."
                 )
+            : proposed.IsFailed && proposed.Errors[0] is ProposalPreferenceInvalid preferenceRefusal
+                ? McpReply.Error(
+                    preferenceRefusal.Problem switch
+                    {
+                        PreferenceProblem.TooMany =>
+                            $"preferences takes at most {WeekPreferences.Max}.",
+                        PreferenceProblem.Counts =>
+                            $"a nights preference needs min from 0 to {WeekPreferences.MaxNights} and max at least min.",
+                        PreferenceProblem.DayNotProposed =>
+                            "a day preference must name one of the days being proposed for.",
+                        PreferenceProblem.DayKept =>
+                            "a day with a locked pick cannot have a preference.",
+                        PreferenceProblem.UnknownTag =>
+                            "a preference's tag is not a recipe tag of this household.",
+                        PreferenceProblem.UnknownFood =>
+                            "a preference's foodId is not a catalogue food id.",
+                        _ =>
+                            "a preference gives the fields its kind uses and no others: nights and day take a meal (one of tag, group or meatless true), nights also min and max, day also day, use-food and avoid-food take only foodId.",
+                    }
+                )
             : proposed.IsFailed && proposed.Errors[0] is ProposalPicksInvalid
                 ? McpReply.Error(
                     "each locked recipe must be named once and must not already be in the week's plan."
                 )
             : proposed.IsFailed ? McpReply.Error(proposed.Errors[0].Message)
             : WeekProposalReply.From(monday, proposed.Value);
+    }
+
+    private static (WeekPreference? Preference, string? Error) Wished(PreferenceEntry entry)
+    {
+        var kind = entry.Kind?.Trim().ToLowerInvariant() switch
+        {
+            "nights" => ProposalPreferenceKind.Nights,
+            "day" => ProposalPreferenceKind.Day,
+            "use-food" => ProposalPreferenceKind.UseFood,
+            "avoid-food" => ProposalPreferenceKind.AvoidFood,
+            _ => (ProposalPreferenceKind?)null,
+        };
+        if (kind is null)
+            return (
+                null,
+                $"\"{entry.Kind}\" is not a preference kind: nights, day, use-food or avoid-food."
+            );
+        ProteinGroup? group = null;
+        if (entry.Meal?.Group is { } text)
+        {
+            if (!Enum.TryParse<ProteinGroup>(text.Trim(), true, out var parsed))
+                return (
+                    null,
+                    $"\"{text}\" is not a protein group: Meat, Poultry, Seafood, Legume or Egg."
+                );
+            group = parsed;
+        }
+        DateOnly? day = null;
+        if (entry.Day is not null)
+        {
+            if (!DateOnly.TryParseExact(entry.Day.Trim(), "yyyy-MM-dd", out var parsedDay))
+                return (null, $"\"{entry.Day}\" is not a calendar date written yyyy-MM-dd.");
+            day = parsedDay;
+        }
+        return (
+            new ProposalPreferenceRequest(
+                kind.Value,
+                entry.Meal is null
+                    ? null
+                    : new ProposalMealKind(entry.Meal.Tag, group, entry.Meal.Meatless),
+                entry.Min,
+                entry.Max,
+                day,
+                entry.FoodId
+            ).ToPreference(),
+            null
+        );
     }
 
     [McpServerTool(
