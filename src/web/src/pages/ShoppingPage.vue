@@ -7,6 +7,7 @@ import { weightNote } from '@/features/recipe/recipeView'
 import { aisleTitle } from '@/features/shopping/shoppingAmount'
 import { needsConnection } from '@/features/shopping/shoppingSource'
 import ShoppingItemRow from '@/features/shopping/ShoppingItemRow.vue'
+import PutInPantrySheet from '@/features/shopping/PutInPantrySheet.vue'
 import { useShoppingList } from '@/features/shopping/useShoppingList'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
@@ -71,6 +72,14 @@ const onlineOnlyId = 'shopping-online-only'
 
 const items = computed(() => (list.value?.aisles ?? []).flatMap((aisle) => aisle.items))
 const hasChecked = computed(() => items.value.some((item) => item.checked))
+const checkedFoods = computed(() => {
+  const seen = new Map<string, { id: string; name: string }>()
+  for (const item of items.value) if (item.checked && item.foodId && !seen.has(item.foodId)) seen.set(item.foodId, { id: item.foodId, name: item.text })
+  return [...seen.values()]
+})
+const checkedNotFoods = computed(() => items.value.filter((item) => item.checked && !item.foodId).length)
+const putting = ref(false)
+const stocked = ref<number | null>(null)
 const hasEstimate = computed(() => items.value.some((item) => item.amount.estimate))
 
 async function run(action: () => Promise<boolean>) {
@@ -166,17 +175,31 @@ watch(online, (now) => {
             </ul>
           </section>
           <p v-if="hasEstimate" class="text-sm text-ink-muted" data-weight-note>{{ weightNote }}</p>
-          <AppButton
-            v-if="hasChecked"
-            variant="secondary"
-            label="Clear checked"
-            :disabled="working || !online"
-            :aria-describedby="online ? undefined : onlineOnlyId"
-            data-shopping-clear
-            @click="run(clearChecked)"
-          />
+          <div v-if="hasChecked" class="flex flex-wrap gap-2">
+            <AppButton
+              v-if="checkedFoods.length > 0"
+              variant="secondary"
+              label="Put in pantry"
+              :disabled="working || !online"
+              :aria-describedby="online ? undefined : onlineOnlyId"
+              data-shopping-put-in-pantry
+              @click="putting = true"
+            />
+            <AppButton
+              variant="secondary"
+              label="Clear checked"
+              :disabled="working || !online"
+              :aria-describedby="online ? undefined : onlineOnlyId"
+              data-shopping-clear
+              @click="run(clearChecked)"
+            />
+          </div>
+          <p v-if="stocked !== null" role="status" class="text-ink-muted" data-shopping-pantry-notice>
+            Put {{ stocked === 1 ? '1 food' : `${stocked} foods` }} in the pantry.
+          </p>
         </template>
       </div>
     </template>
+    <PutInPantrySheet v-model:open="putting" :foods="checkedFoods" :not-foods="checkedNotFoods" @done="stocked = $event" />
   </div>
 </template>

@@ -10,9 +10,11 @@ import {
   setPantryStockAmount,
   setPantryStockState,
   stockPantryFood,
+  stockPantryFoods,
   type KnownFoodDetail,
   type PantryAmount,
   type PantryDetail,
+  type PantryPlacement,
   type StockState,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
@@ -52,6 +54,11 @@ export async function stockFood(locationId: string, foodId: string, state: Stock
   return (await stockPantryFood({ path: { householdId, locationId }, body: { foodId, state } })).data
 }
 
+export async function stockFoods(entries: PantryPlacement[]): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await stockPantryFoods({ path: { householdId }, body: { entries } })).data
+}
+
 export async function setState(stockId: string, state: StockState): Promise<PantryDetail> {
   const householdId = await householdOf()
   return (await setPantryStockState({ path: { householdId, stockId }, body: { state } })).data
@@ -79,6 +86,7 @@ const sentences: Record<string, string> = {
   'pantry-food-unknown': 'Kung Food does not know that food.',
   'pantry-food-already-stocked': 'That food is already in the location.',
   'pantry-amount-invalid': 'The amount must be above 0.',
+  'pantry-entries-invalid': 'Choose between 1 and 100 foods, each once per location.',
   'pantry-order-invalid': 'The locations changed. Try again.',
 }
 

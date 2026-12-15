@@ -168,6 +168,31 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
             )
         );
 
+    /// <summary>Puts catalogue foods in locations as have, in one change.</summary>
+    /// <remarks>Each food is added to its location when absent, or turned to have when low or out; an exact amount already on a stock is left as it is. All or nothing: one refused entry changes none. A request that changes nothing answers the pantry as it is, with no new version.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="request">1 to 100 entries, each a food and a location; a food at most once per location.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">There are no entries, more than 100, or a food twice for one location (`pantry-entries-invalid`); a food is missing or not in the catalogue (`pantry-food-unknown`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or an entry names no such location in its pantry.</response>
+    [HttpPost("stock", Name = "StockPantryFoods")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> StockFoods(
+        Guid householdId,
+        PantryPlacements request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                request.ToCommand(HttpContext.Caller()),
+                cancellationToken
+            )
+        );
+
     /// <summary>Sets a stock to have, low or out.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="stockId">The stock's id.</param>
@@ -298,6 +323,13 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
                     Problems.PantryAmountInvalid.Status,
                     Problems.PantryAmountInvalid.Refusing(
                         "The amount must be an exact fraction above 0, with a unit we know or none."
+                    )
+                );
+            case PantryEntriesInvalid:
+                return StatusCode(
+                    Problems.PantryEntriesInvalid.Status,
+                    Problems.PantryEntriesInvalid.Refusing(
+                        "Give 1 to 100 entries, each food at most once per location."
                     )
                 );
             case PantryOrderInvalid:

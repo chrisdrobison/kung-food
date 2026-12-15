@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import type { PantryAmount, PantryDetail, StockState } from '@/api'
+import type { PantryAmount, PantryDetail, PantryPlacement, StockState } from '@/api'
 import { onHouseholdChanged } from '@/features/household/householdChange'
 import { useLiveStore } from '@/features/live/useLiveStore'
 import { onOfflineCleared } from '@/features/offline/offlineStore'
@@ -144,6 +144,7 @@ export function usePantry() {
     renameLocation: (locationId: string, name: string) => change(() => source.renameLocation(locationId, name)),
     removeLocation: (locationId: string) => change(() => source.removeLocation(locationId)),
     stockFood: (locationId: string, foodId: string) => change(() => source.stockFood(locationId, foodId)),
+    stockFoods: (entries: PantryPlacement[]) => change(() => source.stockFoods(entries)),
     setState: (stockId: string, state: StockState) => change(() => source.setState(stockId, state)),
     setAmount: (stockId: string, amount: PantryAmount | null) => change(() => source.setAmount(stockId, amount)),
     removeStock: (stockId: string) => change(() => source.removeStock(stockId)),

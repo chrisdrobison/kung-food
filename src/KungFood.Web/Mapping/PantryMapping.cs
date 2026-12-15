@@ -34,6 +34,20 @@ internal static class PantryMapping
             request.Amount?.Unit
         );
 
+    public static StockFoodsInPantry ToCommand(
+        this PantryPlacements request,
+        Domain.Households.Caller caller
+    ) =>
+        new(
+            caller,
+            [
+                .. (request.Entries ?? []).Select(e => new Domain.Pantry.PantryPlacement(
+                    e.LocationId,
+                    e.FoodId ?? ""
+                )),
+            ]
+        );
+
     public static SetPantryStockAmount ToCommand(
         this PantryStockAmount request,
         Domain.Households.Caller caller,
