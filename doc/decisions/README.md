@@ -82,3 +82,4 @@ A test fails when a file has no row or a row has no file.
 | [0076](0076-the-week-solver.md) | The week solver: night rules, a plan check and a search over the whole week, in the Domain | planning | accepted |
 | [0077](0077-preferences-for-the-week.md) | Preferences for the week: wishes the solver keeps by points, and the answer says which are met | planning | accepted |
 | [0078](0078-wishes-for-the-week.md) | Wishes for the week: a model reads the words, code guards the answer, the member accepts | planning | accepted |
+| [0079](0079-pantry-by-hand.md) | The pantry by hand: locations, stock as have, low or out, live like the shopping list | pantry | accepted |

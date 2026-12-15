@@ -34,10 +34,14 @@ public class LiveShoppingListOverTheApi
             Site.Member(Robin, Theirs);
         }
 
-        public Task TellAsync(Guid household, long version) =>
+        public Task TellAsync(
+            Guid household,
+            long version,
+            LiveEntity entity = LiveEntity.ShoppingList
+        ) =>
             Site
                 .Services.GetRequiredService<IHouseholdNotices>()
-                .ChangedAsync(household, LiveEntity.ShoppingList, version);
+                .ChangedAsync(household, entity, version);
 
         public HubConnection Connection(Guid household, Guid? account)
         {
@@ -127,6 +131,21 @@ public class LiveShoppingListOverTheApi
         await Assert
             .That(notice.GetRawText())
             .IsEqualTo("""{"entity":"shopping-list","version":1}""");
+    }
+
+    [Test]
+    public async Task A_pantry_notice_is_named_pantry()
+    {
+        await using var scene = new Scene();
+        var connection = scene.Connection(scene.Ours, scene.Sam);
+        var notices = Listen(connection);
+        await connection.StartAsync();
+
+        await scene.TellAsync(scene.Ours, 5, LiveEntity.Pantry);
+
+        using var timeout = new CancellationTokenSource(Patience);
+        var notice = await notices.Reader.ReadAsync(timeout.Token);
+        await Assert.That(notice.GetRawText()).IsEqualTo("""{"entity":"pantry","version":5}""");
     }
 
     [Test]

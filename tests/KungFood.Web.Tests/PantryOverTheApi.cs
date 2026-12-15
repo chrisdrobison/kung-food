@@ -1,0 +1,430 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using FluentResults;
+using KungFood.Application.Pantry;
+using KungFood.Domain.Pantry;
+using KungFood.Kitchen;
+
+namespace KungFood.Web.Tests;
+
+// The pantry endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
+// What the pantry does is tested on Postgres, in KungFood.Integration.Tests/Pantry.
+public class PantryOverTheApi
+{
+    private static readonly Guid Household = Guid.NewGuid();
+    private static readonly Guid Sam = Guid.NewGuid();
+    private static readonly Guid Stranger = Guid.NewGuid();
+    private static readonly Guid LocationId = Guid.NewGuid();
+    private static readonly Guid StockId = Guid.NewGuid();
+    private static readonly string Root = $"/api/households/{Household}/pantry";
+
+    private static readonly PantryView Listed = new(
+        [
+            new PantryLocationView(
+                LocationId,
+                "Freezer",
+                [
+                    new PantryStockView(
+                        new PantryStock(StockId, "green-pea", StockState.Low, null),
+                        "Green pea"
+                    ),
+                ]
+            ),
+            new PantryLocationView(
+                Guid.NewGuid(),
+                "Cupboard",
+                [
+                    new PantryStockView(
+                        new PantryStock(
+                            Guid.NewGuid(),
+                            "flour",
+                            StockState.Have,
+                            Quantity.Exact(new Rational(3, 2), Unit.Kilogram)
+                        ),
+                        "Flour"
+                    ),
+                ]
+            ),
+        ],
+        4
+    );
+
+    private static EdgeOnlySite Site()
+    {
+        var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+        return site;
+    }
+
+    [Test]
+    public async Task The_pantry_is_a_200_of_locations_with_their_stock_states_and_exact_amounts()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<GetPantry>(q => q.Caller.HouseholdId == Household)
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.Client(Sam).GetAsync(Root);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var pantry = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(pantry.GetProperty("version").GetInt64()).IsEqualTo(4);
+        var freezer = pantry.GetProperty("locations")[0];
+        await Assert.That(freezer.GetProperty("id").GetGuid()).IsEqualTo(LocationId);
+        await Assert.That(freezer.GetProperty("name").GetString()).IsEqualTo("Freezer");
+        await Assert
+            .That(freezer.GetProperty("stock")[0].GetRawText())
+            .IsEqualTo(
+                $$"""{"id":"{{StockId}}","foodId":"green-pea","name":"Green pea","state":"Low"}"""
+            );
+        await Assert
+            .That(
+                pantry
+                    .GetProperty("locations")[1]
+                    .GetProperty("stock")[0]
+                    .GetProperty("amount")
+                    .GetRawText()
+            )
+            .IsEqualTo("""{"quantity":{"numerator":3,"denominator":2},"unit":"kg"}""");
+    }
+
+    [Test]
+    public async Task A_pantry_nobody_used_reads_as_an_empty_200()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<GetPantry>().RespondWith(Result.Ok(new PantryView([], 0)));
+
+        var response = await site.Client(Sam).GetAsync(Root);
+
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo("""{"locations":[],"version":0}""");
+    }
+
+    [Test]
+    public async Task Adding_a_location_sends_its_name_on()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AddPantryLocation>(c =>
+                c.Caller.HouseholdId == Household && c.Name == "Freezer"
+            )
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync($"{Root}/locations", new { name = "Freezer" });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Renaming_a_location_sends_its_id_and_name_on()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<RenamePantryLocation>(c =>
+                c.LocationId == LocationId && c.Name == "Deep freeze"
+            )
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync($"{Root}/locations/{LocationId}", new { name = "Deep freeze" });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Putting_the_locations_in_order_sends_the_ids_on_and_no_ids_as_none()
+    {
+        using var site = Site();
+        var other = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<ReorderPantryLocations>(c =>
+                c.LocationIds.SequenceEqual(new[] { other, LocationId })
+            )
+            .RespondWith(Result.Ok(Listed));
+        site.Bus.WhenInvokedMessageOf<ReorderPantryLocations>(c => c.LocationIds.Count == 0)
+            .RespondWith(Result.Fail<PantryView>(new PantryOrderInvalid()));
+
+        var sent = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/locations/order",
+                new { locationIds = new[] { other, LocationId } }
+            );
+        var none = await site.Client(Sam).PutAsJsonAsync($"{Root}/locations/order", new { });
+
+        await Assert.That(sent.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(none.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task Stocking_a_food_sends_the_food_state_and_exact_amount_on()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<StockPantryFood>(c =>
+                c.Caller.HouseholdId == Household
+                && c.LocationId == LocationId
+                && c.FoodId == "flour"
+                && c.State == StockState.Low
+                && c.AmountNumerator == 3
+                && c.AmountDenominator == 2
+                && c.AmountUnit == "kg"
+            )
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/locations/{LocationId}/stock",
+                new
+                {
+                    foodId = "flour",
+                    state = "Low",
+                    amount = new { quantity = new { numerator = 3, denominator = 2 }, unit = "kg" },
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task A_stock_without_a_state_is_refused_as_a_malformed_request_before_the_pantry_is_asked()
+    {
+        using var site = Site();
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync($"{Root}/locations/{LocationId}/stock", new { foodId = "flour" });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Setting_the_state_sends_it_on()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<SetPantryStockState>(c =>
+                c.StockId == StockId && c.State == StockState.Out
+            )
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync($"{Root}/stock/{StockId}/state", new { state = "Out" });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Setting_or_clearing_the_amount_sends_it_on()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<SetPantryStockAmount>(c =>
+                c.AmountNumerator == 12 && c.AmountDenominator == 1 && c.AmountUnit is null
+            )
+            .RespondWith(Result.Ok(Listed));
+        site.Bus.WhenInvokedMessageOf<SetPantryStockAmount>(c =>
+                c.AmountNumerator is null && c.AmountUnit is null
+            )
+            .RespondWith(Result.Ok(Listed));
+
+        var set = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/stock/{StockId}/amount",
+                new { amount = new { quantity = new { numerator = 12, denominator = 1 } } }
+            );
+        var cleared = await site.Client(Sam)
+            .PutAsJsonAsync($"{Root}/stock/{StockId}/amount", new { });
+
+        await Assert.That(set.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(cleared.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    [Arguments("RemoveLocation")]
+    [Arguments("RemoveStock")]
+    public async Task Removing_is_a_200_of_the_pantry_as_it_is_now(string endpoint)
+    {
+        using var site = Site();
+        Answer(site, endpoint, null);
+
+        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(
+                (await response.Content.ReadFromJsonAsync<JsonElement>())
+                    .GetProperty("version")
+                    .GetInt64()
+            )
+            .IsEqualTo(4);
+    }
+
+    [Test]
+    [Arguments("AddLocation", "pantry-name-invalid", 400, "missing")]
+    [Arguments("AddLocation", "pantry-name-invalid", 400, "too-long")]
+    [Arguments("AddLocation", "pantry-name-taken", 409, null)]
+    [Arguments("RenameLocation", "no-such-pantry-location", 404, null)]
+    [Arguments("ReorderLocations", "pantry-order-invalid", 400, null)]
+    [Arguments("RemoveLocation", "no-such-pantry-location", 404, null)]
+    [Arguments("StockFood", "pantry-food-unknown", 400, null)]
+    [Arguments("StockFood", "pantry-food-already-stocked", 409, null)]
+    [Arguments("StockFood", "pantry-amount-invalid", 400, null)]
+    [Arguments("StockFood", "no-such-pantry-location", 404, null)]
+    [Arguments("SetState", "no-such-pantry-stock", 404, null)]
+    [Arguments("SetAmount", "pantry-amount-invalid", 400, null)]
+    [Arguments("SetAmount", "no-such-pantry-stock", 404, null)]
+    [Arguments("RemoveStock", "no-such-pantry-stock", 404, null)]
+    public async Task Each_refusal_is_its_problem_with_its_status(
+        string endpoint,
+        string slug,
+        int status,
+        string? reason
+    )
+    {
+        using var site = Site();
+        Answer(site, endpoint, Refusal(slug, reason));
+
+        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+
+        await Assert.That((int)response.StatusCode).IsEqualTo(status);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo($"urn:kungfood:problem:{slug}");
+        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
+        await Assert
+            .That(problem.TryGetProperty("reason", out var given) ? given.GetString() : null)
+            .IsEqualTo(reason);
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_pantry_endpoint_refuses_a_signed_out_request(string endpoint)
+    {
+        using var site = Site();
+
+        var response = await site.Client().SendAsync(Request(endpoint));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(site.Bus.Invoked).IsEmpty();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_pantry_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_pantry(
+        string endpoint
+    )
+    {
+        using var site = Site();
+
+        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:no-such-household");
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
+    }
+
+    public static IEnumerable<string> Endpoints() =>
+        [
+            "Get",
+            "AddLocation",
+            "ReorderLocations",
+            "RenameLocation",
+            "RemoveLocation",
+            "StockFood",
+            "SetState",
+            "SetAmount",
+            "RemoveStock",
+        ];
+
+    private static HttpRequestMessage Request(string endpoint)
+    {
+        var (method, path, body) = endpoint switch
+        {
+            "Get" => (HttpMethod.Get, Root, null),
+            "AddLocation" => (
+                HttpMethod.Post,
+                $"{Root}/locations",
+                (object?)new { name = "Freezer" }
+            ),
+            "ReorderLocations" => (
+                HttpMethod.Put,
+                $"{Root}/locations/order",
+                new { locationIds = new[] { LocationId } }
+            ),
+            "RenameLocation" => (
+                HttpMethod.Put,
+                $"{Root}/locations/{LocationId}",
+                new { name = "Deep freeze" }
+            ),
+            "RemoveLocation" => (HttpMethod.Delete, $"{Root}/locations/{LocationId}", null),
+            "StockFood" => (
+                HttpMethod.Post,
+                $"{Root}/locations/{LocationId}/stock",
+                new { foodId = "flour", state = "Have" }
+            ),
+            "SetState" => (HttpMethod.Put, $"{Root}/stock/{StockId}/state", new { state = "Low" }),
+            "SetAmount" => (HttpMethod.Put, $"{Root}/stock/{StockId}/amount", new { }),
+            "RemoveStock" => (HttpMethod.Delete, $"{Root}/stock/{StockId}", null),
+            _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
+        };
+        return new HttpRequestMessage(method, path)
+        {
+            Content = body is null ? null : JsonContent.Create(body),
+        };
+    }
+
+    private static void Answer(EdgeOnlySite site, string endpoint, IError? refusal)
+    {
+        var answer = refusal is null ? Result.Ok(Listed) : Result.Fail<PantryView>(refusal);
+        switch (endpoint)
+        {
+            case "AddLocation":
+                site.Bus.WhenInvokedMessageOf<AddPantryLocation>().RespondWith(answer);
+                break;
+            case "RenameLocation":
+                site.Bus.WhenInvokedMessageOf<RenamePantryLocation>().RespondWith(answer);
+                break;
+            case "ReorderLocations":
+                site.Bus.WhenInvokedMessageOf<ReorderPantryLocations>().RespondWith(answer);
+                break;
+            case "RemoveLocation":
+                site.Bus.WhenInvokedMessageOf<RemovePantryLocation>(c => c.LocationId == LocationId)
+                    .RespondWith(answer);
+                break;
+            case "StockFood":
+                site.Bus.WhenInvokedMessageOf<StockPantryFood>().RespondWith(answer);
+                break;
+            case "SetState":
+                site.Bus.WhenInvokedMessageOf<SetPantryStockState>().RespondWith(answer);
+                break;
+            case "SetAmount":
+                site.Bus.WhenInvokedMessageOf<SetPantryStockAmount>().RespondWith(answer);
+                break;
+            case "RemoveStock":
+                site.Bus.WhenInvokedMessageOf<RemovePantryStock>(c => c.StockId == StockId)
+                    .RespondWith(answer);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(endpoint));
+        }
+    }
+
+    private static IError Refusal(string slug, string? reason) =>
+        slug switch
+        {
+            "pantry-name-invalid" => new PantryNameInvalid(
+                reason == "missing" ? PantryProblem.NameMissing : PantryProblem.NameTooLong
+            ),
+            "pantry-name-taken" => new PantryNameTaken(),
+            "no-such-pantry-location" => new NoSuchPantryLocation(),
+            "no-such-pantry-stock" => new NoSuchPantryStock(),
+            "pantry-food-unknown" => new PantryFoodUnknown(),
+            "pantry-food-already-stocked" => new PantryFoodAlreadyStocked(),
+            "pantry-amount-invalid" => new PantryAmountInvalid(),
+            "pantry-order-invalid" => new PantryOrderInvalid(),
+            _ => throw new ArgumentOutOfRangeException(nameof(slug)),
+        };
+}
