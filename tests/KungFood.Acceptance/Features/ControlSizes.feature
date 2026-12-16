@@ -14,3 +14,31 @@ Feature: Control sizes
     And my household has a recipe "Lentil soup" with the ingredient "red lentils" and the step "Simmer until soft."
     When I open my recipes
     Then every button, link and field on the screen has a tap area of at least 44 by 44 pixels
+
+  Scenario: With a mouse a pantry row and a shopping row are at most 40 pixels high
+    Given "Casey Cook" has created an account and is signed in
+    When I open my pantry
+    And I add the location "Freezer" to the pantry
+    And I add "peas" to "Freezer" in the pantry
+    Then the pantry row of "green-pea" is at most 40 pixels high
+    When I open my shopping list
+    And I add "rice" to the shopping list
+    Then the shopping row of "rice" is at most 40 pixels high
+
+  @phone
+  Scenario: On a touch screen a pantry row and a shopping row are at least 44 pixels high
+    Given "Casey Cook" has created an account and is signed in
+    When I open my pantry
+    And I add the location "Freezer" to the pantry
+    And I add "peas" to "Freezer" in the pantry
+    Then the pantry row of "green-pea" is at least 44 pixels high
+    When I open my shopping list
+    And I add "rice" to the shopping list
+    Then the shopping row of "rice" is at least 44 pixels high
+
+  @phone
+  Scenario: On a touch screen every control of the shopping list has a tap area of at least 44 by 44 pixels
+    Given "Casey Cook" has created an account and is signed in
+    When I open my shopping list
+    And I add "rice" to the shopping list
+    Then every button, link and field on the screen has a tap area of at least 44 by 44 pixels

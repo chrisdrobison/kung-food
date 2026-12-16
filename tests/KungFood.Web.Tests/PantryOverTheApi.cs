@@ -282,6 +282,22 @@ public class PantryOverTheApi
     }
 
     [Test]
+    public async Task Moving_a_stock_sends_it_and_the_location_on()
+    {
+        using var site = Site();
+        var fridge = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<MovePantryStock>(c =>
+                c.StockId == StockId && c.LocationId == fridge
+            )
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync($"{Root}/stock/{StockId}/location", new { locationId = fridge });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
     public async Task Setting_or_clearing_the_amount_sends_it_on()
     {
         using var site = Site();
@@ -343,6 +359,9 @@ public class PantryOverTheApi
     [Arguments("SetState", "no-such-pantry-stock", 404, null)]
     [Arguments("SetAmount", "pantry-amount-invalid", 400, null)]
     [Arguments("SetAmount", "no-such-pantry-stock", 404, null)]
+    [Arguments("MoveStock", "no-such-pantry-stock", 404, null)]
+    [Arguments("MoveStock", "no-such-pantry-location", 404, null)]
+    [Arguments("MoveStock", "pantry-food-already-stocked", 409, null)]
     [Arguments("RemoveStock", "no-such-pantry-stock", 404, null)]
     [Arguments("Photos", "pantry-photos-invalid", 400, null)]
     [Arguments("Photos", "pantry-photo-too-large", 413, null)]
@@ -416,6 +435,7 @@ public class PantryOverTheApi
             "StockFoods",
             "SetState",
             "SetAmount",
+            "MoveStock",
             "RemoveStock",
             "Photos",
         ];
@@ -453,6 +473,11 @@ public class PantryOverTheApi
             ),
             "SetState" => (HttpMethod.Put, $"{Root}/stock/{StockId}/state", new { state = "Low" }),
             "SetAmount" => (HttpMethod.Put, $"{Root}/stock/{StockId}/amount", new { }),
+            "MoveStock" => (
+                HttpMethod.Put,
+                $"{Root}/stock/{StockId}/location",
+                new { locationId = LocationId }
+            ),
             "RemoveStock" => (HttpMethod.Delete, $"{Root}/stock/{StockId}", null),
             "Photos" => (HttpMethod.Post, $"{Root}/photos", null),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
@@ -518,6 +543,9 @@ public class PantryOverTheApi
                 break;
             case "SetAmount":
                 site.Bus.WhenInvokedMessageOf<SetPantryStockAmount>().RespondWith(answer);
+                break;
+            case "MoveStock":
+                site.Bus.WhenInvokedMessageOf<MovePantryStock>().RespondWith(answer);
                 break;
             case "RemoveStock":
                 site.Bus.WhenInvokedMessageOf<RemovePantryStock>(c => c.StockId == StockId)

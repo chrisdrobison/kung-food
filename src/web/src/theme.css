@@ -84,6 +84,7 @@
   --kf-chip: 1.75rem;
   --kf-hit: 0px;
   --kf-target: 2.125rem;
+  --kf-row: 2.375rem;
   --kf-control-text: 0.875rem;
   --kf-chip-text: 0.875rem;
   --kf-field-text: 0.875rem;
@@ -102,6 +103,7 @@
     --kf-chip: 2rem;
     --kf-hit: 2.75rem;
     --kf-target: 2.75rem;
+    --kf-row: 2.75rem;
     --kf-field-text: 1rem;
     --kf-px: 0.75rem;
     --kf-py-sm: 0.25rem;

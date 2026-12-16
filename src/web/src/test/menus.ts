@@ -5,7 +5,7 @@ const key = (target: Element, name: string) =>
 
 export const menuButton = (root: ParentNode, label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
 
-export const menuEntries = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+export const menuEntries = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"],[role="menuitemcheckbox"]')]
 
 export const entryNamed = (name: string) => menuEntries().find((entry) => entry.textContent?.trim() === name)
 

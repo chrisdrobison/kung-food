@@ -19,7 +19,6 @@ const problem = ref<string | null>(null)
 const fromDevice = ref(false)
 const syncedAt = ref<string | null>(null)
 const waiting = ref(0)
-const sent = ref(false)
 const dropped = ref<DroppedChange[]>([])
 
 // The highest version a notice has told of, how many changes of ours are in flight, and whether a read is running.
@@ -36,9 +35,6 @@ let generation = 0
 let replaying: Promise<boolean> | null = null
 let askedAgain = false
 let sending: number | null = null
-let sentTimer: ReturnType<typeof setTimeout> | null = null
-
-const sentShownMs = 6000
 
 const versionOf = (detail: ShoppingListDetail) => Number(detail.version)
 const behind = () => list.value !== null && heard > versionOf(list.value)
@@ -52,7 +48,6 @@ function forgetHeld() {
   fromDevice.value = false
   syncedAt.value = null
   waiting.value = 0
-  sent.value = false
   dropped.value = []
   queue = []
   hydrated = null
@@ -75,12 +70,6 @@ function keepCopy() {
   // IndexedDB cannot clone the reactive wrapper around the list, so a plain copy is made.
   if (hydrated && list.value && syncedAt.value)
     void writeCopy(hydrated, { list: JSON.parse(JSON.stringify(list.value)), syncedAt: syncedAt.value })
-}
-
-function flashSent() {
-  sent.value = true
-  if (sentTimer) clearTimeout(sentTimer)
-  sentTimer = setTimeout(() => (sent.value = false), sentShownMs)
 }
 
 /** Loads what the device kept for the household: the queue, and the list when none is held. Null when no household is known. */
@@ -261,13 +250,11 @@ export function useShoppingList() {
     const kept = await readQueue(householdId)
     if (mine !== generation) return false
     if (kept) queue = kept
-    let sentSome = false
     while (queue.length > 0) {
       const head = queue[0]!
       sending = head.seq
       try {
         await send(head)
-        sentSome = true
       } catch (error) {
         sending = null
         if (mine !== generation) return false
@@ -289,7 +276,6 @@ export function useShoppingList() {
     } finally {
       reading = false
     }
-    if (sentSome) flashSent()
     return true
   }
 
@@ -368,7 +354,6 @@ export function useShoppingList() {
     fromDevice,
     syncedAt,
     waiting,
-    sent,
     dropped,
     forgetDropped: () => (dropped.value = []),
     load,

@@ -22,3 +22,31 @@ Feature: Stocking the pantry by hand
     And I put the checked items of the shopping list in the pantry
     And I open my pantry
     Then the pantry shows "rice" under "Cupboard" as "Have"
+
+  Scenario: Three locations sit side by side on a wide screen
+    Given "Casey Cook" has created an account and is signed in
+    When I open my pantry
+    And I add the location "Cupboard" to the pantry
+    And I add the location "Fridge" to the pantry
+    And I add the location "Freezer" to the pantry
+    Then the three locations sit side by side
+
+  @phone
+  Scenario: Three locations sit one under the other on a phone
+    Given "Casey Cook" has created an account and is signed in
+    When I open my pantry
+    And I add the location "Cupboard" to the pantry
+    And I add the location "Fridge" to the pantry
+    And I add the location "Freezer" to the pantry
+    Then the three locations sit one under the other
+
+  Scenario: Peas set to low and moved to the Fridge are still low there after a reload
+    Given "Casey Cook" has created an account and is signed in
+    When I open my pantry
+    And I add the location "Freezer" to the pantry
+    And I add the location "Fridge" to the pantry
+    And I add "peas" to "Freezer" in the pantry
+    And I set "green-pea" to "Low" in the pantry
+    And I move "green-pea" to "Fridge" in the pantry
+    And I reload the page
+    Then the pantry shows "green-pea" under "Fridge" as "Low"

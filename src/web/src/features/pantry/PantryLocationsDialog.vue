@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import type { PantryLocationDetail } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 
 const props = defineProps<{ locations: PantryLocationDetail[]; locked: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -15,14 +17,26 @@ const asking = ref<PantryLocationDetail | null>(null)
 
 const title = computed(() => (asking.value ? 'Remove a location' : 'Locations'))
 
+const list = ref<HTMLElement | null>(null)
+async function focusIn(id: string, what: string) {
+  await nextTick()
+  list.value?.querySelector<HTMLElement>(`[data-location-id="${id}"] ${what}`)?.focus()
+}
+
 function startRename(location: PantryLocationDetail) {
   renaming.value = location.id
   name.value = location.name
+  void focusIn(location.id, 'input')
+}
+
+function endRename(id: string) {
+  renaming.value = null
+  void focusIn(id, 'button')
 }
 
 function saveRename(id: string) {
   emit('rename', id, name.value)
-  renaming.value = null
+  endRename(id)
 }
 
 function move(index: number, by: number) {
@@ -42,6 +56,15 @@ function confirm() {
   asking.value = null
 }
 
+function menuOf(location: PantryLocationDetail, index: number): MenuItem[] {
+  return [
+    { label: 'Rename', disabled: props.locked, data: { 'data-pantry-location-rename': '' }, onSelect: () => startRename(location) },
+    { label: 'Move up', disabled: props.locked || index === 0, data: { 'data-pantry-location-up': '' }, onSelect: () => move(index, -1) },
+    { label: 'Move down', disabled: props.locked || index === props.locations.length - 1, data: { 'data-pantry-location-down': '' }, onSelect: () => move(index, 1) },
+    { label: 'Remove', danger: true, disabled: props.locked, data: { 'data-pantry-location-remove': '' }, onSelect: () => remove(location) },
+  ]
+}
+
 const foods = (count: number) => `${count} ${count === 1 ? 'food' : 'foods'}`
 
 function update(value: boolean) {
@@ -58,30 +81,27 @@ function update(value: boolean) {
     <p v-if="asking" data-pantry-location-confirm>
       Remove {{ asking.name }} and the {{ foods(asking.stock.length) }} in it?
     </p>
-    <ul v-else class="divide-y divide-line">
+    <ul v-else ref="list" class="divide-y divide-line">
       <li
         v-for="(location, index) in locations"
         :key="location.id"
-        class="space-y-2 py-3"
+        class="py-1"
         data-pantry-location-row
         :data-location-id="location.id"
       >
         <form v-if="renaming === location.id" class="space-y-2" novalidate @submit.prevent="saveRename(location.id)">
           <AppField v-model="name" :label="`Name of ${location.name}`" name="pantry-location-name" autocomplete="off" :disabled="locked" />
           <div class="flex gap-2">
-            <AppButton type="submit" label="Save" :disabled="locked" data-pantry-location-rename-save />
-            <AppButton variant="quiet" label="Cancel" @click="renaming = null" />
+            <AppButton type="submit" variant="secondary" label="Save" :disabled="locked" data-pantry-location-rename-save />
+            <AppButton variant="quiet" label="Cancel" @click="endRename(location.id)" />
           </div>
         </form>
-        <template v-else>
-          <p class="break-words font-medium">{{ location.name }}</p>
-          <div class="flex flex-wrap gap-2">
-            <AppButton variant="secondary" label="Rename" :aria-label="`Rename ${location.name}`" :disabled="locked" data-pantry-location-rename @click="startRename(location)" />
-            <AppButton variant="secondary" label="Up" :aria-label="`Move ${location.name} up`" :disabled="locked || index === 0" data-pantry-location-up @click="move(index, -1)" />
-            <AppButton variant="secondary" label="Down" :aria-label="`Move ${location.name} down`" :disabled="locked || index === locations.length - 1" data-pantry-location-down @click="move(index, 1)" />
-            <AppButton variant="secondary" label="Remove" :aria-label="`Remove ${location.name}`" :disabled="locked" data-pantry-location-remove @click="remove(location)" />
-          </div>
-        </template>
+        <div v-else class="flex min-h-(--kf-row) items-center gap-2">
+          <p class="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{{ location.name }}</p>
+          <AppMenu :label="`More for ${location.name}`" :items="menuOf(location, index)">
+            <template #trigger><AppIconButton icon="lucide:ellipsis" :label="`More for ${location.name}`" /></template>
+          </AppMenu>
+        </div>
       </li>
     </ul>
     <template #actions>

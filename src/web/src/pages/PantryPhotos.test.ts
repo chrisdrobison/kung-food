@@ -125,7 +125,7 @@ describe('Pantry: add from a photo', () => {
     mounted = await open()
 
     await vi.waitFor(() => expect(offered(mounted as App)).not.toBeNull())
-    expect(text(offered(mounted as App))).toBe('Add from a photo')
+    expect(text(offered(mounted as App))).toBe('From a photo')
   })
 
   it.each([

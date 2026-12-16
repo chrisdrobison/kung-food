@@ -199,6 +199,38 @@ public static class PantryRules
             Equals(s.Amount, amount) ? s : s with { Amount = amount }
         );
 
+    /// <summary>Moves a stock to another location, keeping its state and amount, added last there.</summary>
+    public static PantryChange MoveStock(HouseholdPantry pantry, Guid stockId, Guid locationId)
+    {
+        if (LocationOf(pantry, stockId) is not { } from)
+            return PantryChange.Refused(PantryProblem.NoSuchStock);
+        if (Find(pantry, locationId) is not { } to)
+            return PantryChange.Refused(PantryProblem.NoSuchLocation);
+        if (from.Id == to.Id)
+            return PantryChange.Unchanged;
+
+        var stock = from.Stock.Single(s => s.Id == stockId);
+        if (to.Stock.Any(s => s.FoodId == stock.FoodId))
+            return PantryChange.Refused(PantryProblem.FoodAlreadyStocked);
+        return PantryChange.Kept(
+            pantry with
+            {
+                Locations =
+                [
+                    .. pantry.Locations.Select(l =>
+                        l.Id == from.Id
+                            ? l with
+                            {
+                                Stock = [.. l.Stock.Where(s => s.Id != stockId)],
+                            }
+                        : l.Id == to.Id ? l with { Stock = [.. l.Stock, stock] }
+                        : l
+                    ),
+                ],
+            }
+        );
+    }
+
     public static PantryChange RemoveStock(HouseholdPantry pantry, Guid stockId) =>
         LocationOf(pantry, stockId) is not { } location
             ? PantryChange.Refused(PantryProblem.NoSuchStock)

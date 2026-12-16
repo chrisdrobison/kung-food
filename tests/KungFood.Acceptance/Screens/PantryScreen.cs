@@ -21,9 +21,20 @@ public sealed class PantryScreen(Device device)
 
     public async Task AddLocationAsync(string name)
     {
-        await Page.GetByLabel("New location").FillAsync(name);
+        var form = Page;
+        var field = Page.GetByLabel("New location");
+        await Expect(
+                field.Or(Page.GetByRole(AriaRole.Button, new() { Name = "More for the pantry" }))
+            )
+            .ToBeVisibleAsync();
+        if (!await field.IsVisibleAsync())
+        {
+            await MoreMenu.ChooseAsync(device, Page, "More for the pantry", "Add a location");
+            form = device.Page.GetByRole(AriaRole.Dialog);
+        }
+        await form.GetByLabel("New location").FillAsync(name);
         await device.Page.RunAndWaitForResponseAsync(
-            () => Page.Locator("[data-pantry-add-location]").ClickAsync(),
+            () => form.Locator("[data-pantry-add-location]").ClickAsync(),
             response => response.Url.EndsWith("/pantry/locations", StringComparison.Ordinal)
         );
         await Expect(LocationOf(name)).ToBeVisibleAsync();
@@ -31,15 +42,96 @@ public sealed class PantryScreen(Device device)
 
     public async Task AddFoodAsync(string location, string search)
     {
-        var section = LocationOf(location);
-        await section.GetByLabel($"Add a food to {location}").FillAsync(search);
-        var result = section.Locator("[data-pantry-food-result]").First;
+        await Page.GetByLabel("Add a food").FillAsync(search);
+        var place = Page.GetByLabel("Put in");
+        if (await place.CountAsync() > 0)
+            await place.SelectOptionAsync(new SelectOptionValue { Label = location });
+        var result = Page.Locator("[data-pantry-food-result]").First;
         await Expect(result).ToBeVisibleAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () => result.Locator("[data-pantry-add-food]").ClickAsync(),
             response => response.Url.EndsWith("/stock", StringComparison.Ordinal)
         );
+        await Expect(Page.Locator("[data-pantry-added]")).ToContainTextAsync($"to {location}.");
     }
+
+    public async Task SetStateAsync(string foodId, string state)
+    {
+        await RowOf(foodId).Locator("[data-pantry-state]").ClickAsync();
+        await device.Page.RunAndWaitForResponseAsync(
+            () =>
+                device
+                    .Page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = state, Exact = true })
+                    .ClickAsync(),
+            response => response.Url.EndsWith("/state", StringComparison.Ordinal)
+        );
+    }
+
+    public async Task MoveAsync(string foodId, string location)
+    {
+        await RowOf(foodId).Locator("[data-pantry-menu]").ClickAsync();
+        await device.Page.RunAndWaitForResponseAsync(
+            () =>
+                device
+                    .Page.GetByRole(
+                        AriaRole.Menuitem,
+                        new() { Name = $"Move to {location}", Exact = true }
+                    )
+                    .ClickAsync(),
+            response => response.Url.EndsWith("/location", StringComparison.Ordinal)
+        );
+    }
+
+    public async Task LocationsShouldSitSideBySideAsync()
+    {
+        var boxes = await LocationBoxesAsync();
+        for (var i = 1; i < boxes.Count; i++)
+        {
+            if (Math.Abs(boxes[i].Y - boxes[0].Y) > 2 || boxes[i].X < boxes[i - 1].X + 100)
+                throw new Exception($"Location {i + 1} is not beside location {i}");
+        }
+    }
+
+    public async Task LocationsShouldSitOneUnderTheOtherAsync()
+    {
+        var boxes = await LocationBoxesAsync();
+        for (var i = 1; i < boxes.Count; i++)
+        {
+            if (Math.Abs(boxes[i].X - boxes[0].X) > 2 || boxes[i].Y < boxes[i - 1].Y + 20)
+                throw new Exception($"Location {i + 1} is not under location {i}");
+        }
+    }
+
+    public async Task RowShouldBeAtMostAsync(string foodId, int height) =>
+        Within(await HeightAsync(RowOf(foodId)), max: height);
+
+    public async Task RowShouldBeAtLeastAsync(string foodId, int height) =>
+        Within(await HeightAsync(RowOf(foodId)), min: height);
+
+    private async Task<IReadOnlyList<(double X, double Y)>> LocationBoxesAsync()
+    {
+        var locations = Page.Locator("[data-pantry-location]");
+        await Expect(locations).ToHaveCountAsync(3);
+        var boxes = new List<(double X, double Y)>();
+        foreach (var section in await locations.AllAsync())
+        {
+            var box = (await section.BoundingBoxAsync())!;
+            boxes.Add((box.X, box.Y));
+        }
+        return boxes;
+    }
+
+    private static async Task<double> HeightAsync(ILocator row) =>
+        (await row.BoundingBoxAsync())!.Height;
+
+    private static void Within(double height, int? min = null, int? max = null)
+    {
+        if (height < (min ?? 0) || height > (max ?? double.MaxValue))
+            throw new Exception($"Expected a height of {min}..{max} px but it is {height} px");
+    }
+
+    private ILocator RowOf(string foodId) =>
+        Page.Locator($"[data-pantry-stock][data-food-id='{foodId}']");
 
     public async Task ShouldShowAsync(string location, string foodId, string state) =>
         await Expect(

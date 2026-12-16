@@ -110,8 +110,8 @@ An explanation is one short sentence: aim for 12 words, never more than 18. A cl
 1. Recipe editor with grouped ingredients. Done in epic 340 (issue 343): see "The recipe page and the editor" below.
 2. Import review (source beside draft).
 3. Week plan on desktop.
-4. Pantry and photo capture confirmation.
-5. Shopping list in store mode.
+4. Pantry and photo capture confirmation. The pantry page is done in epic 340 (issue 344): see "The shopping list and the pantry" below.
+5. Shopping list in store mode. The list's rows are done in epic 340 (issue 344), below.
 6. Library and search results.
 
 ## The recipe list and the side bar
@@ -133,3 +133,9 @@ The header is the title and the photo side by side, with everything above the in
 A cookbook page has Add recipes as its one filled button and a menu for editing, changing the order and deleting; each recipe card has a menu to remove it from the cookbook. History is a ruled list with Restore this version in a menu on each row. The Cooked section lists each cook with one menu (Edit, Delete) and is not drawn for a recipe never cooked.
 
 The editor has a bar at the top with the title, Cancel and Save recipe (the one filled button; "Save" on a phone). An ingredient, a group, a step and a note are each one line with a handle and a menu; the parts of an ingredient open when they have an error or the reader or AI was unsure of the line. See [ADR 0086](../decisions/0086-ingredients-first-and-one-line-editor.md); screenshots in `doc/screenshots/343-recipe-page-cookbooks-editor/`.
+
+## The shopping list and the pantry
+
+The shopping header is one line from 1024 px: the title, "3 of 14 checked", an info button for estimated weights (only when an item has one), the field "Add an item" with the filled Add, and a menu "More for the shopping list" (units, Put checked in pantry, Clear checked). A row is a checkbox, the name, the recipes in small muted type cut to one line, the amount and a menu "More for flour"; the whole row but the menu ticks the item. Aisles are one, two (from 1024 px) or three (from 1536 px) columns.
+
+The pantry header is the title with the number of foods, one field "Add a food" (with "Put in" when there are two or more locations), From a photo and a menu "More for the pantry" (Add a location, Manage locations). A row is the name, the amount, a state button (Have outlined, Low saffron, Out red) and a menu "More for Peas" (Set amount, Move to each other location, Remove from the location). Locations are a grid at least 18 rem wide. Rows are 38 px high with a mouse and at least 44 px on touch. See [ADR 0087](../decisions/0087-shopping-and-pantry-in-one-line-rows.md); screenshots in `doc/screenshots/344-shopping-and-pantry-lists/`.

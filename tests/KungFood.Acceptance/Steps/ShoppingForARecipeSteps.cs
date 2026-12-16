@@ -39,4 +39,13 @@ public sealed class ShoppingForARecipeSteps(AppScreens screens, RecipeSeeder rec
 
     [Then("{string} is ticked off on the shopping list")]
     public Task ThenItIsTickedOff(string food) => screens.Shopping.ShouldBeTickedAsync(food);
+
+    [When("I tap the amount of {string} on the shopping list")]
+    public Task WhenITapTheAmount(string food) => screens.Shopping.TapAsync(food, "amount");
+
+    [When("I tap the right end of the row of {string} on the shopping list")]
+    public Task WhenITapTheRightEnd(string food) => screens.Shopping.TapAsync(food, "right end");
+
+    [Then("{string} is not ticked off on the shopping list")]
+    public Task ThenItIsNotTickedOff(string food) => screens.Shopping.ShouldBeUncheckedAsync(food);
 }

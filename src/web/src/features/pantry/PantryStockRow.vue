@@ -1,40 +1,67 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import type { PantryAmount, PantryStockDetail, StockState } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
-import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import AppStateButton from '@/ui/AppStateButton.vue'
 import { amountDraft, amountHelp, amountText, parseAmount, unitChoices } from './pantryAmount'
 
-const props = defineProps<{ stock: PantryStockDetail; locked: boolean }>()
-const emit = defineEmits<{ state: [state: StockState]; amount: [amount: PantryAmount | null]; remove: [] }>()
+const props = defineProps<{
+  stock: PantryStockDetail
+  locationName: string
+  /** The locations that do not hold this food. */
+  moveTargets: { id: string; name: string }[]
+  /** Items are off while a change is on its way or the connection is down; the buttons stay on while one is on its way. */
+  locked: boolean
+  offline: boolean
+}>()
+const emit = defineEmits<{ state: [state: StockState]; amount: [amount: PantryAmount | null]; move: [locationId: string]; remove: [] }>()
 
-const stateChoices = [
-  { label: 'Have', value: 'Have' },
-  { label: 'Low', value: 'Low' },
-  { label: 'Out', value: 'Out' },
+const states: { state: StockState; tone: 'neutral' | 'caution' | 'bad' }[] = [
+  { state: 'Have', tone: 'neutral' },
+  { state: 'Low', tone: 'caution' },
+  { state: 'Out', tone: 'bad' },
 ]
 
 const shown = computed(() => amountText(props.stock.amount))
+const tone = computed(() => states.find((entry) => entry.state === props.stock.state)?.tone ?? 'neutral')
 const editing = ref(false)
 const text = ref('')
 const unit = ref('')
 const unreadable = ref(false)
+const row = ref<HTMLElement | null>(null)
 
-const choice = computed({
-  get: () => props.stock.state as string,
-  set: (value) => {
-    if (value && value !== props.stock.state) emit('state', value as StockState)
-  },
-})
+const stateItems = computed<MenuItem[]>(() =>
+  states.map(({ state }) => ({
+    label: state,
+    checked: props.stock.state === state,
+    disabled: props.locked,
+    onSelect: () => emit('state', state),
+  })),
+)
 
-function edit() {
+const items = computed((): MenuItem[] => [
+  { label: shown.value ? 'Change amount' : 'Set amount', disabled: props.locked, data: { 'data-pantry-amount-edit': '' }, onSelect: edit },
+  ...props.moveTargets.map((target) => ({
+    label: `Move to ${target.name}`,
+    disabled: props.locked,
+    data: { 'data-pantry-move': '', 'data-location-id': target.id },
+    onSelect: () => emit('move', target.id),
+  })),
+  { label: `Remove from ${props.locationName}`, danger: true, disabled: props.locked, data: { 'data-pantry-remove': '' }, onSelect: () => emit('remove') },
+])
+
+async function edit() {
   const draft = amountDraft(props.stock.amount)
   text.value = draft.text
   unit.value = draft.unit
   unreadable.value = false
   editing.value = true
+  await nextTick()
+  row.value?.querySelector<HTMLInputElement>('input[name="pantry-amount"]')?.focus()
 }
 
 function save() {
@@ -42,50 +69,38 @@ function save() {
   unreadable.value = amount === null
   if (!amount) return
   emit('amount', amount)
-  editing.value = false
+  close()
 }
 
 function clear() {
   emit('amount', null)
+  close()
+}
+
+function close() {
   editing.value = false
+  row.value?.querySelector<HTMLElement>('[data-pantry-menu]')?.focus()
 }
 </script>
 
 <template>
-  <li class="space-y-2 py-3" data-pantry-stock :data-stock-id="stock.id" :data-food-id="stock.foodId" :data-state="stock.state">
-    <div class="flex items-center justify-between gap-2">
-      <span class="min-w-0 break-words font-medium" data-pantry-stock-name>{{ stock.name }}</span>
-      <AppButton
-        variant="quiet"
-        label="Remove"
-        :aria-label="`Remove ${stock.name}`"
-        :disabled="locked"
-        data-pantry-remove
-        @click="emit('remove')"
-      />
+  <li ref="row" data-pantry-stock :data-stock-id="stock.id" :data-food-id="stock.foodId" :data-state="stock.state">
+    <div class="flex min-h-(--kf-row) items-center gap-2">
+      <span class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere] pointer-coarse:text-base" data-pantry-stock-name>{{ stock.name }}</span>
+      <span v-if="shown" class="shrink-0 text-sm font-medium tabular-nums" data-pantry-amount>{{ shown }}</span>
+      <AppMenu :label="`${stock.name}: ${stock.state}`" :items="stateItems">
+        <template #trigger>
+          <AppStateButton :label="stock.state" :name="`${stock.name}: ${stock.state}`" :tone="tone" :disabled="offline" data-pantry-state />
+        </template>
+      </AppMenu>
+      <AppMenu :label="`More for ${stock.name}`" :items="items">
+        <template #trigger><AppIconButton icon="lucide:ellipsis" :label="`More for ${stock.name}`" :disabled="offline" data-pantry-menu /></template>
+      </AppMenu>
     </div>
-    <AppSegmentedControl v-model="choice" :label="`State of ${stock.name}`" :options="stateChoices" :class="locked ? 'pointer-events-none opacity-60' : ''" />
-    <div v-if="!editing" class="flex flex-wrap items-center gap-2">
-      <span v-if="shown" class="font-medium tabular-nums" data-pantry-amount>{{ shown }}</span>
-      <AppButton
-        variant="quiet"
-        :label="shown ? 'Change amount' : 'Set amount'"
-        :aria-label="`${shown ? 'Change' : 'Set'} the amount of ${stock.name}`"
-        :disabled="locked"
-        data-pantry-amount-edit
-        @click="edit"
-      />
-    </div>
-    <form v-else class="space-y-2" novalidate data-pantry-amount-form @submit.prevent="save">
+    <form v-if="editing" class="space-y-2 pb-2" novalidate data-pantry-amount-form @submit.prevent="save">
       <div class="flex items-start gap-2">
         <div class="min-w-0 flex-1">
-          <AppField
-            v-model="text"
-            :label="`Amount of ${stock.name}`"
-            name="pantry-amount"
-            inputmode="decimal"
-            autocomplete="off"
-          />
+          <AppField v-model="text" :label="`Amount of ${stock.name}`" name="pantry-amount" inputmode="decimal" autocomplete="off" />
         </div>
         <div class="w-36 shrink-0">
           <AppSelect v-model="unit" :label="`Unit of ${stock.name}`" name="pantry-unit" :options="unitChoices" />
@@ -95,7 +110,7 @@ function clear() {
       <div class="flex flex-wrap gap-2">
         <AppButton type="submit" label="Save" :disabled="locked" data-pantry-amount-save />
         <AppButton v-if="stock.amount" variant="secondary" label="Clear" :disabled="locked" data-pantry-amount-clear @click="clear" />
-        <AppButton variant="quiet" label="Cancel" @click="editing = false" />
+        <AppButton variant="quiet" label="Cancel" @click="close" />
       </div>
     </form>
   </li>

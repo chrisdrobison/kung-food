@@ -59,6 +59,35 @@ public class StockingThePantryByHand
     }
 
     [Test]
+    public async Task A_moved_stock_keeps_its_state_and_amount_and_is_gone_from_the_old_location()
+    {
+        var sam = await App.NewHouseholdAsync();
+        await App.AddLocation(sam, "Freezer");
+        var made = await App.AddLocation(sam, "Fridge");
+        var freezer = made.Value.Location("Freezer");
+        var fridge = made.Value.Location("Fridge");
+        var stocked = await App.Stock(
+            sam,
+            freezer.Id,
+            "green-pea",
+            StockState.Low,
+            numerator: 2,
+            denominator: 1,
+            unit: "cup"
+        );
+        var peas = stocked.Value.Stocked("Freezer", "green-pea").Stock;
+
+        var moved = await App.Send<Result<PantryView>>(
+            new MovePantryStock(sam, peas.Id, fridge.Id)
+        );
+
+        var pantry = await App.Pantry(sam);
+        await Assert.That(moved.Value.Version).IsEqualTo(stocked.Value.Version + 1);
+        await Assert.That(pantry.Location("Freezer").Stock).IsEmpty();
+        await Assert.That(pantry.Stocked("Fridge", "green-pea").Stock).IsEqualTo(peas);
+    }
+
+    [Test]
     public async Task An_amount_of_one_and_a_half_kilograms_is_read_back_exactly_and_can_be_cleared()
     {
         var sam = await App.NewHouseholdAsync();

@@ -84,6 +84,53 @@ public class StockOfThePantry
     }
 
     [Test]
+    public async Task A_stock_moves_with_its_id_state_and_amount_and_is_added_last_in_the_other_location()
+    {
+        PantryRules.TryAmount(2, 1, "cup", out var amount);
+        var lowAndMeasured = PantryRules
+            .SetAmount(
+                PantryRules.SetState(WithPeas, Stock, StockState.Low).Changed!,
+                Stock,
+                amount
+            )
+            .Changed!;
+        var withRice = PantryRules
+            .AddStock(lowAndMeasured, Fridge, Guid.NewGuid(), "rice", StockState.Have, null)
+            .Changed!;
+
+        var moved = PantryRules.MoveStock(withRice, Stock, Fridge).Changed!;
+
+        await Assert.That(moved.Locations[0].Stock).IsEmpty();
+        await Assert
+            .That(moved.Locations[1].Stock.Select(s => s.FoodId))
+            .IsEquivalentTo(["rice", "peas"]);
+        await Assert
+            .That(moved.Locations[1].Stock[^1])
+            .IsEqualTo(new PantryStock(Stock, "peas", StockState.Low, amount));
+    }
+
+    [Test]
+    public async Task A_stock_does_not_move_to_where_its_food_is_already_stocked_or_to_where_it_is_or_to_nowhere()
+    {
+        var both = PantryRules
+            .AddStock(WithPeas, Fridge, Guid.NewGuid(), "peas", StockState.Out, null)
+            .Changed!;
+
+        await Assert
+            .That(PantryRules.MoveStock(both, Stock, Fridge).Problem)
+            .IsEqualTo(PantryProblem.FoodAlreadyStocked);
+        await Assert
+            .That(PantryRules.MoveStock(WithPeas, Stock, Freezer))
+            .IsEqualTo(PantryChange.Unchanged);
+        await Assert
+            .That(PantryRules.MoveStock(WithPeas, Stock, Guid.NewGuid()).Problem)
+            .IsEqualTo(PantryProblem.NoSuchLocation);
+        await Assert
+            .That(PantryRules.MoveStock(WithPeas, Guid.NewGuid(), Fridge).Problem)
+            .IsEqualTo(PantryProblem.NoSuchStock);
+    }
+
+    [Test]
     public async Task Removing_a_stock_leaves_the_location()
     {
         var removed = PantryRules.RemoveStock(WithPeas, Stock).Changed!;

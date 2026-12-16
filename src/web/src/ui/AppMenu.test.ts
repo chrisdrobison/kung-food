@@ -146,3 +146,47 @@ describe('AppMenu choosing an item', () => {
     expect(item.getAttribute('href')).toBe('/file')
   })
 })
+
+describe('AppMenu items that are checked or not', () => {
+  const entriesOfAnyKind = () => [...document.body.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
+
+  it('draws them as menu item checkboxes that say which is on', async () => {
+    const { trigger } = mountMenu([
+      { label: 'Have', checked: true },
+      { label: 'Low', checked: false },
+      { label: 'Move' },
+    ])
+
+    await openByKeyboard(trigger())
+
+    const [have, low, move] = entriesOfAnyKind()
+    expect(have!.getAttribute('role')).toBe('menuitemcheckbox')
+    expect(have!.getAttribute('aria-checked')).toBe('true')
+    expect(low!.getAttribute('role')).toBe('menuitemcheckbox')
+    expect(low!.getAttribute('aria-checked')).toBe('false')
+    expect(move!.getAttribute('role')).toBe('menuitem')
+  })
+
+  it('runs an unchecked one after the menu has closed and focus is back, and does nothing for the checked one', async () => {
+    const seen: (Element | null)[] = []
+    const same = vi.fn()
+    const { trigger, menu } = mountMenu([
+      { label: 'Have', checked: true, onSelect: same },
+      { label: 'Low', checked: false, onSelect: () => seen.push(document.activeElement) },
+    ])
+    await openByKeyboard(trigger())
+
+    entriesOfAnyKind()[0]!.click()
+    await vi.waitFor(() => expect(menu()).toBeNull())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(same).not.toHaveBeenCalled()
+
+    await openByKeyboard(trigger())
+    const low = entriesOfAnyKind()[1]!
+    low.click()
+
+    await vi.waitFor(() => expect(seen).toHaveLength(1))
+    expect(menu()).toBeNull()
+    expect(seen[0]).toBe(trigger())
+  })
+})

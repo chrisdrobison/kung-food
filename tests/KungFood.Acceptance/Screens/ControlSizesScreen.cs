@@ -63,7 +63,7 @@ public sealed class ControlSizesScreen(Device device)
 
     public async Task EveryControlShouldHaveATapAreaAsync(int width, int height)
     {
-        await Expect(Main.GetByRole(AriaRole.Heading)).ToBeVisibleAsync();
+        await Expect(Main.GetByRole(AriaRole.Heading).First).ToBeVisibleAsync();
         var missed = new List<string>();
         foreach (var role in ControlRoles)
         {

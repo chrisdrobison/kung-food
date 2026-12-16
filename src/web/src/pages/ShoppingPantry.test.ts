@@ -4,6 +4,7 @@ import type { PantryDetail, ShoppingItemDetail, ShoppingListDetail } from '@/api
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
+import { chooseFromMenu, menuButton, menuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -33,6 +34,8 @@ const withItems = (...items: ShoppingItemDetail[]) => {
   list = { aisles: [{ items }], version: 1 }
 }
 
+const apps: { unmount: () => void }[] = []
+
 async function open(extra: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
   stubViewport(1360)
   stubContainerWidth(1120)
@@ -55,6 +58,7 @@ async function open(extra: Record<string, (request: Request) => Response | Promi
     },
     true,
   )
+  apps.push(app)
   await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]').length).toBeGreaterThan(0))
   return app
 }
@@ -66,8 +70,10 @@ const selectOf = (foodId: string) => rowOf(foodId).querySelector<HTMLSelectEleme
 const ticked = (foodId: string) => rowOf(foodId).querySelector('[role="checkbox"]')!.getAttribute('aria-checked') === 'true'
 const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim()
 
+const listMenu = (app: Awaited<ReturnType<typeof open>>) => menuButton(app.root, 'More for the shopping list')!
+
 async function openSheet(app: Awaited<ReturnType<typeof open>>) {
-  app.root.querySelector<HTMLButtonElement>('[data-shopping-put-in-pantry]')!.click()
+  await chooseFromMenu(listMenu(app), 'Put checked in pantry')
   await vi.waitFor(() => expect(sheet()).not.toBeNull())
 }
 
@@ -94,6 +100,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  apps.splice(0).forEach((app) => app.unmount())
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
@@ -104,8 +111,8 @@ describe('putting checked items in the pantry', () => {
     withItems(item(3, 'unicorn glitter', null), item(4, 'Lemon', 'lemon', false))
     const app = await open()
 
-    expect(app.root.querySelector('[data-shopping-clear]')).not.toBeNull()
-    expect(app.root.querySelector('[data-shopping-put-in-pantry]')).toBeNull()
+    await openMenu(listMenu(app))
+    expect(menuEntries().map((entry) => entry.textContent?.trim())).toEqual(['Show metric units', 'Clear checked'])
   })
 
   it('lists each checked food once, ticked, in the location it is stocked in else the first, and says how many are not foods', async () => {
@@ -208,6 +215,7 @@ describe('putting checked items in the pantry', () => {
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
     window.dispatchEvent(new Event('offline'))
 
-    await vi.waitFor(() => expect(app.root.querySelector<HTMLButtonElement>('[data-shopping-put-in-pantry]')!.disabled).toBe(true))
+    await openMenu(listMenu(app))
+    await vi.waitFor(() => expect(menuEntries().find((entry) => entry.textContent?.trim() === 'Put checked in pantry')!.hasAttribute('data-disabled')).toBe(true))
   })
 })

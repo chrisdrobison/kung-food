@@ -15,10 +15,13 @@ const props = withDefaults(
     held: string[]
     locked?: boolean
     start?: string
+    /** What it says when every food found is held already. */
+    heldNote?: string
+    hideLabel?: boolean
   }>(),
-  { start: '' },
+  { start: '', heldNote: 'Already here.' },
 )
-const emit = defineEmits<{ choose: [food: KnownFoodDetail] }>()
+const emit = defineEmits<{ choose: [food: KnownFoodDetail]; typing: [] }>()
 
 const text = ref(props.start)
 const found = ref<KnownFoodDetail[] | null>(null)
@@ -31,6 +34,9 @@ let pending: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 
 watch(text, search, { immediate: true })
+watch(text, (value) => {
+  if (value) emit('typing')
+})
 
 function search(value: string) {
   clearTimeout(timer)
@@ -69,14 +75,18 @@ function choose(food: KnownFoodDetail) {
   text.value = ''
   found.value = null
 }
+
+const field = ref<HTMLElement | null>(null)
+defineExpose({ focus: () => field.value?.querySelector('input')?.focus() })
 </script>
 
 <template>
-  <div class="space-y-2" data-pantry-add-food-form>
-    <AppSearchField v-model="text" :label="label" :maxlength="100" clear-label="Clear the food search" @clear="text = ''" />
+  <div ref="field" class="space-y-2" data-pantry-add-food-form>
+    <AppSearchField v-model="text" :label="label" :hide-label="hideLabel" :placeholder="hideLabel ? label : undefined" :maxlength="100" clear-label="Clear the food search" @clear="text = ''" />
+    <slot v-if="text.trim()" name="before-results" />
     <p v-if="searching" class="text-ink-muted">Looking for foods…</p>
     <p v-else-if="found && choices.length === 0" class="text-ink-muted" data-pantry-food-nothing>
-      {{ found.length === 0 ? 'No food by that name.' : 'Already here.' }}
+      {{ found.length === 0 ? 'No food by that name.' : heldNote }}
     </p>
     <ul v-if="choices.length > 0" class="divide-y divide-line" data-pantry-food-results>
       <li v-for="food in choices" :key="food.id" class="flex items-center justify-between gap-2 py-1" data-pantry-food-result :data-food-id="food.id">

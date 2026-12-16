@@ -248,6 +248,22 @@ public static class PantryHandlers
     }
 
     public static Task<Result<PantryView>> Handle(
+        MovePantryStock command,
+        IPantryRepository pantry,
+        IHouseholdNotices notices,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    ) =>
+        ChangeAsync(
+            command.Caller,
+            current => PantryRules.MoveStock(current, command.StockId, command.LocationId),
+            pantry,
+            notices,
+            foods,
+            cancellationToken
+        );
+
+    public static Task<Result<PantryView>> Handle(
         RemovePantryStock command,
         IPantryRepository pantry,
         IHouseholdNotices notices,

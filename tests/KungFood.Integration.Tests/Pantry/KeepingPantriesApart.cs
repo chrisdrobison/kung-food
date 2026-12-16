@@ -34,6 +34,9 @@ public class KeepingPantriesApart
         var theirState = await App.Send<Result<PantryView>>(
             new SetPantryStockState(alex, peas.Id, StockState.Out)
         );
+        var theirMove = await App.Send<Result<PantryView>>(
+            new MovePantryStock(alex, peas.Id, freezer.Id)
+        );
         var theirDelete = await App.Send<Result<PantryView>>(new RemovePantryStock(alex, peas.Id));
         await App.AddLocation(alex, "Freezer");
 
@@ -43,6 +46,7 @@ public class KeepingPantriesApart
         await Assert.That(theirRemove.HasError<NoSuchPantryLocation>()).IsTrue();
         await Assert.That(theirOrder.HasError<PantryOrderInvalid>()).IsTrue();
         await Assert.That(theirState.HasError<NoSuchPantryStock>()).IsTrue();
+        await Assert.That(theirMove.HasError<NoSuchPantryStock>()).IsTrue();
         await Assert.That(theirDelete.HasError<NoSuchPantryStock>()).IsTrue();
         var ours = (await App.Pantry(sam)).Stocked("Freezer", "green-pea");
         await Assert.That(ours.Stock.State).IsEqualTo(StockState.Have);

@@ -58,7 +58,12 @@ public sealed class ShoppingScreen(Device device)
 
     public async Task PutCheckedInPantryAsync()
     {
-        await Page.Locator("[data-shopping-put-in-pantry]").ClickAsync();
+        await MoreMenu.ChooseAsync(
+            device,
+            Page,
+            "More for the shopping list",
+            "Put checked in pantry"
+        );
         var confirm = Dialog.Locator("[data-pantry-put-confirm]");
         await Expect(confirm).ToBeVisibleAsync();
         await device.Page.RunAndWaitForResponseAsync(
@@ -69,6 +74,36 @@ public sealed class ShoppingScreen(Device device)
         );
         await Expect(Page.Locator("[data-shopping-pantry-notice]")).ToBeVisibleAsync();
     }
+
+    // A finger lands on whatever is at the point, so a tap here is by position, as a person's is.
+    public async Task TapAsync(string foodId, string part)
+    {
+        var item = ItemOf(foodId);
+        var box = item.Locator("[data-shopping-check] [role=checkbox]");
+        var checkedNow = await box.IsCheckedAsync();
+        var area = part == "amount" ? item.Locator("[data-shopping-amount]") : item;
+        var at = (await area.BoundingBoxAsync())!;
+        var x = part == "amount" ? at.X + at.Width / 2 : at.X + at.Width - 70;
+        var y = part == "amount" ? at.Y + at.Height / 2 : at.Y + 4;
+        await device.Page.RunAndWaitForResponseAsync(
+            () => device.Page.Touchscreen.TapAsync((float)x, (float)y),
+            response => response.Url.EndsWith("/checked", StringComparison.Ordinal)
+        );
+        if (checkedNow)
+            await Expect(box).Not.ToBeCheckedAsync();
+        else
+            await Expect(box).ToBeCheckedAsync();
+    }
+
+    public async Task ShouldBeUncheckedAsync(string foodId) =>
+        await Expect(ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]"))
+            .Not.ToBeCheckedAsync();
+
+    public async Task RowShouldBeAtMostAsync(string foodId, int height) =>
+        Within(await HeightAsync(ItemOf(foodId)), max: height);
+
+    public async Task RowShouldBeAtLeastAsync(string foodId, int height) =>
+        Within(await HeightAsync(ItemOf(foodId)), min: height);
 
     public async Task ShouldBeTickedAsync(string foodId) =>
         await Expect(ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]"))
@@ -124,6 +159,15 @@ public sealed class ShoppingScreen(Device device)
 
     public async Task ShouldNotHaveReloadedAsync() =>
         await Expect(device.Page.Locator("html")).ToHaveJSPropertyAsync("keptOpen", true);
+
+    private static async Task<double> HeightAsync(ILocator row) =>
+        (await row.BoundingBoxAsync())!.Height;
+
+    private static void Within(double height, int? min = null, int? max = null)
+    {
+        if (height < (min ?? 0) || height > (max ?? double.MaxValue))
+            throw new Exception($"Expected a height of {min}..{max} px but it is {height} px");
+    }
 
     private ILocator ItemOf(string foodId) =>
         Page.Locator($"[data-shopping-item][data-food-id='{foodId}']");
