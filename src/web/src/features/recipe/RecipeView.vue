@@ -98,12 +98,12 @@ const menu = computed<MenuItem[]>(() => {
           Saved by an assistant{{ recipe.source.tokenName ? ` (token: ${recipe.source.tokenName})` : ''
           }}<template v-if="recipe.source.link">
             from
-            <a :href="recipe.source.link.url" target="_blank" rel="noopener noreferrer" class="underline">{{ recipe.source.link.host }}<span class="sr-only"> (opens in a new tab)</span></a></template
+            <a :href="recipe.source.link.url" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-(--kf-hit) items-center [overflow-wrap:anywhere] underline">{{ recipe.source.link.host }}<span class="sr-only"> (opens in a new tab)</span></a></template
           >
         </p>
         <p v-else-if="recipe.source?.kind === 'page'" class="text-ink-muted" data-recipe-source>
           Imported from
-          <a :href="recipe.source.url" target="_blank" rel="noopener noreferrer" class="underline">{{ recipe.source.host }}<span class="sr-only"> (opens in a new tab)</span></a>
+          <a :href="recipe.source.url" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-(--kf-hit) items-center [overflow-wrap:anywhere] underline">{{ recipe.source.host }}<span class="sr-only"> (opens in a new tab)</span></a>
         </p>
         <RecipeFactsRow :recipe="recipe" :factor="factor" />
       </div>
@@ -122,7 +122,7 @@ const menu = computed<MenuItem[]>(() => {
         <p v-if="blocked" :id="offlineNeeds" class="mt-2 text-sm text-ink-muted" data-offline-needs>These need a connection: plan, shopping, cooked, download and delete.</p>
         <p v-if="timerRunning" class="mt-2" data-cook-timer-note>
           A cook mode timer is still running.
-          <RouterLink :to="`/recipes/${recipe.id}/cook`" class="underline">Open cook mode</RouterLink>
+          <RouterLink :to="`/recipes/${recipe.id}/cook`" class="inline-flex min-h-(--kf-hit) items-center underline">Open cook mode</RouterLink>
           to see it.
         </p>
         <RecipePlannedLine :recipe-id="recipe.id" :offline="offline" :refresh="plannedAgain" />

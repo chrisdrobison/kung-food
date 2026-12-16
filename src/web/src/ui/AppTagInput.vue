@@ -117,7 +117,7 @@ async function remove(label: string) {
         enterkeyhint="done"
         size="md"
         class="min-w-40 flex-1"
-        :ui="{ base: 'min-h-(--kf-control) px-(--kf-px) text-(length:--kf-field-text)' }"
+        :ui="{ base: 'min-h-[max(var(--kf-control),var(--kf-hit))] px-(--kf-px) text-(length:--kf-field-text)' }"
         role="combobox"
         aria-autocomplete="list"
         :aria-expanded="open"

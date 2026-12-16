@@ -47,7 +47,7 @@ const method = computed(() => aiMethodSentence(props.draft))
   <section v-else aria-labelledby="import-source" class="space-y-3" data-source-panel>
     <h2 id="import-source" class="text-lg font-semibold">The page</h2>
     <p>
-      <a v-if="linkable(sourceUrl)" :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="font-semibold underline" data-source-link>
+      <a v-if="linkable(sourceUrl)" :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-(--kf-hit) items-center [overflow-wrap:anywhere] font-semibold underline" data-source-link>
         {{ draft.title || host }}<span class="sr-only"> (opens in a new tab)</span>
       </a>
       <span v-else class="font-semibold">{{ draft.title || host }}</span>

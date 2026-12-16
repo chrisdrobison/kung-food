@@ -28,7 +28,7 @@ const discard = ref<InstanceType<typeof DiscardImport> | null>(null)
     <RouterLink
       :to="{ name: 'import', params: { importId: item.id } }"
       :aria-describedby="statusId"
-      class="col-start-1 row-start-1 min-w-0 font-medium break-words underline"
+      class="col-start-1 row-start-1 flex min-h-(--kf-hit) min-w-0 items-center font-medium [overflow-wrap:anywhere] underline"
       data-import-open
       >{{ item.name }}</RouterLink
     >

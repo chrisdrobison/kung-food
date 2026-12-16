@@ -26,7 +26,8 @@ const id = useId()
       :disabled="disabled"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="error ? `${id}-error` : undefined"
-      class="min-h-(--kf-control) w-full rounded-md border border-line-strong bg-surface px-2 text-(length:--kf-field-text) text-ink"
+      :class="hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)'"
+      class="w-full rounded-md border border-line-strong bg-surface px-2 text-(length:--kf-field-text) text-ink"
     >
       <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
     </select>

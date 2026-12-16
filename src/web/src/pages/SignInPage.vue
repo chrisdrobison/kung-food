@@ -67,7 +67,7 @@ async function submit() {
 
     <p class="text-ink-muted">
       New here?
-      <RouterLink :to="{ name: 'register', query: carried }" class="font-medium text-primary underline">
+      <RouterLink :to="{ name: 'register', query: carried }" class="inline-flex min-h-(--kf-hit) items-center font-medium text-primary underline">
         Create an account
       </RouterLink>
     </p>
