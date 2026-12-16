@@ -1,0 +1,82 @@
+---
+name: slice
+description: Deliver one Kung Food slice from issue to open pull request, or clean up after one merges. Use when starting or continuing a slice, choosing the next work ("continue"), or when the user says a PR is merged or asks to clean up.
+---
+
+# Slice
+
+One session delivers one slice: one issue, one branch, one pull request. The session is archived when the PR merges, so anything the next session needs goes in the repo, the issue or the PR.
+
+**The PR merged, or the user says "clean up"?** Follow [CLEANUP.md](CLEANUP.md) instead of the steps below.
+
+## 1. Pick
+
+Skip this when the user named the work. Otherwise take the next slice of a large open epic (label `epic`, GitHub project 3) over small "Not built" leftovers, which wait until the user asks. If several epics are open, recommend one and ask.
+
+Done when the user has named or agreed the work.
+
+## 2. Issue
+
+Read the epic, its plan and the ADRs it builds on, then settle the design yourself: the rules, the numbers, the words on screen, what is left out. Open an issue labelled `slice` (or `bug`, `platform`) with What, Given/When/Then scenarios and Not in this slice. Add it to the project and set it In Progress (commands in [CLEANUP.md](CLEANUP.md#project-commands)).
+
+Done when every scenario is checkable and an implementer would have no design question left.
+
+## 3. Build
+
+Cut the branch `<issue>-<slug>` from the current `origin/main`, in a worktree. Always branch from `main`, never from another open PR.
+
+Give the code and tests to a Sonnet sub-agent working in that worktree; keep design, review and edits of a few lines yourself. The brief is all it knows, so it holds:
+
+- the issue number, the files and ADRs to read, and the design with its numbers and exact words
+- one test tier for each behaviour, the failing test seen red first, and an honest report of which were not
+- for new UI: one short sentence of explanation per section at most, longer text behind the info popover, and screenshots (below)
+- the documents hard rule 6 in `CLAUDE.md` asks for; an accepted ADR keeps its original lines and gains "Added later: see ..."
+- the limits: leave changes uncommitted, checks only through `./build.ps1`, the Docker lock below, no model calls, no `aws` or `claude` CLI, no reading `~/.aws`, stop only processes it started
+- the report back: existing tests changed and why, each check with counts, choices the brief did not settle, what was not verified
+
+Screenshots go in `doc/screenshots/<issue>-<slug>/` at desktop and phone width, from Vite with `/api` stubbed by Playwright. The script stays in the scratch folder.
+
+## 4. Review
+
+Read the whole diff and look at every screenshot. The sub-agent's report is a claim: check it against the code. Send back or fix walls of UI text, a rule tested in two tiers, a comment that restates code, and a doc that says more than was built.
+
+Done when you would defend every line, and `git status` shows no backup file, temporary page or generated `*.feature.cs`.
+
+## 5. Check
+
+Commit, merge `origin/main` in, then run these yourself:
+
+```
+./build.ps1 Build --configuration Release
+./build.ps1 All
+```
+
+A Debug build reformats `build/build.cs`; restore it with `git checkout build/build.cs`.
+
+`All`, `Test-Integration`, `Test-Acceptance`, `Test-Docker` and `Run` use Docker, which every session shares. Take the lock first and release it when the run ends, pass or fail:
+
+```
+LOCK="$(git rev-parse --path-format=absolute --git-common-dir)/docker.lock"
+until mkdir "$LOCK" 2>/dev/null; do sleep 20; done
+./build.ps1 All
+rmdir "$LOCK"
+```
+
+Run it in the background. Release only a lock you took; if one seems abandoned, ask the user. `pgrep -f "KungFood.AppHost/bin"` finds a system the user is running, which makes these tiers fail: ask them to stop it.
+
+Done when both exit 0 on the commit you will push.
+
+## 6. Pull request
+
+Push and open the PR against `main` without asking. The body starts with `Closes #<issue>`, then What it does, Screenshots, Worth a look, Tests, Checks (with counts), Not checked. Embed screenshots by raw GitHub URL pinned to the commit SHA. Say plainly which tests were never seen failing and what nobody has tried.
+
+Once the PR is open, CI does the checking: push updates without running `All` again. Take in `main` with a merge commit, never a rebase or force-push.
+
+Done when the PR is open and the user knows what to try, what to doubt, and that merging is theirs.
+
+## Standing limits
+
+- The repository is public. Keep the user's photos, recipes, addresses and machine paths out of it; fixtures are invented.
+- A real model call costs money and needs the user's yes each time. Never change anything in AWS.
+- AI proposals a member confirms need only be close. Make correcting them easy instead of tuning again.
+- Evaluation and spike programs stay in the scratch folder; their findings go in the ADR.
