@@ -20,7 +20,9 @@ public class SearchingRecipes
         string title,
         string[]? lines = null,
         string[]? steps = null,
-        string[]? notes = null
+        string[]? notes = null,
+        int? prep = null,
+        int? cook = null
     ) =>
         (
             await App.Send<Result<Recipe>>(
@@ -43,7 +45,7 @@ public class SearchingRecipes
                         ),
                     ],
                     [new StepGroupDraft(null, [.. (steps ?? []).Select(s => new StepDraft(s))])],
-                    Facts: new RecipeFactsDraft(Notes: notes)
+                    Facts: new RecipeFactsDraft(PrepMinutes: prep, CookMinutes: cook, Notes: notes)
                 )
             )
         ).Value;
@@ -53,9 +55,11 @@ public class SearchingRecipes
     {
         var sam = await App.NewHouseholdAsync();
         var step = string.Concat(Enumerable.Repeat("Stir the pot slowly. ", 12)) + "Add saffron.";
-        await Wrote(sam, "Paella", steps: [step]);
+        await Wrote(sam, "Paella", steps: [step], prep: 15, cook: 45);
 
         var found = await Found(sam, "saffron");
+
+        await Assert.That(found[0].ShownMinutes).IsEqualTo(60);
 
         await Assert.That(found[0].Match!.Text.Length).IsLessThanOrEqualTo(120);
         await Assert.That(found[0].Match!.Text).Contains("saffron");

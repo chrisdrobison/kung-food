@@ -5,6 +5,7 @@ import { clearOffline, readOffline, writeOffline } from '@/features/offline/offl
 import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { stubViewport } from '@/test/viewport'
 
 const recipes = `/api/households/${householdId}/recipes`
 const item = (id: string, title: string, tags: string[]): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags })
@@ -36,30 +37,38 @@ const answers = (extra: Answers = {}): Answers => ({
   ...extra,
 })
 
-async function open(path: string, extra: Answers = {}) {
+// The tags are edited in the Filter sheet, which opens in the body.
+const sheet = () => document.body
+async function open(path: string, extra: Answers = {}, withSheet = true) {
   const app = await mountRoutedApp(path, answers(extra), true)
   mounted.push(app)
-  await vi.waitFor(() => expect(app.root.querySelector('[data-tag-filter]')).not.toBeNull())
+  await vi.waitFor(() => expect(app.root.querySelector('[data-filter-open]')).not.toBeNull())
   await app.settle()
+  if (withSheet) {
+    app.root.querySelector<HTMLButtonElement>('[data-filter-open]')!.click()
+    await vi.waitFor(() => expect(sheet().querySelector('[data-tag-filter]')).not.toBeNull())
+  }
   return app
 }
 
-const toggles = (app: App) => [...app.root.querySelectorAll('[data-tag-toggle]')].map((b) => b.getAttribute('aria-label'))
-const rowTags = (app: App) => [...app.root.querySelectorAll('[data-row-tags]')].map((e) => e.textContent?.trim())
-const notice = (app: App) => app.root.querySelector('[data-tag-rename-notice]')!.textContent!.trim()
+const toggles = () => [...sheet().querySelectorAll('[data-tag-toggle]')].map((b) => b.getAttribute('aria-label'))
+const sideTags = (app: App) => [...app.root.querySelectorAll('[data-side-group="tags"] [data-side-entry]')].map((a) => a.getAttribute('aria-label'))
+const notice = () => sheet().querySelector('[data-tag-rename-notice]')!.textContent!.trim()
+const newName = () => sheet().querySelector<HTMLInputElement>('[data-tag-rename-name] input')!
 
 async function rename(app: App, from: string, to: string) {
-  app.root.querySelector<HTMLButtonElement>('[data-tag-rename-open]')!.click()
-  await vi.waitFor(() => expect(app.root.querySelector('[data-tag-rename] select')).not.toBeNull())
-  const select = app.root.querySelector<HTMLSelectElement>('[data-tag-rename] select')!
+  sheet().querySelector<HTMLButtonElement>('[data-tag-rename-open]')!.click()
+  await vi.waitFor(() => expect(sheet().querySelector('[data-tag-rename] select')).not.toBeNull())
+  const select = sheet().querySelector<HTMLSelectElement>('[data-tag-rename] select')!
   select.value = from
   select.dispatchEvent(new Event('change', { bubbles: true }))
-  app.type(app.input('New name'), to)
-  app.root.querySelector<HTMLButtonElement>('[data-tag-rename-save]')!.click()
+  app.type(newName(), to)
+  sheet().querySelector<HTMLButtonElement>('[data-tag-rename-save]')!.click()
   await app.settle()
 }
 
 beforeEach(async () => {
+  stubViewport(1360)
   await clearOffline()
   sent = []
   stored = [item('a', 'Lentil soup', ['Weeknight', 'Vegetarian']), item('b', 'Barley stew', ['Weeknight']), item('c', 'Pancakes', [])]
@@ -75,11 +84,11 @@ describe('renaming a tag from the recipe list', () => {
   it('sends the old and new name, then shows the new tag on its recipes and in the filter', async () => {
     const app = await open('/recipes')
     await rename(app, 'Weeknight', 'Dinner')
-    await vi.waitFor(() => expect(notice(app)).toBe('Renamed Weeknight to Dinner.'))
+    await vi.waitFor(() => expect(notice()).toBe('Renamed Weeknight to Dinner.'))
     expect(sent).toEqual([{ from: 'Weeknight', to: 'Dinner' }])
-    expect(rowTags(app)).toEqual(['Dinner, Vegetarian', 'Dinner'])
-    await vi.waitFor(() => expect(toggles(app)).toEqual(['Dinner (2)', 'Vegetarian (1)']))
-    expect(app.root.querySelector('[data-tag-rename-name]')).toBeNull()
+    await vi.waitFor(() => expect(toggles()).toEqual(['Dinner (2)', 'Vegetarian (1)']))
+    await vi.waitFor(() => expect(sideTags(app)).toEqual(['Dinner, 2 recipes', 'Vegetarian, 1 recipe']))
+    expect(sheet().querySelector('[data-tag-rename-name]')).toBeNull()
   })
 
   it('follows a chosen filter to the new name in the address', async () => {
@@ -101,7 +110,7 @@ describe('renaming a tag from the recipe list', () => {
   it('refuses a blank name in words without asking the server', async () => {
     const app = await open('/recipes')
     await rename(app, 'Weeknight', '  ')
-    expect(app.root.querySelector('[data-tag-rename]')!.textContent).toContain('Give the tag a name.')
+    expect(sheet().querySelector('[data-tag-rename]')!.textContent).toContain('Give the tag a name.')
     expect(sent).toEqual([])
   })
 
@@ -112,22 +121,35 @@ describe('renaming a tag from the recipe list', () => {
     )
     const app = await open('/recipes', { [`POST ${recipes}/tags/rename`]: () => refusal.clone() })
     await rename(app, 'Weeknight', 'Dinner')
-    expect(app.root.querySelector('[data-tag-rename]')!.textContent).toContain('No recipe in this household has that tag.')
-    expect(app.root.querySelector('[data-tag-rename-save]')).not.toBeNull()
+    expect(sheet().querySelector('[data-tag-rename]')!.textContent).toContain('No recipe in this household has that tag.')
+    expect(sheet().querySelector('[data-tag-rename-save]')).not.toBeNull()
   })
 
   it('is off without a connection, and says so', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-    const app = await open('/recipes')
-    expect(app.root.querySelector<HTMLButtonElement>('[data-tag-rename-open]')!.disabled).toBe(true)
-    expect(app.root.querySelector('[data-tag-rename-offline]')!.textContent).toBe('Renaming a tag needs a connection.')
+    await open('/recipes')
+    expect(sheet().querySelector<HTMLButtonElement>('[data-tag-rename-open]')!.disabled).toBe(true)
+    expect(sheet().querySelector('[data-tag-rename-offline]')!.textContent).toBe('Renaming a tag needs a connection.')
   })
 
   it('is not offered when the household has no tags', async () => {
     stored = [item('c', 'Pancakes', [])]
-    const app = await mountRoutedApp('/recipes', answers(), true)
-    mounted.push(app)
-    await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-list]')).not.toBeNull())
-    expect(app.root.querySelector('[data-tag-rename]')).toBeNull()
+    const app = await open('/recipes', {}, false)
+    app.root.querySelector<HTMLButtonElement>('[data-filter-open]')!.click()
+    await vi.waitFor(() => expect(sheet().querySelector('[role="dialog"]')).not.toBeNull())
+    expect(sheet().querySelector('[data-tag-rename]')).toBeNull()
+  })
+
+  it('closes the form on Escape and leaves the sheet open', async () => {
+    const app = await open('/recipes')
+    sheet().querySelector<HTMLButtonElement>('[data-tag-rename-open]')!.click()
+    await vi.waitFor(() => expect(newName()).not.toBeNull())
+
+    newName().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await app.settle()
+
+    expect(sheet().querySelector('[data-tag-rename-name]')).toBeNull()
+    expect(sheet().querySelector('[role="dialog"]')).not.toBeNull()
+    expect(document.activeElement).toBe(sheet().querySelector('[data-tag-rename-open]'))
   })
 })

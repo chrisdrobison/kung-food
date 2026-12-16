@@ -18,7 +18,9 @@ The first journey (`Features/SigningIn.feature`): a new person creates an accoun
 
 Recipe photos (`Features/RecipePhotos.feature`): a member adds a photo (a fixture JPEG) to a recipe, waits while it is prepared, sees it on the recipe and as a thumbnail in the list, and removes it after confirming (`Screens/RecipePhotoScreen.cs`).
 
-Searching recipes (`Features/SearchingRecipes.feature`): a member with two recipes searches a misspelled ingredient, sees the matching recipe with its match line, clears the search and sees both; a search nothing matches says so and offers **Clear search** (`Screens/SearchScreen.cs`).
+Searching recipes (`Features/SearchingRecipes.feature`): a member with two recipes searches a misspelled ingredient, sees the matching recipe with its match line, clears the search and sees both; a search nothing matches says so and offers **Clear** (`Screens/SearchScreen.cs`).
+
+Browsing from the side bar (`Features/BrowsingRecipesFromTheSideBar.feature`): a tag chosen in the side bar from the plan opens the recipe list filtered by it, with the address and the marked entry; the first recipe starts in the top fifth of a 1280 by 800 window and of a 390 by 844 phone, where the chip row scrolls sideways and the page does not (`Screens/SideBarScreen.cs`). Tags and cookbooks are chosen in the Filter sheet (`Screens/FilterSheet.cs`) and a recipe is added from the Add menu (`Screens/AddMenu.cs`).
 
 Taking recipes out (`Features/TakingRecipesOut.feature`): a member downloads one recipe from its page and everything from the account page, using Playwright's download handling, and the steps read the JSON-LD file and the zip (`Screens/ExportScreen.cs`).
 

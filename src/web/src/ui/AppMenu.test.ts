@@ -2,6 +2,7 @@ import { h } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountApp } from '@/test/mountApp'
+import AppButton from './AppButton.vue'
 import AppMenu, { type MenuItem } from './AppMenu.vue'
 
 let mounted: { unmount(): void } | undefined
@@ -88,5 +89,22 @@ describe('AppMenu', () => {
     await flushPromises()
 
     expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('opens from a trigger given in its place, and still returns focus to it', async () => {
+    const wrapper = mountApp(() =>
+      h(AppMenu, { label: 'Add a recipe', items: [{ label: 'Write it' }] }, { trigger: () => h(AppButton, { label: 'Add', 'aria-label': 'Add a recipe' }) }),
+    )
+    mounted = wrapper
+    const trigger = wrapper.root.querySelector<HTMLButtonElement>('button[aria-label="Add a recipe"]')!
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+    expect(wrapper.root.querySelectorAll('button')).toHaveLength(1)
+
+    await openByKeyboard(trigger)
+    expect([...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim())).toEqual(['Write it'])
+    key(document.activeElement ?? document.body, 'Escape')
+
+    await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 })

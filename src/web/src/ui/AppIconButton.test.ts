@@ -34,4 +34,11 @@ describe('AppIconButton', () => {
     const link = wrapper.root.querySelector('a')!
     expect(link.getAttribute('aria-label')).toBe('Open the page')
   })
+
+  it('can be filled and full height, and can show how many things it has on', () => {
+    const { el } = iconButton({ variant: 'primary', full: true, badge: 2 })
+    expect(el.className).toContain('min-h-(--kf-control)')
+    expect(el.className).not.toContain('min-h-(--kf-control-sm)')
+    expect(el.textContent?.trim()).toBe('2')
+  })
 })

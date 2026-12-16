@@ -9,6 +9,8 @@ import AppInfo from '@/ui/AppInfo.vue'
 import AppMenu from '@/ui/AppMenu.vue'
 import AppNavItem from '@/ui/AppNavItem.vue'
 import AppPanels from '@/ui/AppPanels.vue'
+import AppPhoto from '@/ui/AppPhoto.vue'
+import AppSearchField from '@/ui/AppSearchField.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppSheet from '@/ui/AppSheet.vue'
@@ -38,6 +40,7 @@ const unitOptions = [
   { label: 'gram (g)', value: 'g' },
 ]
 const step = ref('')
+const search = ref('')
 const sheetOpen = ref(false)
 const clicks = ref(0)
 const picked = ref('')
@@ -75,6 +78,13 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
         <AppIconButton icon="lucide:x" label="Remove" variant="danger" />
         <AppMenu label="More for Milk" :items="menuItems" />
       </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <AppIconButton icon="lucide:plus" label="Add a recipe" variant="primary" full />
+        <AppIconButton icon="lucide:sliders-horizontal" label="Filter, 2 on" variant="secondary" full :badge="2" />
+        <AppMenu label="Add a recipe" :items="menuItems">
+          <template #trigger><AppButton label="Add" icon="lucide:plus" aria-label="Add a recipe" /></template>
+        </AppMenu>
+      </div>
       <p class="text-ink-muted">Primary clicked {{ clicks }} times. Menu chose: {{ picked || 'nothing' }}</p>
     </section>
 
@@ -87,6 +97,19 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
       <AppSelect v-model="unit" label="Unit" :options="unitOptions" />
       <AppSelect model-value="" label="Unit with an error" :options="unitOptions" error="Needs a quantity." />
       <AppTextarea v-model="step" label="Step" hint="Several lines are fine" />
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-search">
+      <h2 id="g-search" class="text-lg font-semibold">Search field</h2>
+      <AppSearchField v-model="search" label="Search recipes" />
+      <AppSearchField v-model="search" label="Search recipes, label hidden" placeholder="Search recipes" hide-label />
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-photo">
+      <h2 id="g-photo" class="text-lg font-semibold">Photo</h2>
+      <div class="aspect-4/3 w-48 overflow-hidden rounded-lg">
+        <AppPhoto alt="" fill :width="400" :height="300" />
+      </div>
     </section>
 
     <section class="space-y-3" aria-labelledby="g-alert">
@@ -127,6 +150,8 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
       <h2 id="g-toggle" class="text-lg font-semibold">Toggle chip</h2>
       <div class="flex flex-wrap gap-2 pointer-coarse:gap-3">
         <AppToggleChip v-for="label in chipLabels" :key="label" :label="label" :pressed="chips.includes(label)" @toggle="toggleChip(label)" />
+        <AppToggleChip icon="lucide:book" label="Cookbook" :pressed="chips.includes('Cookbook')" @toggle="toggleChip('Cookbook')" />
+        <AppToggleChip icon="lucide:hash" label="With a count" :count="8" :pressed="false" />
       </div>
     </section>
 

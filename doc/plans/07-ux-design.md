@@ -114,10 +114,14 @@ An explanation is one short sentence: aim for 12 words, never more than 18. A cl
 5. Shopping list in store mode.
 6. Library and search results.
 
+## The recipe list and the side bar
+
+From 1024 px the side bar lists the 5 cookbooks and the 5 tags with most recipes, each with its count, under the main links; each leads to the list filtered by that one thing. Below that width the same entries are one scrolling row of toggles. Search, Filter and Add (the one filled button, a menu of four ways to add) sit in one line with the side bar and two lines without; a Filter sheet holds every cookbook and tag. A recipe is a card: a photo grid from 640 px, rows below. See [ADR 0085](../decisions/0085-side-bar-leads-to-cookbooks-and-tags.md); screenshots in `doc/screenshots/342-side-bar-and-recipe-list/`.
+
 ## Recipe tags
 
-Tags are added in the editor with suggestions from the household's tags, shown as links on the recipe, and used to filter the recipe list beside search; the address carries the chosen tags. Targets are 44 px and nothing scrolls sideways at 360 px. See [ADR 0038](../decisions/0038-recipe-tags.md).
+Tags are added in the editor with suggestions from the household's tags, shown as links on the recipe, and used to filter the recipe list beside search; the address carries the chosen tags. The list's tag filter is in the side bar, the phone's chip row and the Filter sheet ([ADR 0085](../decisions/0085-side-bar-leads-to-cookbooks-and-tags.md)). Targets are 44 px and nothing scrolls sideways at 360 px. See [ADR 0038](../decisions/0038-recipe-tags.md).
 
 ## The recipe photo
 
-The recipe view has a photo area above the title: a banner (4:3 on a phone, 16:9 from the `md` breakpoint, at most 24rem tall, cropped to fill) with its blurhash painted behind it, so the title is on the first screen, and no photo area when there is no photo. Adding, replacing and removing the photo are in the editor, not the reading view, and are sent only by Save. The recipe list shows a square thumbnail or a neutral tile. See [ADR 0033](../decisions/0033-recipe-photos.md) and [ADR 0036](../decisions/0036-photo-saved-with-the-recipe.md).
+The recipe view has a photo area above the title: a banner (4:3 on a phone, 16:9 from the `md` breakpoint, at most 24rem tall, cropped to fill) with its blurhash painted behind it, so the title is on the first screen, and no photo area when there is no photo. Adding, replacing and removing the photo are in the editor, not the reading view, and are sent only by Save. The recipe list shows a 4:3 photo in a grid from 640 px, a 60 px photo in a row below, or a neutral tile. See [ADR 0033](../decisions/0033-recipe-photos.md) and [ADR 0036](../decisions/0036-photo-saved-with-the-recipe.md).

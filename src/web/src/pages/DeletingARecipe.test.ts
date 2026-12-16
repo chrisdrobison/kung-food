@@ -129,7 +129,7 @@ describe('deleting a recipe', () => {
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
     expect(deletes(app)).toHaveLength(1)
     await vi.waitFor(() => expect(app.root.querySelector('[data-list-notice]')?.textContent).toContain('“Lentil soup” was deleted.'))
-    await vi.waitFor(() => expect(app.root.textContent).toContain('No recipes yet'))
+    await vi.waitFor(() => expect(app.root.textContent).toContain('Add your first recipe'))
     expect(app.root.querySelector(`a[href="/recipes/${soupId}"]`)).toBeNull()
     expect(await readOffline(`recipe:${householdId}:${soupId}`)).toBeUndefined()
     const cachedList = (await readOffline<{ id: string }[]>(`recipes:${householdId}`)) ?? []

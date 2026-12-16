@@ -1,22 +1,24 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { RecipeListItem } from '@/api'
-import { todayLocal, whenWords } from '@/features/cookLog/cookLog'
+import { todayLocal } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import RecipeThumbnail from '@/features/recipe/photo/RecipeThumbnail.vue'
 import { takeListNotice } from '@/features/recipe/listNotice'
 import { listStatus } from '@/features/recipe/listStatus'
 import { cookbookInAddress } from '@/features/cookbook/cookbookFilter'
-import { useCookbookList } from '@/features/cookbook/useCookbooks'
-import { loadRecipeTags } from '@/features/recipe/recipeSource'
-import RenameTag from '@/features/recipe/RenameTag.vue'
-import { TAG_FILTER_MAX, TAGS_SHOWN, countTags, renameTagIn, tagKey, tagsInAddress, type TagCount } from '@/features/recipe/tags'
+import RecipeCard from '@/features/recipe/RecipeCard.vue'
+import RecipeFilterSheet from '@/features/recipe/RecipeFilterSheet.vue'
+import { topEntries } from '@/features/recipe/sideBarEntries'
+import { TAG_FILTER_MAX, countTags, renameTagIn, tagKey, tagsInAddress, type TagCount } from '@/features/recipe/tags'
+import { useRecipeGroups } from '@/features/recipe/useRecipeGroups'
 import { useRecipeList } from '@/features/recipe/useRecipes'
 import { useRecipeSearch } from '@/features/recipe/useRecipeSearch'
+import { useMediaQuery } from '@/layout/useMediaQuery'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppSelect from '@/ui/AppSelect.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 
@@ -75,22 +77,12 @@ const cookbookId = computed(() => (ready.value ? cookbookInAddress(route.query.c
 const filtering = computed(() => !!term.value || selected.value.length > 0 || !!cookbookId.value)
 const search = useRecipeSearch(term, selected, cookbookId)
 
-const cookbooks = useCookbookList()
-const cookbooksOffline = computed(() => cookbooks.status.value === 'failed' && cookbooks.failure.value?.kind === 'unreachable')
-const showCookbooks = computed(
-  () => cookbooksOffline.value || (cookbooks.status.value === 'ready' && (cookbooks.data.value?.length ?? 0) > 0),
-)
-const cookbookOptions = computed(() => [
-  { label: 'Any cookbook', value: '' },
-  ...(cookbooks.data.value ?? []).map((cookbook) => ({ label: cookbook.name, value: cookbook.id })),
-])
-const chosenCookbook = computed({
-  get: () => cookbookId.value ?? '',
-  set: (value: string) => {
-    void router.replace({ query: { ...route.query, cookbook: value || undefined } })
-  },
-})
-const cookbookName = computed(() => cookbooks.data.value?.find((cookbook) => cookbook.id === cookbookId.value)?.name)
+const groups = useRecipeGroups()
+onMounted(() => void groups.refresh(true))
+const desktop = useMediaQuery('(min-width: 64rem)')
+
+const cookbooksOffline = computed(() => groups.cookbooksOffline)
+const cookbookName = computed(() => groups.cookbooks.find((cookbook) => cookbook.id === cookbookId.value)?.name)
 const cookbookGone = computed(() => !!cookbookId.value && search.failure.value?.kind === 'notFound')
 const failureShown = computed(() => !!search.failure.value && !(cookbookId.value && cookbooksOffline.value))
 const failureWords = computed(() => {
@@ -100,24 +92,21 @@ const failureWords = computed(() => {
   return cookbookGone.value ? 'That cookbook is not in this household.' : failure.message
 })
 
-const served = ref<TagCount[] | null>(null)
-watch(
-  ready,
-  async (now) => {
-    if (now) served.value = await loadRecipeTags()
-  },
-  { immediate: true },
-)
-const householdTags = computed(() => served.value ?? countTags(recipes.value ?? []))
-const showAllTags = ref(false)
-const shownTags = computed(() => {
-  const all = householdTags.value
-  if (showAllTags.value || all.length <= TAGS_SHOWN) return all
-  const chosen = new Set(selected.value.map(tagKey))
-  const first = all.slice(0, TAGS_SHOWN)
-  return [...first, ...all.slice(TAGS_SHOWN).filter((tag) => chosen.has(tagKey(tag.label)))]
-})
+const householdTags = computed<TagCount[]>(() => (groups.loaded ? groups.tags : countTags(recipes.value ?? [])))
 const isSelected = (label: string) => selected.value.some((tag) => tagKey(tag) === tagKey(label))
+
+const chips = computed(() => [
+  ...(cookbooksOffline.value
+    ? []
+    : topEntries(
+        groups.cookbooks.map((cookbook) => ({ id: cookbook.id, name: cookbook.name, count: cookbook.recipeCount })),
+        (cookbook) => cookbook.id === cookbookId.value,
+      ).map((cookbook) => ({ kind: 'cookbook' as const, key: cookbook.id, label: cookbook.name }))),
+  ...topEntries(
+    householdTags.value.map((tag) => ({ name: tag.label, count: tag.count })),
+    (tag) => isSelected(tag.name),
+  ).map((tag) => ({ kind: 'tag' as const, key: tagKey(tag.name), label: tag.name })),
+])
 
 function toggleTag(label: string) {
   const next = isSelected(label)
@@ -126,12 +115,26 @@ function toggleTag(label: string) {
   void router.replace({ query: { ...route.query, tag: next.length > 0 ? next : undefined } })
 }
 
+function chooseCookbook(id: string) {
+  void router.replace({ query: { ...route.query, cookbook: cookbookId.value === id ? undefined : id } })
+}
+
+const filterOpen = ref(false)
+const filtersOn = computed(() => selected.value.length + (cookbookId.value ? 1 : 0))
+const filterName = computed(() => (filtersOn.value > 0 ? `Filter, ${filtersOn.value} on` : 'Filter'))
+
+const addItems: MenuItem[] = [
+  { label: 'Write it', icon: 'lucide:pencil', to: '/recipes/new' },
+  { label: 'Web address', icon: 'lucide:globe', to: '/recipes/import?source=url' },
+  { label: 'Photo or file', icon: 'lucide:file-up', to: '/recipes/import?source=file' },
+  { label: 'Pasted text', icon: 'lucide:clipboard-paste', to: '/recipes/import?source=text' },
+]
+
 const renameNotice = ref('')
 
 async function renamed(from: string, now: TagCount) {
   const fromKey = tagKey(from)
   if (recipes.value) recipes.value = recipes.value.map((r) => ({ ...r, tags: renameTagIn(r.tags, fromKey, now.label) }))
-  served.value = (await loadRecipeTags()) ?? served.value
   renameNotice.value = `Renamed ${from} to ${now.label}.`
   if (selected.value.some((tag) => tagKey(tag) === fromKey)) {
     const next = [...new Set(selected.value.map((tag) => (tagKey(tag) === fromKey ? now.label : tag)))]
@@ -170,17 +173,55 @@ const statusText = computed(() => {
   if (!found || search.failure.value) return ''
   return listStatus({ term: term.value, tags: selected.value, count: found.length, cookbook: cookbookId.value ? (cookbookName.value ?? 'chosen') : undefined })
 })
-
-const kindWords = { Ingredient: 'Ingredient', Step: 'Step', Note: 'Note', Tag: 'Tag' } as const
-const matchLine = (recipe: RecipeListItem) =>
-  recipe.match && recipe.match.kind !== 'Title' ? `${kindWords[recipe.match.kind]}: ${recipe.match.text}` : null
 </script>
 
 <template>
   <div class="p-4 md:p-6">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold">Recipes</h1>
-      <AppButton variant="quiet" label="Cookbooks" to="/cookbooks" class="lg:hidden" data-cookbooks-link />
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 lg:flex-nowrap">
+      <div class="flex items-baseline gap-2">
+        <h1 class="text-2xl font-semibold">Recipes</h1>
+        <span v-if="desktop && recipes?.length" class="text-lg text-ink-muted tabular-nums" data-recipe-count>{{ recipes.length }}</span>
+      </div>
+      <template v-if="recipes && recipes.length > 0">
+        <AppMenu label="Add a recipe" :items="addItems" class="order-2 ml-auto lg:order-4">
+          <template #trigger>
+            <AppButton v-if="desktop" label="Add" icon="lucide:plus" aria-label="Add a recipe" data-add-recipe />
+            <AppIconButton v-else icon="lucide:plus" label="Add a recipe" variant="primary" full data-add-recipe />
+          </template>
+        </AppMenu>
+        <div class="order-3 flex w-full items-center gap-2 lg:w-auto lg:flex-1 lg:justify-end">
+          <AppSearchField
+            v-model="draft"
+            label="Search recipes"
+            placeholder="Search recipes"
+            hide-label
+            :maxlength="searchMaxLength"
+            class="min-w-0 flex-1 lg:max-w-md lg:flex-none lg:basis-96"
+            data-testid="recipe-search"
+            @clear="clear"
+            @submit="commit"
+          />
+          <AppButton
+            v-if="desktop"
+            variant="secondary"
+            :label="filtersOn > 0 ? `Filter · ${filtersOn}` : 'Filter'"
+            icon="lucide:sliders-horizontal"
+            :aria-label="filterName"
+            data-filter-open
+            @click="filterOpen = true"
+          />
+          <AppIconButton
+            v-else
+            icon="lucide:sliders-horizontal"
+            :label="filterName"
+            :badge="filtersOn"
+            variant="secondary"
+            full
+            data-filter-open
+            @click="filterOpen = true"
+          />
+        </div>
+      </template>
     </div>
     <AppAlert v-if="notice" tone="good" class="mt-4 sm:max-w-xl" data-list-notice>{{ notice }}</AppAlert>
 
@@ -191,89 +232,69 @@ const matchLine = (recipe: RecipeListItem) =>
       <AppButton variant="secondary" label="Try again" @click="retry" />
     </div>
 
-    <div v-else-if="recipes?.length === 0" class="mt-4 space-y-3 sm:max-w-xl">
-      <p class="text-ink-muted">No recipes yet.</p>
+    <div v-else-if="recipes?.length === 0" class="mt-6 space-y-3 sm:max-w-xl" data-no-recipes>
+      <h2 class="text-lg font-semibold">Add your first recipe</h2>
       <div class="flex flex-wrap gap-3">
-        <AppButton label="Add a recipe" to="/recipes/new" />
-        <AppButton variant="secondary" label="Import from a web address" to="/recipes/import" />
+        <AppButton label="Write it" to="/recipes/new" />
+        <AppButton variant="secondary" label="Web address" to="/recipes/import?source=url" />
+        <AppButton variant="secondary" label="Photo or file" to="/recipes/import?source=file" />
+        <AppButton variant="secondary" label="Pasted text" to="/recipes/import?source=text" />
       </div>
     </div>
 
-    <div v-else class="mt-4 space-y-3 sm:max-w-xl">
-      <AppSearchField
-        v-model="draft"
-        label="Search recipes"
-        :maxlength="searchMaxLength"
-        data-testid="recipe-search"
-        @clear="clear"
-        @submit="commit"
-      />
-      <fieldset v-if="householdTags.length > 0" class="space-y-2" data-tag-filter>
-        <legend class="mb-1 text-sm font-medium">Filter by tag</legend>
-        <div class="flex flex-wrap gap-2 pointer-coarse:gap-3">
-          <AppToggleChip
-            v-for="tag in shownTags"
-            :key="tag.label"
-            :label="tag.label"
-            :count="tag.count"
-            :pressed="isSelected(tag.label)"
-            data-tag-toggle
-            @toggle="toggleTag(tag.label)"
-          />
-        </div>
-        <AppButton
-          v-if="!showAllTags && householdTags.length > shownTags.length"
-          variant="quiet"
-          label="Show all tags"
-          @click="showAllTags = true"
+    <template v-else>
+      <div
+        v-if="!desktop && chips.length > 0"
+        role="group"
+        aria-label="Cookbooks and tags"
+        class="-mx-4 flex gap-2 overflow-x-auto overflow-y-hidden px-4 py-1.5 pointer-coarse:gap-3"
+        data-chip-row
+      >
+        <AppToggleChip
+          v-for="chip in chips"
+          :key="`${chip.kind}:${chip.key}`"
+          class="shrink-0"
+          :icon="chip.kind === 'cookbook' ? 'lucide:book' : 'lucide:hash'"
+          :label="chip.label"
+          :pressed="chip.kind === 'cookbook' ? cookbookId === chip.key : isSelected(chip.label)"
+          :data-chip="chip.kind"
+          @toggle="chip.kind === 'cookbook' ? chooseCookbook(chip.key) : toggleTag(chip.label)"
         />
-      </fieldset>
-      <RenameTag v-if="householdTags.length > 0" :tags="householdTags" @renamed="renamed" />
-      <p role="status" class="text-sm text-ink-muted" data-tag-rename-notice>{{ renameNotice }}</p>
-      <div v-if="showCookbooks" data-cookbook-filter>
-        <AppSelect v-model="chosenCookbook" label="Filter by cookbook" :options="cookbookOptions" :disabled="cookbooksOffline" />
-        <p v-if="cookbooksOffline" class="mt-1 text-sm text-ink-muted" data-cookbook-offline>{{ needsConnection }}</p>
       </div>
-      <AppAlert v-if="filtering && search.fromDevice.value" tone="caution" data-search-on-device>
-        Searching the recipes kept on this device.
-      </AppAlert>
-      <AppAlert v-else-if="fromCache" tone="caution">Showing the recipes saved on this device. You may be offline.</AppAlert>
-      <div class="flex flex-wrap gap-3">
-        <AppButton variant="secondary" label="Add a recipe" to="/recipes/new" />
-        <AppButton variant="secondary" label="Import from a web address" to="/recipes/import" />
+      <div class="mt-2 space-y-3 lg:mt-4">
+        <AppAlert v-if="filtering && search.fromDevice.value" tone="caution" data-search-on-device>
+          Searching the recipes kept on this device.
+        </AppAlert>
+        <AppAlert v-else-if="fromCache" tone="caution">Showing the recipes saved on this device. You may be offline.</AppAlert>
+        <div v-if="filtering" class="flex flex-wrap items-center gap-x-3">
+          <p role="status" data-search-status :class="noMatch ? '' : 'text-sm text-ink-muted'">{{ statusText }}</p>
+          <AppButton variant="quiet" small label="Clear" :aria-label="noMatch || cookbookGone ? 'Clear search and filters' : 'Clear'" data-clear-filters @click="clearAll" />
+        </div>
+        <p v-else role="status" data-search-status class="sr-only" />
+        <AppAlert v-if="filtering && failureShown" title="Could not search your recipes">{{ failureWords }}</AppAlert>
+        <ul
+          v-if="rows && !noMatch"
+          class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-y-6"
+          data-recipe-list
+        >
+          <li v-for="recipe in rows" :key="recipe.id">
+            <RecipeCard :recipe="recipe" :household-id="household.householdId" :today="today" />
+          </li>
+        </ul>
       </div>
-      <p role="status" data-search-status :class="filtering ? (noMatch ? '' : 'text-sm text-ink-muted') : 'sr-only'">
-        {{ statusText }}
-      </p>
-      <AppAlert v-if="filtering && failureShown" title="Could not search your recipes">{{ failureWords }}</AppAlert>
-      <AppButton
-        v-if="noMatch || cookbookGone"
-        variant="secondary"
-        :label="selected.length > 0 || cookbookId ? 'Clear search and filters' : 'Clear search'"
-        @click="clearAll"
-      />
-      <ul v-if="rows && !noMatch" class="grid gap-3" data-recipe-list>
-        <li v-for="recipe in rows" :key="recipe.id">
-          <RouterLink
-            :to="`/recipes/${recipe.id}`"
-            class="flex min-h-(--kf-target) items-center gap-3 rounded-lg border border-line bg-surface p-3 text-lg font-semibold"
-          >
-            <RecipeThumbnail :household-id="household.householdId" :recipe-id="recipe.id" :photo="recipe.photo" />
-            <span class="min-w-0">
-              <span class="block break-words">{{ recipe.title }}</span>
-              <span v-if="matchLine(recipe)" data-match-line class="block break-words text-sm font-normal text-ink-muted">{{
-                matchLine(recipe)
-              }}</span>
-              <span v-if="recipe.lastCookedOn" data-last-cooked class="block text-sm font-normal text-ink-muted">Cooked {{
-                whenWords(recipe.lastCookedOn, today)
-              }}</span>
-              <span v-if="recipe.tags?.length" data-row-tags class="block break-words text-sm font-normal text-ink-muted">{{
-                recipe.tags.join(', ')
-              }}</span>
-            </span>
-          </RouterLink>
-        </li>
-      </ul>
-    </div>
+    </template>
+
+    <RecipeFilterSheet
+      v-model:open="filterOpen"
+      :cookbooks="groups.cookbooks"
+      :cookbooks-offline="cookbooksOffline"
+      :tags="householdTags"
+      :selected-tags="selected"
+      :cookbook-id="cookbookId"
+      :rename-notice="renameNotice"
+      @toggle-tag="toggleTag"
+      @choose-cookbook="chooseCookbook"
+      @renamed="renamed"
+    />
   </div>
 </template>

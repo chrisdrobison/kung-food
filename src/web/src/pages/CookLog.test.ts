@@ -182,7 +182,7 @@ describe('the cook log on a recipe', () => {
     const app = await mountRoutedApp('/recipes', answers({ [`GET ${base}/recipes`]: () => Response.json([{ ...item, lastCookedOn: '2000-01-01' }, never]) }), true)
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-recipe-list] li')).toHaveLength(2))
 
-    const marks = app.root.querySelectorAll('[data-last-cooked]')
+    const marks = app.root.querySelectorAll('[data-recipe-line]')
     expect(marks).toHaveLength(1)
     expect(text(marks[0]!)).toBe('Cooked on 1 January 2000')
   })

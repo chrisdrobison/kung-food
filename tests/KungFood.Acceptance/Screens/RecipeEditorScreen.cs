@@ -19,7 +19,7 @@ public sealed class RecipeEditorScreen(Device device)
 
     public async Task StartNewAsync(string title)
     {
-        await Main.GetByRole(AriaRole.Link, new() { Name = "Add a recipe" }).ClickAsync();
+        await AddMenu.ChooseAsync(device, "Write it");
         await Expect(Title).ToBeVisibleAsync();
         if (title.Length > 0)
             await Title.FillAsync(title);

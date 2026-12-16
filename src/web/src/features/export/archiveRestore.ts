@@ -1,4 +1,5 @@
 import { getArchiveRestore, listArchiveRestores, startArchiveRestore, type ArchiveRestoreDetail } from '@/api'
+import { announceRecipesChanged } from '@/features/recipe/recipesChange'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 
 export const archiveMaxBytes = 100 * 1024 * 1024
@@ -21,7 +22,9 @@ export async function startArchiveRestoreOf(file: File): Promise<ArchiveRestoreD
 
 export async function loadArchiveRestore(restoreId: string): Promise<ArchiveRestoreDetail> {
   const householdId = await useHouseholdStore().resolve()
-  return (await getArchiveRestore({ path: { householdId, restoreId } })).data
+  const restore = (await getArchiveRestore({ path: { householdId, restoreId } })).data
+  if (restore.state === 'Done') announceRecipesChanged()
+  return restore
 }
 
 /** The household's latest restore (the server lists newest first); null when none was ever started. */

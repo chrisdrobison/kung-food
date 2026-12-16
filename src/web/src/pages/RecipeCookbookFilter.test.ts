@@ -22,7 +22,7 @@ const online = {
   'GET /api/households': () => Response.json([household]),
   [`GET ${base}/cookbooks`]: () => Response.json(cookbooks),
 }
-const titles = (root: HTMLElement) => [...root.querySelectorAll('main ul[data-recipe-list] a')].map((a) => a.querySelector('span span')?.textContent?.trim())
+const titles = (root: HTMLElement) => [...root.querySelectorAll('main ul[data-recipe-list] [data-recipe-title]')].map((e) => e.textContent?.trim())
 const status = (root: HTMLElement) => root.querySelector('[data-search-status]')!.textContent!.trim()
 const listed = (requests: Request[]) => requests.filter((r) => new URL(r.url).pathname === `${base}/recipes`).map((r) => new URL(r.url).searchParams)
 const answerList = (request: Request) =>
@@ -34,11 +34,14 @@ async function open(path: string, answers: Answers = {}) {
   await vi.waitFor(() => expect(app.root.textContent).not.toContain('Loading recipes'))
   return app
 }
-const chooser = (root: HTMLElement) => root.querySelector<HTMLSelectElement>('[data-cookbook-filter] select')
-const choose = (select: HTMLSelectElement, value: string) => {
-  select.value = value
-  select.dispatchEvent(new Event('change', { bubbles: true }))
+type App = Awaited<ReturnType<typeof mountRoutedApp>>
+const sheet = () => document.body.querySelector<HTMLElement>('[data-filter-sheet], [role="dialog"]')
+const toggles = () => [...document.body.querySelectorAll<HTMLButtonElement>('[data-cookbook-toggle]')]
+async function openSheet(app: App) {
+  app.root.querySelector<HTMLButtonElement>('[data-filter-open]')!.click()
+  await vi.waitFor(() => expect(sheet()).not.toBeNull())
 }
+const sideEntries = (root: HTMLElement) => [...root.querySelectorAll<HTMLAnchorElement>('[data-side-group="cookbooks"] [data-side-entry]')]
 
 beforeEach(async () => {
   localStorage.clear()
@@ -49,40 +52,60 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('filtering the recipes list by cookbook', () => {
-  it('offers the cookbooks by name and puts the chosen one in the address', async () => {
+  it('offers every cookbook by name in the Filter sheet and puts the chosen one in the address', async () => {
     const app = await open('/recipes')
-    await vi.waitFor(() => expect(chooser(app.root)).not.toBeNull())
-    const select = chooser(app.root)!
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Any cookbook', 'Sundays', 'Quick'])
+    await vi.waitFor(() => expect(app.root.querySelector('[data-filter-open]')).not.toBeNull())
+    await openSheet(app)
+    expect(toggles().map((t) => t.textContent?.trim())).toEqual(['Sundays', 'Quick'])
 
-    choose(select, sundays)
+    toggles()[0]!.click()
 
     await vi.waitFor(() => expect(titles(app.root)).toEqual(['Barley stew']))
     expect(app.where().query.cookbook).toBe(sundays)
     expect(status(app.root)).toBe('1 recipe in the cookbook Sundays.')
     expect(listed(app.requests).at(-1)!.get('cookbook')).toBe(sundays)
+    expect(toggles()[0]!.getAttribute('aria-pressed')).toBe('true')
+    expect(app.root.querySelector('[data-filter-open]')!.getAttribute('aria-label')).toBe('Filter, 1 on')
 
-    choose(select, '')
+    toggles()[0]!.click()
 
     await vi.waitFor(() => expect(titles(app.root)).toEqual(['Lentil soup', 'Barley stew', 'Pancakes']))
     expect(app.where().query.cookbook).toBeUndefined()
   })
 
+  it('leads from a cookbook in the side bar to the list filtered by it alone, marking it', async () => {
+    const app = await open('/recipes?q=soup&tag=dinner')
+    await vi.waitFor(() => expect(sideEntries(app.root)).toHaveLength(2))
+    expect(sideEntries(app.root).map((a) => a.getAttribute('aria-label'))).toEqual(['Sundays, 1 recipe', 'Quick, 0 recipes'])
+
+    sideEntries(app.root)[0]!.click()
+
+    await vi.waitFor(() => expect(app.where().fullPath).toBe(`/recipes?cookbook=${sundays}`))
+    await vi.waitFor(() => expect(titles(app.root)).toEqual(['Barley stew']))
+    expect(sideEntries(app.root)[0]!.getAttribute('aria-current')).toBe('true')
+    expect(sideEntries(app.root)[1]!.hasAttribute('aria-current')).toBe(false)
+    expect(app.input('Search recipes').value).toBe('')
+  })
+
   it('reads the cookbook from the address and asks with the search and the tags as well', async () => {
     const app = await open(`/recipes?cookbook=${sundays}&q=barley&tag=soup`)
 
-    await vi.waitFor(() => expect(chooser(app.root)!.value).toBe(sundays))
+    await vi.waitFor(() => expect(sideEntries(app.root)[0]?.getAttribute('aria-current')).toBe('true'))
     await vi.waitFor(() => {
       const asked = listed(app.requests).at(-1)!
       expect([asked.get('q'), asked.getAll('tag'), asked.get('cookbook')]).toEqual(['barley', ['soup'], sundays])
     })
   })
 
-  it('has no chooser when the household has no cookbooks', async () => {
+  it('draws no cookbook group when the household has none, and the sheet still leads to the cookbooks page', async () => {
     const app = await open('/recipes', { [`GET ${base}/cookbooks`]: () => Response.json([]) })
     await app.settle()
+    await openSheet(app)
 
-    expect(app.root.querySelector('[data-cookbook-filter]')).toBeNull()
+    expect(app.root.querySelector('[data-side-group="cookbooks"]')).toBeNull()
+    expect(app.root.textContent).not.toContain('Cookbooks need a connection')
+    expect(document.body.querySelector('[data-cookbook-toggle]')).toBeNull()
+    expect(document.body.querySelector('[data-cookbook-filter] a[href="/cookbooks"]')?.textContent).toContain('Edit cookbooks')
   })
 
   it('says a cookbook that is not in the household is not, and offers to clear it', async () => {
@@ -96,7 +119,7 @@ describe('filtering the recipes list by cookbook', () => {
     await vi.waitFor(() => expect(app.root.textContent).toContain('That cookbook is not in this household.'))
     expect(titles(app.root)).toEqual([])
 
-    app.button('Clear search and filters').click()
+    app.root.querySelector<HTMLButtonElement>('[data-clear-filters]')!.click()
 
     await vi.waitFor(() => expect(app.where().query.cookbook).toBeUndefined())
   })
@@ -108,16 +131,17 @@ describe('filtering the recipes list by cookbook', () => {
     expect(listed(app.requests).every((q) => !q.has('cookbook'))).toBe(true)
   })
 
-  it('disables the chooser offline and says so instead of showing a wrong list', async () => {
+  it('says offline that cookbooks need a connection, in the side bar and the sheet, instead of showing a wrong list', async () => {
     const offline = () => Promise.reject(new TypeError('Failed to fetch')) as never
     const app = await open(`/recipes?cookbook=${sundays}`, {
       [`GET ${base}/cookbooks`]: offline,
       [`GET ${base}/recipes`]: (request) => (new URL(request.url).searchParams.has('cookbook') ? offline() : Response.json(everything)),
     })
 
-    await vi.waitFor(() => expect(chooser(app.root)!.disabled).toBe(true))
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-offline]')!.textContent).toBe('Cookbooks need a connection.'))
-    expect(app.root.textContent!.match(/need a connection/g)).toHaveLength(1)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbooks-offline]')!.textContent).toBe('Cookbooks need a connection.'))
+    await openSheet(app)
+    expect(document.body.querySelector('[data-cookbook-offline]')!.textContent).toBe('Cookbooks need a connection.')
+    expect(toggles()).toEqual([])
     expect(titles(app.root)).toEqual([])
     expect(app.root.querySelector('[data-search-on-device]')).toBeNull()
   })

@@ -63,7 +63,17 @@ public class CollectingRecipesInCookbooks
     {
         var sam = await App.NewHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
-        var chili = await App.MakeRecipe(sam, "Chili", "spicy");
+        var chili = (
+            await App.Send<Result<Recipe>>(
+                new CreateRecipe(
+                    sam,
+                    "Chili",
+                    [],
+                    [],
+                    Facts: new RecipeFactsDraft(PrepMinutes: 10, CookMinutes: 30, Tags: ["spicy"])
+                )
+            )
+        ).Value;
 
         var added = await App.Add(sam, cookbook, chili);
 
@@ -71,6 +81,7 @@ public class CollectingRecipesInCookbooks
         var opened = await App.Opened(sam, cookbook);
         await Assert.That(opened.Recipes.Select(r => r.Id)).IsEquivalentTo([chili.Id]);
         await Assert.That(opened.Recipes[0].Tags).IsEquivalentTo(["spicy"]);
+        await Assert.That(opened.Recipes[0].ShownMinutes).IsEqualTo(40);
         var of = await App.Send<Result<IReadOnlyList<CookbookRef>>>(
             new ListCookbooksOfRecipe(sam, chili.Id)
         );

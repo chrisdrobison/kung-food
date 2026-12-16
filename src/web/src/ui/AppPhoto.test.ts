@@ -42,4 +42,10 @@ describe('AppPhoto', () => {
     expect(wrapper.root.querySelector('img')).toBeNull()
     expect(wrapper.root.querySelector('[data-photo-box]')!.getAttribute('style')).toContain('data:image/bmp')
   })
+
+  it('fills the box its parent gives it, cropped', () => {
+    const { root } = mountPhoto({ src: 'a.webp', fill: true })
+    expect(root.querySelector('[data-photo-box]')!.className).toContain('size-full')
+    expect(root.querySelector('img')!.className).toContain('object-cover')
+  })
 })

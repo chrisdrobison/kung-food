@@ -14,9 +14,26 @@ public sealed class SearchScreen(Device device)
 
     public Task SearchForAsync(string text) => Field.FillAsync(text);
 
-    public Task FilterByCookbookAsync(string name) =>
-        Main.GetByLabel("Filter by cookbook")
-            .SelectOptionAsync(new SelectOptionValue { Label = name });
+    private readonly FilterSheet _filter = new(device);
+
+    public async Task FilterByCookbookAsync(string name)
+    {
+        await _filter.OpenAsync();
+        var chosen = _filter.Sheet.Locator("[data-cookbook-toggle][aria-pressed=true]");
+        if (name == "Any cookbook")
+        {
+            await chosen.ClickAsync();
+            await Expect(chosen).ToHaveCountAsync(0);
+        }
+        else
+        {
+            await _filter
+                .Sheet.GetByRole(AriaRole.Button, new() { Name = name, Exact = true })
+                .ClickAsync();
+            await Expect(chosen).ToHaveCountAsync(1);
+        }
+        await _filter.CloseAsync();
+    }
 
     public async Task ShouldListOnlyAsync(string title)
     {
@@ -42,5 +59,6 @@ public sealed class SearchScreen(Device device)
         Main.GetByRole(AriaRole.Button, new() { Name = "Clear the search box" }).ClickAsync();
 
     public Task ClearWithTheMessageButtonAsync() =>
-        Main.GetByRole(AriaRole.Button, new() { Name = "Clear search", Exact = true }).ClickAsync();
+        Main.GetByRole(AriaRole.Button, new() { Name = "Clear search and filters", Exact = true })
+            .ClickAsync();
 }

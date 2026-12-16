@@ -43,19 +43,35 @@ describe('the recipes list', () => {
     expect(links[0]!.getAttribute('href')).toBe(`/recipes/${soupId}`)
   })
 
-  it('offers to add a recipe when there are some', async () => {
+  it('offers the four ways to add a recipe in a menu, with Add as the one filled button', async () => {
     const app = await open({ ...online, [listPath]: () => Response.json([{ id: soupId, title: 'Soup', createdAt: '2026-12-01T00:00:00Z' }]) })
-    const add = [...app.root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.includes('Add a recipe'))!
-    expect(add.getAttribute('href')).toBe('/recipes/new')
+    const add = app.root.querySelector<HTMLButtonElement>('button[aria-label="Add a recipe"]')!
+    add.focus()
+    add.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).not.toBeNull())
+
+    const items = [...document.body.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]')]
+    expect(items.map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
+      ['Write it', '/recipes/new'],
+      ['Web address', '/recipes/import?source=url'],
+      ['Photo or file', '/recipes/import?source=file'],
+      ['Pasted text', '/recipes/import?source=text'],
+    ])
   })
 
-  it('says there are no recipes and offers to add one', async () => {
+  it('offers the ways to add the first recipe as buttons when there are none, and no other controls', async () => {
     const app = await open({ ...online, [listPath]: () => Response.json([]) })
-    expect(text(app.root)).toContain('No recipes yet')
-    const add = [...app.root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.includes('Add a recipe'))!
-    add.click()
+    expect(text(app.root)).toContain('Add your first recipe')
+    const links = [...app.root.querySelectorAll<HTMLAnchorElement>('main [data-no-recipes] a')]
+    expect(links.map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
+      ['Write it', '/recipes/new'],
+      ['Web address', '/recipes/import?source=url'],
+      ['Photo or file', '/recipes/import?source=file'],
+      ['Pasted text', '/recipes/import?source=text'],
+    ])
+    expect(app.root.querySelector('input[type="search"]')).toBeNull()
+    links[0]!.click()
     await vi.waitFor(() => expect(app.where().path).toBe('/recipes/new'))
-    expect(text(app.root)).toContain('Add a recipe')
   })
 
   it('shows the problem the API gives when the list cannot be read', async () => {
@@ -73,7 +89,8 @@ describe('the recipes list', () => {
   it('asks for nothing outside the signed-in household', async () => {
     const app = await open({ ...online, [listPath]: () => Response.json([]) })
     const paths = app.requests.map((r) => new URL(r.url).pathname)
-    expect(paths.filter((p) => p.includes('/recipes'))).toEqual([`/api/households/${householdId}/recipes`])
+    expect(paths.filter((p) => p.includes('/recipes'))).toEqual(expect.arrayContaining([`/api/households/${householdId}/recipes`]))
+    expect(paths.filter((p) => p.includes('/households/') && !p.includes(householdId))).toEqual([])
   })
 })
 

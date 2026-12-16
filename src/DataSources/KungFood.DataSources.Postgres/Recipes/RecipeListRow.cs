@@ -12,4 +12,8 @@ internal sealed class RecipeListRow
     public string[] Tags { get; set; } = [];
 
     public int? TotalMinutes { get; set; }
+
+    public int? PrepMinutes { get; set; }
+
+    public int? CookMinutes { get; set; }
 }

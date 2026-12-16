@@ -42,6 +42,6 @@ const entries = computed<DropdownMenuItem[]>(() => {
       itemLeadingIcon: 'size-4',
     }"
   >
-    <AppIconButton icon="lucide:ellipsis" :label="label" />
+    <slot name="trigger"><AppIconButton icon="lucide:ellipsis" :label="label" /></slot>
   </UDropdownMenu>
 </template>
