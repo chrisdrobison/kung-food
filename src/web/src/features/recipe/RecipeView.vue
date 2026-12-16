@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { todayLocal } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { useOnline } from '@/features/export/useOnline'
-import { fitWords } from '@/features/pantry/pantryFit'
+import { fitWords, useSoonWords } from '@/features/pantry/pantryFit'
 import { useRecipeFit } from '@/features/pantry/useRecipeFit'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
@@ -69,6 +70,7 @@ const blocked = computed(() => props.offline || !online.value)
 const offlineNeeds = 'recipe-offline-needs'
 
 const fit = useRecipeFit(props.recipe.id, blocked)
+const useSoon = computed(() => (fit.value ? useSoonWords(fit.value, todayLocal()) : ''))
 const fitOfLine = computed(() => new Map(fit.value?.lines.map((line) => [line.lineId, line])))
 const markOf = (lineId: string) => {
   const mark = fitOfLine.value.get(lineId)?.fit
@@ -161,11 +163,14 @@ const menu = computed<MenuItem[]>(() => {
           </div>
           <AppSegmentedControl v-if="units === 'weight'" v-model="weightUnit" label="Weight in" :options="weightUnitOptions" />
         </div>
-        <div v-if="fit" class="mb-3 flex items-center gap-1">
-          <p class="min-w-0 font-medium" data-fit-words>{{ fitWords(fit) }}</p>
-          <AppInfo label="About the pantry marks"
-            ><p>Check means the food list does not know this line. Substitute means something in your pantry can stand in. It skips the foods your eaters do not eat, but not foods made from them. Spices, oils and baking staples are marked only when your pantry says they are out.</p></AppInfo
-          >
+        <div v-if="fit" class="mb-3">
+          <div class="flex items-center gap-1">
+            <p class="min-w-0 font-medium" data-fit-words>{{ fitWords(fit) }}</p>
+            <AppInfo label="About the pantry marks"
+              ><p>Check means the food list does not know this line. Substitute means something in your pantry can stand in. It skips the foods your eaters do not eat, but not foods made from them. Spices, oils and baking staples are marked only when your pantry says they are out.</p></AppInfo
+            >
+          </div>
+          <p v-if="useSoon" class="text-sm text-ink-muted" data-use-soon>{{ useSoon }}</p>
         </div>
         <section v-for="group in recipe.groups" :key="group.id" :role="group.title ? 'group' : undefined" :aria-label="group.title || undefined" class="mb-5">
           <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>

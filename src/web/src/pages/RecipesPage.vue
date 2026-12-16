@@ -5,7 +5,7 @@ import type { RecipeListItem } from '@/api'
 import { todayLocal } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { takeListNotice } from '@/features/recipe/listNotice'
-import { fewestToBuy, fitStatus, fitWords } from '@/features/pantry/pantryFit'
+import { fewestToBuy, fitStatus, fitWords, soonestFirst, useSoonStatus, useSoonWords } from '@/features/pantry/pantryFit'
 import { useRecipeFits } from '@/features/pantry/useRecipeFits'
 import { listStatus } from '@/features/recipe/listStatus'
 import { cookbookInAddress } from '@/features/cookbook/cookbookFilter'
@@ -22,6 +22,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
+import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 
 const searchPause = 250
@@ -78,7 +79,8 @@ const selected = computed(() => (ready.value ? tagsInAddress(route.query.tag) : 
 const cookbookId = computed(() => (ready.value ? cookbookInAddress(route.query.cookbook) : null))
 const filtering = computed(() => !!term.value || selected.value.length > 0 || !!cookbookId.value)
 const search = useRecipeSearch(term, selected, cookbookId)
-const pantryOn = computed(() => ready.value && route.query.sort === 'pantry')
+const pantryOn = computed(() => ready.value && (route.query.sort === 'pantry' || route.query.sort === 'expiring'))
+const expiring = computed(() => pantryOn.value && route.query.sort === 'expiring')
 const pantry = useRecipeFits(pantryOn)
 
 const groups = useRecipeGroups()
@@ -122,6 +124,15 @@ function toggleTag(label: string) {
 function togglePantry() {
   void router.replace({ query: { ...route.query, sort: pantryOn.value ? undefined : 'pantry' } })
 }
+
+function chooseOrder(order: string | undefined) {
+  if (order === 'pantry' || order === 'expiring') void router.replace({ query: { ...route.query, sort: order } })
+}
+
+const orders = [
+  { label: 'Fewest to buy', value: 'pantry' },
+  { label: 'Use soon', value: 'expiring' },
+]
 
 function chooseCookbook(id: string) {
   void router.replace({ query: { ...route.query, cookbook: cookbookId.value === id ? undefined : id } })
@@ -173,10 +184,18 @@ const found = computed<RecipeListItem[] | null>(() => {
 })
 
 const fitted = computed(() => (pantryOn.value ? pantry.fits.value : null))
-const rows = computed(() => (found.value && fitted.value ? fewestToBuy(found.value, (recipe) => fitted.value?.get(recipe.id)) : found.value))
+const rows = computed(() => {
+  if (!found.value || !fitted.value) return found.value
+  return (expiring.value ? soonestFirst : fewestToBuy)(found.value, (recipe) => fitted.value?.get(recipe.id))
+})
 const wordsOf = (recipe: RecipeListItem) => {
   const fit = fitted.value?.get(recipe.id)
   return fit ? fitWords(fit) : undefined
+}
+
+const useSoonOf = (recipe: RecipeListItem) => {
+  const fit = fitted.value?.get(recipe.id)
+  return fit ? useSoonWords(fit, today) : undefined
 }
 
 const noMatch = computed(() => filtering.value && !search.searching.value && search.results.value?.length === 0)
@@ -185,7 +204,9 @@ const pantryText = computed(() => {
   if (!pantryOn.value) return ''
   if (pantry.state.value === 'empty') return 'Your pantry is empty.'
   if (pantry.state.value === 'offline') return 'What can I make needs a connection.'
-  return fitted.value ? fitStatus((rows.value ?? []).map((recipe) => fitted.value?.get(recipe.id))) : ''
+  if (!fitted.value) return ''
+  const shown = (rows.value ?? []).map((recipe) => fitted.value?.get(recipe.id))
+  return expiring.value ? useSoonStatus(shown) : fitStatus(shown)
 })
 
 const filterText = computed(() => {
@@ -303,6 +324,16 @@ const statusText = computed(() => {
         <AppAlert v-else-if="fromCache" tone="caution">Showing the recipes saved on this device. You may be offline.</AppAlert>
         <div v-if="filtering || pantryOn" class="flex flex-wrap items-center gap-x-3">
           <p role="status" data-search-status :class="noMatch ? '' : 'text-sm text-ink-muted'">{{ statusText }}</p>
+          <AppSegmentedControl
+            v-if="fitted"
+            class="w-auto"
+            nowrap
+            label="Order"
+            :model-value="expiring ? 'expiring' : 'pantry'"
+            :options="orders"
+            data-pantry-order
+            @update:model-value="chooseOrder"
+          />
           <RouterLink v-if="pantryOn && pantry.state.value === 'empty'" to="/pantry" class="inline-flex min-h-(--kf-hit) items-center text-sm underline" data-pantry-link
             >Open the pantry</RouterLink
           >
@@ -317,7 +348,7 @@ const statusText = computed(() => {
           data-recipe-list
         >
           <li v-for="recipe in rows" :key="recipe.id">
-            <RecipeCard :recipe="recipe" :household-id="household.householdId" :today="today" :fit-words="wordsOf(recipe)" />
+            <RecipeCard :recipe="recipe" :household-id="household.householdId" :today="today" :fit-words="wordsOf(recipe)" :use-soon-words="useSoonOf(recipe)" />
           </li>
         </ul>
       </div>

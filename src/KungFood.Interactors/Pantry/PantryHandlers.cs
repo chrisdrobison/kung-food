@@ -49,7 +49,8 @@ public static class PantryHandlers
                 await foods.GetAsync(cancellationToken),
                 onHand,
                 PantryRules.Out(stocked),
-                await SubstitutesAsync(query.Caller.HouseholdId, eaters, cancellationToken)
+                await SubstitutesAsync(query.Caller.HouseholdId, eaters, cancellationToken),
+                PantryRules.DueSoon(stocked, query.Today)
             )
         );
     }
@@ -80,7 +81,8 @@ public static class PantryHandlers
                 await foods.GetAsync(cancellationToken),
                 onHand,
                 PantryRules.Out(stocked),
-                await SubstitutesAsync(query.Caller.HouseholdId, eaters, cancellationToken)
+                await SubstitutesAsync(query.Caller.HouseholdId, eaters, cancellationToken),
+                PantryRules.DueSoon(stocked, query.Today)
             )
         );
     }

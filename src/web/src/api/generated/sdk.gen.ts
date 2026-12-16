@@ -557,7 +557,7 @@ export const getPantry = <ThrowOnError extends boolean = true>(options: Options<
 /**
  * Reads what the pantry says of each recipe.
  *
- * Each ingredient line is on hand (its catalogue food is have or low in some location), to buy (not on hand and not a staple, or a staple the pantry lists as out everywhere), a staple (a spice, oil or fat, or baking staple the pantry does not list) or unrecognised (the catalogue does not know its food). A recipe's missing foods are the distinct foods of its to-buy lines. Amounts are not compared. Nothing is made or changed.
+ * Each ingredient line is on hand (its catalogue food is have or low in some location), to buy (not on hand and not a staple, or a staple the pantry lists as out everywhere), a staple (a spice, oil or fat, or baking staple the pantry does not list) or unrecognised (the catalogue does not know its food). A recipe's missing foods are the distinct foods of its to-buy lines. Amounts are not compared. A recipe's `useSoon` lists the foods of its own lines that are have or low and whose soonest use-by date from `today` on is today or one of the next 6 days. Nothing is made or changed.
  */
 export const getRecipePantryFits = <ThrowOnError extends boolean = true>(options: Options<GetRecipePantryFitsData, ThrowOnError>): RequestResult<GetRecipePantryFitsResponses, GetRecipePantryFitsErrors, ThrowOnError> => (options.client ?? client).get<GetRecipePantryFitsResponses, GetRecipePantryFitsErrors, ThrowOnError>({ url: '/api/households/{householdId}/pantry/recipes', ...options });
 

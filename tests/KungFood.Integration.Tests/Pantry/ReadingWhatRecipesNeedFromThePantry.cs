@@ -13,6 +13,8 @@ namespace KungFood.Integration.Tests.Pantry;
 
 public class ReadingWhatRecipesNeedFromThePantry
 {
+    private static readonly DateOnly Today = new(2026, 12, 16);
+
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
@@ -26,9 +28,11 @@ public class ReadingWhatRecipesNeedFromThePantry
         var shelf = (await App.AddLocation(sam, "Shelf")).Value.Location("Shelf");
         await App.Stock(sam, shelf.Id, "rice");
 
-        var all = (await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam))).Value;
+        var all = (
+            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
+        ).Value;
         var one = (
-            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, supper.Id))
+            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, supper.Id, Today))
         ).Value;
 
         await Assert.That(all.Stocked).IsTrue();
@@ -54,9 +58,11 @@ public class ReadingWhatRecipesNeedFromThePantry
         var sam = await App.NewHouseholdAsync();
         var supper = await App.Recipe(sam, "Leek rice", "1 cup rice", "2 leeks");
 
-        var all = (await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam))).Value;
+        var all = (
+            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
+        ).Value;
         var one = (
-            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, supper.Id))
+            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, supper.Id, Today))
         ).Value;
 
         await Assert.That(all).IsEqualTo(PantryRecipeFits.NotStocked);
@@ -76,12 +82,14 @@ public class ReadingWhatRecipesNeedFromThePantry
         await App.Stock(sam, ownShelf.Id, "carrot");
 
         var unknown = await App.Send<Result<RecipePantryFit>>(
-            new GetRecipePantryFit(sam, Guid.NewGuid())
+            new GetRecipePantryFit(sam, Guid.NewGuid(), Today)
         );
         var notOurs = await App.Send<Result<RecipePantryFit>>(
-            new GetRecipePantryFit(sam, theirs.Id)
+            new GetRecipePantryFit(sam, theirs.Id, Today)
         );
-        var ours = (await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam))).Value;
+        var ours = (
+            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
+        ).Value;
 
         await Assert.That(unknown.HasError<NoSuchRecipe>()).IsTrue();
         await Assert.That(notOurs.HasError<NoSuchRecipe>()).IsTrue();
@@ -98,19 +106,21 @@ public class ReadingWhatRecipesNeedFromThePantry
         await App.Stock(sam, shelf.Id, "milk");
         await App.Stock(sam, shelf.Id, "lemon");
 
-        var all = (await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam))).Value;
+        var all = (
+            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
+        ).Value;
         var one = (
-            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id))
+            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id, Today))
         ).Value;
         var robin = (await App.Send<Result<Eater>>(new AddEater(sam, "Robin", []))).Value;
         await App.Send<Result<Eater>>(
             new SetEaterFoods(sam, robin.Id, [new("milk", FoodExclusionKind.Avoids)])
         );
         var allAfter = (
-            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam))
+            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
         ).Value;
         var oneAfter = (
-            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id))
+            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id, Today))
         ).Value;
 
         await Assert
@@ -132,5 +142,38 @@ public class ReadingWhatRecipesNeedFromThePantry
             .IsEquivalentTo(["Buttermilk", "Leek"], CollectionOrdering.Matching);
         await Assert.That(oneAfter.Lines[0].Fit).IsEqualTo(LineFit.ToBuy);
         await Assert.That(oneAfter.Lines[0].Substitute).IsNull();
+    }
+
+    [Test]
+    public async Task A_date_set_in_the_pantry_says_in_both_answers_which_food_is_due_soon()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var recipe = await App.Recipe(sam, "Pancakes", "1 cup yogurt", "1 leek");
+        var fridge = (await App.AddLocation(sam, "Fridge")).Value.Location("Fridge");
+        var yogurt = (await App.Stock(sam, fridge.Id, "yogurt"))
+            .Value.Stocked("Fridge", "yogurt")
+            .Stock.Id;
+        var friday = new DateOnly(2026, 12, 18);
+        await App.Send<Result<PantryView>>(new SetPantryStockUseBy(sam, yogurt, friday));
+
+        var all = (
+            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
+        ).Value;
+        var one = (
+            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id, Today))
+        ).Value;
+        var later = (
+            await App.Send<Result<PantryRecipeFits>>(
+                new GetRecipePantryFits(sam, friday.AddDays(1))
+            )
+        ).Value;
+
+        await Assert
+            .That(all.Recipes.Single().UseSoon)
+            .IsEquivalentTo([new FoodDueSoon("Yogurt", friday)], CollectionOrdering.Matching);
+        await Assert
+            .That(one.UseSoon)
+            .IsEquivalentTo([new FoodDueSoon("Yogurt", friday)], CollectionOrdering.Matching);
+        await Assert.That(later.Recipes.Single().UseSoon).IsEmpty();
     }
 }

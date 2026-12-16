@@ -26,6 +26,7 @@ import {
   type StockState,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import { todayLocal } from '@/features/cookLog/cookLog'
 import { failureOf } from '@/features/recipe/recipeSource'
 
 export const needsConnection = 'The pantry needs a connection.'
@@ -145,10 +146,10 @@ export const isGone = (error: unknown) => error instanceof ApiProblem && error.s
 /** What the pantry says of every recipe. Online only: nothing is kept on the device. */
 export async function loadRecipeFits(): Promise<RecipePantryFitsDetail> {
   const householdId = await householdOf()
-  return (await getRecipePantryFits({ path: { householdId } })).data
+  return (await getRecipePantryFits({ path: { householdId }, query: { today: todayLocal() } })).data
 }
 
 export async function loadRecipeFit(recipeId: string): Promise<RecipePantryFitDetail> {
   const householdId = await householdOf()
-  return (await getRecipePantryFit({ path: { householdId, recipeId } })).data
+  return (await getRecipePantryFit({ path: { householdId, recipeId }, query: { today: todayLocal() } })).data
 }

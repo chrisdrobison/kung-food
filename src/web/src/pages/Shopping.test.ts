@@ -78,6 +78,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   apps.splice(0).forEach((app) => app.unmount())
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -378,6 +379,7 @@ describe('adding a recipe to the shopping list', () => {
           missing: ['Garlic'],
           substituted: ['Oil'],
           unrecognised: 2,
+          useSoon: [],
           lines: [fit('flour', 'OnHand'), fit('garlic', 'ToBuy'), fit('chilli', 'Unrecognised'), fit('salt', 'Staple'), fit('loose', 'Unrecognised'), fit('oil', 'Substitute', 'Use the same amount of butter.')],
         }),
     })
@@ -395,9 +397,35 @@ describe('adding a recipe to the shopping list', () => {
     expect(text(dialog()!.querySelector('[data-add-to-shopping-fit]'))).toBe('What you have, what has a substitute, and staples are not ticked.')
   })
 
+  it('says on a line of its own, above the ingredients, which food is due soon', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
+    const app = await open(`/recipes/${soupId}`, {
+      [`GET ${base}/pantry/recipes/${soupId}`]: (request: Request) => {
+        expect(new URL(request.url).searchParams.get('today')).toBe('2026-12-16')
+        return Response.json({
+          stocked: true,
+          missing: [],
+          substituted: [],
+          unrecognised: 0,
+          useSoon: [
+            { name: 'Yogurt', useBy: '2026-12-18' },
+            { name: 'Milk', useBy: '2026-12-19' },
+          ],
+          lines: [],
+        })
+      },
+    })
+    await vi.waitFor(() => expect(app.root.querySelector('[data-use-soon]')).not.toBeNull())
+
+    expect(text(app.root.querySelector('[data-use-soon]'))).toBe('Use yogurt by Friday and 1 more soon')
+    expect(app.root.querySelector('[data-use-soon]')).not.toBe(app.root.querySelector('[data-fit-words]'))
+    expect(app.root.querySelector('[data-fit-words]')!.compareDocumentPosition(app.root.querySelector('[data-use-soon]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('shows no marks and ticks every line when the pantry has nothing on hand', async () => {
     const app = await open(`/recipes/${soupId}`, {
-      [`GET ${base}/pantry/recipes/${soupId}`]: () => Response.json({ stocked: false, missing: [], substituted: [], unrecognised: 0, lines: [] }),
+      [`GET ${base}/pantry/recipes/${soupId}`]: () => Response.json({ stocked: false, missing: [], substituted: [], unrecognised: 0, useSoon: [], lines: [] }),
     })
     await vi.waitFor(() => expect(app.root.querySelector('[data-add-to-shopping]')).not.toBeNull())
     await app.settle()

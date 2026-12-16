@@ -4359,7 +4359,7 @@
           "Pantry"
         ],
         "summary": "Reads what the pantry says of each recipe.",
-        "description": "Each ingredient line is on hand (its catalogue food is have or low in some location), to buy (not on hand and not a staple, or a staple the pantry lists as out everywhere), a staple (a spice, oil or fat, or baking staple the pantry does not list) or unrecognised (the catalogue does not know its food). A recipe\u0027s missing foods are the distinct foods of its to-buy lines. Amounts are not compared. Nothing is made or changed.",
+        "description": "Each ingredient line is on hand (its catalogue food is have or low in some location), to buy (not on hand and not a staple, or a staple the pantry lists as out everywhere), a staple (a spice, oil or fat, or baking staple the pantry does not list) or unrecognised (the catalogue does not know its food). A recipe\u0027s missing foods are the distinct foods of its to-buy lines. Amounts are not compared. A recipe\u0027s \u0060useSoon\u0060 lists the foods of its own lines that are have or low and whose soonest use-by date from \u0060today\u0060 on is today or one of the next 6 days. Nothing is made or changed.",
         "operationId": "GetRecipePantryFits",
         "parameters": [
           {
@@ -4371,6 +4371,16 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "description": "The caller\u0027s own date, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {
@@ -4380,6 +4390,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecipePantryFitsDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The date \u0060today\u0060 is missing or is not a date.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -4435,15 +4455,35 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "description": "The caller\u0027s own date, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Whether the pantry has any food on hand, the missing foods, the count of unrecognised lines and the fit of each line.",
+            "description": "Whether the pantry has any food on hand, the missing foods, the count of unrecognised lines, the foods due soon and the fit of each line.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecipePantryFitDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The date \u0060today\u0060 is missing or is not a date.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -9275,6 +9315,25 @@
         },
         "description": "Which outside sign-in providers this server has been set up for."
       },
+      "FoodDueSoonDetail": {
+        "required": [
+          "name",
+          "useBy"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The food\u0027s name."
+          },
+          "useBy": {
+            "type": "string",
+            "description": "The soonest use-by date of the food from today on.",
+            "format": "date"
+          }
+        },
+        "description": "A food of a recipe that is due soon in the pantry."
+      },
       "FoodExclusionKind": {
         "enum": [
           "Allergy",
@@ -13166,7 +13225,8 @@
           "missing",
           "substituted",
           "unrecognised",
-          "lines"
+          "lines",
+          "useSoon"
         ],
         "type": "object",
         "properties": {
@@ -13203,6 +13263,13 @@
               "$ref": "#/components/schemas/RecipeLineFitDetail"
             },
             "description": "The recipe\u0027s ingredient lines with text, in recipe order."
+          },
+          "useSoon": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoodDueSoonDetail"
+            },
+            "description": "The foods of the recipe\u0027s own lines that are due soon, each once, soonest first, then by name."
           }
         },
         "description": "What the pantry says of one recipe, line by line."
@@ -13212,7 +13279,8 @@
           "recipeId",
           "missing",
           "substituted",
-          "unrecognised"
+          "unrecognised",
+          "useSoon"
         ],
         "type": "object",
         "properties": {
@@ -13243,6 +13311,13 @@
             ],
             "description": "How many lines the food catalogue does not know; each is one more thing to buy.",
             "format": "int32"
+          },
+          "useSoon": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoodDueSoonDetail"
+            },
+            "description": "The foods of the recipe\u0027s own lines that are due soon, each once, soonest first, then by name."
           }
         },
         "description": "What one recipe needs from the store."

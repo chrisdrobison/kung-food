@@ -27,7 +27,8 @@ internal static class PantryMapping
                     r.RecipeId,
                     r.Missing,
                     r.Substituted,
-                    r.Unrecognised
+                    r.Unrecognised,
+                    r.UseSoon.ToDetail()
                 )),
             ]
         );
@@ -44,8 +45,13 @@ internal static class PantryMapping
                     Enum.Parse<Contracts.LineFit>(l.Fit.ToString()),
                     l.Substitute
                 )),
-            ]
+            ],
+            fit.UseSoon.ToDetail()
         );
+
+    private static IReadOnlyList<FoodDueSoonDetail> ToDetail(
+        this IReadOnlyList<FoodDueSoon> foods
+    ) => [.. foods.Select(f => new FoodDueSoonDetail(f.Name, f.UseBy))];
 
     public static PantryPhotoProposalDetail ToDetail(this PantryPhotoProposal proposal) =>
         new(

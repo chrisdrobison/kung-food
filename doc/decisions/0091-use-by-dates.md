@@ -2,6 +2,8 @@
 
 Date: 2026-12-16. Status: accepted.
 
+Added later: see [ADR 0093](0093-recipes-by-food-due-soon.md): "What can I make" and the recipe page now use the dates, to say which food is due soon and to order by it.
+
 ## Context
 
 Issue 356, in epic 25 and the groundwork for "expiring soon" in epic 24. The pantry ([ADR 0079](0079-pantry-by-hand.md)) lists foods and says nothing of when they must be used by, and the pantry-first setting ([ADR 0083](0083-pantry-first-suggestions.md)) prefers recipes with little to buy, whatever the food's age. A household that finds chicken thighs due on Thursday wants Suggest meals to cook them by then. The week solver ([ADR 0076](0076-the-week-solver.md), points 6 and 7 and the addendum for issue 311) already holds week points that depend on the other meals of the week; this uses the same place.

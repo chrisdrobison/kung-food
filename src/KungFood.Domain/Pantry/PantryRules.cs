@@ -267,6 +267,23 @@ public static class PantryRules
                 )
             );
 
+    /// <summary>The days, today counted, in which a food is due soon.</summary>
+    public const int DueSoonDays = 7;
+
+    /// <summary>
+    /// The catalogue foods that are have or low somewhere and whose soonest date from <paramref name="today"/> on falls in the next
+    /// <see cref="DueSoonDays"/> days, today counted, each with that date.
+    /// </summary>
+    public static IReadOnlyDictionary<string, DateOnly> DueSoon(
+        HouseholdPantry pantry,
+        DateOnly today
+    ) =>
+        UseByDates(pantry, today)
+            .Where(f =>
+                f.Value.Soonest is { } soonest && soonest.DayNumber - today.DayNumber < DueSoonDays
+            )
+            .ToDictionary(f => f.Key, f => f.Value.Soonest!.Value);
+
     public static PantryChange SetAmount(HouseholdPantry pantry, Guid stockId, Quantity? amount) =>
         ChangeStock(pantry, stockId, s =>
             Equals(s.Amount, amount) ? s : s with { Amount = amount }

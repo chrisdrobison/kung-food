@@ -34,7 +34,8 @@ public class FittingARecipeToThePantry
             Catalogue,
             PantryRules.OnHand(pantry),
             PantryRules.Out(pantry),
-            Substitutes.None
+            Substitutes.None,
+            new Dictionary<string, DateOnly>()
         );
 
     private static LineFit[] FitsOf(RecipePantryFit fit) => [.. fit.Lines.Select(l => l.Fit)];
@@ -165,7 +166,8 @@ public class FittingARecipeToThePantry
             Catalogue,
             PantryRules.OnHand(pantry),
             PantryRules.Out(pantry),
-            Substitutes.None
+            Substitutes.None,
+            new Dictionary<string, DateOnly>()
         );
 
         await Assert
