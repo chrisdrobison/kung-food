@@ -1,18 +1,14 @@
 import { permissionWords } from './connectClaudeText'
 
-export { permissionWords, serverAddress } from './connectClaudeText'
+export { serverAddress } from './connectClaudeText'
 
 export const connectionsTitle = 'Connections'
-export const connectionsExplanation = 'Apps you signed in to Kung Food.'
-export const signInTitle = 'Connect by signing in'
 export const signInSentence = 'In Claude, add a custom connector with this address, then sign in.'
-export const noConnections = 'No app is connected.'
-export const householdLeft = 'A household you left'
+export const householdLeft = 'a household you left'
 
-export const callsItselfWords = (name: string) => `Calls itself ${name}`
-export const householdWords = (name: string | null | undefined) => `In ${name ?? householdLeft.toLowerCase()}`
-export const allowedWords = (at: string) => `Allowed on ${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`
-export const grantWords = (permissions: readonly string[]) => permissionWords(permissions)
+/** What an app may do and where: "Read only, in The Robins". */
+export const connectionWords = (permissions: readonly string[], householdName: string | null | undefined) =>
+  `${permissionWords(permissions)}, in ${householdName ?? householdLeft}`
 
 export const aboutConnections = [
   'A connection lets an app use a household as you, with what you allowed, until you end it.',

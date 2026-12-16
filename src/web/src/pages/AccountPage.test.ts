@@ -52,7 +52,7 @@ describe('account page', () => {
       s.textContent?.includes('Google is linked'),
     )!
 
-    expect(status.textContent).toContain('You can now sign in with Google or your passkey.')
+    expect(status.textContent?.trim()).toBe('Google is linked')
     expect(document.activeElement).toBe(status)
     app.stop()
   })
@@ -96,7 +96,8 @@ describe('account page', () => {
       },
       true,
     )
-    expect(app.root.querySelector('[role="status"]')?.textContent).toContain('Could not load your sign-in methods')
+    const said = [...app.root.querySelectorAll('[role="status"]')].some((s) => s.textContent?.includes('Could not load your sign-in methods'))
+    expect(said).toBe(true)
     expect(app.root.querySelector('[aria-labelledby="sign-in-methods"] ul')).toBeNull()
     app.stop()
   })
@@ -107,10 +108,32 @@ describe('account page', () => {
     app.stop()
   })
 
-  it('has the household, the people who eat here, the foods someone does not eat, Appearance, Model usage, Connections, Connect Claude, Your data and Sign out sections under the page heading, after the sign-in methods', async () => {
+  it('has the sections in order under the page heading, each with its heading', async () => {
     const app = await mountRoutedApp('/account', signedIn(passkeyOnly), true)
     const headings = [...app.root.querySelectorAll('main h1, main h2')].map((h) => `${h.tagName} ${h.textContent}`)
-    expect(headings).toEqual(['H1 Your account', 'H2 Ways to sign in', 'H2 Your household', 'H2 People who eat here', 'H2 Foods someone does not eat', 'H2 Appearance', 'H2 Model usage', 'H2 Connections', 'H2 Connect Claude', 'H2 Your data', 'H2 Sign out'])
+    expect(headings).toEqual(['H1 Your account', 'H2 Household', 'H2 People who eat here', 'H2 Ways to sign in', 'H2 Connections', 'H2 Connect Claude', 'H2 Appearance', 'H2 Model usage', 'H2 Your data'])
+    app.stop()
+  })
+
+  it('puts the name, the email and Sign out in the header, with no filled button on the page', async () => {
+    const app = await mountRoutedApp('/account', signedIn(passkeyOnly), true)
+    const header = app.root.querySelector('main header')!
+
+    expect(header.querySelector('h1')?.textContent).toBe('Your account')
+    expect(header.textContent).toContain('Cook, cook@example.com')
+    expect(header.querySelector('button')?.textContent).toContain('Sign out')
+    expect(app.root.querySelectorAll('main button[class~="bg-primary"], main a[class~="bg-primary"]')).toHaveLength(0)
+    app.stop()
+  })
+
+  it('names the passkeys and Google in rows, with the Google menu holding Remove', async () => {
+    const app = await mountRoutedApp('/account', signedIn(withGoogle), true)
+    const rows = [...app.root.querySelectorAll('[aria-labelledby="sign-in-methods"] li')].map((li) =>
+      [...li.children].map((cell) => cell.textContent?.trim()).filter(Boolean).join(' '),
+    )
+
+    expect(rows).toEqual(['Passkeys 1 passkey', 'Google Linked'])
+    expect(app.root.querySelector('[aria-label="More for Google"]')).not.toBeNull()
     app.stop()
   })
 

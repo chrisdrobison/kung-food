@@ -3,6 +3,7 @@ import type { OAuthConnectionDetail } from '@/api'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household } from '@/test/recipeFakes'
+import { chooseFromMenu, menuButton } from '@/test/menus'
 import { stubViewport } from '@/test/viewport'
 
 const claude = '7d6b0b1e-0000-4000-8000-0000000000a1'
@@ -13,6 +14,7 @@ type Answer = (request: Request) => Response | Promise<Response>
 let connections: OAuthConnectionDetail[]
 let sent: string[]
 let browser: ReturnType<typeof stubPasskeyBrowser>
+let mounted: { unmount: () => void } | null = null
 
 async function open(extra: Record<string, Answer> = {}) {
   const answers: Record<string, Answer> = {
@@ -29,6 +31,7 @@ async function open(extra: Record<string, Answer> = {}) {
     ...extra,
   }
   const app = await mountRoutedApp('/account', answers, true)
+  mounted = app
   await vi.waitFor(() => expect(section(app).getAttribute('data-state')).not.toBe('loading'))
   return app
 }
@@ -73,6 +76,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  mounted?.unmount()
+  mounted = null
   browser.restore()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -80,39 +85,47 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+const end = (app: Mounted, host: string) => chooseFromMenu(menuButton(section(app), `More for ${host}`)!, 'End connection')
+
 describe('the Connections section on the account page', () => {
-  it('lists each connection by the client’s host, what it calls itself, the household, what it may do and when it was allowed', async () => {
+  it('lists each connection by the client’s host, with what it may do and the household in one value, and a menu named for the host', async () => {
     const app = await open()
 
     expect(section(app).querySelector('h2')!.textContent).toBe('Connections')
     expect(rows(app).map((r) => cell(r, 'host'))).toEqual(['claude.ai', 'chatgpt.com'])
-    expect(cell(rows(app)[0]!, 'name')).toBe('Calls itself Claude')
-    expect(cell(rows(app)[0]!, 'household')).toBe('In Home')
-    expect(cell(rows(app)[0]!, 'permission')).toBe('Can change the shopping list and log cooks')
-    expect(cell(rows(app)[0]!, 'allowed')).toBe('Allowed on 15 December 2026')
-    expect(cell(rows(app)[1]!, 'household')).toBe('In a household you left')
-    expect(cell(rows(app)[1]!, 'permission')).toBe('Read only')
+    expect(cell(rows(app)[0]!, 'permission')).toBe('Can change the shopping list and log cooks, in Home')
+    expect(cell(rows(app)[1]!, 'permission')).toBe('Read only, in a household you left')
+    expect(rows(app)[0]!.querySelector('[data-connection-name], [data-connection-allowed]')).toBeNull()
+    expect(menuButton(section(app), 'More for claude.ai')).not.toBeNull()
   })
 
-  it('tells how to connect by signing in, with the address to paste into Claude’s custom connector dialog', async () => {
+  it('shows the connector address as text with a copy button, and keeps how to connect behind the info button', async () => {
+    const copied: string[] = []
+    vi.stubGlobal('navigator', { ...navigator, onLine: true, clipboard: { writeText: async (value: string) => void copied.push(value) } })
     const app = await open()
 
-    expect(text(hook(app, 'sign-in')!.querySelector('h3'))).toBe('Connect by signing in')
-    expect((hook(app, 'address') as HTMLInputElement).value).toBe(`${window.location.origin}/mcp`)
+    expect(text(hook(app, 'address'))).toBe(`${window.location.origin}/mcp`)
+    click(hook(app, 'copy'))
+    await vi.waitFor(() => expect(copied).toEqual([`${window.location.origin}/mcp`]))
+    expect(text(section(app))).not.toContain('add a custom connector')
+    click(hook(app, 'about'))
+    await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
+    expect(text(document.body.querySelector('[data-info-content]'))).toContain('In Claude, add a custom connector with this address, then sign in.')
+    expect(text(document.body.querySelector('[data-info-content]'))).toContain('go by its address')
   })
 
-  it('says so when no app is connected', async () => {
+  it('says nothing when no app is connected', async () => {
     connections = []
     const app = await open()
 
-    expect(text(hook(app, 'none'))).toBe('No app is connected.')
     expect(rows(app)).toEqual([])
+    expect(text(section(app))).not.toContain('No app is connected')
   })
 
   it('asks before ending a connection, names who stops working, and removes the row once it is ended', async () => {
     const app = await open()
 
-    click(rows(app)[0]!.querySelector('[data-connection-end]'))
+    await end(app, 'claude.ai')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     expect(text(dialog()!.querySelector('[data-connection-end-confirm]'))).toBe('claude.ai stops working at once.')
     expect(sent).toEqual([])
@@ -121,12 +134,13 @@ describe('the Connections section on the account page', () => {
     await vi.waitFor(() => expect(rows(app).map((r) => cell(r, 'host'))).toEqual(['chatgpt.com']))
     expect(sent).toEqual(['DELETE claude'])
     expect(text(hook(app, 'announcement'))).toBe('The connection with claude.ai is ended. It no longer works.')
+    await vi.waitFor(() => expect(dialog()).toBeNull())
   })
 
   it('ends nothing when the question is cancelled', async () => {
     const app = await open()
 
-    click(rows(app)[0]!.querySelector('[data-connection-end]'))
+    await end(app, 'claude.ai')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     click(inDialog('end-cancel'))
 

@@ -1,4 +1,4 @@
-import type { ImportDraftDetail, ImportDraftMethod } from '@/api'
+import type { ImportDraftDetail } from '@/api'
 
 export function hostOf(url: string) {
   try {
@@ -11,22 +11,15 @@ export function hostOf(url: string) {
 /** A web address that is safe to put in a link: only http and https. */
 export const linkable = (url: string | null | undefined): url is string => !!url && /^https?:\/\//i.test(url)
 
-export const methodSentence = (method: ImportDraftMethod, unsplit = false) =>
-  unsplit
-    ? `No Ingredients or Method heading was found in the text ${method === 'DocumentText' ? 'taken from the file' : 'you pasted'}.`
-    : method === 'JsonLd'
-    ? "Read from the page's JSON-LD recipe data."
-    : method === 'Microdata'
-      ? "Read from the page's microdata recipe markup."
-      : method === 'PaprikaFile'
-        ? 'Read from the fields of the Paprika file, with no AI.'
-        : method === 'PastedText'
-        ? 'Read from the headings in the text you pasted.'
-        : method === 'DocumentText'
-          ? 'Read from the headings in the text taken from the file.'
-          : method === 'ImageRead'
-            ? 'Read by AI from a scan or photo, so check it against your file.'
-            : "The page has no recipe data, so AI copied the recipe from the page's text."
+/** How an AI-read draft was made, for one with no notice that AI can be wrong; other methods say nothing. */
+export const aiMethodSentence = (draft: ImportDraftDetail) =>
+  draft.needsAiReview
+    ? null
+    : draft.method === 'ImageRead'
+      ? 'Read by AI from a scan or photo, so check it against your file.'
+      : draft.method === 'PageText'
+        ? "The page has no recipe data, so AI copied the recipe from the page's text."
+        : null
 
 /** What the draft lacks, in the words of the source: a page, or the text a member pasted or a file gave. */
 export function gapsOf(draft: ImportDraftDetail, pasted = false) {

@@ -88,11 +88,6 @@ const imported = computed(() =>
     ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value, file.value), ai: aiReviewOf(detail.value.draft), keepPhoto: () => keepPhotoOf(detail.value, keepPhoto.value) }
     : null,
 )
-const deletedWhen = computed(() =>
-  detail.value?.recipeDeletedAt
-    ? new Date(detail.value.recipeDeletedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-    : '',
-)
 const sourceUrl = computed(() => detail.value?.snapshot?.finalUrl ?? detail.value?.url ?? '')
 
 watch(phase, async () => {
@@ -126,7 +121,7 @@ async function tryAgain() {
         <div v-if="parentLink">
           <AppButton variant="quiet" :label="`Back to the other recipes in this ${file ? 'file' : 'text'}`" :to="parentLink" data-back-to-choice />
         </div>
-        <ImportPhoto v-if="photo" v-model:keep="keepPhoto" :photo="photo" :host="hostOf(sourceUrl)" :of-file="file" />
+        <ImportPhoto v-if="photo" v-model:keep="keepPhoto" :photo="photo" :of-file="file" />
         <DuplicateNotice v-if="duplicates" :notice="duplicates" />
         <AppAlert v-if="detail!.draft!.unsplit" tone="caution" title="This text could not be split" data-unsplit-notice>
           No Ingredients or Method heading was found, so all the text is in the first step.
@@ -201,7 +196,6 @@ async function tryAgain() {
       <template v-else-if="phase === 'saved'">
         <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Already saved</h1>
         <div class="space-y-3 sm:max-w-xl">
-          <p>A recipe was saved from this import.</p>
           <p v-if="file">From the file {{ fileName }}.</p>
           <p v-else-if="pasted">From pasted text.</p>
           <p v-else-if="linkable(sourceUrl)">
@@ -215,13 +209,8 @@ async function tryAgain() {
       </template>
 
       <template v-else-if="phase === 'recipeDeleted'">
-        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Recipe deleted</h1>
+        <h1 data-page-heading data-recipe-deleted tabindex="-1" class="mb-4 text-2xl font-semibold">Recipe deleted</h1>
         <div class="space-y-3 sm:max-w-xl">
-          <p data-recipe-deleted>
-            The recipe saved from this import was deleted<template v-if="detail?.recipeDeletedAt">
-              on <time :datetime="detail.recipeDeletedAt">{{ deletedWhen }}</time></template
-            >.
-          </p>
           <p v-if="file && fileName" class="break-all text-ink-muted">{{ fileName }}</p>
           <p v-else-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
           <AppAlert v-if="retryProblem" title="The import was not started">{{ retryProblem }}</AppAlert>
@@ -232,17 +221,15 @@ async function tryAgain() {
       </template>
 
       <template v-else-if="phase === 'discarded'">
-        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Import discarded</h1>
+        <h1 data-page-heading data-discarded tabindex="-1" class="mb-4 text-2xl font-semibold">Import discarded</h1>
         <div class="space-y-3 sm:max-w-xl">
-          <p data-discarded>This import was discarded and its saved copy was removed.</p>
           <AppButton variant="secondary" label="Import a recipe" to="/recipes/import" />
         </div>
       </template>
 
       <template v-else-if="phase === 'notFound'">
         <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Import not found</h1>
-        <p class="text-ink-muted">There is no import at this address.</p>
-        <AppButton class="mt-3" variant="secondary" label="Import a recipe" to="/recipes/import" />
+        <AppButton variant="secondary" label="Import a recipe" to="/recipes/import" />
       </template>
 
       <template v-else>
@@ -250,9 +237,7 @@ async function tryAgain() {
           {{ phase === 'unreachable' ? 'Importing needs a connection' : 'Could not open the import' }}
         </h1>
         <div class="space-y-3 sm:max-w-xl">
-          <AppAlert :tone="phase === 'unreachable' ? 'caution' : 'bad'">
-            {{ phase === 'unreachable' ? 'Try again when you are back online.' : failure?.message }}
-          </AppAlert>
+          <AppAlert v-if="phase !== 'unreachable'" tone="bad">{{ failure?.message }}</AppAlert>
           <AppButton variant="secondary" label="Try again" @click="retry" />
         </div>
       </template>

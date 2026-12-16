@@ -22,6 +22,13 @@ describe('AppSelect', () => {
     expect(chosen).toBe('cup')
   })
 
+  it('keeps the label as the name but draws no text when the label is hidden', () => {
+    const wrapper = mountApp(() => h(AppSelect, { label: 'Switch household', hideLabel: true, options }))
+    const label = wrapper.root.querySelector('label')!
+    expect(label.classList.contains('sr-only')).toBe(true)
+    expect(label.getAttribute('for')).toBe(wrapper.root.querySelector('select')!.id)
+  })
+
   it('marks the select invalid and describes it with the error', () => {
     const wrapper = mountApp(() => h(AppSelect, { label: 'Unit', options, error: 'Needs a quantity.' }))
     const select = wrapper.root.querySelector('select')!

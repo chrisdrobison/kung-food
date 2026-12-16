@@ -11,5 +11,4 @@ export const noRequest = 'This page opens from an app that asks to connect. Star
 export const aboutConsent = [
   'The app can use Kung Food as you, in the household you choose, until you remove it.',
   'Reading is always allowed. Anything it may change is ticked above; untick what you do not want.',
-  'Only apps this server knows may ask.',
 ]

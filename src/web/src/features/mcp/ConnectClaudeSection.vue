@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ApiProblem, type AccessTokenDetail, type MadeAccessToken } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import { failureOf } from '@/features/recipe/recipeSource'
+import AccountRow from '@/features/account/AccountRow.vue'
+import AccountRows from '@/features/account/AccountRows.vue'
+import AccountSection from '@/features/account/AccountSection.vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
-import AppInfo from '@/ui/AppInfo.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppMenu from '@/ui/AppMenu.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppCheckboxGroup, { type CheckboxOption } from '@/ui/AppCheckboxGroup.vue'
 import { loadTokens, makeToken, revokeToken } from './connectClaudeSource'
-import { claudeCodeCommand, defaultLifetime, expiryWords, isExpired, lastUsedWords, lifetimeLabel, lifetimes as lifetimeOptions, madeWords, needsConnection, permissionLabel, permissionWords, readPermission, serverAddress, tokenPermissions } from './connectClaudeText'
+import { claudeCodeCommand, defaultLifetime, expiryWords, isExpired, lastUsedWords, lifetimeLabel, lifetimes as lifetimeOptions, needsConnection, permissionLabel, permissionWords, readPermission, serverAddress, tokenPermissions } from './connectClaudeText'
 
 const limit = 10
 const online = useOnline()
@@ -31,10 +35,14 @@ const permissionOptions: CheckboxOption[] = tokenPermissions.map((permission) =>
 const lifetime = ref(defaultLifetime)
 const nameError = ref<string | undefined>()
 const revealed = ref<MadeAccessToken | null>(null)
+const making = ref(false)
+const makeProblem = ref<string | null>(null)
 const working = ref(false)
 const problem = ref<string | null>(null)
 const announcement = ref('')
 const revoking = ref<AccessTokenDetail | null>(null)
+let focusToken = false
+let focusMake = false
 
 const address = serverAddress(window.location.origin)
 const command = computed(() => (revealed.value ? claudeCodeCommand(address, revealed.value.secret) : ''))
@@ -46,11 +54,6 @@ const revokeOpen = computed({
     if (!open) revoking.value = null
   },
 })
-
-const focus = async (selector: string) => {
-  await nextTick()
-  root.value?.querySelector<HTMLElement>(selector)?.focus()
-}
 
 async function load() {
   loadFailure.value = null
@@ -75,16 +78,36 @@ async function run(action: () => Promise<void>) {
   }
 }
 
-const make = () => {
+function startMaking() {
+  name.value = ''
+  chosen.value = [readPermission]
+  lifetime.value = defaultLifetime
+  nameError.value = undefined
+  makeProblem.value = null
+  problem.value = null
+  making.value = true
+}
+
+async function make() {
   nameError.value = name.value.trim() ? undefined : 'Enter a name for the token.'
-  if (nameError.value) return focus('[data-mcp-name]')
-  return run(async () => {
+  if (nameError.value) return document.body.querySelector<HTMLElement>('[data-mcp-name]')?.focus()
+  if (working.value || !online.value) return
+  working.value = true
+  makeProblem.value = null
+  try {
     revealed.value = await makeToken(name.value.trim(), permissions.value, lifetime.value)
-    name.value = ''
+    focusToken = making.value
+    making.value = false
     await load()
-    announcement.value = 'The token is made. It is shown below, once.'
-    await focus('[data-mcp-token]')
-  })
+    announcement.value = 'The token is made. It is shown on the page, once.'
+  } catch (error) {
+    const { message } = failureOf(error)
+    if (making.value) makeProblem.value = message
+    else problem.value = message
+    if (error instanceof ApiProblem && (error.status === 409 || error.status === 404)) await load()
+  } finally {
+    working.value = false
+  }
 }
 
 const revoke = () =>
@@ -96,11 +119,23 @@ const revoke = () =>
       if (revealed.value?.id === token.id) revealed.value = null
       await load()
       announcement.value = `The token ${token.name} is revoked. It no longer works.`
+      focusMake = true
     } finally {
       revoking.value = null
     }
-    await focus('[data-mcp-name]')
   })
+
+const afterMaking = () => {
+  if (!focusToken) return null
+  focusToken = false
+  return root.value?.querySelector<HTMLElement>('[data-mcp-token]')
+}
+
+const afterRevoking = () => {
+  if (!focusMake) return null
+  focusMake = false
+  return root.value?.querySelector<HTMLElement>('[data-mcp-make-open]')
+}
 
 async function copy(text: string, what: string, selector: string) {
   try {
@@ -117,109 +152,117 @@ onMounted(() => online.value && void load())
 </script>
 
 <template>
-  <section ref="root" aria-labelledby="connect-claude" class="rounded-lg border border-line bg-surface p-4 sm:p-6" data-mcp :data-state="state">
-    <div class="flex items-center gap-1">
-      <h2 id="connect-claude" class="text-lg font-semibold">Connect Claude</h2>
-      <AppInfo label="About access tokens" data-mcp-about>
-        <p>Give a token and the server address to Claude Code or another assistant that speaks MCP.</p>
-        <ul class="list-disc space-y-1 pl-5" data-mcp-about-permissions>
-          <li v-for="permission in tokenPermissions" :key="permission.value">{{ permission.label }}: {{ permission.detail }}</li>
-        </ul>
-        <p>What a token may do and when it stops working are chosen when it is made and cannot be changed afterwards.</p>
-        <p>Keep a token as private as a password. A revoked token stops working at once.</p>
-      </AppInfo>
-    </div>
-    <p class="text-ink-muted" data-mcp-explanation>Make a token for Claude Code or another MCP assistant.</p>
-    <p class="sr-only" role="status" aria-live="polite" data-mcp-announcement>{{ announcement }}</p>
+  <AccountSection
+    id="connect-claude"
+    title="Connect Claude"
+    info-label="About access tokens"
+    :info-attrs="{ 'data-mcp-about': '' }"
+    data-mcp
+    :data-state="state"
+  >
+    <template #info>
+      <p>Give a token and the server address to Claude Code or another assistant that speaks MCP.</p>
+      <ul class="list-disc space-y-1 pl-5" data-mcp-about-permissions>
+        <li v-for="permission in tokenPermissions" :key="permission.value">{{ permission.label }}: {{ permission.detail }}</li>
+      </ul>
+      <p>What a token may do and when it stops working are chosen when it is made and cannot be changed afterwards.</p>
+    </template>
+    <div ref="root">
+      <p class="sr-only" role="status" aria-live="polite" data-mcp-announcement>{{ announcement }}</p>
 
-    <p v-if="state === 'offline'" class="mt-4 text-ink-muted" data-mcp-offline>{{ needsConnection }}</p>
-    <p v-else-if="state === 'loading'" class="mt-4 text-ink-muted">Loading…</p>
-    <div v-else-if="state === 'failed'" class="mt-4 space-y-3">
-      <AppAlert tone="caution" data-mcp-load-failed>{{ loadFailure }}</AppAlert>
-      <AppButton variant="secondary" label="Try again" data-mcp-retry @click="load" />
-    </div>
-
-    <template v-else>
-      <form class="mt-4 space-y-3" novalidate data-mcp-make @submit.prevent="make">
-        <AppField
-          v-model="name"
-          label="Name for a new token"
-          hint="Such as Claude Code on my laptop"
-          autocomplete="off"
-          :error="nameError"
-          :disabled="full"
-          :input-attrs="{ 'data-mcp-name': '', maxlength: '60' }"
-        />
-        <AppCheckboxGroup
-          v-model="chosen"
-          :label="permissionLabel"
-          :options="permissionOptions"
-          :disabled="full"
-          data-mcp-permission
-        />
-        <AppSelect v-model="lifetime" :label="lifetimeLabel" :options="lifetimeOptions" :disabled="full" data-mcp-lifetime />
-        <p v-if="full" class="text-ink-muted" data-mcp-full>You have {{ limit }} tokens, the most allowed. Revoke one to make another.</p>
-        <AppButton type="submit" label="Make a token" :disabled="!online || full" :loading="working" data-mcp-make-button />
-      </form>
-
-      <div v-if="revealed" class="mt-6 space-y-4" data-mcp-revealed>
-        <AppAlert tone="good" title="Your token is ready" data-mcp-shown-once>It is shown only now, so copy it.</AppAlert>
-        <div class="space-y-2">
-          <AppField label="Token" :model-value="revealed.secret" readonly autocomplete="off" :input-attrs="{ 'data-mcp-token': '' }" />
-          <AppButton variant="secondary" label="Copy" aria-label="Copy the token" data-mcp-copy-token @click="copy(revealed.secret, 'The token', '[data-mcp-token]')" />
-        </div>
-        <div class="space-y-2">
-          <AppField label="Server address" :model-value="address" readonly autocomplete="off" :input-attrs="{ 'data-mcp-address': '' }" />
-          <AppButton variant="secondary" label="Copy" aria-label="Copy the server address" data-mcp-copy-address @click="copy(address, 'The server address', '[data-mcp-address]')" />
-        </div>
-        <div class="space-y-2">
-          <h3 class="font-medium">Add it to Claude Code</h3>
-          <p class="text-ink-muted">Run this in a terminal:</p>
-          <pre
-            tabindex="0"
-            aria-label="Command that adds the server to Claude Code"
-            class="rounded-md border border-line bg-sunken p-3 text-sm break-all whitespace-pre-wrap text-ink"
-            data-mcp-command
-            >{{ command }}</pre
-          >
-          <AppButton variant="secondary" label="Copy" aria-label="Copy the Claude Code command" data-mcp-copy-command @click="copy(command, 'The command', '[data-mcp-command]')" />
-        </div>
+      <p v-if="state === 'offline'" class="py-2 text-ink-muted" data-mcp-offline>{{ needsConnection }}</p>
+      <p v-else-if="state === 'loading'" class="py-2 text-ink-muted">Loading…</p>
+      <div v-else-if="state === 'failed'" class="space-y-3">
+        <AppAlert tone="caution" data-mcp-load-failed>{{ loadFailure }}</AppAlert>
+        <AppButton variant="secondary" label="Try again" data-mcp-retry @click="load" />
       </div>
 
-      <AppAlert tone="caution" class="mt-6" data-mcp-warning>Whoever holds a token can do what it allows, so revoke one that leaks.</AppAlert>
-
-      <h3 class="mt-6 font-medium">Your tokens</h3>
-      <p v-if="tokens!.length === 0" class="mt-2 text-ink-muted" data-mcp-none>You have no tokens.</p>
-      <ul v-else class="mt-2 divide-y divide-line" data-mcp-list>
-        <li v-for="token in tokens" :key="token.id" class="flex flex-wrap items-center justify-between gap-3 py-3" data-mcp-token-row :data-token-id="token.id">
-          <div class="min-w-0">
-            <p class="font-medium break-words" data-mcp-token-name>{{ token.name }}</p>
-            <p class="text-sm text-ink-muted" data-mcp-token-permission>{{ permissionWords(token.permissions) }}</p>
-            <p class="text-sm text-ink-muted" data-mcp-token-made>{{ madeWords(token.createdAt) }}</p>
-            <p class="text-sm text-ink-muted" data-mcp-token-used>{{ lastUsedWords(token.lastUsedAt) }}</p>
-            <p
-              :class="isExpired(token.expiresAt) ? 'text-sm font-medium text-error' : 'text-sm text-ink-muted'"
-              :data-expired="isExpired(token.expiresAt) ? '' : undefined"
-              data-mcp-token-expiry
-            >
-              {{ expiryWords(token.expiresAt) }}
-            </p>
+      <template v-else>
+        <div v-if="revealed" class="mb-3 space-y-3 rounded-lg border border-tone-good-line bg-tone-good p-3 text-tone-good-ink" data-mcp-revealed>
+          <div role="status" data-mcp-shown-once>
+            <p class="font-semibold">Your token is ready</p>
+            <p>It is shown only now, so copy it.</p>
           </div>
-          <AppButton
-            variant="secondary"
-            label="Revoke"
-            :aria-label="`Revoke ${token.name}`"
-            :disabled="!online || working"
-            data-mcp-revoke
-            @click="((problem = null), (revoking = token))"
-          />
-        </li>
-      </ul>
+          <div class="flex items-end gap-2">
+            <AppField class="min-w-0 flex-1" label="Token" :model-value="revealed.secret" readonly autocomplete="off" :input-attrs="{ 'data-mcp-token': '' }" />
+            <AppIconButton icon="lucide:copy" variant="secondary" full label="Copy the token" data-mcp-copy-token @click="copy(revealed.secret, 'The token', '[data-mcp-token]')" />
+          </div>
+          <div class="flex items-end gap-2">
+            <AppField class="min-w-0 flex-1" label="Server address" :model-value="address" readonly autocomplete="off" :input-attrs="{ 'data-mcp-address': '' }" />
+            <AppIconButton icon="lucide:copy" variant="secondary" full label="Copy the server address" data-mcp-copy-address @click="copy(address, 'The server address', '[data-mcp-address]')" />
+          </div>
+          <div class="space-y-1">
+            <h3 class="text-sm font-medium">Add it to Claude Code</h3>
+            <div class="flex items-start gap-2">
+              <pre
+                tabindex="0"
+                aria-label="Command that adds the server to Claude Code"
+                class="min-w-0 flex-1 rounded-md border border-line bg-surface p-3 text-sm break-all whitespace-pre-wrap text-ink"
+                data-mcp-command
+                >{{ command }}</pre
+              >
+              <AppIconButton icon="lucide:copy" variant="secondary" full label="Copy the Claude Code command" data-mcp-copy-command @click="copy(command, 'The command', '[data-mcp-command]')" />
+            </div>
+          </div>
+        </div>
 
-      <AppAlert v-if="problem" tone="caution" title="Could not change your tokens" class="mt-4" data-mcp-problem>{{ problem }}</AppAlert>
-    </template>
+        <AccountRows data-mcp-list>
+          <AccountRow v-for="token in tokens" :key="token.id" stack data-mcp-token-row :data-token-id="token.id">
+            <template #name><span data-mcp-token-name>{{ token.name }}</span></template>
+            <span class="block" data-mcp-token-permission>{{ permissionWords(token.permissions) }}</span>
+            <span class="block text-sm">
+              <span data-mcp-token-used>{{ lastUsedWords(token.lastUsedAt) }}</span>
+              ·
+              <span
+                :class="isExpired(token.expiresAt) ? 'font-medium text-error' : ''"
+                :data-expired="isExpired(token.expiresAt) ? '' : undefined"
+                data-mcp-token-expiry
+                >{{ expiryWords(token.expiresAt) }}</span
+              >
+            </span>
+            <template #action>
+              <AppMenu
+                :label="`More for ${token.name}`"
+                :items="[{ label: 'Revoke', danger: true, data: { 'data-mcp-revoke': '' }, onSelect: () => ((problem = null), (revoking = token)) }]"
+              >
+                <template #trigger>
+                  <AppIconButton icon="lucide:ellipsis" :label="`More for ${token.name}`" :disabled="!online || working" />
+                </template>
+              </AppMenu>
+            </template>
+          </AccountRow>
+        </AccountRows>
 
-    <AppDialog v-model:open="revokeOpen" title="Revoke this token?">
+        <AppButton
+          variant="quiet"
+          icon="lucide:plus"
+          label="Make a token"
+          :disabled="!online || full"
+          :aria-describedby="full ? 'mcp-full' : undefined"
+          data-mcp-make-open
+          @click="startMaking"
+        />
+        <p v-if="full" id="mcp-full" class="mt-2 text-sm text-ink-muted" data-mcp-full>You have {{ limit }} tokens, the most allowed. Revoke one to make another.</p>
+        <p class="mt-2 text-sm text-ink-muted" data-mcp-warning>Whoever holds a token can do what it allows, so revoke one that leaks.</p>
+
+        <AppAlert v-if="problem" tone="caution" title="Could not change your tokens" class="mt-3" data-mcp-problem>{{ problem }}</AppAlert>
+      </template>
+    </div>
+
+    <AppDialog v-model:open="making" title="Make a token" :focus-after-close="afterMaking">
+      <form id="mcp-make-form" class="space-y-4" novalidate data-mcp-make @submit.prevent="make">
+        <AppField v-model="name" label="Name" autocomplete="off" :error="nameError" :input-attrs="{ 'data-mcp-name': '', maxlength: '60' }" />
+        <AppCheckboxGroup v-model="chosen" :label="permissionLabel" :options="permissionOptions" data-mcp-permission />
+        <AppSelect v-model="lifetime" :label="lifetimeLabel" :options="lifetimeOptions" data-mcp-lifetime />
+        <AppAlert v-if="makeProblem" tone="caution" title="Could not make the token" data-mcp-make-problem>{{ makeProblem }}</AppAlert>
+      </form>
+      <template #actions>
+        <AppButton variant="secondary" label="Cancel" :disabled="working" data-mcp-make-cancel @click="making = false" />
+        <AppButton type="submit" form="mcp-make-form" label="Make a token" :disabled="!online" :loading="working" data-mcp-make-button />
+      </template>
+    </AppDialog>
+
+    <AppDialog v-model:open="revokeOpen" title="Revoke this token?" :focus-after-close="afterRevoking">
       <div class="space-y-3" data-mcp-revoke-confirm>
         <p>
           <strong>{{ revoking?.name }}</strong> stops working at once.
@@ -230,5 +273,5 @@ onMounted(() => online.value && void load())
         <AppButton variant="danger" label="Revoke" :loading="working" data-mcp-revoke-yes @click="revoke" />
       </template>
     </AppDialog>
-  </section>
+  </AccountSection>
 </template>

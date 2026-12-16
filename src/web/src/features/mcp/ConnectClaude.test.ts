@@ -3,6 +3,7 @@ import type { AccessTokenDetail } from '@/api'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { chooseFromMenu, menuButton } from '@/test/menus'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -17,6 +18,7 @@ let tokens: AccessTokenDetail[]
 let sent: string[]
 let lifetimes: (string | undefined)[]
 let browser: ReturnType<typeof stubPasskeyBrowser>
+let mounted: { unmount: () => void } | null = null
 
 async function open(extra: Record<string, Answer> = {}) {
   const answers: Record<string, Answer> = {
@@ -47,6 +49,7 @@ async function open(extra: Record<string, Answer> = {}) {
     ...extra,
   }
   const app = await mountRoutedApp('/account', answers, true)
+  mounted = app
   await vi.waitFor(() => expect(section(app).getAttribute('data-state')).not.toBe('loading'))
   return app
 }
@@ -54,7 +57,8 @@ async function open(extra: Record<string, Answer> = {}) {
 type Mounted = Awaited<ReturnType<typeof open>>
 
 const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-mcp]')!
-const hook = (app: Mounted, name: string) => section(app).querySelector<HTMLElement>(`[data-mcp-${name}]`)
+const hook = (app: Mounted, name: string) =>
+  section(app).querySelector<HTMLElement>(`[data-mcp-${name}]`) ?? document.body.querySelector<HTMLElement>(`[data-mcp-${name}]`)
 const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
 const inDialog = (name: string) => dialog()!.querySelector<HTMLButtonElement>(`[data-mcp-${name}]`)!
@@ -68,12 +72,23 @@ const readOnlyBox = (app: Mounted) => hook(app, 'permission')!.querySelector<HTM
 const tick = (app: Mounted, which: 'shopping' | 'plan' | 'recipes' | 'cook-log') => click(hook(app, `permission-${which}`))
 const click = (element: Element | null | undefined) => (element as HTMLElement).click()
 
+async function openMaker(app: Mounted) {
+  if (dialog()) return
+  hook(app, 'make-open')!.focus()
+  click(hook(app, 'make-open'))
+  await vi.waitFor(() => expect(dialog()).not.toBeNull())
+}
+
+const revoke = (app: Mounted, name: string) => chooseFromMenu(menuButton(section(app), `More for ${name}`)!, 'Revoke')
+
 async function makeOne(app: Mounted, name = 'Claude Code on my laptop') {
+  await openMaker(app)
   const field = hook(app, 'name') as HTMLInputElement
   field.value = name
   field.dispatchEvent(new Event('input', { bubbles: true }))
   click(hook(app, 'make-button'))
-  await vi.waitFor(() => expect(hook(app, 'token')).not.toBeNull())
+  await vi.waitFor(() => expect(section(app).querySelector('[data-mcp-token]')).not.toBeNull())
+  await vi.waitFor(() => expect(dialog()).toBeNull())
 }
 
 beforeEach(() => {
@@ -88,6 +103,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  mounted?.unmount()
+  mounted = null
   browser.restore()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -96,14 +113,14 @@ afterEach(() => {
 })
 
 describe('the Connect Claude section on the account page', () => {
-  it('lists each token by name with when it was made and last used, or that it was never used, and never a secret', async () => {
+  it('lists each token by name with when it was last used, or that it was never used, and never a secret', async () => {
     tokens = [...tokens, { id: made, name: 'Phone', createdAt: '2026-12-15T09:00:00Z', lastUsedAt: null, permissions: ['ChangeShoppingList'] }]
     const app = await open()
 
     const rows = [...section(app).querySelectorAll('[data-mcp-token-row]')]
     expect(section(app).querySelector('h2')!.textContent).toBe('Connect Claude')
     expect(rows.map((r) => text(r.querySelector('[data-mcp-token-name]')))).toEqual(['Old laptop', 'Phone'])
-    expect(text(rows[0]!.querySelector('[data-mcp-token-made]'))).toBe('Made on 1 December 2026')
+    expect(rows[0]!.querySelector('[data-mcp-token-made]')).toBeNull()
     expect(text(rows[0]!.querySelector('[data-mcp-token-used]'))).toBe('Last used 10 December 2026')
     expect(text(rows[1]!.querySelector('[data-mcp-token-used]'))).toBe('Never used')
     expect(hook(app, 'token')).toBeNull()
@@ -113,7 +130,6 @@ describe('the Connect Claude section on the account page', () => {
     const app = await open()
 
     expect(text(hook(app, 'warning'))).toBe('Whoever holds a token can do what it allows, so revoke one that leaks.')
-    expect(text(hook(app, 'explanation'))!.split(' ').length).toBeLessThanOrEqual(12)
   })
 
   it('keeps the longer account behind an info button: what each permission allows, that Claude asks first but the token can act, and that it cannot be changed', async () => {
@@ -138,12 +154,12 @@ describe('the Connect Claude section on the account page', () => {
     expect(text(about())).toContain('before it removes anything, but the token itself can remove')
     expect(text(about())).toContain('it cannot move or remove them')
     expect(text(about())).toContain('cannot be changed afterwards')
-    expect(text(about())).toContain('as private as a password')
     app.unmount()
   })
 
   it('offers a named group of what a token may do: read only always on, then four choices all off', async () => {
     const app = await open()
+    await openMaker(app)
 
     const group = hook(app, 'permission')!
     expect(group.getAttribute('aria-label')).toBe('What the token may do')
@@ -164,11 +180,12 @@ describe('the Connect Claude section on the account page', () => {
 
   it('sends the choice to change the shopping list, and no text grows when it is ticked', async () => {
     const app = await open()
-    const before = text(section(app))
+    await openMaker(app)
+    const before = text(dialog())
 
     tick(app, 'shopping')
     await vi.waitFor(() => expect(box(app, 'shopping').getAttribute('aria-checked')).toBe('true'))
-    expect(text(section(app))).toBe(before)
+    expect(text(dialog())).toBe(before)
     await makeOne(app)
 
     expect(sent).toEqual(['POST Claude Code on my laptop [ChangeShoppingList]'])
@@ -176,6 +193,7 @@ describe('the Connect Claude section on the account page', () => {
 
   it('sends the choice to change the meal plan', async () => {
     const app = await open()
+    await openMaker(app)
 
     tick(app, 'plan')
     await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
@@ -186,6 +204,7 @@ describe('the Connect Claude section on the account page', () => {
 
   it('sends both permissions when both are ticked, and each can be unticked again', async () => {
     const app = await open()
+    await openMaker(app)
 
     tick(app, 'plan')
     await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
@@ -202,6 +221,7 @@ describe('the Connect Claude section on the account page', () => {
 
   it('says beside the box, in a few words, what a recipes token can do, and sends the choice', async () => {
     const app = await open()
+    await openMaker(app)
 
     tick(app, 'recipes')
     await vi.waitFor(() => expect(box(app, 'recipes').getAttribute('aria-checked')).toBe('true'))
@@ -213,6 +233,7 @@ describe('the Connect Claude section on the account page', () => {
 
   it('says beside the box what a cook log token can do, and sends the choice', async () => {
     const app = await open()
+    await openMaker(app)
 
     tick(app, 'cook-log')
     await vi.waitFor(() => expect(box(app, 'cook-log').getAttribute('aria-checked')).toBe('true'))
@@ -224,6 +245,7 @@ describe('the Connect Claude section on the account page', () => {
 
   it('sends all four when all are ticked', async () => {
     const app = await open()
+    await openMaker(app)
 
     for (const which of ['shopping', 'plan', 'recipes', 'cook-log'] as const) {
       tick(app, which)
@@ -260,6 +282,7 @@ describe('the Connect Claude section on the account page', () => {
 
   it('offers when the token stops working, as 30 days, 90 days, a year or never, with 90 days chosen', async () => {
     const app = await open()
+    await openMaker(app)
 
     expect(text(hook(app, 'lifetime')!.querySelector('label'))).toBe('Stops working')
     expect([...lifetime(app).options].map((o) => o.textContent)).toEqual(['After 30 days', 'After 90 days', 'After a year', 'Never'])
@@ -268,8 +291,10 @@ describe('the Connect Claude section on the account page', () => {
 
   it('sends 90 days when the choice is left alone, and the one chosen otherwise', async () => {
     const app = await open()
+    await openMaker(app)
 
     await makeOne(app)
+    await openMaker(app)
     lifetime(app).value = 'Never'
     lifetime(app).dispatchEvent(new Event('change', { bubbles: true }))
     await makeOne(app, 'Forever')
@@ -289,7 +314,7 @@ describe('the Connect Claude section on the account page', () => {
     const expiry = rows.map((r) => r.querySelector<HTMLElement>('[data-mcp-token-expiry]')!)
     expect(expiry.map(text)).toEqual(['Expired on 10 December 2026', 'Expires on 16 March 2027', 'Never expires'])
     expect(expiry.map((e) => e.hasAttribute('data-expired'))).toEqual([true, false, false])
-    click(rows[0]!.querySelector('[data-mcp-revoke]'))
+    await revoke(app, 'Old laptop')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     click(inDialog('revoke-yes'))
     await vi.waitFor(() => expect(sent).toEqual(['DELETE first']))
@@ -301,6 +326,8 @@ describe('the Connect Claude section on the account page', () => {
     await makeOne(app)
 
     expect(sent).toEqual(['POST Claude Code on my laptop []'])
+    expect(dialog()).toBeNull()
+    await vi.waitFor(() => expect(document.activeElement).toBe(hook(app, 'token')))
     expect((hook(app, 'token') as HTMLInputElement).value).toBe(secret)
     expect((hook(app, 'token') as HTMLInputElement).readOnly).toBe(true)
     expect((hook(app, 'address') as HTMLInputElement).value).toBe(`${window.location.origin}/mcp`)
@@ -338,19 +365,21 @@ describe('the Connect Claude section on the account page', () => {
     expect(hook(app, 'token')).not.toBeNull()
   })
 
-  it('asks for a name before it makes a token', async () => {
+  it('asks for a name before it makes a token, and the dialog stays open', async () => {
     const app = await open()
+    await openMaker(app)
 
     click(hook(app, 'make-button'))
 
-    await vi.waitFor(() => expect(text(section(app))).toContain('Enter a name for the token.'))
+    await vi.waitFor(() => expect(text(dialog())).toContain('Enter a name for the token.'))
     expect(sent).toEqual([])
+    expect(dialog()).not.toBeNull()
   })
 
   it('asks before revoking, then drops the token from the list', async () => {
     const app = await open()
 
-    click(hook(app, 'revoke'))
+    await revoke(app, 'Old laptop')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     expect(text(dialog())).toContain('Old laptop')
     expect(text(dialog())).toContain('stops working at once')
@@ -358,27 +387,30 @@ describe('the Connect Claude section on the account page', () => {
     click(inDialog('revoke-cancel'))
     await vi.waitFor(() => expect(dialog()).toBeNull())
     expect(sent).toEqual([])
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuButton(section(app), 'More for Old laptop')))
 
-    click(hook(app, 'revoke'))
+    await revoke(app, 'Old laptop')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     click(inDialog('revoke-yes'))
 
-    await vi.waitFor(() => expect(hook(app, 'none')).not.toBeNull())
+    await vi.waitFor(() => expect(section(app).querySelectorAll('[data-mcp-token-row]')).toHaveLength(0))
     expect(sent).toEqual(['DELETE first'])
+    await vi.waitFor(() => expect(document.activeElement).toBe(hook(app, 'make-open')))
   })
 
-  it('gives each Revoke the token it belongs to as its accessible name', async () => {
+  it('gives each token a menu named for it, with Revoke the only item', async () => {
     const app = await open()
 
-    expect(hook(app, 'revoke')!.getAttribute('aria-label')).toBe('Revoke Old laptop')
+    expect(menuButton(section(app), 'More for Old laptop')).not.toBeNull()
+    expect(section(app).querySelector('[data-mcp-revoke]')).toBeNull()
   })
 
   it('hides a shown token when that token is revoked', async () => {
     const app = await open()
     await makeOne(app)
-    await vi.waitFor(() => expect(section(app).querySelectorAll('[data-mcp-revoke]')).toHaveLength(2))
+    await vi.waitFor(() => expect(section(app).querySelectorAll('[data-mcp-token-row]')).toHaveLength(2))
 
-    click(section(app).querySelectorAll<HTMLElement>('[data-mcp-revoke]')[1])
+    await revoke(app, 'Claude Code on my laptop')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     click(inDialog('revoke-yes'))
 
@@ -394,14 +426,72 @@ describe('the Connect Claude section on the account page', () => {
           { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
         ),
     })
+    await openMaker(app)
     const field = hook(app, 'name') as HTMLInputElement
     field.value = 'One more'
     field.dispatchEvent(new Event('input', { bubbles: true }))
+    tick(app, 'plan')
+    await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
 
     click(hook(app, 'make-button'))
 
-    await vi.waitFor(() => expect(text(hook(app, 'problem'))).toContain('Revoke one first'))
+    await vi.waitFor(() => expect(text(hook(app, 'make-problem'))).toContain('Revoke one first'))
+    expect(dialog()).not.toBeNull()
+    expect((hook(app, 'name') as HTMLInputElement).value).toBe('One more')
+    expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true')
     expect(hook(app, 'token')).toBeNull()
+  })
+
+  it('keeps a made token on the page, never in the dialog, so Escape and a click outside cannot lose it', async () => {
+    const app = await open()
+    await makeOne(app)
+
+    expect(document.body.querySelector('[role="dialog"] [data-mcp-token]')).toBeNull()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    document.body.click()
+    await app.settle()
+
+    expect((hook(app, 'token') as HTMLInputElement).value).toBe(secret)
+    expect(text(hook(app, 'shown-once'))).toContain('It is shown only now, so copy it.')
+  })
+
+  it('says on the page that the token was refused when the dialog was closed before the answer', async () => {
+    let refuse = () => {}
+    const app = await open({
+      [`POST ${tokensPath}`]: () =>
+        new Promise<Response>(
+          (answer) =>
+            (refuse = () =>
+              answer(
+                new Response(JSON.stringify({ type: 'urn:kungfood:problem:too-many-access-tokens', title: 'x', status: 409, detail: 'Revoke one first.' }), {
+                  status: 409,
+                  headers: { 'Content-Type': 'application/problem+json' },
+                }),
+              )),
+        ),
+    })
+    await openMaker(app)
+    const field = hook(app, 'name') as HTMLInputElement
+    field.value = 'One more'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    click(hook(app, 'make-button'))
+    await app.settle()
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    refuse()
+
+    await vi.waitFor(() => expect(text(hook(app, 'problem'))).toContain('Revoke one first'))
+  })
+
+  it('puts focus back on Make a token when the dialog is cancelled', async () => {
+    const app = await open()
+    await openMaker(app)
+
+    click(hook(app, 'make-cancel'))
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(hook(app, 'make-open')))
+    expect(sent).toEqual([])
   })
 
   it('stops at ten tokens and says why', async () => {
@@ -414,7 +504,7 @@ describe('the Connect Claude section on the account page', () => {
     const app = await open()
 
     expect(text(hook(app, 'full'))).toBe('You have 10 tokens, the most allowed. Revoke one to make another.')
-    expect((hook(app, 'make-button') as HTMLButtonElement).disabled).toBe(true)
+    expect((hook(app, 'make-open') as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('says the tokens could not be read, and tries again', async () => {
@@ -434,7 +524,7 @@ describe('the Connect Claude section on the account page', () => {
 
     expect(section(app).getAttribute('data-state')).toBe('offline')
     expect(text(hook(app, 'offline'))).toBe('Access tokens need a connection.')
-    expect(hook(app, 'make-button')).toBeNull()
+    expect(hook(app, 'make-open')).toBeNull()
     expect(app.requests.some((r) => new URL(r.url).pathname === tokensPath)).toBe(false)
   })
 })

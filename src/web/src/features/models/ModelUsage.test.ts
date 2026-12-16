@@ -52,7 +52,8 @@ describe('model usage on the account page', () => {
     const app = await open()
 
     expect(section(app).querySelector('h2')!.textContent).toBe('Model usage')
-    expect(sentence(app)).toBe('Used $0.37 of $1.00 this month.')
+    expect(sentence(app)).toBe('Used $0.37 of $1.00')
+    expect(text(section(app).querySelector('li'))).toContain('This month')
     expect(section(app).querySelector('[data-model-usage-spent]')).toBeNull()
   })
 
@@ -61,7 +62,7 @@ describe('model usage on the account page', () => {
 
     const app = await open()
 
-    expect(sentence(app)).toBe('This month’s budget is spent. It starts again on 1 January (UTC).')
+    expect(sentence(app)).toBe('The budget is spent. It starts again on 1 January (UTC).')
   })
 
   it('says that no model is set up and shows no figures', async () => {

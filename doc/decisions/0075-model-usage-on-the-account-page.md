@@ -13,7 +13,7 @@ Date: 2026-12-14. Status: accepted.
 3. **The reset is the end of the current `UsageMonth`**, the first instant of next month in UTC, the same boundary `ModelCaller` and the cap use. The page shows the day with "(UTC)".
 4. **`budgetSpent` comes from `ModelBudget.IsSpent`**, so the page repeats no rule (a cap of zero is always spent).
 5. **No model set up is stated, not hidden.** Imports say nothing about an unavailable model; they quietly keep the code's reading. A usage figure against a cap would mislead on a server with no provider, so the section says one sentence, "No model is set up on this server.", and no figures. `IModelGateway` gains `IsConfigured` (false for provider `None` or a provider with no client) and the summary carries it.
-6. **The section is read only and online only**: one sentence in the account page's Model usage section, with a short explanation behind an info popover. When it cannot be loaded it says so.
+6. **The section is read only and online only**: one sentence in the account page's Model usage section, with a short explanation behind an info popover. When it cannot be loaded it says so. (Added later: see [0089](0089-account-and-import-in-rows.md): the section is one row, "This month", and the sentences are shorter.)
 
 ## Not done
 

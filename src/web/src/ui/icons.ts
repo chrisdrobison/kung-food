@@ -12,6 +12,7 @@ export const appIcons = [
   'lucide:chevron-right',
   'lucide:chevron-up',
   'lucide:clipboard-paste',
+  'lucide:copy',
   'lucide:download',
   'lucide:ellipsis',
   'lucide:file-up',

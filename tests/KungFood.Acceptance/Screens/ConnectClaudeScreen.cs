@@ -19,18 +19,19 @@ public sealed class ConnectClaudeScreen(Device device)
         bool canChangeTheCookLog = false
     )
     {
-        await Section.Locator("[data-mcp-name]").ScrollIntoViewIfNeededAsync();
-        await Section.Locator("[data-mcp-name]").FillAsync(name);
+        await Section.Locator("[data-mcp-make-open]").ClickAsync();
+        var dialog = device.Page.GetByRole(AriaRole.Dialog);
+        await dialog.Locator("[data-mcp-name]").FillAsync(name);
         if (canChangeTheShoppingList)
-            await Section.Locator("[data-mcp-permission-shopping]").ClickAsync();
+            await dialog.Locator("[data-mcp-permission-shopping]").ClickAsync();
         if (canChangeTheMealPlan)
-            await Section.Locator("[data-mcp-permission-plan]").ClickAsync();
+            await dialog.Locator("[data-mcp-permission-plan]").ClickAsync();
         if (canChangeRecipes)
-            await Section.Locator("[data-mcp-permission-recipes]").ClickAsync();
+            await dialog.Locator("[data-mcp-permission-recipes]").ClickAsync();
         if (canChangeTheCookLog)
-            await Section.Locator("[data-mcp-permission-cook-log]").ClickAsync();
+            await dialog.Locator("[data-mcp-permission-cook-log]").ClickAsync();
         await device.Page.RunAndWaitForResponseAsync(
-            () => Section.Locator("[data-mcp-make-button]").ClickAsync(),
+            () => dialog.Locator("[data-mcp-make-button]").ClickAsync(),
             response =>
                 response.Url.EndsWith("/access-tokens", StringComparison.Ordinal)
                 && response.Request.Method == "POST"
@@ -187,10 +188,7 @@ public sealed class ConnectClaudeScreen(Device device)
 
     public async Task RevokeAsync(string name)
     {
-        await Section
-            .Locator("[data-mcp-token-row]", new() { HasText = name })
-            .Locator("[data-mcp-revoke]")
-            .ClickAsync();
+        await MoreMenu.ChooseAsync(device, Section, $"More for {name}", "Revoke");
         var confirm = device.Page.GetByRole(AriaRole.Dialog).Locator("[data-mcp-revoke-yes]");
         await device.Page.RunAndWaitForResponseAsync(
             () => confirm.ClickAsync(),

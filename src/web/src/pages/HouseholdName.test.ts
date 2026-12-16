@@ -71,6 +71,23 @@ describe('the household name, on the account page', () => {
     app.stop()
   })
 
+  it('opens the rename from an icon button named for the household, with Save and Cancel only while it is open', async () => {
+    const app = await open()
+    const rename = section(app).querySelector<HTMLButtonElement>('[data-household-rename]')!
+
+    expect(rename.getAttribute('aria-label')).toBe('Rename the household')
+    expect(rename.textContent?.trim()).toBe('')
+    expect(section(app).querySelector('[data-household-save]')).toBeNull()
+    click(rename)
+    await vi.waitFor(() => expect(section(app).querySelector('[data-household-save]')).not.toBeNull())
+    expect(section(app).querySelector('[data-household-cancel]')).not.toBeNull()
+    expect(text(section(app))).not.toContain('Up to 100 characters')
+    click(section(app).querySelector('[data-household-cancel]'))
+    await vi.waitFor(() => expect(section(app).querySelector('[data-household-save]')).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(section(app).querySelector('[data-household-rename]')))
+    app.stop()
+  })
+
   it('shows a member who is not an owner the name and no way to change it', async () => {
     const app = await open('Member')
 

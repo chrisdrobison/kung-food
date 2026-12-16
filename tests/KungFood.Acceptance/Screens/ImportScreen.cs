@@ -195,7 +195,6 @@ public sealed class ImportScreen(Device device)
     {
         await Expect(DuplicateNotice)
             .ToContainTextAsync("You already have this recipe from the same page");
-        await Expect(DuplicateNotice).ToContainTextAsync("You can still save this one.");
     }
 
     public async Task ShouldNotWarnOfADuplicateAsync() =>
@@ -318,7 +317,6 @@ public sealed class ImportScreen(Device device)
     {
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Recipe deleted" }))
             .ToBeVisibleAsync();
-        await Expect(Main).ToContainTextAsync("The recipe saved from this import was deleted on");
         await Expect(Main.GetByRole(AriaRole.Button, new() { Name = "Import again" }))
             .ToBeVisibleAsync();
     }

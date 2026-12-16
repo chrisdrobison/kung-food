@@ -1,23 +1,31 @@
 <script setup lang="ts">
+import { nextTick } from 'vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import ImportQueueRow from './ImportQueueRow.vue'
 import { useImportQueue } from './useImportQueue'
 
 const { entries, failure, refresh } = useImportQueue()
+
+// A row that goes takes its menu button with it, so focus goes to the page heading.
+async function discarded() {
+  await refresh()
+  await nextTick()
+  document.querySelector<HTMLElement>('[data-page-heading]')?.focus()
+}
 </script>
 
 <template>
-  <section v-if="entries.length > 0 || failure" class="mt-10 sm:max-w-xl" aria-labelledby="import-queue-heading" data-import-queue>
-    <h2 id="import-queue-heading" class="text-xl font-semibold">Imports in progress</h2>
+  <section v-if="entries.length > 0 || failure" class="mt-8 max-w-3xl" aria-labelledby="import-queue-heading" data-import-queue>
+    <h2 id="import-queue-heading" class="text-base font-semibold">Imports in progress</h2>
     <AppAlert v-if="failure" tone="caution" title="The list could not be loaded">
       {{ failure.kind === 'unreachable' ? 'Importing needs a connection.' : failure.message }}
     </AppAlert>
     <ul v-if="entries.length > 0" class="mt-2 divide-y divide-line">
       <li v-for="entry in entries" :key="entry.item.id">
-        <ImportQueueRow :item="entry.item" @discarded="refresh" />
-        <ul v-if="entry.children.length > 0" class="mb-2 ml-4 divide-y divide-line border-l border-line pl-3" data-import-children>
+        <ImportQueueRow :item="entry.item" @discarded="discarded" />
+        <ul v-if="entry.children.length > 0" class="mb-1 ml-4 divide-y divide-line border-l border-line pl-3" data-import-children>
           <li v-for="child in entry.children" :key="child.id">
-            <ImportQueueRow :item="child" @discarded="refresh" />
+            <ImportQueueRow nested :item="child" @discarded="discarded" />
           </li>
         </ul>
       </li>

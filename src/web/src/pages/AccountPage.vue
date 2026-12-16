@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import AccountRow from '@/features/account/AccountRow.vue'
+import AccountRows from '@/features/account/AccountRows.vue'
+import AccountSection from '@/features/account/AccountSection.vue'
+import { provideOpenForm } from '@/features/account/openForm'
 import DownloadEverything from '@/features/export/DownloadEverything.vue'
-import EaterFoods from '@/features/household/EaterFoods.vue'
 import EatersSection from '@/features/household/EatersSection.vue'
 import HouseholdSection from '@/features/household/HouseholdSection.vue'
 import { useEaters } from '@/features/household/useEaters'
@@ -17,8 +20,9 @@ import { useSessionStore } from '@/features/session/useSessionStore'
 import { useSignInMethodsStore } from '@/features/session/useSignInMethodsStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppChip from '@/ui/AppChip.vue'
 import AppThemeToggle from '@/ui/AppThemeToggle.vue'
+
+const openForm = provideOpenForm()
 
 const session = useSessionStore()
 const methods = useSignInMethodsStore()
@@ -34,11 +38,13 @@ const switches = ref(0)
 const refused = computed(() => googleProblemIn(route))
 const linked = computed(() => route.query.linked === 'google' && methods.googleLinked)
 const passkeys = computed(() => Number(methods.methods?.passkeys ?? 0))
+const passkeyWords = computed(() => (passkeys.value === 1 ? '1 passkey' : `${passkeys.value} passkeys`))
 
 watch(
   () => household.householdId,
   (next, previous) => {
     if (!previous || !next || next === previous) return
+    openForm.value = null
     switches.value += 1
     roster.eaters = null
     void roster.load()
@@ -65,70 +71,46 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="p-4 md:p-6">
-    <h1 class="text-2xl font-semibold">Your account</h1>
-
-    <div class="mt-4 max-w-xl space-y-4">
-      <div v-if="refused || linked" ref="notice">
-        <AppAlert v-if="refused" :title="refused.title">{{ refused.message }}</AppAlert>
-        <AppAlert v-else tone="good" title="Google is linked">
-          You can now sign in with Google or your passkey.
-        </AppAlert>
+  <div class="max-w-[55rem] p-4 md:p-6">
+    <header class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="text-2xl font-semibold">Your account</h1>
+        <p v-if="session.account" class="text-ink-muted break-words">{{ session.account.displayName }}, {{ session.account.email }}</p>
       </div>
+      <AppButton class="shrink-0" variant="secondary" label="Sign out" icon="lucide:log-out" :loading="signingOut" @click="signOut" />
+    </header>
+    <AppAlert v-if="signOutFailure" class="mt-3" data-sign-out-failed>{{ signOutFailure }}</AppAlert>
 
-      <p v-if="session.account" class="text-ink-muted">
-        {{ session.account.displayName }}, {{ session.account.email }}
-      </p>
+    <div v-if="refused || linked" ref="notice" class="mt-4">
+      <AppAlert v-if="refused" :title="refused.title">{{ refused.message }}</AppAlert>
+      <AppAlert v-else tone="good" title="Google is linked" />
+    </div>
 
-      <section aria-labelledby="sign-in-methods" class="rounded-lg border border-line bg-surface p-4 sm:p-6">
-        <h2 id="sign-in-methods" class="text-lg font-semibold">Ways to sign in</h2>
-
-        <AppAlert v-if="methods.failed" tone="caution" class="mt-4">
-          Could not load your sign-in methods. Check your connection and reload.
-        </AppAlert>
-
-        <ul v-else-if="methods.methods" class="mt-4 divide-y divide-line">
-          <li class="flex min-h-(--kf-target) items-center justify-between gap-3 py-3">
-            <span>Passkeys</span>
-            <AppChip
-              :label="passkeys === 1 ? '1 passkey' : `${passkeys} passkeys`"
-              :tone="passkeys > 0 ? 'good' : 'neutral'"
-            />
-          </li>
-          <GoogleSignInRows />
-        </ul>
-      </section>
-
+    <div class="mt-4">
       <HouseholdSection :view="current" :offline="methods.failed" />
 
       <EatersSection :key="switches" :roster="roster" :offline="methods.failed" />
 
-      <EaterFoods :key="switches" :roster="roster" :offline="methods.failed" />
-
-      <section aria-labelledby="appearance" class="rounded-lg border border-line bg-surface p-4 sm:p-6">
-        <h2 id="appearance" class="text-lg font-semibold">Appearance</h2>
-        <AppThemeToggle class="mt-4" />
-      </section>
-
-      <ModelUsageSection :key="switches" />
+      <AccountSection id="sign-in-methods" title="Ways to sign in">
+        <AppAlert v-if="methods.failed" tone="caution">Could not load your sign-in methods. Check your connection and reload.</AppAlert>
+        <AccountRows v-else-if="methods.methods">
+          <AccountRow name="Passkeys">{{ passkeyWords }}</AccountRow>
+          <GoogleSignInRows />
+        </AccountRows>
+      </AccountSection>
 
       <OAuthConnectionsSection />
       <ConnectClaudeSection :key="switches" />
 
-      <DownloadEverything :key="switches" :offline="methods.failed" />
+      <AccountSection id="appearance" title="Appearance">
+        <AccountRows>
+          <AccountRow name="Theme"><AppThemeToggle /></AccountRow>
+        </AccountRows>
+      </AccountSection>
 
-      <section aria-labelledby="sign-out" class="rounded-lg border border-line bg-surface p-4 sm:p-6">
-        <h2 id="sign-out" class="text-lg font-semibold">Sign out</h2>
-        <AppAlert v-if="signOutFailure" class="mt-4">{{ signOutFailure }}</AppAlert>
-        <AppButton
-          class="mt-4"
-          variant="secondary"
-          label="Sign out"
-          icon="lucide:log-out"
-          :loading="signingOut"
-          @click="signOut"
-        />
-      </section>
+      <ModelUsageSection :key="switches" />
+
+      <DownloadEverything :key="switches" :offline="methods.failed" />
     </div>
   </div>
 </template>

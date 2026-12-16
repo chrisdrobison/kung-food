@@ -8,6 +8,7 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
+import AppInfo from '@/ui/AppInfo.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import ImportQueue from './ImportQueue.vue'
@@ -84,43 +85,47 @@ async function submit() {
 
 <template>
   <div class="p-4 md:p-6">
-    <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Import a recipe</h1>
-    <p class="mb-4 text-ink-muted" data-import-review-first>Nothing is saved until you have reviewed it.</p>
-    <form ref="form" class="space-y-6 sm:max-w-xl" novalidate @submit.prevent="submit">
+    <div class="flex items-center gap-1">
+      <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Import a recipe</h1>
+      <AppInfo label="About importing a recipe" data-import-about>
+        <p data-import-review-first>Nothing is saved until you have reviewed it.</p>
+        <p v-if="source === 'file'" data-import-formats>
+          PDF, Word .docx or photo, up to 10 MB, or a Paprika .paprikarecipes file, up to 50 MB.
+        </p>
+        <p v-else-if="source === 'text'" data-import-headings>Use an Ingredients heading and a Method heading.</p>
+      </AppInfo>
+    </div>
+    <form ref="form" class="mt-4 max-w-3xl space-y-4" novalidate @submit.prevent="submit">
       <AppAlert v-if="alert" title="The import was not started">{{ alert }}</AppAlert>
-      <AppSegmentedControl v-model="source" label="What to import from" :options="sources" />
-      <AppField
-        v-if="source === 'url'"
-        v-model="url"
-        label="Recipe web address"
-        name="url"
-        type="url"
-        autocomplete="off"
-        required
-        :error="error"
-      />
-      <AppFileInput
-        v-else-if="source === 'file'"
-        v-model="file"
-        label="Recipe file"
-        name="file"
-        accept=".pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.paprikarecipes,.paprikarecipe"
-        hint="PDF, Word .docx or photo, up to 10 MB, or a Paprika .paprikarecipes file, up to 50 MB. A scan or photo is sent to an AI model."
-        :error="error"
-      />
-      <AppTextarea
-        v-else
-        v-model="text"
-        label="Recipe text"
-        name="text"
-        :rows="12"
-        hint="Use an Ingredients heading and a Method heading."
-        :error="error"
-      />
-      <div class="flex flex-wrap gap-3">
-        <AppButton type="submit" :label="source === 'file' ? 'Import file' : 'Import recipe'" :loading="working" />
-        <AppButton variant="quiet" label="Cancel" to="/recipes" />
+      <AppSegmentedControl v-model="source" class="max-w-sm" label="What to import from" :options="sources" />
+      <div v-if="source !== 'text'" class="flex flex-col items-start gap-3 sm:flex-row">
+        <AppField
+          v-if="source === 'url'"
+          v-model="url"
+          class="w-full sm:min-w-0 sm:flex-1"
+          label="Recipe web address"
+          name="url"
+          type="url"
+          autocomplete="off"
+          required
+          :error="error"
+        />
+        <AppFileInput
+          v-else
+          v-model="file"
+          class="w-full sm:min-w-0 sm:flex-1"
+          label="Recipe file"
+          name="file"
+          accept=".pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.paprikarecipes,.paprikarecipe"
+          :error="error"
+        />
+        <AppButton :class="source === 'file' ? 'sm:mt-6.5' : 'sm:mt-6'" type="submit" :label="source === 'file' ? 'Import file' : 'Import recipe'" :loading="working" />
       </div>
+      <template v-else>
+        <AppTextarea v-model="text" label="Recipe text" name="text" :rows="12" :error="error" />
+        <AppButton type="submit" label="Import recipe" :loading="working" />
+      </template>
+      <p v-if="source === 'file'" class="text-sm text-ink-muted" data-import-scan-note>A scan or photo is sent to an AI model.</p>
     </form>
     <ImportQueue />
   </div>

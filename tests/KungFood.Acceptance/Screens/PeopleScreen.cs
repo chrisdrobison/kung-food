@@ -8,10 +8,9 @@ public sealed class PeopleScreen(Device device)
 {
     private ILocator Section => device.Page.Locator("[data-eaters]");
 
-    private ILocator FoodsSection => device.Page.Locator("[data-eater-foods]");
-
     public async Task AddAsync(string name)
     {
+        await Section.Locator("[data-eater-add-open]").ClickAsync();
         await Section.Locator("[data-eater-add-name]").FillAsync(name);
         await device.Page.RunAndWaitForResponseAsync(
             () => Section.Locator("[data-eater-add]").ClickAsync(),
@@ -22,22 +21,22 @@ public sealed class PeopleScreen(Device device)
         await Expect(Row(name)).ToBeVisibleAsync();
     }
 
-    public async Task ShouldBeListedUnderFoodsAsync(string name) =>
+    public async Task ShouldOfferFoodsAsync(string name)
+    {
+        await MoreMenu.OpenAsync(device, Row(name), $"More for {name}");
         await Expect(
-                FoodsSection
-                    .Locator("[data-eater-foods-editor]")
-                    .Filter(
-                        new()
-                        {
-                            Has = device.Page.GetByRole(AriaRole.Heading, new() { Name = name }),
-                        }
-                    )
+                device.Page.GetByRole(
+                    AriaRole.Menuitem,
+                    new() { Name = $"Foods {name} does not eat", Exact = true }
+                )
             )
             .ToBeVisibleAsync();
+        await device.Page.Keyboard.PressAsync("Escape");
+    }
 
     public async Task RemoveAsync(string name)
     {
-        await Row(name).Locator("[data-eater-remove]").ClickAsync();
+        await MoreMenu.ChooseAsync(device, Row(name), $"More for {name}", "Remove");
         await device.Page.RunAndWaitForResponseAsync(
             () => device.Page.Locator("[data-eater-remove-yes]").ClickAsync(),
             response =>
@@ -50,17 +49,6 @@ public sealed class PeopleScreen(Device device)
     public async Task ShouldBeGoneAsync(string name)
     {
         await Expect(Row(name)).ToHaveCountAsync(0);
-        await Expect(
-                FoodsSection
-                    .Locator("[data-eater-foods-editor]")
-                    .Filter(
-                        new()
-                        {
-                            Has = device.Page.GetByRole(AriaRole.Heading, new() { Name = name }),
-                        }
-                    )
-            )
-            .ToHaveCountAsync(0);
     }
 
     private ILocator Row(string name) =>

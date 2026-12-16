@@ -14,9 +14,7 @@ public sealed class YourAccountScreen(Device device)
 
     public async Task RemoveGoogleAsync()
     {
-        await SignInMethods
-            .GetByRole(AriaRole.Button, new() { Name = "Remove Google sign-in" })
-            .ClickAsync();
+        await MoreMenu.ChooseAsync(device, SignInMethods, "More for Google", "Remove");
         await device
             .Page.GetByRole(AriaRole.Dialog)
             .GetByRole(AriaRole.Button, new() { Name = "Remove" })

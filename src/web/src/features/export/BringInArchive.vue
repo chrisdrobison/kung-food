@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AccountRow from '@/features/account/AccountRow.vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
-import AppInfo from '@/ui/AppInfo.vue'
 import { useArchiveRestore } from './useArchiveRestore'
 
 defineProps<{ blocked: boolean }>()
@@ -27,37 +27,33 @@ async function submit() {
 </script>
 
 <template>
-  <div class="mt-6 border-t border-line pt-4" data-bring-in-archive-section>
-    <div class="flex items-center gap-1">
-      <h3 class="text-base font-semibold">Bring in an archive</h3>
-      <AppInfo label="About bringing in an archive" data-bring-in-archive-about>
-        <p>The recipes, photos and cookbooks in a zip made by Download everything are added to this household.</p>
-        <p>Nothing here is changed or replaced, and a recipe that is already here is left alone.</p>
-        <p>Saved versions in the zip are not brought in.</p>
-      </AppInfo>
-    </div>
-    <p class="text-ink-muted">Adds what is in a zip made by Download everything.</p>
-    <form class="mt-3 flex flex-col gap-3" @submit.prevent="submit">
-      <AppFileInput
-        v-model="chosen"
-        label="Archive zip"
-        accept=".zip,application/zip"
-        :disabled="blocked || running || starting"
-        data-bring-in-archive
-      />
-      <AppButton
-        class="self-start"
-        variant="secondary"
-        type="submit"
-        label="Bring in"
-        :disabled="blocked || running || starting || !chosen"
-        :loading="starting"
-        data-bring-in-archive-start
-      />
-      <p v-if="blocked" class="text-sm text-ink-muted">Bringing in an archive needs a connection.</p>
-    </form>
-
-    <AppAlert v-if="failure" class="mt-3" data-archive-problem>{{ failure.message }}</AppAlert>
+  <AccountRow name="Bring in an archive" stack data-bring-in-archive-section>
+    <span v-if="chosen" class="break-all" data-archive-chosen>{{ chosen.name }}</span>
+    <template #action>
+      <form class="flex items-center gap-2" @submit.prevent="submit">
+        <AppFileInput
+          v-model="chosen"
+          label="Choose a zip"
+          accept=".zip,application/zip"
+          compact
+          in-row
+          :disabled="blocked || running || starting"
+          data-bring-in-archive
+        />
+        <AppButton
+          v-if="chosen"
+          variant="secondary"
+          type="submit"
+          label="Bring in"
+          :disabled="blocked || running || starting"
+          :loading="starting"
+          data-bring-in-archive-start
+        />
+      </form>
+    </template>
+  </AccountRow>
+  <li v-if="failure || restore" class="list-none py-2">
+    <AppAlert v-if="failure" data-archive-problem>{{ failure.message }}</AppAlert>
 
     <div v-if="restore && running" class="mt-3" role="status" data-archive-progress>
       <p class="font-semibold">Bringing in {{ restore.fileName ?? 'your archive' }}</p>
@@ -85,5 +81,5 @@ async function submit() {
         </ul>
       </div>
     </AppAlert>
-  </div>
+  </li>
 </template>

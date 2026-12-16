@@ -175,9 +175,15 @@ describe('starting an import of a file', () => {
     const labels = [...app.root.querySelectorAll('[role="radio"]')].map((r) => r.closest('label')?.textContent?.trim())
     expect(labels).toEqual(['Web address', 'Pasted text', 'File'])
     expect(app.input('Recipe file').getAttribute('accept')).toBe('.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.paprikarecipes,.paprikarecipe')
-    expect(text(app)).toContain('a Paprika .paprikarecipes file, up to 50 MB. A scan or photo is sent to an AI model.')
-    expect(app.root.querySelectorAll('[data-import-review-first]')).toHaveLength(1)
-    expect(text(app)).toContain('Nothing is saved until you have reviewed it.')
+    expect(text(app)).toContain('A scan or photo is sent to an AI model.')
+    expect(text(app)).not.toContain('Nothing is saved until you have reviewed it.')
+    app.root.querySelector<HTMLElement>('[data-import-about]')!.click()
+    await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
+    const about = document.body.querySelector('[data-info-content]')!.textContent!
+    expect(about).toContain('Nothing is saved until you have reviewed it.')
+    expect(about).toContain('a Paprika .paprikarecipes file, up to 50 MB')
+    expect(document.body.querySelectorAll('[data-import-review-first]')).toHaveLength(1)
+    expect(app.root.querySelectorAll('button[class~="bg-primary"]')).toHaveLength(1)
     expect(app.button('Import file')).toBeTruthy()
     expect(app.button('Import recipe')).toBeUndefined()
   })
@@ -286,17 +292,16 @@ describe('an import of a file', () => {
     const panel = app.root.querySelector('[data-source-panel]')!
     expect(panel.querySelector('h2')!.textContent).toBe("The file's text")
     expect(panel.querySelector('[data-source-file]')!.textContent).toBe('stew.pdf')
-    expect(panel.querySelector('[data-source-method]')!.textContent).toBe('Read from the headings in the text taken from the file.')
+    expect(panel.querySelector('[data-source-method]')).toBeNull()
     const region = panel.querySelector('[data-pasted-text]')!
     expect(region.getAttribute('aria-label')).toBe('The text taken from the file')
     expect(region.getAttribute('tabindex')).toBe('0')
     expect(region.textContent).toContain('1 cup flour')
     expect(panel.textContent).toContain('No steps were found in the text.')
-    expect(text(app)).toContain('From the file')
     expect(app.root.querySelector('[role="status"]')!.textContent).toContain("beside the file's text")
   })
 
-  it('shows a Paprika draft with its tags, says it was read with no AI and shows the recipe beside it', async () => {
+  it('shows a Paprika draft with its tags and the recipe beside it', async () => {
     const app = await view({
       fileName: 'library.paprikarecipes',
       text: 'Lentil Soup\n\nIngredients\n2 cups red lentils',
@@ -305,13 +310,13 @@ describe('an import of a file', () => {
 
     const panel = app.root.querySelector('[data-source-panel]')!
     expect(panel.querySelector('[data-source-file]')!.textContent).toBe('library.paprikarecipes')
-    expect(panel.querySelector('[data-source-method]')!.textContent).toBe('Read from the fields of the Paprika file, with no AI.')
+    expect(panel.querySelector('[data-source-method]')).toBeNull()
     expect(panel.querySelector('[data-pasted-text]')!.textContent).toContain('2 cups red lentils')
     expect([...app.root.querySelectorAll('[data-tag-chip] > span')].map((chip) => chip.textContent?.trim())).toEqual(['Soups', 'Weeknight'])
     expect(app.root.querySelector('[data-ai-notice]')).toBeNull()
   })
 
-  it('shows a draft read from a photo with the file name, a line that AI read it and no text pane, and asks for the confirmation', async () => {
+  it('shows a draft read from a photo with the file name, no text pane, and asks for the confirmation', async () => {
     const app = await view({
       fileName: 'card.jpg',
       text: null,
@@ -321,9 +326,7 @@ describe('an import of a file', () => {
     const panel = app.root.querySelector('[data-source-panel]')!
     expect(panel.querySelector('h2')!.textContent).toBe('The file')
     expect(panel.querySelector('[data-source-file]')!.textContent).toBe('card.jpg')
-    expect(panel.querySelector('[data-source-method]')!.textContent).toBe(
-      'Read by AI from a scan or photo, so check it against your file.',
-    )
+    expect(panel.querySelector('[data-source-method]')).toBeNull()
     expect(panel.querySelector('[data-pasted-text]')).toBeNull()
     const notice = app.root.querySelector('[data-ai-notice]')!.textContent!
     expect(notice).toContain('AI can be wrong: check the title, the ingredients and the steps against your file.')
@@ -417,7 +420,7 @@ describe('a draft', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
     expect(link.textContent).toContain('Buttermilk Pancakes')
     const panel = app.root.querySelector('[data-source-panel]')!.textContent!
-    expect(panel).toContain('JSON-LD')
+    expect(panel).not.toContain('JSON-LD')
     expect(panel).toContain('Author: Jane Cook')
     expect(panel).toContain('Keeps two days.')
     expect(panel).toContain('No steps were found on the page.')
@@ -601,13 +604,12 @@ describe('an import that was saved', () => {
 describe('an import whose recipe was deleted', () => {
   const undone = detail({ state: 'RecipeDeleted', draft: null, snapshot: null, recipeDeletedAt: '2026-12-08T11:00:00Z' })
 
-  it('says the recipe was deleted and when, and shows the address and no editor', async () => {
+  it('says the recipe was deleted, and shows the address and no editor', async () => {
     const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(undone) })
 
     expect(app.root.querySelector('h1')!.textContent).toBe('Recipe deleted')
     expect(app.root.querySelector('form')).toBeNull()
-    expect(app.root.querySelector('[data-recipe-deleted]')!.textContent).toContain('The recipe saved from this import was deleted on')
-    expect(app.root.querySelector('time')!.getAttribute('datetime')).toBe('2026-12-08T11:00:00Z')
+    expect(app.root.querySelector('[data-recipe-deleted]')).not.toBeNull()
     expect(text(app)).toContain('https://recipes.example/pancakes')
   })
 
@@ -630,7 +632,7 @@ describe('an import whose recipe was deleted', () => {
     const pasted = detail({ state: 'RecipeDeleted', url: null, kind: 'Text', draft: null, snapshot: null, recipeDeletedAt: '2026-12-08T11:00:00Z' })
     const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(pasted) })
 
-    expect(app.root.querySelector('[data-recipe-deleted]')!.textContent).toContain('was deleted on')
+    expect(app.root.querySelector('[data-recipe-deleted]')).not.toBeNull()
     expect([...app.root.querySelectorAll('a')].some((a) => a.textContent?.includes('Paste again'))).toBe(true)
     expect(app.button('Import again')).toBeUndefined()
   })
@@ -779,7 +781,6 @@ describe('a draft of a recipe the household already has', () => {
     expect(notice(app)!.textContent).toContain('saved from the same page')
     const link = [...notice(app)!.querySelectorAll('a')].find((a) => a.textContent === 'Our pancakes')!
     expect(link.getAttribute('href')).toBe(`/recipes/${existing}`)
-    expect(notice(app)!.textContent).toContain('You can still save this one.')
   })
 
   it('says a recipe only looks like one they have when no listed recipe came from the same page', async () => {
@@ -871,7 +872,7 @@ describe('the photo copied from the page', () => {
     return (await posted(app, recipes)[0]!.json()) as NewRecipe
   }
 
-  it('shows the kept preview from our own address with Keep this photo ticked and says it was copied from the page', async () => {
+  it('shows the kept preview from our own address with Keep this photo ticked', async () => {
     const app = await openWith(keptImage)
 
     const photo = app.root.querySelector('[data-import-photo]')!
@@ -881,10 +882,10 @@ describe('the photo copied from the page', () => {
     expect(img.getAttribute('width')).toBe('1200')
     expect(keep(app).getAttribute('aria-checked')).toBe('true')
     expect(photo.textContent).toContain('Keep this photo')
-    expect(photo.textContent).toContain('Copied from the page')
+    expect(photo.textContent).not.toContain('Copied from the page')
   })
 
-  it('says a Paprika recipe\'s photo is from the file and gives no page to copy it from', async () => {
+  it('shows a Paprika recipe\'s photo with its alt text and no page to copy it from', async () => {
     const app = await open(`/recipes/import/${importId}`, {
       [`GET ${imports}/${importId}`]: () =>
         Response.json(
@@ -894,8 +895,7 @@ describe('the photo copied from the page', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-import-photo]')).not.toBeNull())
 
     const photo = app.root.querySelector('[data-import-photo]')!
-    expect(photo.textContent).toContain('From the file.')
-    expect(photo.textContent).not.toContain('Copied from the page')
+    expect(photo.textContent).not.toContain('From the file.')
     expect(photo.querySelector('img')!.getAttribute('alt')).toBe('The photo from the file')
   })
 

@@ -3,26 +3,17 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { ApiProblem, type OAuthConnectionDetail } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import { failureOf } from '@/features/recipe/recipeSource'
+import AccountRow from '@/features/account/AccountRow.vue'
+import AccountRows from '@/features/account/AccountRows.vue'
+import AccountSection from '@/features/account/AccountSection.vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
-import AppField from '@/ui/AppField.vue'
-import AppInfo from '@/ui/AppInfo.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppMenu from '@/ui/AppMenu.vue'
 import { needsConnection } from './connectClaudeText'
 import { endConnection, loadConnections } from './oauthConnectionsSource'
-import {
-  aboutConnections,
-  allowedWords,
-  callsItselfWords,
-  connectionsExplanation,
-  connectionsTitle,
-  grantWords,
-  householdWords,
-  noConnections,
-  serverAddress,
-  signInSentence,
-  signInTitle,
-} from './oauthConnectionsText'
+import { aboutConnections, connectionWords, connectionsTitle, serverAddress, signInSentence } from './oauthConnectionsText'
 
 const online = useOnline()
 const connections = ref<OAuthConnectionDetail[] | null>(null)
@@ -82,53 +73,57 @@ onMounted(() => online.value && void load())
 </script>
 
 <template>
-  <section aria-labelledby="oauth-connections" class="rounded-lg border border-line bg-surface p-4 sm:p-6" data-connections :data-state="state">
-    <div class="flex items-center gap-1">
-      <h2 id="oauth-connections" class="text-lg font-semibold">{{ connectionsTitle }}</h2>
-      <AppInfo label="About connections" data-connections-about>
-        <p v-for="line in aboutConnections" :key="line">{{ line }}</p>
-      </AppInfo>
-    </div>
-    <p class="text-ink-muted" data-connections-explanation>{{ connectionsExplanation }}</p>
+  <AccountSection
+    id="oauth-connections"
+    :title="connectionsTitle"
+    info-label="About connections"
+    :info-attrs="{ 'data-connections-about': '' }"
+    data-connections
+    :data-state="state"
+  >
+    <template #info>
+      <p v-for="line in aboutConnections" :key="line">{{ line }}</p>
+      <p>{{ signInSentence }}</p>
+    </template>
     <p class="sr-only" role="status" aria-live="polite" data-connections-announcement>{{ announcement }}</p>
 
-    <div class="mt-4 space-y-2" data-connections-sign-in>
-      <h3 class="font-medium">{{ signInTitle }}</h3>
-      <p class="text-ink-muted">{{ signInSentence }}</p>
-      <AppField label="Connector address" :model-value="address" readonly autocomplete="off" :input-attrs="{ 'data-connections-address': '' }" />
-      <AppButton variant="secondary" label="Copy" aria-label="Copy the connector address" data-connections-copy @click="copyAddress" />
-    </div>
+    <AccountRows>
+      <AccountRow name="Connector address" stack data-connections-sign-in>
+        <code class="text-sm break-all" data-connections-address>{{ address }}</code>
+        <template #action>
+          <AppIconButton icon="lucide:copy" label="Copy the connector address" data-connections-copy @click="copyAddress" />
+        </template>
+      </AccountRow>
 
-    <p v-if="state === 'offline'" class="mt-4 text-ink-muted" data-connections-offline>{{ needsConnection }}</p>
-    <p v-else-if="state === 'loading'" class="mt-4 text-ink-muted">Loading…</p>
-    <div v-else-if="state === 'failed'" class="mt-4 space-y-3">
+      <AccountRow
+        v-for="connection in state === 'ready' ? connections : []"
+        :key="connection.id"
+        stack
+        data-connection
+        :data-connection-id="connection.id"
+      >
+        <template #name><span data-connection-host>{{ connection.clientHost }}</span></template>
+        <span data-connection-permission>{{ connectionWords(connection.permissions, connection.householdName) }}</span>
+        <template #action>
+          <AppMenu
+            :label="`More for ${connection.clientHost}`"
+            :items="[{ label: 'End connection', danger: true, data: { 'data-connection-end': '' }, onSelect: () => ((problem = null), (ending = connection)) }]"
+          >
+            <template #trigger>
+              <AppIconButton icon="lucide:ellipsis" :label="`More for ${connection.clientHost}`" :disabled="!online || working" />
+            </template>
+          </AppMenu>
+        </template>
+      </AccountRow>
+    </AccountRows>
+
+    <p v-if="state === 'offline'" class="mt-2 text-sm text-ink-muted" data-connections-offline>{{ needsConnection }}</p>
+    <p v-else-if="state === 'loading'" class="mt-2 text-ink-muted">Loading…</p>
+    <div v-else-if="state === 'failed'" class="mt-2 space-y-3">
       <AppAlert tone="caution" data-connections-load-failed>{{ loadFailure }}</AppAlert>
       <AppButton variant="secondary" label="Try again" data-connections-retry @click="load" />
     </div>
-
-    <template v-else>
-      <p v-if="connections!.length === 0" class="mt-4 text-ink-muted" data-connections-none>{{ noConnections }}</p>
-      <ul v-else class="mt-4 divide-y divide-line" data-connections-list>
-        <li v-for="connection in connections" :key="connection.id" class="flex flex-wrap items-center justify-between gap-3 py-3" data-connection :data-connection-id="connection.id">
-          <div class="min-w-0">
-            <p class="font-medium break-words" data-connection-host>{{ connection.clientHost }}</p>
-            <p class="text-sm text-ink-muted break-words" data-connection-name>{{ callsItselfWords(connection.clientName) }}</p>
-            <p class="text-sm text-ink-muted" data-connection-household>{{ householdWords(connection.householdName) }}</p>
-            <p class="text-sm text-ink-muted" data-connection-permission>{{ grantWords(connection.permissions) }}</p>
-            <p class="text-sm text-ink-muted" data-connection-allowed>{{ allowedWords(connection.createdAt) }}</p>
-          </div>
-          <AppButton
-            variant="secondary"
-            label="End connection"
-            :aria-label="`End the connection with ${connection.clientHost}`"
-            :disabled="!online || working"
-            data-connection-end
-            @click="((problem = null), (ending = connection))"
-          />
-        </li>
-      </ul>
-      <AppAlert v-if="problem" tone="caution" title="Could not end the connection" class="mt-4" data-connections-problem>{{ problem }}</AppAlert>
-    </template>
+    <AppAlert v-else-if="problem" tone="caution" title="Could not end the connection" class="mt-3" data-connections-problem>{{ problem }}</AppAlert>
 
     <AppDialog v-model:open="endOpen" title="End this connection?">
       <div class="space-y-3" data-connection-end-confirm>
@@ -141,5 +136,5 @@ onMounted(() => online.value && void load())
         <AppButton variant="danger" label="End connection" :loading="working" data-connection-end-yes @click="end" />
       </template>
     </AppDialog>
-  </section>
+  </AccountSection>
 </template>

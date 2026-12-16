@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FoundRecipeDetail, ImportDetail, ImportListItem, ImportState } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
+import { chooseFromMenu, menuButton } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 
@@ -203,8 +204,9 @@ describe('choosing among the recipes found in a document', () => {
     const button = app.root.querySelector<HTMLButtonElement>('[data-import-whole]')!
     expect(button.textContent).toContain('Import it all as one recipe')
     expect(button.disabled).toBe(false)
-    expect(text(app)).toContain('Use this if the file is really one recipe.')
-    expect(button.getAttribute('aria-describedby')).toBe('whole-help')
+    app.root.querySelector<HTMLElement>('[data-import-whole-about]')!.click()
+    await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')?.textContent).toContain('Use this if the file is really one recipe.'))
+    document.body.querySelector<HTMLElement>('[data-import-whole-about]')!.click()
 
     button.click()
     await vi.waitFor(() => expect(text(app)).toContain('Already chosen'))
@@ -281,7 +283,7 @@ describe('choosing among the recipes found in a document', () => {
         ),
     })
 
-    expect(app.root.querySelector('[data-all-chosen]')).not.toBeNull()
+    expect(app.root.querySelector('[data-found-recipe]')).toBeNull()
     expect(app.button('Import the selected recipes')).toBeUndefined()
   })
 
@@ -449,7 +451,7 @@ describe('the queue of imports in progress', () => {
       },
     })
 
-    app.root.querySelector<HTMLButtonElement>('[data-discard]')!.click()
+    await chooseFromMenu(menuButton(app.root, 'More for broken.pdf')!, 'Discard')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     expect(dialog()!.textContent).toContain('broken.pdf')
     inDialog('Discard import').click()

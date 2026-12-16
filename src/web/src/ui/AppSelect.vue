@@ -5,6 +5,8 @@ const model = defineModel<string>({ default: '' })
 
 defineProps<{
   label: string
+  /** Keeps the label as the select's name but draws no text; for a select in a row whose place says what it is. */
+  hideLabel?: boolean
   options: { label: string; value: string }[]
   error?: string
   name?: string
@@ -16,7 +18,7 @@ const id = useId()
 
 <template>
   <div class="flex flex-col">
-    <label :for="id" class="block pb-1.5 text-sm font-medium text-ink">{{ label }}</label>
+    <label :for="id" :class="hideLabel ? 'sr-only' : 'block pb-1.5 text-sm font-medium text-ink'">{{ label }}</label>
     <select
       :id="id"
       v-model="model"

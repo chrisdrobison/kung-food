@@ -114,6 +114,8 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
       <AppField v-model="name" label="Group name" hide-label placeholder="Group name" input-class="font-semibold" />
       <AppTextarea v-model="step" label="Step, label hidden" hide-label />
       <AppFileInput v-model="photo" label="Add a photo" accept="image/*" compact />
+      <AppFileInput v-model="photo" label="Choose a zip" accept=".zip" compact in-row />
+      <AppSelect model-value="cup" label="Unit, label hidden" hide-label :options="unitOptions" />
     </section>
 
     <section class="space-y-3" aria-labelledby="g-search">

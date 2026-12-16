@@ -45,7 +45,6 @@ async function submit() {
     <div>
       <p class="font-heading text-xl font-semibold">Kung Food</p>
       <h1 class="mt-4 text-2xl font-semibold">Create your account</h1>
-      <p class="mt-2 text-ink-muted">A passkey on your device signs you in, with no password.</p>
     </div>
 
     <form ref="form" class="space-y-4" novalidate @submit.prevent="submit">
@@ -67,7 +66,6 @@ async function submit() {
         label="Your name"
         name="name"
         autocomplete="name"
-        hint="What your household calls you"
         required
         :error="nameError"
       />

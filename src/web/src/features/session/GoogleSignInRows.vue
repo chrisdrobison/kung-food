@@ -2,10 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { useOnline } from '@/features/export/useOnline'
 import { failureOf } from '@/features/recipe/recipeSource'
+import AccountRow from '@/features/account/AccountRow.vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppChip from '@/ui/AppChip.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppMenu from '@/ui/AppMenu.vue'
 import { linkGoogleUrl } from './googleSignIn'
 import { useProvidersStore } from './useProvidersStore'
 import { useSignInMethodsStore } from './useSignInMethodsStore'
@@ -25,7 +27,6 @@ const open = computed({
     if (!value) removing.value = null
   },
 })
-const linkedOn = (at: string) => new Date(at).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
 onMounted(() => void providers.load())
 
@@ -47,29 +48,26 @@ async function remove() {
 
 <template>
   <template v-if="logins.length">
-    <li v-for="login in logins" :key="login.subject" class="flex min-h-(--kf-target) flex-wrap items-center justify-between gap-3 py-3" data-google-login>
-      <span>
-        Google
-        <span class="block text-sm text-ink-muted">Linked {{ linkedOn(login.linkedAt) }}</span>
-      </span>
-      <p v-if="onlyWayIn" class="text-sm text-ink-muted" data-google-only>It is your only way to sign in.</p>
-      <p v-else-if="!online" class="text-sm text-ink-muted" data-google-offline>Removing needs a connection.</p>
-      <AppButton
-        v-else
-        variant="secondary"
-        label="Remove"
-        aria-label="Remove Google sign-in"
-        :disabled="working"
-        data-google-remove
-        @click="((problem = null), (removing = login.subject))"
-      />
-    </li>
+    <AccountRow v-for="login in logins" :key="login.subject" name="Google" data-google-login>
+      Linked
+      <span v-if="onlyWayIn" class="block text-sm" data-google-only>It is your only way to sign in.</span>
+      <span v-else-if="!online" class="block text-sm" data-google-offline>Removing needs a connection.</span>
+      <template v-if="!onlyWayIn && online" #action>
+        <AppMenu
+          label="More for Google"
+          :items="[{ label: 'Remove', danger: true, disabled: working, data: { 'data-google-remove': '' }, onSelect: () => ((problem = null), (removing = login.subject)) }]"
+        >
+          <template #trigger><AppIconButton icon="lucide:ellipsis" label="More for Google" /></template>
+        </AppMenu>
+      </template>
+    </AccountRow>
   </template>
-  <li v-else class="flex min-h-(--kf-target) flex-wrap items-center justify-between gap-3 py-3">
-    <span>Google</span>
-    <AppButton v-if="providers.google" variant="secondary" label="Link Google" external :to="linkGoogleUrl()" />
-    <AppChip v-else label="Not set up on this server" />
-  </li>
+  <AccountRow v-else name="Google">
+    <template v-if="!providers.google">Not set up on this server</template>
+    <template v-if="providers.google" #action>
+      <AppButton variant="secondary" label="Link Google" external :to="linkGoogleUrl()" />
+    </template>
+  </AccountRow>
   <li v-if="problem" class="list-none py-3">
     <AppAlert tone="caution" title="Could not remove Google" data-google-problem>{{ problem }}</AppAlert>
   </li>

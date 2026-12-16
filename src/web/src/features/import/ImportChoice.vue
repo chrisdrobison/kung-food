@@ -6,6 +6,7 @@ import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
+import AppInfo from '@/ui/AppInfo.vue'
 import DiscardImport from './DiscardImport.vue'
 import { chooseRecipesOf, chooseWholeOf } from './importSource'
 import { stateLabel } from './useImportQueue'
@@ -72,42 +73,16 @@ async function start(whole = false) {
 </script>
 
 <template>
-  <div data-import-choice>
-    <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">{{ title }}</h1>
-    <div class="space-y-6 sm:max-w-xl">
-      <p class="break-words text-ink-muted">
-        Choose the recipes to import from <span class="font-medium text-ink">{{ name }}</span
-        >.
-      </p>
+  <div data-import-choice class="max-w-3xl">
+    <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">{{ title }}</h1>
+    <p class="break-words text-ink-muted" data-import-choice-name>{{ name }}</p>
+    <div class="mt-4 space-y-4">
       <div class="sr-only" role="status" aria-live="polite">{{ started }}</div>
       <AppAlert v-if="problem" title="The recipes were not started">{{ problem }}</AppAlert>
 
       <section v-if="open.length > 0" aria-labelledby="found-heading" class="space-y-3">
-        <h2 id="found-heading" class="text-xl font-semibold">Recipes found</h2>
-        <div class="flex flex-wrap gap-2">
-          <AppButton variant="secondary" label="Select all" :disabled="all" data-select-all @click="selectAll" />
-          <AppButton variant="secondary" label="Clear" :disabled="count === 0" data-clear @click="clear" />
-        </div>
-        <ul class="divide-y divide-line">
-          <li v-for="recipe in open" :key="recipe.index" class="py-2" data-found-recipe :data-index="recipe.index">
-            <AppCheckbox
-              :model-value="picked.has(recipe.index)"
-              :label="recipe.title"
-              :describedby="`found-${recipe.index}-facts`"
-              @update:model-value="toggle(recipe.index, $event)"
-            />
-            <div :id="`found-${recipe.index}-facts`" class="ml-9 min-w-0 text-sm text-ink-muted">
-              <p>
-                {{ recipe.ingredientLines === 1 ? '1 ingredient line' : `${recipe.ingredientLines} ingredient lines` }},
-                {{ recipe.steps === 1 ? '1 step' : `${recipe.steps} steps` }}
-              </p>
-              <ul v-if="recipe.preview.length > 0" class="mt-1 list-inside list-disc break-words">
-                <li v-for="(line, at) in recipe.preview" :key="at">{{ line }}</li>
-              </ul>
-            </div>
-          </li>
-        </ul>
-        <div class="flex flex-wrap items-center gap-3">
+        <h2 id="found-heading" class="sr-only">Recipes found</h2>
+        <div class="flex flex-wrap items-center gap-2">
           <AppButton
             label="Import the selected recipes"
             :disabled="count === 0"
@@ -116,59 +91,73 @@ async function start(whole = false) {
             data-choose
             @click="start()"
           />
+          <AppButton variant="secondary" label="Select all" :disabled="all" data-select-all @click="selectAll" />
+          <AppButton variant="secondary" label="Clear" :disabled="count === 0" data-clear @click="clear" />
           <DiscardImport :import-id="detail.id" state="NeedsChoice" :kind="detail.kind" :name="name" @discarded="emit('discarded')" />
         </div>
         <p v-if="count === 0" id="choose-reason" class="text-sm text-ink-muted" data-choose-reason>Tick at least one recipe to import it.</p>
+        <ul class="divide-y divide-line">
+          <li v-for="recipe in open" :key="recipe.index" class="relative py-1" data-found-recipe :data-index="recipe.index">
+            <div class="flex min-w-0 flex-wrap items-center gap-x-3">
+              <AppCheckbox
+                stretch
+                :model-value="picked.has(recipe.index)"
+                :label="recipe.title"
+                :describedby="`found-${recipe.index}-facts`"
+                @update:model-value="toggle(recipe.index, $event)"
+              />
+              <span :id="`found-${recipe.index}-facts`" class="text-sm text-ink-muted" data-found-counts>
+                {{ recipe.ingredientLines === 1 ? '1 ingredient line' : `${recipe.ingredientLines} ingredient lines` }},
+                {{ recipe.steps === 1 ? '1 step' : `${recipe.steps} steps` }}
+              </span>
+            </div>
+            <p v-if="recipe.preview.length > 0" class="truncate pl-[calc(var(--kf-check)+0.5rem)] text-sm text-ink-muted" data-found-preview>{{ recipe.preview.join(', ') }}</p>
+          </li>
+        </ul>
       </section>
-      <section v-else class="space-y-3">
-        <p data-all-chosen>Every recipe found has been chosen.</p>
+      <section v-else>
         <DiscardImport :import-id="detail.id" state="NeedsChoice" :kind="detail.kind" :name="name" @discarded="emit('discarded')" />
       </section>
 
       <section v-if="skipped.length > 0" aria-labelledby="skipped-heading" class="space-y-2" data-skipped>
-        <h2 id="skipped-heading" class="text-xl font-semibold">Left out</h2>
+        <h2 id="skipped-heading" class="text-base font-semibold">Left out</h2>
         <ul class="divide-y divide-line">
           <li v-for="(entry, at) in skipped" :key="at" class="py-2 text-sm" data-skipped-entry>
-            <p class="break-words font-medium">{{ entry.name }}</p>
+            <p class="font-medium break-words">{{ entry.name }}</p>
             <p class="text-ink-muted">{{ entry.reason }}</p>
           </li>
         </ul>
       </section>
 
-      <section v-if="!wholeChosen && !paprika" class="space-y-2" data-import-whole-section>
-        <AppButton
-          variant="secondary"
-          label="Import it all as one recipe"
-          :disabled="working"
-          aria-describedby="whole-help"
-          data-import-whole
-          @click="start(true)"
-        />
-        <p id="whole-help" class="text-sm text-ink-muted">Use this if the {{ what }} is really one recipe.</p>
+      <section v-if="!wholeChosen && !paprika" class="flex items-center gap-1" data-import-whole-section>
+        <AppButton variant="secondary" label="Import it all as one recipe" :disabled="working" data-import-whole @click="start(true)" />
+        <AppInfo label="About importing it all as one recipe" data-import-whole-about>
+          <p>Use this if the {{ what }} is really one recipe.</p>
+        </AppInfo>
       </section>
 
-      <section v-if="children.length > 0" aria-labelledby="chosen-heading" class="space-y-2" data-chosen>
-        <h2 id="chosen-heading" class="text-xl font-semibold">Already chosen</h2>
+      <section v-if="children.length > 0" aria-labelledby="chosen-heading" class="space-y-1" data-chosen>
+        <h2 id="chosen-heading" class="text-base font-semibold">Already chosen</h2>
         <ul class="divide-y divide-line">
           <li
             v-for="child in children"
             :key="child.id"
-            class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2"
+            class="grid min-h-(--kf-row) grid-cols-1 items-center gap-x-3 py-1 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]"
             data-chosen-recipe
             :data-import-id="child.id"
             :data-state="child.state"
           >
-            <div class="min-w-0 flex-1 basis-48">
-              <RouterLink
-                :to="child.state === 'Saved' && child.recipeId ? `/recipes/${child.recipeId}` : { name: 'import', params: { importId: child.id } }"
-                class="break-words font-medium underline"
-                :aria-describedby="`chosen-${child.id}-status`"
-                >{{ child.name }}</RouterLink
-              >
-              <p :id="`chosen-${child.id}-status`" class="text-sm text-ink-muted">
+            <RouterLink
+              :to="child.state === 'Saved' && child.recipeId ? `/recipes/${child.recipeId}` : { name: 'import', params: { importId: child.id } }"
+              class="font-medium break-words underline"
+              :aria-describedby="`chosen-${child.id}-status`"
+              >{{ child.name }}</RouterLink
+            >
+            <div class="text-ink-muted">
+              <p :id="`chosen-${child.id}-status`">
                 {{ child.state === 'Saved' ? 'Saved as a recipe' : stateLabel(child.state) }}
               </p>
-              <p v-if="child.state === 'Failed' && child.failure" class="text-sm">{{ child.failure.message }}</p>
+              <p v-if="child.state === 'Failed' && child.failure" class="text-sm text-ink">{{ child.failure.message }}</p>
             </div>
           </li>
         </ul>

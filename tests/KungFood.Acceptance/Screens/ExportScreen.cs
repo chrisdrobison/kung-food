@@ -28,7 +28,9 @@ public sealed class ExportScreen(Device device)
     }
 
     public Task DownloadEverythingAsync() =>
-        TakeAsync(Main.GetByRole(AriaRole.Link, new() { Name = "Download everything" }));
+        TakeAsync(
+            Main.GetByRole(AriaRole.Link, new() { Name = "Download everything", Exact = true })
+        );
 
     public async Task ShouldBeNamedAsync(string name) =>
         await Assert.That(_fileName).IsEqualTo(name);
