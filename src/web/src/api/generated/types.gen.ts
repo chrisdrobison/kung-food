@@ -1831,6 +1831,16 @@ export type PantryStockDetail = {
 };
 
 /**
+ * The location to move a stock to.
+ */
+export type PantryStockLocation = {
+    /**
+     * A location of the household that does not hold the stock's food yet. Required.
+     */
+    locationId: string;
+};
+
+/**
  * The state to set on a stock.
  */
 export type PantryStockState = {
@@ -6047,6 +6057,55 @@ export type SetPantryStockAmountResponses = {
 };
 
 export type SetPantryStockAmountResponse = SetPantryStockAmountResponses[keyof SetPantryStockAmountResponses];
+
+export type MovePantryStockData = {
+    /**
+     * The location to move it to.
+     */
+    body: PantryStockLocation;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The stock's id.
+         */
+        stockId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/stock/{stockId}/location';
+};
+
+export type MovePantryStockErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such stock in its pantry, or no such location (`no-such-pantry-location`).
+     */
+    404: ProblemDetails;
+    /**
+     * The location already holds that food (`pantry-food-already-stocked`).
+     */
+    409: ProblemDetails;
+};
+
+export type MovePantryStockError = MovePantryStockErrors[keyof MovePantryStockErrors];
+
+export type MovePantryStockResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type MovePantryStockResponse = MovePantryStockResponses[keyof MovePantryStockResponses];
 
 export type RemovePantryStockData = {
     body?: never;

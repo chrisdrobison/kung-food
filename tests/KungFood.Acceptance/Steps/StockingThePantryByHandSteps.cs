@@ -19,6 +19,20 @@ public sealed class StockingThePantryByHandSteps(AppScreens screens)
     [When("I put the checked items of the shopping list in the pantry")]
     public Task WhenIPutTheCheckedItemsInThePantry() => screens.Shopping.PutCheckedInPantryAsync();
 
+    [When("I set {string} to {string} in the pantry")]
+    public Task WhenISetTheState(string foodId, string state) =>
+        screens.Pantry.SetStateAsync(foodId, state);
+
+    [When("I move {string} to {string} in the pantry")]
+    public Task WhenIMove(string foodId, string location) =>
+        screens.Pantry.MoveAsync(foodId, location);
+
+    [Then("the three locations sit side by side")]
+    public Task ThenSideBySide() => screens.Pantry.LocationsShouldSitSideBySideAsync();
+
+    [Then("the three locations sit one under the other")]
+    public Task ThenOneUnderTheOther() => screens.Pantry.LocationsShouldSitOneUnderTheOtherAsync();
+
     [Then("the pantry shows {string} under {string} as {string}")]
     public Task ThenThePantryShows(string foodId, string location, string state) =>
         screens.Pantry.ShouldShowAsync(location, foodId, state);

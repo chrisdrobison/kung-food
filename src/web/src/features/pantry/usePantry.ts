@@ -147,6 +147,7 @@ export function usePantry() {
     stockFoods: (entries: PantryPlacement[]) => change(() => source.stockFoods(entries)),
     setState: (stockId: string, state: StockState) => change(() => source.setState(stockId, state)),
     setAmount: (stockId: string, amount: PantryAmount | null) => change(() => source.setAmount(stockId, amount)),
+    moveStock: (stockId: string, locationId: string) => change(() => source.moveStock(stockId, locationId)),
     removeStock: (stockId: string) => change(() => source.removeStock(stockId)),
   }
 }

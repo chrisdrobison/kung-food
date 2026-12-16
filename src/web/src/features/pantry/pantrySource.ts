@@ -2,6 +2,7 @@ import {
   ApiProblem,
   addPantryLocation,
   getPantry,
+  movePantryStock,
   proposePantryFoodsFromPhotos,
   removePantryLocation,
   removePantryStock,
@@ -87,6 +88,11 @@ export async function setState(stockId: string, state: StockState): Promise<Pant
 export async function setAmount(stockId: string, amount: PantryAmount | null): Promise<PantryDetail> {
   const householdId = await householdOf()
   return (await setPantryStockAmount({ path: { householdId, stockId }, body: { amount } })).data
+}
+
+export async function moveStock(stockId: string, locationId: string): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await movePantryStock({ path: { householdId, stockId }, body: { locationId } })).data
 }
 
 export async function removeStock(stockId: string): Promise<PantryDetail> {

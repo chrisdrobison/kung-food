@@ -15,6 +15,7 @@ import AppSearchField from '@/ui/AppSearchField.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppSheet from '@/ui/AppSheet.vue'
+import AppStateButton from '@/ui/AppStateButton.vue'
 import AppTabs from '@/ui/AppTabs.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
@@ -53,6 +54,7 @@ const menuItems = [
   { label: 'Move', onSelect: () => (picked.value = 'Move') },
   { label: 'Not now', disabled: true },
 ]
+const stateItems = ['Have', 'Low', 'Out'].map((state) => ({ label: state, checked: state === 'Low', onSelect: () => (picked.value = state) }))
 const linkItems = [
   { label: 'Download', icon: 'lucide:download' as const, to: '/ui', external: true, download: true, data: { 'data-gallery-download': '' } },
 ]
@@ -84,6 +86,11 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
         <AppIconButton icon="lucide:x" label="Remove" variant="danger" />
         <AppMenu label="More for Milk" :items="menuItems" />
         <AppMenu label="More for the file" :items="linkItems" />
+        <AppMenu label="Peas: Low" :items="stateItems">
+          <template #trigger><AppStateButton label="Low" name="Peas: Low" tone="caution" /></template>
+        </AppMenu>
+        <AppStateButton label="Have" name="Rice: Have" />
+        <AppStateButton label="Out" name="Salt: Out" tone="bad" />
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <AppIconButton icon="lucide:plus" label="Add a recipe" variant="primary" full />

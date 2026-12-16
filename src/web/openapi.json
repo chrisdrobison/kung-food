@@ -5204,6 +5204,110 @@
         }
       }
     },
+    "/api/households/{householdId}/pantry/stock/{stockId}/location": {
+      "put": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Moves a stock to another location, keeping its state and amount.",
+        "operationId": "MovePantryStock",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "stockId",
+            "in": "path",
+            "description": "The stock\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The location to move it to.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockLocation"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockLocation"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockLocation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The pantry as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantryDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such stock in its pantry, or no such location (\u0060no-such-pantry-location\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The location already holds that food (\u0060pantry-food-already-stocked\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/pantry/stock/{stockId}": {
       "delete": {
         "tags": [
@@ -11390,6 +11494,20 @@
           }
         },
         "description": "A food in a location."
+      },
+      "PantryStockLocation": {
+        "required": [
+          "locationId"
+        ],
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "description": "A location of the household that does not hold the stock\u0027s food yet. Required.",
+            "format": "uuid"
+          }
+        },
+        "description": "The location to move a stock to."
       },
       "PantryStockState": {
         "required": [

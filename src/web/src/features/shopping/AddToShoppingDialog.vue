@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { fractionOfScale } from '@/features/cookLog/cookLog'
-import { factorWords } from '@/features/recipe/servings'
 import { ingredientLabel, ingredientShown, parseScale, type Recipe, type UnitView, type WeightUnit } from '@/features/recipe/recipeView'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
@@ -27,7 +26,6 @@ const lines = computed(() =>
   ),
 )
 const none = computed(() => lines.value.every((line) => !ticked.value[line.id]))
-const scaleWords = computed(() => (props.scale === '1' ? null : factorWords(parseScale(props.scale))))
 
 watch(
   open,
@@ -54,7 +52,7 @@ async function add() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" title="Add to shopping list" :description="`Choose what ${recipe.title} adds.`">
+  <AppDialog v-model:open="open" title="Add to shopping list">
     <div v-if="added" class="space-y-3" data-add-to-shopping-added>
       <p>Added to the shopping list.</p>
       <RouterLink to="/shopping" class="inline-flex min-h-(--kf-target) items-center underline" data-add-to-shopping-done @click="open = false"
@@ -62,7 +60,6 @@ async function add() {
       >
     </div>
     <form v-else id="add-to-shopping-form" class="space-y-3" data-add-to-shopping-form @submit.prevent="add">
-      <p v-if="scaleWords" class="text-sm text-ink-muted">Scaled by {{ scaleWords }}</p>
       <p v-if="lines.length === 0" class="text-ink-muted">This recipe has no ingredients.</p>
       <ul class="divide-y divide-line">
         <li v-for="line in lines" :key="line.id" data-add-to-shopping-line>

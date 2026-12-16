@@ -50,7 +50,7 @@ withDefaults(
       v-bind="inputAttrs"
       size="md"
       class="w-full"
-      :ui="{ base: ['min-h-(--kf-control) px-(--kf-px) text-(length:--kf-field-text)', inputClass] }"
+      :ui="{ base: [hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'px-(--kf-px) text-(length:--kf-field-text)', inputClass] }"
     />
   </UFormField>
 </template>

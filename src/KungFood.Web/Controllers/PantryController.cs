@@ -304,6 +304,34 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
             )
         );
 
+    /// <summary>Moves a stock to another location, keeping its state and amount.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="stockId">The stock's id.</param>
+    /// <param name="request">The location to move it to.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, no such stock in its pantry, or no such location (`no-such-pantry-location`).</response>
+    /// <response code="409">The location already holds that food (`pantry-food-already-stocked`).</response>
+    [HttpPut("stock/{stockId:guid}/location", Name = "MovePantryStock")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> MoveStock(
+        Guid householdId,
+        Guid stockId,
+        PantryStockLocation request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                new MovePantryStock(HttpContext.Caller(), stockId, request.LocationId),
+                cancellationToken
+            )
+        );
+
     /// <summary>Removes a stock.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="stockId">The stock's id.</param>

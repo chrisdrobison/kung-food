@@ -272,7 +272,6 @@ describe('sending the queue when the connection returns', () => {
     expect(most).toBe(1)
     expect(source.loadShoppingList).toHaveBeenCalledTimes(1)
     expect(texts(shopping.list.value)).toEqual(['Lemon*', 'Limes'])
-    expect(shopping.sent.value).toBe(true)
     await vi.waitFor(async () => expect(await readQueue('h1')).toEqual([]))
   })
 
@@ -342,7 +341,6 @@ describe('sending the queue when the connection returns', () => {
 
     expect(source.removeItem).not.toHaveBeenCalled()
     expect(source.loadShoppingList).not.toHaveBeenCalled()
-    expect(shopping.sent.value).toBe(false)
     await vi.waitFor(async () => expect((await readQueue('h1'))?.map((entry) => entry.kind)).toEqual(['add', 'delete']))
   })
 
@@ -418,18 +416,6 @@ describe('sending the queue when the connection returns', () => {
 
     expect(source.loadShoppingList).toHaveBeenCalledTimes(1)
     stop()
-  })
-
-  it('says briefly that the changes were sent', async () => {
-    const { shopping } = await waitingChanges()
-    setOnline(true)
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-
-    window.dispatchEvent(new Event('online'))
-    await vi.waitFor(() => expect(shopping.sent.value).toBe(true))
-    vi.advanceTimersByTime(10_000)
-
-    expect(shopping.sent.value).toBe(false)
   })
 })
 

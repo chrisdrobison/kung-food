@@ -7,6 +7,7 @@ import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { hubs, resetHubs } from '@/test/liveHubFake'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { chooseFromMenu, menuButton, menuEntries, openMenu } from '@/test/menus'
 import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
@@ -74,6 +75,19 @@ function server(): Answers {
       stockOf(sid(n)).state = (sent.state as { state: 'Have' | 'Low' | 'Out' }).state
       return bump()
     }
+    routes[`PUT ${pantryPath}/stock/${sid(n)}/location`] = async (request) => {
+      const body = (await request.json()) as { locationId: string }
+      sent.move = body
+      const stock = stockOf(sid(n))
+      pantry.locations.forEach((l) => (l.stock = l.stock.filter((s) => s.id !== sid(n))))
+      location(body.locationId).stock.push(stock)
+      return bump()
+    }
+    routes[`DELETE ${pantryPath}/stock/${sid(n)}`] = () => {
+      sent.removedStock = sid(n)
+      pantry.locations.forEach((l) => (l.stock = l.stock.filter((s) => s.id !== sid(n))))
+      return bump()
+    }
     routes[`PUT ${pantryPath}/stock/${sid(n)}/amount`] = async (request) => {
       sent.amount = await request.json()
       stockOf(sid(n)).amount = (sent.amount as { amount: null }).amount
@@ -113,19 +127,37 @@ function type(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-async function addLocation(app: App, name: string) {
-  type(app.root.querySelector<HTMLInputElement>('input[name="pantry-location"]')!, name)
-  app.root.querySelector<HTMLButtonElement>('[data-pantry-add-location]')!.click()
+const stateButton = (app: App, food: string, name: string, state: string) =>
+  menuButton(row(app, food)!, `${name}: ${state}`)!
+
+async function choose(app: App, food: string, state: string) {
+  const current = row(app, food)!.getAttribute('data-state')!
+  const name = text(row(app, food)!.querySelector('[data-pantry-stock-name]'))!
+  await chooseFromMenu(stateButton(app, food, name, current), state)
 }
 
-function choose(app: App, food: string, state: string) {
-  const radios = [...row(app, food)!.querySelectorAll<HTMLElement>('[role="radio"]')]
-  radios.find((radio) => text(radio.closest('label')) === state)!.click()
+const rowMenu = (app: App, name: string) => menuButton(app.root, `More for ${name}`)!
+const announced = (app: App) => text(app.root.querySelector('[data-pantry-announce]'))
+const foodField = (app: App) => app.input('Add a food')
+
+async function morePantry(app: App, item: string) {
+  await chooseFromMenu(menuButton(app.root, 'More for the pantry')!, item)
 }
 
-async function manage() {
-  document.body.querySelector<HTMLButtonElement>('[data-pantry-manage]')!.click()
+async function manage(app: App) {
+  await morePantry(app, 'Manage locations')
   await vi.waitFor(() => expect(dialog()).not.toBeNull())
+}
+
+async function findFood(app: App, typed: string) {
+  type(foodField(app), typed)
+  await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-food-result],[data-pantry-food-nothing]')).not.toBeNull(), { timeout: 2000 })
+}
+
+async function chooseLocationRow(location: string, item: string) {
+  const line = dialog()!.querySelector<HTMLElement>(`[data-pantry-location-row][data-location-id="${location}"]`)!
+  await chooseFromMenu(line.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!, item)
+  return line
 }
 
 beforeEach(async () => {
@@ -147,120 +179,318 @@ afterEach(() => {
 })
 
 describe('the pantry page', () => {
-  it('asks a household with no locations to add one', async () => {
+  it('is just the form for a first location when the household has none', async () => {
     pantry = { locations: [], version: 0 }
     const app = await open()
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-no-locations]')).not.toBeNull())
+    await vi.waitFor(() => expect(app.root.querySelector('input[name="pantry-location"]')).not.toBeNull())
     expect(text(app.root.querySelector('h1'))).toBe('Pantry')
-    expect(app.root.querySelector('[data-pantry-location]')).toBeNull()
     expect(text(app.root.querySelector('[data-pantry-add-location]'))).toBe('Add a location')
+    expect(app.root.querySelector('[data-pantry-location]')).toBeNull()
+    expect(menuButton(app.root, 'More for the pantry')).toBeNull()
+    expect(text(app.root.querySelector('[data-pantry-page]'))).not.toContain('such as')
   })
 
-  it('adds a location, then a food in it as Have', async () => {
+  it('adds a first location, which then offers a field to add foods', async () => {
     pantry = { locations: [], version: 0 }
     const app = await open()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-no-locations]')).not.toBeNull())
+    await vi.waitFor(() => expect(app.root.querySelector('input[name="pantry-location"]')).not.toBeNull())
 
-    await addLocation(app, ' Freezer ')
+    type(app.root.querySelector<HTMLInputElement>('input[name="pantry-location"]')!, ' Freezer ')
+    app.root.querySelector<HTMLButtonElement>('[data-pantry-add-location]')!.click()
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-location]')).not.toBeNull())
     expect(sent.addLocation).toEqual({ name: ' Freezer ' })
-    expect(app.root.querySelector('[data-pantry-no-locations]')).toBeNull()
-    const section = app.root.querySelector<HTMLElement>('[data-pantry-location]')!
-    expect(text(section.querySelector('h2'))).toBe('Freezer')
-    expect(section.querySelector('[data-pantry-empty]')).not.toBeNull()
-
-    type(section.querySelector<HTMLInputElement>('input[type="search"]')!, 'pea')
-    await vi.waitFor(() => expect(section.querySelector('[data-pantry-food-result]')).not.toBeNull(), { timeout: 2000 })
-    section.querySelector<HTMLButtonElement>('[data-pantry-food-result][data-food-id="peas"] [data-pantry-add-food]')!.click()
-
-    await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
-    expect(sent.stock).toEqual({ foodId: 'peas', state: 'Have' })
-    expect(row(app, 'peas')!.getAttribute('data-state')).toBe('Have')
-    expect(section.contains(row(app, 'peas'))).toBe(true)
-    expect(section.querySelector('[data-pantry-empty]')).toBeNull()
+    expect(text(app.root.querySelector('[data-pantry-location] h2'))).toBe('Freezer')
+    expect(foodField(app)).not.toBeNull()
+    expect(app.root.querySelector('input[name="pantry-location"]')).toBeNull()
   })
 
-  it('shows each location with its foods in the household order', async () => {
+  it('shows each location with its foods in the household order, and how many foods there are', async () => {
     const app = await open()
     await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
 
     const sections = [...app.root.querySelectorAll('[data-pantry-location]')]
     expect(sections.map((s) => text(s.querySelector('h2')))).toEqual(['Freezer', 'Cupboard'])
     expect(sections.map((s) => s.getAttribute('data-location-id'))).toEqual([lid(1), lid(2)])
-    expect(sections[1]!.querySelector('[data-pantry-empty]')).not.toBeNull()
-    expect(text(row(app, 'peas'))).toContain('Peas')
+    expect(text(row(app, 'peas')!.querySelector('[data-pantry-stock-name]'))).toBe('Peas')
+    expect(text(app.root.querySelector('[data-pantry-count]'))).toBe('1 food')
+    expect(app.root.querySelector('[data-pantry-empty]')).toBeNull()
   })
 
-  it('changes a food to Low in one tap', async () => {
-    const app = await open()
-    await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
-    expect(row(app, 'peas')!.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe('State of Peas')
+  describe('adding a food', () => {
+    it('puts it in the only location as Have, empties the field and keeps focus there, and says what was added', async () => {
+      pantry = { locations: [freezer()], version: 3 }
+      const app = await open()
+      await vi.waitFor(() => expect(foodField(app)).not.toBeNull())
+      expect(app.root.querySelector('select')).toBeNull()
 
-    choose(app, 'peas', 'Low')
+      await findFood(app, 'pea')
+      app.root.querySelector<HTMLButtonElement>('[data-pantry-food-result][data-food-id="peas"] [data-pantry-add-food]')!.click()
 
-    await vi.waitFor(() => expect(row(app, 'peas')!.getAttribute('data-state')).toBe('Low'))
-    expect(sent.state).toEqual({ state: 'Low' })
-    expect(app.requests.filter((r) => r.method === 'PUT')).toHaveLength(1)
-  })
-
-  it('sets an amount, shows it, and clears it', async () => {
-    const app = await open()
-    await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
-
-    row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-amount-edit]')!.click()
-    await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('input[name="pantry-amount"]')).not.toBeNull())
-    type(row(app, 'peas')!.querySelector<HTMLInputElement>('input[name="pantry-amount"]')!, '1.5')
-    const unit = row(app, 'peas')!.querySelector<HTMLSelectElement>('select')!
-    unit.value = 'kg'
-    unit.dispatchEvent(new Event('change', { bubbles: true }))
-    row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-amount-save]')!.click()
-
-    await vi.waitFor(() => expect(text(row(app, 'peas')!.querySelector('[data-pantry-amount]'))).toBe('1.5 kg'))
-    expect(sent.amount).toEqual({ amount: { quantity: { numerator: 3, denominator: 2 }, unit: 'kg' } })
-
-    row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-amount-edit]')!.click()
-    await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('[data-pantry-amount-clear]')).not.toBeNull())
-    row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-amount-clear]')!.click()
-
-    await vi.waitFor(() => expect(sent.amount).toEqual({ amount: null }))
-    await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('[data-pantry-amount]')).toBeNull())
-  })
-
-  it('says why an amount that is not a number was not sent', async () => {
-    const app = await open()
-    await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
-
-    row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-amount-edit]')!.click()
-    await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('input[name="pantry-amount"]')).not.toBeNull())
-    type(row(app, 'peas')!.querySelector<HTMLInputElement>('input[name="pantry-amount"]')!, 'lots')
-    row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-amount-save]')!.click()
-
-    await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('[data-pantry-amount-problem]')).not.toBeNull())
-    expect(sent.amount).toBeUndefined()
-  })
-
-  it('removes a food', async () => {
-    const app = await open({
-      [`DELETE ${pantryPath}/stock/${sid(1)}`]: () => {
-        location(lid(1)).stock = []
-        return bump()
-      },
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+      expect(sent.stock).toEqual({ foodId: 'peas', state: 'Have' })
+      expect(row(app, 'peas')!.getAttribute('data-state')).toBe('Have')
+      expect(foodField(app).value).toBe('')
+      expect(document.activeElement).toBe(foodField(app))
+      const added = app.root.querySelector('[data-pantry-added]')!
+      expect(added.getAttribute('role')).toBe('status')
+      expect(text(added)).toBe('Added Peas to Freezer.')
     })
-    await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
 
-    row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-remove]')!.click()
+    it('stops saying so when typing starts again', async () => {
+      pantry = { locations: [freezer()], version: 3 }
+      const app = await open()
+      await vi.waitFor(() => expect(foodField(app)).not.toBeNull())
+      await findFood(app, 'pea')
+      app.root.querySelector<HTMLButtonElement>('[data-pantry-add-food]')!.click()
+      await vi.waitFor(() => expect(text(app.root.querySelector('[data-pantry-added]'))).toBe('Added Peas to Freezer.'))
 
-    await vi.waitFor(() => expect(row(app, 'peas')).toBeNull())
+      type(foodField(app), 'f')
+
+      await vi.waitFor(() => expect(text(app.root.querySelector('[data-pantry-added]'))).toBe(''))
+    })
+
+    it('offers the locations to put it in only when there are two or more, and starts at the one used last', async () => {
+      const app = await open()
+      await vi.waitFor(() => expect(foodField(app)).not.toBeNull())
+      await findFood(app, 'flo')
+      const select = () => app.root.querySelector<HTMLSelectElement>('select')!
+      expect(app.root.querySelector('label[for="' + select().id + '"]')!.textContent).toBe('Put in')
+      expect(select().value).toBe(lid(1))
+      expect([...select().options].map((o) => o.textContent)).toEqual(['Freezer', 'Cupboard'])
+
+      select().value = lid(2)
+      select().dispatchEvent(new Event('change', { bubbles: true }))
+      app.root.querySelector<HTMLButtonElement>('[data-pantry-food-result][data-food-id="flour"] [data-pantry-add-food]')!.click()
+
+      await vi.waitFor(() => expect(text(app.root.querySelector('[data-pantry-added]'))).toBe('Added Flour to Cupboard.'))
+      expect(location(lid(2)).stock.map((s) => s.foodId)).toEqual(['flour'])
+      mounted?.unmount()
+
+      const again = await open()
+      await vi.waitFor(() => expect(foodField(again)).not.toBeNull())
+      await findFood(again, 'pea')
+      expect(again.root.querySelector<HTMLSelectElement>('select')!.value).toBe(lid(2))
+    })
+
+    it('says a food is already in the chosen location, and not that it is already here', async () => {
+      const app = await open({ [`GET ${base}/foods`]: () => Response.json([{ id: 'peas', name: 'Peas', category: 'Vegetable', aisle: 'Frozen' }]) })
+      await vi.waitFor(() => expect(foodField(app)).not.toBeNull())
+
+      await findFood(app, 'pea')
+
+      expect(text(app.root.querySelector('[data-pantry-food-nothing]'))).toBe('Already in Freezer.')
+    })
+  })
+
+  describe('the state of a food', () => {
+    it('is a button named by the food and the state, and opens the three states with the current one marked', async () => {
+      const app = await open()
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+      const button = stateButton(app, 'peas', 'Peas', 'Have')
+      expect(text(button)).toBe('Have')
+
+      await openMenu(button)
+
+      expect(menuEntries().map((e) => [text(e), e.getAttribute('aria-checked')])).toEqual([
+        ['Have', 'true'],
+        ['Low', 'false'],
+        ['Out', 'false'],
+      ])
+    })
+
+    it('changes to Low, and says so to a screen reader only after the server accepted it', async () => {
+      let accept!: () => void
+      const gate = new Promise<void>((resolve) => (accept = resolve))
+      const app = await open({
+        [`PUT ${pantryPath}/stock/${sid(1)}/state`]: async (request) => {
+          sent.state = await request.json()
+          await gate
+          stockOf(sid(1)).state = 'Low'
+          return bump()
+        },
+      })
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+      const region = app.root.querySelector('[data-pantry-announce]')!
+      expect(region.getAttribute('role')).toBe('status')
+      expect(region.className).toContain('sr-only')
+
+      await choose(app, 'peas', 'Low')
+      await vi.waitFor(() => expect(sent.state).toEqual({ state: 'Low' }))
+      expect(announced(app)).toBe('')
+      expect(stateButton(app, 'peas', 'Peas', 'Have').disabled).toBe(false)
+      accept()
+
+      await vi.waitFor(() => expect(announced(app)).toBe('Peas: Low.'))
+      expect(row(app, 'peas')!.getAttribute('data-state')).toBe('Low')
+      expect(text(stateButton(app, 'peas', 'Peas', 'Low'))).toBe('Low')
+      expect(app.requests.filter((r) => r.method === 'PUT')).toHaveLength(1)
+    })
+
+    it('sends nothing when the state already held is chosen', async () => {
+      const app = await open()
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+      await choose(app, 'peas', 'Have')
+
+      expect(app.requests.filter((r) => r.method === 'PUT')).toHaveLength(0)
+    })
+
+    it('has the words Have, Low and Out on the button, so the state is not told by colour alone', async () => {
+      pantry = { locations: [freezer([peas('Out')])], version: 3 }
+      const app = await open()
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+      expect(text(stateButton(app, 'peas', 'Peas', 'Out'))).toBe('Out')
+    })
+  })
+
+  describe('the menu of a food', () => {
+    const twoLocationsPeasInFirst = () => {
+      pantry = { locations: [freezer([peas()]), cupboard()], version: 3 }
+    }
+
+    it('offers the amount, a move to each location that does not hold the food, and removing, last', async () => {
+      pantry = { locations: [freezer([peas()]), cupboard(), { id: lid(3), name: 'Fridge', stock: [] }], version: 3 }
+      location(lid(3)).stock.push({ id: sid(2), foodId: 'peas', name: 'Peas', state: 'Have' })
+      pantry.locations[1]!.stock.push()
+      const app = await open()
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+      await openMenu(menuButton(row(app, 'peas')!, 'More for Peas')!)
+
+      expect(menuEntries().map((e) => text(e))).toEqual(['Set amount', 'Move to Cupboard', 'Remove from Freezer'])
+    })
+
+    it('moves the food, says so, and puts focus on the menu of the row that took its place', async () => {
+      twoLocationsPeasInFirst()
+      location(lid(1)).stock.push({ id: sid(2), foodId: 'flour', name: 'Flour', state: 'Low' })
+      const app = await open()
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+      await chooseFromMenu(menuButton(row(app, 'peas')!, 'More for Peas')!, 'Move to Cupboard')
+
+      await vi.waitFor(() => expect(sent.move).toEqual({ locationId: lid(2) }))
+      await vi.waitFor(() => expect(location(lid(2)).stock.map((s) => s.foodId)).toEqual(['peas']))
+      await vi.waitFor(() => expect(app.root.querySelector(`[data-location-id="${lid(2)}"] [data-food-id="peas"]`)).not.toBeNull())
+      expect(app.root.querySelector(`[data-location-id="${lid(1)}"] [data-food-id="peas"]`)).toBeNull()
+      expect(announced(app)).toBe('Moved Peas to Cupboard.')
+      await vi.waitFor(() => expect(document.activeElement).toBe(menuButton(row(app, 'flour')!, 'More for Flour')))
+    })
+
+    it('sets an amount, shows it, and clears it', async () => {
+      const app = await open()
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+      await chooseFromMenu(rowMenu(app, 'Peas'), 'Set amount')
+      await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('input[name="pantry-amount"]')).not.toBeNull())
+      type(row(app, 'peas')!.querySelector<HTMLInputElement>('input[name="pantry-amount"]')!, '1.5')
+      const unit = row(app, 'peas')!.querySelector<HTMLSelectElement>('select')!
+      unit.value = 'kg'
+      unit.dispatchEvent(new Event('change', { bubbles: true }))
+      row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-amount-save]')!.click()
+
+      await vi.waitFor(() => expect(text(row(app, 'peas')!.querySelector('[data-pantry-amount]'))).toBe('1.5 kg'))
+      expect(sent.amount).toEqual({ amount: { quantity: { numerator: 3, denominator: 2 }, unit: 'kg' } })
+      expect(document.activeElement).toBe(rowMenu(app, 'Peas'))
+
+      await chooseFromMenu(rowMenu(app, 'Peas'), 'Change amount')
+      await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('[data-pantry-amount-clear]')).not.toBeNull())
+      row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-amount-clear]')!.click()
+
+      await vi.waitFor(() => expect(sent.amount).toEqual({ amount: null }))
+      await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('[data-pantry-amount]')).toBeNull())
+    })
+
+    it('says why an amount that is not a number was not sent', async () => {
+      const app = await open()
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+      await chooseFromMenu(rowMenu(app, 'Peas'), 'Set amount')
+      await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('input[name="pantry-amount"]')).not.toBeNull())
+      type(row(app, 'peas')!.querySelector<HTMLInputElement>('input[name="pantry-amount"]')!, 'lots')
+      row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-amount-save]')!.click()
+
+      await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('[data-pantry-amount-problem]')).not.toBeNull())
+      expect(sent.amount).toBeUndefined()
+    })
+
+    describe('removing a food', () => {
+      const stocked = () => {
+        pantry = {
+          locations: [
+            freezer([
+              { id: sid(2), foodId: 'flour', name: 'Flour', state: 'Have' },
+              peas(),
+              { id: sid(3), foodId: 'rice', name: 'Rice', state: 'Out' },
+            ]),
+            cupboard(),
+          ],
+          version: 3,
+        }
+      }
+
+      it('takes it away, says so, and puts focus on the menu of the next row', async () => {
+        stocked()
+        const app = await open()
+        await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+        await chooseFromMenu(rowMenu(app, 'Peas'), 'Remove from Freezer')
+
+        await vi.waitFor(() => expect(row(app, 'peas')).toBeNull())
+        expect(announced(app)).toBe('Removed Peas from Freezer.')
+        await vi.waitFor(() => expect(document.activeElement).toBe(rowMenu(app, 'Rice')))
+      })
+
+      it('puts focus on the menu of the row before when the last row goes', async () => {
+        stocked()
+        const app = await open()
+        await vi.waitFor(() => expect(row(app, 'rice')).not.toBeNull())
+
+        await chooseFromMenu(rowMenu(app, 'Rice'), 'Remove from Freezer')
+
+        await vi.waitFor(() => expect(row(app, 'rice')).toBeNull())
+        await vi.waitFor(() => expect(document.activeElement).toBe(rowMenu(app, 'Peas')))
+      })
+
+      it('puts focus on the field to add a food when no row is left in the location', async () => {
+        const app = await open()
+        await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+        await chooseFromMenu(rowMenu(app, 'Peas'), 'Remove from Freezer')
+
+        await vi.waitFor(() => expect(row(app, 'peas')).toBeNull())
+        await vi.waitFor(() => expect(document.activeElement).toBe(foodField(app)))
+      })
+    })
+
+    it('never disables its own button while a change is on its way, only the items', async () => {
+      let accept!: () => void
+      const gate = new Promise<void>((resolve) => (accept = resolve))
+      const app = await open({
+        [`PUT ${pantryPath}/stock/${sid(1)}/state`]: async () => {
+          await gate
+          return bump()
+        },
+      })
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+      await choose(app, 'peas', 'Out')
+
+      expect(rowMenu(app, 'Peas').disabled).toBe(false)
+      await openMenu(rowMenu(app, 'Peas'))
+      expect(menuEntries().every((entry) => entry.hasAttribute('data-disabled'))).toBe(true)
+      accept()
+    })
   })
 
   it('asks before it removes a location that holds foods, and says they go too', async () => {
     const app = await open()
     await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
-    await manage()
+    await manage(app)
 
-    dialog()!.querySelector<HTMLButtonElement>(`[data-pantry-location-row][data-location-id="${lid(1)}"] [data-pantry-location-remove]`)!.click()
+    await chooseLocationRow(lid(1), 'Remove')
 
     await vi.waitFor(() => expect(text(dialog())).toContain('Remove Freezer and the 1 food in it?'))
     expect(sent.removedLocation).toBeUndefined()
@@ -274,24 +504,37 @@ describe('the pantry page', () => {
   it('removes an empty location at once', async () => {
     const app = await open()
     await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
-    await manage()
+    await manage(app)
 
-    dialog()!.querySelector<HTMLButtonElement>(`[data-pantry-location-row][data-location-id="${lid(2)}"] [data-pantry-location-remove]`)!.click()
+    await chooseLocationRow(lid(2), 'Remove')
 
     await vi.waitFor(() => expect(sent.removedLocation).toBe(lid(2)))
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-pantry-location]')).toHaveLength(1))
     expect(text(dialog())).not.toContain('Remove Cupboard and')
   })
 
+  it('keeps the four things to do with a location in a menu, with the ends of the order not offered to move further', async () => {
+    const app = await open()
+    await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+    await manage(app)
+    const line = (id: string) => dialog()!.querySelector<HTMLElement>(`[data-pantry-location-row][data-location-id="${id}"]`)!
+
+    expect(line(lid(1)).querySelectorAll('button')).toHaveLength(1)
+    await openMenu(line(lid(1)).querySelector('button')!)
+    expect(menuEntries().map((e) => [text(e), e.hasAttribute('data-disabled')])).toEqual([
+      ['Rename', false],
+      ['Move up', true],
+      ['Move down', false],
+      ['Remove', false],
+    ])
+  })
+
   it('sends the whole order when a location moves down', async () => {
     const app = await open()
     await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
-    await manage()
-    const rows = () => [...dialog()!.querySelectorAll('[data-pantry-location-row]')]
-    expect(rows()[0]!.querySelector<HTMLButtonElement>('[data-pantry-location-up]')!.disabled).toBe(true)
-    expect(rows()[1]!.querySelector<HTMLButtonElement>('[data-pantry-location-down]')!.disabled).toBe(true)
+    await manage(app)
 
-    rows()[0]!.querySelector<HTMLButtonElement>('[data-pantry-location-down]')!.click()
+    await chooseLocationRow(lid(1), 'Move down')
 
     await vi.waitFor(() => expect(sent.order).toEqual({ locationIds: [lid(2), lid(1)] }))
     await vi.waitFor(() =>
@@ -299,7 +542,7 @@ describe('the pantry page', () => {
     )
   })
 
-  it('renames a location', async () => {
+  it('renames a location, with Save as a second button and Done the one filled button', async () => {
     const app = await open({
       [`PUT ${pantryPath}/locations/${lid(2)}`]: async (request) => {
         sent.rename = await request.json()
@@ -308,28 +551,57 @@ describe('the pantry page', () => {
       },
     })
     await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
-    await manage()
+    await manage(app)
 
-    const line = dialog()!.querySelector<HTMLElement>(`[data-pantry-location-row][data-location-id="${lid(2)}"]`)!
-    line.querySelector<HTMLButtonElement>('[data-pantry-location-rename]')!.click()
-    await vi.waitFor(() => expect(line.querySelector('input[name="pantry-location-name"]')).not.toBeNull())
+    const line = await chooseLocationRow(lid(2), 'Rename')
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('pantry-location-name'))
     type(line.querySelector<HTMLInputElement>('input[name="pantry-location-name"]')!, 'Pantry shelf')
-    line.querySelector<HTMLButtonElement>('[data-pantry-location-rename-save]')!.click()
+    const save = line.querySelector<HTMLButtonElement>('[data-pantry-location-rename-save]')!
+    expect(save.className).toContain('ring-default')
+    expect(dialog()!.querySelector<HTMLButtonElement>('[data-pantry-locations-done]')!.className).not.toContain('ring-default')
+    save.click()
 
     await vi.waitFor(() => expect(sent.rename).toEqual({ name: 'Pantry shelf' }))
+    expect(document.activeElement).toBe(line.querySelector('button[aria-haspopup="menu"]'))
     await vi.waitFor(() =>
       expect(text(app.root.querySelector(`[data-pantry-location][data-location-id="${lid(2)}"] h2`))).toBe('Pantry shelf'),
     )
   })
 
-  it('says in a sentence when a location name is taken', async () => {
-    const app = await open()
-    await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+  describe('adding a location from the menu of the pantry', () => {
+    it('opens a small dialog that closes when the server accepted the name', async () => {
+      const app = await open()
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
 
-    await addLocation(app, 'freezer')
+      await morePantry(app, 'Add a location')
+      await vi.waitFor(() => expect(dialog()).not.toBeNull())
+      expect(dialog()!.querySelector('label')!.textContent).toContain('New location')
+      type(dialog()!.querySelector<HTMLInputElement>('input[name="pantry-location"]')!, 'Fridge')
+      expect(text(dialog()!.querySelector('[data-pantry-add-location]'))).toBe('Add a location')
+      dialog()!.querySelector<HTMLButtonElement>('[data-pantry-add-location]')!.click()
 
-    await vi.waitFor(() => expect(text(app.root.querySelector('[data-pantry-problem]'))).toContain('A location with that name already exists.'))
-    expect(app.root.querySelectorAll('[data-pantry-location]')).toHaveLength(2)
+      await vi.waitFor(() => expect(dialog()).toBeNull())
+      expect(sent.addLocation).toEqual({ name: 'Fridge' })
+      expect(app.root.querySelectorAll('[data-pantry-location]')).toHaveLength(3)
+    })
+
+    it('says in a sentence inside the dialog when the name is taken, and stays open', async () => {
+      const app = await open()
+      await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+      await morePantry(app, 'Add a location')
+      await vi.waitFor(() => expect(dialog()).not.toBeNull())
+
+      type(dialog()!.querySelector<HTMLInputElement>('input[name="pantry-location"]')!, 'freezer')
+      dialog()!.querySelector<HTMLButtonElement>('[data-pantry-add-location]')!.click()
+
+      await vi.waitFor(() => expect(text(dialog()!.querySelector('[data-pantry-problem]'))).toContain('A location with that name already exists.'))
+      expect(app.root.querySelectorAll('[data-pantry-location]')).toHaveLength(2)
+      expect(app.root.querySelector('[data-pantry-problem]')).toBeNull()
+
+      dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await vi.waitFor(() => expect(dialog()).toBeNull())
+      expect(app.root.querySelector('[data-pantry-problem]')).toBeNull()
+    })
   })
 
   it('says it could not load, and tries again', async () => {
@@ -352,7 +624,21 @@ describe('the pantry page', () => {
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-offline]')).not.toBeNull())
     expect(text(app.root.querySelector('[data-pantry-offline]'))).toBe('The pantry needs a connection.')
+    expect(text(app.root.querySelector('h1'))).toBe('Pantry')
     expect(app.requests.some((r) => r.url.endsWith('/pantry'))).toBe(false)
+  })
+
+  it('disables the controls of what it holds when the connection goes', async () => {
+    const app = await open()
+    await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+    vi.stubGlobal('navigator', { ...navigator, onLine: false })
+    window.dispatchEvent(new Event('offline'))
+
+    await vi.waitFor(() => expect(stateButton(app, 'peas', 'Peas', 'Have').disabled).toBe(true))
+    expect(rowMenu(app, 'Peas').disabled).toBe(true)
+    expect(menuButton(app.root, 'More for the pantry')!.disabled).toBe(true)
+    expect(text(app.root.querySelector('[data-pantry-offline]'))).toBe('The pantry needs a connection.')
   })
 
   describe('while others change it', () => {
@@ -383,7 +669,7 @@ describe('the pantry page', () => {
     it('does not read again for the echo of its own change', async () => {
       const { app, hub, before } = await connected()
 
-      choose(app, 'peas', 'Out')
+      await choose(app, 'peas', 'Out')
       await vi.waitFor(() => expect(row(app, 'peas')!.getAttribute('data-state')).toBe('Out'))
       hub.emit({ entity: 'pantry', version: Number(pantry.version) })
       await new Promise((done) => setTimeout(done, 50))

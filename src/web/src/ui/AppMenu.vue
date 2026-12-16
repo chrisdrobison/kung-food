@@ -10,6 +10,8 @@ export interface MenuItem {
   icon?: AppIconName
   danger?: boolean
   disabled?: boolean
+  /** Makes the item a menu item checkbox that says whether it is on; choosing the one that is on does nothing. */
+  checked?: boolean
   to?: string
   external?: boolean
   download?: boolean
@@ -44,13 +46,15 @@ const entries = computed<DropdownMenuItem[]>(() => {
     download: item.download,
     disabled: item.disabled,
     color: item.danger ? 'error' : undefined,
+    ...(item.checked === undefined ? {} : { type: 'checkbox' as const, checked: item.checked }),
     ...item.data,
-    onSelect: item.onSelect
-      ? () => {
-          pending = item.onSelect!
-          fallback = setTimeout(flush, 1000)
-        }
-      : undefined,
+    onSelect:
+      item.onSelect && !item.checked
+        ? () => {
+            pending = item.onSelect!
+            fallback = setTimeout(flush, 1000)
+          }
+        : undefined,
   })
   const plain = props.items.filter((item) => !item.danger).map(toEntry)
   const danger = props.items.filter((item) => item.danger).map(toEntry)

@@ -101,7 +101,6 @@ async function confirm() {
     <form v-else class="space-y-3" novalidate data-pantry-photo-proposed @submit.prevent="confirm">
       <p v-if="nothing" class="text-ink-muted" data-pantry-photo-nothing>No foods found in the photos.</p>
       <template v-if="foods.length > 0">
-        <p class="text-ink-muted">Checked foods go in as have.</p>
         <PantryFoodChoices v-model:entries="entries" :foods="foods" :locations="locations" :fallback="location" changeable @change="change" />
       </template>
       <div v-if="notMatched.length > 0" data-pantry-photo-not-matched>

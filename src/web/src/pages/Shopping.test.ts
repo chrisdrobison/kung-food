@@ -6,6 +6,7 @@ import { clearOffline, writeOffline } from '@/features/offline/offlineStore'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { chooseFromMenu, entryNamed, menuButton, menuEntries, openMenu } from '@/test/menus'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
@@ -51,10 +52,14 @@ const answers = (extra: Answers = {}): Answers => ({
   ...extra,
 })
 
+const apps: { unmount: () => void }[] = []
+
 async function open(path: string, extra: Answers = {}) {
   stubViewport(1360)
   stubContainerWidth(1120)
-  return mountRoutedApp(path, answers(extra), true)
+  const app = await mountRoutedApp(path, answers(extra), true)
+  apps.push(app)
+  return app
 }
 
 const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim()
@@ -73,6 +78,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  apps.splice(0).forEach((app) => app.unmount())
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -89,9 +95,44 @@ describe('the shopping page', () => {
     expect(text(amount)).toBe('~330 g')
     expect(amount.getAttribute('role')).toBe('img')
     expect(amount.getAttribute('aria-label')).toBe('about 330 g, estimated')
-    expect(text(app.root.querySelector('[data-food-id="flour"] [data-shopping-recipes]'))).toContain('Bread')
-    expect(text(app.root.querySelector('[data-food-id="flour"] [data-shopping-recipes]'))).toContain('Cake')
-    expect(app.root.querySelector('[data-weight-note]')).not.toBeNull()
+    expect(text(app.root.querySelector('[data-food-id="flour"] [data-shopping-recipes]'))).toBe('Bread, Cake')
+  })
+
+  it('puts the estimate note behind an info button', async () => {
+    const app = await open('/shopping')
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+    expect(app.root.querySelector('[data-weight-note]')).toBeNull()
+
+    menuButton(app.root, 'About estimated weights')!.click()
+
+    await vi.waitFor(() => expect(text(document.body.querySelector('[data-weight-note]'))).toBe('~ marks an estimate from USDA average weights.'))
+  })
+
+  it('has no info button when no amount is an estimate', async () => {
+    list = { aisles: [{ aisle: 'Produce', items: [lemons] }], version: 2 }
+    const app = await open('/shopping')
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(1))
+
+    expect(menuButton(app.root, 'About estimated weights')).toBeNull()
+  })
+
+  it('reads a row as one checkbox named by the item, its recipes and its amount', async () => {
+    const app = await open('/shopping')
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+
+    const box = app.root.querySelector<HTMLElement>('[data-food-id="flour"] [role="checkbox"]')!
+    const label = app.root.querySelector<HTMLLabelElement>(`label[for="${box.id}"]`)!
+    expect(text(label)).toBe('Flour, for Bread, Cake, ~330 g')
+    expect(label.querySelector('[data-shopping-amount]')!.getAttribute('aria-label')).toBe('about 330 g, estimated')
+    expect(text(app.root.querySelector('[data-food-id="lemon"] label'))).toBe('Lemon, 2')
+    expect(app.root.querySelector('[data-food-id="lemon"] [data-shopping-recipes]')).toBeNull()
+  })
+
+  it('says how many are checked, and nothing when the list is empty', async () => {
+    const app = await open('/shopping')
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+
+    expect(text(app.root.querySelector('[data-shopping-count]'))).toBe('1 of 3 checked')
   })
 
   it('joins the parts of an amount that cannot be added with a plus', async () => {
@@ -101,12 +142,14 @@ describe('the shopping page', () => {
     expect(text(app.root.querySelector('[data-checked="true"] [data-shopping-amount]'))).toBe('2 tbsp + 3½ oz')
   })
 
-  it('says plainly that the list is empty', async () => {
+  it('has no count and no menu for an empty list, and no sentence about it', async () => {
     list = { aisles: [], version: 1 }
     const app = await open('/shopping')
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-empty]')).not.toBeNull())
-    expect(app.root.querySelector('[data-shopping-clear]')).toBeNull()
+    await vi.waitFor(() => expect(app.root.querySelector('input[name="shopping-item"]')).not.toBeNull())
+    expect(app.root.querySelector('[data-shopping-count]')).toBeNull()
+    expect(menuButton(app.root, 'More for the shopping list')).toBeNull()
+    expect(text(app.root.querySelector('[data-shopping-page]'))).not.toContain('empty')
   })
 
   it('checks an item and shows the list the server answers with', async () => {
@@ -125,7 +168,8 @@ describe('the shopping page', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-food-id="lemon"]')?.getAttribute('data-checked')).toBe('true'))
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(1))
     expect(sent).toEqual({ checked: true })
-    expect(app.root.querySelector('[data-shopping-clear]')).not.toBeNull()
+    await openMenu(menuButton(app.root, 'More for the shopping list')!)
+    expect(menuEntries().map((entry) => text(entry))).toContain('Clear checked')
   })
 
   it('adds an item by hand and clears the box', async () => {
@@ -149,7 +193,7 @@ describe('the shopping page', () => {
     expect(input.value).toBe('')
   })
 
-  it('removes a recipe share, deletes an item and clears the checked ones', async () => {
+  it('removes a recipe share and deletes an item from the menu of the item, and clears the checked ones from the menu of the list', async () => {
     const calls: string[] = []
     const app = await open('/shopping', {
       [`DELETE ${listPath}/recipes/r1`]: () => {
@@ -167,12 +211,90 @@ describe('the shopping page', () => {
     })
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
 
-    app.root.querySelector<HTMLButtonElement>('[data-food-id="flour"] [data-shopping-remove-recipe]')!.click()
+    await openMenu(menuButton(app.root, 'More for Flour')!)
+    expect(menuEntries().map((entry) => text(entry))).toEqual(['Remove Bread from the list', 'Remove Cake from the list', 'Delete'])
+    entryNamed('Remove Bread from the list')!.click()
     await vi.waitFor(() => expect(calls).toEqual(['recipe']))
-    app.root.querySelector<HTMLButtonElement>('[data-food-id="lemon"] [data-shopping-delete]')!.click()
+    await chooseFromMenu(menuButton(app.root, 'More for Lemon')!, 'Delete')
     await vi.waitFor(() => expect(calls).toEqual(['recipe', 'item']))
-    app.root.querySelector<HTMLButtonElement>('[data-shopping-clear]')!.click()
+    await chooseFromMenu(menuButton(app.root, 'More for the shopping list')!, 'Clear checked')
     await vi.waitFor(() => expect(calls).toEqual(['recipe', 'item', 'checked']))
+  })
+
+  describe('the menu of the list', () => {
+    it('offers metric units first, remembers the choice, and then offers US units', async () => {
+      const app = await open('/shopping')
+      await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+      expect(text(app.root.querySelector('[data-checked="true"] [data-shopping-amount]'))).toBe('2 tbsp + 3½ oz')
+
+      await openMenu(menuButton(app.root, 'More for the shopping list')!)
+      expect(menuEntries().map((entry) => text(entry))).toEqual(['Show metric units', 'Clear checked'])
+      entryNamed('Show metric units')!.click()
+
+      await vi.waitFor(() => expect(text(app.root.querySelector('[data-checked="true"] [data-shopping-amount]'))).toBe('30 mL + 100 g'))
+      expect(localStorage.getItem('kf-shopping-units')).toBe('metric')
+      await openMenu(menuButton(app.root, 'More for the shopping list')!)
+      expect(menuEntries().map((entry) => text(entry))[0]).toBe('Show US units')
+    })
+
+    it('offers neither Put checked in pantry nor Clear checked when nothing is checked', async () => {
+      list = { aisles: [{ aisle: 'Produce', items: [lemons] }], version: 1 }
+      const app = await open('/shopping')
+      await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(1))
+      await openMenu(menuButton(app.root, 'More for the shopping list')!)
+      expect(menuEntries().map((entry) => text(entry))).toEqual(['Show metric units'])
+    })
+
+    it('offers Put checked in pantry when a checked item is a food, and not when only items that are not foods are checked', async () => {
+      list = { aisles: [{ aisle: 'Produce', items: [{ ...lemons, checked: true }, glitter] }], version: 1 }
+      const app = await open('/shopping')
+      await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(2))
+      await openMenu(menuButton(app.root, 'More for the shopping list')!)
+
+      expect(menuEntries().map((entry) => text(entry))).toEqual(['Show metric units', 'Put checked in pantry', 'Clear checked'])
+    })
+
+    it('does not offer Put checked in pantry when only items that are not foods are checked', async () => {
+      const app = await open('/shopping')
+      await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+      await openMenu(menuButton(app.root, 'More for the shopping list')!)
+
+      expect(menuEntries().map((entry) => text(entry))).toEqual(['Show metric units', 'Clear checked'])
+    })
+  })
+
+  describe('after an item is deleted', () => {
+    const deleting = (ids: string[]) =>
+      Object.fromEntries(
+        ids.map((id) => [
+          `DELETE ${listPath}/items/${id}`,
+          () => {
+            list = { ...list, aisles: list.aisles.map((aisle) => ({ ...aisle, items: aisle.items.filter((item) => item.id !== id) })).filter((aisle) => aisle.items.length > 0) }
+            return Response.json(list)
+          },
+        ]),
+      )
+
+    it('puts focus on the menu of the next row, or the one before when it was the last', async () => {
+      const app = await open('/shopping', deleting([lemons.id, glitter.id]))
+      await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
+
+      await chooseFromMenu(menuButton(app.root, 'More for Lemon')!, 'Delete')
+      await vi.waitFor(() => expect(document.activeElement).toBe(menuButton(app.root, 'More for Flour')))
+
+      await chooseFromMenu(menuButton(app.root, 'More for unicorn glitter')!, 'Delete')
+      await vi.waitFor(() => expect(document.activeElement).toBe(menuButton(app.root, 'More for Flour')))
+    })
+
+    it('puts focus on the field to add an item when no row is left', async () => {
+      list = { aisles: [{ aisle: 'Produce', items: [lemons] }], version: 1 }
+      const app = await open('/shopping', deleting([lemons.id]))
+      await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(1))
+
+      await chooseFromMenu(menuButton(app.root, 'More for Lemon')!, 'Delete')
+
+      await vi.waitFor(() => expect(document.activeElement).toBe(app.root.querySelector('input[name="shopping-item"]')))
+    })
   })
 
   it('shows nothing about the live connection when all is well', async () => {
@@ -282,15 +404,23 @@ describe('the shopping page without a connection', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-device-copy]')).not.toBeNull())
     expect(app.root.querySelectorAll('[data-shopping-offline]')).toHaveLength(1)
     expect(app.root.querySelector('[data-shopping-device-copy]')?.hasAttribute('data-shopping-offline')).toBe(true)
-    expect(text(app.root.querySelector('[data-shopping-device-copy]'))).toMatch(/^Offline, last in step .+; recipe changes and Clear checked need a connection\.$/)
+    expect(text(app.root.querySelector('[data-shopping-device-copy]'))).toMatch(/^Offline, last in step .+; recipe changes, Put in pantry and Clear checked need a connection\.$/)
     expect(app.root.querySelector('[data-shopping-live-down]')).toBeNull()
     expect(app.root.querySelector<HTMLButtonElement>('[data-shopping-add-submit]')!.disabled).toBe(false)
-    expect(app.root.querySelector<HTMLButtonElement>('[data-food-id="lemon"] [data-shopping-delete]')!.disabled).toBe(false)
-    expect(app.root.querySelector<HTMLButtonElement>('[data-shopping-remove-recipe]')!.disabled).toBe(true)
-    expect(app.root.querySelector<HTMLButtonElement>('[data-shopping-clear]')!.disabled).toBe(true)
-    expect(app.root.querySelector('[data-shopping-clear]')?.getAttribute('aria-describedby')).toBe(
-      app.root.querySelector('[data-shopping-offline]')?.id,
-    )
+    expect(menuButton(app.root, 'More for Lemon')!.disabled).toBe(false)
+    await openMenu(menuButton(app.root, 'More for Flour')!)
+    expect(menuEntries().map((entry) => [text(entry), entry.hasAttribute('data-disabled')])).toEqual([
+      ['Remove Bread from the list', true],
+      ['Remove Cake from the list', true],
+      ['Delete', false],
+    ])
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
+    await openMenu(menuButton(app.root, 'More for the shopping list')!)
+    expect(menuEntries().map((entry) => [text(entry), entry.hasAttribute('data-disabled')])).toEqual([
+      ['Show metric units', false],
+      ['Clear checked', true],
+    ])
   })
 
   it('shows a tick and an added item at once, counts them as waiting, and sends them when the connection returns', async () => {
@@ -324,7 +454,7 @@ describe('the shopping page without a connection', () => {
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-waiting]')).toBeNull())
     expect(sent).toEqual(['tick', 'add limes'])
-    expect(app.root.querySelector('[data-shopping-sent]')).not.toBeNull()
+    expect(app.root.querySelector('[data-shopping-sent]')).toBeNull()
     expect(app.root.querySelector('[data-shopping-offline]')).toBeNull()
   })
 

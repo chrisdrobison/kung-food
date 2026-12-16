@@ -55,7 +55,6 @@ async function confirm() {
       <RouterLink to="/pantry" class="inline-flex min-h-(--kf-target) items-center underline" @click="open = false">Add one in the pantry</RouterLink>
     </p>
     <form v-else class="space-y-3" novalidate @submit.prevent="confirm">
-      <p class="text-ink-muted">Checked foods go in as have.</p>
       <PantryFoodChoices v-model:entries="entries" :foods="foods" :locations="locations" :fallback="lastChosen" @choose="lastChosen = $event" />
       <p v-if="notFoods > 0" class="text-ink-muted" data-pantry-put-not-foods>
         {{ notFoods === 1 ? '1 checked item is not a food and is not offered.' : `${notFoods} checked items are not foods and are not offered.` }}

@@ -19,4 +19,20 @@ public sealed class ControlSizesSteps(AppScreens screens)
     )]
     public Task ThenEveryControlHasATapArea(int width, int height) =>
         screens.ControlSizes.EveryControlShouldHaveATapAreaAsync(width, height);
+
+    [Then("the pantry row of {string} is at most {int} pixels high")]
+    public Task ThenThePantryRowIsAtMost(string foodId, int height) =>
+        screens.Pantry.RowShouldBeAtMostAsync(foodId, height);
+
+    [Then("the pantry row of {string} is at least {int} pixels high")]
+    public Task ThenThePantryRowIsAtLeast(string foodId, int height) =>
+        screens.Pantry.RowShouldBeAtLeastAsync(foodId, height);
+
+    [Then("the shopping row of {string} is at most {int} pixels high")]
+    public Task ThenTheShoppingRowIsAtMost(string foodId, int height) =>
+        screens.Shopping.RowShouldBeAtMostAsync(foodId, height);
+
+    [Then("the shopping row of {string} is at least {int} pixels high")]
+    public Task ThenTheShoppingRowIsAtLeast(string foodId, int height) =>
+        screens.Shopping.RowShouldBeAtLeastAsync(foodId, height);
 }
