@@ -2,6 +2,8 @@
 
 Date: 2026-12-15. Status: accepted.
 
+Added later: see [0090](0090-pantry-fit-on-recipes.md): `PantryFit` is now built on one rule shared with the recipe page, and a staple the pantry lists as out counts as to buy.
+
 ## Context
 
 Issue 337, the last piece of epic 19 and part of the pantry work in epic 23. The week solver ([ADR 0076](0076-the-week-solver.md)) left "the pantry-first dial" for when the pantry existed, which it now does ([ADR 0079](0079-pantry-by-hand.md)). Preferences for the week ([ADR 0077](0077-preferences-for-the-week.md)) set the shape: a soft signal is points in the one table, never a filter, and a wish wins.

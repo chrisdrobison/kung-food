@@ -1234,6 +1234,11 @@ export type KnownFoodDetail = {
 };
 
 /**
+ * What the pantry says of one ingredient line of a recipe.
+ */
+export type LineFit = 'OnHand' | 'ToBuy' | 'Staple' | 'Unrecognised';
+
+/**
  * An access token just made, with its secret, shown once. It cannot be read again.
  */
 export type MadeAccessToken = {
@@ -2429,6 +2434,20 @@ export type RecipeFoodConflictDetail = {
 };
 
 /**
+ * What the pantry says of one ingredient line.
+ */
+export type RecipeLineFitDetail = {
+    /**
+     * The ingredient line's id.
+     */
+    lineId: string;
+    /**
+     * On hand, to buy, staple or unrecognised.
+     */
+    fit: LineFit;
+};
+
+/**
  * One recipe in a list.
  */
 export type RecipeListItem = {
@@ -2478,6 +2497,60 @@ export type RecipeMatchDetail = {
  * Which part of a recipe a search matched.
  */
 export type RecipeMatchKind = 'Title' | 'Ingredient' | 'Step' | 'Note' | 'Tag';
+
+/**
+ * What the pantry says of one recipe, line by line.
+ */
+export type RecipePantryFitDetail = {
+    /**
+     * Whether the pantry has any food on hand. When it has none, the rest is empty.
+     */
+    stocked: boolean;
+    /**
+     * The names of the foods to buy, each once, in recipe order.
+     */
+    missing: Array<string>;
+    /**
+     * How many lines the food catalogue does not know; each is one more thing to buy.
+     */
+    unrecognised: number | string;
+    /**
+     * The recipe's ingredient lines with text, in recipe order.
+     */
+    lines: Array<RecipeLineFitDetail>;
+};
+
+/**
+ * What one recipe needs from the store.
+ */
+export type RecipePantryFitItem = {
+    /**
+     * The recipe's id.
+     */
+    recipeId: string;
+    /**
+     * The names of the foods to buy, each once, in recipe order.
+     */
+    missing: Array<string>;
+    /**
+     * How many lines the food catalogue does not know; each is one more thing to buy.
+     */
+    unrecognised: number | string;
+};
+
+/**
+ * What the household's recipes need from the store.
+ */
+export type RecipePantryFitsDetail = {
+    /**
+     * Whether the pantry has any food on hand. When it has none, no recipe is listed.
+     */
+    stocked: boolean;
+    /**
+     * Every recipe that has ingredient lines, in no set order.
+     */
+    recipes: Array<RecipePantryFitItem>;
+};
 
 export type RecipePartKind = 'IngredientGroups' | 'IngredientLines' | 'StepGroups' | 'Steps' | 'Notes';
 
@@ -5646,6 +5719,78 @@ export type GetPantryResponses = {
 };
 
 export type GetPantryResponse = GetPantryResponses[keyof GetPantryResponses];
+
+export type GetRecipePantryFitsData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/recipes';
+};
+
+export type GetRecipePantryFitsErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type GetRecipePantryFitsError = GetRecipePantryFitsErrors[keyof GetRecipePantryFitsErrors];
+
+export type GetRecipePantryFitsResponses = {
+    /**
+     * Whether the pantry has any food on hand and, when it has, each recipe with ingredient lines and what it needs. No recipes when nothing is on hand.
+     */
+    200: RecipePantryFitsDetail;
+};
+
+export type GetRecipePantryFitsResponse = GetRecipePantryFitsResponses[keyof GetRecipePantryFitsResponses];
+
+export type GetRecipePantryFitData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/recipes/{recipeId}';
+};
+
+export type GetRecipePantryFitErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it (`no-such-recipe`).
+     */
+    404: ProblemDetails;
+};
+
+export type GetRecipePantryFitError = GetRecipePantryFitErrors[keyof GetRecipePantryFitErrors];
+
+export type GetRecipePantryFitResponses = {
+    /**
+     * Whether the pantry has any food on hand, the missing foods, the count of unrecognised lines and the fit of each line.
+     */
+    200: RecipePantryFitDetail;
+};
+
+export type GetRecipePantryFitResponse = GetRecipePantryFitResponses[keyof GetRecipePantryFitResponses];
 
 export type AddPantryLocationData = {
     /**

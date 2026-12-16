@@ -1,3 +1,4 @@
+using KungFood.Domain.Pantry;
 using KungFood.Domain.Recipes;
 
 namespace KungFood.Domain.Planning;
@@ -74,6 +75,7 @@ public static class WeekProposer
         IReadOnlyList<LineFood> noLines = [];
         var pantryFirst = facts.PantryFirst;
         var onHand = facts.OnHand ?? new HashSet<string>();
+        var outOfStock = facts.OutOfStock ?? new HashSet<string>();
         Dictionary<Guid, PantryFit> fits = [];
         var profiles = facts
             .Recipes.Select(r => r.Id)
@@ -219,7 +221,8 @@ public static class WeekProposer
                 fits[recipeId] = fit = PantryFit.Of(
                     facts.FoodsByRecipe.TryGetValue(recipeId, out var lines) ? lines : noLines,
                     facts.UnrecognisedByRecipe?.GetValueOrDefault(recipeId) ?? 0,
-                    onHand
+                    onHand,
+                    outOfStock
                 );
             return fit;
         }
@@ -275,7 +278,9 @@ public static class WeekProposer
                         night.BudgetMinutes is not null ? recipe.TotalMinutes : null,
                         pick.Links,
                         Asked(night.Day, pick.Candidate.Profile, alternate),
-                        pantryFirst == PantryFirst.Off ? null : FitOf(recipe.Id).Words()
+                        pantryFirst == PantryFirst.Off
+                            ? null
+                            : WeekProposalReasons.PantryWords(FitOf(recipe.Id))
                     )
             );
         }

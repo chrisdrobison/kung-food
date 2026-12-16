@@ -2,6 +2,8 @@ import {
   ApiProblem,
   addPantryLocation,
   getPantry,
+  getRecipePantryFit,
+  getRecipePantryFits,
   movePantryStock,
   proposePantryFoodsFromPhotos,
   removePantryLocation,
@@ -18,6 +20,8 @@ import {
   type PantryDetail,
   type PantryPhotoProposalDetail,
   type PantryPlacement,
+  type RecipePantryFitDetail,
+  type RecipePantryFitsDetail,
   type StockState,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
@@ -130,3 +134,14 @@ export function failureMessage(error: unknown) {
 
 /** The server says what was changed is no longer there: the pantry held is out of date. */
 export const isGone = (error: unknown) => error instanceof ApiProblem && error.status === 404
+
+/** What the pantry says of every recipe. Online only: nothing is kept on the device. */
+export async function loadRecipeFits(): Promise<RecipePantryFitsDetail> {
+  const householdId = await householdOf()
+  return (await getRecipePantryFits({ path: { householdId } })).data
+}
+
+export async function loadRecipeFit(recipeId: string): Promise<RecipePantryFitDetail> {
+  const householdId = await householdOf()
+  return (await getRecipePantryFit({ path: { householdId, recipeId } })).data
+}

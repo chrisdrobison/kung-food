@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { RecipeListItem } from '@/api'
 import { todayLocal } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { takeListNotice } from '@/features/recipe/listNotice'
+import { fewestToBuy, fitStatus, fitWords } from '@/features/pantry/pantryFit'
+import { useRecipeFits } from '@/features/pantry/useRecipeFits'
 import { listStatus } from '@/features/recipe/listStatus'
 import { cookbookInAddress } from '@/features/cookbook/cookbookFilter'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
@@ -76,6 +78,8 @@ const selected = computed(() => (ready.value ? tagsInAddress(route.query.tag) : 
 const cookbookId = computed(() => (ready.value ? cookbookInAddress(route.query.cookbook) : null))
 const filtering = computed(() => !!term.value || selected.value.length > 0 || !!cookbookId.value)
 const search = useRecipeSearch(term, selected, cookbookId)
+const pantryOn = computed(() => ready.value && route.query.sort === 'pantry')
+const pantry = useRecipeFits(pantryOn)
 
 const groups = useRecipeGroups()
 onMounted(() => void groups.refresh(true))
@@ -115,6 +119,10 @@ function toggleTag(label: string) {
   void router.replace({ query: { ...route.query, tag: next.length > 0 ? next : undefined } })
 }
 
+function togglePantry() {
+  void router.replace({ query: { ...route.query, sort: pantryOn.value ? undefined : 'pantry' } })
+}
+
 function chooseCookbook(id: string) {
   void router.replace({ query: { ...route.query, cookbook: cookbookId.value === id ? undefined : id } })
 }
@@ -146,7 +154,7 @@ function clearAll() {
   draft.value = ''
   clearTimeout(timer)
   committed = ''
-  void router.replace({ query: { ...route.query, q: undefined, tag: undefined, cookbook: undefined } })
+  void router.replace({ query: { ...route.query, q: undefined, tag: undefined, cookbook: undefined, sort: undefined } })
 }
 
 const listShown = ref(false)
@@ -158,20 +166,38 @@ watch(
   { immediate: true },
 )
 
-const rows = computed<RecipeListItem[] | null>(() => {
+const found = computed<RecipeListItem[] | null>(() => {
   if (!filtering.value) return recipes.value
   if (search.failure.value) return null
   return search.results.value ?? (listShown.value ? recipes.value : null)
 })
 
+const fitted = computed(() => (pantryOn.value ? pantry.fits.value : null))
+const rows = computed(() => (found.value && fitted.value ? fewestToBuy(found.value, (recipe) => fitted.value?.get(recipe.id)) : found.value))
+const wordsOf = (recipe: RecipeListItem) => {
+  const fit = fitted.value?.get(recipe.id)
+  return fit ? fitWords(fit) : undefined
+}
+
 const noMatch = computed(() => filtering.value && !search.searching.value && search.results.value?.length === 0)
 
-const statusText = computed(() => {
+const pantryText = computed(() => {
+  if (!pantryOn.value) return ''
+  if (pantry.state.value === 'empty') return 'Your pantry is empty.'
+  if (pantry.state.value === 'offline') return 'What can I make needs a connection.'
+  return fitted.value ? fitStatus((rows.value ?? []).map((recipe) => fitted.value?.get(recipe.id))) : ''
+})
+
+const filterText = computed(() => {
   if (!filtering.value) return ''
-  if (search.searching.value) return 'Searching…'
-  const found = search.results.value
-  if (!found || search.failure.value) return ''
-  return listStatus({ term: term.value, tags: selected.value, count: found.length, cookbook: cookbookId.value ? (cookbookName.value ?? 'chosen') : undefined })
+  const results = search.results.value
+  if (!results || search.failure.value) return ''
+  return listStatus({ term: term.value, tags: selected.value, count: results.length, cookbook: cookbookId.value ? (cookbookName.value ?? 'chosen') : undefined })
+})
+
+const statusText = computed(() => {
+  if (filtering.value && search.searching.value) return 'Searching…'
+  return [filterText.value, pantryText.value].filter(Boolean).join(' ')
 })
 </script>
 
@@ -200,6 +226,14 @@ const statusText = computed(() => {
             data-testid="recipe-search"
             @clear="clear"
             @submit="commit"
+          />
+          <AppToggleChip
+            v-if="desktop"
+            icon="lucide:chef-hat"
+            label="What can I make"
+            :pressed="pantryOn"
+            data-pantry-sort
+            @toggle="togglePantry"
           />
           <AppButton
             v-if="desktop"
@@ -244,12 +278,13 @@ const statusText = computed(() => {
 
     <template v-else>
       <div
-        v-if="!desktop && chips.length > 0"
+        v-if="!desktop"
         role="group"
         aria-label="Cookbooks and tags"
         class="-mx-4 flex gap-2 overflow-x-auto overflow-y-hidden px-4 py-1.5 pointer-coarse:gap-3"
         data-chip-row
       >
+        <AppToggleChip class="shrink-0" icon="lucide:chef-hat" label="What can I make" :pressed="pantryOn" data-pantry-sort @toggle="togglePantry" />
         <AppToggleChip
           v-for="chip in chips"
           :key="`${chip.kind}:${chip.key}`"
@@ -266,11 +301,15 @@ const statusText = computed(() => {
           Searching the recipes kept on this device.
         </AppAlert>
         <AppAlert v-else-if="fromCache" tone="caution">Showing the recipes saved on this device. You may be offline.</AppAlert>
-        <div v-if="filtering" class="flex flex-wrap items-center gap-x-3">
+        <div v-if="filtering || pantryOn" class="flex flex-wrap items-center gap-x-3">
           <p role="status" data-search-status :class="noMatch ? '' : 'text-sm text-ink-muted'">{{ statusText }}</p>
+          <RouterLink v-if="pantryOn && pantry.state.value === 'empty'" to="/pantry" class="inline-flex min-h-(--kf-hit) items-center text-sm underline" data-pantry-link
+            >Open the pantry</RouterLink
+          >
           <AppButton variant="quiet" small label="Clear" :aria-label="noMatch || cookbookGone ? 'Clear search and filters' : 'Clear'" data-clear-filters @click="clearAll" />
         </div>
         <p v-else role="status" data-search-status class="sr-only" />
+        <AppAlert v-if="pantryOn && pantry.state.value === 'failed'" title="Could not check the pantry" data-pantry-failed>{{ pantry.message.value }}</AppAlert>
         <AppAlert v-if="filtering && failureShown" title="Could not search your recipes">{{ failureWords }}</AppAlert>
         <ul
           v-if="rows && !noMatch"
@@ -278,7 +317,7 @@ const statusText = computed(() => {
           data-recipe-list
         >
           <li v-for="recipe in rows" :key="recipe.id">
-            <RecipeCard :recipe="recipe" :household-id="household.householdId" :today="today" />
+            <RecipeCard :recipe="recipe" :household-id="household.householdId" :today="today" :fit-words="wordsOf(recipe)" />
           </li>
         </ul>
       </div>

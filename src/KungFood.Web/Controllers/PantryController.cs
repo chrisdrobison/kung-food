@@ -1,5 +1,6 @@
 using FluentResults;
 using KungFood.Application.Pantry;
+using KungFood.Application.Recipes;
 using KungFood.Contracts;
 using KungFood.Domain.Pantry;
 using KungFood.Web.Auth;
@@ -37,6 +38,54 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
                 cancellationToken
             )
         );
+
+    /// <summary>Reads what the pantry says of each recipe.</summary>
+    /// <remarks>
+    /// Each ingredient line is on hand (its catalogue food is have or low in some location), to buy (not on hand and not a staple, or a staple the pantry lists as out everywhere), a staple (a spice, oil or fat, or baking staple the pantry does not list) or unrecognised (the catalogue does not know its food). A recipe's missing foods are the distinct foods of its to-buy lines. Amounts are not compared. Nothing is made or changed.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <response code="200">Whether the pantry has any food on hand and, when it has, each recipe with ingredient lines and what it needs. No recipes when nothing is on hand.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household.</response>
+    [HttpGet("recipes", Name = "GetRecipePantryFits")]
+    [ProducesResponseType<RecipePantryFitsDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<RecipePantryFitsDetail>> GetRecipeFits(
+        Guid householdId,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result<PantryRecipeFits>>(
+            new GetRecipePantryFits(HttpContext.Caller()),
+            cancellationToken
+        );
+        return result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+    }
+
+    /// <summary>Reads what the pantry says of one recipe, line by line.</summary>
+    /// <remarks>The same rule as `GET .../pantry/recipes`. When nothing is on hand, `stocked` is false and the rest is empty. Lines with no text are left out.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <response code="200">Whether the pantry has any food on hand, the missing foods, the count of unrecognised lines and the fit of each line.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such recipe in it (`no-such-recipe`).</response>
+    [HttpGet("recipes/{recipeId:guid}", Name = "GetRecipePantryFit")]
+    [ProducesResponseType<RecipePantryFitDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<RecipePantryFitDetail>> GetRecipeFit(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result<RecipePantryFit>>(
+            new GetRecipePantryFit(HttpContext.Caller(), recipeId),
+            cancellationToken
+        );
+        return result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+    }
 
     /// <summary>Adds a location, last in the household's order.</summary>
     /// <param name="householdId">The household's id.</param>
@@ -375,6 +424,13 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
                     Problems.PantryPhotoTooLarge.Status,
                     Problems.PantryPhotoTooLarge.Refusing(
                         PantryPhotoSizeLimitAttribute.TooLargeDetail
+                    )
+                );
+            case NoSuchRecipe:
+                return StatusCode(
+                    Problems.NoSuchRecipe.Status,
+                    Problems.NoSuchRecipe.Refusing(
+                        "There is no recipe with that id in this household."
                     )
                 );
             case PantryNameInvalid refusal:

@@ -7,7 +7,7 @@ import AppPhoto from '@/ui/AppPhoto.vue'
 import { photoFacts } from './photo/recipePhoto'
 import { recipeLine } from './recipeLine'
 
-const props = defineProps<{ recipe: RecipeListItem; householdId: string | null; today: string }>()
+const props = defineProps<{ recipe: RecipeListItem; householdId: string | null; today: string; fitWords?: string }>()
 
 const facts = computed(() =>
   props.recipe.photo && props.recipe.photo.state !== 'Failed'
@@ -56,6 +56,7 @@ const match = computed(() =>
       <RouterLink :to="`/recipes/${recipe.id}`" class="block min-h-(--kf-target) min-w-0 flex-1 no-underline max-sm:flex max-sm:flex-col max-sm:justify-center" data-recipe-card>
         <span class="block break-words font-semibold text-ink sm:line-clamp-2" data-recipe-title>{{ recipe.title }}</span>
         <span v-if="line" data-recipe-line class="block text-sm text-ink-muted">{{ line }}</span>
+        <span v-if="fitWords" data-fit-words class="block text-sm text-ink-muted">{{ fitWords }}</span>
         <span v-if="match" data-match-line class="block break-words text-sm text-ink-muted">{{ match }}</span>
       </RouterLink>
       <slot name="menu" />

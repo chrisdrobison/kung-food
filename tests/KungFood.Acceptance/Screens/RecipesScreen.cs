@@ -22,6 +22,42 @@ public sealed class RecipesScreen(Device device)
             )
             .ToHaveCountAsync(count);
 
+    public async Task TurnOnWhatCanIMakeAsync()
+    {
+        var toggle = device.Page.GetByRole(AriaRole.Button, new() { Name = "What can I make" });
+        await toggle.ClickAsync();
+        await Expect(toggle).ToHaveAttributeAsync("aria-pressed", "true");
+    }
+
+    public async Task ShouldListInOrderAsync(IEnumerable<(string Title, string Words)> recipes)
+    {
+        var expected = recipes.ToList();
+        var items = Main.Locator("[data-recipe-list] li");
+        await Expect(items).ToHaveCountAsync(expected.Count);
+        for (var at = 0; at < expected.Count; at++)
+        {
+            await Expect(items.Nth(at).Locator("[data-recipe-title]"))
+                .ToHaveTextAsync(expected[at].Title);
+            await Expect(items.Nth(at).Locator("[data-fit-words]"))
+                .ToHaveTextAsync(expected[at].Words);
+        }
+    }
+
+    public Task ShouldSayStatusAsync(string sentence) =>
+        Expect(Main.Locator("[data-search-status]")).ToHaveTextAsync(sentence);
+
+    public Task ShouldSayFitAsync(string words) =>
+        Expect(Main.Locator("[data-fit-words]")).ToHaveTextAsync(words);
+
+    public Task LineShouldBeMarkedAsync(string line, string mark) =>
+        Expect(Line(line).Locator("[data-fit-mark]")).ToHaveTextAsync(mark);
+
+    public Task LineShouldHaveNoMarkAsync(string line) =>
+        Expect(Line(line).Locator("[data-fit-mark]")).ToHaveCountAsync(0);
+
+    private ILocator Line(string text) =>
+        Main.Locator("[data-ingredient]").Filter(new() { HasText = text });
+
     public Task OpenRecipeAsync(string title) =>
         Main.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
 

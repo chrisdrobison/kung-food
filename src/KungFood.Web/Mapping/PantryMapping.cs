@@ -19,6 +19,31 @@ internal static class PantryMapping
             view.Version
         );
 
+    public static RecipePantryFitsDetail ToDetail(this PantryRecipeFits fits) =>
+        new(
+            fits.Stocked,
+            [
+                .. fits.Recipes.Select(r => new RecipePantryFitItem(
+                    r.RecipeId,
+                    r.Missing,
+                    r.Unrecognised
+                )),
+            ]
+        );
+
+    public static RecipePantryFitDetail ToDetail(this RecipePantryFit fit) =>
+        new(
+            fit.Stocked,
+            fit.Missing,
+            fit.Unrecognised,
+            [
+                .. fit.Lines.Select(l => new RecipeLineFitDetail(
+                    l.LineId,
+                    Enum.Parse<Contracts.LineFit>(l.Fit.ToString())
+                )),
+            ]
+        );
+
     public static PantryPhotoProposalDetail ToDetail(this PantryPhotoProposal proposal) =>
         new(
             [

@@ -7,6 +7,7 @@ export const appIcons = [
   'lucide:calendar-days',
   'lucide:camera',
   'lucide:check',
+  'lucide:chef-hat',
   'lucide:chevron-down',
   'lucide:chevron-left',
   'lucide:chevron-right',

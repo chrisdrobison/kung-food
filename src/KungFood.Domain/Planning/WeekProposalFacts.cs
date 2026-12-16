@@ -12,6 +12,7 @@ namespace KungFood.Domain.Planning;
 /// <paramref name="Preferences"/> are the wishes for the week the solver keeps. <paramref name="PantryFirst"/> is how much to prefer
 /// recipes with little to buy; <paramref name="OnHand"/> are the catalogue food ids the pantry has and
 /// <paramref name="UnrecognisedByRecipe"/> counts each recipe's lines the catalogue does not know; neither is read when it is off.
+/// <paramref name="OutOfStock"/> are the foods the pantry lists with none anywhere, which make a staple to buy.
 /// </summary>
 public sealed record WeekProposalFacts(
     IReadOnlyList<ProposalRecipe> Recipes,
@@ -29,5 +30,6 @@ public sealed record WeekProposalFacts(
     IReadOnlyList<WeekPreference>? Preferences = null,
     PantryFirst PantryFirst = PantryFirst.Off,
     IReadOnlySet<string>? OnHand = null,
-    IReadOnlyDictionary<Guid, int>? UnrecognisedByRecipe = null
+    IReadOnlyDictionary<Guid, int>? UnrecognisedByRecipe = null,
+    IReadOnlySet<string>? OutOfStock = null
 );

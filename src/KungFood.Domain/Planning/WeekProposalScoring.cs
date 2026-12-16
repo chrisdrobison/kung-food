@@ -1,5 +1,6 @@
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Foods;
+using KungFood.Domain.Pantry;
 
 namespace KungFood.Domain.Planning;
 
@@ -41,13 +42,6 @@ public static class WeekProposalScoring
         FoodCategory.Seafood,
         FoodCategory.Legume,
         FoodCategory.Egg,
-    };
-
-    public static readonly IReadOnlySet<FoodCategory> NeverToBuy = new HashSet<FoodCategory>
-    {
-        FoodCategory.Spice,
-        FoodCategory.OilOrFat,
-        FoodCategory.BakingStaple,
     };
 
     public static readonly IReadOnlySet<FoodCategory> FreshCategories = new HashSet<FoodCategory>
