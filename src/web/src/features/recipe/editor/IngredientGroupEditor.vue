@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDragHandle from '@/ui/AppDragHandle.vue'
 import AppField from '@/ui/AppField.vue'
+import AppMenu from '@/ui/AppMenu.vue'
 import AppSortable from '@/ui/AppSortable.vue'
 import { sortItem } from '@/ui/sortable'
 import IngredientLineEditor from './IngredientLineEditor.vue'
@@ -48,14 +49,8 @@ function remove(line: LineDraft, at: number) {
 </script>
 
 <template>
-  <section
-    ref="root"
-    v-bind="sortItem('ingredient-group', group.key)"
-    role="group"
-    :aria-label="label"
-    class="space-y-3 rounded-lg border border-line-strong p-3"
-  >
-    <div class="flex items-end gap-2" @keydown="keydown">
+  <section ref="root" v-bind="sortItem('ingredient-group', group.key)" role="group" :aria-label="label" class="space-y-2">
+    <div class="flex items-center gap-1" @keydown="keydown">
       <AppDragHandle
         kind="ingredient-group"
         :aria-label="`Move ${label}. Press Alt with the up or down arrow to move it.`"
@@ -63,15 +58,23 @@ function remove(line: LineDraft, at: number) {
       <AppField
         class="min-w-0 flex-1"
         :label="`Name of ${label}`"
-        hint="Optional, such as Marinade"
+        hide-label
+        placeholder="Group name"
+        input-class="font-semibold"
         :model-value="group.name"
         :name="`${path}.name`"
         :error="errors[`${path}.name`]"
         autocomplete="off"
         @update:model-value="editor.set(group, 'name', $event)"
       />
+      <AppMenu
+        v-if="editor.canRemoveIngredientGroup.value"
+        :label="`More for ${label}`"
+        :items="[{ label: 'Remove group, keep its lines', icon: 'lucide:trash-2', danger: true, onSelect: () => ingredients.removeGroup(group) }]"
+      />
+      <span v-else class="min-w-(--kf-control-sm)" />
     </div>
-    <AppSortable tag="ul" kind="ingredient" :list-id="group.key" class="min-h-2 space-y-3" @move="ingredients.dropItem">
+    <AppSortable tag="ul" kind="ingredient" :list-id="group.key" class="min-h-2 space-y-2" @move="ingredients.dropItem">
       <IngredientLineEditor
         v-for="(line, at) in group.lines"
         :key="line.key"
@@ -87,15 +90,8 @@ function remove(line: LineDraft, at: number) {
         @remove="remove(line, at)"
       />
     </AppSortable>
-    <div class="flex flex-wrap gap-3">
-      <AppButton variant="secondary" label="Add a line" :name="`${path}.add-line`" @click="addLine" />
-      <AppButton
-        v-if="editor.canRemoveIngredientGroup.value"
-        variant="quiet"
-        label="Remove group"
-        :aria-label="`Remove ${label}. Its lines move to the adjacent group.`"
-        @click="ingredients.removeGroup(group)"
-      />
+    <div class="ml-8">
+      <AppButton variant="quiet" icon="lucide:plus" label="Add a line" :name="`${path}.add-line`" @click="addLine" />
     </div>
   </section>
 </template>

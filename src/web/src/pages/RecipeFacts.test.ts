@@ -141,11 +141,11 @@ describe('the notes of a recipe', () => {
     expect(app.root.querySelector('main')!.textContent).not.toContain('No notes yet.')
   })
 
-  it('say "No notes yet." when there are none', async () => {
+  it('show no notes section when there are none', async () => {
     const app = await openRecipe(soup)
 
     expect(app.root.querySelector('[data-notes]')).toBeNull()
-    expect(app.root.querySelector('main')!.textContent).toContain('No notes yet.')
+    expect(app.root.querySelector('main')!.textContent).not.toContain('No notes yet.')
   })
 })
 
@@ -185,13 +185,28 @@ describe('scaling by servings', () => {
     expect(stepper(app)!.value).toBe('9')
   })
 
-  it('selects no factor choice and tells the factor in words when 9 servings is not one of the choices', async () => {
+  it('selects no factor choice and says nothing more when 9 servings is not one of the choices', async () => {
     const app = await openRecipe(withFacts())
 
     await typeServings(app, '9')
 
     expect(checked(app)).toEqual([])
-    expect(text(app, '[data-scale-words]')).toContain('1½×')
+    expect(app.root.querySelector('[data-scale-words]')).toBeNull()
+  })
+
+  it('says "Scaled by" when a factor no choice stands for is kept on a recipe with no servings field', async () => {
+    localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale: '3/2' }))
+    const app = await openRecipe(withFacts({ yield: undefined }))
+
+    expect(stepper(app)).toBeNull()
+    expect(checked(app)).toEqual([])
+    expect(app.root.querySelector('[data-scale-words]')!.textContent!.trim()).toBe('Scaled by 1½×')
+  })
+
+  it('says nothing of the scale on a recipe with no servings field when a choice stands for it', async () => {
+    const app = await openRecipe(withFacts({ yield: undefined }))
+
+    expect(app.root.querySelector('[data-scale-words]')).toBeNull()
   })
 
   it('selects the matching factor choice when the servings make one', async () => {
@@ -314,6 +329,6 @@ describe('the facts offline', () => {
     const second = await openRecipe(soup, { 'GET /api/auth/me': offline, 'GET /api/households': offline, [recipePath]: offline })
 
     expect(second.root.querySelector('[data-recipe-facts]')).toBeNull()
-    expect(second.root.querySelector('main')!.textContent).toContain('No notes yet.')
+    expect(second.root.querySelector('main')!.textContent).not.toContain('No notes yet.')
   })
 })

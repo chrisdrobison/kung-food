@@ -38,6 +38,16 @@ public sealed class RecipeEditorScreen(Device device)
     public async Task ShouldShowPartsAsync(string quantity, string unit, string food, string note)
     {
         var group = IngredientGroup(1);
+        var menu = group.GetByRole(
+            AriaRole.Button,
+            new() { Name = "More for Ingredient 1 of ingredient group 1", Exact = true }
+        );
+        await menu.ClickAsync();
+        var show = device.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Show the parts" });
+        if (await show.CountAsync() > 0)
+            await show.ClickAsync();
+        else
+            await device.Page.Keyboard.PressAsync("Escape");
         await Expect(Textbox(group, "Quantity")).ToHaveValueAsync(quantity);
         await Expect(group.GetByRole(AriaRole.Combobox, new() { Name = "Unit", Exact = true }))
             .ToHaveValueAsync(unit);
@@ -47,7 +57,7 @@ public sealed class RecipeEditorScreen(Device device)
 
     public async Task AddIngredientGroupAsync(string name)
     {
-        await Main.GetByRole(AriaRole.Button, new() { Name = "Add an ingredient group" })
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Add a group to ingredients" })
             .ClickAsync();
         await Textbox(IngredientGroup(2), "Name of ingredient group 2").FillAsync(name);
     }
@@ -85,12 +95,12 @@ public sealed class RecipeEditorScreen(Device device)
     }
 
     public Task RemoveIngredientLineAsync(int group, int line) =>
-        IngredientGroup(group)
-            .GetByRole(
-                AriaRole.Button,
-                new() { Name = $"Remove Ingredient {line} of ingredient group {group}" }
-            )
-            .ClickAsync();
+        MoreMenu.ChooseAsync(
+            device,
+            IngredientGroup(group),
+            $"More for Ingredient {line} of ingredient group {group}",
+            "Remove"
+        );
 
     public async Task ShouldShowMarkedIngredientAsync(string step, string marked, string line)
     {
@@ -113,7 +123,7 @@ public sealed class RecipeEditorScreen(Device device)
 
     public async Task OpenEditorAsync()
     {
-        await Main.GetByRole(AriaRole.Link, new() { Name = "Edit", Exact = true }).ClickAsync();
+        await MoreMenu.ChooseAsync(device, Main, "More for this recipe", "Edit");
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Edit recipe" }))
             .ToBeVisibleAsync();
     }
@@ -212,9 +222,12 @@ public sealed class RecipeEditorScreen(Device device)
         Expect(device.Page.GetByRole(AriaRole.Status)).ToHaveTextAsync(announcement);
 
     public Task RemoveIngredientGroupAsync(int group) =>
-        IngredientGroup(group)
-            .GetByRole(AriaRole.Button, new() { Name = $"Remove ingredient group {group}." })
-            .ClickAsync();
+        MoreMenu.ChooseAsync(
+            device,
+            IngredientGroup(group),
+            $"More for ingredient group {group}",
+            "Remove group, keep its lines"
+        );
 
     public async Task ShouldShowIngredientInGroupAsync(string ingredient, string group)
     {

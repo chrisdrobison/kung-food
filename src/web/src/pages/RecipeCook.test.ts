@@ -145,7 +145,8 @@ describe('the Cook button', () => {
   it('says there is nothing to cook when the address is opened for a recipe with no steps', async () => {
     const noSteps = { ...soup, stepGroups: [] }
     const app = await openCook('', noSteps)
-    expect(app.root.textContent).toContain('This recipe has no steps.')
+    expect(app.root.textContent).toContain('Nothing to cook yet')
+    expect(app.root.textContent).not.toContain('This recipe has no steps.')
     expect(app.root.querySelector('[data-cook-mode]')).toBeNull()
   })
 })
@@ -490,6 +491,9 @@ describe('when the recipe cannot be read', () => {
       [recipePath]: () => problem(404, 'not-found', 'There is no such recipe.'),
     })
     expect(app.root.querySelector('h1')!.textContent).toBe('Recipe not found')
+    expect(app.root.querySelector('[role="alert"]')).toBeNull()
+    expect(app.root.textContent).not.toContain('There is no such recipe.')
+    expect(app.root.textContent).not.toContain('Try again')
     const back = [...app.root.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.includes('Back to recipes'))!
     expect(back.getAttribute('href')).toBe('/recipes')
   })
@@ -516,7 +520,7 @@ describe('offline', () => {
       'GET /api/households': () => Response.json([household]),
     })
     expect(heading(offline)).toBe('Step 1 of 4')
-    expect(offline.root.querySelector('[data-offline-note]')!.textContent).toContain('copy saved on this device')
+    expect(offline.root.querySelector('[data-offline-note]')).toBeNull()
     for (const step of [2, 3, 4]) {
       await click(offline, 'Next')
       expect(heading(offline)).toBe(`Step ${step} of 4`)

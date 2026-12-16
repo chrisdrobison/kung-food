@@ -5,6 +5,7 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { chooseFromMenu, entryNamed, menuButton, menuEntries, openMenu } from '@/test/menus'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
@@ -41,10 +42,13 @@ const answers = (extra: Answers = {}): Answers => ({
   ...extra,
 })
 
+const mounted: { stop: () => void; unmount: () => void }[] = []
+
 async function open(extra: Answers = {}) {
   stubViewport(1360)
   stubContainerWidth(1120)
   const app = await mountRoutedApp(`/recipes/${soupId}`, answers(extra), true)
+  mounted.push(app)
   await vi.waitFor(() => expect(app.root.textContent).toContain('Cooked'))
   return app
 }
@@ -60,6 +64,10 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  mounted.splice(0).forEach((app) => {
+    app.stop()
+    app.unmount()
+  })
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -69,20 +77,23 @@ describe('the cook log on a recipe', () => {
     const app = await open()
 
     const section = app.root.querySelector('[data-cook-log-summary]')!
-    expect(text(section)).toContain('1 December 2026')
+    expect(text(section)).not.toContain('Last cooked')
+    expect(text(app.root.querySelector('[data-recipe-facts]'))).toMatch(/Cooked .+ ago/)
     expect(text(section.querySelector('[data-cook-count]'))).toBe('Cooked once')
     expect(text(section.querySelector('[data-latest-verdict]'))).toBe('Robin: Refused')
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
     expect(text(app.root.querySelector('[data-cook-log-entry]'))).toContain('Doubled for a party')
   })
 
-  it('says so when the recipe was never cooked', async () => {
+  it('shows nothing about cooking in the facts when the recipe was never cooked', async () => {
     detail = { ...soup }
     entries = []
     const app = await open()
 
     expect(app.root.querySelector('[data-cook-log-summary]')).toBeNull()
-    expect(app.root.querySelector('[data-cook-log-none]')).not.toBeNull()
+    expect(app.root.querySelector('[data-cook-log-none]')).toBeNull()
+    expect(app.root.textContent).not.toContain('Not cooked yet.')
+    expect(text(app.root.querySelector('main'))).not.toMatch(/Cooked .+ ago/)
   })
 
   it('records a cook with a verdict for one eater and shows the new summary', async () => {
@@ -187,7 +198,62 @@ describe('the cook log on a recipe', () => {
     expect(text(marks[0]!)).toBe('Cooked on 1 January 2000')
   })
 
-  it('deletes an entry after asking', async () => {
+  it('keeps Edit and Delete of an entry in a menu named for its date, Delete last and as a danger', async () => {
+    const app = await open()
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
+    const entryRow = app.root.querySelector('[data-cook-log-entry]')!
+    expect(entryRow.querySelector('[data-cook-log-edit], [data-cook-log-delete]')).toBeNull()
+
+    await openMenu(menuButton(entryRow, 'More for the cook on 1 December 2026')!)
+
+    expect(menuEntries().map((item) => item.textContent?.trim())).toEqual(['Edit', 'Delete'])
+    expect(entryNamed('Delete')!.className).toContain('text-error')
+  })
+
+  it('opens the editor from the menu', async () => {
+    const app = await open()
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
+
+    await chooseFromMenu(menuButton(app.root, 'More for the cook on 1 December 2026')!, 'Edit')
+
+    await vi.waitFor(() => expect(sheet()).not.toBeNull())
+  })
+
+  it('disables Edit and Delete in the menu when the connection is lost', async () => {
+    const app = await open()
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    window.dispatchEvent(new Event('offline'))
+    await vi.waitFor(() => expect(app.root.querySelector('[data-cook-log-offline]')).not.toBeNull())
+
+    await openMenu(menuButton(app.root, 'More for the cook on 1 December 2026')!)
+
+    expect(entryNamed('Edit')!.getAttribute('data-disabled')).not.toBeNull()
+    expect(entryNamed('Delete')!.getAttribute('data-disabled')).not.toBeNull()
+  })
+
+  it('deletes an entry after asking and puts focus on the next entry menu', async () => {
+    const second = { ...entry, id: 'bbbbbbbb-0000-4000-8000-000000000002', cookedOn: '2026-11-20' }
+    entries = [entry, second]
+    detail = { ...soup, cookLog: { ...summary, timesCooked: 2 } }
+    const app = await open({
+      [`DELETE ${logPath}/${entry.id}`]: () => {
+        entries = [second]
+        detail = { ...soup, cookLog: { ...summary, timesCooked: 1, lastCookedOn: '2026-11-20' } }
+        return new Response(null, { status: 204 })
+      },
+    })
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(2))
+
+    await chooseFromMenu(menuButton(app.root, 'More for the cook on 1 December 2026')!, 'Delete')
+    await vi.waitFor(() => expect(document.body.querySelector('[data-cook-log-confirm-delete]')).not.toBeNull())
+    document.body.querySelector<HTMLButtonElement>('[data-cook-log-confirm-delete]')!.click()
+
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuButton(app.root, 'More for the cook on 20 November 2026')))
+  })
+
+  it('puts focus on the Cooked this button after the last entry is deleted', async () => {
     const app = await open({
       [`DELETE ${logPath}/${entry.id}`]: () => {
         entries = []
@@ -197,11 +263,29 @@ describe('the cook log on a recipe', () => {
     })
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
 
-    app.root.querySelector<HTMLButtonElement>('[data-cook-log-delete]')!.click()
+    await chooseFromMenu(menuButton(app.root, 'More for the cook on 1 December 2026')!, 'Delete')
     await vi.waitFor(() => expect(document.body.querySelector('[data-cook-log-confirm-delete]')).not.toBeNull())
     document.body.querySelector<HTMLButtonElement>('[data-cook-log-confirm-delete]')!.click()
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cook-log-none]')).not.toBeNull())
-    expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(0)
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(0))
+    await vi.waitFor(() => expect(document.activeElement).toBe(app.root.querySelector('[data-cooked-this]')))
+  })
+
+  it('draws no Cooked section for a recipe never cooked', async () => {
+    detail = { ...soup }
+    entries = []
+    const app = await open()
+
+    expect(app.root.querySelector('[data-cook-log-section]')).toBeNull()
+    expect([...app.root.querySelectorAll('h2')].map((heading) => heading.textContent?.trim())).not.toContain('Cooked')
+  })
+
+  it('keeps the Cooked section and its offline line offline when there is a summary', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const app = await open()
+
+    expect(app.root.querySelector('[data-cook-log-section] h2')?.textContent).toBe('Cooked')
+    expect(app.root.querySelector('[data-cook-log-summary]')).not.toBeNull()
+    expect(text(app.root.querySelector('[data-cook-log-offline]'))).toBe('The list of cooks and changing it need a connection.')
   })
 })

@@ -50,8 +50,8 @@ public sealed class CookLogScreen(Device device)
     {
         var summary = Main.Locator("[data-cook-log-summary]");
         await Expect(summary.Locator("[data-cook-count]")).ToHaveTextAsync("Cooked once");
-        await Expect(summary.Locator("[data-last-cooked-text]"))
-            .ToContainTextAsync("Last cooked today");
+        await Expect(Main.Locator("[data-recipe-facts] [data-fact='cooked']"))
+            .ToContainTextAsync("Cooked today");
     }
 
     public async Task ShouldShowTheLatestVerdictAsync(string eater, string verdict) =>

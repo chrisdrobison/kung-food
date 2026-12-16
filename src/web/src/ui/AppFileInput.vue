@@ -10,6 +10,8 @@ defineProps<{
   error?: string
   name?: string
   disabled?: boolean
+  /** A quiet button-sized label in place of the wide file box; the file input stays the control. */
+  compact?: boolean
 }>()
 
 const id = useId()
@@ -33,7 +35,26 @@ watch(model, (file) => {
 </script>
 
 <template>
-  <div class="flex flex-col">
+  <div v-if="compact" class="flex flex-col items-start">
+    <input
+      :id="id"
+      ref="input"
+      type="file"
+      :name="name"
+      :accept="accept"
+      :disabled="disabled"
+      class="peer sr-only"
+      @change="changed"
+    />
+    <label
+      :for="id"
+      class="kf-hit inline-flex min-h-(--kf-control) cursor-pointer whitespace-nowrap items-center rounded-md px-(--kf-px) text-(length:--kf-control-text) font-medium text-ink hover:bg-sunken peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
+      >{{ label }}</label
+    >
+    <p v-if="chosen" class="break-all text-sm text-ink-muted" data-file-chosen>{{ chosen }}</p>
+    <p v-if="error" class="text-error">{{ error }}</p>
+  </div>
+  <div v-else class="flex flex-col">
     <label :for="id" class="block pb-1.5 text-sm font-medium text-ink">{{ label }}</label>
     <p v-if="hint" :id="`${id}-hint`" class="text-sm text-ink-muted">
       {{ hint }}

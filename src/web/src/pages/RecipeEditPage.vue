@@ -17,8 +17,7 @@ const notFound = computed(() => failure.value?.kind === 'notFound')
     <h1 class="text-2xl font-semibold">
       {{ notFound ? 'Recipe not found' : status === 'loading' ? 'Loading recipe…' : 'Could not open the recipe for editing' }}
     </h1>
-    <p v-if="notFound" class="mt-4 text-ink-muted">There is no recipe at this address.</p>
-    <div v-else-if="status === 'failed' || fromCache" class="mt-4 space-y-3 sm:max-w-xl">
+    <div v-if="!notFound && (status === 'failed' || fromCache)" class="mt-4 space-y-3 sm:max-w-xl">
       <AppAlert v-if="fromCache" tone="caution">Editing needs a connection. Try again when you are back online.</AppAlert>
       <AppAlert v-else>{{ failure?.message }}</AppAlert>
       <AppButton variant="secondary" label="Try again" @click="retry" />

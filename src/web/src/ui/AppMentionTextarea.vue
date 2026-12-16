@@ -9,6 +9,7 @@ const model = defineModel<string>({ default: '' })
 const props = withDefaults(
   defineProps<{
     label: string
+    hideLabel?: boolean
     hint?: string
     error?: string
     name?: string
@@ -83,7 +84,7 @@ function keydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <UFormField :label="label" :hint="hint" :error="error" :ui="{ label: 'block flex-1 pb-1', container: 'mt-0' }">
+  <UFormField :label="label" :hint="hint" :error="error" :ui="{ label: hideLabel ? 'sr-only' : 'block flex-1 pb-1', container: 'mt-0' }">
     <UTextarea
       ref="field"
       v-model="model"

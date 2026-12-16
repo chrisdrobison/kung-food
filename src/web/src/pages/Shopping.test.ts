@@ -253,7 +253,8 @@ describe('adding a recipe to the shopping list', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-add-to-shopping]')).not.toBeNull())
 
     expect(app.root.querySelector<HTMLButtonElement>('[data-add-to-shopping]')!.disabled).toBe(true)
-    expect(app.root.querySelector('[data-add-to-shopping-offline]')).not.toBeNull()
+    expect(app.root.querySelector('[data-add-to-shopping]')!.getAttribute('aria-describedby')).toBe('recipe-offline-needs')
+    expect(app.root.querySelector('#recipe-offline-needs')!.textContent).toContain('shopping')
   })
 })
 

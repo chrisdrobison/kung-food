@@ -75,15 +75,15 @@ async function choose(recipe: RecipeListItem) {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" title="Add recipes" :description="`Choose recipes to put in ${cookbookName}.`">
+  <AppDialog v-model:open="open" title="Add recipes">
     <div class="space-y-3" data-add-recipes>
       <AppSearchField v-model="draft" label="Search recipes" :maxlength="searchMaxLength" data-testid="add-recipes-search" @clear="draft = ''" />
       <p role="status" class="text-sm text-ink-muted" data-add-status>{{ status }}</p>
       <AppAlert v-if="failed">{{ failed }}</AppAlert>
       <AppAlert v-if="loadFailure">{{ failureMessage(loadFailure) }}</AppAlert>
       <p v-else-if="loading" class="text-ink-muted">Loading recipes…</p>
-      <p v-else-if="rows.length === 0" class="text-ink-muted">{{ text ? 'No recipes match that search.' : 'There are no recipes to add yet.' }}</p>
-      <ul v-else class="grid gap-2" data-add-list>
+      <p v-else-if="rows.length === 0 && text" class="text-ink-muted">No recipes match that search.</p>
+      <ul v-else-if="rows.length > 0" class="grid gap-2" data-add-list>
         <li
           v-for="recipe in rows"
           :key="recipe.id"

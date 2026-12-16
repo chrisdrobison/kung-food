@@ -90,7 +90,13 @@ const amounts = (app: Mounted) => [...app.root.querySelectorAll('[data-ingredien
 const setView = (units: string, scale = '1', weightUnit?: string) =>
   localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale, units, ...(weightUnit ? { weightUnit } : {}) }))
 const weightUnitChoice = (app: Mounted) => app.root.querySelector('[role="radiogroup"][aria-label="Weight in"]')
-const note = (app: Mounted) => app.root.querySelector('[data-weight-note]')
+const infoButton = (app: Mounted, within = 'main') =>
+  app.root.querySelector<HTMLElement>(`${within} button[aria-label="About estimated weights"]`)
+async function openNote(app: Mounted, within = 'main', inside = 'body') {
+  infoButton(app, within)!.click()
+  await vi.waitFor(() => expect(document.querySelector(`${inside} [data-weight-note]`)).not.toBeNull())
+  return document.querySelector(`${inside} [data-weight-note]`)!
+}
 
 beforeEach(async () => {
   localStorage.clear()
@@ -113,7 +119,7 @@ describe('the weight view of a recipe', () => {
     const labels = [...app.root.querySelectorAll('[role="radiogroup"][aria-label="Units"] label')].map((l) => l.textContent!.trim())
     expect(labels).toEqual(['US', 'Metric', 'Weight'])
     expect(amounts(app)[0]).toBe('2 cups')
-    expect(note(app)).toBeNull()
+    expect(infoButton(app)).toBeNull()
   })
 
   it('shows an estimated weight with a mark, a stated weight without, a small volume as a volume, a range as a range and the rest as metric', async () => {
@@ -155,14 +161,14 @@ describe('the weight view of a recipe', () => {
     expect(marked.every((m) => m.matches('[data-amount]'))).toBe(true)
   })
 
-  it('says once, under the ingredients, what the mark means, and only when a line is an estimate', async () => {
+  it('says what the mark means in an info popover, and only when a line is an estimate', async () => {
     const app = await open()
     await choose(app, 'Units', 'Weight')
-    expect(app.root.querySelectorAll('[data-weight-note]')).toHaveLength(1)
-    expect(note(app)!.textContent).toBe('~ marks an estimate from USDA average weights.')
+    expect(app.root.querySelectorAll('[data-weight-note]')).toHaveLength(0)
+    expect((await openNote(app)).textContent).toBe('~ marks an estimate from USDA average weights.')
 
     await choose(app, 'Units', 'Metric')
-    expect(note(app)).toBeNull()
+    expect(infoButton(app)).toBeNull()
   })
 
   it('has no note and no mark for a recipe with nothing to weigh', async () => {
@@ -171,7 +177,7 @@ describe('the weight view of a recipe', () => {
     await choose(app, 'Units', 'Weight')
 
     expect(amounts(app)).toEqual(['200 g', '240 mL'])
-    expect(note(app)).toBeNull()
+    expect(infoButton(app)).toBeNull()
     expect(app.root.querySelector('[data-weight-estimate]')).toBeNull()
   })
 
@@ -193,7 +199,7 @@ describe('the weight view of a recipe', () => {
     await choose(app, 'Units', 'Weight')
 
     expect(amounts(app)).toEqual(['475 mL', '200 g', '½ tsp', '2 to 3', '240 mL', ''])
-    expect(note(app)).toBeNull()
+    expect(infoButton(app)).toBeNull()
   })
 
   it('still shows the weights offline for a recipe opened before', async () => {
@@ -207,7 +213,7 @@ describe('the weight view of a recipe', () => {
 
     expect(second.root.querySelector('main')!.textContent).toContain('saved on this device')
     expect(amounts(second)[0]).toBe('~250 g')
-    expect(note(second)).not.toBeNull()
+    expect(infoButton(second)).not.toBeNull()
   })
 })
 
@@ -230,7 +236,7 @@ describe('the weight view in ounces', () => {
     await choose(app, 'Weight in', 'Ounces')
 
     expect(amounts(app)).toEqual(['~9 oz', '7 oz', '½ tsp', '~¼ to ¼ oz', '1 cup', ''])
-    expect(note(app)!.textContent).toBe('~ marks an estimate from USDA average weights.')
+    expect((await openNote(app)).textContent).toBe('~ marks an estimate from USDA average weights.')
   })
 
   it('scales in ounces and crosses into pounds', async () => {
@@ -281,7 +287,7 @@ describe('cook mode in the weight view', () => {
       ['~250 g', 'all-purpose flour'],
     ])
     expect(app.root.querySelectorAll('[data-step-ingredient] [data-weight-estimate]')).toHaveLength(1)
-    expect(app.root.querySelector('[data-step-ingredients] [data-weight-note]')!.textContent).toBe('~ marks an estimate from USDA average weights.')
+    expect((await openNote(app, '[data-step-ingredients]', '#kf-night')).textContent).toBe('~ marks an estimate from USDA average weights.')
     expect([...app.root.querySelectorAll('[data-inline-amount]')].map((a) => a.textContent!.trim())).toEqual(['(200 g)', '(~250 g)'])
   })
 
@@ -303,7 +309,7 @@ describe('cook mode in the weight view', () => {
       ['~9 oz', 'all-purpose flour'],
     ])
     expect(app.root.querySelector('[data-step-ingredient] [data-weight-estimate]')!.getAttribute('aria-label')).toBe('about 9 ounces, estimated')
-    expect(app.root.querySelector('[data-step-ingredients] [data-weight-note]')).not.toBeNull()
+    expect(infoButton(app, '[data-step-ingredients]')).not.toBeNull()
     expect([...app.root.querySelectorAll('[data-inline-amount]')].map((a) => a.textContent!.trim())).toEqual(['(7 oz)', '(~9 oz)'])
   })
 
@@ -313,7 +319,7 @@ describe('cook mode in the weight view', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 
     expect(stepRows(app).map(([amount]) => amount)).toEqual(['7 oz', '2 cups'])
-    expect(app.root.querySelector('[data-weight-note]')).toBeNull()
+    expect(infoButton(app, '[data-cook-mode]')).toBeNull()
   })
 
   it('gives the ingredient list the weights and the estimate in words', async () => {

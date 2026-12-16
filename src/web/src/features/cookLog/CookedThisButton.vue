@@ -13,13 +13,15 @@ const props = defineProps<{
   portal?: string
   variant?: 'primary' | 'secondary' | 'quiet'
   large?: boolean
+  label?: string
+  describedby?: string
 }>()
 
 const online = useOnline()
 const blocked = computed(() => props.offline || !online.value)
 const open = ref(false)
 const { changed } = useCookLog(props.recipeId)
-const noteId = `cooked-this-note-${props.recipeId}`
+const noteId = props.describedby ?? `cooked-this-note-${props.recipeId}`
 </script>
 
 <template>
@@ -27,13 +29,13 @@ const noteId = `cooked-this-note-${props.recipeId}`
     <AppButton
       :variant="variant ?? 'secondary'"
       :class="large ? 'min-h-14! text-lg' : ''"
-      label="I cooked this"
+      :label="label ?? 'I cooked this'"
       :disabled="blocked"
       :aria-describedby="blocked ? noteId : undefined"
       data-cooked-this
       @click="open = true"
     />
-    <span v-if="blocked" :id="noteId" class="text-sm text-ink-muted" data-cooked-this-offline>{{ needsConnection }}</span>
+    <span v-if="blocked && !describedby" :id="noteId" class="text-sm text-ink-muted" data-cooked-this-offline>{{ needsConnection }}</span>
     <CookLogDialog v-model:open="open" :recipe-id="recipeId" :scale="scale" :portal="portal" @saved="changed" />
   </span>
 </template>

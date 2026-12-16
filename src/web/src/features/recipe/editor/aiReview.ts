@@ -35,10 +35,7 @@ export function aiNotice(review: AiReview): string {
 }
 
 /** The words of the mark beside a part AI filled in. */
-export function aiMarkText(review: AiReview | undefined, part: 'title' | 'ingredients' | 'steps'): string {
-  const check = part === 'title' ? 'Check it.' : part === 'ingredients' ? 'Check every line.' : 'Check every step.'
-  return review?.scan ? `Read by AI from the scan or photo. ${check}` : `Filled in by AI from the page's text. ${check}`
-}
+export const aiMarkText = (review: AiReview | undefined): string => (review?.scan ? 'Read by AI' : 'Filled in by AI')
 
 export const aiConfirmLabel = 'I have checked the parts AI filled in'
 export const aiConfirmMissing = 'Check the parts AI filled in, then tick the box to save.'

@@ -327,7 +327,7 @@ describe('an import of a file', () => {
     expect(panel.querySelector('[data-pasted-text]')).toBeNull()
     const notice = app.root.querySelector('[data-ai-notice]')!.textContent!
     expect(notice).toContain('AI can be wrong: check the title, the ingredients and the steps against your file.')
-    expect(app.root.querySelector('[data-ai-mark="steps"]')!.textContent).toContain('Read by AI from the scan or photo')
+    expect(app.root.querySelector('[data-ai-mark="steps"]')!.textContent).toContain('Read by AI')
     expect(app.root.querySelector('[data-ai-confirm] [role="checkbox"]')).not.toBeNull()
     expect(app.root.querySelector('[role="status"]')!.textContent).toContain('Check it against your file')
   })
@@ -447,8 +447,9 @@ describe('a draft', () => {
     expect(original.textContent).toContain('a squeeze of ??? to finish')
     expect(app.root.querySelectorAll('[data-unsure]')).toHaveLength(1)
 
+    expect(app.root.querySelectorAll('[data-parts]')).toHaveLength(1)
     const foods = [...app.root.querySelectorAll<HTMLInputElement>('input[name$=".food"]')]
-    app.type(foods[1]!, 'lemon juice')
+    app.type(foods[0]!, 'lemon juice')
     await app.settle()
     expect(app.root.querySelector('[data-unsure]')).toBeNull()
   })
@@ -465,11 +466,11 @@ describe('a draft', () => {
     expect(app.root.querySelector('[data-doubtful] + [data-original]')!.textContent).toContain('juice of ½ lemon')
     expect(app.root.querySelector('[data-unsure]')).toBeNull()
 
-    app.type([...app.root.querySelectorAll<HTMLInputElement>('input[name$=".note"]')][1]!, 'fresh')
+    app.type([...app.root.querySelectorAll<HTMLInputElement>('input[name$=".note"]')][0]!, 'fresh')
     await app.settle()
     expect(app.root.querySelector('[data-doubtful]')).not.toBeNull()
 
-    app.type([...app.root.querySelectorAll<HTMLInputElement>('input[name$=".food"]')][1]!, 'lemon')
+    app.type([...app.root.querySelectorAll<HTMLInputElement>('input[name$=".food"]')][0]!, 'lemon')
     await app.settle()
     expect(app.root.querySelector('[data-doubtful]')).toBeNull()
   })
@@ -492,7 +493,7 @@ describe('saving a reviewed draft', () => {
       [`GET ${recipes}/new-recipe`]: () => Response.json(created),
     })
     const foods = [...app.root.querySelectorAll<HTMLInputElement>('input[name$=".food"]')]
-    app.type(foods[1]!, 'lemon juice')
+    app.type(foods[0]!, 'lemon juice')
     await app.settle()
 
     app.button('Save recipe').click()
@@ -978,12 +979,12 @@ describe('the yield, times and notes of a draft', () => {
   it('prefills the review editor with the yield, times and notes', async () => {
     const app = await withFacts()
 
-    expect(app.input('Amount').value).toBe('4')
-    expect(app.input('To (optional)').value).toBe('6')
+    expect(app.input('Makes').value).toBe('4')
+    expect(app.input('Up to (optional)').value).toBe('6')
     expect(app.input('What it makes').value).toBe('servings')
-    expect(app.input('Prep time').value).toBe('10')
-    expect(app.input('Cook time').value).toBe('45')
-    expect(app.input('Total time').value).toBe('')
+    expect(app.input('Prep, minutes').value).toBe('10')
+    expect(app.input('Cook, minutes').value).toBe('45')
+    expect(app.input('Total, minutes').value).toBe('')
     expect(app.input('Note 1').value).toBe('Keeps two days.')
   })
 

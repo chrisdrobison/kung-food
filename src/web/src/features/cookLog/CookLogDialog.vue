@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { CookLogEntryDetail, CookLogPlannedMeal, CookLogVerdictKind, CookLogVerdictRequest, EaterSummary } from '@/api'
-import { factorWords } from '@/features/recipe/servings'
-import { parseScale } from '@/features/recipe/recipeView'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
@@ -47,11 +45,6 @@ const problem = ref<string | null>(null)
 const dateError = ref<string | undefined>()
 const scaleError = ref<string | undefined>()
 const noteError = ref<string | undefined>()
-
-const scaleWords = computed(() => {
-  const fraction = fractionOfScale(scaleInput.value)
-  return fraction ? factorWords(parseScale(`${fraction.numerator}/${fraction.denominator}`)) : null
-})
 
 async function prepare() {
   problem.value = null
@@ -170,7 +163,6 @@ async function save() {
           :error="scaleError"
           @update:model-value="scaleError = undefined"
         />
-        <p v-if="scaleWords" class="mt-1 text-sm text-ink-muted" data-cook-scale-words>Scaled {{ scaleWords }}</p>
       </div>
       <AppTextarea v-model="note" label="Note" name="cook-note" :rows="2" :error="noteError" @update:model-value="noteError = undefined" />
       <p v-if="loadingEaters" class="text-ink-muted">Loading the household…</p>

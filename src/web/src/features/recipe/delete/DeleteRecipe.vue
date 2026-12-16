@@ -6,7 +6,7 @@ import AppDialog from '@/ui/AppDialog.vue'
 import { leaveListNotice } from '../listNotice'
 import { useDeleteRecipe, type DeleteTarget } from './useDeleteRecipe'
 
-const props = defineProps<DeleteTarget & { title: string; offline?: boolean }>()
+const props = defineProps<DeleteTarget & { title: string }>()
 
 const router = useRouter()
 const { open, working, problem, warning, ask, cancel, confirm } = useDeleteRecipe({
@@ -14,6 +14,8 @@ const { open, working, problem, warning, ask, cancel, confirm } = useDeleteRecip
   edits: props.edits,
   kept: props.kept,
 })
+
+defineExpose({ ask })
 
 async function remove() {
   if (!(await confirm())) return
@@ -23,10 +25,6 @@ async function remove() {
 </script>
 
 <template>
-  <span class="inline-flex flex-col items-end">
-    <AppButton variant="quiet" label="Delete" :disabled="offline" :aria-describedby="offline ? 'delete-recipe-offline' : undefined" @click="ask" />
-    <span v-if="offline" id="delete-recipe-offline" class="text-sm text-ink-muted">Deleting a recipe needs a connection.</span>
-  </span>
   <AppDialog v-model:open="open" title="Delete this recipe?">
     <div class="space-y-3">
       <p data-delete-warning>{{ warning }}</p>

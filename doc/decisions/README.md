@@ -89,3 +89,4 @@ A test fails when a file has no row or a row has no file.
 | [0083](0083-pantry-first-suggestions.md) | Pantry first: Suggest meals can prefer recipes with little to buy, by night points that never outweigh a wish | planning, pantry | accepted |
 | [0084](0084-control-sizes-follow-the-pointer.md) | A denser look: control sizes follow the pointer, and both themes are green | web app | accepted |
 | [0085](0085-side-bar-leads-to-cookbooks-and-tags.md) | The side bar leads to cookbooks and tags, and recipes are a photo grid | web app, recipes | accepted |
+| [0086](0086-ingredients-first-and-one-line-editor.md) | The recipe page puts the ingredients first, and the editor is one line for each thing | web app, recipes | accepted |

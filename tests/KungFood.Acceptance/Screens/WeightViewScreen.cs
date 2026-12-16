@@ -49,6 +49,10 @@ public sealed class WeightViewScreen(Device device)
         }
     }
 
-    public Task ShouldExplainAsync(string note) =>
-        Expect(Main.Locator("[data-weight-note]")).ToHaveTextAsync(note);
+    public async Task ShouldExplainAsync(string note)
+    {
+        await Main.GetByRole(AriaRole.Button, new() { Name = "About estimated weights" })
+            .ClickAsync();
+        await Expect(device.Page.Locator("[data-weight-note]")).ToHaveTextAsync(note);
+    }
 }

@@ -54,6 +54,38 @@ public sealed class RecipeSeeder(Device device)
             "Mix."
         );
 
+    // One ingredient and a long method, for a page that has to be scrolled to read it all.
+    public Task AddWithStepsAsync(string title, string ingredient, int steps) =>
+        PostAsync(
+            title,
+            [
+                new
+                {
+                    name = "Soup",
+                    lines = new[] { new { text = ingredient, food = (string?)ingredient } },
+                },
+            ],
+            "Mix.",
+            stepGroups:
+            [
+                new
+                {
+                    name = "Cook",
+                    steps = Enumerable
+                        .Range(1, steps)
+                        .Select(n =>
+                            (object)
+                                new
+                                {
+                                    text = $"Step {n}: stir the pot slowly, scrape the bottom, check the heat and taste before you go on to the next one.",
+                                    links = Array.Empty<object>(),
+                                }
+                        )
+                        .ToArray(),
+                },
+            ]
+        );
+
     // Four steps; the third names the olive oil of the one ingredient line, which is 2 tbsp.
     public Task AddCookableAsync(string title) =>
         PostAsync(

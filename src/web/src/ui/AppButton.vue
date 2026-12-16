@@ -54,5 +54,7 @@ const style = computed(() => {
       style.extra,
     ]"
     @click="emit('click', $event)"
-  />
+  >
+    <template v-if="$slots.default" #default><slot /></template>
+  </UButton>
 </template>

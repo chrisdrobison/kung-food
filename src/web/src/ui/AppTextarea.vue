@@ -7,6 +7,7 @@ const model = defineModel<string>({ default: '' })
 withDefaults(
   defineProps<{
     label: string
+    hideLabel?: boolean
     hint?: string
     error?: string
     name?: string
@@ -18,7 +19,7 @@ withDefaults(
 </script>
 
 <template>
-  <UFormField :label="label" :hint="hint" :error="error" :ui="{ label: 'block flex-1 pb-1', container: 'mt-0' }">
+  <UFormField :label="label" :hint="hint" :error="error" :ui="{ label: hideLabel ? 'sr-only' : 'block flex-1 pb-1', container: 'mt-0' }">
     <UTextarea v-model="model" :name="name" :rows="rows" :disabled="disabled" size="md" class="w-full" :ui="{ base: 'px-(--kf-px) py-(--kf-py) text-(length:--kf-field-text)' }" />
   </UFormField>
 </template>
