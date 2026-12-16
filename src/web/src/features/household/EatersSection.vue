@@ -1,43 +1,74 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { ApiProblem, type EaterSummary } from '@/api'
+import AccountNameForm from '@/features/account/AccountNameForm.vue'
+import AccountRow from '@/features/account/AccountRow.vue'
+import AccountRows from '@/features/account/AccountRows.vue'
+import AccountSection from '@/features/account/AccountSection.vue'
+import { formKey, useOpenForm } from '@/features/account/openForm'
 import { useOnline } from '@/features/export/useOnline'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppDialog from '@/ui/AppDialog.vue'
-import AppField from '@/ui/AppField.vue'
-import { maxEaterNameLength, nameRefusal, needsConnection } from './eaterNames'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
+import EaterFoodsDialog from './EaterFoodsDialog.vue'
+import { nameRefusal, needsConnection } from './eaterNames'
 import { addPerson, removePerson, renamePerson } from './eatersSource'
+import { conflictsLimit, foodCoversOnlyItself } from './foodLimits'
+import { foodsSummary } from './foodsSummary'
 import type { Roster } from './useEaters'
 
 const props = defineProps<{ roster: Roster; offline?: boolean }>()
 
 const online = useOnline()
+const openForm = useOpenForm()
 const root = ref<HTMLElement | null>(null)
 const newName = ref('')
 const addError = ref<string | undefined>()
-const renaming = ref<string | null>(null)
 const renameName = ref('')
 const renameError = ref<string | undefined>()
 const removing = ref<EaterSummary | null>(null)
 const removeOpen = ref(false)
+const foodsFor = ref<string | null>(null)
+const foodsOpen = ref(false)
+const foodsFailure = ref<{ name: string; message: string } | null>(null)
 const working = ref(false)
 const adding = ref(false)
 const problem = ref<string | null>(null)
 const announcement = ref('')
 
 const blocked = () => !!props.offline || !online.value
+const addOpen = computed(() => openForm.value === formKey.addEater)
+const renaming = computed(() => props.roster.eaters?.find((e) => openForm.value === formKey.renameEater(e.id)) ?? null)
+const foodsOf = computed(() => props.roster.eaters?.find((e) => e.id === foodsFor.value) ?? null)
 
 const focus = async (selector: string) => {
   await nextTick()
   root.value?.querySelector<HTMLElement>(selector)?.focus()
 }
 
+const menuOf = (id: string) => `[data-eater][data-eater-id="${id}"] [data-eater-menu]`
+
 async function refused(error: unknown) {
   problem.value = failureOf(error).message
   if (error instanceof ApiProblem && error.status === 404) await props.roster.load()
+}
+
+function startAdd() {
+  problem.value = null
+  addError.value = undefined
+  newName.value = ''
+  openForm.value = formKey.addEater
+  void focus('[data-eater-add-name]')
+}
+
+function stopAdd() {
+  if (addOpen.value) openForm.value = null
+  addError.value = undefined
+  void focus('[data-eater-add-open]')
 }
 
 async function add() {
@@ -61,17 +92,17 @@ async function add() {
 
 function startRename(eater: EaterSummary) {
   problem.value = null
-  renaming.value = eater.id
+  openForm.value = formKey.renameEater(eater.id)
   renameName.value = eater.name
   renameError.value = undefined
   void focus('[data-eater-rename-name]')
 }
 
 function stopRename() {
-  const id = renaming.value
-  renaming.value = null
+  const id = renaming.value?.id
+  if (id && openForm.value === formKey.renameEater(id)) openForm.value = null
   renameError.value = undefined
-  if (id) void focus(`[data-eater][data-eater-id="${id}"] [data-eater-rename]`)
+  if (id) void focus(menuOf(id))
 }
 
 async function saveRename(eater: EaterSummary) {
@@ -113,79 +144,115 @@ async function confirmRemove() {
     working.value = false
     removeOpen.value = false
   }
-  await focus('[data-eater-add-name]')
+  await focus('[data-eater-add-open]')
+}
+
+function menuOfEater(eater: EaterSummary): MenuItem[] {
+  const foods: MenuItem = {
+    label: `Foods ${eater.name} does not eat`,
+    data: { 'data-eater-foods': '' },
+    onSelect: () => {
+      foodsFailure.value = null
+      foodsFor.value = eater.id
+      foodsOpen.value = true
+    },
+  }
+  if (eater.hasLogin) return [foods]
+  return [
+    foods,
+    { label: 'Rename', disabled: blocked() || working.value, data: { 'data-eater-rename': '' }, onSelect: () => startRename(eater) },
+    { label: 'Remove', danger: true, disabled: blocked() || working.value, data: { 'data-eater-remove': '' }, onSelect: () => askRemove(eater) },
+  ]
 }
 </script>
 
 <template>
-  <section ref="root" aria-labelledby="eaters" class="rounded-lg border border-line bg-surface p-4 sm:p-6" data-eaters>
-    <h2 id="eaters" class="text-lg font-semibold">People who eat here</h2>
-    <p class="mt-2 text-ink-muted">Someone with no sign-in, such as a child, can be added.</p>
-    <p v-if="props.offline || !online" class="mt-2 text-ink-muted" data-eaters-offline>{{ needsConnection }}</p>
-    <p class="sr-only" role="status" aria-live="polite" data-eaters-announcement>{{ announcement }}</p>
+  <AccountSection
+    id="eaters"
+    title="People who eat here"
+    info-label="About foods someone does not eat"
+    :info-attrs="{ 'data-eater-foods-about': '' }"
+    data-eaters
+  >
+    <template #info>
+      <p>A recipe with one of these foods says so above its ingredients and is left out when Kung Food suggests meals.</p>
+      <p>{{ foodCoversOnlyItself }}</p>
+    </template>
+    <div ref="root">
+      <p class="sr-only" role="status" aria-live="polite" data-eaters-announcement>{{ announcement }}</p>
 
-    <AppAlert v-if="roster.failure" tone="caution" class="mt-4" data-eaters-load-failed>{{ roster.failure }}</AppAlert>
-    <p v-else-if="!roster.eaters" class="mt-4 text-ink-muted">Loading…</p>
-    <ul v-else class="mt-2 divide-y divide-line">
-      <li v-for="eater in roster.eaters" :key="eater.id" class="py-2" data-eater :data-eater-id="eater.id" :data-has-login="eater.hasLogin">
-        <form v-if="renaming === eater.id" class="space-y-3" novalidate @submit.prevent="saveRename(eater)" @keydown.esc.prevent="stopRename">
-          <AppField
-            v-model="renameName"
-            :label="`New name for ${eater.name}`"
-            name="eater-rename"
-            autocomplete="off"
-            :error="renameError"
-            :input-attrs="{ 'data-eater-rename-name': '' }"
-            @update:model-value="renameError = undefined"
-          />
-          <div class="flex flex-wrap gap-2">
-            <AppButton type="submit" label="Save" :aria-label="`Save the new name for ${eater.name}`" :loading="working" data-eater-rename-save />
-            <AppButton variant="secondary" label="Cancel" :aria-label="`Cancel renaming ${eater.name}`" :disabled="working" data-eater-rename-cancel @click="stopRename" />
-          </div>
-        </form>
-        <div v-else class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <span class="flex min-w-0 flex-wrap items-center gap-2">
-            <span class="min-w-0 break-words font-medium" data-eater-name>{{ eater.name }}</span>
-            <AppChip v-if="eater.hasLogin" label="Signs in" />
-          </span>
-          <span v-if="!eater.hasLogin" class="flex flex-wrap gap-2">
-            <AppButton
-              variant="quiet"
-              label="Rename"
-              :aria-label="`Rename ${eater.name}`"
-              :disabled="blocked() || working"
-              data-eater-rename
-              @click="startRename(eater)"
-            />
-            <AppButton
-              variant="quiet"
-              label="Remove"
-              :aria-label="`Remove ${eater.name}`"
-              :disabled="blocked() || working"
-              data-eater-remove
-              @click="askRemove(eater)"
-            />
-          </span>
-        </div>
-      </li>
-    </ul>
+      <AppAlert v-if="roster.failure" tone="caution" data-eaters-load-failed>{{ roster.failure }}</AppAlert>
+      <p v-else-if="!roster.eaters" class="py-2 text-ink-muted">Loading…</p>
+      <template v-else>
+        <AccountRows>
+          <template v-for="eater in roster.eaters" :key="eater.id">
+            <li v-if="renaming?.id === eater.id" data-eater :data-eater-id="eater.id" :data-has-login="eater.hasLogin">
+              <AccountNameForm
+                v-model="renameName"
+                :label="`New name for ${eater.name}`"
+                submit-label="Save"
+                :error="renameError"
+                :working="working"
+                :disabled="blocked()"
+                :input-attrs="{ 'data-eater-rename-name': '' }"
+                :submit-attrs="{ 'data-eater-rename-save': '', 'aria-label': `Save the new name for ${eater.name}` }"
+                :cancel-attrs="{ 'data-eater-rename-cancel': '', 'aria-label': `Cancel renaming ${eater.name}` }"
+                @update:model-value="renameError = undefined"
+                @submit="saveRename(eater)"
+                @cancel="stopRename"
+              />
+            </li>
+            <AccountRow v-else data-eater :data-eater-id="eater.id" :data-has-login="eater.hasLogin">
+              <template #name>
+                <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span data-eater-name>{{ eater.name }}</span>
+                  <AppChip v-if="eater.hasLogin" label="Signs in" />
+                </span>
+              </template>
+              <span data-eater-foods-summary>{{ foodsSummary(eater.foods) }}</span>
+              <template #action>
+                <AppMenu :label="`More for ${eater.name}`" :items="menuOfEater(eater)">
+                  <template #trigger>
+                    <AppIconButton icon="lucide:ellipsis" :label="`More for ${eater.name}`" data-eater-menu />
+                  </template>
+                </AppMenu>
+              </template>
+            </AccountRow>
+          </template>
+        </AccountRows>
 
-    <form class="mt-4 space-y-3" novalidate @submit.prevent="add">
-      <AppField
-        v-model="newName"
-        label="Add someone"
-        name="eater-add"
-        autocomplete="off"
-        :hint="`Up to ${maxEaterNameLength} characters`"
-        :error="addError"
-        :disabled="blocked()"
-        :input-attrs="{ 'data-eater-add-name': '' }"
-        @update:model-value="addError = undefined"
-      />
-      <AppButton type="submit" label="Add" :disabled="blocked()" :loading="adding" data-eater-add />
-    </form>
+        <AccountNameForm
+          v-if="addOpen"
+          v-model="newName"
+          label="Add someone"
+          submit-label="Add"
+          :error="addError"
+          :working="adding"
+          :disabled="blocked()"
+          :input-attrs="{ 'data-eater-add-name': '' }"
+          :submit-attrs="{ 'data-eater-add': '' }"
+          :cancel-attrs="{ 'data-eater-add-cancel': '' }"
+          @update:model-value="addError = undefined"
+          @submit="add"
+          @cancel="stopAdd"
+        />
+        <AppButton v-else variant="quiet" icon="lucide:plus" label="Add someone" :disabled="blocked()" data-eater-add-open @click="startAdd" />
 
-    <AppAlert v-if="problem" tone="caution" title="Could not change who eats here" class="mt-4" data-eaters-problem>{{ problem }}</AppAlert>
+        <p v-if="props.offline || !online" class="mt-2 text-sm text-ink-muted" data-eaters-offline>{{ needsConnection }}</p>
+        <p class="mt-2 text-sm text-ink-muted" data-conflicts-limit>{{ conflictsLimit }}</p>
+      </template>
+
+      <AppAlert v-if="problem" tone="caution" title="Could not change who eats here" class="mt-3" data-eaters-problem>{{ problem }}</AppAlert>
+      <AppAlert v-if="foodsFailure" tone="caution" :title="`Could not change the foods ${foodsFailure.name} does not eat`" class="mt-3" data-eater-foods-failed>{{ foodsFailure.message }}</AppAlert>
+    </div>
+
+    <EaterFoodsDialog
+      v-model:open="foodsOpen"
+      :eater="foodsOf"
+      :offline="!!props.offline || !online"
+      @saved="roster.put"
+      @failed="(name, message) => (foodsFailure = { name, message })"
+    />
 
     <AppDialog v-model:open="removeOpen" :title="removing ? `Remove ${removing.name}?` : 'Remove this person?'">
       <div v-if="removing" class="space-y-3" data-eater-remove-confirm>
@@ -196,5 +263,5 @@ async function confirmRemove() {
         <AppButton variant="danger" label="Remove" :aria-label="removing ? `Remove ${removing.name} for good` : 'Remove'" :loading="working" data-eater-remove-yes @click="confirmRemove" />
       </template>
     </AppDialog>
-  </section>
+  </AccountSection>
 </template>

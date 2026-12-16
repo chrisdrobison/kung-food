@@ -14,6 +14,5 @@ defineProps<{ notice: DuplicateNotice }>()
         <span class="text-ink-muted"> ({{ item.why }})</span>
       </li>
     </ul>
-    <p class="mt-1">{{ notice.choices }}</p>
   </AppAlert>
 </template>

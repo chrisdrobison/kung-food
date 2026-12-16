@@ -9,9 +9,8 @@ public sealed class PeopleWhoEatHereSteps(AppScreens screens)
     [When("I add the person {string} to my household")]
     public Task WhenIAddThePerson(string name) => screens.People.AddAsync(name);
 
-    [Then("{string} is also listed under the foods someone does not eat")]
-    public Task ThenIsListedUnderFoods(string name) =>
-        screens.People.ShouldBeListedUnderFoodsAsync(name);
+    [Then("{string} can have foods they do not eat set")]
+    public Task ThenCanHaveFoodsSet(string name) => screens.People.ShouldOfferFoodsAsync(name);
 
     [When("I remove the person {string} from my household")]
     public Task WhenIRemoveThePerson(string name) => screens.People.RemoveAsync(name);

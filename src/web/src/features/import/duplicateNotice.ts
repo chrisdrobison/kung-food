@@ -3,13 +3,10 @@ import type { ImportDuplicateDetail } from '@/api'
 export interface DuplicateNotice {
   title: string
   items: { recipeId: string; title: string; why: string; to: string }[]
-  choices: string
 }
 
 const why = (reason: ImportDuplicateDetail['reason']) =>
   reason === 'SameSource' ? 'saved from the same page' : 'a similar title and the same kind of ingredients'
-
-export const duplicateChoices = 'You can still save this one.'
 
 /** What to tell the member about the recipes they already have that a draft looks like; null when there are none. */
 export function duplicateNoticeOf(duplicates: readonly ImportDuplicateDetail[] | undefined): DuplicateNotice | null {
@@ -19,6 +16,5 @@ export function duplicateNoticeOf(duplicates: readonly ImportDuplicateDetail[] |
       ? 'You already have this recipe from the same page'
       : 'This looks like a recipe you already have',
     items: duplicates.map((d) => ({ recipeId: d.recipeId, title: d.title, why: why(d.reason), to: `/recipes/${d.recipeId}` })),
-    choices: duplicateChoices,
   }
 }

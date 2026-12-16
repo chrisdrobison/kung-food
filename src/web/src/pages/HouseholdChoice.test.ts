@@ -75,6 +75,8 @@ describe('choosing the household, on the account page', () => {
 
     expect([...chooser(app)!.options].map((o) => o.text).sort()).toEqual([joined.name, own.name])
     expect(chooser(app)!.labels?.[0]?.textContent).toBe('Switch household')
+    expect(chooser(app)!.labels?.[0]?.className).toContain('sr-only')
+    expect([...section(app).querySelectorAll('li')].filter((li) => li.textContent?.includes('Switch household'))).toHaveLength(1)
     await choose(app, other.id)
 
     await vi.waitFor(() => expect(nameShown(app)).toBe(other.name))
@@ -96,6 +98,20 @@ describe('choosing the household, on the account page', () => {
     await app.router.push('/recipes')
     await vi.waitFor(() => expect(app.requests.some((r) => new URL(r.url).pathname === `/api/households/${joinedId}/recipes`)).toBe(true))
     expect(app.requests.some((r) => new URL(r.url).pathname.includes(ownId))).toBe(false)
+    app.stop()
+  })
+
+  it('closes an open form when the household changes', async () => {
+    const app = await open()
+    await vi.waitFor(() => expect(app.root.querySelector('[data-eater-add-open]')).not.toBeNull())
+    app.root.querySelector<HTMLElement>('[data-eater-add-open]')!.click()
+    await vi.waitFor(() => expect(app.root.querySelector('[data-eater-add-name]')).not.toBeNull())
+    const other = nameShown(app) === own.name ? joined : own
+
+    await choose(app, other.id)
+    await vi.waitFor(() => expect(app.root.textContent).toContain(eaters[other.id]![0]!.name))
+
+    expect(app.root.querySelector('[data-eater-add-name]')).toBeNull()
     app.stop()
   })
 

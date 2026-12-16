@@ -12,6 +12,8 @@ defineProps<{
   disabled?: boolean
   /** A quiet button-sized label in place of the wide file box; the file input stays the control. */
   compact?: boolean
+  /** With `compact`, for a row that shows the file's name itself: the label is outlined like a secondary button and the name is not drawn. */
+  inRow?: boolean
 }>()
 
 const id = useId()
@@ -48,10 +50,13 @@ watch(model, (file) => {
     />
     <label
       :for="id"
-      class="kf-hit inline-flex min-h-(--kf-control) cursor-pointer whitespace-nowrap items-center rounded-md px-(--kf-px) text-(length:--kf-control-text) font-medium text-ink hover:bg-sunken peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
+      :class="[
+        'kf-hit inline-flex min-h-(--kf-control) cursor-pointer items-center rounded-md px-(--kf-px) text-(length:--kf-control-text) font-medium whitespace-nowrap text-ink hover:bg-sunken peer-disabled:cursor-not-allowed peer-disabled:opacity-75 peer-disabled:hover:bg-transparent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary',
+        inRow ? 'ring ring-inset ring-default' : '',
+      ]"
       >{{ label }}</label
     >
-    <p v-if="chosen" class="break-all text-sm text-ink-muted" data-file-chosen>{{ chosen }}</p>
+    <p v-if="chosen && !inRow" class="break-all text-sm text-ink-muted" data-file-chosen>{{ chosen }}</p>
     <p v-if="error" class="text-error">{{ error }}</p>
   </div>
   <div v-else class="flex flex-col">
@@ -68,7 +73,7 @@ watch(model, (file) => {
       :disabled="disabled"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="[hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined"
-      class="min-h-(--kf-control) w-full min-w-0 rounded-md border border-line-strong bg-surface p-1 text-(length:--kf-field-text) text-ink file:mr-3 file:min-h-(--kf-control-sm) file:cursor-pointer file:rounded-md file:border-0 file:bg-sunken file:px-3 file:text-(length:--kf-field-text) file:font-medium file:text-ink"
+      class="min-h-(--kf-control) w-full min-w-0 rounded-md border border-line-strong bg-surface p-0.5 text-(length:--kf-field-text) text-ink file:mr-3 file:min-h-(--kf-control-sm) file:cursor-pointer file:rounded-md file:border-0 file:bg-sunken file:px-3 file:text-(length:--kf-field-text) file:font-medium file:text-ink"
       @change="changed"
     />
     <p v-if="chosen" class="break-all text-sm text-ink-muted" data-file-chosen>

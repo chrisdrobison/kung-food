@@ -104,19 +104,19 @@ describe('downloading everything', () => {
     return app
   }
 
-  it('is a section called Your data between Connect Claude and Sign out with a link to the archive', async () => {
+  it('is a section called Your data after Model usage, with a Download link in the Download everything row', async () => {
     const app = await openAccount()
     await vi.waitFor(() => expect(app.root.querySelector('a[data-download-everything]')).not.toBeNull())
     const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
     const link = section.querySelector<HTMLAnchorElement>('a[data-download-everything]')!
     const headings = [...app.root.querySelectorAll('main h2')].map((h) => h.textContent)
 
-    expect(link.textContent).toContain('Download everything')
+    expect(link.textContent).toContain('Download')
+    expect(link.getAttribute('aria-label')).toBe('Download everything')
+    expect(section.querySelector('li')!.textContent).toContain('Download everything')
     expect(link.getAttribute('href')).toBe(`/api/households/${householdId}/export`)
     expect(link.hasAttribute('download')).toBe(true)
-    expect(section.textContent).toContain('A zip of every recipe, saved version, photo and cookbook.')
-    expect(headings.indexOf('Your data')).toBe(headings.indexOf('Connect Claude') + 1)
-    expect(headings.indexOf('Sign out')).toBe(headings.indexOf('Your data') + 1)
+    expect(headings.indexOf('Your data')).toBe(headings.indexOf('Model usage') + 1)
     app.stop()
   })
 
@@ -127,13 +127,13 @@ describe('downloading everything', () => {
 
     expect(section.querySelector('a')).toBeNull()
     expect(section.querySelector('[data-download-everything]')!.hasAttribute('disabled')).toBe(true)
-    expect(section.textContent).toContain('Downloading needs a connection.')
+    expect(section.textContent).toContain('Downloading and bringing in an archive need a connection.')
     app.stop()
   })
 
   it('is disabled with its reason when the account page cannot reach the server', async () => {
     const app = await openAccount({ ...account, 'GET /api/auth/sign-in-methods': unreachable })
-    await vi.waitFor(() => expect(app.root.querySelector('[data-your-data]')!.textContent).toContain('Downloading needs a connection.'))
+    await vi.waitFor(() => expect(app.root.querySelector('[data-your-data]')!.textContent).toContain('Downloading and bringing in an archive need a connection.'))
 
     expect(app.root.querySelector('[data-your-data] a')).toBeNull()
     app.stop()
@@ -173,15 +173,20 @@ describe('bringing an archive in', () => {
     return app
   }
 
-  it('sits in Your data with a file field and a button that waits for a chosen file', async () => {
+  it('sits in Your data with Choose a zip, and shows the file’s name and Bring in only once a zip is chosen', async () => {
     const app = await openAccount()
     const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
     const input = section.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!
-    const start = section.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!
 
     expect(section.textContent).toContain('Bring in an archive')
+    expect(section.querySelector('[data-bring-in-archive] label')!.textContent).toBe('Choose a zip')
     expect(input.accept).toContain('.zip')
-    expect(start.disabled).toBe(true)
+    expect(section.querySelector('[data-bring-in-archive-start]')).toBeNull()
+    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array(20)], 'kung-food.zip')], configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await app.settle()
+    expect(section.querySelector('[data-archive-chosen]')!.textContent).toBe('kung-food.zip')
+    expect(section.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.disabled).toBe(false)
     expect(section.querySelector('[data-archive-progress]')).toBeNull()
     expect(section.querySelector('[data-archive-summary]')).toBeNull()
     app.stop()
@@ -193,8 +198,7 @@ describe('bringing an archive in', () => {
     const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
 
     expect(section.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!.disabled).toBe(true)
-    expect(section.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.disabled).toBe(true)
-    expect(section.textContent).toContain('Bringing in an archive needs a connection.')
+    expect(section.textContent).toContain('Downloading and bringing in an archive need a connection.')
     app.stop()
   })
 
@@ -235,7 +239,7 @@ describe('bringing an archive in', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-archive-progress]')).not.toBeNull())
 
     expect(app.root.querySelector('[data-archive-progress]')!.textContent).toContain('1 of 3 recipes looked at')
-    expect(app.root.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.disabled).toBe(true)
+    expect(app.root.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!.disabled).toBe(true)
     app.stop()
   })
 

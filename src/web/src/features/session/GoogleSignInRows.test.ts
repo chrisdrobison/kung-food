@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { chooseFromMenu, menuButton } from '@/test/menus'
 import { stubViewport } from '@/test/viewport'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
+let mounted: { unmount: () => void } | null = null
 
 const google = (subject: string) => ({ provider: 'google', subject, linkedAt: '2026-12-07T10:00:00Z' })
 const unlinkPath = (subject: string) => `DELETE /api/auth/external-logins/google/${subject}`
 
-const open = (methods: () => object, extra: Record<string, () => Response> = {}) =>
-  mountRoutedApp(
+const open = async (methods: () => object, extra: Record<string, () => Response> = {}) => {
+  const app = await mountRoutedApp(
     '/account',
     {
       'GET /api/auth/me': () => Response.json(cook),
@@ -19,8 +21,12 @@ const open = (methods: () => object, extra: Record<string, () => Response> = {})
     },
     true,
   )
+  mounted = app
+  return app
+}
 
 const rows = (root: HTMLElement) => root.querySelectorAll('[data-google-login]')
+const remove = (root: HTMLElement, at = 0) => chooseFromMenu([...root.querySelectorAll<HTMLButtonElement>('button[aria-label="More for Google"]')][at]!, 'Remove')
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
 const inDialog = (name: string) => dialog()!.querySelector<HTMLButtonElement>(`[data-google-${name}]`)!
 
@@ -30,6 +36,8 @@ beforeEach(() => {
   browser = stubPasskeyBrowser()
 })
 afterEach(() => {
+  mounted?.unmount()
+  mounted = null
   browser.restore()
   vi.unstubAllGlobals()
 })
@@ -44,7 +52,7 @@ describe('removing a Google sign-in', () => {
       },
     })
 
-    app.root.querySelector<HTMLElement>('[data-google-remove]')!.click()
+    await remove(app.root)
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     expect(dialog()!.textContent).toContain('You will no longer be able to sign in with this Google account.')
     expect(app.requests.some((r) => r.method === 'DELETE')).toBe(false)
@@ -58,7 +66,7 @@ describe('removing a Google sign-in', () => {
   it('removes nothing when the confirmation is cancelled', async () => {
     const app = await open(() => ({ passkeys: 1, externalLogins: [google('sub-1')] }))
 
-    app.root.querySelector<HTMLElement>('[data-google-remove]')!.click()
+    await remove(app.root)
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     inDialog('cancel').click()
 
@@ -77,9 +85,8 @@ describe('removing a Google sign-in', () => {
       },
     })
 
-    const removes = app.root.querySelectorAll<HTMLElement>('[data-google-remove]')
-    expect(removes.length).toBe(2)
-    removes[1]!.click()
+    expect(app.root.querySelectorAll('button[aria-label="More for Google"]').length).toBe(2)
+    await remove(app.root, 1)
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     inDialog('confirm').click()
 
@@ -93,7 +100,7 @@ describe('removing a Google sign-in', () => {
   it('gives the only way to sign in no button, and says why in one sentence', async () => {
     const app = await open(() => ({ passkeys: 0, externalLogins: [google('sub-1')] }))
 
-    expect(app.root.querySelector('[data-google-remove]')).toBeNull()
+    expect(menuButton(app.root, 'More for Google')).toBeNull()
     expect(app.root.querySelector('[data-google-only]')?.textContent).toBe('It is your only way to sign in.')
     app.stop()
   })
@@ -104,7 +111,7 @@ describe('removing a Google sign-in', () => {
         problem(409, 'It is the only way to sign in', 'This is the only way to sign in, so it cannot be removed.'),
     })
 
-    app.root.querySelector<HTMLElement>('[data-google-remove]')!.click()
+    await remove(app.root)
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     inDialog('confirm').click()
 
@@ -117,7 +124,7 @@ describe('removing a Google sign-in', () => {
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
     const app = await open(() => ({ passkeys: 1, externalLogins: [google('sub-1')] }))
 
-    expect(app.root.querySelector('[data-google-remove]')).toBeNull()
+    expect(menuButton(app.root, 'More for Google')).toBeNull()
     expect(app.root.querySelector('[data-google-offline]')?.textContent).toBe('Removing needs a connection.')
     app.stop()
   })

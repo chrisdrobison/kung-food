@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ImportDraftDetail } from '@/api'
-import { gapsOf, methodSentence } from './sourceFacts'
+import { aiMethodSentence, gapsOf } from './sourceFacts'
 
 const bare = { completeness: { hasName: false, hasIngredients: false, hasSteps: false, hasImage: false } } as ImportDraftDetail
 
@@ -14,14 +14,17 @@ describe('what an import says about its source', () => {
     expect(gapsOf(bare)[0]).toBe('No title was found on the page.')
   })
 
-  it('says pasted text was read from its headings', () => {
-    expect(methodSentence('PastedText')).toBe('Read from the headings in the text you pasted.')
-    expect(methodSentence('PastedText', true)).toBe('No Ingredients or Method heading was found in the text you pasted.')
+  it('says how an AI-read draft was made only when no notice already says AI can be wrong', () => {
+    const draft = (method: ImportDraftDetail['method'], needsAiReview: boolean) => ({ method, needsAiReview }) as ImportDraftDetail
+
+    expect(aiMethodSentence(draft('ImageRead', false))).toBe('Read by AI from a scan or photo, so check it against your file.')
+    expect(aiMethodSentence(draft('PageText', false))).toBe("The page has no recipe data, so AI copied the recipe from the page's text.")
+    expect(aiMethodSentence(draft('ImageRead', true))).toBeNull()
+    expect(aiMethodSentence(draft('PageText', true))).toBeNull()
   })
 
-  it('says file text was read from its headings, and says where the headings were missing', () => {
-    expect(methodSentence('DocumentText')).toBe('Read from the headings in the text taken from the file.')
-    expect(methodSentence('ImageRead')).toBe('Read by AI from a scan or photo, so check it against your file.')
-    expect(methodSentence('DocumentText', true)).toBe('No Ingredients or Method heading was found in the text taken from the file.')
+  it('says nothing about a draft read without AI', () => {
+    for (const method of ['JsonLd', 'Microdata', 'PastedText', 'DocumentText', 'PaprikaFile'] as const)
+      expect(aiMethodSentence({ method, needsAiReview: false } as ImportDraftDetail)).toBeNull()
   })
 })

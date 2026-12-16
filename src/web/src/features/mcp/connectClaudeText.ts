@@ -9,8 +9,6 @@ export const claudeCodeCommand = (address: string, token: string) =>
 
 const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
-export const madeWords = (at: string) => `Made on ${day(at)}`
-
 export const lastUsedWords = (at: string | null | undefined) => (at ? `Last used ${day(at)}` : 'Never used')
 
 export const lifetimeLabel = 'Stops working'

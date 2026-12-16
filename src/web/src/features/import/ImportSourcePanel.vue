@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ImportDraftDetail } from '@/api'
-import { gapsOf, hostOf, linkable, methodSentence, pageFacts } from './sourceFacts'
+import { aiMethodSentence, gapsOf, hostOf, linkable, pageFacts } from './sourceFacts'
 
 const props = defineProps<{ draft: ImportDraftDetail; sourceUrl: string; pastedText?: string | null; fileName?: string | null }>()
 
@@ -11,13 +11,14 @@ const scan = computed(() => props.draft.method === 'ImageRead')
 const host = computed(() => hostOf(props.sourceUrl))
 const gaps = computed(() => gapsOf(props.draft, pasted.value))
 const facts = computed(() => pageFacts(props.draft))
+const method = computed(() => aiMethodSentence(props.draft))
 </script>
 
 <template>
-  <section v-if="pasted" aria-labelledby="import-source" class="space-y-3 rounded-lg border border-line bg-surface p-4" data-source-panel>
+  <section v-if="pasted" aria-labelledby="import-source" class="space-y-3" data-source-panel>
     <h2 id="import-source" class="text-lg font-semibold">{{ scan ? 'The file' : file ? "The file's text" : 'The pasted text' }}</h2>
     <p v-if="file && fileName" class="break-all font-semibold" data-source-file>{{ fileName }}</p>
-    <p data-source-method>{{ methodSentence(draft.method, draft.unsplit) }}</p>
+    <p v-if="method" data-source-method>{{ method }}</p>
 
     <div v-if="gaps.length > 0" data-source-gaps>
       <h3 class="font-semibold">{{ scan ? 'What the file did not give' : 'What the text did not give' }}</h3>
@@ -43,7 +44,7 @@ const facts = computed(() => pageFacts(props.draft))
     >{{ pastedText }}</div>
   </section>
 
-  <section v-else aria-labelledby="import-source" class="space-y-3 rounded-lg border border-line bg-surface p-4" data-source-panel>
+  <section v-else aria-labelledby="import-source" class="space-y-3" data-source-panel>
     <h2 id="import-source" class="text-lg font-semibold">The page</h2>
     <p>
       <a v-if="linkable(sourceUrl)" :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="font-semibold underline" data-source-link>
@@ -51,8 +52,7 @@ const facts = computed(() => pageFacts(props.draft))
       </a>
       <span v-else class="font-semibold">{{ draft.title || host }}</span>
     </p>
-    <p class="text-ink-muted" data-source-host>{{ host }}</p>
-    <p data-source-method>{{ methodSentence(draft.method) }}</p>
+    <p v-if="method" data-source-method>{{ method }}</p>
     <p v-if="draft.author" data-source-author>Author: {{ draft.author }}</p>
 
     <div v-if="gaps.length > 0" data-source-gaps>

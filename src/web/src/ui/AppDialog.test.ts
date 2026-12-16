@@ -57,4 +57,27 @@ describe('AppDialog', () => {
     await vi.waitFor(() => expect(open.value).toBe(false))
     await vi.waitFor(() => expect(document.activeElement).toBe(opener()))
   })
+
+  it('puts focus where focusAfterClose says when it closes, instead of back on the opener', async () => {
+    const open = ref(false)
+    const target = document.createElement('button')
+    document.body.append(target)
+    const wrapper = mountApp(() => [
+      h(AppButton, { label: 'Open dialog', onClick: () => (open.value = true) }),
+      h(
+        AppDialog,
+        { title: 'Make it', open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), focusAfterClose: () => target },
+        { default: () => h('p', 'Body'), actions: () => h('button', { type: 'button' }, 'Close') },
+      ),
+    ])
+    const opener = wrapper.root.querySelector<HTMLButtonElement>('button')!
+    opener.focus()
+    opener.click()
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).not.toBeNull())
+
+    open.value = false
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(target))
+    target.remove()
+  })
 })

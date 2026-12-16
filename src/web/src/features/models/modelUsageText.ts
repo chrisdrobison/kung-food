@@ -16,6 +16,6 @@ const resetDay = (at: string) => new Date(at).toLocaleDateString('en-GB', { day:
 
 export const usageSentence = (usage: ModelUsageDetail) => {
   if (!usage.modelConfigured) return notConfigured
-  if (usage.budgetSpent) return `This month’s budget is spent. It starts again on ${resetDay(usage.resetsAt)} (UTC).`
-  return `Used ${moneyWords(usage.spentUsd)} of ${moneyWords(usage.capUsd)} this month.`
+  if (usage.budgetSpent) return `The budget is spent. It starts again on ${resetDay(usage.resetsAt)} (UTC).`
+  return `Used ${moneyWords(usage.spentUsd)} of ${moneyWords(usage.capUsd)}`
 }

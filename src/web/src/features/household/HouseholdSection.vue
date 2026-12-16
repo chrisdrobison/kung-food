@@ -3,19 +3,23 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { ApiProblem } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import { failureOf } from '@/features/recipe/recipeSource'
+import AccountNameForm from '@/features/account/AccountNameForm.vue'
+import AccountRow from '@/features/account/AccountRow.vue'
+import AccountRows from '@/features/account/AccountRows.vue'
+import AccountSection from '@/features/account/AccountSection.vue'
+import { formKey, useOpenForm } from '@/features/account/openForm'
 import AppAlert from '@/ui/AppAlert.vue'
-import AppButton from '@/ui/AppButton.vue'
-import AppField from '@/ui/AppField.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
 import AppSelect from '@/ui/AppSelect.vue'
-import { householdNameRefusal, maxHouseholdNameLength, needsConnectionToRename } from './householdNames'
+import { householdNameRefusal, needsConnectionToRename } from './householdNames'
 import { renameCurrentHousehold } from './householdSource'
 import type { HouseholdView } from './useHousehold'
 
 const props = defineProps<{ view: HouseholdView; offline?: boolean }>()
 
 const online = useOnline()
+const openForm = useOpenForm()
 const root = ref<HTMLElement | null>(null)
-const editing = ref(false)
 const name = ref('')
 const nameError = ref<string | undefined>()
 const problem = ref<string | null>(null)
@@ -24,6 +28,7 @@ const announcement = ref('')
 
 const isOwner = computed(() => props.view.household?.role === 'Owner')
 const blocked = computed(() => !!props.offline || !online.value)
+const editing = computed(() => openForm.value === formKey.household)
 
 const options = computed(() => props.view.households.map((h) => ({ label: h.name, value: h.id })))
 
@@ -31,7 +36,6 @@ watch(
   () => props.view.household?.id,
   (next, previous) => {
     if (previous && next !== previous) {
-      editing.value = false
       nameError.value = undefined
       problem.value = null
       if (props.view.household) announcement.value = `You are now in ${props.view.household.name}.`
@@ -52,12 +56,12 @@ function start() {
   name.value = props.view.household?.name ?? ''
   nameError.value = undefined
   problem.value = null
-  editing.value = true
+  openForm.value = formKey.household
   void focus('[data-household-name-input]')
 }
 
 function stop() {
-  editing.value = false
+  if (editing.value) openForm.value = null
   nameError.value = undefined
   void focus('[data-household-rename]')
 }
@@ -90,54 +94,53 @@ async function save() {
 </script>
 
 <template>
-  <section ref="root" aria-labelledby="household" class="rounded-lg border border-line bg-surface p-4 sm:p-6" data-household>
-    <h2 id="household" class="text-lg font-semibold">Your household</h2>
-    <p class="sr-only" role="status" aria-live="polite" data-household-announcement>{{ announcement }}</p>
+  <AccountSection id="household" title="Household" data-household>
+    <div ref="root">
+      <p class="sr-only" role="status" aria-live="polite" data-household-announcement>{{ announcement }}</p>
 
-    <AppAlert v-if="view.failure" tone="caution" class="mt-4" data-household-load-failed>{{ view.failure }}</AppAlert>
-    <p v-else-if="!view.household" class="mt-4 text-ink-muted">Loading…</p>
-    <template v-else>
-      <form v-if="editing" class="mt-4 space-y-3" novalidate @submit.prevent="save" @keydown.esc.prevent="stop">
-        <AppField
-          v-model="name"
-          label="Household name"
-          name="household-name"
-          autocomplete="off"
-          :hint="`Up to ${maxHouseholdNameLength} characters`"
-          :error="nameError"
-          :input-attrs="{ 'data-household-name-input': '' }"
-          @update:model-value="nameError = undefined"
-        />
-        <div class="flex flex-wrap gap-2">
-          <AppButton type="submit" label="Save" :loading="working" :disabled="blocked" data-household-save />
-          <AppButton variant="secondary" label="Cancel" :disabled="working" data-household-cancel @click="stop" />
-        </div>
-      </form>
-      <div v-else class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <span class="min-w-0 break-words font-medium" data-household-name>{{ view.household.name }}</span>
-        <AppButton
-          v-if="isOwner"
-          variant="quiet"
-          label="Rename"
-          aria-label="Rename the household"
-          :disabled="blocked"
-          data-household-rename
-          @click="start"
-        />
-      </div>
-      <AppSelect
-        v-if="options.length > 1"
-        class="mt-4"
-        label="Switch household"
-        name="household"
-        :model-value="view.household.id"
-        :options="options"
-        data-household-choose
-        @update:model-value="choose"
-      />
-      <p v-if="isOwner && blocked" class="mt-2 text-ink-muted" data-household-offline>{{ needsConnectionToRename }}</p>
-    </template>
+      <AppAlert v-if="view.failure" tone="caution" data-household-load-failed>{{ view.failure }}</AppAlert>
+      <p v-else-if="!view.household" class="py-2 text-ink-muted">Loading…</p>
+      <template v-else>
+        <AccountRows>
+          <li v-if="editing">
+            <AccountNameForm
+              v-model="name"
+              label="Household name"
+              submit-label="Save"
+              :error="nameError"
+              :working="working"
+              :disabled="blocked"
+              :input-attrs="{ 'data-household-name-input': '' }"
+              :submit-attrs="{ 'data-household-save': '' }"
+              :cancel-attrs="{ 'data-household-cancel': '' }"
+              @update:model-value="nameError = undefined"
+              @submit="save"
+              @cancel="stop"
+            />
+          </li>
+          <AccountRow v-else name="Name">
+            <span data-household-name>{{ view.household.name }}</span>
+            <template v-if="isOwner" #action>
+              <AppIconButton icon="lucide:pencil" label="Rename the household" :disabled="blocked" data-household-rename @click="start" />
+            </template>
+          </AccountRow>
+          <AccountRow v-if="options.length > 1" name="Switch household">
+            <AppSelect
+              class="max-w-64"
+              label="Switch household"
+              hide-label
+              name="household"
+              :model-value="view.household.id"
+              :options="options"
+              data-household-choose
+              @update:model-value="choose"
+            />
+          </AccountRow>
+        </AccountRows>
+        <p v-if="isOwner && blocked" class="mt-2 text-sm text-ink-muted" data-household-offline>{{ needsConnectionToRename }}</p>
+      </template>
 
-    <AppAlert v-if="problem" tone="caution" title="Could not rename the household" class="mt-4" data-household-problem>{{ problem }}</AppAlert>
-  </section>
+      <AppAlert v-if="problem" tone="caution" title="Could not rename the household" class="mt-3" data-household-problem>{{ problem }}</AppAlert>
+    </div>
+  </AccountSection>
 </template>

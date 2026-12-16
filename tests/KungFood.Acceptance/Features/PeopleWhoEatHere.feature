@@ -6,7 +6,7 @@ Feature: People who eat here
     And my household has a recipe "Lentil soup" with the ingredient "lentils" and the step "Simmer."
     When I open my account
     And I add the person "Robin" to my household
-    Then "Robin" is also listed under the foods someone does not eat
+    Then "Robin" can have foods they do not eat set
     When I open my recipes
     And I open the recipe "Lentil soup"
     And I open the cook form

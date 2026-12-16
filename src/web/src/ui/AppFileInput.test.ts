@@ -1,5 +1,5 @@
 import { h, ref } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mountApp } from '@/test/mountApp'
 import AppFileInput from './AppFileInput.vue'
 
@@ -87,5 +87,13 @@ describe('AppFileInput', () => {
     await wrapper.vm.$nextTick()
     expect(model.value).toBeNull()
     expect(wrapper.root.querySelector('[data-file-chosen]')).toBeNull()
+  })
+
+  it('in a row is an outlined label, and leaves the chosen file’s name to the row', () => {
+    const { wrapper, choose } = mountInput({ compact: true, inRow: true })
+    choose(file('archive.zip', 2048))
+
+    expect(wrapper.root.querySelector('label')!.className).toContain('ring')
+    return vi.waitFor(() => expect(wrapper.root.querySelector('[data-file-chosen]')).toBeNull())
   })
 })

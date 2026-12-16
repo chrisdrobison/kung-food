@@ -41,7 +41,6 @@ async function submit() {
     <div>
       <p class="font-heading text-xl font-semibold">Kung Food</p>
       <h1 class="mt-4 text-2xl font-semibold">Sign in</h1>
-      <p class="mt-2 text-ink-muted">Use the passkey saved on this device.</p>
     </div>
 
     <div v-if="refused" ref="notice">
