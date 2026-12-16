@@ -12,13 +12,13 @@ import AppSelect from '@/ui/AppSelect.vue'
 import { addMeal, failureMessage, needsConnection } from './planningSource'
 import { addDays, dayInWords, localDate, mondayOf, weekDays } from './weekDates'
 
-const props = defineProps<{ recipeId: string; title: string; scale: string; offline?: boolean }>()
+const props = defineProps<{ recipeId: string; title: string; scale: string; offline?: boolean; label?: string; describedby?: string }>()
 const emit = defineEmits<{ planned: [] }>()
 
 const online = useOnline()
 const blocked = computed(() => props.offline || !online.value)
 const open = ref(false)
-const noteId = `plan-this-note-${props.recipeId}`
+const noteId = props.describedby ?? `plan-this-note-${props.recipeId}`
 
 const day = ref(localDate())
 const options = ref<{ label: string; value: string }[]>([])
@@ -60,13 +60,13 @@ async function plan() {
   <span class="inline-flex flex-col">
     <AppButton
       variant="secondary"
-      label="Plan this"
+      :label="label ?? 'Plan this'"
       :disabled="blocked"
       :aria-describedby="blocked ? noteId : undefined"
       data-plan-this
       @click="show"
     />
-    <span v-if="blocked" :id="noteId" class="text-sm text-ink-muted" data-plan-offline>{{ needsConnection }}</span>
+    <span v-if="blocked && !describedby" :id="noteId" class="text-sm text-ink-muted" data-plan-offline>{{ needsConnection }}</span>
     <AppDialog v-model:open="open" title="Plan this" :description="`Choose a day for ${title}.`">
       <div v-if="planned" class="space-y-3" data-plan-this-done>
         <p>Planned for {{ dayInWords(planned) }}.</p>

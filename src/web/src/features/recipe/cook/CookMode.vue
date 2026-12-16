@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppIcon from '@/ui/AppIcon.vue'
+import AppInfo from '@/ui/AppInfo.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import { useMediaQuery } from '@/layout/useMediaQuery'
 import CookedThisButton from '@/features/cookLog/CookedThisButton.vue'
@@ -266,14 +267,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
               <span data-name>{{ ingredientLabel(ingredient) }}</span>
             </li>
           </ul>
-          <p v-if="hasEstimate(linked)" class="mt-2 text-sm text-ink-muted" data-weight-note>{{ weightNote }}</p>
+          <div v-if="hasEstimate(linked)" class="mt-1 flex justify-end">
+            <AppInfo label="About estimated weights" portal="#kf-night"><p data-weight-note>{{ weightNote }}</p></AppInfo>
+          </div>
         </section>
       </div>
       <div v-if="current === total" class="mx-auto max-w-[40rem] pb-4" data-cook-done>
         <CookedThisButton :recipe-id="recipe.id" :scale="scale" :offline="offline" portal="#kf-night" large />
       </div>
       <div class="mx-auto max-w-[40rem] space-y-1 pb-4 text-sm text-ink-muted">
-        <p v-if="offline" data-offline-note>Showing the copy saved on this device.</p>
         <p v-if="wakeUnavailable" data-wake-note>This browser may let the screen sleep.</p>
       </div>
     </div>
@@ -312,7 +314,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
     </AppSheet>
 
     <AppSheet v-model:open="panelOpen" title="Ingredients" portal="#kf-night">
-      <p v-if="recipe.groups.every((group) => group.ingredients.length === 0)" class="text-ink-muted">This recipe has no ingredients.</p>
       <section
         v-for="group in recipe.groups"
         :key="group.id"
@@ -335,7 +336,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
           </li>
         </ul>
       </section>
-      <p v-if="hasEstimate(allIngredients)" class="text-sm text-ink-muted" data-weight-note>{{ weightNote }}</p>
+      <div v-if="hasEstimate(allIngredients)" class="flex justify-end">
+        <AppInfo label="About estimated weights" portal="#kf-night"><p data-weight-note>{{ weightNote }}</p></AppInfo>
+      </div>
     </AppSheet>
   </div>
 </template>

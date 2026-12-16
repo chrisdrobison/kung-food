@@ -87,46 +87,48 @@ async function remove(label: string) {
 
 <template>
   <UFormField :label="label" :hint="hint" :error="error" :ui="{ label: 'block flex-1 pb-1', container: 'mt-0' }">
-    <ul v-if="tags.length > 0" class="mb-2 flex flex-wrap gap-2 pointer-coarse:gap-3" data-tag-chips>
-      <li
-        v-for="tag in tags"
-        :key="tag"
-        data-tag-chip
-        class="flex min-h-(--kf-chip) items-center gap-1 rounded-full bg-sunken pr-0.5 pl-3 text-ink ring-1 ring-line"
-      >
-        <span class="break-all">{{ tag }}</span>
-        <button
-          type="button"
-          class="kf-focus-host kf-hit flex min-h-(--kf-chip) min-w-(--kf-chip) items-center justify-center rounded-full"
-          :aria-label="`Remove tag ${tag}`"
-          :disabled="disabled"
-          @click="remove(tag)"
+    <div class="flex flex-wrap items-center gap-2 pointer-coarse:gap-3">
+      <ul v-if="tags.length > 0" class="contents" data-tag-chips>
+        <li
+          v-for="tag in tags"
+          :key="tag"
+          data-tag-chip
+          class="flex min-h-(--kf-chip) items-center gap-1 rounded-full bg-sunken pr-0.5 pl-3 text-ink ring-1 ring-line"
         >
-          <AppIcon name="lucide:x" aria-hidden="true" />
-        </button>
-      </li>
-    </ul>
-    <UInput
-      ref="field"
-      v-model="query"
-      :name="name"
-      :maxlength="maxlength"
-      :disabled="disabled"
-      autocomplete="off"
-      enterkeyhint="done"
-      size="md"
-      class="w-full"
-      :ui="{ base: 'min-h-(--kf-control) px-(--kf-px) text-(length:--kf-field-text)' }"
-      role="combobox"
-      aria-autocomplete="list"
-      :aria-expanded="open"
-      :aria-controls="open ? listId : undefined"
-      :aria-activedescendant="open && active >= 0 ? optionId(active) : undefined"
-      @input="typed"
-      @keydown="keydown"
-      @focus="dismissed = false"
-      @blur="dismissed = true"
-    />
+          <span class="break-all">{{ tag }}</span>
+          <button
+            type="button"
+            class="kf-focus-host kf-hit flex min-h-(--kf-chip) min-w-(--kf-chip) items-center justify-center rounded-full"
+            :aria-label="`Remove tag ${tag}`"
+            :disabled="disabled"
+            @click="remove(tag)"
+          >
+            <AppIcon name="lucide:x" aria-hidden="true" />
+          </button>
+        </li>
+      </ul>
+      <UInput
+        ref="field"
+        v-model="query"
+        :name="name"
+        :maxlength="maxlength"
+        :disabled="disabled"
+        autocomplete="off"
+        enterkeyhint="done"
+        size="md"
+        class="min-w-40 flex-1"
+        :ui="{ base: 'min-h-(--kf-control) px-(--kf-px) text-(length:--kf-field-text)' }"
+        role="combobox"
+        aria-autocomplete="list"
+        :aria-expanded="open"
+        :aria-controls="open ? listId : undefined"
+        :aria-activedescendant="open && active >= 0 ? optionId(active) : undefined"
+        @input="typed"
+        @keydown="keydown"
+        @focus="dismissed = false"
+        @blur="dismissed = true"
+      />
+    </div>
     <ul
       v-if="open"
       :id="listId"

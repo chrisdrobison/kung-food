@@ -8,6 +8,17 @@ class ResizeObserverStub {
 
 globalThis.ResizeObserver ??= ResizeObserverStub
 
+class IntersectionObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return []
+  }
+}
+
+globalThis.IntersectionObserver ??= IntersectionObserverStub as unknown as typeof IntersectionObserver
+
 window.matchMedia ??= ((query: string) => ({
   matches: false,
   media: query,

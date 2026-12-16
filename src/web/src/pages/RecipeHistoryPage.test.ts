@@ -5,6 +5,7 @@ import type { RecipeChangeDetail, RecipeVersionSummary } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
+import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { frac, household, householdId, line, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -104,7 +105,7 @@ describe('the history of a recipe saved three times', () => {
     const app = await openHistory()
     const lists = entries(app).map((e) => [...e.querySelectorAll('[data-changes] li')].map((li) => li.textContent))
     expect(lists).toEqual([['Added 1 tsp salt to For the sauce'], ['Flour: 2 cups → 3 cups'], []])
-    expect(entries(app)[2]!.textContent).toContain('The first version that was kept.')
+    expect(entries(app)[2]!.textContent).not.toContain('The first version that was kept.')
   })
 
   it('asks for the changes of each version since the one before it', async () => {
@@ -113,9 +114,18 @@ describe('the history of a recipe saved three times', () => {
     expect(asked.sort()).toEqual(['2<-1', '3<-2'])
   })
 
-  it('offers to restore every version but the current one', async () => {
+  it('offers to restore every version but the current one, in a menu on its row', async () => {
     const app = await openHistory()
-    expect(entries(app).map((e) => !!buttonIn(e, 'Restore this version'))).toEqual([false, true, true])
+    expect(entries(app).map((e) => !!menuButton(e, `More for version ${e.querySelector('h2')!.textContent!.match(/\d+/)![0]}`))).toEqual([false, true, true])
+    expect(buttonIn(entries(app)[1]!, 'Restore this version')).toBeUndefined()
+    await openMenu(menuButton(entries(app)[1]!, 'More for version 2')!)
+    expect(entryNamed('Restore this version')).toBeDefined()
+  })
+
+  it('has a link back to the recipe above the title', async () => {
+    const app = await openHistory()
+    expect(app.root.querySelector('[data-back-to-recipe]')!.getAttribute('href')).toBe(`/recipes/${soupId}`)
+    expect(app.root.querySelector('main h1')!.textContent).toBe('History of Lentil soup')
   })
 
   it('works on a phone width', async () => {
@@ -140,8 +150,9 @@ describe('the history of a recipe saved three times', () => {
 
   it('says so for a recipe with no kept versions', async () => {
     const app = await openHistory(1360, online({ [`GET ${base}/versions`]: () => Response.json([]) }))
-    expect(app.root.querySelector('main')!.textContent).toContain('No versions yet.')
+    expect(app.root.querySelector('main')!.textContent).not.toContain('No versions yet.')
     expect(entries(app)).toHaveLength(0)
+    expect(app.root.querySelector('main ol')).toBeNull()
   })
 })
 
@@ -153,7 +164,7 @@ describe('restoring a version', () => {
   ]
 
   async function ask(app: Mounted, index: number) {
-    buttonIn(entries(app)[index]!, 'Restore this version')!.click()
+    await chooseFromMenu(menuButton(entries(app)[index]!, `More for version ${3 - index}`)!, 'Restore this version')
     await flushPromises()
   }
 
@@ -163,7 +174,7 @@ describe('restoring a version', () => {
     expect(entries(app)[2]!.textContent).toContain('saved again as a new version, so nothing is lost')
     buttonIn(entries(app)[2]!, 'Cancel')!.click()
     await flushPromises()
-    expect(buttonIn(entries(app)[2]!, 'Restore this version')).toBeDefined()
+    expect(menuButton(entries(app)[2]!, 'More for version 1')).not.toBeNull()
     expect(app.requests.some((r) => r.method === 'POST')).toBe(false)
   })
 

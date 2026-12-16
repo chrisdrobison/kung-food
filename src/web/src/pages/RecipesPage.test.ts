@@ -38,9 +38,23 @@ describe('the recipes list', () => {
             { id: 'b', title: 'Apple pie', createdAt: '2026-12-02T00:00:00Z' },
           ]),
       })
-    const links = [...app.root.querySelectorAll<HTMLAnchorElement>('main ul a')]
+    const links = [...app.root.querySelectorAll<HTMLAnchorElement>('main ul a[data-recipe-card]')]
     expect(links.map((a) => a.textContent?.trim())).toEqual(['Zucchini bread', 'Apple pie'])
     expect(links[0]!.getAttribute('href')).toBe(`/recipes/${soupId}`)
+  })
+
+  it('centres a one line title on its photo on a phone, in the list and in a cookbook alike', async () => {
+    const app = await open({
+      ...online,
+      [listPath]: () => Response.json([{ id: soupId, title: 'Apple pie', createdAt: '2026-12-02T00:00:00Z' }]),
+    })
+
+    const link = app.root.querySelector<HTMLAnchorElement>('main ul a[data-recipe-card]')!
+    expect(link.className).toContain('max-sm:flex')
+    expect(link.className).toContain('max-sm:flex-col')
+    expect(link.className).toContain('max-sm:justify-center')
+    expect(link.parentElement!.className).toContain('max-sm:items-center')
+    expect(link.closest('[data-recipe-card-box]')!.className).toContain('items-center')
   })
 
   it('offers the four ways to add a recipe in a menu, with Add as the one filled button', async () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ApiProblem } from '@/api'
 import { failureOf } from '@/features/recipe/recipeSource'
@@ -25,7 +25,7 @@ const props = defineProps<{ recipeId: string; title: string; offline?: boolean }
 const holding = ref<RecipeCookbook[]>([])
 const all = ref<CookbookSummary[]>([])
 const loaded = ref(false)
-const open = ref(false)
+const open = defineModel<boolean>('open', { default: false })
 const status = ref('')
 const problem = ref<string | null>(null)
 const busy = ref<string | null>(null)
@@ -48,12 +48,14 @@ async function load() {
 }
 void load()
 
-function ask() {
+watch(open, (now) => {
+  if (!now) return
   problem.value = null
   status.value = ''
   nameError.value = undefined
-  open.value = true
-}
+})
+
+defineExpose({ loaded })
 
 async function toggle(cookbook: { id: string; name: string }, on: boolean) {
   if (busy.value) return
@@ -109,22 +111,17 @@ async function create() {
 </script>
 
 <template>
-  <section v-if="loaded && !offline" class="mt-3" aria-label="Cookbooks" data-recipe-cookbooks>
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p v-if="holding.length > 0" class="min-w-0 break-words" data-recipe-cookbook-links>
-        In
-        <template v-for="(cookbook, at) in holding" :key="cookbook.id">
-          <RouterLink :to="`/cookbooks/${cookbook.id}`" class="underline" data-recipe-cookbook-link>{{ cookbook.name }}</RouterLink
-          ><template v-if="at < holding.length - 1">, </template>
-        </template>
-      </p>
-      <p v-else class="text-ink-muted" data-recipe-cookbook-none>Not in a cookbook yet.</p>
-      <AppButton variant="quiet" label="Cookbooks" data-recipe-cookbooks-open @click="ask" />
-    </div>
-    <AppDialog v-model:open="open" title="Cookbooks" :description="`Choose the cookbooks that hold ${title}.`">
+  <section v-if="loaded && !offline" aria-label="Cookbooks" data-recipe-cookbooks>
+    <p v-if="holding.length > 0" class="mt-3 min-w-0 break-words" data-recipe-cookbook-links>
+      In
+      <template v-for="(cookbook, at) in holding" :key="cookbook.id">
+        <RouterLink :to="`/cookbooks/${cookbook.id}`" class="underline" data-recipe-cookbook-link>{{ cookbook.name }}</RouterLink
+        ><template v-if="at < holding.length - 1">, </template>
+      </template>
+    </p>
+    <AppDialog v-model:open="open" title="Cookbooks">
       <div class="space-y-3" data-recipe-cookbooks-panel>
-        <p v-if="all.length === 0" class="text-ink-muted">You have no cookbooks yet.</p>
-        <ul v-else class="grid">
+        <ul v-if="all.length > 0" class="grid">
           <li v-for="cookbook in all" :key="cookbook.id">
             <AppCheckbox
               :model-value="held.has(cookbook.id)"

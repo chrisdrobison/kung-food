@@ -27,12 +27,13 @@ const match = computed(() =>
 </script>
 
 <template>
-  <RouterLink
-    :to="`/recipes/${recipe.id}`"
-    class="flex min-h-(--kf-target) items-center gap-3 no-underline sm:block"
-    data-recipe-card
-  >
-    <span class="block size-15 shrink-0 overflow-hidden rounded-lg sm:aspect-4/3 sm:size-auto sm:w-full">
+  <div class="flex items-center gap-3 sm:block" data-recipe-card-box>
+    <RouterLink
+      :to="`/recipes/${recipe.id}`"
+      tabindex="-1"
+      aria-hidden="true"
+      class="block size-15 shrink-0 overflow-hidden rounded-lg sm:aspect-4/3 sm:size-auto sm:w-full"
+    >
       <AppPhoto
         v-if="facts"
         fill
@@ -50,11 +51,14 @@ const match = computed(() =>
       <span v-else class="flex size-full items-center justify-center bg-sunken text-ink-muted" data-recipe-thumbnail-empty aria-hidden="true">
         <AppIcon name="lucide:image" class="size-6" />
       </span>
-    </span>
-    <span class="min-w-0 sm:mt-2 sm:block">
-      <span class="block break-words font-semibold text-ink sm:line-clamp-2" data-recipe-title>{{ recipe.title }}</span>
-      <span v-if="line" data-recipe-line class="block text-sm text-ink-muted">{{ line }}</span>
-      <span v-if="match" data-match-line class="block break-words text-sm text-ink-muted">{{ match }}</span>
-    </span>
-  </RouterLink>
+    </RouterLink>
+    <div class="flex min-w-0 flex-1 items-start gap-1 max-sm:items-center sm:mt-2">
+      <RouterLink :to="`/recipes/${recipe.id}`" class="block min-h-(--kf-target) min-w-0 flex-1 no-underline max-sm:flex max-sm:flex-col max-sm:justify-center" data-recipe-card>
+        <span class="block break-words font-semibold text-ink sm:line-clamp-2" data-recipe-title>{{ recipe.title }}</span>
+        <span v-if="line" data-recipe-line class="block text-sm text-ink-muted">{{ line }}</span>
+        <span v-if="match" data-match-line class="block break-words text-sm text-ink-muted">{{ match }}</span>
+      </RouterLink>
+      <slot name="menu" />
+    </div>
+  </div>
 </template>

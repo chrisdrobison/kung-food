@@ -54,7 +54,7 @@ Saffron means caution only (the chip tones). The side bar, current destination a
 
 - Window 64 rem (1024 px) and wider: left sidebar of 15 rem with the four destinations as icon and label rows, and the content to its right. Narrower: a bottom bar with the four destinations as icon over label, padded for the device's safe areas. Both show the same items in the same order: Recipes, Plan, Pantry, List, then the account entry (see below).
 - The current destination has `aria-current="page"`, bold text on the soft accent ground, so it never relies on colour alone. The desktop side bar has its own ground (side bar). A recipe page keeps Recipes current.
-- Recipe panels follow their container, not the window: three columns (Ingredients, Method, Context) from 900 px of content width, tabs (Ingredients, Method, Notes) below. At 1360 px the sidebar leaves about 1120 px, so three columns; at 390 px, tabs with the bottom bar showing.
+- Recipe panels follow their container, not the window: from 900 px of content width two columns, the ingredients (20 rem, kept in view while the page scrolls) and the method with the notes under it; tabs (Ingredients, Method and, when there are notes, Notes) below. At 1360 px the sidebar leaves about 1120 px, so two columns; at 390 px, tabs with the bottom bar showing. See [ADR 0086](../decisions/0086-ingredients-first-and-one-line-editor.md).
 - A "Skip to content" link is the first focus stop and moves focus to `main`.
 
 ### Light theme
@@ -107,7 +107,7 @@ An explanation is one short sentence: aim for 12 words, never more than 18. A cl
 
 ## Screens still to design
 
-1. Recipe editor with grouped ingredients.
+1. Recipe editor with grouped ingredients. Done in epic 340 (issue 343): see "The recipe page and the editor" below.
 2. Import review (source beside draft).
 3. Week plan on desktop.
 4. Pantry and photo capture confirmation.
@@ -124,4 +124,12 @@ Tags are added in the editor with suggestions from the household's tags, shown a
 
 ## The recipe photo
 
-The recipe view has a photo area above the title: a banner (4:3 on a phone, 16:9 from the `md` breakpoint, at most 24rem tall, cropped to fill) with its blurhash painted behind it, so the title is on the first screen, and no photo area when there is no photo. Adding, replacing and removing the photo are in the editor, not the reading view, and are sent only by Save. The recipe list shows a 4:3 photo in a grid from 640 px, a 60 px photo in a row below, or a neutral tile. See [ADR 0033](../decisions/0033-recipe-photos.md) and [ADR 0036](../decisions/0036-photo-saved-with-the-recipe.md).
+The recipe view has the photo beside the title, on the right: 4:3 and 15 rem wide from 640 px, an 88 px square below that, cropped to fill, with its blurhash painted behind it, so the first ingredient is on the first screen, and no photo area when there is no photo. Adding, replacing and removing the photo are in the editor, not the reading view, and are sent only by Save. The recipe list shows a 4:3 photo in a grid from 640 px, a 60 px photo in a row below, or a neutral tile. See [ADR 0033](../decisions/0033-recipe-photos.md) and [ADR 0036](../decisions/0036-photo-saved-with-the-recipe.md).
+
+## The recipe page and the editor
+
+The header is the title and the photo side by side, with everything above the ingredients in the column beside the photo (the photo spans two rows from 640 px), the source (only for an assistant or a page), one line of facts that includes when it was last cooked, a warning for each food an eater must avoid, then the buttons: Cook (the one filled button), Plan, Add to shopping, Cooked this and a menu "More for this recipe" (Edit, Cookbooks, History, Download, Delete last). What needs a connection is said once in one line. The ingredients stay in view beside the method; the weight note is behind an info button beside Units.
+
+A cookbook page has Add recipes as its one filled button and a menu for editing, changing the order and deleting; each recipe card has a menu to remove it from the cookbook. History is a ruled list with Restore this version in a menu on each row. The Cooked section lists each cook with one menu (Edit, Delete) and is not drawn for a recipe never cooked.
+
+The editor has a bar at the top with the title, Cancel and Save recipe (the one filled button; "Save" on a phone). An ingredient, a group, a step and a note are each one line with a handle and a menu; the parts of an ingredient open when they have an error or the reader or AI was unsure of the line. See [ADR 0086](../decisions/0086-ingredients-first-and-one-line-editor.md); screenshots in `doc/screenshots/343-recipe-page-cookbooks-editor/`.

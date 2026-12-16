@@ -30,17 +30,18 @@ public sealed class CookbooksScreen(Device device)
         await Main.GetByRole(AriaRole.Button, new() { Name = "New cookbook" }).ClickAsync();
         await Dialog.GetByRole(AriaRole.Textbox, new() { Name = "Name" }).FillAsync(name);
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Create cookbook" }).ClickAsync();
-        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = name, Exact = true }))
-            .ToBeVisibleAsync();
+        await Expect(Main.Locator("[data-cookbook-name]")).ToContainTextAsync(name);
     }
 
-    public async Task ShouldBeEmptyAsync() =>
-        await Expect(Main.Locator("[data-cookbook-empty]")).ToBeVisibleAsync();
+    public async Task ShouldBeEmptyAsync()
+    {
+        await Expect(Main.Locator("[data-cookbook-name]")).ToBeVisibleAsync();
+        await Expect(Rows).ToHaveCountAsync(0);
+    }
 
     public async Task PutTheOpenRecipeInAsync(string cookbook)
     {
-        await Main.GetByRole(AriaRole.Button, new() { Name = "Cookbooks", Exact = true })
-            .ClickAsync();
+        await MoreMenu.ChooseAsync(device, Main, "More for this recipe", "Cookbooks");
         var tick = Dialog.GetByRole(AriaRole.Checkbox, new() { Name = cookbook, Exact = true });
         await tick.ClickAsync();
         await Expect(tick).ToBeCheckedAsync();
@@ -51,8 +52,7 @@ public sealed class CookbooksScreen(Device device)
     public async Task FollowFromTheRecipeAsync(string cookbook)
     {
         await Main.GetByRole(AriaRole.Link, new() { Name = cookbook, Exact = true }).ClickAsync();
-        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = cookbook, Exact = true }))
-            .ToBeVisibleAsync();
+        await Expect(Main.Locator("[data-cookbook-name]")).ToContainTextAsync(cookbook);
     }
 
     public async Task AddRecipeAsync(string title)
@@ -70,6 +70,7 @@ public sealed class CookbooksScreen(Device device)
 
     public async Task MoveUpAsync(string title)
     {
+        await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "Change order");
         var handle = Main.GetByRole(
             AriaRole.Button,
             new() { NameRegex = new Regex($"^Move {Regex.Escape(title)}, position") }
@@ -77,21 +78,18 @@ public sealed class CookbooksScreen(Device device)
         await handle.FocusAsync();
         await handle.PressAsync("Alt+ArrowUp");
         await Expect(Saved).ToHaveTextAsync("Saved");
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Done", Exact = true }).ClickAsync();
     }
 
     public async Task RemoveAsync(string title)
     {
-        await Main.GetByRole(
-                AriaRole.Button,
-                new() { NameRegex = new Regex($"^Remove {Regex.Escape(title)} from ") }
-            )
-            .ClickAsync();
+        await MoreMenu.ChooseAsync(device, Main, $"More for {title}", "Remove from cookbook");
         await Expect(Rows.Filter(new() { HasText = title })).ToHaveCountAsync(0);
     }
 
     public async Task DeleteAsync()
     {
-        await Main.GetByRole(AriaRole.Button, new() { Name = "Delete", Exact = true }).ClickAsync();
+        await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "Delete cookbook");
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Delete cookbook" }).ClickAsync();
         await Expect(device.Page).ToHaveURLAsync(new Regex("/cookbooks$"));
     }
@@ -105,6 +103,10 @@ public sealed class CookbooksScreen(Device device)
             await Expect(Rows.Nth(at)).ToContainTextAsync(titles[at]);
     }
 
-    public async Task ShouldHaveNoCookbooksAsync() =>
-        await Expect(Main.Locator("[data-cookbooks-empty]")).ToBeVisibleAsync();
+    public async Task ShouldHaveNoCookbooksAsync()
+    {
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Cookbooks", Level = 1 }))
+            .ToBeVisibleAsync();
+        await Expect(Main.Locator("[data-cookbook-row]")).ToHaveCountAsync(0);
+    }
 }

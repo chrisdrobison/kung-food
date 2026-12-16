@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { chooseFromMenu } from '@/test/menus'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 
 const mounted: { unmount: () => void }[] = []
@@ -135,13 +136,13 @@ describe('moving an ingredient group with the keyboard', () => {
 })
 
 describe('removing an ingredient group', () => {
-  const removeButton = (app: App, group: number) =>
-    app.root.querySelector<HTMLButtonElement>(`[aria-label^="Remove ingredient group ${group}"]`)!
+  const menuOf = (app: App, group: number) =>
+    app.root.querySelector<HTMLButtonElement>(`button[aria-label="More for ingredient group ${group}"]`)!
+  const removeGroup = (app: App, group: number) => chooseFromMenu(menuOf(app, group), 'Remove group, keep its lines')
 
   it('moves its lines into the previous group and says how many', async () => {
     const app = await openSoup()
-    removeButton(app, 2).click()
-    await app.settle()
+    await removeGroup(app, 2)
     await app.settle()
     expect(app.root.querySelector('[aria-label="ingredient group 2"]')).toBeNull()
     expect(textOf(app, 1)).toEqual([
@@ -158,8 +159,7 @@ describe('removing an ingredient group', () => {
 
   it('moves the lines of the first group into the next one', async () => {
     const app = await openSoup()
-    removeButton(app, 1).click()
-    await app.settle()
+    await removeGroup(app, 1)
     await app.settle()
     expect(textOf(app, 1)).toHaveLength(6)
     expect(textOf(app, 1)[0]).toBe('1/3 cup flour')
@@ -168,9 +168,9 @@ describe('removing an ingredient group', () => {
 
   it('offers no removal while there is only one group', async () => {
     const app = await openSoup()
-    removeButton(app, 2).click()
+    await removeGroup(app, 2)
     await app.settle()
-    expect(app.root.querySelector('[aria-label^="Remove ingredient group"]')).toBeNull()
+    expect(app.root.querySelector('[aria-label^="More for ingredient group"]')).toBeNull()
   })
 })
 
@@ -205,8 +205,10 @@ describe('steps and step groups', () => {
     expect(stepsOf(app, 1)).toEqual(['Serve hot.'])
     expect(live(app).textContent).toBe('Step group 2 moved to position 1 of 2')
 
-    app.root.querySelector<HTMLButtonElement>('[aria-label^="Remove step group 1"]')!.click()
-    await app.settle()
+    await chooseFromMenu(
+      app.root.querySelector<HTMLButtonElement>('button[aria-label="More for step group 1"]')!,
+      'Remove group, keep its steps',
+    )
     await app.settle()
     expect(stepsOf(app, 1)).toEqual(['Serve hot.', 'Warm the oil.', 'Add the lentils.'])
     expect(live(app).textContent).toBe('Step group 1 removed. 1 step moved to Cook.')
@@ -238,6 +240,10 @@ describe('saving after a move', () => {
 describe('the unit list', () => {
   it('keeps Alt with the down arrow for opening itself', async () => {
     const app = await openSoup()
+    await chooseFromMenu(
+      app.root.querySelector<HTMLButtonElement>('button[aria-label="More for Ingredient 1 of ingredient group 1"]')!,
+      'Show the parts',
+    )
     const select = app.root.querySelector('[aria-label="ingredient group 1"] select')!
     const before = textOf(app, 1)
     const event = await press(app, select, 'ArrowDown')

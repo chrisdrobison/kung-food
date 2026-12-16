@@ -23,7 +23,7 @@ public sealed class RecipeHistoryScreen(Device device)
 
     public async Task OpenAsync()
     {
-        await Main.GetByRole(AriaRole.Link, new() { Name = "History", Exact = true }).ClickAsync();
+        await MoreMenu.ChooseAsync(device, Main, "More for this recipe", "History");
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Version 1" }))
             .ToBeVisibleAsync();
     }
@@ -41,16 +41,18 @@ public sealed class RecipeHistoryScreen(Device device)
 
     public async Task RestoreAsync(int number)
     {
-        await Version(number)
-            .GetByRole(AriaRole.Button, new() { Name = "Restore this version" })
-            .ClickAsync();
+        await MoreMenu.ChooseAsync(
+            device,
+            Version(number),
+            $"More for version {number}",
+            "Restore this version"
+        );
         await Version(number)
             .GetByRole(AriaRole.Button, new() { Name = $"Restore version {number}", Exact = true })
             .ClickAsync();
     }
 
-    public Task GoBackToTheRecipeAsync() =>
-        Main.GetByRole(AriaRole.Link, new() { Name = "Back to recipe" }).ClickAsync();
+    public Task GoBackToTheRecipeAsync() => Main.Locator("[data-back-to-recipe]").ClickAsync();
 
     public Task ShouldShowAmountAsync(string amount, string food) =>
         Expect(

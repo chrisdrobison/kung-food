@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
+import AppMenu from '@/ui/AppMenu.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import type { RecipeEditor } from './recipeEditor'
 import { NOTES_MAX, type NoteDraft } from './recipeFacts'
@@ -34,35 +35,29 @@ function remove(note: NoteDraft, at: number) {
 </script>
 
 <template>
-  <section ref="root" class="space-y-3" aria-labelledby="editor-notes" data-notes-editor>
+  <section ref="root" class="space-y-2" aria-labelledby="editor-notes" data-notes-editor>
     <h2 id="editor-notes" class="text-lg font-semibold">Notes</h2>
     <p v-if="errors.notes" class="text-sm text-error" role="alert" data-notes-error>{{ errors.notes }}</p>
-    <ol v-if="editor.draft.notes.length > 0" class="space-y-3">
-      <li v-for="(note, at) in editor.draft.notes" :key="note.key" data-note class="space-y-2 rounded-lg border border-line bg-surface p-3">
+    <ol v-if="editor.draft.notes.length > 0" class="space-y-2">
+      <li v-for="(note, at) in editor.draft.notes" :key="note.key" data-note class="flex items-start gap-1">
         <AppTextarea
+          class="min-w-0 flex-1"
           :label="`Note ${at + 1}`"
+          hide-label
+          :rows="2"
           :name="name(at)"
           :model-value="note.text"
           :error="errors[name(at)]"
           @update:model-value="editor.set(note, 'text', $event)"
         />
-        <div class="flex flex-wrap gap-2">
-          <AppButton
-            variant="quiet"
-            label="Move up"
-            :aria-label="`Move note ${at + 1} up`"
-            :disabled="at === 0"
-            @click="move(note, -1)"
-          />
-          <AppButton
-            variant="quiet"
-            label="Move down"
-            :aria-label="`Move note ${at + 1} down`"
-            :disabled="at === editor.draft.notes.length - 1"
-            @click="move(note, 1)"
-          />
-          <AppButton variant="quiet" label="Remove" :aria-label="`Remove note ${at + 1}`" @click="remove(note, at)" />
-        </div>
+        <AppMenu
+          :label="`More for note ${at + 1}`"
+          :items="[
+            { label: 'Move up', icon: 'lucide:arrow-up', disabled: at === 0, onSelect: () => move(note, -1) },
+            { label: 'Move down', icon: 'lucide:arrow-down', disabled: at === editor.draft.notes.length - 1, onSelect: () => move(note, 1) },
+            { label: 'Remove', icon: 'lucide:trash-2', danger: true, onSelect: () => remove(note, at) },
+          ]"
+        />
       </li>
     </ol>
     <AppButton

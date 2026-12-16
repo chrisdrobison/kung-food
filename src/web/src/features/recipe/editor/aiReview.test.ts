@@ -41,8 +41,8 @@ describe('a draft read from a scan or photo', () => {
   })
 
   it('words the marks for the scan, and for a page otherwise', () => {
-    expect(aiMarkText(scan, 'steps')).toBe('Read by AI from the scan or photo. Check every step.')
-    expect(aiMarkText({ ...scan, scan: false }, 'title')).toBe("Filled in by AI from the page's text. Check it.")
+    expect(aiMarkText(scan)).toBe('Read by AI')
+    expect(aiMarkText({ ...scan, scan: false })).toBe('Filled in by AI')
   })
 })
 

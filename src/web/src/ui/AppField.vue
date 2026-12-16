@@ -7,6 +7,11 @@ const model = defineModel<string>({ default: '' })
 withDefaults(
   defineProps<{
     label: string
+    /** Keeps the label as the field's name but draws no text; for a field in a row whose place says what it is. */
+    hideLabel?: boolean
+    placeholder?: string
+    /** Classes for the input itself, such as `font-semibold`. */
+    inputClass?: string
     hint?: string
     error?: string
     required?: boolean
@@ -27,7 +32,7 @@ withDefaults(
 </script>
 
 <template>
-  <UFormField :label="label" :hint="hint" :error="error" :required="required" :ui="{ label: 'block flex-1 pb-1', container: 'mt-0' }">
+  <UFormField :label="label" :hint="hint" :error="error" :required="required" :ui="{ label: hideLabel ? 'sr-only' : 'block flex-1 pb-1', container: 'mt-0' }">
     <UInput
       v-model="model"
       :type="type"
@@ -36,6 +41,7 @@ withDefaults(
       :readonly="readonly"
       :autocomplete="autocomplete"
       :name="name"
+      :placeholder="placeholder"
       :data-testid="dataTestid"
       :min="min"
       :max="max"
@@ -44,7 +50,7 @@ withDefaults(
       v-bind="inputAttrs"
       size="md"
       class="w-full"
-      :ui="{ base: 'min-h-(--kf-control) px-(--kf-px) text-(length:--kf-field-text)' }"
+      :ui="{ base: ['min-h-(--kf-control) px-(--kf-px) text-(length:--kf-field-text)', inputClass] }"
     />
   </UFormField>
 </template>

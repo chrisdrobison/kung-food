@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
+import { entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -44,20 +45,22 @@ afterEach(() => {
 })
 
 describe('downloading a recipe', () => {
-  it('is a quiet link at the foot of the recipe to the recipe export, saying what the file is', async () => {
-    const app = await openRecipe()
-    const section = app.root.querySelector<HTMLElement>('[data-recipe-download]')!
-    const link = section.querySelector<HTMLAnchorElement>('a[data-download-recipe]')!
+  const moreFor = (app: Awaited<ReturnType<typeof openRecipe>>) => menuButton(app.root, 'More for this recipe')!
 
-    expect(link.textContent).toContain('Download recipe')
-    expect(link.getAttribute('href')).toBe(`/api/households/${householdId}/recipes/${soupId}/export`)
-    expect(link.hasAttribute('download')).toBe(true)
-    expect(section.textContent).toContain('A JSON-LD file that other recipe apps can read.')
-    expect(section.parentElement!.lastElementChild).toBe(section)
+  it('is an item in the recipe menu that links to the recipe export', async () => {
+    const app = await openRecipe()
+    await openMenu(moreFor(app))
+    const item = entryNamed('Download')!
+
+    expect(item.getAttribute('href')).toBe(`/api/households/${householdId}/recipes/${soupId}/export`)
+    expect(item.hasAttribute('download')).toBe(true)
+    expect(item.hasAttribute('data-disabled')).toBe(false)
+    expect(app.root.querySelector('[data-recipe-download]')).toBeNull()
+    expect(app.root.textContent).not.toContain('JSON-LD')
     app.stop()
   })
 
-  it('is disabled with its reason while the recipe is shown from the copy on the device', async () => {
+  it('is disabled and not a link while the recipe is shown from the copy on the device', async () => {
     const app = await openRecipe(online)
     app.stop()
     const second = await openRecipe({
@@ -65,23 +68,24 @@ describe('downloading a recipe', () => {
       'GET /api/households': unreachable,
       [recipePath]: unreachable,
     })
-    const section = second.root.querySelector<HTMLElement>('[data-recipe-download]')!
-    const control = section.querySelector<HTMLElement>('[data-download-recipe]')!
+    await openMenu(moreFor(second))
+    const item = entryNamed('Download')!
 
-    expect(section.querySelector('a')).toBeNull()
-    expect(control.hasAttribute('disabled')).toBe(true)
-    expect(section.textContent).toContain('Downloading needs a connection.')
+    expect(item.hasAttribute('data-disabled')).toBe(true)
+    expect(item.getAttribute('href')).toBeNull()
+    expect(second.root.querySelector('[data-offline-needs]')!.textContent).toContain('download')
     second.stop()
   })
 
-  it('is disabled with its reason when the browser reports no connection', async () => {
+  it('is disabled and not a link when the browser reports no connection', async () => {
     setOnLine(false)
     const app = await openRecipe()
-    const section = app.root.querySelector<HTMLElement>('[data-recipe-download]')!
+    await openMenu(moreFor(app))
+    const item = entryNamed('Download')!
 
-    expect(section.querySelector('a')).toBeNull()
-    expect(section.querySelector('[data-download-recipe]')!.hasAttribute('disabled')).toBe(true)
-    expect(section.textContent).toContain('Downloading needs a connection.')
+    expect(item.hasAttribute('data-disabled')).toBe(true)
+    expect(item.getAttribute('href')).toBeNull()
+    expect(app.root.querySelector('[data-offline-needs]')!.textContent).toContain('download')
     app.stop()
   })
 })

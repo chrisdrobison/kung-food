@@ -113,6 +113,7 @@ describe('planning from the recipe page', () => {
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-plan-this]')).not.toBeNull())
     expect(app.root.querySelector<HTMLButtonElement>('[data-plan-this]')!.disabled).toBe(true)
-    expect(text(app.root.querySelector('[data-plan-offline]'))).toBe('The week plan needs a connection.')
+    expect(app.root.querySelector('[data-plan-this]')!.getAttribute('aria-describedby')).toBe('recipe-offline-needs')
+    expect(text(app.root.querySelector('#recipe-offline-needs'))).toContain('plan')
   })
 })

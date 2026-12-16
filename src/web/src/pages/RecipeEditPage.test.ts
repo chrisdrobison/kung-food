@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NewRecipe, RecipeDetail, UpdatedRecipe } from '@/api'
 import { clearOffline, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
+import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
 
@@ -59,6 +60,13 @@ const typeLine = async (app: App, text: string) => {
   await app.settle()
 }
 
+const lineMenu = (app: App, line = 1, group = 1) => menuButton(app.root, `More for Ingredient ${line} of ingredient group ${group}`)!
+
+const showParts = async (app: App, line = 1) => {
+  await chooseFromMenu(lineMenu(app, line), 'Show the parts')
+  await app.settle()
+}
+
 const fieldsOf = (app: App, label: string) =>
   [...app.root.querySelectorAll('label')].filter((l) => l.textContent?.trim() === label)
 
@@ -76,6 +84,7 @@ describe('the chips on a line', () => {
     const app = await open('/recipes/new')
     app.type(app.input('Ingredient 1'), '1 1/2 cups flour, sifted')
     await app.settle()
+    await showParts(app)
     expect(app.input('Quantity').value).toBe('1 1/2')
     expect((app.root.querySelector('select[name="ingredientGroups[0].lines[0].unit"]') as HTMLSelectElement).value).toBe('cup')
     expect(app.input('Food').value).toBe('flour')
@@ -86,6 +95,7 @@ describe('the chips on a line', () => {
     const app = await open('/recipes/new', { [`POST ${recipes}`]: () => Response.json(saved(), { status: 201 }) })
     app.type(app.input('Title'), 'Flatbread')
     await typeLine(app, '2 cups flour')
+    await showParts(app)
     app.type(app.input('Quantity'), '2 1/2')
     await save(app)
     const line = (await bodyOf<NewRecipe>(app, 'POST'))!.ingredientGroups![0]!.lines![0]
@@ -95,6 +105,7 @@ describe('the chips on a line', () => {
   it('say so when editing the text replaces a correction', async () => {
     const app = await open('/recipes/new')
     await typeLine(app, '2 cups flour')
+    await showParts(app)
     app.type(app.input('Food'), 'rye flour')
     await app.settle()
     await typeLine(app, '3 cups flour')
@@ -176,6 +187,7 @@ describe('saving a new recipe', () => {
     })
     app.type(app.input('Title'), 'Flatbread')
     await typeLine(app, '2 cups flour')
+    await showParts(app)
     app.type(app.input('Quantity'), '')
     await save(app)
     const unit = app.root.querySelector<HTMLSelectElement>('select[name="ingredientGroups[0].lines[0].unit"]')!
@@ -189,6 +201,7 @@ describe('saving a new recipe', () => {
     const app = await open('/recipes/new')
     app.type(app.input('Title'), 'Flatbread')
     await typeLine(app, '2 cups flour')
+    await showParts(app)
     app.type(app.input('Quantity'), 'lots')
     await save(app)
     expect(document.activeElement).toBe(app.input('Quantity'))
@@ -314,15 +327,15 @@ describe('adding and removing', () => {
     expect(fieldsOf(app, 'Ingredient 2')).toHaveLength(1)
     expect(document.activeElement).toBe(app.input('Ingredient 2'))
 
-    app.button('Remove').click()
+    await chooseFromMenu(lineMenu(app, 2), 'Remove')
     await app.settle()
     expect(fieldsOf(app, 'Ingredient 2')).toHaveLength(0)
   })
 
   it('adds an ingredient group and a step group', async () => {
     const app = await open('/recipes/new')
-    app.button('Add an ingredient group').click()
-    app.button('Add a step group').click()
+    app.root.querySelector<HTMLButtonElement>('button[aria-label="Add a group to ingredients"]')!.click()
+    app.root.querySelector<HTMLButtonElement>('button[aria-label="Add a group to steps"]')!.click()
     await app.settle()
     expect(app.root.querySelector('[aria-label="ingredient group 2"]')).not.toBeNull()
     expect(app.root.querySelector('[aria-label="step group 2"]')).not.toBeNull()
@@ -388,7 +401,7 @@ describe('linking an ingredient in a step', () => {
       [`GET ${recipes}/${soupId}`]: () => Response.json(linkedSoup),
       [`PUT ${recipes}/${soupId}`]: () => Response.json({ ...linkedSoup, version: 2 }),
     })
-    app.root.querySelector<HTMLButtonElement>('[aria-label="Remove Ingredient 1 of ingredient group 2"]')!.click()
+    await chooseFromMenu(lineMenu(app, 1, 2), 'Remove')
     await app.settle()
     expect(app.root.querySelector('[aria-label="Ingredients linked in step 1"]')).toBeNull()
     expect(app.input('Step 1').value).toBe('Warm the oil.')
@@ -425,11 +438,36 @@ describe('linking an ingredient in a step', () => {
 describe('yield, times and notes', () => {
   const created = () => ({ [`POST ${recipes}`]: () => Response.json(saved(), { status: 201 }), [`GET ${recipes}/new-recipe`]: () => Response.json(saved()) })
 
+  it('keeps the editor bar small on a phone: a smaller heading, Save for the visible word, Save recipe as its name, no outline on the heading', async () => {
+    const app = await open('/recipes/new')
+
+    const bar = app.root.querySelector<HTMLElement>('[data-editor-bar]')!
+    const heading = bar.querySelector('h1')!
+    expect(heading.className).toContain('text-base')
+    expect(heading.className).toContain('sm:text-2xl')
+    expect(heading.className).toContain('outline-none')
+    const save = bar.querySelector<HTMLButtonElement>('button[type="submit"]')!
+    expect(save.getAttribute('aria-label')).toBe('Save recipe')
+    expect(save.querySelector('.sm\\:hidden')!.textContent).toBe('Save')
+    expect(save.querySelector('.max-sm\\:hidden')!.textContent).toBe('Save recipe')
+  })
+
+  it('puts the six fields across only when the row is wide enough for every label, else three by two', async () => {
+    const app = await open('/recipes/new')
+
+    const row = app.root.querySelector<HTMLElement>('[data-yield-and-times]')!
+    expect(row.className).toContain('@container')
+    const grid = row.firstElementChild as HTMLElement
+    expect(grid.className).toContain('grid-cols-3')
+    expect(grid.className).toContain('@3xl:grid-cols-6')
+    expect(grid.className).not.toMatch(/(^|\s)lg:grid-cols-6/)
+  })
+
   it('offers a Yield and times group and a Notes list, labelled', async () => {
     const app = await open('/recipes/new')
 
-    expect(app.root.querySelector('[data-yield-and-times] h2')!.textContent).toBe('Yield and times')
-    for (const label of ['Amount', 'To (optional)', 'What it makes', 'Prep time (minutes)', 'Cook time (minutes)', 'Total time (minutes)'])
+    expect(app.root.querySelector('[data-yield-and-times] h2')).toBeNull()
+    for (const label of ['Makes', 'Up to (optional)', 'What it makes', 'Prep, minutes', 'Cook, minutes', 'Total, minutes'])
       expect(app.input(label), label).toBeTruthy()
     expect(app.root.querySelector('[data-notes-editor] h2')!.textContent).toBe('Notes')
     expect(app.button('Add a note')).toBeTruthy()
@@ -439,10 +477,10 @@ describe('yield, times and notes', () => {
     const app = await open('/recipes/new', created())
     app.type(app.input('Title'), 'Flatbread')
     app.type(app.input('Ingredient 1'), '2 cups flour')
-    app.type(app.input('Amount'), '1 1/2')
+    app.type(app.input('Makes'), '1 1/2')
     app.type(app.input('What it makes'), 'dozen')
-    app.type(app.input('Prep time'), '15')
-    app.type(app.input('Cook time'), '30')
+    app.type(app.input('Prep, minutes'), '15')
+    app.type(app.input('Cook, minutes'), '30')
     app.button('Add a note').click()
     await app.settle()
     app.type(app.input('Note 1'), 'Keeps two days.')
@@ -472,14 +510,14 @@ describe('yield, times and notes', () => {
     const app = await open('/recipes/new', created())
     app.type(app.input('Title'), 'Flatbread')
     app.type(app.input('Ingredient 1'), '2 cups flour')
-    app.type(app.input('Amount'), 'lots')
-    app.type(app.input('Prep time'), '0')
+    app.type(app.input('Makes'), 'lots')
+    app.type(app.input('Prep, minutes'), '0')
     await save(app)
 
     expect(await bodyOf<NewRecipe>(app, 'POST')).toBeUndefined()
     expect(app.root.textContent).toContain('Enter an amount such as 6 or 1 1/2, or leave it empty.')
     expect(app.root.textContent).toContain('Enter the prep time as whole minutes from 1 to 10080, or leave it empty.')
-    expect(document.activeElement).toBe(app.input('Amount'))
+    expect(document.activeElement).toBe(app.input('Makes'))
   })
 
   it('fills the form from the saved recipe, and clears what is emptied', async () => {
@@ -488,14 +526,14 @@ describe('yield, times and notes', () => {
       [`GET ${recipes}/${soupId}`]: () => Response.json(withFacts),
       [`PUT ${recipes}/${soupId}`]: () => Response.json(withFacts),
     })
-    expect(app.input('Amount').value).toBe('6')
+    expect(app.input('Makes').value).toBe('6')
     expect(app.input('What it makes').value).toBe('servings')
-    expect(app.input('Prep time').value).toBe('10')
+    expect(app.input('Prep, minutes').value).toBe('10')
     expect([app.input('Note 1').value, app.input('Note 2').value]).toEqual(['A', 'B'])
 
-    app.type(app.input('Amount'), '')
+    app.type(app.input('Makes'), '')
     app.type(app.input('What it makes'), '')
-    app.type(app.input('Prep time'), '')
+    app.type(app.input('Prep, minutes'), '')
     await app.settle()
     await save(app)
 
@@ -510,14 +548,16 @@ describe('yield, times and notes', () => {
     const app = await open(`/recipes/${soupId}/edit`, { [`GET ${recipes}/${soupId}`]: () => Response.json(withNotes) })
     const notes = () => [...app.root.querySelectorAll<HTMLTextAreaElement>('[data-note] textarea')].map((t) => t.value)
 
-    app.root.querySelector<HTMLButtonElement>('[aria-label="Move note 3 up"]')!.click()
-    await app.settle()
+    const noteMenu = (n: number) => menuButton(app.root, `More for note ${n}`)!
+    await chooseFromMenu(noteMenu(3), 'Move up')
     expect(notes()).toEqual(['A', 'C', 'B'])
-    app.root.querySelector<HTMLButtonElement>('[aria-label="Move note 1 down"]')!.click()
-    await app.settle()
+    await chooseFromMenu(noteMenu(1), 'Move down')
     expect(notes()).toEqual(['C', 'A', 'B'])
-    expect(app.root.querySelector<HTMLButtonElement>('[aria-label="Move note 1 up"]')!.disabled).toBe(true)
-    app.root.querySelector<HTMLButtonElement>('[aria-label="Remove note 2"]')!.click()
+    await openMenu(noteMenu(1))
+    expect(entryNamed('Move up')!.hasAttribute('data-disabled')).toBe(true)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
+    await chooseFromMenu(noteMenu(2), 'Remove')
     await app.settle()
     expect(notes()).toEqual(['C', 'B'])
   })

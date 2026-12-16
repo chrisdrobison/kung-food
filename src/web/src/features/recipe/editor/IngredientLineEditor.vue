@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppAlert from '@/ui/AppAlert.vue'
-import AppButton from '@/ui/AppButton.vue'
 import AppDragHandle from '@/ui/AppDragHandle.vue'
 import AppField from '@/ui/AppField.vue'
 import AppIcon from '@/ui/AppIcon.vue'
+import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import { sortItem } from '@/ui/sortable'
 import type { IngredientGroupDraft, LineDraft, RecipeEditor } from './recipeEditor'
@@ -22,7 +22,7 @@ const props = defineProps<{
   errors: Record<string, string>
 }>()
 
-defineEmits<{ enter: []; remove: [] }>()
+const emit = defineEmits<{ enter: []; remove: [] }>()
 
 const moves = useEditorMoves()
 const { ingredients } = moves
@@ -33,6 +33,20 @@ const originalLabel = computed(() =>
 )
 const doubtful = computed(() => props.line.imported?.doubtful === true)
 const stillUnsure = computed(() => props.line.imported?.unsure === true && props.line.chips.food.trim() === '')
+
+// A line the reader doubted, or AI suggested, shows its parts from the start so they are checked.
+const parts = ref(props.line.imported?.suggestedByAi === true || stillUnsure.value || doubtful.value)
+const showing = computed(() => props.line.readable && parts.value)
+const partError = computed(() => ['quantity', 'unit', 'food', 'note'].some((part) => props.errors[`${props.path}.${part}`]))
+watch(partError, (failed) => failed && (parts.value = true), { immediate: true, flush: 'sync' })
+
+const name = computed(() => `${props.label} of ${props.groupLabel}`)
+const items = computed<MenuItem[]>(() => [
+  ...(props.line.readable
+    ? [{ label: parts.value ? 'Hide the parts' : 'Show the parts', icon: parts.value ? 'lucide:chevron-up' : 'lucide:chevron-down', onSelect: () => (parts.value = !parts.value) } as MenuItem]
+    : []),
+  { label: 'Remove', icon: 'lucide:trash-2', danger: true, onSelect: () => emit('remove') },
+])
 
 function keydown(event: KeyboardEvent) {
   const delta = moveDelta(event)
@@ -50,16 +64,18 @@ function paste(event: ClipboardEvent) {
 </script>
 
 <template>
-  <li v-bind="sortItem('ingredient', line.key)" class="space-y-3 rounded-lg border border-line bg-surface p-3" @keydown="keydown" @paste="paste">
-    <div class="flex items-end gap-2">
+  <li v-bind="sortItem('ingredient', line.key)" class="space-y-2" @keydown="keydown" @paste="paste">
+    <div class="flex items-center gap-1">
       <AppDragHandle
         v-if="!placeholder"
         kind="ingredient"
         :aria-label="`Move ${label} of ${groupLabel}. Press Alt with the up or down arrow to move it.`"
       />
+      <span v-else class="min-w-(--kf-control-sm)" />
       <AppField
         class="min-w-0 flex-1"
         :label="label"
+        hide-label
         :model-value="line.text"
         :name="`${path}.text`"
         :error="errors[`${path}.text`]"
@@ -67,9 +83,10 @@ function paste(event: ClipboardEvent) {
         @update:model-value="editor.setLineText(line, $event)"
         @keydown.enter.prevent="$emit('enter')"
       />
+      <AppMenu :label="`More for ${name}`" :items="items" />
     </div>
-    <div v-if="line.readable" role="group" :aria-label="`Parts of ${label}`" class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <div data-chip class="rounded-lg bg-sunken p-2">
+    <div v-if="showing" role="group" :aria-label="`Parts of ${label}`" class="ml-8 grid grid-cols-2 gap-2 rounded-lg bg-sunken p-2 sm:grid-cols-4" data-parts>
+      <div data-chip>
         <AppField
           label="Quantity"
           :model-value="line.chips.quantity"
@@ -79,7 +96,7 @@ function paste(event: ClipboardEvent) {
           @update:model-value="editor.setChip(line, 'quantity', $event)"
         />
       </div>
-      <div data-chip class="rounded-lg bg-sunken p-2">
+      <div data-chip>
         <AppSelect
           label="Unit"
           :options="unitOptions"
@@ -89,7 +106,7 @@ function paste(event: ClipboardEvent) {
           @update:model-value="editor.setChip(line, 'unit', $event)"
         />
       </div>
-      <div data-chip class="rounded-lg bg-sunken p-2">
+      <div data-chip>
         <AppField
           label="Food"
           :model-value="line.chips.food"
@@ -99,7 +116,7 @@ function paste(event: ClipboardEvent) {
           @update:model-value="editor.setChip(line, 'food', $event)"
         />
       </div>
-      <div data-chip class="rounded-lg bg-sunken p-2">
+      <div data-chip>
         <AppField
           label="Note"
           :model-value="line.chips.note"
@@ -110,8 +127,8 @@ function paste(event: ClipboardEvent) {
         />
       </div>
     </div>
-    <p v-else-if="line.text.trim()" class="text-ink-muted">Not read as an ingredient, so saved as typed.</p>
-    <div v-if="line.imported" class="space-y-1 text-sm" data-imported-line>
+    <p v-else-if="!line.readable && line.text.trim()" class="ml-8 text-sm text-ink-muted" data-saved-as-typed>Saved as typed</p>
+    <div v-if="line.imported" class="ml-8 space-y-1 text-sm" data-imported-line>
       <template v-if="line.imported.suggestedByAi">
         <p data-ai-line class="flex items-start gap-2 font-medium text-ink">
           <AppIcon name="lucide:sparkles" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -138,9 +155,8 @@ function paste(event: ClipboardEvent) {
         <p data-original class="pb-2 text-ink-muted">{{ line.imported.original }}</p>
       </details>
     </div>
-    <AppAlert v-if="line.replaced" tone="caution">
+    <AppAlert v-if="line.replaced" tone="caution" class="ml-8">
       The text changed, so its parts were read again.
     </AppAlert>
-    <AppButton variant="quiet" label="Remove" :aria-label="`Remove ${label} of ${groupLabel}`" @click="$emit('remove')" />
   </li>
 </template>

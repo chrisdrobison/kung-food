@@ -66,7 +66,7 @@ describe('AppMenu', () => {
     await flushPromises()
 
     expect(other).not.toHaveBeenCalled()
-    expect(onSelect).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1))
     await vi.waitFor(() => expect(menu()).toBeNull())
   })
 
@@ -106,5 +106,43 @@ describe('AppMenu', () => {
 
     await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
     await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
+  })
+})
+
+describe('AppMenu choosing an item', () => {
+  it('runs the item after the menu has closed and focus is back on the button', async () => {
+    const seen: (Element | null)[] = []
+    const { trigger, menu } = mountMenu([{ label: 'Move', onSelect: () => seen.push(document.activeElement) }])
+    await openByKeyboard(trigger())
+    await vi.waitFor(() => expect(menu()!.contains(document.activeElement)).toBe(true))
+    ;(document.querySelector('[role="menuitem"]') as HTMLElement).click()
+
+    await vi.waitFor(() => expect(seen).toHaveLength(1))
+    expect(menu()).toBeNull()
+    expect(seen[0]).toBe(trigger())
+  })
+
+  it('lets the chosen item move focus elsewhere and keeps it there', async () => {
+    const elsewhere = document.createElement('button')
+    document.body.append(elsewhere)
+    const { trigger, menu } = mountMenu([{ label: 'Go', onSelect: () => elsewhere.focus() }])
+    await openByKeyboard(trigger())
+    await vi.waitFor(() => expect(menu()!.contains(document.activeElement)).toBe(true))
+    ;(document.querySelector('[role="menuitem"]') as HTMLElement).click()
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(elsewhere))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(document.activeElement).toBe(elsewhere)
+    elsewhere.remove()
+  })
+
+  it('passes data attributes and download to the item', async () => {
+    const { trigger } = mountMenu([{ label: 'Save', to: '/file', external: true, download: true, data: { 'data-save': '' } }])
+    await openByKeyboard(trigger())
+
+    const item = document.querySelector('[role="menuitem"]')!
+    expect(item.hasAttribute('data-save')).toBe(true)
+    expect(item.hasAttribute('download')).toBe(true)
+    expect(item.getAttribute('href')).toBe('/file')
   })
 })

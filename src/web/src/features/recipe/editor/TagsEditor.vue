@@ -44,8 +44,7 @@ function remove(label: string) {
 </script>
 
 <template>
-  <section class="space-y-3" aria-labelledby="editor-tags" data-tags-editor>
-    <h2 id="editor-tags" class="text-lg font-semibold">Tags</h2>
+  <div data-tags-editor>
     <AppTagInput
       v-model:query="query"
       label="Tags"
@@ -54,11 +53,10 @@ function remove(label: string) {
       :suggestions="suggestions"
       :notice="notice"
       :error="problem"
-      hint="Press Enter or a comma to add."
       @submit="submit"
       @pick="submit"
       @announce="announce"
       @remove="remove"
     />
-  </section>
+  </div>
 </template>

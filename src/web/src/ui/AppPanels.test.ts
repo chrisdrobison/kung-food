@@ -68,3 +68,49 @@ describe('AppPanels', () => {
     expect(wrapper.root.querySelector('[role="tablist"]')).not.toBeNull()
   })
 })
+
+describe('AppPanels columns, sticky and under', () => {
+  const body = (value: string) => () => h('p', `${value} body`)
+
+  function mountWith(panelList: unknown[], props: object = {}) {
+    stubContainerWidth(1100)
+    return mountApp(() =>
+      h(AppPanels, { panels: panelList as never, minWidth: 900, ...props }, { ingredients: body('Ingredients'), method: body('Method'), notes: body('Notes') }),
+    )
+  }
+
+  it('sets the column widths it is given', async () => {
+    const wrapper = mountWith(panels, { columns: '20rem minmax(0, 1fr) minmax(0, 1fr)' })
+    await flushPromises()
+    expect((wrapper.root.querySelector('.grid') as HTMLElement).style.gridTemplateColumns).toBe('20rem minmax(0px, 1fr) minmax(0px, 1fr)')
+  })
+
+  it('keeps a sticky panel in view and lets it scroll by itself', async () => {
+    const wrapper = mountWith([{ ...panels[0]!, sticky: true }, panels[1]])
+    await flushPromises()
+    const sticky = wrapper.root.querySelector('[data-panel="ingredients"]')!
+    expect(sticky.className).toContain('sticky')
+    expect(sticky.className).toContain('overflow-y-auto')
+    expect(sticky.className).toContain('-mx-2')
+    expect(sticky.className).toContain('px-2')
+    expect(wrapper.root.querySelector('[data-panel="method"]')!.className).not.toContain('sticky')
+  })
+
+  it('puts an under panel in the column of the panel it names, with its own heading', async () => {
+    const wrapper = mountWith([panels[0]!, panels[1]!, { value: 'notes', label: 'Notes', under: 'method' }])
+    await flushPromises()
+    expect(wrapper.root.querySelectorAll('.grid > section')).toHaveLength(2)
+    const method = wrapper.root.querySelector('[data-panel="method"]')!
+    expect(method.textContent).toContain('Notes body')
+    expect([...method.querySelectorAll('h2')].map((h) => h.textContent?.trim())).toEqual(['Method', 'Notes'])
+  })
+
+  it('still gives an under panel its own tab when narrow', async () => {
+    stubContainerWidth(500)
+    const wrapper = mountApp(() =>
+      h(AppPanels, { panels: [panels[0], panels[1], { value: 'notes', label: 'Notes', under: 'method' }] as never }, { ingredients: body('Ingredients'), method: body('Method'), notes: body('Notes') }),
+    )
+    await flushPromises()
+    expect([...wrapper.root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Ingredients', 'Method', 'Notes'])
+  })
+})

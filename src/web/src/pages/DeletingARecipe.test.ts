@@ -4,6 +4,7 @@ import type { RecipeDetail } from '@/api'
 import { clearOffline, readOffline } from '@/features/offline/offlineStore'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
+import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -46,12 +47,11 @@ async function openRecipe(extra: Record<string, () => Response> = {}) {
 
 type App = Awaited<ReturnType<typeof openRecipe>>
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
-const deleteButton = (app: App) => app.button('Delete')
+const menuTrigger = (app: App) => menuButton(app.root, 'More for this recipe')!
 const inDialog = (label: string) =>
   [...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement
 const openDialog = async (app: App) => {
-  deleteButton(app).focus()
-  deleteButton(app).click()
+  await chooseFromMenu(menuTrigger(app), 'Delete')
   await vi.waitFor(() => expect(dialog()).not.toBeNull())
 }
 const deletes = (app: App) => app.requests.filter((r) => r.method === 'DELETE' && new URL(r.url).pathname === recipePath)
@@ -69,14 +69,16 @@ afterEach(() => {
 })
 
 describe('deleting a recipe', () => {
-  it('is offered beside History and Edit on any recipe', async () => {
+  it('is the last item of the recipe menu, after Edit and History, on any recipe', async () => {
     const app = await openRecipe()
 
-    expect(deleteButton(app)).toBeDefined()
+    expect(app.button('Delete')).toBeUndefined()
     expect(app.button('Undo import')).toBeUndefined()
-    const links = [...app.root.querySelectorAll('a')].map((a) => a.textContent?.trim())
-    expect(links).toContain('History')
-    expect(links).toContain('Edit')
+    await openMenu(menuTrigger(app))
+    const names = [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim())
+    expect(names).toContain('History')
+    expect(names).toContain('Edit')
+    expect(names.at(-1)).toBe('Delete')
   })
 
   it('asks plainly, with Cancel focused and the destructive button styled as destructive', async () => {
@@ -153,7 +155,7 @@ describe('deleting a recipe', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
 
     await vi.waitFor(() => expect(dialog()).toBeNull())
-    await vi.waitFor(() => expect(document.activeElement).toBe(deleteButton(app)))
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuTrigger(app)))
     expect(deletes(app)).toHaveLength(0)
   })
 
@@ -164,7 +166,7 @@ describe('deleting a recipe', () => {
     inDialog('Cancel').click()
 
     await vi.waitFor(() => expect(dialog()).toBeNull())
-    await vi.waitFor(() => expect(document.activeElement).toBe(deleteButton(app)))
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuTrigger(app)))
     expect(deletes(app)).toHaveLength(0)
   })
 
@@ -176,8 +178,8 @@ describe('deleting a recipe', () => {
     const app = await mountRoutedApp(`/recipes/${soupId}`, { ...answers(), [`GET ${recipePath}`]: () => Promise.reject(new TypeError('x')) as never }, true)
     await vi.waitFor(() => expect(app.root.textContent).toContain('Showing the copy saved on this device'))
 
-    expect(deleteButton(app).disabled).toBe(true)
-    expect(app.root.textContent).toContain('Deleting a recipe needs a connection.')
-    expect(deleteButton(app).getAttribute('aria-describedby')).toBe('delete-recipe-offline')
+    await openMenu(menuTrigger(app))
+    expect(entryNamed('Delete')!.hasAttribute('data-disabled')).toBe(true)
+    expect(app.root.querySelector('[data-offline-needs]')!.textContent).toContain('delete')
   })
 })

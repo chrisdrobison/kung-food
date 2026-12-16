@@ -20,8 +20,7 @@ const notFound = computed(() => failure.value?.kind === 'notFound')
   </div>
   <div v-else class="p-4 md:p-6">
     <h1 class="text-2xl font-semibold">{{ notFound ? 'Recipe not found' : status === 'loading' ? 'Loading recipe…' : 'Could not load the recipe' }}</h1>
-    <p v-if="notFound" class="mt-4 text-ink-muted">There is no recipe at this address.</p>
-    <div v-else-if="status === 'failed'" class="mt-4 space-y-3 sm:max-w-xl">
+    <div v-if="status === 'failed' && !notFound" class="mt-4 space-y-3 sm:max-w-xl">
       <AppAlert>{{ failure?.message }}</AppAlert>
       <AppButton variant="secondary" label="Try again" @click="retry" />
     </div>

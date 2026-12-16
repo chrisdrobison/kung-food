@@ -19,8 +19,13 @@ public sealed class ExportScreen(Device device)
             .Page.GetByRole(AriaRole.Link, new() { NameRegex = new("^(You|Your account)") })
             .ClickAsync();
 
-    public Task DownloadRecipeAsync() =>
-        TakeAsync(Main.GetByRole(AriaRole.Link, new() { Name = "Download recipe" }));
+    public async Task DownloadRecipeAsync()
+    {
+        await MoreMenu.OpenAsync(device, Main, "More for this recipe");
+        await TakeAsync(
+            device.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Download", Exact = true })
+        );
+    }
 
     public Task DownloadEverythingAsync() =>
         TakeAsync(Main.GetByRole(AriaRole.Link, new() { Name = "Download everything" }));

@@ -18,8 +18,13 @@ const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook
 
 <template>
   <div class="p-4 md:p-6">
-    <RouterLink to="/recipes" class="inline-flex min-h-(--kf-target) items-center underline">Recipes</RouterLink>
-    <h1 class="text-2xl font-semibold">Cookbooks</h1>
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex min-w-0 items-baseline gap-2">
+        <h1 class="text-2xl font-semibold">Cookbooks</h1>
+        <span v-if="cookbooks" class="text-lg text-ink-muted" data-cookbooks-count>{{ cookbooks.length }}</span>
+      </div>
+      <AppButton label="New cookbook" data-new-cookbook @click="creating = true" />
+    </div>
     <AppAlert v-if="notice" tone="good" class="mt-4 sm:max-w-xl" data-cookbook-notice>{{ notice }}</AppAlert>
 
     <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading cookbooks…</p>
@@ -29,25 +34,18 @@ const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook
       <AppButton variant="secondary" label="Try again" @click="retry" />
     </div>
 
-    <div v-else class="mt-4 space-y-3 sm:max-w-xl">
-      <div v-if="cookbooks?.length === 0" class="space-y-3" data-cookbooks-empty>
-        <p class="text-ink-muted">You have no cookbooks yet.</p>
-      </div>
-      <AppButton label="New cookbook" data-new-cookbook @click="creating = true" />
-      <ul v-if="cookbooks?.length" class="grid gap-3" data-cookbook-list>
-        <li v-for="cookbook in cookbooks" :key="cookbook.id">
-          <RouterLink
-            :to="`/cookbooks/${cookbook.id}`"
-            class="block min-h-(--kf-target) rounded-lg border border-line bg-surface p-3"
-            data-cookbook-row
-          >
-            <span class="block text-lg font-semibold break-words">{{ cookbook.name }}</span>
-            <span v-if="cookbook.description" class="block break-words text-sm text-ink-muted">{{ cookbook.description }}</span>
-            <span class="block text-sm text-ink-muted" data-cookbook-row-count>{{ recipeCount(cookbook.recipeCount) }}</span>
-          </RouterLink>
-        </li>
-      </ul>
-    </div>
+    <ul v-else-if="cookbooks?.length" class="mt-4 grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3" data-cookbook-list>
+      <li v-for="cookbook in cookbooks" :key="cookbook.id">
+        <RouterLink
+          :to="`/cookbooks/${cookbook.id}`"
+          class="block min-h-(--kf-target) rounded-lg border border-line bg-surface p-3 no-underline"
+          data-cookbook-row
+        >
+          <span class="block text-lg font-semibold break-words text-ink">{{ cookbook.name }}</span>
+          <span class="block text-sm text-ink-muted" data-cookbook-row-count>{{ recipeCount(cookbook.recipeCount) }}</span>
+        </RouterLink>
+      </li>
+    </ul>
 
     <CookbookFormDialog v-model:open="creating" @saved="created" />
   </div>

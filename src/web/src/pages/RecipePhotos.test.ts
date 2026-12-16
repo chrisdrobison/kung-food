@@ -44,10 +44,13 @@ const answers = (extra: Record<string, () => Response> = {}) => ({
   ...extra,
 })
 
+const mounted: { stop: () => void; unmount: () => void }[] = []
+
 async function openRecipe(extra: Record<string, () => Response> = {}) {
   stubViewport(1360)
   stubContainerWidth(1120)
   const app = await mountRoutedApp(`/recipes/${soupId}`, answers(extra), true)
+  mounted.push(app)
   await vi.waitFor(() => expect(app.root.textContent).toContain('Lentil soup'))
   return app
 }
@@ -55,6 +58,7 @@ async function openRecipe(extra: Record<string, () => Response> = {}) {
 async function openEditor(extra: Record<string, () => Response> = {}) {
   stubViewport(1360)
   const app = await mountRoutedApp(`/recipes/${soupId}/edit`, answers(extra), true)
+  mounted.push(app)
   await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-photo]')).not.toBeNull())
   return app
 }
@@ -78,6 +82,10 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  mounted.splice(0).forEach((app) => {
+    app.stop()
+    app.unmount()
+  })
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -95,7 +103,32 @@ describe('the photo on a recipe', () => {
     expect(area(other)).toBeNull()
   })
 
-  it('shows a ready photo above the title with sources built from the real widths and the placeholder behind', async () => {
+  it('lays the header out as the text block, the photo and the rest, with the photo spanning both rows from 640 px', async () => {
+    detail = withPhoto(ready)
+
+    const app = await openRecipe()
+
+    const header = app.root.querySelector<HTMLElement>('[data-recipe-header]')!
+    expect(header.className).toContain('grid-cols-[minmax(0,1fr)_auto]')
+    expect(header.className).toContain('sm:grid-rows-[auto_1fr]')
+    const [heading, photo, rest] = [...header.children] as HTMLElement[]
+    expect(heading!.querySelector('h1')).not.toBeNull()
+    expect(photo).toBe(area(app))
+    expect(photo!.className).toContain('sm:row-span-2')
+    expect(rest!.querySelector('[data-cooked-this]')).not.toBeNull()
+    expect(rest!.className).toContain('col-span-2')
+    expect(rest!.className).toContain('sm:row-start-2')
+  })
+
+  it('puts the rest at full width when there is no photo', async () => {
+    const app = await openRecipe()
+
+    const header = app.root.querySelector<HTMLElement>('[data-recipe-header]')!
+    expect([...header.children]).toHaveLength(2)
+    expect(header.className).toContain('grid-cols-[minmax(0,1fr)_auto]')
+  })
+
+  it('shows a ready photo beside the title with sources built from the real widths and the placeholder behind', async () => {
     detail = withPhoto(ready)
 
     const app = await openRecipe()
@@ -115,21 +148,21 @@ describe('the photo on a recipe', () => {
     expect([img.getAttribute('width'), img.getAttribute('height')]).toEqual(['1536', '2040'])
     expect(img.hasAttribute('loading')).toBe(false)
     expect(img.closest('[data-photo-box]')!.getAttribute('style')).toContain('data:image/bmp;base64,')
-    expect(area(app).compareDocumentPosition(app.root.querySelector('h1')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(app.root.querySelector('h1')!.compareDocumentPosition(area(app)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('shows a ready photo on the view as a cropped banner with no picker and no remove button', async () => {
+  it('shows a ready photo on the view as a cropped square or 4:3 picture with no picker and no remove button', async () => {
     detail = withPhoto(ready)
 
     const app = await openRecipe()
 
     const box = area(app).querySelector('[data-photo-box]')!
-    expect(box.className).toContain('aspect-4/3')
-    expect(box.className).toContain('md:aspect-video')
-    expect(box.className).toContain('max-h-96')
+    expect(area(app).className).toContain('w-22')
+    expect(area(app).className).toContain('sm:w-60')
+    expect(area(app).querySelector('[class*="aspect-square"]')!.className).toContain('sm:aspect-4/3')
     expect(box.getAttribute('style')).not.toContain('aspect-ratio')
     expect(area(app).querySelector('img')!.className).toContain('object-cover')
-    expect(area(app).querySelector('source')!.getAttribute('sizes')).toBe('(min-width: 48rem) 48rem, 100vw')
+    expect(area(app).querySelector('source')!.getAttribute('sizes')).toBe('(min-width: 40rem) 15rem, 5.5rem')
     expect(area(app).querySelector('input[type="file"]')).toBeNull()
     expect(app.button('Remove photo')).toBeUndefined()
   })
@@ -140,8 +173,25 @@ describe('the photo on a recipe', () => {
     const app = await openEditor()
 
     expect(area(app).querySelector('[data-photo-box]')!.getAttribute('style')).toContain('aspect-ratio: 1536 / 2040')
-    expect(area(app).querySelector('label')!.textContent).toContain('Replace the photo')
+    expect(area(app).querySelector('label')!.textContent).toContain('Change photo')
     expect(app.button('Remove photo')).toBeDefined()
+  })
+
+  it('keeps Change photo and Remove photo on one line each, and beside the photo under the title on a phone', async () => {
+    detail = withPhoto(ready)
+
+    const app = await openEditor()
+
+    const label = area(app).querySelector('label')!
+    expect(label.className).toContain('whitespace-nowrap')
+    expect(app.button('Remove photo').className).toContain('whitespace-nowrap')
+    expect(area(app).className).toContain('max-sm:contents')
+    const actions = area(app).querySelector<HTMLElement>('[data-photo-actions]')!
+    expect(actions.contains(label)).toBe(true)
+    expect(actions.contains(app.button('Remove photo'))).toBe(true)
+    expect(actions.className).toContain('max-sm:col-start-2')
+    expect(actions.className).toContain('max-sm:row-start-2')
+    expect(area(app).querySelector('[data-photo-box]')!.closest('[data-photo-picture]')!.className).toContain('max-sm:row-start-1')
   })
 
   it('says the photo is being prepared while it is processing, with the space reserved and no image', async () => {

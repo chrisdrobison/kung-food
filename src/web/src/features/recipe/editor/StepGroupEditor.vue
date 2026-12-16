@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDragHandle from '@/ui/AppDragHandle.vue'
 import AppField from '@/ui/AppField.vue'
+import AppMenu from '@/ui/AppMenu.vue'
 import AppMentionTextarea from '@/ui/AppMentionTextarea.vue'
 import AppSortable from '@/ui/AppSortable.vue'
 import type { Mention, MentionOption } from '@/ui/mention'
@@ -63,44 +64,50 @@ function remove(step: StepDraft, at: number) {
 </script>
 
 <template>
-  <section
-    ref="root"
-    v-bind="sortItem('step-group', group.key)"
-    role="group"
-    :aria-label="label"
-    class="space-y-3 rounded-lg border border-line-strong p-3"
-  >
-    <div class="flex items-end gap-2" @keydown="keydown">
+  <section ref="root" v-bind="sortItem('step-group', group.key)" role="group" :aria-label="label" class="space-y-2">
+    <div class="flex items-center gap-1" @keydown="keydown">
       <AppDragHandle kind="step-group" :aria-label="`Move ${label}. Press Alt with the up or down arrow to move it.`" />
       <AppField
         class="min-w-0 flex-1"
         :label="`Name of ${label}`"
-        hint="Optional, such as Sauce"
+        hide-label
+        placeholder="Group name"
+        input-class="font-semibold"
         :model-value="group.name"
         :name="`${path}.name`"
         :error="errors[`${path}.name`]"
         autocomplete="off"
         @update:model-value="editor.set(group, 'name', $event)"
       />
+      <AppMenu
+        v-if="editor.canRemoveStepGroup.value"
+        :label="`More for ${label}`"
+        :items="[{ label: 'Remove group, keep its steps', icon: 'lucide:trash-2', danger: true, onSelect: () => steps.removeGroup(group) }]"
+      />
+      <span v-else class="min-w-(--kf-control-sm)" />
     </div>
-    <AppSortable tag="ol" kind="step" :list-id="group.key" class="min-h-2 space-y-3" @move="steps.dropItem">
+    <AppSortable tag="ol" kind="step" :list-id="group.key" class="min-h-2 space-y-2" @move="steps.dropItem">
       <li
         v-for="(step, at) in group.steps"
         :key="step.key"
         v-bind="sortItem('step', step.key)"
-        class="space-y-2 rounded-lg border border-line bg-surface p-3"
+        class="space-y-2"
         @keydown="stepKeydown($event, step)"
       >
-        <div class="flex items-end gap-2">
+        <div class="flex items-start gap-1">
           <AppDragHandle
             v-if="!editor.isPlaceholderStep(group, step)"
             kind="step"
+            class="mt-1"
             :aria-label="`Move step ${at + 1} of ${label}. Press Alt with the up or down arrow to move it.`"
           />
+          <span v-else class="min-w-(--kf-control-sm)" />
+          <span class="w-5 shrink-0 pt-2 text-center font-semibold text-ink-muted" aria-hidden="true">{{ at + 1 }}</span>
           <AppMentionTextarea
             class="min-w-0 flex-1"
             :label="`Step ${at + 1}`"
-            :hint="index === 0 && at === 0 ? 'Type @ to link an ingredient' : undefined"
+            hide-label
+            :rows="2"
             :model-value="step.text"
             :name="stepName(at)"
             :error="errors[stepName(at)]"
@@ -109,8 +116,12 @@ function remove(step: StepDraft, at: number) {
             @pick="(option, mention) => pick(step, option, mention)"
             @announce="announce"
           />
+          <AppMenu
+            :label="`More for step ${at + 1} of ${label}`"
+            :items="[{ label: 'Remove', icon: 'lucide:trash-2', danger: true, onSelect: () => remove(step, at) }]"
+          />
         </div>
-        <ul v-if="step.links.length > 0" :aria-label="`Ingredients linked in step ${at + 1}`" class="flex flex-wrap gap-2">
+        <ul v-if="step.links.length > 0" :aria-label="`Ingredients linked in step ${at + 1}`" class="ml-14 flex flex-wrap gap-2">
           <li
             v-for="link in step.links"
             :key="`${link.lineKey}:${link.start}`"
@@ -125,18 +136,10 @@ function remove(step: StepDraft, at: number) {
             />
           </li>
         </ul>
-        <AppButton variant="quiet" label="Remove" :aria-label="`Remove step ${at + 1} of ${label}`" @click="remove(step, at)" />
       </li>
     </AppSortable>
-    <div class="flex flex-wrap gap-3">
-      <AppButton variant="secondary" label="Add a step" :name="`${path}.add-step`" @click="addStep" />
-      <AppButton
-        v-if="editor.canRemoveStepGroup.value"
-        variant="quiet"
-        label="Remove group"
-        :aria-label="`Remove ${label}. Its steps move to the adjacent group.`"
-        @click="steps.removeGroup(group)"
-      />
+    <div class="ml-8">
+      <AppButton variant="quiet" icon="lucide:plus" label="Add a step" :name="`${path}.add-step`" @click="addStep" />
     </div>
   </section>
 </template>

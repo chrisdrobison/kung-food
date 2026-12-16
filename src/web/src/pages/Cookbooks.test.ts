@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
+import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -49,7 +50,13 @@ type App = Awaited<ReturnType<typeof open>>
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
 const inDialog = (label: string) =>
   [...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement
-const rows = (app: App) => [...app.root.querySelectorAll('[data-cookbook-recipe]')].map((r) => r.querySelector('a')?.textContent?.trim())
+const rows = (app: App) => [...app.root.querySelectorAll('[data-cookbook-recipe]')].map((r) => r.querySelector('[data-recipe-title]')?.textContent?.trim())
+const bookMenu = (app: App) => menuButton(app.root, 'More for this cookbook')!
+const recipeMenu = (app: App, title: string) => menuButton(app.root, `More for ${title}`)!
+async function startOrdering(app: App) {
+  await chooseFromMenu(bookMenu(app), 'Change order')
+  await vi.waitFor(() => expect(app.root.querySelector('[data-order-done]')).not.toBeNull())
+}
 const handle = (app: App, at: number) => app.root.querySelectorAll<HTMLElement>('[data-cookbook-recipe] [data-sort-handle]')[at]!
 const requests = (app: App, method: string, path: string) =>
   app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
@@ -70,12 +77,13 @@ afterEach(() => {
 })
 
 describe('the cookbooks page', () => {
-  it('lists each cookbook with its description and how many recipes it holds', async () => {
+  it('lists each cookbook as a tile with its name and how many recipes it holds, and no description', async () => {
     const app = await open('/cookbooks', {}, 'Weeknights')
 
     const row = app.root.querySelector('[data-cookbook-row]')!
-    expect(row.textContent).toContain('Quick and easy')
+    expect(row.textContent).not.toContain('Quick and easy')
     expect(row.querySelector('[data-cookbook-row-count]')!.textContent).toBe('2 recipes')
+    expect(app.root.querySelector('[data-cookbooks-count]')!.textContent).toBe('1')
     expect(row.getAttribute('href')).toBe(`/cookbooks/${bakeId}`)
   })
 
@@ -86,11 +94,12 @@ describe('the cookbooks page', () => {
     expect(current).toEqual(['Cookbooks'])
   })
 
-  it('says there are no cookbooks yet and offers to make one', async () => {
+  it('offers to make a cookbook without a sentence about having none', async () => {
     listed = []
-    const app = await open('/cookbooks', {}, 'You have no cookbooks yet.')
+    const app = await open('/cookbooks', {}, 'New cookbook')
 
-    expect(app.root.querySelector('[data-cookbooks-empty]')!.textContent).toBe('You have no cookbooks yet.')
+    expect(app.root.querySelector('[data-cookbooks-empty]')).toBeNull()
+    expect(app.root.textContent).not.toContain('You have no cookbooks yet.')
     expect(app.button('New cookbook')).toBeDefined()
   })
 
@@ -103,7 +112,7 @@ describe('the cookbooks page', () => {
   it('makes a cookbook from a small dialog and opens it', async () => {
     listed = []
     const created = { id: bakeId, name: 'Weeknights', recipeCount: 0 }
-    const app = await open('/cookbooks', { [`POST ${base}/cookbooks`]: () => Response.json(created, { status: 201 }) }, 'You have no cookbooks yet.')
+    const app = await open('/cookbooks', { [`POST ${base}/cookbooks`]: () => Response.json(created, { status: 201 }) }, 'New cookbook')
     app.button('New cookbook').click()
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     const field = dialog()!.querySelector<HTMLInputElement>('input')!
@@ -148,14 +157,26 @@ describe('a cookbook page', () => {
   it('shows the name, description and recipes in order', async () => {
     const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
 
-    expect(app.root.querySelector('h1')!.textContent).toBe('Weeknights')
+    expect(app.root.querySelector('h1')!.firstChild!.textContent!.trim()).toBe('Weeknights')
     expect(app.root.querySelector('[data-cookbook-description]')!.textContent).toBe('Quick and easy')
     expect(rows(app)).toEqual(['Lentil soup', 'Soda bread'])
-    expect(app.root.querySelector('[data-cookbook-count]')!.textContent).toBe('2 recipes')
+    expect(app.root.querySelector('[data-cookbook-count]')!.textContent).toBe('2')
+  })
+
+  it('keeps the Saved status in the DOM as a live region that takes no room while it is empty', async () => {
+    const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
+
+    const saved = app.root.querySelector<HTMLElement>('[data-cookbook-saved]')!
+    expect(saved.getAttribute('role')).toBe('status')
+    expect(saved.innerHTML).toBe('')
+    expect(saved.className).toContain('empty:sr-only')
+    expect(saved.parentElement!.className).toContain('flex-col')
+    expect(saved.parentElement!.className).not.toContain('space-y')
   })
 
   it('moves a recipe with Alt and the arrow, saves the order, says so and keeps the handle focused', async () => {
     const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
+    await startOrdering(app)
     handle(app, 0).focus()
 
     altDown(handle(app, 0))
@@ -169,6 +190,7 @@ describe('a cookbook page', () => {
 
   it('says a recipe is already last instead of moving it', async () => {
     const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
+    await startOrdering(app)
 
     altDown(handle(app, 1))
 
@@ -182,6 +204,7 @@ describe('a cookbook page', () => {
       { [`PUT ${bookPath}/order`]: () => problem(500, 'server-error', 'Something went wrong.') },
       'Lentil soup',
     )
+    await startOrdering(app)
 
     altDown(handle(app, 0))
 
@@ -190,17 +213,15 @@ describe('a cookbook page', () => {
     expect(app.root.querySelector('[data-cookbook-announcement]')!.textContent).toContain('not saved')
   })
 
-  it('removes a recipe from the cookbook and keeps focus on the next row', async () => {
+  it('removes a recipe from the cookbook with its menu and keeps focus on the menu of the next recipe', async () => {
     const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
 
-    app.root.querySelectorAll<HTMLButtonElement>('[data-recipe-remove]')[0]!.click()
+    await chooseFromMenu(recipeMenu(app, 'Lentil soup'), 'Remove from cookbook')
 
     await vi.waitFor(() => expect(rows(app)).toEqual(['Soda bread']))
     expect(requests(app, 'DELETE', `${bookPath}/recipes/${soupId}`)).toHaveLength(1)
     await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-announcement]')!.textContent).toBe('Lentil soup removed from Weeknights.'))
-    await vi.waitFor(() =>
-      expect(document.activeElement).toBe(app.root.querySelector(`[data-sort-id="${bread.id}"] [data-recipe-remove]`)),
-    )
+    await vi.waitFor(() => expect(document.activeElement).toBe(recipeMenu(app, 'Soda bread')))
   })
 
   it('keeps a recipe the server would not remove', async () => {
@@ -210,7 +231,7 @@ describe('a cookbook page', () => {
       'Lentil soup',
     )
 
-    app.root.querySelectorAll<HTMLButtonElement>('[data-recipe-remove]')[1]!.click()
+    await chooseFromMenu(recipeMenu(app, 'Soda bread'), 'Remove from cookbook')
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-problem]')).not.toBeNull())
     expect(rows(app)).toEqual(['Lentil soup', 'Soda bread'])
@@ -234,7 +255,7 @@ describe('a cookbook page', () => {
   it('asks before deleting, says the recipes are kept, then goes back to the list with a message', async () => {
     listed = []
     const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
-    app.root.querySelector<HTMLButtonElement>('[data-cookbook-delete]')!.click()
+    await chooseFromMenu(bookMenu(app), 'Delete cookbook')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     expect(dialog()!.textContent).toContain('Its recipes are kept.')
     await vi.waitFor(() => expect(document.activeElement).toBe(inDialog('Cancel')))
@@ -249,14 +270,73 @@ describe('a cookbook page', () => {
   it('edits the name and description in the same dialog', async () => {
     const renamed = { id: bakeId, name: 'Busy nights', recipeCount: 2, description: 'Fast' }
     const app = await open(`/cookbooks/${bakeId}`, { [`PUT ${bookPath}`]: () => Response.json(renamed) }, 'Lentil soup')
-    app.root.querySelector<HTMLButtonElement>('[data-cookbook-edit]')!.click()
+    await chooseFromMenu(bookMenu(app), 'Edit name and description')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     expect(dialog()!.querySelector<HTMLInputElement>('input')!.value).toBe('Weeknights')
     app.type(dialog()!.querySelector<HTMLInputElement>('input')!, 'Busy nights')
 
     inDialog('Save cookbook').click()
 
-    await vi.waitFor(() => expect(app.root.querySelector('h1')!.textContent).toBe('Busy nights'))
+    await vi.waitFor(() => expect(app.root.querySelector('h1')!.firstChild!.textContent!.trim()).toBe('Busy nights'))
+  })
+
+  it('keeps Edit, Change order and Delete in the cookbook menu, with Delete last', async () => {
+    const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
+
+    await openMenu(bookMenu(app))
+
+    expect([...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim())).toEqual([
+      'Edit name and description',
+      'Change order',
+      'Delete cookbook',
+    ])
+  })
+
+  it('does not offer Change order for a cookbook with fewer than two recipes', async () => {
+    cookbook = { ...cookbook, recipes: [lentils] }
+    const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
+
+    await openMenu(bookMenu(app))
+
+    expect(entryNamed('Change order')).toBeUndefined()
+  })
+
+  it('replaces the grid by a list with a handle for each recipe and a Done button, and gives focus back to the menu on Done', async () => {
+    const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
+
+    await startOrdering(app)
+
+    expect(app.root.querySelector('h1')!.textContent).toContain('Order of Weeknights')
+    await vi.waitFor(() => expect(document.activeElement).toBe(app.root.querySelector('h1')))
+    expect(app.root.querySelectorAll('[data-cookbook-recipe] [data-sort-handle]')).toHaveLength(2)
+    expect(app.root.querySelector('[data-recipe-menu]')).toBeNull()
+    app.root.querySelector<HTMLButtonElement>('[data-order-done]')!.click()
+    await vi.waitFor(() => expect(app.root.querySelector('[data-order-done]')).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(bookMenu(app)))
+    expect(app.root.querySelectorAll('[data-recipe-menu]')).toHaveLength(2)
+  })
+
+  it('moves focus to the Add recipes button when the last recipe is removed, and says nothing about an empty cookbook', async () => {
+    cookbook = { ...cookbook, recipes: [lentils] }
+    const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
+
+    await chooseFromMenu(recipeMenu(app, 'Lentil soup'), 'Remove from cookbook')
+
+    await vi.waitFor(() => expect(rows(app)).toEqual([]))
+    await vi.waitFor(() => expect(document.activeElement).toBe(app.root.querySelector('[data-add-recipes-open]')))
+    expect(app.root.textContent).not.toContain('no recipes')
+  })
+
+  it('gives focus back to the cookbook menu when the delete question is cancelled', async () => {
+    const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
+    await chooseFromMenu(bookMenu(app), 'Delete cookbook')
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(inDialog('Cancel')))
+
+    inDialog('Cancel').click()
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(bookMenu(app)))
   })
 
   it('says it needs a connection when it cannot be read', async () => {
@@ -266,9 +346,17 @@ describe('a cookbook page', () => {
   })
 })
 
+async function openCookbooksDialog(app: App) {
+  await vi.waitFor(() => expect(requests(app, 'GET', `${base}/cookbooks`).length).toBeGreaterThan(0))
+  await app.settle()
+  await chooseFromMenu(menuButton(app.root, 'More for this recipe')!, 'Cookbooks')
+  await vi.waitFor(() => expect(dialog()).not.toBeNull())
+}
+
 describe('the recipe page', () => {
   it('names the cookbooks the recipe is in, each a link', async () => {
-    const app = await open(`/recipes/${soupId}`, {}, 'In')
+    const app = await open(`/recipes/${soupId}`, {}, 'Lentil soup')
+    await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-cookbook-link]')).not.toBeNull())
 
     const links = [...app.root.querySelectorAll<HTMLAnchorElement>('[data-recipe-cookbook-link]')]
     expect(links.map((a) => a.textContent)).toEqual(['Weeknights'])
@@ -284,10 +372,9 @@ describe('the recipe page', () => {
     const app = await open(
       `/recipes/${soupId}`,
       { [`PUT ${bookPath}/recipes/${soupId}`]: () => new Response(null, { status: 204 }), [`DELETE ${bookPath}/recipes/${soupId}`]: () => new Response(null, { status: 204 }) },
-      'Not in a cookbook yet',
+      'Lentil soup',
     )
-    app.root.querySelector<HTMLButtonElement>('[data-recipe-cookbooks-open]')!.click()
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    await openCookbooksDialog(app)
     const ticks = () => [...dialog()!.querySelectorAll<HTMLButtonElement>('li button[role="checkbox"]')]
     expect(ticks()).toHaveLength(2)
     const weeknights = ticks().find((t) => t.closest('li')!.textContent!.includes('Weeknights'))!
@@ -313,10 +400,9 @@ describe('the recipe page', () => {
         [`POST ${base}/cookbooks`]: () => Response.json(made, { status: 201 }),
         [`PUT ${bookPath}/recipes/${soupId}`]: () => new Response(null, { status: 204 }),
       },
-      'Not in a cookbook yet',
+      'Lentil soup',
     )
-    app.root.querySelector<HTMLButtonElement>('[data-recipe-cookbooks-open]')!.click()
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    await openCookbooksDialog(app)
     app.type(dialog()!.querySelector<HTMLInputElement>('input[name="new-cookbook-name"]')!, 'Sundays')
 
     dialog()!.querySelector<HTMLButtonElement>('[data-cookbook-create]')!.click()
@@ -326,7 +412,7 @@ describe('the recipe page', () => {
   })
 
   it('hides the control while the recipe shows from the copy on the device', async () => {
-    const online = await open(`/recipes/${soupId}`, {}, 'In')
+    const online = await open(`/recipes/${soupId}`, {}, 'Lentil soup')
     online.unmount()
 
     const app = await open(

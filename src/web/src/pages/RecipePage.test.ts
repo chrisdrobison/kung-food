@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
+import { entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -71,16 +72,15 @@ describe('the source of an imported recipe', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   })
 
-  it('names the file, as text and not a link, for a recipe imported from a file', async () => {
+  it('names no source for a recipe imported from a file', async () => {
     const fromFile = {
       ...imported,
       provenance: { ...imported.provenance, sourceUrl: null, method: 'DocumentText' as const, kind: 'File' as const, fileName: '<b>stew</b>.pdf' },
     }
     const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(fromFile) })
 
-    const source = app.root.querySelector('[data-recipe-source]')!
-    expect(source.textContent?.trim()).toBe('Imported from the file <b>stew</b>.pdf')
-    expect(source.querySelector('a, b')).toBeNull()
+    expect(app.root.querySelector('[data-recipe-source]')).toBeNull()
+    expect(app.root.querySelector('main')!.textContent).not.toContain('stew')
   })
 
   it('says an assistant saved the recipe, naming its token as text, with no import behind it', async () => {
@@ -170,14 +170,14 @@ describe('opening a recipe', () => {
 
   it('offers an Edit control that opens the editor', async () => {
     const app = await openRecipe(1360, 1120)
-    const edit = [...app.root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.trim() === 'Edit')!
-    expect(edit.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
+    await openMenu(menuButton(app.root, 'More for this recipe')!)
+    expect(entryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
   })
 
   it('offers a History link that opens the versions of the recipe', async () => {
     const app = await openRecipe(1360, 1120)
-    const history = [...app.root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.trim() === 'History')!
-    expect(history.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
+    await openMenu(menuButton(app.root, 'More for this recipe')!)
+    expect(entryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
   })
 
   it('shows 1/3, a range, a count and a line with no quantity', async () => {
@@ -185,15 +185,15 @@ describe('opening a recipe', () => {
     expect(lines(app).map(([amount]) => amount)).toEqual(['⅓ cup', '4', '½ to 1 tsp', '', '', '1 tbsp'])
   })
 
-  it('on a 1360 px window shows ingredients, method and context side by side', async () => {
+  it('on a 1360 px window shows ingredients and method side by side, and no Cooked heading for a recipe never cooked', async () => {
     const app = await openRecipe(1360, 1120)
-    expect([...app.root.querySelectorAll('main h2')].map((h) => h.textContent?.trim())).toEqual(['Ingredients', 'Method', 'Context', 'Cooked'])
+    expect([...app.root.querySelectorAll('main h2')].map((h) => h.textContent?.trim())).toEqual(['Ingredients', 'Method'])
     expect(app.root.querySelector('main [role="tablist"]')).toBeNull()
   })
 
   it('on a 390 px window shows ingredients, method and notes as tabs, with the bottom bar visible', async () => {
     const app = await openRecipe(390, 390)
-    expect([...app.root.querySelectorAll('main [role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Ingredients', 'Method', 'Notes'])
+    expect([...app.root.querySelectorAll('main [role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Ingredients', 'Method'])
     expect([...app.root.querySelectorAll('[data-shell="phone"] nav a')].map((a) => a.getAttribute('aria-label') ?? a.textContent?.trim())).toEqual(['Recipes', 'Plan', 'Pantry', 'Shopping', 'You, Cook'])
   })
 

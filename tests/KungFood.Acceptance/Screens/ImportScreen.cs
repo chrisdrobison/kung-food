@@ -110,7 +110,7 @@ public sealed class ImportScreen(Device device)
     {
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = title, Level = 1 }))
             .ToBeVisibleAsync();
-        await Expect(Main).ToContainTextAsync($"Imported from the file {name}");
+        await Expect(Main).Not.ToContainTextAsync($"Imported from the file {name}");
     }
 
     public async Task ImportTextAsync(string text)
@@ -127,7 +127,7 @@ public sealed class ImportScreen(Device device)
     {
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = title, Level = 1 }))
             .ToBeVisibleAsync();
-        await Expect(Main).ToContainTextAsync("Imported from pasted text");
+        await Expect(Main).Not.ToContainTextAsync("Imported from pasted text");
     }
 
     public async Task ShouldExplainTheTextCouldNotBeSplitAsync() =>
@@ -248,11 +248,11 @@ public sealed class ImportScreen(Device device)
         int total
     )
     {
-        await Expect(Main.GetByLabel("Amount", new() { Exact = true })).ToHaveValueAsync(amount);
+        await Expect(Main.GetByLabel("Makes", new() { Exact = true })).ToHaveValueAsync(amount);
         await Expect(Main.GetByLabel("What it makes")).ToHaveValueAsync(unit);
-        await Expect(Main.GetByLabel("Prep time (minutes)")).ToHaveValueAsync($"{prep}");
-        await Expect(Main.GetByLabel("Cook time (minutes)")).ToHaveValueAsync($"{cook}");
-        await Expect(Main.GetByLabel("Total time (minutes)")).ToHaveValueAsync($"{total}");
+        await Expect(Main.GetByLabel("Prep, minutes")).ToHaveValueAsync($"{prep}");
+        await Expect(Main.GetByLabel("Cook, minutes")).ToHaveValueAsync($"{cook}");
+        await Expect(Main.GetByLabel("Total, minutes")).ToHaveValueAsync($"{total}");
     }
 
     public Task ShouldShowTheFactAsync(string fact, string text) =>
@@ -290,7 +290,7 @@ public sealed class ImportScreen(Device device)
     }
 
     public Task ChooseDeleteAsync() =>
-        Main.GetByRole(AriaRole.Button, new() { Name = "Delete", Exact = true }).ClickAsync();
+        MoreMenu.ChooseAsync(device, Main, "More for this recipe", "Delete");
 
     public async Task ShouldWarnAsync(string sentence) =>
         await Expect(Dialog).ToContainTextAsync(sentence);

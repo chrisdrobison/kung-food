@@ -4,6 +4,7 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppField from '@/ui/AppField.vue'
+import AppFileInput from '@/ui/AppFileInput.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppMenu from '@/ui/AppMenu.vue'
@@ -33,6 +34,8 @@ const tabs = [
   { label: 'Notes', value: 'notes' },
 ]
 const panelItems = tabs.map((t) => ({ ...t }))
+const stickyPanels = [{ ...tabs[0]!, sticky: true }, tabs[1]!, { ...tabs[2]!, under: 'method' }]
+const photo = ref<File | null>(null)
 const unit = ref('cup')
 const unitOptions = [
   { label: 'No unit', value: '' },
@@ -49,6 +52,9 @@ const menuItems = [
   { label: 'Edit', onSelect: () => (picked.value = 'Edit') },
   { label: 'Move', onSelect: () => (picked.value = 'Move') },
   { label: 'Not now', disabled: true },
+]
+const linkItems = [
+  { label: 'Download', icon: 'lucide:download' as const, to: '/ui', external: true, download: true, data: { 'data-gallery-download': '' } },
 ]
 const chips = ref(['Dinner'])
 const chipLabels = ['Dinner', 'Quick', 'Vegetarian', 'Soup']
@@ -77,6 +83,7 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
         <AppIconButton icon="lucide:search" label="Search" variant="secondary" />
         <AppIconButton icon="lucide:x" label="Remove" variant="danger" />
         <AppMenu label="More for Milk" :items="menuItems" />
+        <AppMenu label="More for the file" :items="linkItems" />
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <AppIconButton icon="lucide:plus" label="Add a recipe" variant="primary" full />
@@ -97,6 +104,9 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
       <AppSelect v-model="unit" label="Unit" :options="unitOptions" />
       <AppSelect model-value="" label="Unit with an error" :options="unitOptions" error="Needs a quantity." />
       <AppTextarea v-model="step" label="Step" hint="Several lines are fine" />
+      <AppField v-model="name" label="Group name" hide-label placeholder="Group name" input-class="font-semibold" />
+      <AppTextarea v-model="step" label="Step, label hidden" hide-label />
+      <AppFileInput v-model="photo" label="Add a photo" accept="image/*" compact />
     </section>
 
     <section class="space-y-3" aria-labelledby="g-search">
@@ -193,6 +203,12 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
         <template #ingredients><p class="text-ink-muted">Ingredients body</p></template>
         <template #method><p class="text-ink-muted">Method body</p></template>
         <template #notes><p class="text-ink-muted">Notes body</p></template>
+      </AppPanels>
+      <p class="text-ink-muted">Set column widths, keep one panel in view while the page scrolls, and put one under another.</p>
+      <AppPanels :panels="stickyPanels" columns="12rem minmax(0, 1fr)" :min-width="576">
+        <template #ingredients><p class="text-ink-muted">Sticky ingredients body</p></template>
+        <template #method><p class="text-ink-muted">Method body</p></template>
+        <template #notes><p class="text-ink-muted">Notes under the method</p></template>
       </AppPanels>
     </section>
   </div>

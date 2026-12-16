@@ -33,6 +33,29 @@ public sealed class RecipesScreen(Device device)
             .ToBeVisibleAsync();
     }
 
+    public Task SetWindowAsync(int width, int height) =>
+        device.Page.SetViewportSizeAsync(width, height);
+
+    public async Task ScrollToTheLastStepAsync()
+    {
+        var last = Main.Locator("[data-panel='method'] li").Last;
+        await last.ScrollIntoViewIfNeededAsync();
+        await Expect(last).ToBeInViewportAsync();
+    }
+
+    public async Task IngredientShouldBeInTheWindowAsync(string ingredient, bool aboveTheTabBar)
+    {
+        var line = Main.Locator("[data-ingredient]").Filter(new() { HasText = ingredient }).First;
+        await Expect(line).ToBeVisibleAsync();
+        await Expect(line).ToBeInViewportAsync(new() { Ratio = 1 });
+        if (!aboveTheTabBar)
+            return;
+        var clear = await line.EvaluateAsync<bool>(
+            "(el) => el.getBoundingClientRect().bottom <= document.querySelector('[data-shell=\"phone\"] nav').getBoundingClientRect().top"
+        );
+        await Assert.That(clear).IsTrue();
+    }
+
     public async Task ShouldWarnAsync(string warning) =>
         await Expect(Main.Locator("[data-recipe-conflict]").Filter(new() { HasText = warning }))
             .ToHaveCountAsync(1);

@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import { useOnline } from '@/features/export/useOnline'
 import AppButton from '@/ui/AppButton.vue'
+import AppInfo from '@/ui/AppInfo.vue'
+import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import PlanThisButton from '../planning/PlanThisButton.vue'
@@ -13,10 +17,11 @@ import CookLogSection from '../cookLog/CookLogSection.vue'
 import { useCookLog } from '../cookLog/useCookLog'
 import { hasRunningTimer } from './cook/cookTimers'
 import DeleteRecipe from './delete/DeleteRecipe.vue'
-import DownloadRecipe from '../export/DownloadRecipe.vue'
+import { recipeExportAddress } from '../export/exportAddress'
 import RecipePhotoArea from './photo/RecipePhotoArea.vue'
 import RecipeFactsRow from './RecipeFactsRow.vue'
 import RecipeFoodConflicts from './RecipeFoodConflicts.vue'
+import RecipeTags from './RecipeTags.vue'
 import RecipeScale from './RecipeScale.vue'
 import IngredientAmount from './IngredientAmount.vue'
 import { foodNote, ingredientLabel, ingredientShown, parseScale, stepPieces, unitOptions, weightNote, weightUnitOptions, type Ingredient, type Recipe } from './recipeView'
@@ -43,97 +48,108 @@ const stepGroups = computed(() => {
   })
 })
 
-const ingredients = computed(
-  () => new Map(props.recipe.groups.flatMap((group) => group.ingredients).map((ingredient): [string, Ingredient] => [ingredient.id, ingredient])),
-)
+const ingredients = computed(() => new Map(props.recipe.groups.flatMap((group) => group.ingredients).map((ingredient): [string, Ingredient] => [ingredient.id, ingredient])))
 
 const hasEstimate = computed(
-  () =>
-    units.value === 'weight' &&
-    props.recipe.groups.some((group) => group.ingredients.some((ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).estimate)),
+  () => units.value === 'weight' && props.recipe.groups.some((group) => group.ingredients.some((ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).estimate)),
 )
 
-const panels = [
-  { value: 'ingredients', label: 'Ingredients' },
+const panels = computed(() => [
+  { value: 'ingredients', label: 'Ingredients', sticky: true },
   { value: 'method', label: 'Method' },
-  { value: 'notes', label: 'Notes', columnLabel: 'Context' },
-]
+  ...(props.recipe.notes.length > 0 ? [{ value: 'notes', label: 'Notes', under: 'method' }] : []),
+])
+
+const household = useHouseholdStore()
+const online = useOnline()
+const blocked = computed(() => props.offline || !online.value)
+const offlineNeeds = 'recipe-offline-needs'
+
+const deleting = ref<InstanceType<typeof DeleteRecipe> | null>(null)
+const cookbooks = ref<InstanceType<typeof RecipeCookbooks> | null>(null)
+const cookbooksOpen = ref(false)
+
+const menu = computed<MenuItem[]>(() => {
+  const address = household.householdId ? recipeExportAddress(household.householdId, props.recipe.id) : null
+  const items: MenuItem[] = [{ label: 'Edit', icon: 'lucide:pencil', to: `/recipes/${props.recipe.id}/edit`, data: { 'data-recipe-edit': '' } }]
+  if (!props.offline && cookbooks.value?.loaded) items.push({ label: 'Cookbooks', icon: 'lucide:book-open', data: { 'data-recipe-cookbooks-open': '' }, onSelect: () => (cookbooksOpen.value = true) })
+  items.push({ label: 'History', icon: 'lucide:history', to: `/recipes/${props.recipe.id}/history`, data: { 'data-recipe-history': '' } })
+  if (address)
+    items.push({
+      label: 'Download',
+      icon: 'lucide:download',
+      to: blocked.value ? undefined : address,
+      external: true,
+      download: true,
+      disabled: blocked.value,
+      data: { 'data-download-recipe': '' },
+    })
+  items.push({ label: 'Delete', icon: 'lucide:trash-2', danger: true, disabled: blocked.value, data: { 'data-recipe-delete': '' }, onSelect: () => deleting.value?.ask() })
+  return items
+})
 </script>
 
 <template>
   <div class="p-4 md:p-6">
-    <RecipePhotoArea mode="view" :recipe-id="recipe.id" :title="recipe.title" :photo="recipe.photo" :offline="offline" />
-    <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0">
-        <h1 class="text-2xl font-semibold">{{ recipe.title }}</h1>
-        <p v-if="recipe.source?.kind === 'assistant'" class="mt-1 break-words text-ink-muted" data-recipe-source data-recipe-source-assistant>
-          Saved by an assistant{{ recipe.source.tokenName ? ` (token: ${recipe.source.tokenName})` : '' }}<template v-if="recipe.source.link">
+    <header class="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-rows-[auto_1fr]" data-recipe-header>
+      <div class="min-w-0 space-y-2 sm:row-start-1">
+        <h1 class="text-2xl font-semibold break-words">{{ recipe.title }}</h1>
+        <p v-if="recipe.source?.kind === 'assistant'" class="break-words text-ink-muted" data-recipe-source data-recipe-source-assistant>
+          Saved by an assistant{{ recipe.source.tokenName ? ` (token: ${recipe.source.tokenName})` : ''
+          }}<template v-if="recipe.source.link">
             from
-            <a :href="recipe.source.link.url" target="_blank" rel="noopener noreferrer" class="underline"
-              >{{ recipe.source.link.host }}<span class="sr-only"> (opens in a new tab)</span></a
-            ></template
+            <a :href="recipe.source.link.url" target="_blank" rel="noopener noreferrer" class="underline">{{ recipe.source.link.host }}<span class="sr-only"> (opens in a new tab)</span></a></template
           >
         </p>
-        <p v-else-if="recipe.source?.kind === 'pasted'" class="mt-1 text-ink-muted" data-recipe-source>Imported from pasted text</p>
-        <p v-else-if="recipe.source?.kind === 'file'" class="mt-1 break-all text-ink-muted" data-recipe-source>
-          Imported from {{ recipe.source.fileName ? `the file ${recipe.source.fileName}` : 'a file' }}
-        </p>
-        <p v-else-if="recipe.source" class="mt-1 text-ink-muted" data-recipe-source>
+        <p v-else-if="recipe.source?.kind === 'page'" class="text-ink-muted" data-recipe-source>
           Imported from
-          <a :href="recipe.source.url" target="_blank" rel="noopener noreferrer" class="underline"
-            >{{ recipe.source.host }}<span class="sr-only"> (opens in a new tab)</span></a
-          >
+          <a :href="recipe.source.url" target="_blank" rel="noopener noreferrer" class="underline">{{ recipe.source.host }}<span class="sr-only"> (opens in a new tab)</span></a>
         </p>
+        <RecipeFactsRow :recipe="recipe" :factor="factor" />
       </div>
-      <div class="flex items-start gap-2">
-        <AppButton variant="quiet" label="History" :to="`/recipes/${recipe.id}/history`" />
-        <AppButton variant="secondary" label="Edit" :to="`/recipes/${recipe.id}/edit`" />
-        <DeleteRecipe
-          :recipe-id="recipe.id"
-          :title="recipe.title"
-          :edits="recipe.edits"
-          :kept="recipe.imported ? (recipe.imported.file ? 'file' : recipe.imported.pasted ? 'text' : 'page') : undefined"
-          :offline="offline"
-        />
+      <RecipePhotoArea mode="view" :recipe-id="recipe.id" :title="recipe.title" :photo="recipe.photo" :offline="offline" class="ml-4 sm:col-start-2 sm:row-span-2 sm:row-start-1" />
+      <div class="col-span-2 min-w-0 sm:col-span-1 sm:row-start-2" data-recipe-rest>
+        <RecipeFoodConflicts class="mt-3" :conflicts="recipe.foodConflicts" :household-avoids-foods="recipe.householdAvoidsFoods" />
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <AppButton v-if="recipe.stepGroups.some((group) => group.steps.length > 0)" class="max-sm:order-1 max-sm:flex-1" label="Cook" :to="`/recipes/${recipe.id}/cook`" />
+          <div class="flex flex-wrap items-center gap-2 max-sm:order-3 max-sm:basis-full sm:contents">
+            <PlanThisButton label="Plan" :recipe-id="recipe.id" :title="recipe.title" :scale="scale" :offline="offline" :describedby="offlineNeeds" @planned="plannedAgain += 1" />
+            <AddToShoppingButton label="Add to shopping" :recipe="recipe" :scale="scale" :units="units" :weight-unit="weightUnit" :offline="offline" :describedby="offlineNeeds" />
+            <CookedThisButton label="Cooked this" :recipe-id="recipe.id" :scale="scale" :offline="offline" :describedby="offlineNeeds" />
+          </div>
+          <span class="max-sm:order-2"><AppMenu label="More for this recipe" :items="menu" /></span>
+        </div>
+        <p v-if="blocked" :id="offlineNeeds" class="mt-2 text-sm text-ink-muted" data-offline-needs>These need a connection: plan, shopping, cooked, download and delete.</p>
+        <p v-if="timerRunning" class="mt-2" data-cook-timer-note>
+          A cook mode timer is still running.
+          <RouterLink :to="`/recipes/${recipe.id}/cook`" class="underline">Open cook mode</RouterLink>
+          to see it.
+        </p>
+        <RecipePlannedLine :recipe-id="recipe.id" :offline="offline" :refresh="plannedAgain" />
+        <RecipeCookbooks ref="cookbooks" v-model:open="cookbooksOpen" :recipe-id="recipe.id" :title="recipe.title" :offline="offline" />
+        <RecipeTags class="mt-3" :tags="recipe.tags" />
       </div>
-    </div>
-    <div class="mt-3 flex flex-wrap items-start gap-3">
-      <AppButton
-        v-if="recipe.stepGroups.some((group) => group.steps.length > 0)"
-        class="w-full sm:w-auto"
-        label="Cook"
-        :to="`/recipes/${recipe.id}/cook`"
-      />
-      <CookedThisButton :recipe-id="recipe.id" :scale="scale" :offline="offline" />
-      <AddToShoppingButton :recipe="recipe" :scale="scale" :units="units" :weight-unit="weightUnit" :offline="offline" />
-      <PlanThisButton :recipe-id="recipe.id" :title="recipe.title" :scale="scale" :offline="offline" @planned="plannedAgain += 1" />
-    </div>
-    <RecipePlannedLine :recipe-id="recipe.id" :offline="offline" :refresh="plannedAgain" />
-    <RecipeCookbooks :recipe-id="recipe.id" :title="recipe.title" :offline="offline" />
-    <p v-if="timerRunning" class="mt-2" data-cook-timer-note>
-      A cook mode timer is still running.
-      <RouterLink :to="`/recipes/${recipe.id}/cook`" class="underline">Open cook mode</RouterLink>
-      to see it.
-    </p>
-    <RecipeFactsRow :recipe="recipe" :factor="factor" />
-    <RecipeFoodConflicts :conflicts="recipe.foodConflicts" :household-avoids-foods="recipe.householdAvoidsFoods" />
-    <AppPanels :panels="panels" class="mt-6">
+    </header>
+    <DeleteRecipe
+      ref="deleting"
+      :recipe-id="recipe.id"
+      :title="recipe.title"
+      :edits="recipe.edits"
+      :kept="recipe.imported ? (recipe.imported.file ? 'file' : recipe.imported.pasted ? 'text' : 'page') : undefined"
+    />
+    <AppPanels :panels="panels" columns="20rem minmax(0, 1fr)" class="mt-6">
       <template #ingredients>
-        <div class="mb-5 grid gap-3 sm:max-w-md">
+        <div class="mb-5 grid gap-3">
           <RecipeScale v-model="scale" :recipe-yield="recipe.yield" />
-          <AppSegmentedControl v-model="units" label="Units" :options="unitOptions" />
+          <div class="flex items-center gap-1">
+            <AppSegmentedControl v-model="units" class="min-w-0 flex-1" label="Units" :options="unitOptions" />
+            <AppInfo v-if="hasEstimate" label="About estimated weights"
+              ><p data-weight-note>{{ weightNote }}</p></AppInfo
+            >
+          </div>
           <AppSegmentedControl v-if="units === 'weight'" v-model="weightUnit" label="Weight in" :options="weightUnitOptions" />
         </div>
-        <p v-if="recipe.groups.every((group) => group.ingredients.length === 0)" class="text-ink-muted">
-          This recipe has no ingredients.
-        </p>
-        <section
-          v-for="group in recipe.groups"
-          :key="group.id"
-          :role="group.title ? 'group' : undefined"
-          :aria-label="group.title || undefined"
-          class="mb-5"
-        >
+        <section v-for="group in recipe.groups" :key="group.id" :role="group.title ? 'group' : undefined" :aria-label="group.title || undefined" class="mb-5">
           <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>
           <ul class="divide-y divide-line">
             <li
@@ -151,24 +167,16 @@ const panels = [
             </li>
           </ul>
         </section>
-        <p v-if="hasEstimate" class="text-sm text-ink-muted" data-weight-note>{{ weightNote }}</p>
       </template>
       <template #method>
-        <p v-if="recipe.stepGroups.every((group) => group.steps.length === 0)" class="text-ink-muted">
-          This recipe has no steps.
-        </p>
         <section v-for="group in stepGroups" :key="group.id" class="mb-5">
           <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>
           <ol :start="group.start" class="list-decimal space-y-3 pl-5">
             <li v-for="step in group.steps" :key="step.id">
               <template v-for="(piece, at) in stepPieces(step)" :key="at">
-                <span
-                  v-if="piece.lineId && ingredients.has(piece.lineId)"
-                  data-step-link
-                  class="rounded-sm bg-sunken px-1 font-medium ring-1 ring-line"
-                  :aria-describedby="`${step.id}-link-${at}`"
-                  >{{ piece.text }}</span
-                >
+                <span v-if="piece.lineId && ingredients.has(piece.lineId)" data-step-link class="rounded-sm bg-sunken px-1 font-medium ring-1 ring-line" :aria-describedby="`${step.id}-link-${at}`">{{
+                  piece.text
+                }}</span>
                 <template v-else>{{ piece.text }}</template>
               </template>
             </li>
@@ -176,22 +184,18 @@ const panels = [
           <div hidden>
             <template v-for="step in group.steps" :key="step.id">
               <template v-for="(piece, at) in stepPieces(step)" :key="at">
-                <span v-if="piece.lineId && ingredients.has(piece.lineId)" :id="`${step.id}-link-${at}`"
-                  >Ingredient: {{ ingredients.get(piece.lineId)!.text }}</span
-                >
+                <span v-if="piece.lineId && ingredients.has(piece.lineId)" :id="`${step.id}-link-${at}`">Ingredient: {{ ingredients.get(piece.lineId)!.text }}</span>
               </template>
             </template>
           </div>
         </section>
       </template>
       <template #notes>
-        <ol v-if="recipe.notes.length > 0" class="list-decimal space-y-3 pl-5" data-notes>
+        <ol class="list-decimal space-y-3 pl-5" data-notes>
           <li v-for="(note, at) in recipe.notes" :key="at" class="whitespace-pre-line">{{ note }}</li>
         </ol>
-        <p v-else class="text-ink-muted">No notes yet.</p>
       </template>
     </AppPanels>
     <CookLogSection :recipe-id="recipe.id" :scale="scale" :offline="offline" />
-    <DownloadRecipe :recipe-id="recipe.id" :offline="offline" />
   </div>
 </template>

@@ -283,7 +283,8 @@
   outline-offset: 2px;
 }
 
-[role='dialog']:focus-visible {
+[role='dialog']:focus-visible,
+h1[tabindex='-1']:focus-visible {
   outline: none;
 }
 

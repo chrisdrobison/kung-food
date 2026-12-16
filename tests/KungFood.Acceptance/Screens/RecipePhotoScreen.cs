@@ -57,7 +57,7 @@ public sealed class RecipePhotoScreen(Device device)
         await Expect(
                 Main.GetByRole(AriaRole.Listitem)
                     .Filter(new() { HasText = title })
-                    .GetByRole(AriaRole.Presentation)
+                    .Locator("[data-recipe-thumbnail]")
             )
             .ToBeVisibleAsync(Slow);
 
