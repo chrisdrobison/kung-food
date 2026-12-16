@@ -52,6 +52,9 @@ public sealed class RecipesScreen(Device device)
     public Task LineShouldBeMarkedAsync(string line, string mark) =>
         Expect(Line(line).Locator("[data-fit-mark]")).ToHaveTextAsync(mark);
 
+    public Task LineShouldSayAsync(string line, string how) =>
+        Expect(Line(line).Locator("[data-fit-substitute]")).ToHaveTextAsync(how);
+
     public Task LineShouldHaveNoMarkAsync(string line) =>
         Expect(Line(line).Locator("[data-fit-mark]")).ToHaveCountAsync(0);
 

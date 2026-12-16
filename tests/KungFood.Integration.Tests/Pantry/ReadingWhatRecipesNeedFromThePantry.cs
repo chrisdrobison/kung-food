@@ -1,6 +1,8 @@
 using FluentResults;
+using KungFood.Application.Eaters;
 using KungFood.Application.Pantry;
 using KungFood.Application.Recipes;
+using KungFood.Domain.Eaters;
 using KungFood.Domain.Pantry;
 using KungFood.Integration.Tests.UseCases;
 using TUnit.Assertions.Enums;
@@ -85,5 +87,50 @@ public class ReadingWhatRecipesNeedFromThePantry
         await Assert.That(notOurs.HasError<NoSuchRecipe>()).IsTrue();
         await Assert.That(ours.Recipes.Single().RecipeId).IsEqualTo(own.Id);
         await Assert.That(ours.Recipes.Single().Missing).IsEquivalentTo(["Rice"]);
+    }
+
+    [Test]
+    public async Task Milk_and_a_lemon_stand_in_for_buttermilk_in_both_answers_until_an_eater_does_not_eat_milk()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var recipe = await App.Recipe(sam, "Pancakes", "1 cup buttermilk", "1 leek");
+        var shelf = (await App.AddLocation(sam, "Shelf")).Value.Location("Shelf");
+        await App.Stock(sam, shelf.Id, "milk");
+        await App.Stock(sam, shelf.Id, "lemon");
+
+        var all = (await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam))).Value;
+        var one = (
+            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id))
+        ).Value;
+        var robin = (await App.Send<Result<Eater>>(new AddEater(sam, "Robin", []))).Value;
+        await App.Send<Result<Eater>>(
+            new SetEaterFoods(sam, robin.Id, [new("milk", FoodExclusionKind.Avoids)])
+        );
+        var allAfter = (
+            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam))
+        ).Value;
+        var oneAfter = (
+            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id))
+        ).Value;
+
+        await Assert
+            .That(all.Recipes.Single().Substituted)
+            .IsEquivalentTo(["Buttermilk"], CollectionOrdering.Matching);
+        await Assert.That(all.Recipes.Single().Missing).IsEquivalentTo(["Leek"]);
+        await Assert
+            .That(one.Substituted)
+            .IsEquivalentTo(["Buttermilk"], CollectionOrdering.Matching);
+        await Assert.That(one.Lines[0].Fit).IsEqualTo(LineFit.Substitute);
+        await Assert
+            .That(one.Lines[0].Substitute)
+            .IsEqualTo(
+                "Use the same amount of milk with 1 tbsp lemon juice per cup. Rest it 5 minutes."
+            );
+        await Assert.That(allAfter.Recipes.Single().Substituted).IsEmpty();
+        await Assert
+            .That(allAfter.Recipes.Single().Missing)
+            .IsEquivalentTo(["Buttermilk", "Leek"], CollectionOrdering.Matching);
+        await Assert.That(oneAfter.Lines[0].Fit).IsEqualTo(LineFit.ToBuy);
+        await Assert.That(oneAfter.Lines[0].Substitute).IsNull();
     }
 }

@@ -10561,6 +10561,7 @@
           "OnHand",
           "ToBuy",
           "Staple",
+          "Substitute",
           "Unrecognised"
         ],
         "type": "string",
@@ -13033,7 +13034,8 @@
       "RecipeLineFitDetail": {
         "required": [
           "lineId",
-          "fit"
+          "fit",
+          "substitute"
         ],
         "type": "object",
         "properties": {
@@ -13043,8 +13045,15 @@
             "format": "uuid"
           },
           "fit": {
-            "description": "On hand, to buy, staple or unrecognised.",
+            "description": "On hand, to buy, substitute, staple or unrecognised.",
             "$ref": "#/components/schemas/LineFit"
+          },
+          "substitute": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The sentences saying how to use the substitute; null unless Fit is substitute."
           }
         },
         "description": "What the pantry says of one ingredient line."
@@ -13155,6 +13164,7 @@
         "required": [
           "stocked",
           "missing",
+          "substituted",
           "unrecognised",
           "lines"
         ],
@@ -13170,6 +13180,13 @@
               "type": "string"
             },
             "description": "The names of the foods to buy, each once, in recipe order."
+          },
+          "substituted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the foods to buy that something on hand can stand in for, each once, in recipe order."
           },
           "unrecognised": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -13194,6 +13211,7 @@
         "required": [
           "recipeId",
           "missing",
+          "substituted",
           "unrecognised"
         ],
         "type": "object",
@@ -13209,6 +13227,13 @@
               "type": "string"
             },
             "description": "The names of the foods to buy, each once, in recipe order."
+          },
+          "substituted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the foods to buy that something on hand can stand in for, each once, in recipe order."
           },
           "unrecognised": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

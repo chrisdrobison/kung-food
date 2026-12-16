@@ -67,7 +67,7 @@ async function add() {
     </div>
     <form v-else id="add-to-shopping-form" class="space-y-3" data-add-to-shopping-form @submit.prevent="add">
       <p v-if="lines.length === 0" class="text-ink-muted">This recipe has no ingredients.</p>
-      <p v-else-if="fitted" class="text-sm text-ink-muted" data-add-to-shopping-fit>What you have, and staples, are not ticked.</p>
+      <p v-else-if="fitted" class="text-sm text-ink-muted" data-add-to-shopping-fit>What you have, what has a substitute, and staples are not ticked.</p>
       <ul class="divide-y divide-line">
         <li v-for="line in lines" :key="line.id" data-add-to-shopping-line>
           <AppCheckbox v-model="ticked[line.id]" :label="line.label" data-add-to-shopping-tick />

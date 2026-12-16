@@ -69,11 +69,13 @@ const blocked = computed(() => props.offline || !online.value)
 const offlineNeeds = 'recipe-offline-needs'
 
 const fit = useRecipeFit(props.recipe.id, blocked)
-const fitOfLine = computed(() => new Map(fit.value?.lines.map((line) => [line.lineId, line.fit])))
+const fitOfLine = computed(() => new Map(fit.value?.lines.map((line) => [line.lineId, line])))
 const markOf = (lineId: string) => {
-  const mark = fitOfLine.value.get(lineId)
+  const mark = fitOfLine.value.get(lineId)?.fit
   return mark === 'Staple' ? undefined : mark
 }
+const markLabels: Record<string, string> = { ToBuy: 'To buy', Substitute: 'Substitute', Unrecognised: 'Check' }
+const substituteOf = (lineId: string) => fitOfLine.value.get(lineId)?.substitute ?? undefined
 
 const deleting = ref<InstanceType<typeof DeleteRecipe> | null>(null)
 const cookbooks = ref<InstanceType<typeof RecipeCookbooks> | null>(null)
@@ -162,7 +164,7 @@ const menu = computed<MenuItem[]>(() => {
         <div v-if="fit" class="mb-3 flex items-center gap-1">
           <p class="min-w-0 font-medium" data-fit-words>{{ fitWords(fit) }}</p>
           <AppInfo label="About the pantry marks"
-            ><p>Check means the food list does not know this line. Spices, oils and baking staples are marked only when your pantry says they are out.</p></AppInfo
+            ><p>Check means the food list does not know this line. Substitute means something in your pantry can stand in. It skips the foods your eaters do not eat, but not foods made from them. Spices, oils and baking staples are marked only when your pantry says they are out.</p></AppInfo
           >
         </div>
         <section v-for="group in recipe.groups" :key="group.id" :role="group.title ? 'group' : undefined" :aria-label="group.title || undefined" class="mb-5">
@@ -175,7 +177,7 @@ const menu = computed<MenuItem[]>(() => {
               :data-food-id="ingredient.knownFood?.id"
               :title="ingredient.knownFood ? foodNote(ingredient.knownFood) : undefined"
               :aria-describedby="ingredient.knownFood ? `food-${ingredient.id}` : undefined"
-              class="flex gap-3 py-2"
+              class="flex flex-wrap gap-x-3 py-2"
             >
               <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" />
               <span data-name class="min-w-0 flex-1">{{ ingredientLabel(ingredient) }}</span>
@@ -183,8 +185,9 @@ const menu = computed<MenuItem[]>(() => {
                 <template v-if="markOf(ingredient.id) === 'OnHand'"
                   ><AppIcon name="lucide:check" class="size-4" aria-hidden="true" /><span class="sr-only">In the pantry</span></template
                 >
-                <template v-else>{{ markOf(ingredient.id) === 'ToBuy' ? 'To buy' : 'Check' }}</template>
+                <template v-else>{{ markLabels[markOf(ingredient.id)!] }}</template>
               </span>
+              <span v-if="substituteOf(ingredient.id)" data-fit-substitute class="basis-full pl-31 text-sm text-ink-muted">{{ substituteOf(ingredient.id) }}</span>
               <span v-if="ingredient.knownFood" :id="`food-${ingredient.id}`" class="sr-only">{{ foodNote(ingredient.knownFood) }}</span>
             </li>
           </ul>

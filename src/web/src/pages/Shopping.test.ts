@@ -369,33 +369,35 @@ describe('adding a recipe to the shopping list', () => {
     expect(document.body.querySelector('[data-add-to-shopping-done]')!.getAttribute('href')).toBe('/shopping')
   })
 
-  it('starts with only the lines to buy or to check ticked when the pantry has said what it has, and says so', async () => {
-    const fit = (lineId: string, fit: string) => ({ lineId, fit })
+  it('starts with only the lines to buy or to check ticked, not those with a substitute, when the pantry has said what it has, and says so', async () => {
+    const fit = (lineId: string, fit: string, substitute: string | null = null) => ({ lineId, fit, substitute })
     const app = await open(`/recipes/${soupId}`, {
       [`GET ${base}/pantry/recipes/${soupId}`]: () =>
         Response.json({
           stocked: true,
           missing: ['Garlic'],
+          substituted: ['Oil'],
           unrecognised: 2,
-          lines: [fit('flour', 'OnHand'), fit('garlic', 'ToBuy'), fit('chilli', 'Unrecognised'), fit('salt', 'Staple'), fit('loose', 'Unrecognised'), fit('oil', 'Staple')],
+          lines: [fit('flour', 'OnHand'), fit('garlic', 'ToBuy'), fit('chilli', 'Unrecognised'), fit('salt', 'Staple'), fit('loose', 'Unrecognised'), fit('oil', 'Substitute', 'Use the same amount of butter.')],
         }),
     })
     await vi.waitFor(() => expect(app.root.querySelector('[data-fit-words]')).not.toBeNull())
 
-    expect(text(app.root.querySelector('[data-fit-words]'))).toBe('Buy garlic · 2 to check')
+    expect(text(app.root.querySelector('[data-fit-words]'))).toBe('Buy garlic · 1 substitute · 2 to check')
     const marks = [...app.root.querySelectorAll('[data-ingredient]')].map((row) => text(row.querySelector('[data-fit-mark]')) ?? '')
-    expect(marks).toEqual(['In the pantry', 'To buy', 'Check', '', 'Check', ''])
+    expect(marks).toEqual(['In the pantry', 'To buy', 'Check', '', 'Check', 'Substitute'])
+    expect([...app.root.querySelectorAll('[data-fit-substitute]')].map((how) => text(how))).toEqual(['Use the same amount of butter.'])
     app.root.querySelector<HTMLButtonElement>('[data-add-to-shopping]')!.click()
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
 
     const ticks = [...dialog()!.querySelectorAll<HTMLElement>('[data-add-to-shopping-tick] [role="checkbox"]')]
     expect(ticks.map((tick) => tick.getAttribute('aria-checked'))).toEqual(['false', 'true', 'true', 'false', 'true', 'false'])
-    expect(text(dialog()!.querySelector('[data-add-to-shopping-fit]'))).toBe('What you have, and staples, are not ticked.')
+    expect(text(dialog()!.querySelector('[data-add-to-shopping-fit]'))).toBe('What you have, what has a substitute, and staples are not ticked.')
   })
 
   it('shows no marks and ticks every line when the pantry has nothing on hand', async () => {
     const app = await open(`/recipes/${soupId}`, {
-      [`GET ${base}/pantry/recipes/${soupId}`]: () => Response.json({ stocked: false, missing: [], unrecognised: 0, lines: [] }),
+      [`GET ${base}/pantry/recipes/${soupId}`]: () => Response.json({ stocked: false, missing: [], substituted: [], unrecognised: 0, lines: [] }),
     })
     await vi.waitFor(() => expect(app.root.querySelector('[data-add-to-shopping]')).not.toBeNull())
     await app.settle()

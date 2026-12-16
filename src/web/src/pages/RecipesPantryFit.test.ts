@@ -36,9 +36,9 @@ beforeEach(async () => {
   fits = {
     stocked: true,
     recipes: [
-      { recipeId: 'a', missing: ['Leek', 'Rice', 'Kale'], unrecognised: 0 },
-      { recipeId: 'b', missing: ['Leek'], unrecognised: 0 },
-      { recipeId: 'c', missing: [], unrecognised: 0 },
+      { recipeId: 'a', missing: ['Leek', 'Rice', 'Kale'], substituted: [], unrecognised: 0 },
+      { recipeId: 'b', missing: ['Leek'], substituted: [], unrecognised: 0 },
+      { recipeId: 'c', missing: [], substituted: [], unrecognised: 0 },
     ],
   }
 })
@@ -78,7 +78,7 @@ describe('What can I make on a wide window', () => {
   })
 
   it('says every recipe needs something when none does not', async () => {
-    fits = { stocked: true, recipes: [{ recipeId: 'a', missing: ['Leek'], unrecognised: 0 }] }
+    fits = { stocked: true, recipes: [{ recipeId: 'a', missing: ['Leek'], substituted: [], unrecognised: 0 }] }
     const app = await open('/recipes?sort=pantry')
 
     await vi.waitFor(() => expect(status(app.root)).toBe('Every recipe needs something from the store.'))

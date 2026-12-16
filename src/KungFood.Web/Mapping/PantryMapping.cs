@@ -26,6 +26,7 @@ internal static class PantryMapping
                 .. fits.Recipes.Select(r => new RecipePantryFitItem(
                     r.RecipeId,
                     r.Missing,
+                    r.Substituted,
                     r.Unrecognised
                 )),
             ]
@@ -35,11 +36,13 @@ internal static class PantryMapping
         new(
             fit.Stocked,
             fit.Missing,
+            fit.Substituted,
             fit.Unrecognised,
             [
                 .. fit.Lines.Select(l => new RecipeLineFitDetail(
                     l.LineId,
-                    Enum.Parse<Contracts.LineFit>(l.Fit.ToString())
+                    Enum.Parse<Contracts.LineFit>(l.Fit.ToString()),
+                    l.Substitute
                 )),
             ]
         );

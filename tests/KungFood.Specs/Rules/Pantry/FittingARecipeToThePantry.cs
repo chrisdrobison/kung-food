@@ -29,7 +29,13 @@ public class FittingARecipeToThePantry
         ]);
 
     private static RecipePantryFit FitOf(HouseholdPantry pantry, params RecipeLineText[] lines) =>
-        RecipePantryFit.Of(lines, Catalogue, PantryRules.OnHand(pantry), PantryRules.Out(pantry));
+        RecipePantryFit.Of(
+            lines,
+            Catalogue,
+            PantryRules.OnHand(pantry),
+            PantryRules.Out(pantry),
+            Substitutes.None
+        );
 
     private static LineFit[] FitsOf(RecipePantryFit fit) => [.. fit.Lines.Select(l => l.Fit)];
 
@@ -158,7 +164,8 @@ public class FittingARecipeToThePantry
             [Line("1 leek"), new RecipeLineText(other, Guid.NewGuid(), " ", null)],
             Catalogue,
             PantryRules.OnHand(pantry),
-            PantryRules.Out(pantry)
+            PantryRules.Out(pantry),
+            Substitutes.None
         );
 
         await Assert
