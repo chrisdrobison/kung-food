@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import type { RecipePantryFitDetail } from '@/api'
 import { fractionOfScale } from '@/features/cookLog/cookLog'
+import { startsTicked } from '@/features/pantry/pantryFit'
 import { ingredientLabel, ingredientShown, parseScale, type Recipe, type UnitView, type WeightUnit } from '@/features/recipe/recipeView'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
@@ -9,13 +11,14 @@ import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import { useShoppingList } from './useShoppingList'
 
-const props = defineProps<{ recipe: Recipe; scale: string; units: UnitView; weightUnit?: WeightUnit }>()
+const props = defineProps<{ recipe: Recipe; scale: string; units: UnitView; weightUnit?: WeightUnit; fit?: RecipePantryFitDetail | null }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { putRecipe, problem } = useShoppingList()
 const ticked = ref<Record<string, boolean>>({})
 const working = ref(false)
 const added = ref(false)
+const fitted = ref(false)
 
 const lines = computed(() =>
   props.recipe.groups.flatMap((group) =>
@@ -33,7 +36,10 @@ watch(
     if (!now) return
     added.value = false
     problem.value = null
-    ticked.value = Object.fromEntries(lines.value.map((line) => [line.id, true]))
+    const fit = props.fit
+    const fits = new Map(fit?.lines.map((line) => [line.lineId, line.fit]))
+    fitted.value = !!fit
+    ticked.value = Object.fromEntries(lines.value.map((line) => [line.id, fit ? startsTicked(fits.get(line.id)) : true]))
   },
   { immediate: true },
 )
@@ -61,6 +67,7 @@ async function add() {
     </div>
     <form v-else id="add-to-shopping-form" class="space-y-3" data-add-to-shopping-form @submit.prevent="add">
       <p v-if="lines.length === 0" class="text-ink-muted">This recipe has no ingredients.</p>
+      <p v-else-if="fitted" class="text-sm text-ink-muted" data-add-to-shopping-fit>What you have, and staples, are not ticked.</p>
       <ul class="divide-y divide-line">
         <li v-for="line in lines" :key="line.id" data-add-to-shopping-line>
           <AppCheckbox v-model="ticked[line.id]" :label="line.label" data-add-to-shopping-tick />

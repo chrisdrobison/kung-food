@@ -1,10 +1,12 @@
 using FluentResults;
 using KungFood.Application.Pantry;
+using KungFood.Application.Recipes;
 using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
 using KungFood.Domain.Live;
 using KungFood.Domain.Models;
 using KungFood.Domain.Pantry;
+using KungFood.Domain.Recipes;
 using KungFood.Interactors.Imports;
 using KungFood.Interactors.Models;
 using KungFood.Repositories;
@@ -27,6 +29,57 @@ public static class PantryHandlers
                 await foods.GetAsync(cancellationToken)
             )
         );
+
+    public static async Task<Result<PantryRecipeFits>> Handle(
+        GetRecipePantryFits query,
+        IPantryRepository pantry,
+        IRecipeRepository recipes,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        var stocked = await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken);
+        var onHand = PantryRules.OnHand(stocked);
+        if (onHand.Count == 0)
+            return Result.Ok(PantryRecipeFits.NotStocked);
+        return Result.Ok(
+            PantryRecipeFits.Of(
+                await recipes.ListIngredientLinesAsync(query.Caller.HouseholdId, cancellationToken),
+                await foods.GetAsync(cancellationToken),
+                onHand,
+                PantryRules.Out(stocked)
+            )
+        );
+    }
+
+    public static async Task<Result<RecipePantryFit>> Handle(
+        GetRecipePantryFit query,
+        IPantryRepository pantry,
+        IRecipeRepository recipes,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            await recipes.FindAsync(query.Caller.HouseholdId, query.RecipeId, cancellationToken)
+            is not { } recipe
+        )
+            return Result.Fail<RecipePantryFit>(new NoSuchRecipe());
+        var stocked = await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken);
+        var onHand = PantryRules.OnHand(stocked);
+        if (onHand.Count == 0)
+            return Result.Ok(RecipePantryFit.NotStocked);
+        return Result.Ok(
+            RecipePantryFit.Of(
+                recipe
+                    .IngredientGroups.SelectMany(g => g.Lines)
+                    .Select(l => new RecipeLineText(recipe.Id, l.Id, l.Text, l.Food)),
+                await foods.GetAsync(cancellationToken),
+                onHand,
+                PantryRules.Out(stocked)
+            )
+        );
+    }
 
     public static async Task<Result<PantryPhotoProposal>> Handle(
         ProposePantryFoodsFromPhotos query,

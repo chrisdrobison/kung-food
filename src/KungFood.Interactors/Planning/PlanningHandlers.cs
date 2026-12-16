@@ -613,10 +613,11 @@ public static class PlanningHandlers
         var catalogue = await foods.GetAsync(cancellationToken);
         var lines = await recipes.ListIngredientLinesAsync(householdId, cancellationToken);
         var foodsByRecipe = FoodsByRecipe(lines, catalogue);
-        var onHand =
+        var stocked =
             query.PantryFirst == PantryFirst.Off
                 ? null
-                : PantryRules.OnHand(await pantry.GetAsync(householdId, cancellationToken));
+                : await pantry.GetAsync(householdId, cancellationToken);
+        var onHand = stocked is null ? null : PantryRules.OnHand(stocked);
         ProposalRecipe[] known =
         [
             .. listed.Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes, r.Tags)),
@@ -663,7 +664,8 @@ public static class PlanningHandlers
                     resolved.Value,
                     query.PantryFirst,
                     onHand,
-                    onHand is null ? null : RecipeFoods.UnrecognisedCounts(lines, catalogue)
+                    onHand is null ? null : RecipeFoods.UnrecognisedCounts(lines, catalogue),
+                    stocked is null ? null : PantryRules.Out(stocked)
                 )
             )
         );

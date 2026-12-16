@@ -1,0 +1,89 @@
+using FluentResults;
+using KungFood.Application.Pantry;
+using KungFood.Application.Recipes;
+using KungFood.Domain.Pantry;
+using KungFood.Integration.Tests.UseCases;
+using TUnit.Assertions.Enums;
+using static KungFood.Integration.Tests.Pantry.PantryScenes;
+using static KungFood.Integration.Tests.Planning.PlanningScenes;
+
+namespace KungFood.Integration.Tests.Pantry;
+
+public class ReadingWhatRecipesNeedFromThePantry
+{
+    [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
+    public required UseCaseSystem App { get; init; }
+
+    [Test]
+    public async Task A_stocked_household_reads_each_recipe_with_lines_and_the_lines_of_one()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var supper = await App.Recipe(sam, "Leek rice", "1 cup rice", "2 leeks", "1 tsp salt");
+        await App.Recipe(sam, "Leek soup", "3 leeks", "1 leek", "1 carrot", "2 tbsp zorblax");
+        await App.Recipe(sam, "Water");
+        var shelf = (await App.AddLocation(sam, "Shelf")).Value.Location("Shelf");
+        await App.Stock(sam, shelf.Id, "rice");
+
+        var all = (await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam))).Value;
+        var one = (
+            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, supper.Id))
+        ).Value;
+
+        await Assert.That(all.Stocked).IsTrue();
+        await Assert.That(all.Recipes.Count).IsEqualTo(2);
+        var soup = all.Recipes.Single(r => r.Missing.Contains("Carrot"));
+        await Assert
+            .That(soup.Missing)
+            .IsEquivalentTo(["Leek", "Carrot"], CollectionOrdering.Matching);
+        await Assert.That(soup.Unrecognised).IsEqualTo(1);
+        await Assert.That(one.Stocked).IsTrue();
+        await Assert.That(one.Missing).IsEquivalentTo(["Leek"], CollectionOrdering.Matching);
+        await Assert
+            .That(one.Lines.Select(l => l.Fit))
+            .IsEquivalentTo(
+                [LineFit.OnHand, LineFit.ToBuy, LineFit.Staple],
+                CollectionOrdering.Matching
+            );
+    }
+
+    [Test]
+    public async Task An_empty_pantry_is_not_stocked_and_reading_makes_none()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var supper = await App.Recipe(sam, "Leek rice", "1 cup rice", "2 leeks");
+
+        var all = (await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam))).Value;
+        var one = (
+            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, supper.Id))
+        ).Value;
+
+        await Assert.That(all).IsEqualTo(PantryRecipeFits.NotStocked);
+        await Assert.That(one).IsEqualTo(RecipePantryFit.NotStocked);
+        await Assert.That((await App.Pantry(sam)).Version).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task A_recipe_the_household_lacks_is_not_found_and_another_household_never_counts()
+    {
+        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var theirs = await App.Recipe(alex, "Leek rice", "1 cup rice", "2 leeks");
+        var shelf = (await App.AddLocation(alex, "Shelf")).Value.Location("Shelf");
+        await App.Stock(alex, shelf.Id, "rice");
+        var own = await App.Recipe(sam, "Rice bowl", "1 cup rice");
+        var ownShelf = (await App.AddLocation(sam, "Shelf")).Value.Location("Shelf");
+        await App.Stock(sam, ownShelf.Id, "carrot");
+
+        var unknown = await App.Send<Result<RecipePantryFit>>(
+            new GetRecipePantryFit(sam, Guid.NewGuid())
+        );
+        var notOurs = await App.Send<Result<RecipePantryFit>>(
+            new GetRecipePantryFit(sam, theirs.Id)
+        );
+        var ours = (await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam))).Value;
+
+        await Assert.That(unknown.HasError<NoSuchRecipe>()).IsTrue();
+        await Assert.That(notOurs.HasError<NoSuchRecipe>()).IsTrue();
+        await Assert.That(ours.Recipes.Single().RecipeId).IsEqualTo(own.Id);
+        await Assert.That(ours.Recipes.Single().Missing).IsEquivalentTo(["Rice"]);
+    }
+}

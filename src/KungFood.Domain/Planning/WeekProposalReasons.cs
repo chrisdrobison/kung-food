@@ -1,5 +1,6 @@
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Foods;
+using KungFood.Domain.Pantry;
 
 namespace KungFood.Domain.Planning;
 
@@ -66,6 +67,16 @@ public static class WeekProposalReasons
                 MealKindType.Meatless => "You asked for a meatless meal",
                 _ => $"You asked for {Group(preference.Meal.Group!.Value)}",
             };
+
+    /// <summary>The words for the pick, or null when they would not be true or helpful.</summary>
+    public static string? PantryWords(PantryFit fit)
+    {
+        if (fit.Unrecognised > 0 || fit.Counted == 0 || fit.ToBuy.Count > PantryNamesMax)
+            return null;
+        if (fit.ToBuy.Count == 0)
+            return "Pantry has the main foods";
+        return fit.Counted > fit.ToBuy.Count ? $"Pantry has all but {Foods(fit.ToBuy)}" : null;
+    }
 
     internal static string Foods(IReadOnlyList<string> foods)
     {

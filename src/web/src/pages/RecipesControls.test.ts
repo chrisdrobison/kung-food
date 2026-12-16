@@ -95,7 +95,7 @@ describe('the controls above the recipes on a phone', () => {
     const app = await open()
 
     expect(chips(app.root).map((c) => c.textContent?.trim())).toEqual([
-      'Weeknights', 'Sundays', 'Baking', 'Grilling', 'Soups', 'dinner', 'quick', 'vegetarian', 'batch', 'breakfast',
+      'What can I make', 'Weeknights', 'Sundays', 'Baking', 'Grilling', 'Soups', 'dinner', 'quick', 'vegetarian', 'batch', 'breakfast',
     ])
     expect(chips(app.root).every((c) => !c.hasAttribute('aria-label'))).toBe(true)
   })
@@ -123,7 +123,7 @@ describe('the controls above the recipes on a phone', () => {
 
     await vi.waitFor(() => expect(chips(app.root).map((c) => c.textContent?.trim())).toContain('Archive'))
     expect(chips(app.root).map((c) => c.textContent?.trim())).toContain('party')
-    expect(chips(app.root)).toHaveLength(12)
+    expect(chips(app.root)).toHaveLength(13)
   })
 
   it('count the filters on in the Filter button name', async () => {

@@ -5,6 +5,7 @@ using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Models;
 using KungFood.Application.Pantry;
+using KungFood.Application.Recipes;
 using KungFood.Domain.Pantry;
 using KungFood.Kitchen;
 
@@ -19,6 +20,7 @@ public class PantryOverTheApi
     private static readonly Guid Stranger = Guid.NewGuid();
     private static readonly Guid LocationId = Guid.NewGuid();
     private static readonly Guid StockId = Guid.NewGuid();
+    private static readonly Guid RecipeId = Guid.NewGuid();
     private static readonly string Root = $"/api/households/{Household}/pantry";
 
     private static readonly PantryView Listed = new(
@@ -93,6 +95,63 @@ public class PantryOverTheApi
                     .GetRawText()
             )
             .IsEqualTo("""{"quantity":{"numerator":3,"denominator":2},"unit":"kg"}""");
+    }
+
+    [Test]
+    public async Task The_fits_of_the_recipes_are_a_200_of_whether_stocked_and_each_recipes_missing_foods()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<GetRecipePantryFits>(q => q.Caller.HouseholdId == Household)
+            .RespondWith(
+                Result.Ok(new PantryRecipeFits(true, [new PantryRecipeFit(RecipeId, ["Leek"], 2)]))
+            );
+
+        var response = await site.Client(Sam).GetAsync($"{Root}/recipes");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"stocked":true,"recipes":[{"recipeId":"{{RecipeId}}","missing":["Leek"],"unrecognised":2}]}"""
+            );
+    }
+
+    [Test]
+    public async Task The_fit_of_a_recipe_is_a_200_with_the_fit_of_each_line_by_name()
+    {
+        using var site = Site();
+        var line = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<GetRecipePantryFit>(q =>
+                q.Caller.HouseholdId == Household && q.RecipeId == RecipeId
+            )
+            .RespondWith(
+                Result.Ok(new RecipePantryFit(true, ["Leek"], 0, [new(line, LineFit.ToBuy)]))
+            );
+
+        var response = await site.Client(Sam).GetAsync($"{Root}/recipes/{RecipeId}");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"stocked":true,"missing":["Leek"],"unrecognised":0,"lines":[{"lineId":"{{line}}","fit":"ToBuy"}]}"""
+            );
+    }
+
+    [Test]
+    public async Task The_fit_of_a_recipe_the_household_lacks_is_a_404_no_such_recipe()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<GetRecipePantryFit>(q => q.RecipeId == RecipeId)
+            .RespondWith(Result.Fail<RecipePantryFit>(new NoSuchRecipe()));
+
+        var response = await site.Client(Sam).GetAsync($"{Root}/recipes/{RecipeId}");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:no-such-recipe");
     }
 
     [Test]
@@ -438,6 +497,8 @@ public class PantryOverTheApi
             "MoveStock",
             "RemoveStock",
             "Photos",
+            "RecipeFits",
+            "RecipeFit",
         ];
 
     private static HttpRequestMessage Request(string endpoint)
@@ -445,6 +506,8 @@ public class PantryOverTheApi
         var (method, path, body) = endpoint switch
         {
             "Get" => (HttpMethod.Get, Root, null),
+            "RecipeFits" => (HttpMethod.Get, $"{Root}/recipes", null),
+            "RecipeFit" => (HttpMethod.Get, $"{Root}/recipes/{RecipeId}", null),
             "AddLocation" => (
                 HttpMethod.Post,
                 $"{Root}/locations",

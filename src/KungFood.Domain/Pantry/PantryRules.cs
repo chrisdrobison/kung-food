@@ -22,6 +22,34 @@ public static class PantryRules
             .Select(s => s.FoodId)
             .ToHashSet();
 
+    /// <summary>The catalogue foods the pantry lists and has none of anywhere: every stock of each is out.</summary>
+    public static IReadOnlySet<string> Out(HouseholdPantry pantry) =>
+        pantry
+            .Locations.SelectMany(l => l.Stock)
+            .GroupBy(s => s.FoodId)
+            .Where(g => g.All(s => s.State == StockState.Out))
+            .Select(g => g.Key)
+            .ToHashSet();
+
+    /// <summary>The categories people seldom list on a shopping list: they are to buy only when the pantry lists them as out.</summary>
+    public static readonly IReadOnlySet<FoodCategory> NeverToBuy = new HashSet<FoodCategory>
+    {
+        FoodCategory.Spice,
+        FoodCategory.OilOrFat,
+        FoodCategory.BakingStaple,
+    };
+
+    /// <summary>What the pantry says of a line whose catalogue food is <paramref name="food"/>, or null when the catalogue does not know it.</summary>
+    public static LineFit LineFitOf(
+        Food? food,
+        IReadOnlySet<string> onHand,
+        IReadOnlySet<string> outOfStock
+    ) =>
+        food is null ? LineFit.Unrecognised
+        : onHand.Contains(food.Id) ? LineFit.OnHand
+        : !NeverToBuy.Contains(food.Category) || outOfStock.Contains(food.Id) ? LineFit.ToBuy
+        : LineFit.Staple;
+
     /// <summary>The name of a location, trimmed; null when nothing is left.</summary>
     public static string? CleanName(string? typed) =>
         string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();

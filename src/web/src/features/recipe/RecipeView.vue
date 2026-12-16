@@ -3,7 +3,10 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { useOnline } from '@/features/export/useOnline'
+import { fitWords } from '@/features/pantry/pantryFit'
+import { useRecipeFit } from '@/features/pantry/useRecipeFit'
 import AppButton from '@/ui/AppButton.vue'
+import AppIcon from '@/ui/AppIcon.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppPanels from '@/ui/AppPanels.vue'
@@ -65,6 +68,13 @@ const online = useOnline()
 const blocked = computed(() => props.offline || !online.value)
 const offlineNeeds = 'recipe-offline-needs'
 
+const fit = useRecipeFit(props.recipe.id, blocked)
+const fitOfLine = computed(() => new Map(fit.value?.lines.map((line) => [line.lineId, line.fit])))
+const markOf = (lineId: string) => {
+  const mark = fitOfLine.value.get(lineId)
+  return mark === 'Staple' ? undefined : mark
+}
+
 const deleting = ref<InstanceType<typeof DeleteRecipe> | null>(null)
 const cookbooks = ref<InstanceType<typeof RecipeCookbooks> | null>(null)
 const cookbooksOpen = ref(false)
@@ -114,7 +124,7 @@ const menu = computed<MenuItem[]>(() => {
           <AppButton v-if="recipe.stepGroups.some((group) => group.steps.length > 0)" class="max-sm:order-1 max-sm:flex-1" label="Cook" :to="`/recipes/${recipe.id}/cook`" />
           <div class="flex flex-wrap items-center gap-2 max-sm:order-3 max-sm:basis-full sm:contents">
             <PlanThisButton label="Plan" :recipe-id="recipe.id" :title="recipe.title" :scale="scale" :offline="offline" :describedby="offlineNeeds" @planned="plannedAgain += 1" />
-            <AddToShoppingButton label="Add to shopping" :recipe="recipe" :scale="scale" :units="units" :weight-unit="weightUnit" :offline="offline" :describedby="offlineNeeds" />
+            <AddToShoppingButton label="Add to shopping" :recipe="recipe" :scale="scale" :units="units" :weight-unit="weightUnit" :offline="offline" :describedby="offlineNeeds" :fit="fit" />
             <CookedThisButton label="Cooked this" :recipe-id="recipe.id" :scale="scale" :offline="offline" :describedby="offlineNeeds" />
           </div>
           <span class="max-sm:order-2"><AppMenu label="More for this recipe" :items="menu" /></span>
@@ -149,6 +159,12 @@ const menu = computed<MenuItem[]>(() => {
           </div>
           <AppSegmentedControl v-if="units === 'weight'" v-model="weightUnit" label="Weight in" :options="weightUnitOptions" />
         </div>
+        <div v-if="fit" class="mb-3 flex items-center gap-1">
+          <p class="min-w-0 font-medium" data-fit-words>{{ fitWords(fit) }}</p>
+          <AppInfo label="About the pantry marks"
+            ><p>Check means the food list does not know this line. Spices, oils and baking staples are marked only when your pantry says they are out.</p></AppInfo
+          >
+        </div>
         <section v-for="group in recipe.groups" :key="group.id" :role="group.title ? 'group' : undefined" :aria-label="group.title || undefined" class="mb-5">
           <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>
           <ul class="divide-y divide-line">
@@ -162,7 +178,13 @@ const menu = computed<MenuItem[]>(() => {
               class="flex gap-3 py-2"
             >
               <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" />
-              <span data-name>{{ ingredientLabel(ingredient) }}</span>
+              <span data-name class="min-w-0 flex-1">{{ ingredientLabel(ingredient) }}</span>
+              <span v-if="markOf(ingredient.id)" data-fit-mark :data-fit="markOf(ingredient.id)" class="inline-flex h-6 shrink-0 items-center text-sm text-ink-muted">
+                <template v-if="markOf(ingredient.id) === 'OnHand'"
+                  ><AppIcon name="lucide:check" class="size-4" aria-hidden="true" /><span class="sr-only">In the pantry</span></template
+                >
+                <template v-else>{{ markOf(ingredient.id) === 'ToBuy' ? 'To buy' : 'Check' }}</template>
+              </span>
               <span v-if="ingredient.knownFood" :id="`food-${ingredient.id}`" class="sr-only">{{ foodNote(ingredient.knownFood) }}</span>
             </li>
           </ul>

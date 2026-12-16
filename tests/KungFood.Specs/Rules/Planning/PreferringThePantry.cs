@@ -38,7 +38,8 @@ public class PreferringThePantry
         IReadOnlyCollection<string>? onHand = null,
         IReadOnlyList<ProposalVerdict>? verdicts = null,
         IReadOnlyList<WeekPreference>? preferences = null,
-        Eater? eater = null
+        Eater? eater = null,
+        IReadOnlyCollection<string>? outOfStock = null
     ) =>
         WeekProposer.Propose(
             new WeekProposalFacts(
@@ -57,7 +58,8 @@ public class PreferringThePantry
                 preferences,
                 setting,
                 onHand is null ? null : new HashSet<string>(onHand),
-                dishes.ToDictionary(d => d.Recipe.Id, d => d.Unknown)
+                dishes.ToDictionary(d => d.Recipe.Id, d => d.Unknown),
+                outOfStock is null ? null : new HashSet<string>(outOfStock)
             )
         );
 
@@ -181,6 +183,20 @@ public class PreferringThePantry
 
         await Assert.That(Pick(proposal)).IsEqualTo("Seasoned chicken");
         await Assert.That(Reasons(proposal)).Contains("Pantry has the main foods");
+    }
+
+    [Test]
+    public async Task A_staple_the_pantry_lists_as_out_is_to_buy()
+    {
+        var seasoned = With(
+            "Seasoned chicken",
+            Food("chicken", FoodCategory.Poultry),
+            Food("cumin", FoodCategory.Spice)
+        );
+
+        var proposal = Propose([seasoned], PantryFirst.Most, ["chicken"], outOfStock: ["cumin"]);
+
+        await Assert.That(Reasons(proposal)).Contains("Pantry has all but cumin");
     }
 
     [Test]

@@ -46,6 +46,12 @@ public sealed class ShoppingScreen(Device device)
         await Expect(item.Locator("[data-shopping-recipes]")).ToContainTextAsync(secondRecipe);
     }
 
+    public async Task ShouldHaveOnlyAsync(string foodId)
+    {
+        await Expect(ItemOf(foodId)).ToBeVisibleAsync();
+        await Expect(Page.Locator("[data-shopping-item]")).ToHaveCountAsync(1);
+    }
+
     public async Task TickAsync(string foodId)
     {
         var box = ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]");
