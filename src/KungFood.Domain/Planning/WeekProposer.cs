@@ -72,6 +72,9 @@ public static class WeekProposer
             .Select(p => p.FoodId!)
             .ToHashSet();
         IReadOnlyList<LineFood> noLines = [];
+        var pantryFirst = facts.PantryFirst;
+        var onHand = facts.OnHand ?? new HashSet<string>();
+        Dictionary<Guid, PantryFit> fits = [];
         var profiles = facts
             .Recipes.Select(r => r.Id)
             .Concat(facts.FoodsByRecipe.Keys)
@@ -208,6 +211,19 @@ public static class WeekProposer
             return null;
         }
 
+        PantryFit FitOf(Guid recipeId)
+        {
+            if (pantryFirst == PantryFirst.Off)
+                return PantryFit.None;
+            if (!fits.TryGetValue(recipeId, out var fit))
+                fits[recipeId] = fit = PantryFit.Of(
+                    facts.FoodsByRecipe.TryGetValue(recipeId, out var lines) ? lines : noLines,
+                    facts.UnrecognisedByRecipe?.GetValueOrDefault(recipeId) ?? 0,
+                    onHand
+                );
+            return fit;
+        }
+
         MealProfile ProfileOf(Guid recipeId) =>
             profiles.TryGetValue(recipeId, out var profile) ? profile : MealProfile.None;
 
@@ -227,6 +243,7 @@ public static class WeekProposer
             NightVerdicts(night, recipe).Sum(v => WeekProposalScoring.ForVerdict(v.Verdict))
             + WeekProposalScoring.ForRecency(LastCooked(recipe), night.Day)
             + WeekProposalScoring.ForUsingFoods(ProfileOf(recipe.Id), preferences)
+            + WeekProposalScoring.ForPantry(pantryFirst, FitOf(recipe.Id))
             + (facts.PlannedLastWeek.Contains(recipe.Id) ? WeekProposalScoring.PlannedLastWeek : 0)
             + (
                 night.BudgetMinutes is not null && recipe.TotalMinutes is null
@@ -257,7 +274,8 @@ public static class WeekProposer
                         facts.PlannedLastWeek.Contains(recipe.Id),
                         night.BudgetMinutes is not null ? recipe.TotalMinutes : null,
                         pick.Links,
-                        Asked(night.Day, pick.Candidate.Profile, alternate)
+                        Asked(night.Day, pick.Candidate.Profile, alternate),
+                        pantryFirst == PantryFirst.Off ? null : FitOf(recipe.Id).Words()
                     )
             );
         }

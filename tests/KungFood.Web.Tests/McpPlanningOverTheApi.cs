@@ -247,6 +247,40 @@ public class McpPlanningOverTheApi
     }
 
     [Test]
+    [Arguments(null, PantryFirst.Off)]
+    [Arguments("some", PantryFirst.Some)]
+    [Arguments("most", PantryFirst.Most)]
+    public async Task Propose_passes_how_much_to_prefer_the_pantry_on_and_absent_means_off(
+        string? sent,
+        PantryFirst expected
+    )
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+        site.Answer<ProposeWeek>(Result.Ok(new WeekProposal([])));
+
+        var answer = sent is null
+            ? await Propose(site, token, new { date = Day(0) })
+            : await Propose(site, token, new { date = Day(0), pantryFirst = sent });
+
+        await Assert.That(site.Sent<ProposeWeek>().Single().PantryFirst).IsEqualTo(expected);
+        await Assert.That(answer.IsToolError).IsFalse().Because(answer.Body);
+    }
+
+    [Test]
+    public async Task Propose_turns_a_pantry_setting_that_is_not_known_into_a_tool_error_that_names_the_choices()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+
+        var answer = await Propose(site, token, new { date = Day(0), pantryFirst = "lots" });
+
+        await Assert.That(answer.IsToolError).IsTrue();
+        await Assert.That(answer.Text).Contains("off, some or most");
+        await Assert.That(site.Sent<ProposeWeek>()).IsEmpty();
+    }
+
+    [Test]
     public async Task Propose_passes_kept_picks_and_leftovers_nights_on_and_answers_what_was_kept_and_what_is_leftovers()
     {
         using var site = new McpSite();

@@ -56,4 +56,20 @@ public static class RecipeFoods
                 .Where(l => l.Known is not null)
                 .Select(l => new LineFood(l.LineId, l.Known!)),
         ];
+
+    /// <summary>How many lines of each recipe have text and a food the catalogue does not know.</summary>
+    public static Dictionary<Guid, int> UnrecognisedCounts(
+        IEnumerable<RecipeLineText> lines,
+        FoodCatalogue catalogue
+    ) =>
+        lines
+            .GroupBy(l => l.RecipeId)
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                    g.Count(l =>
+                        !string.IsNullOrWhiteSpace(l.Text)
+                        && catalogue.Match(l.Text, l.Food) is null
+                    )
+            );
 }

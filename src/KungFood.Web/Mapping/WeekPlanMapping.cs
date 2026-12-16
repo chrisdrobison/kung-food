@@ -113,6 +113,14 @@ internal static class WeekPlanMapping
             request.FoodId
         );
 
+    public static PantryFirst ToPantryFirst(this ProposalPantryFirst? setting) =>
+        setting switch
+        {
+            ProposalPantryFirst.Some => PantryFirst.Some,
+            ProposalPantryFirst.Most => PantryFirst.Most,
+            _ => PantryFirst.Off,
+        };
+
     // A meal that names none of the three or more than one becomes a tag with no name, which the Domain refuses as a wrong shape.
     private static MealKind ToMealKind(ProposalMealKind meal) =>
         (meal.Tag is not null, meal.Group is not null, meal.Meatless == true) switch

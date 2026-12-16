@@ -8,6 +8,7 @@ public static class WeekProposalReasons
 {
     public const int Max = 3;
     public const int NamesMax = 3;
+    public const int PantryNamesMax = 2;
 
     private static readonly (Verdict Verdict, string Words)[] Said =
     [
@@ -23,12 +24,15 @@ public static class WeekProposalReasons
         bool plannedLastWeek,
         int? readyInMinutes = null,
         WeekLinks? links = null,
-        string? asked = null
+        string? asked = null,
+        string? pantry = null
     )
     {
         List<string> reasons = [];
         if (asked is not null)
             reasons.Add(asked);
+        if (pantry is not null)
+            reasons.Add(pantry);
         foreach (var (verdict, words) in Said)
         {
             var names = verdicts
@@ -63,7 +67,7 @@ public static class WeekProposalReasons
                 _ => $"You asked for {Group(preference.Meal.Group!.Value)}",
             };
 
-    private static string Foods(IReadOnlyList<string> foods)
+    internal static string Foods(IReadOnlyList<string> foods)
     {
         var names = foods.Select(f => f.ToLowerInvariant()).ToList();
         return names.Count == 1

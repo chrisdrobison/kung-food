@@ -14,6 +14,14 @@ public static class PantryRules
     /// <summary>The most an amount's numerator or denominator may be.</summary>
     public const long AmountPartMax = 1_000_000_000;
 
+    /// <summary>The catalogue foods the household has: those at have or low in at least one location.</summary>
+    public static IReadOnlySet<string> OnHand(HouseholdPantry pantry) =>
+        pantry
+            .Locations.SelectMany(l => l.Stock)
+            .Where(s => s.State != StockState.Out)
+            .Select(s => s.FoodId)
+            .ToHashSet();
+
     /// <summary>The name of a location, trimmed; null when nothing is left.</summary>
     public static string? CleanName(string? typed) =>
         string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();

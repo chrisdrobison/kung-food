@@ -2071,6 +2071,8 @@ export type ProposalNightRequest = {
     budgetMinutes?: null | number | string;
 };
 
+export type ProposalPantryFirst = 'off' | 'some' | 'most';
+
 /**
  * A recipe to put on a day, or leftovers of one.
  */
@@ -3044,6 +3046,7 @@ export type WeekProposalRequest = {
      * At most 12 wishes for the week, kept by points that outweigh the others: a recipe is never forced in, so the rules of each night still hold. The answer says which are met.
      */
     preferences?: null | Array<ProposalPreferenceRequest>;
+    pantryFirst?: null | ProposalPantryFirst;
 };
 
 /**

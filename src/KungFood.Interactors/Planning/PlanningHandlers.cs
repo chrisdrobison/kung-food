@@ -6,6 +6,7 @@ using KungFood.Domain.Eaters;
 using KungFood.Domain.Foods;
 using KungFood.Domain.Live;
 using KungFood.Domain.Models;
+using KungFood.Domain.Pantry;
 using KungFood.Domain.Planning;
 using KungFood.Domain.Recipes;
 using KungFood.Domain.Shopping;
@@ -509,6 +510,7 @@ public static class PlanningHandlers
         IEaterRepository eaters,
         IRecipeRepository recipes,
         ICookLogRepository cookLog,
+        IPantryRepository pantry,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
@@ -594,15 +596,13 @@ public static class PlanningHandlers
             return Result.Fail<WeekProposal>(new NoSuchRecipe());
         var lastCooked = await cookLog.ListLastCookedAsync(householdId, cancellationToken);
         var verdicts = await VerdictsAsync(householdId, roster, cookLog, cancellationToken);
-        var foodsByRecipe = await FoodsOfAsync(
-            householdId,
-            roster,
-            null,
-            recipes,
-            foods,
-            cancellationToken,
-            always: true
-        );
+        var catalogue = await foods.GetAsync(cancellationToken);
+        var lines = await recipes.ListIngredientLinesAsync(householdId, cancellationToken);
+        var foodsByRecipe = FoodsByRecipe(lines, catalogue);
+        var onHand =
+            query.PantryFirst == PantryFirst.Off
+                ? null
+                : PantryRules.OnHand(await pantry.GetAsync(householdId, cancellationToken));
         ProposalRecipe[] known =
         [
             .. listed.Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes, r.Tags)),
@@ -646,7 +646,10 @@ public static class PlanningHandlers
                     query.Monday,
                     locked,
                     query.LeftoversNights,
-                    resolved.Value
+                    resolved.Value,
+                    query.PantryFirst,
+                    onHand,
+                    onHand is null ? null : RecipeFoods.UnrecognisedCounts(lines, catalogue)
                 )
             )
         );
@@ -922,25 +925,18 @@ public static class PlanningHandlers
         ];
     }
 
-    // The matched foods of the recipes named (every recipe when null), read only when someone keeps a food unless `always`.
+    // The matched foods of the recipes named, read only when someone keeps a food.
     private static async Task<Dictionary<Guid, IReadOnlyList<LineFood>>> FoodsOfAsync(
         Guid householdId,
         IReadOnlyList<Eater> roster,
-        IReadOnlyList<Guid>? recipeIds,
+        IReadOnlyList<Guid> recipeIds,
         IRecipeRepository recipes,
         IFoodCatalogue foods,
-        CancellationToken cancellationToken,
-        bool always = false
+        CancellationToken cancellationToken
     ) =>
-        always || roster.Any(e => e.FoodExclusions.Count > 0)
+        roster.Any(e => e.FoodExclusions.Count > 0)
             ? FoodsByRecipe(
-                recipeIds is null
-                    ? await recipes.ListIngredientLinesAsync(householdId, cancellationToken)
-                    : await recipes.ListIngredientLinesOfAsync(
-                        householdId,
-                        recipeIds,
-                        cancellationToken
-                    ),
+                await recipes.ListIngredientLinesOfAsync(householdId, recipeIds, cancellationToken),
                 await foods.GetAsync(cancellationToken)
             )
             : [];
