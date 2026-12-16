@@ -55,7 +55,8 @@ public class StandingInForAFood
             Catalogue,
             PantryRules.OnHand(pantry),
             PantryRules.Out(pantry),
-            table
+            table,
+            new Dictionary<string, DateOnly>()
         );
 
     private static RecipePantryFit FitOf(HouseholdPantry pantry, params RecipeLineText[] lines) =>
@@ -225,7 +226,8 @@ public class StandingInForAFood
             Catalogue,
             PantryRules.OnHand(pantry),
             PantryRules.Out(pantry),
-            Table
+            Table,
+            new Dictionary<string, DateOnly>()
         );
 
         await Assert

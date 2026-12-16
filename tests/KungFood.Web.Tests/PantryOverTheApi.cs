@@ -21,6 +21,7 @@ public class PantryOverTheApi
     private static readonly Guid LocationId = Guid.NewGuid();
     private static readonly Guid StockId = Guid.NewGuid();
     private static readonly Guid RecipeId = Guid.NewGuid();
+    private static readonly DateOnly Today = new(2026, 12, 16);
     private static readonly string Root = $"/api/households/{Household}/pantry";
 
     private static readonly PantryView Listed = new(
@@ -107,23 +108,33 @@ public class PantryOverTheApi
     public async Task The_fits_of_the_recipes_are_a_200_of_whether_stocked_and_each_recipes_missing_foods()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<GetRecipePantryFits>(q => q.Caller.HouseholdId == Household)
+        site.Bus.WhenInvokedMessageOf<GetRecipePantryFits>(q =>
+                q.Caller.HouseholdId == Household && q.Today == Today
+            )
             .RespondWith(
                 Result.Ok(
                     new PantryRecipeFits(
                         true,
-                        [new PantryRecipeFit(RecipeId, ["Leek"], ["Buttermilk"], 2)]
+                        [
+                            new PantryRecipeFit(
+                                RecipeId,
+                                ["Leek"],
+                                ["Buttermilk"],
+                                2,
+                                [new FoodDueSoon("Yogurt", Today.AddDays(2))]
+                            ),
+                        ]
                     )
                 )
             );
 
-        var response = await site.Client(Sam).GetAsync($"{Root}/recipes");
+        var response = await site.Client(Sam).GetAsync($"{Root}/recipes?today=2026-12-16");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""{"stocked":true,"recipes":[{"recipeId":"{{RecipeId}}","missing":["Leek"],"substituted":["Buttermilk"],"unrecognised":2}]}"""
+                $$"""{"stocked":true,"recipes":[{"recipeId":"{{RecipeId}}","missing":["Leek"],"substituted":["Buttermilk"],"unrecognised":2,"useSoon":[{"name":"Yogurt","useBy":"2026-12-18"}]}]}"""
             );
     }
 
@@ -134,7 +145,7 @@ public class PantryOverTheApi
         var line = Guid.NewGuid();
         var sub = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<GetRecipePantryFit>(q =>
-                q.Caller.HouseholdId == Household && q.RecipeId == RecipeId
+                q.Caller.HouseholdId == Household && q.RecipeId == RecipeId && q.Today == Today
             )
             .RespondWith(
                 Result.Ok(
@@ -143,19 +154,44 @@ public class PantryOverTheApi
                         ["Leek"],
                         ["Buttermilk"],
                         0,
-                        [new(line, LineFit.ToBuy, null), new(sub, LineFit.Substitute, "Use kefir.")]
+                        [
+                            new(line, LineFit.ToBuy, null),
+                            new(sub, LineFit.Substitute, "Use kefir."),
+                        ],
+                        [new FoodDueSoon("Leek", Today)]
                     )
                 )
             );
 
-        var response = await site.Client(Sam).GetAsync($"{Root}/recipes/{RecipeId}");
+        var response = await site.Client(Sam)
+            .GetAsync($"{Root}/recipes/{RecipeId}?today=2026-12-16");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""{"stocked":true,"missing":["Leek"],"substituted":["Buttermilk"],"unrecognised":0,"lines":[{"lineId":"{{line}}","fit":"ToBuy","substitute":null},{"lineId":"{{sub}}","fit":"Substitute","substitute":"Use kefir."}]}"""
+                $$"""{"stocked":true,"missing":["Leek"],"substituted":["Buttermilk"],"unrecognised":0,"lines":[{"lineId":"{{line}}","fit":"ToBuy","substitute":null},{"lineId":"{{sub}}","fit":"Substitute","substitute":"Use kefir."}],"useSoon":[{"name":"Leek","useBy":"2026-12-16"}]}"""
             );
+    }
+
+    [Test]
+    [Arguments("")]
+    [Arguments("?today=")]
+    [Arguments("?today=tomorrow")]
+    public async Task The_fits_without_a_date_for_today_are_a_400_problem_for_each_endpoint(
+        string query
+    )
+    {
+        using var site = Site();
+
+        var all = await site.Client(Sam).GetAsync($"{Root}/recipes{query}");
+        var one = await site.Client(Sam).GetAsync($"{Root}/recipes/{RecipeId}{query}");
+
+        await Assert.That(all.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await Assert.That(one.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await Assert
+            .That(all.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
     }
 
     [Test]
@@ -165,7 +201,8 @@ public class PantryOverTheApi
         site.Bus.WhenInvokedMessageOf<GetRecipePantryFit>(q => q.RecipeId == RecipeId)
             .RespondWith(Result.Fail<RecipePantryFit>(new NoSuchRecipe()));
 
-        var response = await site.Client(Sam).GetAsync($"{Root}/recipes/{RecipeId}");
+        var response = await site.Client(Sam)
+            .GetAsync($"{Root}/recipes/{RecipeId}?today=2026-12-16");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();

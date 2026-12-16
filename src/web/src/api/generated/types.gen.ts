@@ -559,6 +559,20 @@ export type ExternalProviders = {
 };
 
 /**
+ * A food of a recipe that is due soon in the pantry.
+ */
+export type FoodDueSoonDetail = {
+    /**
+     * The food's name.
+     */
+    name: string;
+    /**
+     * The soonest use-by date of the food from today on.
+     */
+    useBy: string;
+};
+
+/**
  * Why an eater does not eat a food.
  */
 export type FoodExclusionKind = 'Allergy' | 'Avoids';
@@ -2540,6 +2554,10 @@ export type RecipePantryFitDetail = {
      * The recipe's ingredient lines with text, in recipe order.
      */
     lines: Array<RecipeLineFitDetail>;
+    /**
+     * The foods of the recipe's own lines that are due soon, each once, soonest first, then by name.
+     */
+    useSoon: Array<FoodDueSoonDetail>;
 };
 
 /**
@@ -2562,6 +2580,10 @@ export type RecipePantryFitItem = {
      * How many lines the food catalogue does not know; each is one more thing to buy.
      */
     unrecognised: number | string;
+    /**
+     * The foods of the recipe's own lines that are due soon, each once, soonest first, then by name.
+     */
+    useSoon: Array<FoodDueSoonDetail>;
 };
 
 /**
@@ -5754,11 +5776,20 @@ export type GetRecipePantryFitsData = {
          */
         householdId: string;
     };
-    query?: never;
+    query: {
+        /**
+         * The caller's own date, `yyyy-MM-dd`.
+         */
+        today: string;
+    };
     url: '/api/households/{householdId}/pantry/recipes';
 };
 
 export type GetRecipePantryFitsErrors = {
+    /**
+     * The date `today` is missing or is not a date.
+     */
+    400: ProblemDetails;
     /**
      * Nobody is signed in.
      */
@@ -5792,11 +5823,20 @@ export type GetRecipePantryFitData = {
          */
         recipeId: string;
     };
-    query?: never;
+    query: {
+        /**
+         * The caller's own date, `yyyy-MM-dd`.
+         */
+        today: string;
+    };
     url: '/api/households/{householdId}/pantry/recipes/{recipeId}';
 };
 
 export type GetRecipePantryFitErrors = {
+    /**
+     * The date `today` is missing or is not a date.
+     */
+    400: ProblemDetails;
     /**
      * Nobody is signed in.
      */
@@ -5811,7 +5851,7 @@ export type GetRecipePantryFitError = GetRecipePantryFitErrors[keyof GetRecipePa
 
 export type GetRecipePantryFitResponses = {
     /**
-     * Whether the pantry has any food on hand, the missing foods, the count of unrecognised lines and the fit of each line.
+     * Whether the pantry has any food on hand, the missing foods, the count of unrecognised lines, the foods due soon and the fit of each line.
      */
     200: RecipePantryFitDetail;
 };

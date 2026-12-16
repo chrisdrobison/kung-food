@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { fewestToBuy, fitStatus, fitWords, startsTicked } from './pantryFit'
+import { fewestToBuy, fitStatus, fitWords, soonestFirst, startsTicked, useSoonStatus, useSoonWords } from './pantryFit'
 
-const fit = (missing: string[], unrecognised = 0, substituted: string[] = []) => ({ missing, substituted, unrecognised })
+const fit = (missing: string[], unrecognised = 0, substituted: string[] = [], useSoon: { name: string; useBy: string }[] = []) => ({
+  missing,
+  substituted,
+  unrecognised,
+  useSoon,
+})
+const due = (name: string, useBy: string) => ({ name, useBy })
+const today = '2026-12-16'
 
 describe('the words for a fit', () => {
   it('say nothing to buy, or the one or two foods, or how many', () => {
@@ -82,5 +89,68 @@ describe('the lines ticked when adding to the shopping list', () => {
     expect(startsTicked('Staple')).toBe(false)
     expect(startsTicked('Substitute')).toBe(false)
     expect(startsTicked(undefined)).toBe(true)
+  })
+})
+
+describe('the words for food due soon', () => {
+  it('name the soonest food and the weekday, today, or tomorrow', () => {
+    expect(useSoonWords(fit([], 0, [], [due('Yogurt', '2026-12-18')]), today)).toBe('Use yogurt by Friday')
+    expect(useSoonWords(fit([], 0, [], [due('Yogurt', '2026-12-16')]), today)).toBe('Use yogurt today')
+    expect(useSoonWords(fit([], 0, [], [due('Yogurt', '2026-12-17')]), today)).toBe('Use yogurt by tomorrow')
+    expect(useSoonWords(fit([], 0, [], [due('Yogurt', '2026-12-22')]), today)).toBe('Use yogurt by Tuesday')
+  })
+
+  it('count the others when there are more, naming only the soonest', () => {
+    const more = [due('Yogurt', '2026-12-18'), due('Milk', '2026-12-19'), due('Kale', '2026-12-19')]
+    expect(useSoonWords(fit([], 0, [], more), today)).toBe('Use yogurt by Friday and 2 more soon')
+    expect(useSoonWords(fit([], 0, [], [due('Yogurt', '2026-12-16'), due('Milk', '2026-12-17')]), today)).toBe('Use yogurt today and 1 more soon')
+  })
+
+  it('are empty when no food is due soon', () => {
+    expect(useSoonWords(fit([]), today)).toBe('')
+  })
+})
+
+describe('the order by food due soon', () => {
+  const fits: Record<string, ReturnType<typeof fit>> = {
+    A: fit(['x', 'y', 'z'], 0, [], [due('Yogurt', '2026-12-18')]),
+    B: fit(['a', 'b', 'c', 'd', 'e'], 0, [], [due('Milk', '2026-12-17')]),
+    C: fit(['x'], 0, [], [due('Kale', '2026-12-18'), due('Pea', '2026-12-19')]),
+    D: fit([]),
+  }
+
+  it('puts the soonest date first, then more such foods, and recipes with none last', () => {
+    expect(soonestFirst(['A', 'B', 'C', 'D'], (r) => fits[r])).toEqual(['B', 'C', 'A', 'D'])
+  })
+
+  it('then fewest to buy, fewest substitutes, and the order the list had', () => {
+    const tied: Record<string, ReturnType<typeof fit>> = {
+      first: fit(['a'], 0, [], [due('Yogurt', '2026-12-18')]),
+      few: fit([], 0, ['s'], [due('Milk', '2026-12-18')]),
+      fewer: fit([], 0, [], [due('Kale', '2026-12-18')]),
+      same: fit(['a'], 0, [], [due('Pea', '2026-12-18')]),
+    }
+    expect(soonestFirst(['first', 'few', 'same', 'fewer'], (r) => tied[r])).toEqual(['fewer', 'few', 'first', 'same'])
+  })
+
+  it('orders recipes with no food due soon as fewest to buy does, a recipe with no fit last', () => {
+    const none: Record<string, ReturnType<typeof fit>> = { many: fit(['a', 'b']), one: fit(['a']), zero: fit([]) }
+    const recipes = ['many', 'bare', 'one', 'zero']
+    expect(soonestFirst(recipes, (r) => none[r])).toEqual(fewestToBuy(recipes, (r) => none[r]))
+    expect(soonestFirst(recipes, (r) => none[r])).toEqual(['zero', 'one', 'many', 'bare'])
+  })
+})
+
+describe('the status sentence for food due soon', () => {
+  it('counts the recipes that use food due in the next 7 days', () => {
+    const soon = fit([], 0, [], [due('Yogurt', '2026-12-18')])
+    expect(useSoonStatus([soon, soon, fit([])])).toBe('2 recipes use food due in the next 7 days.')
+    expect(useSoonStatus([soon, fit([])])).toBe('1 recipe uses food due in the next 7 days.')
+    expect(useSoonStatus([fit([]), fit(['a'])])).toBe('No recipe uses food due in the next 7 days.')
+  })
+
+  it('says nothing when no recipe has a fit', () => {
+    expect(useSoonStatus([undefined])).toBe('')
+    expect(useSoonStatus([])).toBe('')
   })
 })

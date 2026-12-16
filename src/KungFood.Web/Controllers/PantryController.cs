@@ -8,6 +8,7 @@ using KungFood.Web.Mapping;
 using KungFood.Web.Pantry;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Wolverine;
 
 namespace KungFood.Web.Controllers;
@@ -41,23 +42,27 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
 
     /// <summary>Reads what the pantry says of each recipe.</summary>
     /// <remarks>
-    /// Each ingredient line is on hand (its catalogue food is have or low in some location), to buy (not on hand and not a staple, or a staple the pantry lists as out everywhere), a staple (a spice, oil or fat, or baking staple the pantry does not list) or unrecognised (the catalogue does not know its food). A recipe's missing foods are the distinct foods of its to-buy lines. Amounts are not compared. Nothing is made or changed.
+    /// Each ingredient line is on hand (its catalogue food is have or low in some location), to buy (not on hand and not a staple, or a staple the pantry lists as out everywhere), a staple (a spice, oil or fat, or baking staple the pantry does not list) or unrecognised (the catalogue does not know its food). A recipe's missing foods are the distinct foods of its to-buy lines. Amounts are not compared. A recipe's `useSoon` lists the foods of its own lines that are have or low and whose soonest use-by date from `today` on is today or one of the next 6 days. Nothing is made or changed.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
+    /// <param name="today">The caller's own date, `yyyy-MM-dd`.</param>
     /// <response code="200">Whether the pantry has any food on hand and, when it has, each recipe with ingredient lines and what it needs. No recipes when nothing is on hand.</response>
+    /// <response code="400">The date `today` is missing or is not a date.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household.</response>
     [HttpGet("recipes", Name = "GetRecipePantryFits")]
     [ProducesResponseType<RecipePantryFitsDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     public async Task<ActionResult<RecipePantryFitsDetail>> GetRecipeFits(
         Guid householdId,
+        [FromQuery] [BindRequired] DateOnly today,
         CancellationToken cancellationToken
     )
     {
         var result = await bus.InvokeAsync<Result<PantryRecipeFits>>(
-            new GetRecipePantryFits(HttpContext.Caller()),
+            new GetRecipePantryFits(HttpContext.Caller(), today),
             cancellationToken
         );
         return result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
@@ -67,21 +72,25 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     /// <remarks>The same rule as `GET .../pantry/recipes`. When nothing is on hand, `stocked` is false and the rest is empty. Lines with no text are left out.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="recipeId">The recipe's id.</param>
-    /// <response code="200">Whether the pantry has any food on hand, the missing foods, the count of unrecognised lines and the fit of each line.</response>
+    /// <param name="today">The caller's own date, `yyyy-MM-dd`.</param>
+    /// <response code="200">Whether the pantry has any food on hand, the missing foods, the count of unrecognised lines, the foods due soon and the fit of each line.</response>
+    /// <response code="400">The date `today` is missing or is not a date.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such recipe in it (`no-such-recipe`).</response>
     [HttpGet("recipes/{recipeId:guid}", Name = "GetRecipePantryFit")]
     [ProducesResponseType<RecipePantryFitDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     public async Task<ActionResult<RecipePantryFitDetail>> GetRecipeFit(
         Guid householdId,
         Guid recipeId,
+        [FromQuery] [BindRequired] DateOnly today,
         CancellationToken cancellationToken
     )
     {
         var result = await bus.InvokeAsync<Result<RecipePantryFit>>(
-            new GetRecipePantryFit(HttpContext.Caller(), recipeId),
+            new GetRecipePantryFit(HttpContext.Caller(), recipeId, today),
             cancellationToken
         );
         return result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);

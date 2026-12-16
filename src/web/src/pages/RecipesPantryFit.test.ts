@@ -28,22 +28,28 @@ async function open(path: string) {
 }
 const titles = (root: HTMLElement) => [...root.querySelectorAll('[data-recipe-title]')].map((title) => title.textContent)
 const words = (root: HTMLElement) => [...root.querySelectorAll('[data-fit-words]')].map((line) => line.textContent)
+const soon = (root: HTMLElement) => [...root.querySelectorAll('[data-use-soon]')].map((line) => line.textContent)
 const status = (root: HTMLElement) => root.querySelector('[data-search-status]')!.textContent
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
   localStorage.clear()
   await clearOffline()
   fits = {
     stocked: true,
     recipes: [
-      { recipeId: 'a', missing: ['Leek', 'Rice', 'Kale'], substituted: [], unrecognised: 0 },
-      { recipeId: 'b', missing: ['Leek'], substituted: [], unrecognised: 0 },
-      { recipeId: 'c', missing: [], substituted: [], unrecognised: 0 },
+      { recipeId: 'a', missing: ['Leek', 'Rice', 'Kale'], substituted: [], unrecognised: 0, useSoon: [] },
+      { recipeId: 'b', missing: ['Leek'], substituted: [], unrecognised: 0, useSoon: [] },
+      { recipeId: 'c', missing: [], substituted: [], unrecognised: 0, useSoon: [] },
     ],
   }
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('What can I make on a wide window', () => {
   beforeEach(() => stubViewport(1280))
@@ -78,7 +84,7 @@ describe('What can I make on a wide window', () => {
   })
 
   it('says every recipe needs something when none does not', async () => {
-    fits = { stocked: true, recipes: [{ recipeId: 'a', missing: ['Leek'], substituted: [], unrecognised: 0 }] }
+    fits = { stocked: true, recipes: [{ recipeId: 'a', missing: ['Leek'], substituted: [], unrecognised: 0, useSoon: [] }] }
     const app = await open('/recipes?sort=pantry')
 
     await vi.waitFor(() => expect(status(app.root)).toBe('Every recipe needs something from the store.'))
@@ -111,6 +117,79 @@ describe('What can I make on a wide window', () => {
     window.dispatchEvent(new Event('online'))
 
     await vi.waitFor(() => expect(titles(app.root)[0]).toBe('Toast'))
+  })
+})
+
+describe('What can I make by food due soon', () => {
+  beforeEach(() => {
+    stubViewport(1280)
+    fits = {
+      stocked: true,
+      recipes: [
+        { recipeId: 'a', missing: ['Leek', 'Rice', 'Kale'], substituted: [], unrecognised: 0, useSoon: [{ name: 'Yogurt', useBy: '2026-12-18' }] },
+        { recipeId: 'b', missing: ['Leek'], substituted: [], unrecognised: 0, useSoon: [{ name: 'Milk', useBy: '2026-12-17' }] },
+        { recipeId: 'c', missing: [], substituted: [], unrecognised: 0, useSoon: [] },
+      ],
+    }
+  })
+  const order = (root: HTMLElement) => root.querySelector('[data-pantry-order]')!
+  const choose = (root: HTMLElement, name: string) =>
+    [...order(root).querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.closest('label')?.textContent?.includes(name))!.click()
+
+  it('asks the date of the device when it reads the fits', async () => {
+    const app = await open('/recipes?sort=pantry')
+
+    await vi.waitFor(() => expect(titles(app.root)[0]).toBe('Toast'))
+    const read = app.requests.find((request) => request.url.includes('/pantry/recipes'))!
+    expect(new URL(read.url, 'http://localhost').searchParams.get('today')).toBe('2026-12-16')
+  })
+
+  it('offers the order once the fits are read, with fewest to buy chosen for sort=pantry', async () => {
+    const app = await open('/recipes?sort=pantry')
+
+    await vi.waitFor(() => expect(order(app.root)).not.toBeNull())
+    const radios = [...order(app.root).querySelectorAll<HTMLElement>('[role="radio"]')]
+    expect(radios.map((radio) => radio.closest('label')?.textContent?.trim())).toEqual(['Fewest to buy', 'Use soon'])
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['true', 'false'])
+    expect(soon(app.root)).toEqual(['Use milk by tomorrow', 'Use yogurt by Friday'])
+  })
+
+  it('is chosen in the address, orders by the soonest date and says how many recipes use food due, without reading the fits again', async () => {
+    const app = await open('/recipes?sort=pantry&tag=dinner')
+    await vi.waitFor(() => expect(order(app.root)).not.toBeNull())
+    const reads = () => app.requests.filter((request) => request.url.includes('/pantry/recipes')).length
+    const before = reads()
+
+    choose(app.root, 'Use soon')
+
+    await vi.waitFor(() => expect(app.where().query.sort).toBe('expiring'))
+    expect(app.where().query.tag).toBe('dinner')
+    await vi.waitFor(() => expect(titles(app.root)).toEqual(['Stew', 'Toast']))
+    expect(status(app.root)).toBe('2 recipes tagged dinner. 1 recipe uses food due in the next 7 days.')
+    expect(app.root.querySelector('[data-search-status]')!.getAttribute('role')).toBe('status')
+    expect(reads()).toBe(before)
+  })
+
+  it('is still the order when the address is followed, and the chip turns it off', async () => {
+    const app = await open('/recipes?sort=expiring')
+
+    await vi.waitFor(() => expect(titles(app.root)).toEqual(['Leek rice', 'Stew', 'Toast', 'Water']))
+    expect(status(app.root)).toBe('2 recipes use food due in the next 7 days.')
+    expect(app.root.querySelector('[data-pantry-sort]')!.getAttribute('aria-pressed')).toBe('true')
+
+    app.root.querySelector<HTMLButtonElement>('[data-pantry-sort]')!.click()
+    await vi.waitFor(() => expect(app.where().query.sort).toBeUndefined())
+    expect(titles(app.root)).toEqual(['Stew', 'Leek rice', 'Toast', 'Water'])
+    expect(order(app.root)).toBeNull()
+  })
+
+  it('is cleared with Clear', async () => {
+    const app = await open('/recipes?sort=expiring')
+    await vi.waitFor(() => expect(order(app.root)).not.toBeNull())
+
+    app.root.querySelector<HTMLButtonElement>('[data-clear-filters]')!.click()
+
+    await vi.waitFor(() => expect(app.where().query.sort).toBeUndefined())
   })
 })
 

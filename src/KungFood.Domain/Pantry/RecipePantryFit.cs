@@ -6,18 +6,20 @@ namespace KungFood.Domain.Pantry;
 /// <summary>
 /// What the pantry says of one recipe: <paramref name="Missing"/> are the names of its foods to buy and <paramref name="Substituted"/>
 /// those to buy that something on hand can stand in for, once each, in recipe order; <paramref name="Unrecognised"/> counts the lines
-/// the catalogue does not know; <paramref name="Lines"/> are the fits of the lines with text. Amounts are not compared. A pantry with
-/// nothing on hand is not <paramref name="Stocked"/> and says nothing.
+/// the catalogue does not know; <paramref name="Lines"/> are the fits of the lines with text; <paramref name="UseSoon"/> are the foods
+/// of those lines that are due soon in the pantry, once each, soonest first, then by name; the food a substitute would use is not
+/// one of them. Amounts are not compared. A pantry with nothing on hand is not <paramref name="Stocked"/> and says nothing.
 /// </summary>
 public sealed record RecipePantryFit(
     bool Stocked,
     IReadOnlyList<string> Missing,
     IReadOnlyList<string> Substituted,
     int Unrecognised,
-    IReadOnlyList<RecipeLineFit> Lines
+    IReadOnlyList<RecipeLineFit> Lines,
+    IReadOnlyList<FoodDueSoon> UseSoon
 )
 {
-    public static readonly RecipePantryFit NotStocked = new(false, [], [], 0, []);
+    public static readonly RecipePantryFit NotStocked = new(false, [], [], 0, [], []);
 
     /// <summary>The fit of a recipe's lines, ignoring the lines with no text.</summary>
     public static RecipePantryFit Of(
@@ -25,7 +27,8 @@ public sealed record RecipePantryFit(
         FoodCatalogue catalogue,
         IReadOnlySet<string> onHand,
         IReadOnlySet<string> outOfStock,
-        Substitutes substitutes
+        Substitutes substitutes,
+        IReadOnlyDictionary<string, DateOnly> dueSoon
     )
     {
         var read = lines
@@ -60,7 +63,15 @@ public sealed record RecipePantryFit(
             fit.ToBuy,
             [.. read.Where(l => l.Fit == LineFit.Substitute).Select(l => l.Food!.Name).Distinct()],
             fit.Unrecognised,
-            [.. read.Select(l => new RecipeLineFit(l.LineId, l.Fit, l.Substitute?.How))]
+            [.. read.Select(l => new RecipeLineFit(l.LineId, l.Fit, l.Substitute?.How))],
+            [
+                .. read.Where(l => l.Food is not null && dueSoon.ContainsKey(l.Food.Id))
+                    .Select(l => l.Food!)
+                    .DistinctBy(f => f.Id)
+                    .Select(f => new FoodDueSoon(f.Name, dueSoon[f.Id]))
+                    .OrderBy(f => f.UseBy)
+                    .ThenBy(f => f.Name, StringComparer.Ordinal),
+            ]
         );
     }
 }

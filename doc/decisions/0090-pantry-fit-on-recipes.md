@@ -4,6 +4,8 @@ Date: 2026-12-16. Status: accepted.
 
 Added later: see [ADR 0092](0092-curated-substitutes.md): a to-buy line that something on hand can stand in for is a substitute line and is not missing.
 
+Added later: see [ADR 0093](0093-recipes-by-food-due-soon.md): "What can I make" can order by the food due soonest, and a recipe says which of its foods is due soon.
+
 ## Context
 
 Issue 354, the first slice of epic 24, after the pantry ([ADR 0079](0079-pantry-by-hand.md)) and the planner's pantry-first setting ([ADR 0083](0083-pantry-first-suggestions.md)). A member should see on a recipe what the pantry has and what is to buy, order the list by what needs least from the store, and add a recipe to the shopping list without the foods already in the house.

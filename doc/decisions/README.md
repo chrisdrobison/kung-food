@@ -96,3 +96,4 @@ A test fails when a file has no row or a row has no file.
 | [0090](0090-pantry-fit-on-recipes.md) | Pantry fit on recipes: each line is on hand, to buy, a staple or unknown, and "What can I make" orders the list by fewest things to buy | pantry, recipes, planning | accepted |
 | [0091](0091-use-by-dates.md) | Use-by dates: a stock may carry one, and the planner prefers meals that use food in time, by week points that never outweigh a wish | pantry, planning, web app | accepted |
 | [0092](0092-curated-substitutes.md) | Curated substitutes: a hand-written table says what in the pantry can stand in for a food to buy | pantry, recipes, web app | accepted |
+| [0093](0093-recipes-by-food-due-soon.md) | Recipes by food due soon: "What can I make" can order by the soonest use-by date, and each recipe says which of its foods is due | pantry, recipes, web app | accepted |
