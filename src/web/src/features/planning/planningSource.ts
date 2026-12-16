@@ -16,6 +16,7 @@ import {
   type WeekAddedToShoppingListDetail,
   type ProposalLockRequest,
   type ProposalNightRequest,
+  type ProposalPantryFirst,
   type ProposalPickRequest,
   type ProposalPreferenceRequest,
   type WeekProposalDetail,
@@ -76,12 +77,14 @@ export async function proposeMeals(
   locked: ProposalLockRequest[],
   leftoversNights: number,
   preferences: ProposalPreferenceRequest[] = [],
+  pantryFirst: ProposalPantryFirst = 'off',
 ): Promise<WeekProposalDetail> {
   const householdId = await useHouseholdStore().resolve()
   const kept = locked.length > 0 ? { locked } : {}
   const leftovers = leftoversNights > 0 ? { leftoversNights } : {}
   const wishes = preferences.length > 0 ? { preferences } : {}
-  return (await proposeWeek({ path: { householdId, monday }, body: { days, today, without, nights, ...kept, ...leftovers, ...wishes } })).data
+  const pantry = pantryFirst === 'off' ? {} : { pantryFirst }
+  return (await proposeWeek({ path: { householdId, monday }, body: { days, today, without, nights, ...kept, ...leftovers, ...wishes, ...pantry } })).data
 }
 
 export async function readWishes(monday: string, days: string[], text: string): Promise<WeekWishesDetail> {

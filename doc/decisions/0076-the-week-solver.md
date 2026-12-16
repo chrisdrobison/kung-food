@@ -6,7 +6,7 @@ Date: 2026-12-14. Status: accepted.
 
 Epic 19, Phase 2 item 2 of the [roadmap](../plans/08-roadmap.md), the "Filter, score, solve, explain" of [plan 05](../plans/05-ai-mcp-and-planning.md). Suggest meals ([ADR 0055](0055-suggest-meals-by-code.md)) picks day by day from verdicts, time since cooked and last week, and leaves out a recipe any eater does not eat ([ADR 0057](0057-foods-an-eater-does-not-eat.md)). ADR 0055 put off the solver "until there are constraints that need them". This record decides the whole shape so that five slices (issues 309 to 313) build one design. Each slice may add an addendum here when it changes a number or a rule; it does not write a second design.
 
-What a recipe gives the planner today: its total time when it has one, its tags, and the catalogue foods of its lines with their category. What it does not give: a cuisine, equipment, a season. The pantry does not exist yet.
+What a recipe gives the planner today: its total time when it has one, its tags, and the catalogue foods of its lines with their category. What it does not give: a cuisine, equipment, a season. The pantry does not exist yet. Added later: see [ADR 0083](0083-pantry-first-suggestions.md).
 
 ## Decision
 
@@ -51,7 +51,7 @@ What a recipe gives the planner today: its total time when it has one, its tags,
 
 10. **A model comes last and only explains** (issue 313). Free-text wishes become preferences the member sees and accepts before the solver uses them; a model writes one line per meal from the facts the solver used; any swap it suggests goes through `PlanCheck`. With no model or the cap spent, everything above works unchanged. It needs an evaluation on real calls, approved by the owner, before it is built. (Added later: see the addendum for issues 321 and 313; no model writes the lines.)
 
-11. **Transports.** The Suggest sheet on `/plan` and the MCP tools `propose_week_plan`, `validate_plan` and `commit_week_plan` send the same messages with the same inputs. `get_planning_context` waits for the pantry.
+11. **Transports.** The Suggest sheet on `/plan` and the MCP tools `propose_week_plan`, `validate_plan` and `commit_week_plan` send the same messages with the same inputs. `get_planning_context` waits for the pantry. Added later: `propose_week_plan` also takes the pantry setting of [ADR 0083](0083-pantry-first-suggestions.md); `get_planning_context` still waits.
 
 ## Costs accepted
 
@@ -65,7 +65,7 @@ What a recipe gives the planner today: its total time when it has one, its tags,
 
 ## Left for later
 
-Pantry fit, use-by and the pantry-first dial (epic 25); equipment and season; breakfasts and lunches; cuisine; storing a draft proposal; `get_planning_context`; a provably best week.
+Pantry fit, use-by and the pantry-first dial (epic 25; added later: the dial is built, see [ADR 0083](0083-pantry-first-suggestions.md)); equipment and season; breakfasts and lunches; cuisine; storing a draft proposal; `get_planning_context`; a provably best week.
 
 ## Not chosen
 

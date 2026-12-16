@@ -78,6 +78,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             + "To keep picks and ask again for the rest, give them as locked (day and recipeId of an earlier answer): they stay, count for the week, and only the other days are chosen; a kept pick that breaks a rule of its night is refused. "
             + "Give leftoversNights to make that many of the days leftovers of an earlier pick (one to three days before it): the answer marks each such day with leftovers and the pick it is of with scale 2; commit the leftovers as an entry with leftovers true and that recipe, and the pick at scale 2. "
             + "Give preferences (at most 12) for wishes about the week, such as at least one soup night, seafood on Friday, use spinach or no mushroom: they are kept by points, never against a night's rules, and the answer says for each whether the week meets it. "
+            + "Give pantryFirst (off, some or most) to prefer recipes whose main foods the household's pantry already has: a preference, not a rule, so it never removes a recipe or outweighs a wish. "
             + "Nothing is saved. You may put your own choices into commit_week_plan instead of the picks. Read-only."
     )]
     public async Task<CallToolResult> ProposeWeekPlan(
@@ -105,9 +106,24 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             "Wishes for the week, at most 12: nights, day, use-food or avoid-food. A tag must be one of the household's recipe tags and a food a catalogue food id."
         )]
             IReadOnlyList<PreferenceEntry>? preferences = null,
+        [Description(
+            "How much to prefer recipes whose main foods the pantry has: off (the default), some or most. A preference, not a rule."
+        )]
+            string? pantryFirst = null,
         CancellationToken cancellationToken = default
     )
     {
+        var pantry = pantryFirst?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "off" => (PantryFirst?)PantryFirst.Off,
+            "some" => PantryFirst.Some,
+            "most" => PantryFirst.Most,
+            _ => null,
+        };
+        if (pantry is null)
+            return McpReply.Error(
+                $"\"{pantryFirst}\" is not a pantryFirst setting: off, some or most."
+            );
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var anchor = today;
         if (date is not null && !DateOnly.TryParseExact(date.Trim(), "yyyy-MM-dd", out anchor))
@@ -194,7 +210,8 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
                 asked,
                 kept,
                 leftoversNights,
-                wished
+                wished,
+                pantry.Value
             ),
             cancellationToken
         );

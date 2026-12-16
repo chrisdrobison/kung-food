@@ -29,6 +29,11 @@ public static class WeekProposalScoring
     public const int PreferencePoints = 100;
     public const int UseFoodPoints = 3;
 
+    public const int SomePantryPointsPerThingToBuy = -1;
+    public const int SomePantryThingsToBuyMax = 6;
+    public const int MostPantryPointsPerThingToBuy = -3;
+    public const int MostPantryThingsToBuyMax = 8;
+
     public static readonly IReadOnlySet<FoodCategory> ProteinGroups = new HashSet<FoodCategory>
     {
         FoodCategory.Meat,
@@ -36,6 +41,13 @@ public static class WeekProposalScoring
         FoodCategory.Seafood,
         FoodCategory.Legume,
         FoodCategory.Egg,
+    };
+
+    public static readonly IReadOnlySet<FoodCategory> NeverToBuy = new HashSet<FoodCategory>
+    {
+        FoodCategory.Spice,
+        FoodCategory.OilOrFat,
+        FoodCategory.BakingStaple,
     };
 
     public static readonly IReadOnlySet<FoodCategory> FreshCategories = new HashSet<FoodCategory>
@@ -130,4 +142,15 @@ public static class WeekProposalScoring
         preferences.Any(p => p.Kind == PreferenceKind.UseFood && meal.Foods.Contains(p.FoodId!))
             ? UseFoodPoints
             : 0;
+
+    /// <summary>The night points of a recipe for what it needs from the store, by how much the proposal leans on the pantry.</summary>
+    public static int ForPantry(PantryFirst setting, PantryFit fit) =>
+        setting switch
+        {
+            PantryFirst.Some => SomePantryPointsPerThingToBuy
+                * Math.Min(fit.Buying, SomePantryThingsToBuyMax),
+            PantryFirst.Most => MostPantryPointsPerThingToBuy
+                * Math.Min(fit.Buying, MostPantryThingsToBuyMax),
+            _ => 0,
+        };
 }

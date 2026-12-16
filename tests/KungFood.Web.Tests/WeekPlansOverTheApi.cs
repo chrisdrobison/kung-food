@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Households;
@@ -505,6 +506,57 @@ public class WeekPlansOverTheApi
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    [Arguments(null, PantryFirst.Off)]
+    [Arguments("off", PantryFirst.Off)]
+    [Arguments("some", PantryFirst.Some)]
+    [Arguments("most", PantryFirst.Most)]
+    public async Task Proposing_sends_how_much_to_prefer_the_pantry_and_absent_means_off(
+        string? sent,
+        PantryFirst expected
+    )
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ProposeWeek>(c => c.PantryFirst == expected)
+            .RespondWith(Result.Ok(new WeekProposal([])));
+        var body = sent is null
+            ? """{"days":["2026-12-15"],"today":"2026-12-14"}"""
+            : $$"""{"days":["2026-12-15"],"today":"2026-12-14","pantryFirst":"{{sent}}"}""";
+
+        var response = await site.Client(Sam)
+            .PostAsync(
+                $"{Root}/proposal",
+                new StringContent(body, Encoding.UTF8, "application/json")
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Proposing_with_a_pantry_setting_that_is_not_known_is_a_400_and_asks_nothing()
+    {
+        using var site = Site();
+
+        var response = await site.Client(Sam)
+            .PostAsync(
+                $"{Root}/proposal",
+                new StringContent(
+                    """{"days":["2026-12-15"],"today":"2026-12-14","pantryFirst":"lots"}""",
+                    Encoding.UTF8,
+                    "application/json"
+                )
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await Assert
+            .That(
+                site.Bus.Invoked.OfType<Wolverine.Envelope>()
+                    .Select(e => e.Message)
+                    .OfType<ProposeWeek>()
+            )
+            .IsEmpty();
     }
 
     [Test]

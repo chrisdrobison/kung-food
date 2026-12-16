@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { ProposalLockRequest, ProposalNightRequest, ProposalPreferenceRequest, ProposalPickRequest, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail } from '@/api'
+import type { ProposalLockRequest, ProposalNightRequest, ProposalPreferenceRequest, ProposalPantryFirst, ProposalPickRequest, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import PlanSuggestDialog from './PlanSuggestDialog.vue'
 import { weekDays } from './weekDates'
@@ -9,7 +9,7 @@ const props = defineProps<{
   week: WeekPlanDetail
   today: string
   online: boolean
-  propose: (days: string[], without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number, preferences: ProposalPreferenceRequest[]) => Promise<WeekProposalDetail>
+  propose: (days: string[], without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number, preferences: ProposalPreferenceRequest[], pantryFirst: ProposalPantryFirst) => Promise<WeekProposalDetail>
   readWishes?: (days: string[], text: string) => Promise<WeekWishesDetail>
   /** Whether the meals were added. */
   accept: (picks: ProposalPickRequest[]) => Promise<boolean>

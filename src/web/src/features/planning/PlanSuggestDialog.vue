@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, toRaw } from 'vue'
 import { RouterLink } from 'vue-router'
-import type { ProposalLockRequest, ProposalNightRequest, ProposalPickRequest, ProposalPreferenceDetail, ProposalPreferenceRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail, WishConflictKind } from '@/api'
+import type { ProposalLockRequest, ProposalNightRequest, ProposalPantryFirst, ProposalPickRequest, ProposalPreferenceDetail, ProposalPreferenceRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail, WishConflictKind } from '@/api'
 import { modelIsAvailable } from '@/features/models/modelUsageSource'
+import { usePantry } from '@/features/pantry/usePantry'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
@@ -18,7 +19,7 @@ import { dayInWords, weekDays } from './weekDates'
 const props = defineProps<{
   week: WeekPlanDetail
   today: string
-  propose: (days: string[], without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number, preferences: ProposalPreferenceRequest[]) => Promise<WeekProposalDetail>
+  propose: (days: string[], without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number, preferences: ProposalPreferenceRequest[], pantryFirst: ProposalPantryFirst) => Promise<WeekProposalDetail>
   /** Reads the member's own words into preferences; when left out, the wish box is not offered. */
   readWishes?: (days: string[], text: string) => Promise<WeekWishesDetail>
   /** Whether the meals were added. */
@@ -64,6 +65,15 @@ const leftoversAsked = ref('0')
 const leftoversMax = computed(() => Math.min(chosen.value.length - 1, 3))
 const leftoversOptions = computed(() => Array.from({ length: Math.max(leftoversMax.value, 0) + 1 }, (_, count) => ({ label: count === 0 ? 'None' : String(count), value: String(count) })))
 const leftoversCount = computed(() => Math.min(Number(leftoversAsked.value) || 0, Math.max(leftoversMax.value, 0)))
+
+const pantryChoices = [
+  { label: 'Shop freely', value: 'off' },
+  { label: 'Use the pantry', value: 'some' },
+  { label: 'Avoid the store', value: 'most' },
+]
+const pantryFirst = ref<ProposalPantryFirst>('off')
+const { pantry, load: loadPantry } = usePantry()
+const pantryOffered = computed(() => (pantry.value?.locations ?? []).some((place) => place.stock.some((held) => held.state !== 'Out')))
 
 function nightsFor(forDays: string[]): ProposalNightRequest[] {
   return forDays.flatMap((day) => {
@@ -115,6 +125,7 @@ const limitLines = computed(() => Object.entries(wishedMinutes.value).filter(([d
 const nothingRead = computed(() => wishesRead.value && wishes.value.length === 0 && limitLines.value.length === 0 && notUnderstood.value.length === 0)
 
 onMounted(async () => {
+  void loadPantry()
   if (props.readWishes) wishesOffered.value = await modelIsAvailable()
 })
 
@@ -170,7 +181,7 @@ async function ask(forDays: string[], others: boolean) {
     const locked: ProposalLockRequest[] = (proposed.value ?? []).flatMap((entry) => (entry.pick && kept.value[entry.day] ? [{ day: entry.day, recipeId: entry.pick.recipeId }] : []))
     const leftovers = others ? (proposed.value ?? []).filter((entry) => entry.leftovers).length : leftoversCount.value
     const choosing = forDays.filter((day) => !locked.some((keep) => keep.day === day))
-    const answer = await props.propose(forDays, seen.value.slice(-withoutLimit), nightsFor(forDays), locked, leftovers, preferencesToSend(wishes.value, choosing))
+    const answer = await props.propose(forDays, seen.value.slice(-withoutLimit), nightsFor(forDays), locked, leftovers, preferencesToSend(wishes.value, choosing), pantryOffered.value ? pantryFirst.value : 'off')
     leftOut.value = Number(answer.leftOut) || 0
     const found = answer.days.some((entry) => entry.pick)
     if (!found) {
@@ -264,6 +275,7 @@ async function confirm() {
           <AppSelect v-model="leftoversAsked" label="Leftovers nights" :options="leftoversOptions" name="leftovers-nights" class="w-44" />
           <p v-if="leftoversCount > 0" class="text-ink-muted">Each eats an earlier meal again.</p>
         </div>
+        <AppSelect v-if="pantryOffered" v-model="pantryFirst" label="Pantry" :options="pantryChoices" name="pantry-first" class="w-44" data-plan-suggest-pantry />
         <div v-if="wishesOffered" class="space-y-2" data-plan-wishes>
           <AppTextarea v-model="wishText" label="Anything for this week?" :hint="`${wishText.length}/${wishLimit}`" :rows="2" name="wishes" data-plan-wishes-text />
           <AppButton variant="secondary" label="Read" :loading="reading" :disabled="!canRead" data-plan-wishes-read @click="readOutWishes" />

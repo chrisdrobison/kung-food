@@ -254,7 +254,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// a food in it, when it takes longer than that day's time limit, or when someone eating that day refused it at both of their last two verdicts. `nights` say who eats and the
     /// limit for some days; the rest are for everyone with no limit. `locked` keeps picks of an earlier answer: they stay on their days, count for the week's variety and overlap, are never proposed for another day and have no alternates, and only
     /// the other days are chosen; a kept pick is checked against the rules of its night as it is now. `leftoversNights` gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;
-    /// fewer are given when too few days have such a pick. `preferences` are wishes for the week, at most 12, kept by points that outweigh the others, so they never break a night's rules: `nights` (between `min` and `max` meals of a `meal` kind: a tag, a protein group or meatless), `day` (that day's pick is of the kind), `use-food` (recipes with a catalogue food are preferred) and `avoid-food` (a recipe with the food is never proposed or offered as an alternate). Each comes back in `preferences` in the order asked, with whether the week meets it. The same facts always give the same answer.
+    /// fewer are given when too few days have such a pick. `preferences` are wishes for the week, at most 12, kept by points that outweigh the others, so they never break a night's rules: `nights` (between `min` and `max` meals of a `meal` kind: a tag, a protein group or meatless), `day` (that day's pick is of the kind), `use-food` (recipes with a catalogue food are preferred) and `avoid-food` (a recipe with the food is never proposed or offered as an alternate). Each comes back in `preferences` in the order asked, with whether the week meets it. `pantryFirst` (`off`, `some` or `most`; `off` when left out) prefers recipes with less to buy given the household's pantry: a food counts as on hand when it is have or low in some location, spices, oils and baking staples are never to buy, and the setting only moves picks by a few points, so it never removes a recipe, breaks a night's rules or outweighs a wish; a pick says so when the pantry has its main foods. The same facts always give the same answer.
     /// It changes nothing, and is a POST only because of its body. The client passes its own date as `today`.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
@@ -301,7 +301,8 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                 request.LeftoversNights ?? 0,
                 request.Preferences is null
                     ? null
-                    : [.. request.Preferences.Select(p => p.ToPreference())]
+                    : [.. request.Preferences.Select(p => p.ToPreference())],
+                request.PantryFirst.ToPantryFirst()
             ),
             cancellationToken
         );

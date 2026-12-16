@@ -11,6 +11,7 @@ namespace KungFood.Application.Planning;
 /// on days being proposed for: they stay, count for the week, and only the other days are chosen; a kept pick that breaks the rules of its night is
 /// refused. <paramref name="LeftoversNights"/> days, from none to one fewer than the days, are given to leftovers of an earlier pick.
 /// <paramref name="Preferences"/> are wishes for the week the solver keeps; a tag is named as typed and a food by its catalogue id.
+/// <paramref name="PantryFirst"/> is how much to prefer recipes with little to buy given the household's pantry; off by default, and then the pantry is not read.
 /// Nothing is changed.
 /// </summary>
 public sealed record ProposeWeek(
@@ -22,5 +23,6 @@ public sealed record ProposeWeek(
     IReadOnlyList<ProposalNightInput>? Nights = null,
     IReadOnlyList<LockedPick>? Locked = null,
     int LeftoversNights = 0,
-    IReadOnlyList<WeekPreference>? Preferences = null
+    IReadOnlyList<WeekPreference>? Preferences = null,
+    PantryFirst PantryFirst = PantryFirst.Off
 ) : IHouseholdScoped;

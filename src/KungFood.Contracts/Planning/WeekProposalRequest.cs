@@ -8,6 +8,7 @@ namespace KungFood.Contracts;
 /// <param name="Locked">Picks to keep, each on one of the `days`, named once, each recipe once. They stay as they are, count for the week, and only the other days are chosen. Nothing is stored.</param>
 /// <param name="LeftoversNights">How many of the `days` to give to leftovers of an earlier pick, none by default and at most one fewer than the `days`. Fewer are given when too few days have a pick one to three days before.</param>
 /// <param name="Preferences">At most 12 wishes for the week, kept by points that outweigh the others: a recipe is never forced in, so the rules of each night still hold. The answer says which are met.</param>
+/// <param name="PantryFirst">How much to prefer recipes whose main foods are in the pantry, `off` by default. A preference, not a rule: it never removes a recipe, breaks a night's rules or outweighs a wish. The pantry is not read when it is `off`.</param>
 public sealed record WeekProposalRequest(
     IReadOnlyList<DateOnly> Days,
     DateOnly Today,
@@ -15,5 +16,6 @@ public sealed record WeekProposalRequest(
     IReadOnlyList<ProposalNightRequest>? Nights = null,
     IReadOnlyList<ProposalLockRequest>? Locked = null,
     int? LeftoversNights = null,
-    IReadOnlyList<ProposalPreferenceRequest>? Preferences = null
+    IReadOnlyList<ProposalPreferenceRequest>? Preferences = null,
+    ProposalPantryFirst? PantryFirst = null
 );

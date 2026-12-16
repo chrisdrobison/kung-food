@@ -9,7 +9,9 @@ namespace KungFood.Domain.Planning;
 /// household's current eaters. <paramref name="PlannedThisWeek"/> are the recipe meals the week holds, which count toward the week's
 /// points. <paramref name="Monday"/> is the week's Monday, which seeds the tie-break. <paramref name="Locked"/> are picks kept on
 /// some nights, which the solver does not change. <paramref name="LeftoversNights"/> is how many nights to give to leftovers.
-/// <paramref name="Preferences"/> are the wishes for the week the solver keeps.
+/// <paramref name="Preferences"/> are the wishes for the week the solver keeps. <paramref name="PantryFirst"/> is how much to prefer
+/// recipes with little to buy; <paramref name="OnHand"/> are the catalogue food ids the pantry has and
+/// <paramref name="UnrecognisedByRecipe"/> counts each recipe's lines the catalogue does not know; neither is read when it is off.
 /// </summary>
 public sealed record WeekProposalFacts(
     IReadOnlyList<ProposalRecipe> Recipes,
@@ -24,5 +26,8 @@ public sealed record WeekProposalFacts(
     DateOnly Monday,
     IReadOnlyList<LockedPick>? Locked = null,
     int LeftoversNights = 0,
-    IReadOnlyList<WeekPreference>? Preferences = null
+    IReadOnlyList<WeekPreference>? Preferences = null,
+    PantryFirst PantryFirst = PantryFirst.Off,
+    IReadOnlySet<string>? OnHand = null,
+    IReadOnlyDictionary<Guid, int>? UnrecognisedByRecipe = null
 );
