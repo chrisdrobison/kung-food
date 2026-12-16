@@ -125,6 +125,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 |---|---|
 | Pantry fit | For each ingredient line of a recipe, whether it is on hand, to buy, a staple the pantry does not list, or unrecognised by the food list; the recipe's missing foods are those to buy ([ADR 0090](decisions/0090-pantry-fit-on-recipes.md)). Substitutes are not built. |
 | Pantry item | A food in a location with a stock level and an optional amount and use-by date. |
+| Use-by date | The day a pantry item should be used by: a calendar day on one stock, set only while it is have or low and cleared when it is out ([ADR 0091](decisions/0091-use-by-dates.md)). Suggest meals prefers a meal that uses a food before its date. |
 | Shopping list | The household's single list and source of truth ([ADR 0048](decisions/0048-shopping-list.md)). |
 | Shopping list item | One entry on the shopping list: a food, quantity, unit, source recipes, store and aisle. |
 | Stock level | A pantry item's fuzzy state: have, low or out. Exact amounts are opt-in per item. |

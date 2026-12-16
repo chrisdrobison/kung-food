@@ -7,7 +7,9 @@ import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppStateButton from '@/ui/AppStateButton.vue'
+import { todayLocal } from '@/features/cookLog/cookLog'
 import { amountDraft, amountHelp, amountText, parseAmount, unitChoices } from './pantryAmount'
+import { useByWords } from './pantryUseBy'
 
 const props = defineProps<{
   stock: PantryStockDetail
@@ -18,7 +20,7 @@ const props = defineProps<{
   locked: boolean
   offline: boolean
 }>()
-const emit = defineEmits<{ state: [state: StockState]; amount: [amount: PantryAmount | null]; move: [locationId: string]; remove: [] }>()
+const emit = defineEmits<{ state: [state: StockState]; amount: [amount: PantryAmount | null]; useBy: [useBy: string | null]; move: [locationId: string]; remove: [] }>()
 
 const states: { state: StockState; tone: 'neutral' | 'caution' | 'bad' }[] = [
   { state: 'Have', tone: 'neutral' },
@@ -29,6 +31,10 @@ const states: { state: StockState; tone: 'neutral' | 'caution' | 'bad' }[] = [
 const shown = computed(() => amountText(props.stock.amount))
 const tone = computed(() => states.find((entry) => entry.state === props.stock.state)?.tone ?? 'neutral')
 const editing = ref(false)
+const editingUseBy = ref(false)
+const useByText = ref('')
+const useByTones = { bad: 'text-tone-bad-ink', caution: 'text-tone-caution-ink', muted: 'text-ink-muted' }
+const useBy = computed(() => useByWords(props.stock.useBy, todayLocal()))
 const text = ref('')
 const unit = ref('')
 const unreadable = ref(false)
@@ -45,6 +51,9 @@ const stateItems = computed<MenuItem[]>(() =>
 
 const items = computed((): MenuItem[] => [
   { label: shown.value ? 'Change amount' : 'Set amount', disabled: props.locked, data: { 'data-pantry-amount-edit': '' }, onSelect: edit },
+  ...(props.stock.state === 'Out'
+    ? []
+    : [{ label: props.stock.useBy ? 'Change use-by date' : 'Set use-by date', disabled: props.locked, data: { 'data-pantry-use-by-edit': '' }, onSelect: editUseBy }]),
   ...props.moveTargets.map((target) => ({
     label: `Move to ${target.name}`,
     disabled: props.locked,
@@ -59,9 +68,28 @@ async function edit() {
   text.value = draft.text
   unit.value = draft.unit
   unreadable.value = false
+  editingUseBy.value = false
   editing.value = true
   await nextTick()
   row.value?.querySelector<HTMLInputElement>('input[name="pantry-amount"]')?.focus()
+}
+
+async function editUseBy() {
+  useByText.value = props.stock.useBy ?? ''
+  editing.value = false
+  editingUseBy.value = true
+  await nextTick()
+  row.value?.querySelector<HTMLInputElement>('input[name="pantry-use-by"]')?.focus()
+}
+
+function saveUseBy() {
+  emit('useBy', useByText.value || null)
+  close()
+}
+
+function clearUseBy() {
+  emit('useBy', null)
+  close()
 }
 
 function save() {
@@ -79,6 +107,7 @@ function clear() {
 
 function close() {
   editing.value = false
+  editingUseBy.value = false
   row.value?.querySelector<HTMLElement>('[data-pantry-menu]')?.focus()
 }
 </script>
@@ -86,7 +115,10 @@ function close() {
 <template>
   <li ref="row" data-pantry-stock :data-stock-id="stock.id" :data-food-id="stock.foodId" :data-state="stock.state">
     <div class="flex min-h-(--kf-row) items-center gap-2">
-      <span class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere] pointer-coarse:text-base" data-pantry-stock-name>{{ stock.name }}</span>
+      <div class="min-w-0 flex-1">
+        <span class="block text-sm [overflow-wrap:anywhere] pointer-coarse:text-base" data-pantry-stock-name>{{ stock.name }}</span>
+        <span v-if="useBy" :class="['block text-xs pointer-coarse:text-sm', useByTones[useBy.tone]]" data-pantry-use-by>{{ useBy.text }}</span>
+      </div>
       <span v-if="shown" class="shrink-0 text-sm font-medium tabular-nums" data-pantry-amount>{{ shown }}</span>
       <AppMenu :label="`${stock.name}: ${stock.state}`" :items="stateItems">
         <template #trigger>
@@ -110,6 +142,14 @@ function close() {
       <div class="flex flex-wrap gap-2">
         <AppButton type="submit" label="Save" :disabled="locked" data-pantry-amount-save />
         <AppButton v-if="stock.amount" variant="secondary" label="Clear" :disabled="locked" data-pantry-amount-clear @click="clear" />
+        <AppButton variant="quiet" label="Cancel" @click="close" />
+      </div>
+    </form>
+    <form v-if="editingUseBy" class="space-y-2 pb-2" novalidate data-pantry-use-by-form @submit.prevent="saveUseBy">
+      <AppField v-model="useByText" :label="`Use-by date of ${stock.name}`" type="date" min="2000-01-01" max="2100-12-31" name="pantry-use-by" />
+      <div class="flex flex-wrap gap-2">
+        <AppButton type="submit" label="Save" :disabled="locked" data-pantry-use-by-save />
+        <AppButton v-if="stock.useBy" variant="secondary" label="Clear" :disabled="locked" data-pantry-use-by-clear @click="clearUseBy" />
         <AppButton variant="quiet" label="Cancel" @click="close" />
       </div>
     </form>

@@ -20,7 +20,7 @@ const pad = (value: number) => String(value).padStart(2, '0')
 /** Today's calendar date on this device as `yyyy-MM-dd`. */
 export const todayLocal = (now = new Date()) => `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 
-const dayNumber = (date: string) => {
+export const dayNumber = (date: string) => {
   const [year, month, day] = date.split('-').map(Number)
   return Date.UTC(year!, month! - 1, day!) / 86_400_000
 }

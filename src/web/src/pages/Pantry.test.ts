@@ -88,6 +88,11 @@ function server(): Answers {
       pantry.locations.forEach((l) => (l.stock = l.stock.filter((s) => s.id !== sid(n))))
       return bump()
     }
+    routes[`PUT ${pantryPath}/stock/${sid(n)}/use-by`] = async (request) => {
+      sent.useBy = await request.json()
+      stockOf(sid(n)).useBy = (sent.useBy as { useBy: string | null }).useBy ?? undefined
+      return bump()
+    }
     routes[`PUT ${pantryPath}/stock/${sid(n)}/amount`] = async (request) => {
       sent.amount = await request.json()
       stockOf(sid(n)).amount = (sent.amount as { amount: null }).amount
@@ -360,7 +365,7 @@ describe('the pantry page', () => {
 
       await openMenu(menuButton(row(app, 'peas')!, 'More for Peas')!)
 
-      expect(menuEntries().map((e) => text(e))).toEqual(['Set amount', 'Move to Cupboard', 'Remove from Freezer'])
+      expect(menuEntries().map((e) => text(e))).toEqual(['Set amount', 'Set use-by date', 'Move to Cupboard', 'Remove from Freezer'])
     })
 
     it('moves the food, says so, and puts focus on the menu of the row that took its place', async () => {
@@ -414,6 +419,89 @@ describe('the pantry page', () => {
 
       await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('[data-pantry-amount-problem]')).not.toBeNull())
       expect(sent.amount).toBeUndefined()
+    })
+
+    describe('the use-by date', () => {
+      const useByInput = (app: App) => row(app, 'peas')!.querySelector<HTMLInputElement>('input[name="pantry-use-by"]')
+      const words = (app: App) => text(row(app, 'peas')!.querySelector('[data-pantry-use-by]'))
+
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] })
+        vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
+      })
+      afterEach(() => vi.useRealTimers())
+
+      it('sets a date, shows it under the name, changes it and clears it', async () => {
+        const app = await open()
+        await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+        expect(words(app)).toBeUndefined()
+
+        await chooseFromMenu(rowMenu(app, 'Peas'), 'Set use-by date')
+        await vi.waitFor(() => expect(useByInput(app)).not.toBeNull())
+        expect(document.activeElement).toBe(useByInput(app))
+        expect(row(app, 'peas')!.querySelector('[data-pantry-use-by-clear]')).toBeNull()
+        type(useByInput(app)!, '2026-12-18')
+        row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-use-by-save]')!.click()
+
+        await vi.waitFor(() => expect(words(app)).toBe('Use by Friday'))
+        expect(sent.useBy).toEqual({ useBy: '2026-12-18' })
+        expect(useByInput(app)).toBeNull()
+        expect(document.activeElement).toBe(rowMenu(app, 'Peas'))
+
+        await chooseFromMenu(rowMenu(app, 'Peas'), 'Change use-by date')
+        await vi.waitFor(() => expect(useByInput(app)!.value).toBe('2026-12-18'))
+        type(useByInput(app)!, '2026-12-16')
+        row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-use-by-save]')!.click()
+        await vi.waitFor(() => expect(words(app)).toBe('Use by today'))
+
+        await chooseFromMenu(rowMenu(app, 'Peas'), 'Change use-by date')
+        await vi.waitFor(() => expect(row(app, 'peas')!.querySelector('[data-pantry-use-by-clear]')).not.toBeNull())
+        row(app, 'peas')!.querySelector<HTMLButtonElement>('[data-pantry-use-by-clear]')!.click()
+        await vi.waitFor(() => expect(sent.useBy).toEqual({ useBy: null }))
+        await vi.waitFor(() => expect(words(app)).toBeUndefined())
+      })
+
+      it('says a past date in the bad tone and today and tomorrow in the caution tone', async () => {
+        pantry = {
+          locations: [freezer([{ ...peas(), useBy: '2026-12-12' }, { id: sid(2), foodId: 'flour', name: 'Flour', state: 'Low', useBy: '2026-12-17' }]), cupboard()],
+          version: 3,
+        }
+        const app = await open()
+        await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+        const past = row(app, 'peas')!.querySelector('[data-pantry-use-by]')!
+        const soon = row(app, 'flour')!.querySelector('[data-pantry-use-by]')!
+        expect(text(past)).toBe('Use-by date was 12 Dec')
+        expect(past.className).toContain('text-tone-bad-ink')
+        expect(text(soon)).toBe('Use by tomorrow')
+        expect(soon.className).toContain('text-tone-caution-ink')
+      })
+
+      it('is not offered for a food that is out', async () => {
+        pantry = { locations: [freezer([peas('Out')]), cupboard()], version: 3 }
+        const app = await open()
+        await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+        await openMenu(rowMenu(app, 'Peas'))
+
+        expect(menuEntries().map((e) => text(e))).not.toContain('Set use-by date')
+      })
+
+      it('closes the amount form when its own opens, and the other way', async () => {
+        const app = await open()
+        await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+        const amount = () => row(app, 'peas')!.querySelector('input[name="pantry-amount"]')
+
+        await chooseFromMenu(rowMenu(app, 'Peas'), 'Set amount')
+        await vi.waitFor(() => expect(amount()).not.toBeNull())
+        await chooseFromMenu(rowMenu(app, 'Peas'), 'Set use-by date')
+        await vi.waitFor(() => expect(useByInput(app)).not.toBeNull())
+        expect(amount()).toBeNull()
+
+        await chooseFromMenu(rowMenu(app, 'Peas'), 'Set amount')
+        await vi.waitFor(() => expect(amount()).not.toBeNull())
+        expect(useByInput(app)).toBeNull()
+      })
     })
 
     describe('removing a food', () => {

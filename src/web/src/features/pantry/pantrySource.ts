@@ -13,6 +13,7 @@ import {
   searchFoods,
   setPantryStockAmount,
   setPantryStockState,
+  setPantryStockUseBy,
   stockPantryFood,
   stockPantryFoods,
   type KnownFoodDetail,
@@ -94,6 +95,11 @@ export async function setAmount(stockId: string, amount: PantryAmount | null): P
   return (await setPantryStockAmount({ path: { householdId, stockId }, body: { amount } })).data
 }
 
+export async function setUseBy(stockId: string, useBy: string | null): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await setPantryStockUseBy({ path: { householdId, stockId }, body: { useBy } })).data
+}
+
 export async function moveStock(stockId: string, locationId: string): Promise<PantryDetail> {
   const householdId = await householdOf()
   return (await movePantryStock({ path: { householdId, stockId }, body: { locationId } })).data
@@ -116,6 +122,7 @@ const sentences: Record<string, string> = {
   'pantry-food-unknown': 'Kung Food does not know that food.',
   'pantry-food-already-stocked': 'That food is already in the location.',
   'pantry-amount-invalid': 'The amount must be above 0.',
+  'pantry-use-by-invalid': 'The use-by date must be from 2000 to 2100.',
   'pantry-entries-invalid': 'Choose between 1 and 100 foods, each once per location.',
   'pantry-order-invalid': 'The locations changed. Try again.',
 }

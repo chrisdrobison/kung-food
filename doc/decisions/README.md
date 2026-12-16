@@ -94,3 +94,4 @@ A test fails when a file has no row or a row has no file.
 | [0088](0088-the-week-at-a-glance.md) | The week plan shows the week at a glance: seven columns, photo and time on each meal | web app, planning | accepted |
 | [0089](0089-account-and-import-in-rows.md) | The account page and import are lines and rows, not boxes; the made token stays on the page | web app, account, import | accepted |
 | [0090](0090-pantry-fit-on-recipes.md) | Pantry fit on recipes: each line is on hand, to buy, a staple or unknown, and "What can I make" orders the list by fewest things to buy | pantry, recipes, planning | accepted |
+| [0091](0091-use-by-dates.md) | Use-by dates: a stock may carry one, and the planner prefers meals that use food in time, by week points that never outweigh a wish | pantry, planning, web app | accepted |

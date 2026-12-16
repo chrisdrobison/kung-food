@@ -21,4 +21,6 @@ public sealed class PantryStock
     public BigInteger? AmountDenominator { get; set; }
 
     public string? AmountUnit { get; set; }
+
+    public DateOnly? UseBy { get; set; }
 }

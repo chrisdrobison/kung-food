@@ -35,6 +35,10 @@ public static class WeekProposalScoring
     public const int MostPantryPointsPerThingToBuy = -3;
     public const int MostPantryThingsToBuyMax = 8;
 
+    public const int SomeUseUpPointsPerFood = 6;
+    public const int MostUseUpPointsPerFood = 20;
+    public const int UseUpFoodsMax = 3;
+
     public static readonly IReadOnlySet<FoodCategory> ProteinGroups = new HashSet<FoodCategory>
     {
         FoodCategory.Meat,
@@ -147,4 +151,43 @@ public static class WeekProposalScoring
                 * Math.Min(fit.Buying, MostPantryThingsToBuyMax),
             _ => 0,
         };
+
+    /// <summary>The week points for each food to use up, by how much the proposal leans on the pantry.</summary>
+    public static int UseUpPoints(PantryFirst setting) =>
+        setting switch
+        {
+            PantryFirst.Some => SomeUseUpPointsPerFood,
+            PantryFirst.Most => MostUseUpPointsPerFood,
+            _ => 0,
+        };
+
+    /// <summary>
+    /// The foods to use up that a meal on <paramref name="day"/> uses in time and that no meal among the <paramref name="others"/>
+    /// already uses in time: a use is in time on a day up to the food's date.
+    /// </summary>
+    public static IReadOnlyList<FoodToUseUp> UsedUp(
+        IReadOnlyList<PlacedMeal> others,
+        DateOnly day,
+        MealProfile meal,
+        IReadOnlyList<FoodToUseUp> toUseUp
+    ) =>
+        [
+            .. toUseUp.Where(f =>
+                day <= f.Date
+                && meal.Foods.Contains(f.FoodId)
+                && !others.Any(o => o.Day <= f.Date && o.Profile.Foods.Contains(f.FoodId))
+            ),
+        ];
+
+    /// <summary>The week points a meal on <paramref name="day"/> adds, against the <paramref name="others"/> already in the week, for using up food in time.</summary>
+    public static int ForUsingUp(
+        IReadOnlyList<PlacedMeal> others,
+        DateOnly day,
+        MealProfile meal,
+        WeekUseUp useUp
+    ) =>
+        useUp.Foods.Count == 0
+            ? 0
+            : useUp.PointsEach
+                * Math.Min(UsedUp(others, day, meal, useUp.Foods).Count, UseUpFoodsMax);
 }

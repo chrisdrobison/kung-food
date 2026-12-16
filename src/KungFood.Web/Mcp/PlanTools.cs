@@ -78,7 +78,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             + "To keep picks and ask again for the rest, give them as locked (day and recipeId of an earlier answer): they stay, count for the week, and only the other days are chosen; a kept pick that breaks a rule of its night is refused. "
             + "Give leftoversNights to make that many of the days leftovers of an earlier pick (one to three days before it): the answer marks each such day with leftovers and the pick it is of with scale 2; commit the leftovers as an entry with leftovers true and that recipe, and the pick at scale 2. "
             + "Give preferences (at most 12) for wishes about the week, such as at least one soup night, seafood on Friday, use spinach or no mushroom: they are kept by points, never against a night's rules, and the answer says for each whether the week meets it. "
-            + "Give pantryFirst (off, some or most) to prefer recipes whose main foods the household's pantry already has: a preference, not a rule, so it never removes a recipe or outweighs a wish. "
+            + "Give pantryFirst (off, some or most) to prefer recipes whose main foods the household's pantry already has, and that use food before its use-by date: a preference, not a rule, so it never removes a recipe or outweighs a wish. "
             + "Nothing is saved. You may put your own choices into commit_week_plan instead of the picks. Read-only."
     )]
     public async Task<CallToolResult> ProposeWeekPlan(

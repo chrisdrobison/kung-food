@@ -107,7 +107,8 @@ internal static class PantryMapping
             view.Stock.FoodId,
             view.Name,
             Enum.Parse<Contracts.StockState>(view.Stock.State.ToString()),
-            view.Stock.Amount is { } amount ? ToDetail(amount) : null
+            view.Stock.Amount is { } amount ? ToDetail(amount) : null,
+            view.Stock.UseBy
         );
 
     // An amount too large for a fraction of 64-bit parts is left out rather than shown wrong.

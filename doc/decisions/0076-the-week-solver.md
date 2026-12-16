@@ -65,7 +65,7 @@ What a recipe gives the planner today: its total time when it has one, its tags,
 
 ## Left for later
 
-Pantry fit, use-by and the pantry-first dial (epic 25; added later: the dial is built, see [ADR 0083](0083-pantry-first-suggestions.md)); equipment and season; breakfasts and lunches; cuisine; storing a draft proposal; `get_planning_context`; a provably best week.
+Pantry fit, use-by and the pantry-first dial (epic 25; added later: the dial is built, see [ADR 0083](0083-pantry-first-suggestions.md), and use-by dates, see [ADR 0091](0091-use-by-dates.md)); equipment and season; breakfasts and lunches; cuisine; storing a draft proposal; `get_planning_context`; a provably best week.
 
 ## Not chosen
 

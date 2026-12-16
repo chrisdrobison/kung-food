@@ -1833,6 +1833,10 @@ export type PantryStockDetail = {
      */
     state: StockState;
     amount?: null | PantryAmount;
+    /**
+     * The day it should be used by, left out when there is none. Only a stock that is have or low has one.
+     */
+    useBy?: null | string;
 };
 
 /**
@@ -1853,6 +1857,16 @@ export type PantryStockState = {
      * Have, low or out. Required.
      */
     state: StockState;
+};
+
+/**
+ * The use-by date to set on a stock.
+ */
+export type PantryStockUseBy = {
+    /**
+     * The day, such as `2026-12-18`, or null to clear it.
+     */
+    useBy: null | string;
 };
 
 /**
@@ -6207,6 +6221,51 @@ export type SetPantryStockAmountResponses = {
 };
 
 export type SetPantryStockAmountResponse = SetPantryStockAmountResponses[keyof SetPantryStockAmountResponses];
+
+export type SetPantryStockUseByData = {
+    /**
+     * The day, or null to clear it.
+     */
+    body: PantryStockUseBy;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The stock's id.
+         */
+        stockId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/stock/{stockId}/use-by';
+};
+
+export type SetPantryStockUseByErrors = {
+    /**
+     * The date is out of range or the stock is out (`pantry-use-by-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such stock in its pantry.
+     */
+    404: ProblemDetails;
+};
+
+export type SetPantryStockUseByError = SetPantryStockUseByErrors[keyof SetPantryStockUseByErrors];
+
+export type SetPantryStockUseByResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type SetPantryStockUseByResponse = SetPantryStockUseByResponses[keyof SetPantryStockUseByResponses];
 
 export type MovePantryStockData = {
     /**

@@ -1,4 +1,5 @@
 using FluentResults;
+using KungFood.Application.Pantry;
 using KungFood.Application.Planning;
 using KungFood.Domain.Households;
 using KungFood.Domain.Pantry;
@@ -69,6 +70,32 @@ public class ProposingMealsFromThePantry
         var pick = await Pick(sam, PantryFirst.Most);
 
         await Assert.That(pick.Title).IsEqualTo("Salmon and rice");
+    }
+
+    [Test]
+    public async Task A_food_dated_in_time_brings_in_the_recipe_that_uses_it_and_the_pick_says_so()
+    {
+        var sam = await App.NewHouseholdAsync();
+        await Recipes(sam);
+        await Stocked(sam, "Shelf", "chicken-breast", StockState.Have);
+        await Stocked(sam, "Shelf", "salmon", StockState.Have);
+        await Stocked(sam, "Shelf", "rice", StockState.Have);
+        var undated = await Pick(sam, PantryFirst.Most);
+        var (food, title) =
+            undated.Title == "Chicken and rice"
+                ? ("salmon", "Salmon and rice")
+                : ("chicken-breast", "Chicken and rice");
+        var id = (await App.Pantry(sam)).Stocked("Shelf", food).Stock.Id;
+        await App.Send<Result<PantryView>>(new SetPantryStockUseBy(sam, id, Day(1)));
+
+        var pick = await Pick(sam, PantryFirst.Most);
+        var freely = await Pick(sam, PantryFirst.Off);
+
+        await Assert.That(pick.Title).IsEqualTo(title);
+        await Assert
+            .That(pick.Reasons.Any(r => r.StartsWith("Uses the ") && r.EndsWith(" by Tuesday")))
+            .IsTrue();
+        await Assert.That(freely.Reasons.Any(r => r.Contains(" by "))).IsFalse();
     }
 
     [Test]

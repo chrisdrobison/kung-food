@@ -220,7 +220,52 @@ public static class PantryRules
     }
 
     public static PantryChange SetState(HouseholdPantry pantry, Guid stockId, StockState state) =>
-        ChangeStock(pantry, stockId, s => s.State == state ? s : s with { State = state });
+        ChangeStock(pantry, stockId, s =>
+            s.State == state
+                ? s
+                : s with
+                {
+                    State = state,
+                    UseBy = state == StockState.Out ? null : s.UseBy,
+                }
+        );
+
+    public static readonly DateOnly UseByFirst = new(2000, 1, 1);
+    public static readonly DateOnly UseByLast = new(2100, 12, 31);
+
+    /// <summary>Sets the day a stock should be used by, or clears it. A stock that is out has none to set.</summary>
+    public static PantryChange SetUseBy(HouseholdPantry pantry, Guid stockId, DateOnly? useBy)
+    {
+        if (LocationOf(pantry, stockId) is not { } location)
+            return PantryChange.Refused(PantryProblem.NoSuchStock);
+        var stock = location.Stock.Single(s => s.Id == stockId);
+        if (
+            useBy is { } day
+            && (day < UseByFirst || day > UseByLast || stock.State == StockState.Out)
+        )
+            return PantryChange.Refused(PantryProblem.UseByInvalid);
+        return ChangeStock(pantry, stockId, s => s.UseBy == useBy ? s : s with { UseBy = useBy });
+    }
+
+    /// <summary>
+    /// For each catalogue food that is have or low somewhere: the soonest of its dates from <paramref name="today"/> on, and the last day
+    /// it is on hand, which is none when a stock of it has no date.
+    /// </summary>
+    public static IReadOnlyDictionary<string, FoodUseBy> UseByDates(
+        HouseholdPantry pantry,
+        DateOnly today
+    ) =>
+        pantry
+            .Locations.SelectMany(l => l.Stock)
+            .Where(s => s.State != StockState.Out)
+            .GroupBy(s => s.FoodId)
+            .ToDictionary(
+                g => g.Key,
+                g => new FoodUseBy(
+                    g.Where(s => s.UseBy >= today).Min(s => s.UseBy),
+                    g.Any(s => s.UseBy is null) ? null : g.Max(s => s.UseBy)
+                )
+            );
 
     public static PantryChange SetAmount(HouseholdPantry pantry, Guid stockId, Quantity? amount) =>
         ChangeStock(pantry, stockId, s =>

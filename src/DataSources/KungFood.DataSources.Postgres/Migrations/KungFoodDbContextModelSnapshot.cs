@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215164241_AddOAuthServer";
+    public override string LastMigrationId => "20261216192752_AddPantryUseBy";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1076,6 +1076,9 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
+
+                b.Property<DateOnly?>("UseBy")
+                    .HasColumnType("date");
 
                 b.HasKey("HouseholdId", "Id");
 

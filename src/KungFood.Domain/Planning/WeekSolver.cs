@@ -8,7 +8,8 @@ namespace KungFood.Domain.Planning;
 /// A locked night keeps its one candidate. Leftovers nights are chosen in the same search: a night that is not locked may be the leftovers
 /// of the earliest pick before it, one to <see cref="LeftoversReach"/> days earlier, that no other leftovers night is of.
 /// Preferences are points (<see cref="WeekProposalScoring.ForPreferences"/>) added as each meal joins the week; so the 40 cannot cut every
-/// recipe of a kind asked for, the <see cref="KindCut"/> best of each such kind are always among a night's candidates.
+/// recipe of a kind asked for, the <see cref="KindCut"/> best of each such kind are always among a night's candidates, and so are the
+/// <see cref="UseUpCut"/> best that use each of the <see cref="UseUpFoodsCut"/> soonest foods to use up, on nights up to its date.
 /// </summary>
 public static class WeekSolver
 {
@@ -17,6 +18,8 @@ public static class WeekSolver
     public const int Alternates = 2;
     public const int LeftoversReach = 3;
     public const int KindCut = 5;
+    public const int UseUpCut = 5;
+    public const int UseUpFoodsCut = 8;
 
     // A night's slot: a recipe pick (or none), or leftovers of the night at index Source.
     private sealed record Slot(WeekCandidate? Pick, int? Source = null);
@@ -33,14 +36,17 @@ public static class WeekSolver
     /// <param name="planned">The meals the week already holds.</param>
     /// <param name="leftoversNights">How many nights to give to leftovers; fewer when too few have a pick in reach.</param>
     /// <param name="preferences">The nights and day preferences to score; the others are the caller's to apply.</param>
+    /// <param name="useUp">The foods to use up and what the first meal that uses each in time earns.</param>
     public static IReadOnlyList<SolvedNight> Solve(
         DateOnly monday,
         IReadOnlyList<SolverNight> nights,
         IReadOnlyList<PlacedMeal> planned,
         int leftoversNights = 0,
-        IReadOnlyList<WeekPreference>? preferences = null
+        IReadOnlyList<WeekPreference>? preferences = null,
+        WeekUseUp? useUp = null
     )
     {
+        useUp ??= WeekUseUp.None;
         preferences =
         [
             .. (preferences ?? []).Where(p =>
@@ -84,7 +90,16 @@ public static class WeekSolver
                     .SelectMany(p =>
                         Best(n.Candidates.Where(c => p.Meal!.Matches(c.Profile))).Take(KindCut)
                     );
-                return top.Concat(extra).DistinctBy(c => c.Recipe.Id).ToList();
+                var usingUp = useUp
+                    .Foods.OrderBy(f => f.Date)
+                    .ThenBy(f => f.FoodId, StringComparer.Ordinal)
+                    .Take(UseUpFoodsCut)
+                    .Where(f => n.Day <= f.Date)
+                    .SelectMany(f =>
+                        Best(n.Candidates.Where(c => c.Profile.Foods.Contains(f.FoodId)))
+                            .Take(UseUpCut)
+                    );
+                return top.Concat(extra).Concat(usingUp).DistinctBy(c => c.Recipe.Id).ToList();
             })
             .ToList();
 
@@ -121,6 +136,12 @@ public static class WeekSolver
                                     day,
                                     c.Profile,
                                     preferences
+                                )
+                                + WeekProposalScoring.ForUsingUp(
+                                    partial.Placed,
+                                    day,
+                                    c.Profile,
+                                    useUp
                                 ),
                             [.. partial.Placed, new PlacedMeal(day, c.Profile)],
                             [.. partial.Slots, new Slot(c)],
@@ -194,6 +215,7 @@ public static class WeekSolver
                         Total: c.NightPoints
                             + WeekProposalScoring.ForJoining(rest, day, c.Profile)
                             + WeekProposalScoring.ForPreferences(rest, day, c.Profile, preferences)
+                            + WeekProposalScoring.ForUsingUp(rest, day, c.Profile, useUp)
                     )
                 )
                 .OrderByDescending(x => x.Total)
