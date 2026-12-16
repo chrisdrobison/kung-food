@@ -16,6 +16,10 @@ public sealed class AppScreens(Device device)
 
     public WeightViewScreen WeightView { get; } = new(device);
 
+    public SideBarScreen SideBar { get; } = new(device);
+
+    public FilterSheet Filter { get; } = new(device);
+
     public SearchScreen Search { get; } = new(device);
 
     public TagsScreen Tags { get; } = new(device);

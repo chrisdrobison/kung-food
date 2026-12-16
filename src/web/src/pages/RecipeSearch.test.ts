@@ -24,7 +24,7 @@ const asked = (requests: Request[]) =>
   requests.map((r) => new URL(r.url)).filter((u) => u.pathname.endsWith('/recipes') && u.searchParams.has('q')).map((u) => u.searchParams.get('q'))
 const text = (root: HTMLElement) => root.querySelector('main')!.textContent!
 const status = (root: HTMLElement) => root.querySelector('[role="status"][data-search-status]')!.textContent!.trim()
-const titles = (root: HTMLElement) => [...root.querySelectorAll('main ul[data-recipe-list] a')].map((a) => a.querySelector('span span')?.textContent?.trim())
+const titles = (root: HTMLElement) => [...root.querySelectorAll('main ul[data-recipe-list] [data-recipe-title]')].map((e) => e.textContent?.trim())
 const matchLines = (root: HTMLElement) => [...root.querySelectorAll('[data-match-line]')].map((e) => e.textContent?.trim())
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -180,7 +180,7 @@ describe('searching the recipes list', () => {
     await vi.waitFor(() => expect(text(app.root)).toContain('No recipes match "zzzz".'))
     expect(status(app.root)).toBe('No recipes match "zzzz".')
     expect(titles(app.root)).toEqual([])
-    app.button('Clear search')!.click()
+    app.root.querySelector<HTMLButtonElement>('[data-clear-filters]')!.click()
 
     await vi.waitFor(() => expect(titles(app.root)).toEqual(['Lentil soup', 'Barley stew', 'Pancakes']))
     expect(app.input('Search recipes').value).toBe('')
@@ -202,7 +202,7 @@ describe('searching the recipes list', () => {
   it('keeps the empty household state, not the no-match one, and asks for nothing', async () => {
     const app = await open('/recipes?q=zzz', { [listPath]: () => Response.json([]) })
     await app.settle()
-    expect(text(app.root)).toContain('No recipes yet')
+    expect(text(app.root)).toContain('Add your first recipe')
     expect(text(app.root)).not.toContain('No recipes match')
     expect(app.root.querySelector('input[type="search"]')).toBeNull()
     expect(asked(app.requests)).toEqual([])

@@ -57,7 +57,7 @@ async function save() {
 
 <template>
   <div ref="root" data-tag-rename>
-    <form v-if="open" class="space-y-3 rounded-lg border border-line bg-surface p-3" novalidate @submit.prevent="save" @keydown.esc.prevent="stop">
+    <form v-if="open" class="space-y-3 rounded-lg border border-line bg-surface p-3" novalidate @submit.prevent="save" @keydown.esc.stop.prevent="stop">
       <AppSelect v-model="from" label="Tag" name="tag-to-rename" :options="options" />
       <AppField
         v-model="name"
@@ -75,7 +75,7 @@ async function save() {
         <AppButton variant="secondary" label="Cancel" :disabled="working" data-tag-rename-cancel @click="stop" />
       </div>
     </form>
-    <AppButton v-else variant="quiet" label="Rename a tag" :disabled="!online" data-tag-rename-open @click="start" />
+    <AppButton v-else variant="quiet" label="Edit tags" :disabled="!online" data-tag-rename-open @click="start" />
     <p v-if="!online" class="text-sm text-ink-muted" data-tag-rename-offline>Renaming a tag needs a connection.</p>
   </div>
 </template>

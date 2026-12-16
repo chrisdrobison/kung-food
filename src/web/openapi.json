@@ -12702,6 +12702,16 @@
             ],
             "description": "The newest date the recipe was cooked on, \u0060yyyy-MM-dd\u0060. Absent when it has no cook log entry.",
             "format": "date"
+          },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The recipe\u0027s total time in minutes, or when it has none but has both prep and cook time, their sum: the time the recipe page shows. Absent when neither.",
+            "format": "int32"
           }
         },
         "description": "One recipe in a list."

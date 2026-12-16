@@ -8,7 +8,11 @@ const props = withDefaults(
   defineProps<{
     icon: AppIconName
     label: string
-    variant?: 'quiet' | 'secondary' | 'danger'
+    variant?: 'quiet' | 'secondary' | 'danger' | 'primary'
+    /** As tall as a full-size button, for an icon that stands in for one. */
+    full?: boolean
+    /** A small number on the corner, for how many things the button has switched on. */
+    badge?: number
     to?: ButtonProps['to']
     external?: boolean
     disabled?: boolean
@@ -23,6 +27,8 @@ const style = computed(() => {
   switch (props.variant) {
     case 'secondary':
       return { color: 'neutral', variant: 'outline', extra: 'ring-default' } as const
+    case 'primary':
+      return { color: 'primary', variant: 'solid', extra: '' } as const
     case 'danger':
       return { color: 'error', variant: 'ghost', extra: '' } as const
     default:
@@ -46,7 +52,19 @@ const style = computed(() => {
     size="md"
     square
     :ui="{ leadingIcon: 'size-(--kf-icon)' }"
-    :class="['kf-hit min-h-(--kf-control-sm) min-w-(--kf-control-sm) justify-center', style.extra]"
+    :class="[
+      'kf-hit relative justify-center',
+      props.full ? 'min-h-(--kf-control) min-w-(--kf-control)' : 'min-h-(--kf-control-sm) min-w-(--kf-control-sm)',
+      style.extra,
+    ]"
     @click="emit('click', $event)"
-  />
+  >
+    <span
+      v-if="props.badge"
+      aria-hidden="true"
+      class="absolute -top-1 -right-1 min-w-4 rounded-full bg-primary px-1 text-center text-[0.625rem] leading-4 font-semibold text-(--kf-on-primary)"
+    >
+      {{ props.badge }}
+    </span>
+  </UButton>
 </template>

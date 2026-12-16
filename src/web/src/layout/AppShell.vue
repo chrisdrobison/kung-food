@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
+import { useRecipeGroups } from '@/features/recipe/useRecipeGroups'
+import { useSessionStore } from '@/features/session/useSessionStore'
 import AppNavItem from '@/ui/AppNavItem.vue'
 import AccountLink from './AccountLink.vue'
+import SideBarGroups from './SideBarGroups.vue'
 import { sideNavItems, tabNavItems } from './navItems'
 import { useMediaQuery } from './useMediaQuery'
 
@@ -10,6 +13,12 @@ const desktop = useMediaQuery('(min-width: 64rem)')
 const main = ref<HTMLElement | null>(null)
 const route = useRoute()
 const chrome = computed(() => !route.meta.public && !route.meta.fullscreen)
+
+const session = useSessionStore()
+const groups = useRecipeGroups()
+const signedIn = computed(() => session.status === 'signedIn' || session.mayWorkOffline)
+watch(() => chrome.value && signedIn.value, (on) => groups.want(on), { immediate: true })
+onBeforeUnmount(() => groups.want(false))
 </script>
 
 <template>
@@ -29,7 +38,8 @@ const chrome = computed(() => !route.meta.public && !route.meta.fullscreen)
     >
       <p class="px-3 pt-3 pb-4 font-heading text-xl font-semibold">Kung Food</p>
       <AppNavItem v-for="item in sideNavItems" :key="item.to" v-bind="item" layout="inline" />
-      <div class="mt-auto"><AccountLink layout="row" /></div>
+      <SideBarGroups class="min-h-0 flex-1 overflow-y-auto pt-4 pb-3" />
+      <div class="border-t border-line pt-1"><AccountLink layout="row" /></div>
     </nav>
 
     <main

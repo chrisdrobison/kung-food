@@ -20,7 +20,10 @@ import {
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { offlineEpoch, readOffline, readOfflineWithPrefix, removeOffline, writeOffline } from '@/features/offline/offlineStore'
 import { searchKept } from './keptSearch'
-import { renameTagIn, tagKey, type TagCount } from './tags'
+import { announceRecipesChanged } from './recipesChange'
+import { countTags, renameTagIn, tagKey, type TagCount } from './tags'
+import { recipeFromApi } from './recipeFromApi'
+import { timeFacts } from './servings'
 
 export interface Loaded<T> {
   data: T
@@ -63,13 +66,16 @@ export async function loadRecipeList() {
   return fresh<RecipeListItem[]>(`recipes:${householdId}`, async () => (await listRecipes({ path: { householdId } })).data)
 }
 
-/** The household's tags with their counts, or null when the server cannot be asked. */
+/** The household's tags with their counts. When the server cannot answer, the tags of the saved list are counted; null when there is none. */
 export async function loadRecipeTags(): Promise<TagCount[] | null> {
   try {
     const householdId = await useHouseholdStore().resolve()
     return (await listRecipeTags({ path: { householdId } })).data.map((tag) => ({ label: tag.label, count: Number(tag.count) }))
-  } catch {
-    return null
+  } catch (error) {
+    if (!mayUseSavedCopy(error)) return null
+    const householdId = await useHouseholdStore().known()
+    const list = householdId ? await readOffline<RecipeListItem[]>(`recipes:${householdId}`) : undefined
+    return list ? countTags(list) : null
   }
 }
 
@@ -109,6 +115,7 @@ async function keepSaved(householdId: string, detail: RecipeDetail, since: numbe
   await writeOffline(`recipe:${householdId}:${detail.id}`, detail, since)
   const list = await readOffline<RecipeListItem[]>(`recipes:${householdId}`)
   if (!list) return
+  const shown = timeFacts(recipeFromApi(detail)).find((fact) => fact.key === 'total')?.minutes
   const item: RecipeListItem = {
     id: detail.id,
     title: detail.title,
@@ -116,6 +123,7 @@ async function keepSaved(householdId: string, detail: RecipeDetail, since: numbe
     tags: detail.tags ?? [],
     ...(detail.photo ? { photo: detail.photo } : {}),
     ...(detail.cookLog ? { lastCookedOn: detail.cookLog.lastCookedOn } : {}),
+    ...(shown === undefined ? {} : { totalMinutes: shown }),
   }
   await writeOffline(`recipes:${householdId}`, [...list.filter((r) => r.id !== detail.id), item].sort(byTitle), since)
 }
@@ -123,6 +131,7 @@ async function keepSaved(householdId: string, detail: RecipeDetail, since: numbe
 export async function deleteRecipeOf(recipeId: string) {
   const householdId = await useHouseholdStore().resolve()
   await deleteRecipe({ path: { householdId, recipeId } })
+  announceRecipesChanged()
 }
 
 /** Drops the recipe from the copies kept for offline use, after the server removed it. */
@@ -139,6 +148,7 @@ export async function saveNewRecipe(body: NewRecipe) {
   const since = offlineEpoch()
   const { data } = await createRecipe({ path: { householdId }, body })
   await keepSaved(householdId, data, since)
+  announceRecipesChanged()
   return data
 }
 
@@ -147,6 +157,7 @@ export async function saveRecipeChanges(recipeId: string, body: UpdatedRecipe) {
   const since = offlineEpoch()
   const { data } = await updateRecipe({ path: { householdId, recipeId }, body })
   await keepSaved(householdId, data, since)
+  announceRecipesChanged()
   return data
 }
 
@@ -174,6 +185,7 @@ export async function restoreVersion(recipeId: string, version: number, currentV
   const since = offlineEpoch()
   const { data } = await restoreRecipeVersion({ path: { householdId, recipeId, version }, body: { version: currentVersion } })
   await keepSaved(householdId, data, since)
+  announceRecipesChanged()
   return data
 }
 
@@ -209,5 +221,6 @@ export async function renameTag(from: string, to: string): Promise<TagCount> {
     await writeOffline(`recipes:${householdId}`, list.map((r) => ({ ...r, tags: renameTagIn(r.tags, fromKey, data.label) })), since)
   for (const detail of await readOfflineWithPrefix<RecipeDetail>(`recipe:${householdId}:`))
     await writeOffline(`recipe:${householdId}:${detail.id}`, { ...detail, tags: renameTagIn(detail.tags, fromKey, data.label) }, since)
+  announceRecipesChanged()
   return { label: data.label, count: Number(data.count) }
 }

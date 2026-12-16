@@ -21,8 +21,7 @@ public sealed class ImportScreen(Device device)
 
     public async Task StartAsync()
     {
-        await Main.GetByRole(AriaRole.Link, new() { Name = "Import from a web address" })
-            .ClickAsync();
+        await AddMenu.ChooseAsync(device, "Web address");
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Import a recipe" }))
             .ToBeVisibleAsync();
     }
@@ -310,7 +309,7 @@ public sealed class ImportScreen(Device device)
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Recipes", Level = 1 }))
             .ToBeVisibleAsync();
         await Expect(Main).ToContainTextAsync("was deleted.");
-        await Expect(Main).ToContainTextAsync("No recipes yet");
+        await Expect(Main).ToContainTextAsync("Add your first recipe");
     }
 
     public Task ReopenAsync() => device.Page.GotoAsync(_importPage!);

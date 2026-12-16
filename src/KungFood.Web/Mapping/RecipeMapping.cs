@@ -113,7 +113,8 @@ internal static class RecipeMapping
                     match.Text
                 )
                 : null,
-            listing.LastCookedOn
+            listing.LastCookedOn,
+            listing.ShownMinutes
         );
 
     public static CreateRecipe ToCommand(this NewRecipe request, Domain.Households.Caller caller) =>

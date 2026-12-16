@@ -14,4 +14,10 @@ internal sealed class RecipeSearchHit
     public string? MatchKind { get; set; }
 
     public string? MatchText { get; set; }
+
+    public int? TotalMinutes { get; set; }
+
+    public int? PrepMinutes { get; set; }
+
+    public int? CookMinutes { get; set; }
 }

@@ -25,7 +25,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                         db
                             .Database.SqlQuery<RecipeListRow>(
                                 $"""
-                                SELECT r."Id", r."Title", r."CreatedAt", r."Tags", r."TotalMinutes"
+                                SELECT r."Id", r."Title", r."CreatedAt", r."Tags", r."TotalMinutes", r."PrepMinutes", r."CookMinutes"
                                 FROM "Recipes" r
                                 WHERE r."HouseholdId" = {householdId}
                                   AND r."TagKeys" @> {keys}::text[]
@@ -44,7 +44,9 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                     r.Title,
                     r.CreatedAt,
                     Tags: r.Tags,
-                    TotalMinutes: r.TotalMinutes
+                    TotalMinutes: r.TotalMinutes,
+                    PrepMinutes: r.PrepMinutes,
+                    CookMinutes: r.CookMinutes
                 ))
                 .OrderBy(r => r.Title, StringComparer.InvariantCultureIgnoreCase)
                 .ThenBy(r => r.Id),
@@ -137,6 +139,8 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                                     LIMIT {limit}
                                 )
                                 SELECT h."Id" AS "Id", r."Title" AS "Title", h."CreatedAt" AS "CreatedAt", r."Tags" AS "Tags",
+                                       r."TotalMinutes" AS "TotalMinutes", r."PrepMinutes" AS "PrepMinutes",
+                                       r."CookMinutes" AS "CookMinutes",
                                        CASE WHEN title.hit THEN NULL
                                             WHEN tag.found IS NOT NULL THEN 'Tag'
                                             WHEN line.found IS NOT NULL OR food.found IS NOT NULL THEN 'Ingredient'
@@ -219,6 +223,9 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                 hit.Title,
                 hit.CreatedAt,
                 Tags: hit.Tags,
+                TotalMinutes: hit.TotalMinutes,
+                PrepMinutes: hit.PrepMinutes,
+                CookMinutes: hit.CookMinutes,
                 Match: hit.MatchKind is { } kind && hit.MatchText is { } found
                     ? new RecipeMatch(
                         Enum.Parse<RecipeMatchKind>(kind),

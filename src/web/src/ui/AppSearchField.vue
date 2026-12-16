@@ -12,6 +12,9 @@ withDefaults(
     maxlength?: number
     name?: string
     dataTestid?: string
+    placeholder?: string
+    /** Keeps the label for a screen reader and draws only the placeholder. */
+    hideLabel?: boolean
   }>(),
   { clearLabel: 'Clear the search box' },
 )
@@ -20,7 +23,7 @@ const emit = defineEmits<{ clear: []; submit: [] }>()
 </script>
 
 <template>
-  <UFormField :label="label" :ui="{ label: 'block flex-1 pb-1', container: 'mt-0' }">
+  <UFormField :label="label" :ui="{ label: hideLabel ? 'sr-only' : 'block flex-1 pb-1', container: 'mt-0' }">
     <UInput
       v-model="model"
       type="search"
@@ -28,11 +31,12 @@ const emit = defineEmits<{ clear: []; submit: [] }>()
       autocomplete="off"
       enterkeyhint="search"
       :name="name"
+      :placeholder="placeholder"
       :maxlength="maxlength"
       :data-testid="dataTestid"
       size="md"
       class="w-full"
-      :ui="{ base: 'min-h-(--kf-control) px-(--kf-px) text-(length:--kf-field-text) [&::-webkit-search-cancel-button]:hidden' }"
+      :ui="{ base: [hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'ps-9 pe-(--kf-px) text-(length:--kf-field-text) [&::-webkit-search-cancel-button]:hidden'] }"
       @keydown.enter.prevent="emit('submit')"
     >
       <template v-if="model" #trailing>

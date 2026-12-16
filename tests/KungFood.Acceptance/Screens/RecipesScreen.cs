@@ -16,7 +16,10 @@ public sealed class RecipesScreen(Device device)
     }
 
     public async Task ShouldListAsync(int count, string title) =>
-        await Expect(Main.GetByRole(AriaRole.Link, new() { Name = title, Exact = true }))
+        await Expect(
+                Main.Locator("[data-recipe-title]")
+                    .Filter(new() { HasTextRegex = new Regex($"^{Regex.Escape(title)}$") })
+            )
             .ToHaveCountAsync(count);
 
     public Task OpenRecipeAsync(string title) =>
@@ -36,8 +39,7 @@ public sealed class RecipesScreen(Device device)
 
     public async Task ShouldBeEmptyWithAWayToAddAsync()
     {
-        await Expect(Main).ToContainTextAsync("No recipes yet");
-        await Expect(Main.GetByRole(AriaRole.Link, new() { Name = "Add a recipe" }))
-            .ToBeVisibleAsync();
+        await Expect(Main).ToContainTextAsync("Add your first recipe");
+        await Expect(Main.GetByRole(AriaRole.Link, new() { Name = "Write it" })).ToBeVisibleAsync();
     }
 }

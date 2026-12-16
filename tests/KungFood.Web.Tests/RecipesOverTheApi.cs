@@ -54,7 +54,14 @@ public class RecipesOverTheApi
             )
             .RespondWith(
                 Result.Ok<IReadOnlyList<RecipeListing>>([
-                    new RecipeListing(RecipeId, "Stew", Day, Tags: ["weeknight", "spicy"]),
+                    new RecipeListing(
+                        RecipeId,
+                        "Stew",
+                        Day,
+                        Tags: ["weeknight", "spicy"],
+                        PrepMinutes: 10,
+                        CookMinutes: 30
+                    ),
                     new RecipeListing(
                         soup,
                         "Soup",
@@ -88,6 +95,8 @@ public class RecipesOverTheApi
             .That(stew.GetProperty("tags").EnumerateArray().Select(t => t.GetString()!))
             .IsEquivalentTo(["weeknight", "spicy"]);
         await Assert.That(stew.TryGetProperty("match", out _)).IsFalse();
+        await Assert.That(stew.GetProperty("totalMinutes").GetInt32()).IsEqualTo(40);
+        await Assert.That(soupItem.TryGetProperty("totalMinutes", out _)).IsFalse();
         await Assert
             .That(soupItem.GetProperty("match").GetRawText())
             .IsEqualTo("""{"kind":"Ingredient","text":"2 cups red lentils"}""");

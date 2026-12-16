@@ -14,8 +14,10 @@ public sealed class TagsScreen(Device device)
 
     private ILocator Chips => Main.Locator("[data-tag-chip]");
 
+    private readonly FilterSheet _filter = new(device);
+
     private ILocator Toggle(string tag) =>
-        Main.GetByRole(
+        _filter.Sheet.GetByRole(
             AriaRole.Button,
             new() { NameRegex = new Regex($"^{Regex.Escape(tag)} \\(\\d+\\)$") }
         );
@@ -58,8 +60,10 @@ public sealed class TagsScreen(Device device)
 
     public async Task ToggleAsync(string tag, bool pressed)
     {
+        await _filter.OpenAsync();
         await Toggle(tag).ClickAsync();
         await Expect(Toggle(tag)).ToHaveAttributeAsync("aria-pressed", pressed ? "true" : "false");
+        await _filter.CloseAsync();
     }
 
     public async Task ShouldListAsync(IReadOnlyList<string> titles, string? status)
@@ -73,20 +77,28 @@ public sealed class TagsScreen(Device device)
 
     public async Task RenameAsync(string from, string to)
     {
-        await Main.GetByRole(AriaRole.Button, new() { Name = "Rename a tag", Exact = true })
+        await _filter.OpenAsync();
+        var sheet = _filter.Sheet;
+        await sheet
+            .GetByRole(AriaRole.Button, new() { Name = "Edit tags", Exact = true })
             .ClickAsync();
-        await Main.GetByLabel("Tag", new() { Exact = true }).SelectOptionAsync(from);
-        await Main.GetByLabel("New name", new() { Exact = true }).FillAsync(to);
-        await Main.GetByRole(AriaRole.Button, new() { Name = "Rename", Exact = true }).ClickAsync();
-        await Expect(Main.Locator("[data-tag-rename-notice]"))
+        await sheet.GetByLabel("Tag", new() { Exact = true }).SelectOptionAsync(from);
+        await sheet.GetByLabel("New name", new() { Exact = true }).FillAsync(to);
+        await sheet
+            .GetByRole(AriaRole.Button, new() { Name = "Rename", Exact = true })
+            .ClickAsync();
+        await Expect(sheet.Locator("[data-tag-rename-notice]"))
             .ToContainTextAsync($"Renamed {from} to");
+        await _filter.CloseAsync();
     }
 
     public async Task ShouldOfferAsync(IReadOnlyList<string> labelsWithCounts)
     {
-        var toggles = Main.Locator("[data-tag-toggle]");
+        await _filter.OpenAsync();
+        var toggles = _filter.Sheet.Locator("[data-tag-toggle]");
         await Expect(toggles).ToHaveCountAsync(labelsWithCounts.Count);
         for (var i = 0; i < labelsWithCounts.Count; i++)
             await Expect(toggles.Nth(i)).ToHaveAttributeAsync("aria-label", labelsWithCounts[i]);
+        await _filter.CloseAsync();
     }
 }

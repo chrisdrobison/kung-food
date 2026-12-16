@@ -48,4 +48,12 @@ describe('AppSearchField', () => {
     expect(value.value).toBe('red')
     expect(events).toEqual(['submit'])
   })
+
+  it('can hide its label while a screen reader still has it, and show a placeholder', () => {
+    const wrapper = mountApp(() => h(AppSearchField, { label: 'Search recipes', hideLabel: true, placeholder: 'Search recipes', modelValue: '' }))
+    const label = wrapper.root.querySelector('label')!
+    expect(label.className).toContain('sr-only')
+    expect(label.getAttribute('for')).toBe(wrapper.root.querySelector('input')!.id)
+    expect(wrapper.root.querySelector('input')!.placeholder).toBe('Search recipes')
+  })
 })

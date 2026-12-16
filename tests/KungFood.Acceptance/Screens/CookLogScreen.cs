@@ -72,7 +72,7 @@ public sealed class CookLogScreen(Device device)
         await Expect(
                 Main.Locator("[data-recipe-list] li")
                     .Filter(new() { Has = device.Page.GetByText(title) })
-                    .Locator("[data-last-cooked]")
+                    .Locator("[data-recipe-line]")
             )
             .ToHaveTextAsync("Cooked today");
 

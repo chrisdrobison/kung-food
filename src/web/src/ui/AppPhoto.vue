@@ -15,6 +15,8 @@ const props = defineProps<{
   square?: boolean
   /** A fixed-shape banner (4:3, 16:9 from the md breakpoint, at most 24rem tall) that the photo fills. */
   banner?: boolean
+  /** Fills a box the parent sizes, cropping the photo to it. */
+  fill?: boolean
   lazy?: boolean
 }>()
 
@@ -25,15 +27,15 @@ watch(
 )
 
 const shown = computed(() => Boolean(props.src) && !broken.value)
-const cropped = computed(() => props.square || props.banner)
+const cropped = computed(() => props.square || props.banner || props.fill)
 const box = computed(() => ({
-  aspectRatio: props.banner ? undefined : props.square ? '1 / 1' : `${props.width} / ${props.height}`,
+  aspectRatio: props.banner || props.fill ? undefined : props.square ? '1 / 1' : `${props.width} / ${props.height}`,
   backgroundImage: props.placeholder ? `url("${props.placeholder}")` : undefined,
 }))
 </script>
 
 <template>
-  <span data-photo-box class="block overflow-hidden bg-sunken bg-cover bg-center" :class="banner ? 'aspect-4/3 max-h-96 w-full md:aspect-video' : ''" :style="box">
+  <span data-photo-box class="block overflow-hidden bg-sunken bg-cover bg-center" :class="banner ? 'aspect-4/3 max-h-96 w-full md:aspect-video' : fill ? 'size-full' : ''" :style="box">
     <picture v-if="shown">
       <source v-if="avif" type="image/avif" :srcset="avif" :sizes="sizes" />
       <source v-if="webp" type="image/webp" :srcset="webp" :sizes="sizes" />

@@ -12,6 +12,7 @@ import {
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { type Failure } from '@/features/recipe/recipeSource'
+import { announceRecipesChanged } from '@/features/recipe/recipesChange'
 
 export const NAME_MAX_LENGTH = 80
 export const DESCRIPTION_MAX_LENGTH = 500
@@ -60,28 +61,33 @@ export async function loadCookbook(cookbookId: string): Promise<CookbookContents
 export async function createCookbookOf(name: string, description: string): Promise<CookbookSummary> {
   const householdId = await useHouseholdStore().resolve()
   const { data } = await createCookbook({ path: { householdId }, body: { name, description: description || null } })
+  announceRecipesChanged()
   return { id: data.id, name: data.name, description: data.description ?? null, recipeCount: Number(data.recipeCount) }
 }
 
 export async function updateCookbookOf(cookbookId: string, name: string, description: string): Promise<CookbookSummary> {
   const householdId = await useHouseholdStore().resolve()
   const { data } = await updateCookbook({ path: { householdId, cookbookId }, body: { name, description: description || null } })
+  announceRecipesChanged()
   return { id: data.id, name: data.name, description: data.description ?? null, recipeCount: Number(data.recipeCount) }
 }
 
 export async function deleteCookbookOf(cookbookId: string) {
   const householdId = await useHouseholdStore().resolve()
   await deleteCookbook({ path: { householdId, cookbookId } })
+  announceRecipesChanged()
 }
 
 export async function addRecipeTo(cookbookId: string, recipeId: string) {
   const householdId = await useHouseholdStore().resolve()
   await addRecipeToCookbook({ path: { householdId, cookbookId, recipeId } })
+  announceRecipesChanged()
 }
 
 export async function removeRecipeFrom(cookbookId: string, recipeId: string) {
   const householdId = await useHouseholdStore().resolve()
   await removeRecipeFromCookbook({ path: { householdId, cookbookId, recipeId } })
+  announceRecipesChanged()
 }
 
 export async function saveOrder(cookbookId: string, recipeIds: string[]) {

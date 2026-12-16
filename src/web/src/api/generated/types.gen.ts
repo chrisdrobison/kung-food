@@ -2439,6 +2439,10 @@ export type RecipeListItem = {
      * The newest date the recipe was cooked on, `yyyy-MM-dd`. Absent when it has no cook log entry.
      */
     lastCookedOn?: null | string;
+    /**
+     * The recipe's total time in minutes, or when it has none but has both prep and cook time, their sum: the time the recipe page shows. Absent when neither.
+     */
+    totalMinutes?: null | number | string;
 };
 
 /**
