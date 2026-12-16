@@ -15,7 +15,8 @@ public sealed record PantryRecipeFits(bool Stocked, IReadOnlyList<PantryRecipeFi
         IEnumerable<RecipeLineText> lines,
         FoodCatalogue catalogue,
         IReadOnlySet<string> onHand,
-        IReadOnlySet<string> outOfStock
+        IReadOnlySet<string> outOfStock,
+        Substitutes substitutes
     ) =>
         new(
             true,
@@ -25,8 +26,13 @@ public sealed record PantryRecipeFits(bool Stocked, IReadOnlyList<PantryRecipeFi
                     .GroupBy(l => l.RecipeId)
                     .Select(g =>
                     {
-                        var fit = RecipePantryFit.Of(g, catalogue, onHand, outOfStock);
-                        return new PantryRecipeFit(g.Key, fit.Missing, fit.Unrecognised);
+                        var fit = RecipePantryFit.Of(g, catalogue, onHand, outOfStock, substitutes);
+                        return new PantryRecipeFit(
+                            g.Key,
+                            fit.Missing,
+                            fit.Substituted,
+                            fit.Unrecognised
+                        );
                     }),
             ]
         );

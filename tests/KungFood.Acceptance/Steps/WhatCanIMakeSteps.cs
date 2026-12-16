@@ -18,6 +18,10 @@ public sealed class WhatCanIMakeSteps(AppScreens screens, RecipeSeeder recipes)
     public Task ThenTheLineIsMarked(string line, string mark) =>
         screens.Recipes.LineShouldBeMarkedAsync(line, mark);
 
+    [Then("the line {string} says {string}")]
+    public Task ThenTheLineSays(string line, string how) =>
+        screens.Recipes.LineShouldSayAsync(line, how);
+
     [Then("the line {string} has no mark")]
     public Task ThenTheLineHasNoMark(string line) =>
         screens.Recipes.LineShouldHaveNoMarkAsync(line);

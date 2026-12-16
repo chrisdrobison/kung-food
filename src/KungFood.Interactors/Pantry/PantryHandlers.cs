@@ -34,6 +34,7 @@ public static class PantryHandlers
         GetRecipePantryFits query,
         IPantryRepository pantry,
         IRecipeRepository recipes,
+        IEaterRepository eaters,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
@@ -47,7 +48,8 @@ public static class PantryHandlers
                 await recipes.ListIngredientLinesAsync(query.Caller.HouseholdId, cancellationToken),
                 await foods.GetAsync(cancellationToken),
                 onHand,
-                PantryRules.Out(stocked)
+                PantryRules.Out(stocked),
+                await SubstitutesAsync(query.Caller.HouseholdId, eaters, cancellationToken)
             )
         );
     }
@@ -56,6 +58,7 @@ public static class PantryHandlers
         GetRecipePantryFit query,
         IPantryRepository pantry,
         IRecipeRepository recipes,
+        IEaterRepository eaters,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
@@ -76,10 +79,23 @@ public static class PantryHandlers
                     .Select(l => new RecipeLineText(recipe.Id, l.Id, l.Text, l.Food)),
                 await foods.GetAsync(cancellationToken),
                 onHand,
-                PantryRules.Out(stocked)
+                PantryRules.Out(stocked),
+                await SubstitutesAsync(query.Caller.HouseholdId, eaters, cancellationToken)
             )
         );
     }
+
+    private static async Task<Substitutes> SubstitutesAsync(
+        Guid householdId,
+        IEaterRepository eaters,
+        CancellationToken cancellationToken
+    ) =>
+        Substitutes.Curated.Without(
+            (await eaters.ListAsync(householdId, cancellationToken))
+                .SelectMany(e => e.FoodExclusions)
+                .Select(x => x.FoodId)
+                .ToHashSet()
+        );
 
     public static async Task<Result<PantryPhotoProposal>> Handle(
         ProposePantryFoodsFromPhotos query,

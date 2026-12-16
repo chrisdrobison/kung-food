@@ -1236,7 +1236,7 @@ export type KnownFoodDetail = {
 /**
  * What the pantry says of one ingredient line of a recipe.
  */
-export type LineFit = 'OnHand' | 'ToBuy' | 'Staple' | 'Unrecognised';
+export type LineFit = 'OnHand' | 'ToBuy' | 'Staple' | 'Substitute' | 'Unrecognised';
 
 /**
  * An access token just made, with its secret, shown once. It cannot be read again.
@@ -2456,9 +2456,13 @@ export type RecipeLineFitDetail = {
      */
     lineId: string;
     /**
-     * On hand, to buy, staple or unrecognised.
+     * On hand, to buy, substitute, staple or unrecognised.
      */
     fit: LineFit;
+    /**
+     * The sentences saying how to use the substitute; null unless Fit is substitute.
+     */
+    substitute: null | string;
 };
 
 /**
@@ -2525,6 +2529,10 @@ export type RecipePantryFitDetail = {
      */
     missing: Array<string>;
     /**
+     * The names of the foods to buy that something on hand can stand in for, each once, in recipe order.
+     */
+    substituted: Array<string>;
+    /**
      * How many lines the food catalogue does not know; each is one more thing to buy.
      */
     unrecognised: number | string;
@@ -2546,6 +2554,10 @@ export type RecipePantryFitItem = {
      * The names of the foods to buy, each once, in recipe order.
      */
     missing: Array<string>;
+    /**
+     * The names of the foods to buy that something on hand can stand in for, each once, in recipe order.
+     */
+    substituted: Array<string>;
     /**
      * How many lines the food catalogue does not know; each is one more thing to buy.
      */

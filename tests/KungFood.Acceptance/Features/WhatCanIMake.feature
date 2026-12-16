@@ -47,3 +47,18 @@ Feature: What can I make
       | Leek rice | Buy leek       |
       | Stew      | 3 to buy       |
     And the recipe list says "1 recipe needs nothing from the store."
+
+  Scenario: A recipe line whose food is to buy is marked as a substitute when the pantry has what stands in for it
+    Given "Casey Cook" has created an account and is signed in
+    And my household has a recipe "Pancakes" with the lines:
+      | line             |
+      | 1 cup buttermilk |
+    When I open my pantry
+    And I add the location "Cupboard" to the pantry
+    And I add "milk" to "Cupboard" in the pantry
+    And I add "lemon" to "Cupboard" in the pantry
+    And I open my recipes
+    And I open the recipe "Pancakes"
+    Then the recipe says "Nothing to buy · 1 substitute"
+    And the line "buttermilk" is marked "Substitute"
+    And the line "buttermilk" says "Use the same amount of milk with 1 tbsp lemon juice per cup. Rest it 5 minutes."

@@ -12,6 +12,9 @@ public enum LineFit
     /// <summary>A spice, oil or fat, or baking staple the pantry does not list.</summary>
     Staple,
 
+    /// <summary>Its food is to buy, and something on hand can stand in for it.</summary>
+    Substitute,
+
     /// <summary>The catalogue does not know its food.</summary>
     Unrecognised,
 }

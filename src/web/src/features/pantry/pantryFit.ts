@@ -1,30 +1,40 @@
 import type { LineFit } from '@/api'
 
-/** What the pantry says a recipe needs: the foods to buy, and how many lines the food list does not know. */
+/** What the pantry says a recipe needs: the foods to buy, those with a substitute, and how many lines the food list does not know. */
 export interface FitFacts {
   missing: readonly string[]
+  substituted: readonly string[]
   unrecognised: number | string
 }
 
 const lower = (name: string) => name.toLowerCase()
 
-export function fitWords({ missing, unrecognised: unknown }: FitFacts): string {
+export function fitWords({ missing, substituted, unrecognised: unknown }: FitFacts): string {
   const unrecognised = Number(unknown)
   const buy =
-    missing.length === 0 ? '' : missing.length <= 2 ? `Buy ${missing.map(lower).join(' and ')}` : `${missing.length} to buy`
+    missing.length > 0
+      ? missing.length <= 2
+        ? `Buy ${missing.map(lower).join(' and ')}`
+        : `${missing.length} to buy`
+      : unrecognised === 0
+        ? 'Nothing to buy'
+        : ''
+  const substitute = substituted.length === 0 ? '' : `${substituted.length} ${substituted.length === 1 ? 'substitute' : 'substitutes'}`
   const check = unrecognised > 0 ? `${unrecognised} to check` : ''
-  return [buy, check].filter(Boolean).join(' · ') || 'Nothing to buy'
+  return [buy, substitute, check].filter(Boolean).join(' · ')
 }
 
-/** The recipes with the fewest things to buy first, each group in the order it came; a recipe with no fit goes last. */
+const toBuy = (fit: FitFacts) => fit.missing.length + Number(fit.unrecognised)
+
+/** The recipes with the fewest things to buy first, then the fewest substitutes, each group in the order it came; a recipe with no fit goes last. */
 export function fewestToBuy<T>(items: readonly T[], fitOf: (item: T) => FitFacts | undefined): T[] {
   const cost = (item: T) => {
     const fit = fitOf(item)
-    return fit ? fit.missing.length + Number(fit.unrecognised) : Number.POSITIVE_INFINITY
+    return fit ? [toBuy(fit), fit.substituted.length] : [Number.POSITIVE_INFINITY, 0]
   }
   return items
     .map((item, at) => ({ item, at, cost: cost(item) }))
-    .sort((a, b) => (a.cost === b.cost ? a.at - b.at : a.cost < b.cost ? -1 : 1))
+    .sort((a, b) => a.cost[0]! - b.cost[0]! || a.cost[1]! - b.cost[1]! || a.at - b.at)
     .map((entry) => entry.item)
 }
 
@@ -32,10 +42,14 @@ export function fewestToBuy<T>(items: readonly T[], fitOf: (item: T) => FitFacts
 export function fitStatus(fits: readonly (FitFacts | undefined)[]): string {
   const known = fits.filter((fit): fit is FitFacts => fit !== undefined)
   if (known.length === 0) return ''
-  const nothing = known.filter((fit) => fit.missing.length + Number(fit.unrecognised) === 0).length
-  if (nothing === 0) return 'Every recipe needs something from the store.'
-  return nothing === 1 ? '1 recipe needs nothing from the store.' : `${nothing} recipes need nothing from the store.`
+  const nothing = known.filter((fit) => toBuy(fit) === 0)
+  if (nothing.length === 0) return 'Every recipe needs something from the store.'
+  const substitutes = nothing.filter((fit) => fit.substituted.length > 0).length
+  if (nothing.length === 1) return `1 recipe needs nothing from the store${substitutes === 1 ? ', with a substitute' : ''}.`
+  const base = `${nothing.length} recipes need nothing from the store`
+  if (substitutes === 0) return `${base}.`
+  return `${base}, ${substitutes} of them with ${substitutes === 1 ? 'a substitute' : 'substitutes'}.`
 }
 
 /** Whether a line starts ticked on the shopping list. A line the answer does not have, such as one just added to the recipe, does. */
-export const startsTicked = (fit: LineFit | undefined) => fit !== 'OnHand' && fit !== 'Staple'
+export const startsTicked = (fit: LineFit | undefined) => fit !== 'OnHand' && fit !== 'Substitute' && fit !== 'Staple'

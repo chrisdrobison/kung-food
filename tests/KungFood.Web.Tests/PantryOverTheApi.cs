@@ -109,7 +109,12 @@ public class PantryOverTheApi
         using var site = Site();
         site.Bus.WhenInvokedMessageOf<GetRecipePantryFits>(q => q.Caller.HouseholdId == Household)
             .RespondWith(
-                Result.Ok(new PantryRecipeFits(true, [new PantryRecipeFit(RecipeId, ["Leek"], 2)]))
+                Result.Ok(
+                    new PantryRecipeFits(
+                        true,
+                        [new PantryRecipeFit(RecipeId, ["Leek"], ["Buttermilk"], 2)]
+                    )
+                )
             );
 
         var response = await site.Client(Sam).GetAsync($"{Root}/recipes");
@@ -118,7 +123,7 @@ public class PantryOverTheApi
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""{"stocked":true,"recipes":[{"recipeId":"{{RecipeId}}","missing":["Leek"],"unrecognised":2}]}"""
+                $$"""{"stocked":true,"recipes":[{"recipeId":"{{RecipeId}}","missing":["Leek"],"substituted":["Buttermilk"],"unrecognised":2}]}"""
             );
     }
 
@@ -127,11 +132,20 @@ public class PantryOverTheApi
     {
         using var site = Site();
         var line = Guid.NewGuid();
+        var sub = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<GetRecipePantryFit>(q =>
                 q.Caller.HouseholdId == Household && q.RecipeId == RecipeId
             )
             .RespondWith(
-                Result.Ok(new RecipePantryFit(true, ["Leek"], 0, [new(line, LineFit.ToBuy)]))
+                Result.Ok(
+                    new RecipePantryFit(
+                        true,
+                        ["Leek"],
+                        ["Buttermilk"],
+                        0,
+                        [new(line, LineFit.ToBuy, null), new(sub, LineFit.Substitute, "Use kefir.")]
+                    )
+                )
             );
 
         var response = await site.Client(Sam).GetAsync($"{Root}/recipes/{RecipeId}");
@@ -140,7 +154,7 @@ public class PantryOverTheApi
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""{"stocked":true,"missing":["Leek"],"unrecognised":0,"lines":[{"lineId":"{{line}}","fit":"ToBuy"}]}"""
+                $$"""{"stocked":true,"missing":["Leek"],"substituted":["Buttermilk"],"unrecognised":0,"lines":[{"lineId":"{{line}}","fit":"ToBuy","substitute":null},{"lineId":"{{sub}}","fit":"Substitute","substitute":"Use kefir."}]}"""
             );
     }
 
