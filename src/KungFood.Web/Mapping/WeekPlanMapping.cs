@@ -227,6 +227,8 @@ internal static class WeekPlanMapping
             view.Meal.Note,
             view.Meal.LeftoversOf,
             view.SourceDay,
-            view.LeftoverIds is { Count: > 0 } ? view.LeftoverIds : null
+            view.LeftoverIds is { Count: > 0 } ? view.LeftoverIds : null,
+            view.Photo?.ToDetail(),
+            view.ShownMinutes
         );
 }

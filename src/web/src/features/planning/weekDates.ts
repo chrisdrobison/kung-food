@@ -37,6 +37,8 @@ const shown = (date: string, options: Intl.DateTimeFormatOptions) =>
 
 export const weekdayName = (date: string) => shown(date, { weekday: 'long' })
 export const dayMonth = (date: string) => shown(date, { day: 'numeric', month: 'long' })
+/** "Mon 14": the weekday's three letters and the day of the month. */
+export const dayShort = (date: string) => `${shown(date, { weekday: 'short' })} ${shown(date, { day: 'numeric' })}`
 export const dayInWords = (date: string) => `${weekdayName(date)} ${dayMonth(date)}`
 
 /** "14 to 20 December", or with both months when the week crosses one, and the year when it crosses that. */
@@ -55,11 +57,4 @@ export function weekInWords(monday: string) {
 export function plannedWords(date: string, today: string) {
   const ahead = (parse(date) - parse(today)) / dayMs
   return ahead > 6 ? dayInWords(date) : weekdayName(date)
-}
-
-/** When the week was put on the shopping list, as this device reads the time: "Wednesday 16 December at 14:05". */
-export function addedWords(at: string) {
-  const when = new Date(at)
-  const day = when.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
-  return `${day} at ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
 }

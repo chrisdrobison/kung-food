@@ -74,7 +74,7 @@ async function choose(meal: NewPlannedMeal) {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="`Add a meal on ${dayInWords(day)}`" description="Choose a recipe, or eating out.">
+  <AppDialog v-model:open="open" :title="`Add a meal on ${dayInWords(day)}`">
     <div class="space-y-3" data-plan-add-dialog>
       <AppButton variant="secondary" label="Eating out" :disabled="working" data-plan-add-eating-out @click="choose({ day, kind: 'EatingOut' })" />
       <AppButton
@@ -90,7 +90,7 @@ async function choose(meal: NewPlannedMeal) {
       <AppAlert v-if="problem" data-plan-problem>{{ problem }}</AppAlert>
       <AppAlert v-if="loadFailure">{{ loadFailure.message }}</AppAlert>
       <p v-else-if="loading" class="text-ink-muted">Loading recipes…</p>
-      <p v-else-if="rows.length === 0" class="text-ink-muted">{{ text ? 'No recipes match that search.' : 'There are no recipes to plan yet.' }}</p>
+      <p v-else-if="text && rows.length === 0" class="text-ink-muted">No recipes match that search.</p>
       <ul v-else class="grid gap-2">
         <li v-for="recipe in rows" :key="recipe.id">
           <AppButton

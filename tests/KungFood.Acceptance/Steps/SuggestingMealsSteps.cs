@@ -15,10 +15,6 @@ public sealed class SuggestingMealsSteps(AppScreens screens)
     public Task WhenIAskWithoutAndWithin(string eater, int minutes) =>
         screens.Plan.SuggestMealsForTodayWithoutAsync(eater, minutes);
 
-    [Then("the suggestion for today says it is for {string}")]
-    public Task ThenTheSuggestionSaysItIsFor(string words) =>
-        screens.Plan.ShouldSayTodayWasSuggestedForAsync(words);
-
     [Then("today lists the meal {string} for {string} only")]
     public Task ThenTodayListsTheMealForOnly(string title, string eater) =>
         screens.Plan.ShouldListTodayForOnlyAsync(title, eater);

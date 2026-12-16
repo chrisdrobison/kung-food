@@ -9,6 +9,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIcon from '@/ui/AppIcon.vue'
+import AppInfo from '@/ui/AppInfo.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
@@ -83,13 +84,6 @@ function nightsFor(forDays: string[]): ProposalNightRequest[] {
     if (all && minutes === null) return []
     return [{ day, ...(all ? {} : { eaterIds: ids }), ...(minutes === null ? {} : { budgetMinutes: minutes }) }]
   })
-}
-
-function nightWords(entry: ProposedDayDetail) {
-  const parts = []
-  if (entry.eaters.length < props.week.eaters.length) parts.push(entry.eaters.map((eater) => eater.name).join(', '))
-  if (entry.budgetMinutes != null) parts.push(`${entry.budgetMinutes} minutes or less`)
-  return parts.join(' · ')
 }
 
 const proposed = ref<ProposedDayDetail[] | null>(null)
@@ -240,12 +234,17 @@ async function confirm() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" title="Suggest meals" description="Nothing is added until you say so.">
+  <AppDialog v-model:open="open" title="Suggest meals">
     <div class="space-y-3" data-plan-suggest-dialog>
       <p class="sr-only" role="status" aria-live="polite" data-plan-suggest-announcement>{{ announcement }}</p>
 
       <template v-if="!proposed">
-        <p v-if="week.eaters.length > 1" class="text-ink-muted">Tap a name to take them off a day.</p>
+        <div class="flex items-center gap-1">
+          <h3 class="text-sm font-medium text-ink-muted">Days</h3>
+          <AppInfo v-if="week.eaters.length > 1" label="About the days" data-plan-suggest-about>
+            <p>Tap a name to take them off a day.</p>
+          </AppInfo>
+        </div>
         <ul class="divide-y divide-line">
           <li v-for="day in days" :key="day" :data-day="day" data-plan-suggest-day>
             <AppCheckbox v-model="ticked[day]" :label="mealsOn(day) > 0 ? `${dayInWords(day)} (${mealsWords(day)})` : dayInWords(day)" />
@@ -273,7 +272,6 @@ async function confirm() {
         </ul>
         <div v-if="chosen.length > 1" class="space-y-1" data-plan-suggest-leftovers>
           <AppSelect v-model="leftoversAsked" label="Leftovers nights" :options="leftoversOptions" name="leftovers-nights" class="w-44" />
-          <p v-if="leftoversCount > 0" class="text-ink-muted">Each eats an earlier meal again.</p>
         </div>
         <AppSelect v-if="pantryOffered" v-model="pantryFirst" label="Pantry" :options="pantryChoices" name="pantry-first" class="w-44" data-plan-suggest-pantry />
         <div v-if="wishesOffered" class="space-y-2" data-plan-wishes>
@@ -323,7 +321,6 @@ async function confirm() {
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <h3 class="font-semibold">{{ dayInWords(entry.day) }}</h3>
-              <p v-if="nightWords(entry)" class="break-words text-sm text-ink-muted" data-plan-proposed-night>{{ nightWords(entry) }}</p>
             </div>
             <div class="flex shrink-0 items-center gap-1 pointer-coarse:gap-2">
               <AppToggleChip
@@ -345,7 +342,6 @@ async function confirm() {
           </div>
           <div v-if="entry.leftovers" class="space-y-1" data-plan-proposed-leftovers :data-recipe-id="entry.leftovers.recipeId">
             <p class="break-words font-medium">Leftovers of {{ entry.leftovers.title }}</p>
-            <p class="break-words text-sm text-ink-muted">Cooked {{ dayInWords(entry.leftovers.sourceDay) }}.</p>
           </div>
           <div v-if="entry.pick" class="space-y-1" data-plan-proposed-pick :data-recipe-id="entry.pick.recipeId">
             <RouterLink :to="`/recipes/${entry.pick.recipeId}`" class="inline-flex min-h-(--kf-target) items-center break-words font-medium underline" @click="open = false">{{

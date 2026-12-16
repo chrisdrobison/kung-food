@@ -1,4 +1,5 @@
 using KungFood.Domain.Eaters;
+using KungFood.Domain.RecipePhotos;
 
 namespace KungFood.Domain.Planning;
 
@@ -9,6 +10,7 @@ namespace KungFood.Domain.Planning;
 /// <paramref name="SourceDay"/> is the day it is cooked. For a recipe meal, <paramref name="LeftoverIds"/> are the leftovers of it.
 /// <paramref name="FoodConflicts"/> are the foods of the meal's recipe that its own eaters do not eat; none for eating out and a gone recipe.
 /// <paramref name="Outcome"/> is how the meal went: <paramref name="Entry"/> is the cook log entry that answers it when cooked.
+/// <paramref name="Photo"/> and <paramref name="ShownMinutes"/> are those of the recipe (for leftovers, the photo only).
 /// </summary>
 public sealed record PlannedMealView(
     PlannedMeal Meal,
@@ -21,5 +23,7 @@ public sealed record PlannedMealView(
     DateOnly? SourceDay = null,
     IReadOnlyList<Guid>? LeftoverIds = null,
     PlannedOutcome Outcome = PlannedOutcome.None,
-    CookLog.CookLogEntry? Entry = null
+    CookLog.CookLogEntry? Entry = null,
+    RecipePhoto? Photo = null,
+    int? ShownMinutes = null
 );

@@ -3,8 +3,10 @@ using KungFood.Application.Eaters;
 using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Planning;
+using KungFood.Integration.Tests.RecipePhotos;
 using KungFood.Integration.Tests.UseCases;
 using KungFood.Kitchen;
+using KungFood.Testing;
 using TUnit.Assertions.Enums;
 using static KungFood.Integration.Tests.Planning.PlanningScenes;
 
@@ -48,6 +50,20 @@ public class PlanningMealsByHand
         await Assert.That(meal.EaterIds).IsEquivalentTo(read.Eaters.Select(e => e.Id));
         await Assert.That(meal.RecipeGone).IsFalse();
         await Assert.That(added.Value.Meals.Single().Meal.Id).IsEqualTo(meal.Meal.Id);
+    }
+
+    [Test]
+    public async Task A_planned_recipe_is_read_with_its_photo_and_its_time()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var chili = await App.RecipeTaking(sam, "Chili", 40);
+        var photo = await new PhotoWorld(App, sam, chili).AddAsync(Pictures.Png(400, 300));
+
+        await App.Plan(sam, chili, Day(1));
+
+        var meal = (await App.Read(sam)).MealOn(Day(1), 0);
+        await Assert.That(meal.Photo!.Id).IsEqualTo(photo.Value.Id);
+        await Assert.That(meal.ShownMinutes).IsEqualTo(40);
     }
 
     [Test]

@@ -107,14 +107,16 @@ describe('suggesting meals for the week', () => {
     expect(text(hooks('suggest-day')[2])).toContain('1 meal planned')
   })
 
-  it('is off with the reason offline and when every day of the shown week is past', async () => {
+  it('is off with the offline sentence as its reason while offline', async () => {
     current = plan([])
     const app = await open()
     await vi.waitFor(() => expect(button(app).disabled).toBe(false))
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
     window.dispatchEvent(new Event('offline'))
     await vi.waitFor(() => expect(button(app).disabled).toBe(true))
-    expect(text(app.root.querySelector('[data-plan-suggest-reason]'))).toBe('Suggesting meals needs a connection.')
+    expect(app.root.querySelector('[data-plan-suggest-reason]')).toBeNull()
+    expect(text(app.root.querySelector('[data-plan-offline]'))).toBe('Offline: this is the week as last read, and changing it needs a connection.')
+    expect(button(app).getAttribute('aria-describedby')).toBe('plan-offline-note')
   })
 
   it('is off with words when the week is over', async () => {
@@ -435,6 +437,8 @@ describe('suggesting meals for the week', () => {
       const app = await open()
       await openDialog(app)
 
+      expect(dialog()!.querySelector('[data-plan-suggest-about]')).not.toBeNull()
+
       chip(wednesday, ada.id).click()
       await vi.waitFor(() => expect(chip(wednesday, ada.id).getAttribute('aria-pressed')).toBe('false'))
       chip(wednesday, sam.id).click()
@@ -448,10 +452,11 @@ describe('suggesting meals for the week', () => {
       await openDialog(app)
 
       expect(dialog()!.querySelector('[data-plan-suggest-eaters]')).toBeNull()
+      expect(dialog()!.querySelector('[data-plan-suggest-about]')).toBeNull()
       expect(limitOf(wednesday)).not.toBeNull()
     })
 
-    it('says who and how long a proposed night was for and adds its meal for those eaters', async () => {
+    it('adds a proposed night meal for the eaters it was for', async () => {
       current = { ...plan([]), eaters: [sam, ada] }
       let accepted: unknown = null
       const app = await open({
@@ -464,7 +469,6 @@ describe('suggesting meals for the week', () => {
       })
       await suggest(app)
 
-      expect(text(proposedDay(wednesday).querySelector('[data-plan-proposed-night]'))).toBe('Sam · 30 minutes or less')
       hook('suggest-accept').click()
       await vi.waitFor(() => expect(accepted).not.toBeNull())
       expect(accepted).toEqual({ picks: [{ day: wednesday, recipeId: dalId, eaterIds: [sam.id] }] })
@@ -530,7 +534,7 @@ describe('suggesting meals for the week', () => {
       })
       await suggest(app)
 
-      expect([...proposedDay(thursday).querySelectorAll('[data-plan-proposed-leftovers] p')].map(text)).toEqual(['Leftovers of Dal', 'Cooked Wednesday 16 December.'])
+      expect([...proposedDay(thursday).querySelectorAll('[data-plan-proposed-leftovers] p')].map(text)).toEqual(['Leftovers of Dal'])
       expect(proposedDay(thursday).querySelector('[data-plan-proposed-keep]')).toBeNull()
       expect(proposedDay(wednesday).querySelector('[data-plan-proposed-double]')).not.toBeNull()
       expect(proposedDay(thursday).querySelector('[data-plan-proposed-drop]')!.getAttribute('aria-label')).toBe('Leave out leftovers on Thursday 17 December')

@@ -70,7 +70,7 @@ async function submit() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" title="Move this meal" :description="mealName(meal)">
+  <AppDialog v-model:open="open" :title="`Move ${mealName(meal)}`">
     <form id="plan-move-form" class="space-y-4" data-plan-move-form @submit.prevent="submit">
       <AppSelect v-model="day" label="Day" :options="dayOptions" name="day" data-plan-move-day />
       <AppSelect v-model="position" label="Place in the day" :options="positionOptions" name="position" data-plan-move-position />

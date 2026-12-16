@@ -40,6 +40,10 @@ const nowText = computed(() => (chosen.value ? scaleText(chosen.value.scale) : '
 const nowWords = computed(() => factorWords(parseScale(nowText.value)))
 const typed = computed(() => fractionOfScale(scaleInput.value))
 const typedWords = computed(() => (typed.value ? factorWords(parseScale(`${typed.value.numerator}/${typed.value.denominator}`)) : null))
+const title = computed(() => {
+  if (!chosen.value) return `Leftovers on ${dayInWords(day.value)}`
+  return props.day ? `Leftovers of ${chosen.value.title} on ${dayInWords(day.value)}` : `Leftovers of ${chosen.value.title}`
+})
 const sourceName = computed(() => `${chosen.value?.title ?? ''} on ${chosen.value ? dayInWords(chosen.value.day) : ''}`)
 
 // Twice the scale now, exactly.
@@ -86,8 +90,7 @@ async function submit() {
 <template>
   <AppDialog
     v-model:open="open"
-    title="Plan leftovers"
-    :description="chosen ? `Leftovers of ${chosen.title} on ${dayInWords(day)}.` : `Leftovers on ${dayInWords(day)}. Choose the meal they are of.`"
+    :title="title"
   >
     <div v-if="!chosen" class="space-y-3" data-plan-leftovers-sources>
       <ul class="grid gap-2">
@@ -102,17 +105,14 @@ async function submit() {
           />
         </li>
       </ul>
-      <p class="text-sm text-ink-muted" data-plan-leftovers-hint>Leftovers can be planned for a meal earlier in the same week.</p>
     </div>
     <form v-else id="plan-leftovers-form" class="space-y-4" data-plan-leftovers-form novalidate @submit.prevent="submit">
       <AppSelect v-if="!props.day" v-model="day" label="Eat them on" :options="dayOptions" name="day" data-plan-leftovers-day />
-      <p data-plan-leftovers-now>{{ sourceName }} is at {{ nowWords }} now.</p>
       <div v-if="!keep">
         <AppField v-model="scaleInput" label="New scale" name="scale" :error="scaleError" autocomplete="off" data-plan-leftovers-scale />
         <p v-if="typedWords" class="mt-1 text-sm text-ink-muted" data-plan-leftovers-says>{{ sourceName }} will be changed to {{ typedWords }}.</p>
       </div>
-      <p v-else class="text-sm text-ink-muted" data-plan-leftovers-says>{{ sourceName }} stays at {{ nowWords }}.</p>
-      <AppCheckbox v-model="keep" label="Leave the scale as it is" data-plan-leftovers-keep-scale />
+      <AppCheckbox v-model="keep" :label="`Leave the scale as it is (${nowWords})`" data-plan-leftovers-keep-scale />
       <AppAlert v-if="problem" data-plan-problem>{{ problem }}</AppAlert>
     </form>
     <template #actions>

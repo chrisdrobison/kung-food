@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { WeekAddedToShoppingListDetail, WeekPlanDetail } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import PlanShoppingDialog from './PlanShoppingDialog.vue'
+import { offlineNoteId, shopNoteId, shopReason } from './plannedMeals'
 
 const props = defineProps<{
   week: WeekPlanDetail
@@ -14,25 +15,18 @@ const props = defineProps<{
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const reason = computed(() => {
-  if (!props.online) return 'Adding the week to the shopping list needs a connection.'
-  if (!props.week.meals.some((meal) => meal.kind === 'Recipe' && !meal.recipeGone)) return 'This week has no recipe to add.'
-  return null
-})
-const noteId = 'plan-shop-note'
+const reason = computed(() => (props.online ? shopReason(props.week) : null))
+const describedBy = computed(() => (!props.online ? offlineNoteId : reason.value ? shopNoteId : undefined))
 </script>
 
 <template>
-  <div class="flex flex-col items-start gap-1">
-    <AppButton
-      variant="secondary"
-      label="Add to shopping list"
-      :disabled="reason !== null"
-      :aria-describedby="reason ? noteId : undefined"
-      data-plan-shop
-      @click="open = true"
-    />
-    <p v-if="reason" :id="noteId" class="text-sm text-ink-muted" data-plan-shop-reason>{{ reason }}</p>
-    <PlanShoppingDialog v-if="open" v-model:open="open" :week="week" :today="today" :add="add" :problem="problem" />
-  </div>
+  <AppButton
+    variant="secondary"
+    label="Add to shopping"
+    :disabled="!online || reason !== null"
+    :aria-describedby="describedBy"
+    data-plan-shop
+    @click="open = true"
+  />
+  <PlanShoppingDialog v-if="open" v-model:open="open" :week="week" :today="today" :add="add" :problem="problem" />
 </template>

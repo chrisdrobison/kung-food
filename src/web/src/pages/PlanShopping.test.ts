@@ -121,9 +121,9 @@ describe('adding the week to the shopping list', () => {
   it('is off with the reason when nothing is planned', async () => {
     current = plan([])
     const empty = await open()
-    await vi.waitFor(() => expect(empty.root.querySelector('[data-plan-empty]')).not.toBeNull())
+    await vi.waitFor(() => expect(empty.root.querySelector('[data-plan-day]')).not.toBeNull())
     expect(shopButton(empty).disabled).toBe(true)
-    expect(empty.root.querySelector('[data-plan-shop-reason]')).not.toBeNull()
+    expect(text(empty.root.querySelector('[data-plan-shop-reason]'))).toBe('This week has no recipe to add.')
   })
 
   it('is off with the reason while offline', async () => {
@@ -135,7 +135,9 @@ describe('adding the week to the shopping list', () => {
     window.dispatchEvent(new Event('offline'))
 
     await vi.waitFor(() => expect(shopButton(app).disabled).toBe(true))
-    expect(text(app.root.querySelector('[data-plan-shop-reason]'))).toBe('Adding the week to the shopping list needs a connection.')
+    expect(app.root.querySelector('[data-plan-shop-reason]')).toBeNull()
+    expect(text(app.root.querySelector('[data-plan-offline]'))).toBe('Offline: this is the week as last read, and changing it needs a connection.')
+    expect(shopButton(app).getAttribute('aria-describedby')).toBe('plan-offline-note')
   })
 
   it('lists the recipe meals by day, unticks the days before today and leaves out eating out and deleted recipes', async () => {
@@ -227,21 +229,5 @@ describe('adding the week to the shopping list', () => {
 
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-problem]')).not.toBeNull())
     expect(dialog()!.querySelector('[data-plan-shop-done]')).toBeNull()
-  })
-
-  it('shows when the week was added to the list, and keeps showing it after a reload', async () => {
-    current = plan([meal('m1', friday, 0)], '2026-12-16T14:05:00Z')
-    const app = await open()
-
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-shopped]')).not.toBeNull())
-    expect(text(app.root.querySelector('[data-plan-shopped]'))).toMatch(/^Added to the shopping list on Wednesday 16 December at \d\d:\d\d\.$/)
-  })
-
-  it('shows no added line for a week that was never added', async () => {
-    current = plan([meal('m1', friday, 0)])
-    const app = await open()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-shop]')).not.toBeNull())
-
-    expect(app.root.querySelector('[data-plan-shopped]')).toBeNull()
   })
 })

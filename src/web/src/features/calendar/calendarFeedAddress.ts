@@ -5,7 +5,3 @@ export const feedAddress = (path: string, origin: string) => new URL(path, origi
 
 /** The same address with the scheme calendar apps are opened with. */
 export const subscribeAddress = (address: string) => address.replace(/^https?:/, 'webcal:')
-
-/** The day the feed was turned on, as this device writes dates: "11 December 2026". */
-export const sinceWords = (at: string) =>
-  new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })

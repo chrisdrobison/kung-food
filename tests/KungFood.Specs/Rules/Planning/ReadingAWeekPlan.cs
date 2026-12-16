@@ -1,6 +1,9 @@
+using KungFood.Domain.Blobs;
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
+using KungFood.Domain.Images;
 using KungFood.Domain.Planning;
+using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
 using KungFood.Kitchen;
 using static KungFood.Specs.Rules.Planning.PlanningExamples;
@@ -20,16 +23,50 @@ public class ReadingAWeekPlan
 
     private static WeekPlanView Read(
         WeekPlan plan,
-        IReadOnlyDictionary<Guid, string>? titles = null,
+        IReadOnlyDictionary<Guid, RecipeListing>? listings = null,
         IReadOnlyDictionary<Guid, CookLogEntry>? answers = null,
         params Eater[] roster
     ) =>
         WeekPlanRules.View(
             plan,
             roster.Length == 0 ? [Sam, Robin] : roster,
-            titles ?? new Dictionary<Guid, string>(),
+            listings ?? new Dictionary<Guid, RecipeListing>(),
             answers ?? NoAnswers,
             NoFoods
+        );
+
+    private static RecipeListing Listing(
+        PlannedMeal meal,
+        string title,
+        int? total = null,
+        int? prep = null,
+        int? cook = null,
+        RecipePhoto? photo = null
+    ) =>
+        new(
+            meal.RecipeId!.Value,
+            title,
+            Noon,
+            Photo: photo,
+            TotalMinutes: total,
+            PrepMinutes: prep,
+            CookMinutes: cook
+        );
+
+    private static Dictionary<Guid, RecipeListing> Listed(params RecipeListing[] listings) =>
+        listings.ToDictionary(l => l.Id);
+
+    private static RecipePhoto PhotoOf(Guid recipeId) =>
+        new(
+            Guid.NewGuid(),
+            recipeId,
+            new BlobId(Guid.NewGuid()),
+            ImageFormat.Jpeg,
+            400,
+            300,
+            RecipePhotoState.Ready,
+            Sam.Id,
+            Noon
         );
 
     private static CookLogEntry Entry(Guid mealId, params EaterVerdict[] verdicts) =>
@@ -57,14 +94,48 @@ public class ReadingAWeekPlan
     }
 
     [Test]
+    public async Task A_recipe_meal_has_the_photo_and_shown_time_of_its_recipe_and_leftovers_only_the_photo()
+    {
+        var dal = RecipeMeal(Day(1), "Dal");
+        var rice = RecipeMeal(Day(1), "Rice");
+        var photo = PhotoOf(dal.RecipeId!.Value);
+        var left = LeftoversOf(dal, Day(2));
+        var view = Read(
+            Planned(dal, rice, left, EatingOut(Day(3))),
+            Listed(
+                Listing(dal, "Dal", total: 40, photo: photo),
+                Listing(rice, "Rice", prep: 5, cook: 15)
+            )
+        );
+
+        var of = (PlannedMeal meal) => view.Meals.Single(m => m.Meal.Id == meal.Id);
+        await Assert.That(of(dal).Photo).IsEqualTo(photo);
+        await Assert.That(of(dal).ShownMinutes).IsEqualTo(40);
+        await Assert.That(of(rice).Photo).IsNull();
+        await Assert.That(of(rice).ShownMinutes).IsEqualTo(20);
+        await Assert.That(of(left).Photo).IsEqualTo(photo);
+        await Assert.That(of(left).ShownMinutes).IsNull();
+        var out_ = view.Meals.Single(m => m.Meal.Kind == PlannedMealKind.EatingOut);
+        await Assert.That(out_.Photo).IsNull();
+        await Assert.That(out_.ShownMinutes).IsNull();
+    }
+
+    [Test]
+    public async Task A_gone_recipe_has_no_photo_or_time()
+    {
+        var dal = RecipeMeal(Day(1), "Dal");
+
+        var meal = Read(Planned(dal, LeftoversOf(dal, Day(2)))).Meals;
+
+        await Assert.That(meal.All(m => m.Photo is null && m.ShownMinutes is null)).IsTrue();
+    }
+
+    [Test]
     public async Task A_recipe_meal_shows_the_current_title_of_its_recipe()
     {
         var chili = RecipeMeal(Day(1), "Chili", eaters: [Sam.Id, Robin.Id]);
 
-        var view = Read(
-            Planned(chili),
-            new Dictionary<Guid, string> { [chili.RecipeId!.Value] = "Chili con carne" }
-        );
+        var view = Read(Planned(chili), Listed(Listing(chili, "Chili con carne")));
 
         var meal = view.Meals.Single();
         await Assert.That(meal.Title).IsEqualTo("Chili con carne");
@@ -126,7 +197,7 @@ public class ReadingAWeekPlan
         var early = LeftoversOf(dal, Day(2));
         var plan = Planned(dal, late, early);
 
-        var view = Read(plan, new Dictionary<Guid, string> { [dal.RecipeId!.Value] = "Dal" });
+        var view = Read(plan, Listed(Listing(dal, "Dal")));
 
         var leftovers = view.Meals.Single(m => m.Meal.Id == early.Id);
         await Assert.That(leftovers.Title).IsEqualTo("Dal");

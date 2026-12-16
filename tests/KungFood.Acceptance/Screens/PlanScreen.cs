@@ -33,7 +33,7 @@ public sealed class PlanScreen(Device device)
         );
         await Expect(week).Not.ToHaveAttributeAsync("data-week", current!);
         if (expectEmpty)
-            await Expect(Page.Locator("[data-plan-empty]")).ToBeVisibleAsync();
+            await Expect(Page.Locator("[data-planned-meal]")).ToHaveCountAsync(0);
     }
 
     public async Task AddTheWeekToTheShoppingListAsync()
@@ -197,10 +197,6 @@ public sealed class PlanScreen(Device device)
         await Expect(Dialog.Locator("[data-plan-proposed-day]").First).ToBeVisibleAsync();
     }
 
-    public async Task ShouldSayTodayWasSuggestedForAsync(string words) =>
-        await Expect(ProposedToday(await TodayAsync()).Locator("[data-plan-proposed-night]"))
-            .ToHaveTextAsync(words);
-
     public async Task ShouldListTodayForOnlyAsync(string title, string eater)
     {
         var meal = Today.Locator("[data-planned-meal]").Filter(new() { HasText = title });
@@ -255,6 +251,41 @@ public sealed class PlanScreen(Device device)
         await Expect(meal.Locator("[data-planned-eaters]")).ToHaveCountAsync(0);
     }
 
+    public async Task ShouldShowAllSevenDaysWithoutScrollingSidewaysAsync()
+    {
+        var viewport = device.Page.ViewportSize!.Width;
+        var days = Page.Locator("[data-plan-day]");
+        for (var at = 0; at < 7; at++)
+        {
+            var box = (await days.Nth(at).BoundingBoxAsync())!;
+            if (box.X < 0 || box.X + box.Width > viewport)
+                throw new Exception($"Day {at + 1} is not within the {viewport} px viewport.");
+        }
+        await ShouldNotScrollSidewaysAsync();
+    }
+
+    public async Task ShouldShowTheDaysUnderEachOtherAsync()
+    {
+        var days = Page.Locator("[data-plan-day]");
+        var first = (await days.Nth(0).BoundingBoxAsync())!;
+        var second = (await days.Nth(1).BoundingBoxAsync())!;
+        if (second.Y < first.Y + first.Height - 1 || second.X != first.X)
+            throw new Exception("The second day is not under the first.");
+        await ShouldNotScrollSidewaysAsync();
+    }
+
+    private async Task ShouldNotScrollSidewaysAsync()
+    {
+        var wider = await device.Page.EvaluateAsync<bool>(
+            "() => document.documentElement.scrollWidth > document.documentElement.clientWidth"
+        );
+        if (wider)
+            throw new Exception("The page scrolls sideways.");
+        var days = (await Page.Locator("[data-plan-days]").BoundingBoxAsync())!;
+        if (days.X < 0 || days.X + days.Width > device.Page.ViewportSize!.Width)
+            throw new Exception("The plan is wider than the window.");
+    }
+
     public async Task<string> TodayAsync() => (await Today.GetAttributeAsync("data-date"))!;
 
     private async Task AddRecipeOnAsync(string title, ILocator day)
@@ -275,8 +306,12 @@ public sealed class PlanScreen(Device device)
 
     public async Task MoveWithTheKeyboardAsync(string title, string day)
     {
-        var move = MealOf(title).Locator("[data-planned-move]");
-        await move.FocusAsync();
+        await MealOf(title).GetByRole(AriaRole.Button, new() { Name = "More for" }).FocusAsync();
+        await device.Page.Keyboard.PressAsync("Enter");
+        var move = device.Page.Locator("[role='menuitem'][data-planned-move]");
+        await Expect(move).ToBeVisibleAsync();
+        for (var presses = 0; presses < 10 && !await IsFocusedAsync(move); presses++)
+            await device.Page.Keyboard.PressAsync("ArrowDown");
         await device.Page.Keyboard.PressAsync("Enter");
         await Expect(Dialog).ToBeVisibleAsync();
         var choice = Dialog.GetByLabel("Day", new() { Exact = true });
@@ -317,7 +352,7 @@ public sealed class PlanScreen(Device device)
 
     public async Task PlanLeftoversAsync(string title, string day, bool keepScale)
     {
-        await RecipeMealOf(title).Locator("[data-planned-leftovers]").ClickAsync();
+        await ChooseFromMenuAsync(RecipeMealOf(title), "planned-leftovers");
         await Expect(Dialog.Locator("[data-plan-leftovers-form]")).ToBeVisibleAsync();
         var choice = Dialog.Locator("[data-plan-leftovers-day] select");
         var value = await choice
@@ -341,7 +376,7 @@ public sealed class PlanScreen(Device device)
 
     public async Task MoveLeftoversAsync(string title, string day)
     {
-        await LeftoversOf(title).Locator("[data-planned-move]").ClickAsync();
+        await ChooseFromMenuAsync(LeftoversOf(title), "planned-move");
         var choice = Dialog.GetByLabel("Day", new() { Exact = true });
         var value = await choice
             .Locator("option")
@@ -369,7 +404,7 @@ public sealed class PlanScreen(Device device)
 
     public async Task ShouldNotOfferLeftoversMoveAsync(string title, string day)
     {
-        await LeftoversOf(title).Locator("[data-planned-move]").ClickAsync();
+        await ChooseFromMenuAsync(LeftoversOf(title), "planned-move");
         await Expect(Dialog.Locator("[data-plan-move-form]")).ToBeVisibleAsync();
         await Expect(Dialog.Locator("[data-plan-move-day] option").Filter(new() { HasText = day }))
             .ToHaveCountAsync(0);
@@ -416,7 +451,7 @@ public sealed class PlanScreen(Device device)
 
     public async Task TakeAnEaterOffAsync(string title, string eater)
     {
-        await MealOf(title).Locator("[data-planned-edit]").ClickAsync();
+        await ChooseFromMenuAsync(MealOf(title), "planned-edit");
         await Dialog.GetByRole(AriaRole.Checkbox, new() { Name = eater }).ClickAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () => Dialog.Locator("[data-plan-edit-save]").ClickAsync(),
@@ -426,6 +461,15 @@ public sealed class PlanScreen(Device device)
         );
         await Expect(Dialog).ToBeHiddenAsync();
     }
+
+    private async Task ChooseFromMenuAsync(ILocator meal, string hook)
+    {
+        await meal.GetByRole(AriaRole.Button, new() { Name = "More for" }).ClickAsync();
+        await device.Page.Locator($"[role='menuitem'][data-{hook}]").ClickAsync();
+    }
+
+    private static Task<bool> IsFocusedAsync(ILocator item) =>
+        item.EvaluateAsync<bool>("element => element === document.activeElement");
 
     private ILocator ProposedToday(string date) =>
         Dialog.Locator($"[data-plan-proposed-day][data-day='{date}']");

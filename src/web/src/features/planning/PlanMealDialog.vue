@@ -2,8 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import type { Fraction, PlannedEaterDetail, PlannedMealDetail } from '@/api'
 import { fractionOfScale, scaleText } from '@/features/cookLog/cookLog'
-import { factorWords } from '@/features/recipe/servings'
-import { parseScale } from '@/features/recipe/recipeView'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
@@ -31,10 +29,6 @@ const noteError = ref<string | undefined>()
 
 const isRecipe = computed(() => props.meal.kind === 'Recipe')
 const nobody = computed(() => props.eaters.every((eater) => !eating.value[eater.id]))
-const scaleWords = computed(() => {
-  const fraction = fractionOfScale(scaleInput.value)
-  return fraction ? factorWords(parseScale(`${fraction.numerator}/${fraction.denominator}`)) : null
-})
 
 watch(
   open,
@@ -70,11 +64,10 @@ async function submit() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" title="Change this meal" :description="mealName(meal)">
+  <AppDialog v-model:open="open" :title="`Change ${mealName(meal)}`">
     <form id="plan-edit-form" class="space-y-4" data-plan-edit-form novalidate @submit.prevent="submit">
       <div v-if="isRecipe">
         <AppField v-model="scaleInput" label="Scale" name="scale" :error="scaleError" data-plan-edit-scale />
-        <p v-if="scaleWords" class="mt-1 text-sm text-ink-muted">Scaled by {{ scaleWords }}</p>
       </div>
       <fieldset class="space-y-1">
         <legend class="text-base font-medium">Who is eating</legend>

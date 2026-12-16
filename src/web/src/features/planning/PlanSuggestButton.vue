@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { ProposalLockRequest, ProposalNightRequest, ProposalPreferenceRequest, ProposalPantryFirst, ProposalPickRequest, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import PlanSuggestDialog from './PlanSuggestDialog.vue'
-import { weekDays } from './weekDates'
+import { offlineNoteId, suggestNoteId, suggestReason } from './plannedMeals'
 
 const props = defineProps<{
   week: WeekPlanDetail
@@ -17,25 +17,18 @@ const props = defineProps<{
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const reason = computed(() => {
-  if (!props.online) return 'Suggesting meals needs a connection.'
-  if (!weekDays(props.week.week).some((day) => day >= props.today)) return 'This week is over.'
-  return null
-})
-const noteId = 'plan-suggest-note'
+const reason = computed(() => (props.online ? suggestReason(props.week, props.today) : null))
+const describedBy = computed(() => (!props.online ? offlineNoteId : reason.value ? suggestNoteId : undefined))
 </script>
 
 <template>
-  <div class="flex flex-col items-start gap-1">
-    <AppButton
-      variant="secondary"
-      label="Suggest meals"
-      :disabled="reason !== null"
-      :aria-describedby="reason ? noteId : undefined"
-      data-plan-suggest
-      @click="open = true"
-    />
-    <p v-if="reason" :id="noteId" class="text-sm text-ink-muted" data-plan-suggest-reason>{{ reason }}</p>
-    <PlanSuggestDialog v-if="open" v-model:open="open" :week="week" :today="today" :propose="propose" :read-wishes="readWishes" :accept="accept" :problem="problem" />
-  </div>
+  <AppButton
+    variant="primary"
+    label="Suggest meals"
+    :disabled="!online || reason !== null"
+    :aria-describedby="describedBy"
+    data-plan-suggest
+    @click="open = true"
+  />
+  <PlanSuggestDialog v-if="open" v-model:open="open" :week="week" :today="today" :propose="propose" :read-wishes="readWishes" :accept="accept" :problem="problem" />
 </template>

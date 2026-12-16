@@ -1964,6 +1964,11 @@ export type PlannedMealDetail = {
      * For a recipe meal with leftovers, their ids by day then position; they go with it when it is removed. Absent when it has none, and for other meals.
      */
     leftoverIds?: null | Array<string>;
+    photo?: null | RecipePhotoDetail;
+    /**
+     * The recipe's total time in minutes, or when it has none but has both prep and cook time, their sum, as the recipe list shows. Absent for leftovers, eating out, a gone recipe and a recipe with no time.
+     */
+    totalMinutes?: null | number | string;
 };
 
 /**

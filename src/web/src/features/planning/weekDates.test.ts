@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, isDate, isMonday, localDate, mondayOf, plannedWords, weekDays, weekInWords } from './weekDates'
+import { addDays, dayShort, isDate, isMonday, localDate, mondayOf, plannedWords, weekDays, weekInWords } from './weekDates'
 
 describe('week dates', () => {
   it('finds the Monday of any day of the week', () => {
@@ -48,6 +48,7 @@ describe('week dates', () => {
     expect(weekInWords('2026-12-14')).toBe('14 to 20 December 2026')
     expect(weekInWords('2026-12-28')).toBe('28 December 2026 to 3 January 2027')
     expect(weekInWords('2026-11-30')).toBe('30 November to 6 December 2026')
+    expect(dayShort('2026-12-14')).toBe('Mon 14')
     expect(plannedWords('2026-12-17', '2026-12-14')).toBe('Thursday')
     expect(plannedWords('2026-12-24', '2026-12-14')).toBe('Thursday 24 December')
   })

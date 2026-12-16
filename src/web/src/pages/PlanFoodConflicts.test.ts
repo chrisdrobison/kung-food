@@ -5,6 +5,7 @@ import { conflictsLimit } from '@/features/household/foodLimits'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
+import { chooseFromMealMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -177,7 +178,7 @@ describe('food warnings on the plan', () => {
     })
     await vi.waitFor(() => expect(notices(row(app))).toHaveLength(2))
 
-    row(app).querySelector<HTMLButtonElement>('[data-planned-edit]')!.click()
+    await chooseFromMealMenu(row(app), 'Edit')
     await vi.waitFor(() => expect(document.body.querySelector('[data-plan-edit-form]')).not.toBeNull())
     document.body.querySelector<HTMLElement>('[data-plan-edit-eater] [role="checkbox"]')!.click()
     const save = () => [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => b.textContent?.includes('Save'))!

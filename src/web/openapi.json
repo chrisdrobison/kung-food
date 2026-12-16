@@ -11738,6 +11738,27 @@
               "format": "uuid"
             },
             "description": "For a recipe meal with leftovers, their ids by day then position; they go with it when it is removed. Absent when it has none, and for other meals."
+          },
+          "photo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The recipe\u0027s photo; for leftovers, that of the recipe of the meal they are of. Absent for eating out, when the recipe is gone and when it has none.",
+                "$ref": "#/components/schemas/RecipePhotoDetail"
+              }
+            ]
+          },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The recipe\u0027s total time in minutes, or when it has none but has both prep and cook time, their sum, as the recipe list shows. Absent for leftovers, eating out, a gone recipe and a recipe with no time.",
+            "format": "int32"
           }
         },
         "description": "A meal planned for a day."

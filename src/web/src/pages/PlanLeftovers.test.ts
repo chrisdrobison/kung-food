@@ -4,6 +4,7 @@ import type { PlannedMealDetail, WeekPlanDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
+import { chooseFromMealMenu, mealMenuButton, menuEntriesOf } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -61,17 +62,20 @@ type App = Awaited<ReturnType<typeof open>>
 const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
 const day = (app: App, date: string) => app.root.querySelector<HTMLElement>(`[data-plan-day][data-date="${date}"]`)!
+const mealIn = (app: App, date: string, at = 0) => day(app, date).querySelectorAll('[data-planned-meal]')[at]!
+const ready = (app: App) => vi.waitFor(() => expect(app.root.querySelector('[data-plan-day]')).not.toBeNull())
 const inDialog = (selector: string) => dialog()!.querySelector<HTMLElement>(selector)!
 const choose = (select: HTMLSelectElement, value: string) => {
   select.value = value
   select.dispatchEvent(new Event('change', { bubbles: true }))
 }
+const heading = () => text(dialog()!.querySelector('h2, [role="heading"]'))
 const optionValues = (selector: string) => [...inDialog(`${selector} select`).querySelectorAll('option')].map((option) => (option as HTMLOptionElement).value)
 const posted = (app: App, method: string, path: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
 
 async function planLeftoversFrom(app: App) {
-  await vi.waitFor(() => expect(day(app, tuesday).querySelector('[data-planned-leftovers]')).not.toBeNull())
-  day(app, tuesday).querySelector<HTMLButtonElement>('[data-planned-leftovers]')!.click()
+  await vi.waitFor(() => expect(day(app, tuesday).querySelector('[data-planned-meal]')).not.toBeNull())
+  await chooseFromMealMenu(mealIn(app, tuesday), 'Plan leftovers')
   await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-leftovers-form]')).not.toBeNull())
 }
 
@@ -104,7 +108,8 @@ describe('planning leftovers from a planned meal', () => {
 
     expect(optionValues('[data-plan-leftovers-day]')).toEqual([tuesday, wednesday, thursday, friday, '2026-12-19', '2026-12-20'])
     expect((inDialog('input[name="scale"]') as HTMLInputElement).value).toBe('2')
-    expect(text(inDialog('[data-plan-leftovers-now]'))).toBe('Lentil soup on Tuesday 15 December is at 1× now.')
+    expect(heading()).toBe('Leftovers of Lentil soup')
+    expect(text(inDialog('[data-plan-leftovers-keep-scale]'))).toBe('Leave the scale as it is (1×)')
     expect(text(inDialog('[data-plan-leftovers-says]'))).toBe('Lentil soup on Tuesday 15 December will be changed to 2×.')
     choose(inDialog('[data-plan-leftovers-day] select') as HTMLSelectElement, thursday)
     inDialog('[data-plan-leftovers-confirm]').click()
@@ -112,7 +117,7 @@ describe('planning leftovers from a planned meal', () => {
     await vi.waitFor(() => expect(day(app, thursday).querySelector('[data-planned-meal]')).not.toBeNull())
     expect(sent).toEqual({ day: thursday, kind: 'Leftovers', leftoversOf: 'm1', sourceScale: frac(2) })
     expect(text(day(app, thursday).querySelector('[data-planned-title]'))).toBe('Leftovers of Lentil soup')
-    expect(text(day(app, thursday).querySelector('[data-planned-leftovers-of]'))).toBe('Cooked on Tuesday 15 December')
+    expect(text(day(app, thursday).querySelector('[data-planned-leftovers-of]'))).toBe('Cooked on Tuesday')
     expect(text(day(app, tuesday).querySelector('[data-planned-scale]'))).toBe('2×')
     await vi.waitFor(() => expect(dialog()).toBeNull())
   })
@@ -122,7 +127,7 @@ describe('planning leftovers from a planned meal', () => {
     const app = await open()
     await planLeftoversFrom(app)
     expect((inDialog('input[name="scale"]') as HTMLInputElement).value).toBe('3')
-    expect(text(inDialog('[data-plan-leftovers-now]'))).toContain('1½×')
+    expect(text(inDialog('[data-plan-leftovers-keep-scale]'))).toContain('(1½×)')
   })
 
   it('sends no source scale when the member leaves the scale as it is, and says so', async () => {
@@ -138,7 +143,7 @@ describe('planning leftovers from a planned meal', () => {
     await planLeftoversFrom(app)
 
     inDialog('[data-plan-leftovers-keep-scale] [role="checkbox"]').click()
-    await vi.waitFor(() => expect(text(inDialog('[data-plan-leftovers-says]'))).toBe('Lentil soup on Tuesday 15 December stays at 1×.'))
+    await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-leftovers-says]')).toBeNull())
     expect(dialog()!.querySelector('input[name="scale"]')).toBeNull()
     inDialog('[data-plan-leftovers-confirm]').click()
 
@@ -180,12 +185,13 @@ describe('planning leftovers from a planned meal', () => {
       meal('m4', friday, 0, { recipeGone: true }),
     ])
     const app = await open()
-    await vi.waitFor(() => expect(day(app, tuesday).querySelector('[data-planned-meal]')).not.toBeNull())
+    await ready(app)
 
-    expect(day(app, tuesday).querySelector('[data-planned-leftovers]')).not.toBeNull()
-    expect(day(app, thursday).querySelector('[data-planned-leftovers]')).toBeNull()
-    expect(day(app, wednesday).querySelector('[data-planned-leftovers]')).toBeNull()
-    expect(day(app, friday).querySelector('[data-planned-leftovers]')).toBeNull()
+    const offered = async (date: string) => (await menuEntriesOf(mealMenuButton(mealIn(app, date)))).some((entry) => entry.hasAttribute('data-planned-leftovers'))
+    expect(await offered(tuesday)).toBe(true)
+    expect(await offered(thursday)).toBe(false)
+    expect(await offered(wednesday)).toBe(false)
+    expect(await offered(friday)).toBe(false)
   })
 })
 
@@ -206,11 +212,13 @@ describe('planning leftovers from Add a meal', () => {
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-add-leftovers]')).not.toBeNull())
     inDialog('[data-plan-add-leftovers]').click()
     await vi.waitFor(() => expect(dialog()!.querySelectorAll('[data-plan-leftovers-source]')).toHaveLength(1))
+    expect(heading()).toBe('Leftovers on Thursday 17 December')
     expect(text(inDialog('[data-plan-leftovers-source]'))).toBe('Lentil soup on Tuesday 15 December')
     expect(inDialog('[data-plan-leftovers-source]').getAttribute('data-meal-id')).toBe('m1')
     inDialog('[data-plan-leftovers-source]').click()
 
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-leftovers-form]')).not.toBeNull())
+    expect(heading()).toBe('Leftovers of Lentil soup on Thursday 17 December')
     expect(dialog()!.querySelector('[data-plan-leftovers-day]')).toBeNull()
     expect((inDialog('input[name="scale"]') as HTMLInputElement).value).toBe('2')
     inDialog('[data-plan-leftovers-confirm]').click()
@@ -248,18 +256,16 @@ describe('a leftovers meal on the plan', () => {
     const app = await open()
     await vi.waitFor(() => expect(day(app, thursday).querySelector('[data-planned-meal]')).not.toBeNull())
 
-    const row = day(app, thursday).querySelector('[data-planned-meal]')!
+    const row = mealIn(app, thursday)
     expect(row.getAttribute('data-kind')).toBe('Leftovers')
+    expect(row.querySelector('[data-planned-photo-empty]')).not.toBeNull()
     expect(text(row.querySelector('a[data-planned-title]'))).toBe('Leftovers of Lentil soup')
     expect(row.querySelector('a[data-planned-title]')!.getAttribute('href')).toBe(`/recipes/${soupId}`)
-    expect(text(row.querySelector('[data-planned-leftovers-of]'))).toBe('Cooked on Tuesday 15 December')
+    expect(text(row.querySelector('[data-planned-leftovers-of]'))).toBe('Cooked on Tuesday')
     expect(text(row.querySelector('[data-planned-note]'))).toBe('Packed lunch')
     expect(row.querySelector('[data-planned-scale]')).toBeNull()
-    expect(row.querySelector('[data-planned-cook]')).toBeNull()
-    expect(row.querySelector('[data-planned-leftovers]')).toBeNull()
-    expect(row.querySelector('[data-planned-edit]')).not.toBeNull()
-    expect(row.querySelector('[data-planned-move]')).not.toBeNull()
-    expect(row.querySelector('[data-planned-remove]')).not.toBeNull()
+    const entries = await menuEntriesOf(mealMenuButton(row))
+    expect(entries.map((entry) => entry.textContent!.trim())).toEqual(['Edit', 'Move', 'Remove'])
   })
 
   it('edits who is eating and the note, without a scale field', async () => {
@@ -272,9 +278,9 @@ describe('a leftovers meal on the plan', () => {
         return Response.json(current)
       },
     })
-    await vi.waitFor(() => expect(day(app, thursday).querySelector('[data-planned-edit]')).not.toBeNull())
+    await ready(app)
 
-    day(app, thursday).querySelector<HTMLButtonElement>('[data-planned-edit]')!.click()
+    await chooseFromMealMenu(mealIn(app, thursday), 'Edit')
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-edit-form]')).not.toBeNull())
     expect(dialog()!.querySelector('input[name="scale"]')).toBeNull()
     app.type(inDialog('input[name="note"]') as HTMLInputElement, 'Cold')
@@ -289,12 +295,11 @@ describe('a leftovers meal on the plan', () => {
     const app = await open()
     await vi.waitFor(() => expect(day(app, thursday).querySelector('[data-planned-gone]')).not.toBeNull())
 
-    const row = day(app, thursday).querySelector('[data-planned-meal]')!
+    const row = mealIn(app, thursday)
     expect(text(row.querySelector('[data-planned-title]'))).toBe('Leftovers of Lentil soup')
     expect(row.querySelector('a')).toBeNull()
-    expect(row.querySelector('[data-planned-edit]')).toBeNull()
-    expect(row.querySelector('[data-planned-move]')).toBeNull()
-    expect(row.querySelector('[data-planned-remove]')).not.toBeNull()
+    const entries = await menuEntriesOf(mealMenuButton(row))
+    expect(entries.map((entry) => entry.textContent!.trim())).toEqual(['Remove'])
     expect(day(app, tuesday).querySelector('[data-planned-gone]')).not.toBeNull()
   })
 })
@@ -303,9 +308,9 @@ describe('moving a meal with leftovers', () => {
   it('offers leftovers only the source day and later, and only places after the source on its day', async () => {
     current = plan([source(['l1']), meal('m2', tuesday, 1, { title: 'Soda bread' }), leftovers('l1', thursday, 'm1')])
     const app = await open()
-    await vi.waitFor(() => expect(day(app, thursday).querySelector('[data-planned-move]')).not.toBeNull())
+    await ready(app)
 
-    day(app, thursday).querySelector<HTMLButtonElement>('[data-planned-move]')!.click()
+    await chooseFromMealMenu(mealIn(app, thursday), 'Move')
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-move-form]')).not.toBeNull())
 
     expect(optionValues('[data-plan-move-day]')).toEqual([tuesday, wednesday, thursday, friday, '2026-12-19', '2026-12-20'])
@@ -317,9 +322,9 @@ describe('moving a meal with leftovers', () => {
   it('offers the source only days up to its first leftovers and places before them', async () => {
     current = plan([source(['l1']), leftovers('l1', thursday, 'm1'), meal('m2', thursday, 1, { title: 'Soda bread' })])
     const app = await open()
-    await vi.waitFor(() => expect(day(app, tuesday).querySelector('[data-planned-move]')).not.toBeNull())
+    await ready(app)
 
-    day(app, tuesday).querySelector<HTMLButtonElement>('[data-planned-move]')!.click()
+    await chooseFromMealMenu(mealIn(app, tuesday), 'Move')
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-move-form]')).not.toBeNull())
 
     expect(optionValues('[data-plan-move-day]')).toEqual([monday, tuesday, wednesday, thursday])
@@ -333,9 +338,9 @@ describe('moving a meal with leftovers', () => {
       [`PUT ${week}/meals/l1/place`]: () =>
         problem(409, 'leftovers-before-source', 'Leftovers must come on a later day than the meal they are of, or later on the same day.'),
     })
-    await vi.waitFor(() => expect(day(app, thursday).querySelector('[data-planned-move]')).not.toBeNull())
+    await ready(app)
 
-    day(app, thursday).querySelector<HTMLButtonElement>('[data-planned-move]')!.click()
+    await chooseFromMealMenu(mealIn(app, thursday), 'Move')
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-move-form]')).not.toBeNull())
     ;(inDialog('[data-plan-move-confirm]') as HTMLButtonElement).click()
 
@@ -353,9 +358,9 @@ describe('removing a meal with leftovers', () => {
         return Response.json(current)
       },
     })
-    await vi.waitFor(() => expect(day(app, tuesday).querySelector('[data-planned-remove]')).not.toBeNull())
+    await ready(app)
 
-    day(app, tuesday).querySelector<HTMLButtonElement>('[data-planned-remove]')!.click()
+    await chooseFromMealMenu(mealIn(app, tuesday), 'Remove')
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-remove-confirm]')).not.toBeNull())
 
     expect(text(inDialog('[data-plan-remove-confirm]'))).toBe('Its 2 leftovers go with it: Thursday 17 December, Friday 18 December.')
@@ -369,9 +374,9 @@ describe('removing a meal with leftovers', () => {
   it('keeps everything when the member backs out', async () => {
     current = plan([source(['l1']), leftovers('l1', thursday, 'm1')])
     const app = await open()
-    await vi.waitFor(() => expect(day(app, tuesday).querySelector('[data-planned-remove]')).not.toBeNull())
+    await ready(app)
 
-    day(app, tuesday).querySelector<HTMLButtonElement>('[data-planned-remove]')!.click()
+    await chooseFromMealMenu(mealIn(app, tuesday), 'Remove')
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-remove-confirm]')).not.toBeNull())
     expect(text(inDialog('[data-plan-remove-confirm]'))).toContain('Its 1 leftover goes with it')
     ;[...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes('Keep it'))!.click()
@@ -389,9 +394,9 @@ describe('removing a meal with leftovers', () => {
         return Response.json(current)
       },
     })
-    await vi.waitFor(() => expect(day(app, thursday).querySelector('[data-planned-remove]')).not.toBeNull())
+    await ready(app)
 
-    day(app, thursday).querySelector<HTMLButtonElement>('[data-planned-remove]')!.click()
+    await chooseFromMealMenu(mealIn(app, thursday), 'Remove')
 
     await vi.waitFor(() => expect(day(app, thursday).querySelectorAll('[data-planned-meal]')).toHaveLength(0))
     expect(document.body.querySelector('[data-plan-remove-confirm]')).toBeNull()
@@ -417,12 +422,14 @@ describe('offline', () => {
   it('switches the new controls off', async () => {
     current = plan([source(['l1']), leftovers('l1', thursday, 'm1')])
     const app = await open()
-    await vi.waitFor(() => expect(day(app, tuesday).querySelector('[data-planned-leftovers]')).not.toBeNull())
+    await ready(app)
 
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
     window.dispatchEvent(new Event('offline'))
 
-    await vi.waitFor(() => expect(day(app, tuesday).querySelector<HTMLButtonElement>('[data-planned-leftovers]')!.disabled).toBe(true))
-    expect(day(app, tuesday).querySelector<HTMLButtonElement>('[data-planned-remove]')!.disabled).toBe(true)
+    await vi.waitFor(() => expect(day(app, tuesday).querySelector<HTMLButtonElement>('[data-plan-add]')!.disabled).toBe(true))
+    const entries = await menuEntriesOf(mealMenuButton(mealIn(app, tuesday)))
+    const state = Object.fromEntries(entries.map((entry) => [entry.textContent!.trim(), entry.getAttribute('aria-disabled') === 'true']))
+    expect(state).toEqual({ Cook: false, 'Plan leftovers': true, Edit: true, Move: true, Remove: true })
   })
 })

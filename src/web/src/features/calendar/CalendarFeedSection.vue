@@ -8,7 +8,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
-import { feedAddress, needsConnection, sinceWords, subscribeAddress } from './calendarFeedAddress'
+import { feedAddress, needsConnection, subscribeAddress } from './calendarFeedAddress'
 import { loadFeedStatus, replaceFeedAddress, turnFeedOff, turnFeedOn } from './calendarFeedSource'
 
 const online = useOnline()
@@ -117,15 +117,7 @@ onMounted(() => online.value && void load())
 </script>
 
 <template>
-  <section ref="root" aria-labelledby="calendar-feed" class="rounded-lg border border-line bg-surface p-4 sm:p-6" data-calendar-feed :data-state="state">
-    <div class="flex items-center gap-1">
-      <h2 id="calendar-feed" class="text-lg font-semibold">Calendar feed</h2>
-      <AppInfo label="About the calendar feed" data-calendar-about>
-        <p>Turn the feed on to get an address, then subscribe to it in Apple Calendar, Google Calendar or any app that reads a calendar feed.</p>
-        <p>Each meal shows as an all-day event, from four weeks back to twelve weeks ahead.</p>
-        <p>The address is shown once. If you lose it or it was shared by mistake, make a new address: the old one stops working at once.</p>
-      </AppInfo>
-    </div>
+  <section ref="root" aria-label="Calendar feed" data-calendar-feed :data-state="state">
     <p class="sr-only" role="status" aria-live="polite" data-calendar-announcement>{{ announcement }}</p>
 
     <p v-if="state === 'offline'" class="mt-2 text-ink-muted" data-calendar-offline>{{ needsConnection }}</p>
@@ -136,15 +128,8 @@ onMounted(() => online.value && void load())
     </div>
 
     <template v-else>
-      <template v-if="state === 'off'">
-        <p class="text-ink-muted" data-calendar-explanation>See your planned meals in a calendar app.</p>
-        <AppButton class="mt-4" label="Turn on" :disabled="!online" :loading="working" data-calendar-turn-on @click="turnOn" />
-      </template>
-
-      <template v-else>
-        <p v-if="status?.turnedOnAt" data-calendar-since>On since {{ sinceWords(status.turnedOnAt) }}</p>
-
-        <div v-if="revealed" class="mt-4 space-y-3" data-calendar-revealed>
+      <div v-if="state === 'on'" class="mb-4 space-y-4">
+        <div v-if="revealed" class="space-y-3" data-calendar-revealed>
           <AppField label="Calendar address" :model-value="revealed" readonly autocomplete="off" :input-attrs="{ 'data-calendar-address': '' }" />
           <div class="flex flex-wrap gap-2">
             <AppButton variant="secondary" label="Copy" aria-label="Copy the calendar address" data-calendar-copy @click="copy" />
@@ -160,19 +145,20 @@ onMounted(() => online.value && void load())
           <p class="text-ink-muted" data-calendar-shown-once>The address is shown only now, so copy it or subscribe.</p>
         </div>
 
-        <AppAlert tone="caution" class="mt-4" data-calendar-warning>Anyone with the address can read your meal plan, with no sign-in.</AppAlert>
-
-        <div class="mt-4 flex flex-wrap gap-2">
-          <AppButton
-            variant="secondary"
-            label="Make a new address"
-            :disabled="!online || working"
-            data-calendar-replace
-            @click="ask('replace')"
-          />
+        <AppAlert tone="caution" data-calendar-warning>Anyone with the address can read your meal plan, with no sign-in.</AppAlert>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <AppButton v-if="state === 'off'" label="Turn on" :disabled="!online" :loading="working" data-calendar-turn-on @click="turnOn" />
+        <template v-else>
+          <AppButton variant="secondary" label="Make a new address" :disabled="!online || working" data-calendar-replace @click="ask('replace')" />
           <AppButton variant="secondary" label="Turn off" :disabled="!online || working" data-calendar-off @click="ask('off')" />
-        </div>
-      </template>
+        </template>
+        <AppInfo label="About the calendar feed" data-calendar-about>
+          <p>Turn the feed on to get an address, then subscribe to it in Apple Calendar, Google Calendar or any app that reads a calendar feed.</p>
+          <p>Each meal shows as an all-day event, from four weeks back to twelve weeks ahead.</p>
+          <p>The address is shown once. If you lose it or it was shared by mistake, make a new address: the old one stops working at once.</p>
+        </AppInfo>
+      </div>
 
       <AppAlert v-if="problem" tone="caution" title="Could not change the calendar feed" class="mt-4" data-calendar-problem>{{ problem }}</AppAlert>
     </template>
