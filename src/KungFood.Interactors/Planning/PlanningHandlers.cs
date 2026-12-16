@@ -665,7 +665,8 @@ public static class PlanningHandlers
                     query.PantryFirst,
                     onHand,
                     onHand is null ? null : RecipeFoods.UnrecognisedCounts(lines, catalogue),
-                    stocked is null ? null : PantryRules.Out(stocked)
+                    stocked is null ? null : PantryRules.Out(stocked),
+                    stocked is null ? null : PantryRules.UseByDates(stocked, query.Today)
                 )
             )
         );

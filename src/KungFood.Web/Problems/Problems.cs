@@ -312,6 +312,13 @@ internal static class Problems
         "The amount of a stock is not an exact fraction above 0 with a numerator and a denominator of at most 1,000,000,000, only one part was given, or its unit is not one we know. Nothing is changed."
     );
 
+    internal static readonly Problem PantryUseByInvalid = new(
+        "urn:kungfood:problem:pantry-use-by-invalid",
+        "The use-by date is not valid",
+        StatusCodes.Status400BadRequest,
+        "The use-by date of a stock is before 2000-01-01 or after 2100-12-31, or the stock is out and has no date to set. Nothing is changed."
+    );
+
     internal static readonly Problem PantryOrderInvalid = new(
         "urn:kungfood:problem:pantry-order-invalid",
         "The order of the locations is not valid",

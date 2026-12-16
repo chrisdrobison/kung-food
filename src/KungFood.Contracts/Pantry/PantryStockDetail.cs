@@ -8,11 +8,13 @@ namespace KungFood.Contracts;
 /// <param name="Name">The food's name in the catalogue, or its id when the catalogue no longer has it.</param>
 /// <param name="State">Have, low or out.</param>
 /// <param name="Amount">The exact amount, left out when the household did not give one.</param>
+/// <param name="UseBy">The day it should be used by, left out when there is none. Only a stock that is have or low has one.</param>
 public sealed record PantryStockDetail(
     Guid Id,
     string FoodId,
     string Name,
     StockState State,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        PantryAmount? Amount = null
+        PantryAmount? Amount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? UseBy = null
 );

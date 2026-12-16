@@ -10,6 +10,7 @@ public static class WeekProposalReasons
     public const int Max = 3;
     public const int NamesMax = 3;
     public const int PantryNamesMax = 2;
+    public const int UsesByNamesMax = 2;
 
     private static readonly (Verdict Verdict, string Words)[] Said =
     [
@@ -26,12 +27,15 @@ public static class WeekProposalReasons
         int? readyInMinutes = null,
         WeekLinks? links = null,
         string? asked = null,
-        string? pantry = null
+        string? pantry = null,
+        string? usesBy = null
     )
     {
         List<string> reasons = [];
         if (asked is not null)
             reasons.Add(asked);
+        if (usesBy is not null)
+            reasons.Add(usesBy);
         if (pantry is not null)
             reasons.Add(pantry);
         foreach (var (verdict, words) in Said)
@@ -67,6 +71,20 @@ public static class WeekProposalReasons
                 MealKindType.Meatless => "You asked for a meatless meal",
                 _ => $"You asked for {Group(preference.Meal.Group!.Value)}",
             };
+
+    /// <summary>The words for a pick that uses up food in time: the soonest two, or null when it uses none.</summary>
+    public static string? UsesBy(IReadOnlyList<(string Name, DateOnly Date)> foods) =>
+        foods.Count == 0
+            ? null
+            : "Uses "
+                + string.Join(
+                    " and ",
+                    foods
+                        .OrderBy(f => f.Date)
+                        .ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
+                        .Take(UsesByNamesMax)
+                        .Select(f => $"the {f.Name.ToLowerInvariant()} by {f.Date.DayOfWeek}")
+                );
 
     /// <summary>The words for the pick, or null when they would not be true or helpful.</summary>
     public static string? PantryWords(PantryFit fit)

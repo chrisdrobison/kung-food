@@ -564,6 +564,7 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             stock.Property(s => s.AmountNumerator).HasColumnType("numeric");
             stock.Property(s => s.AmountDenominator).HasColumnType("numeric");
             stock.Property(s => s.AmountUnit).HasMaxLength(20);
+            stock.Property(s => s.UseBy).HasColumnType("date");
             stock
                 .HasIndex(s => new
                 {

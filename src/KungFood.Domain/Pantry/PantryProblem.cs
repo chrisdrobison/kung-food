@@ -11,4 +11,5 @@ public enum PantryProblem
     FoodAlreadyStocked,
     OrderInvalid,
     EntriesInvalid,
+    UseByInvalid,
 }

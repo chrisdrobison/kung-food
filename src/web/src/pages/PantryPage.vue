@@ -34,6 +34,7 @@ const {
   stockFood,
   setState,
   setAmount,
+  setUseBy,
   moveStock,
   removeStock,
 } = usePantry()
@@ -115,6 +116,7 @@ const changeState = async (stockId: string, state: StockState) => {
   if (await run(() => setState(stockId, state))) void say(`${name}: ${state}.`)
 }
 const changeAmount = (stockId: string, amount: PantryAmount | null) => run(() => setAmount(stockId, amount))
+const changeUseBy = (stockId: string, useBy: string | null) => run(() => setUseBy(stockId, useBy))
 
 async function put(food: KnownFoodDetail) {
   const where = chosen.value
@@ -218,6 +220,7 @@ watch(online, (now) => {
               :offline="!online"
               @state="changeState"
               @amount="changeAmount"
+              @use-by="changeUseBy"
               @move="(stockId, locationId) => leaving(location.id, stockId, () => moveStock(stockId, locationId), `Moved ${nameOf(stockId)} to ${locations.find((l) => l.id === locationId)?.name}.`)"
               @remove="(stockId) => leaving(location.id, stockId, () => removeStock(stockId), `Removed ${nameOf(stockId)} from ${location.name}.`)"
             />

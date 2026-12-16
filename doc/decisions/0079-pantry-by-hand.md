@@ -4,7 +4,7 @@ Date: 2026-12-15. Status: accepted.
 
 ## Context
 
-Issue 327, the first slice of the pantry ([plan 06](../plans/06-shopping-pantry-collaboration.md), "Pantry"). Nothing records what is in the house. The plan's decisions stand: locations are the household's own, one food can be stocked in several, stock is fuzzy (have, low, out) with an exact amount opt-in, and the pantry is a soft signal that never blocks a recipe. Out of scope: photo, barcode and receipt capture; moving checked shopping items in; cooking proposing decrements; pantry subtraction on the shopping list; pantry fit; shelf life and expiry; MCP pantry tools; an offline copy and queue; a note on an item; the household export.
+Issue 327, the first slice of the pantry ([plan 06](../plans/06-shopping-pantry-collaboration.md), "Pantry"). Nothing records what is in the house. The plan's decisions stand: locations are the household's own, one food can be stocked in several, stock is fuzzy (have, low, out) with an exact amount opt-in, and the pantry is a soft signal that never blocks a recipe. Out of scope: photo, barcode and receipt capture; moving checked shopping items in; cooking proposing decrements; pantry subtraction on the shopping list; pantry fit; shelf life and expiry (added later: use-by dates are built, see [ADR 0091](0091-use-by-dates.md)); MCP pantry tools; an offline copy and queue; a note on an item; the household export.
 
 ## Decision
 

@@ -30,7 +30,13 @@ public class PantryOverTheApi
                 "Freezer",
                 [
                     new PantryStockView(
-                        new PantryStock(StockId, "green-pea", StockState.Low, null),
+                        new PantryStock(
+                            StockId,
+                            "green-pea",
+                            StockState.Low,
+                            null,
+                            new DateOnly(2026, 12, 18)
+                        ),
                         "Green pea"
                     ),
                 ]
@@ -84,7 +90,7 @@ public class PantryOverTheApi
         await Assert
             .That(freezer.GetProperty("stock")[0].GetRawText())
             .IsEqualTo(
-                $$"""{"id":"{{StockId}}","foodId":"green-pea","name":"Green pea","state":"Low"}"""
+                $$"""{"id":"{{StockId}}","foodId":"green-pea","name":"Green pea","state":"Low","useBy":"2026-12-18"}"""
             );
         await Assert
             .That(
@@ -382,6 +388,26 @@ public class PantryOverTheApi
     }
 
     [Test]
+    public async Task Setting_or_clearing_the_use_by_date_sends_the_day_or_none_on()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<SetPantryStockUseBy>(c =>
+                c.StockId == StockId && c.UseBy == new DateOnly(2026, 12, 18)
+            )
+            .RespondWith(Result.Ok(Listed));
+        site.Bus.WhenInvokedMessageOf<SetPantryStockUseBy>(c => c.UseBy is null)
+            .RespondWith(Result.Ok(Listed));
+
+        var set = await site.Client(Sam)
+            .PutAsJsonAsync($"{Root}/stock/{StockId}/use-by", new { useBy = "2026-12-18" });
+        var cleared = await site.Client(Sam)
+            .PutAsJsonAsync($"{Root}/stock/{StockId}/use-by", new { useBy = (string?)null });
+
+        await Assert.That(set.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(cleared.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
     [Arguments("RemoveLocation")]
     [Arguments("RemoveStock")]
     public async Task Removing_is_a_200_of_the_pantry_as_it_is_now(string endpoint)
@@ -418,6 +444,8 @@ public class PantryOverTheApi
     [Arguments("SetState", "no-such-pantry-stock", 404, null)]
     [Arguments("SetAmount", "pantry-amount-invalid", 400, null)]
     [Arguments("SetAmount", "no-such-pantry-stock", 404, null)]
+    [Arguments("SetUseBy", "pantry-use-by-invalid", 400, null)]
+    [Arguments("SetUseBy", "no-such-pantry-stock", 404, null)]
     [Arguments("MoveStock", "no-such-pantry-stock", 404, null)]
     [Arguments("MoveStock", "no-such-pantry-location", 404, null)]
     [Arguments("MoveStock", "pantry-food-already-stocked", 409, null)]
@@ -494,6 +522,7 @@ public class PantryOverTheApi
             "StockFoods",
             "SetState",
             "SetAmount",
+            "SetUseBy",
             "MoveStock",
             "RemoveStock",
             "Photos",
@@ -536,6 +565,11 @@ public class PantryOverTheApi
             ),
             "SetState" => (HttpMethod.Put, $"{Root}/stock/{StockId}/state", new { state = "Low" }),
             "SetAmount" => (HttpMethod.Put, $"{Root}/stock/{StockId}/amount", new { }),
+            "SetUseBy" => (
+                HttpMethod.Put,
+                $"{Root}/stock/{StockId}/use-by",
+                new { useBy = "2026-12-18" }
+            ),
             "MoveStock" => (
                 HttpMethod.Put,
                 $"{Root}/stock/{StockId}/location",
@@ -607,6 +641,9 @@ public class PantryOverTheApi
             case "SetAmount":
                 site.Bus.WhenInvokedMessageOf<SetPantryStockAmount>().RespondWith(answer);
                 break;
+            case "SetUseBy":
+                site.Bus.WhenInvokedMessageOf<SetPantryStockUseBy>().RespondWith(answer);
+                break;
             case "MoveStock":
                 site.Bus.WhenInvokedMessageOf<MovePantryStock>().RespondWith(answer);
                 break;
@@ -631,6 +668,7 @@ public class PantryOverTheApi
             "pantry-food-unknown" => new PantryFoodUnknown(),
             "pantry-food-already-stocked" => new PantryFoodAlreadyStocked(),
             "pantry-amount-invalid" => new PantryAmountInvalid(),
+            "pantry-use-by-invalid" => new PantryUseByInvalid(),
             "pantry-order-invalid" => new PantryOrderInvalid(),
             "pantry-entries-invalid" => new PantryEntriesInvalid(),
             "pantry-photos-invalid" => new PantryPhotosInvalid(),

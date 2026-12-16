@@ -5322,12 +5322,107 @@
         }
       }
     },
+    "/api/households/{householdId}/pantry/stock/{stockId}/use-by": {
+      "put": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Sets or clears the use-by date of a stock.",
+        "description": "A stock that is out has no date: marking it out clears it. A past date is allowed; the year is from 2000 to 2100. Setting the date it has changes nothing.",
+        "operationId": "SetPantryStockUseBy",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "stockId",
+            "in": "path",
+            "description": "The stock\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The day, or null to clear it.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockUseBy"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockUseBy"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockUseBy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The pantry as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantryDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The date is out of range or the stock is out (\u0060pantry-use-by-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such stock in its pantry.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/pantry/stock/{stockId}/location": {
       "put": {
         "tags": [
           "Pantry"
         ],
-        "summary": "Moves a stock to another location, keeping its state and amount.",
+        "summary": "Moves a stock to another location, keeping its state, amount and use-by date.",
         "operationId": "MovePantryStock",
         "parameters": [
           {
@@ -7819,7 +7914,7 @@
           "WeekPlans"
         ],
         "summary": "Proposes recipes for days of a week.",
-        "description": "Chosen by code from the household\u0027s recipes, what each eater last said of them, when each was last cooked and what the week and\nthe week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an\nanswer. A recipe already planned in the week is never proposed, nor one in \u0060without\u0060, nor on a day when someone eating that day is allergic to or avoids\na food in it, when it takes longer than that day\u0027s time limit, or when someone eating that day refused it at both of their last two verdicts. \u0060nights\u0060 say who eats and the\nlimit for some days; the rest are for everyone with no limit. \u0060locked\u0060 keeps picks of an earlier answer: they stay on their days, count for the week\u0027s variety and overlap, are never proposed for another day and have no alternates, and only\nthe other days are chosen; a kept pick is checked against the rules of its night as it is now. \u0060leftoversNights\u0060 gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;\nfewer are given when too few days have such a pick. \u0060preferences\u0060 are wishes for the week, at most 12, kept by points that outweigh the others, so they never break a night\u0027s rules: \u0060nights\u0060 (between \u0060min\u0060 and \u0060max\u0060 meals of a \u0060meal\u0060 kind: a tag, a protein group or meatless), \u0060day\u0060 (that day\u0027s pick is of the kind), \u0060use-food\u0060 (recipes with a catalogue food are preferred) and \u0060avoid-food\u0060 (a recipe with the food is never proposed or offered as an alternate). Each comes back in \u0060preferences\u0060 in the order asked, with whether the week meets it. \u0060pantryFirst\u0060 (\u0060off\u0060, \u0060some\u0060 or \u0060most\u0060; \u0060off\u0060 when left out) prefers recipes with less to buy given the household\u0027s pantry: a food counts as on hand when it is have or low in some location, spices, oils and baking staples are never to buy, and the setting only moves picks by a few points, so it never removes a recipe, breaks a night\u0027s rules or outweighs a wish; a pick says so when the pantry has its main foods. The same facts always give the same answer.\nIt changes nothing, and is a POST only because of its body. The client passes its own date as \u0060today\u0060.",
+        "description": "Chosen by code from the household\u0027s recipes, what each eater last said of them, when each was last cooked and what the week and\nthe week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an\nanswer. A recipe already planned in the week is never proposed, nor one in \u0060without\u0060, nor on a day when someone eating that day is allergic to or avoids\na food in it, when it takes longer than that day\u0027s time limit, or when someone eating that day refused it at both of their last two verdicts. \u0060nights\u0060 say who eats and the\nlimit for some days; the rest are for everyone with no limit. \u0060locked\u0060 keeps picks of an earlier answer: they stay on their days, count for the week\u0027s variety and overlap, are never proposed for another day and have no alternates, and only\nthe other days are chosen; a kept pick is checked against the rules of its night as it is now. \u0060leftoversNights\u0060 gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;\nfewer are given when too few days have such a pick. \u0060preferences\u0060 are wishes for the week, at most 12, kept by points that outweigh the others, so they never break a night\u0027s rules: \u0060nights\u0060 (between \u0060min\u0060 and \u0060max\u0060 meals of a \u0060meal\u0060 kind: a tag, a protein group or meatless), \u0060day\u0060 (that day\u0027s pick is of the kind), \u0060use-food\u0060 (recipes with a catalogue food are preferred) and \u0060avoid-food\u0060 (a recipe with the food is never proposed or offered as an alternate). Each comes back in \u0060preferences\u0060 in the order asked, with whether the week meets it. \u0060pantryFirst\u0060 (\u0060off\u0060, \u0060some\u0060 or \u0060most\u0060; \u0060off\u0060 when left out) prefers recipes with less to buy given the household\u0027s pantry: a food counts as on hand when it is have or low in some location, spices, oils and baking staples are never to buy, and the setting only moves picks by a few points, so it never removes a recipe, breaks a night\u0027s rules or outweighs a wish; a pick says so when the pantry has its main foods. Except when \u0060off\u0060, a food of the pantry dated from today to the week\u0027s Sunday is to be used up: the first meal that uses it on or before its date earns week points (6 for \u0060some\u0060, 20 for \u0060most\u0060, for at most 3 foods a meal), still never above a wish, and says \u0022Uses the chicken thigh by Thursday\u0022; a food counts as on hand on a night only up to its last date. The same facts always give the same answer.\nIt changes nothing, and is a POST only because of its body. The client passes its own date as \u0060today\u0060.",
         "operationId": "ProposeWeek",
         "parameters": [
           {
@@ -11619,6 +11714,14 @@
                 "$ref": "#/components/schemas/PantryAmount"
               }
             ]
+          },
+          "useBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it should be used by, left out when there is none. Only a stock that is have or low has one.",
+            "format": "date"
           }
         },
         "description": "A food in a location."
@@ -11649,6 +11752,23 @@
           }
         },
         "description": "The state to set on a stock."
+      },
+      "PantryStockUseBy": {
+        "required": [
+          "useBy"
+        ],
+        "type": "object",
+        "properties": {
+          "useBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day, such as \u00602026-12-18\u0060, or null to clear it.",
+            "format": "date"
+          }
+        },
+        "description": "The use-by date to set on a stock."
       },
       "PhotoState": {
         "enum": [
@@ -14277,7 +14397,7 @@
                 "type": "null"
               },
               {
-                "description": "How much to prefer recipes whose main foods are in the pantry, \u0060off\u0060 by default. A preference, not a rule: it never removes a recipe, breaks a night\u0027s rules or outweighs a wish. The pantry is not read when it is \u0060off\u0060.",
+                "description": "How much to prefer recipes whose main foods are in the pantry, \u0060off\u0060 by default. A preference, not a rule: it never removes a recipe, breaks a night\u0027s rules or outweighs a wish. The pantry, with its use-by dates, is not read when it is \u0060off\u0060.",
                 "$ref": "#/components/schemas/ProposalPantryFirst"
               }
             ]

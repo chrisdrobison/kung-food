@@ -353,7 +353,34 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
             )
         );
 
-    /// <summary>Moves a stock to another location, keeping its state and amount.</summary>
+    /// <summary>Sets or clears the use-by date of a stock.</summary>
+    /// <remarks>A stock that is out has no date: marking it out clears it. A past date is allowed; the year is from 2000 to 2100. Setting the date it has changes nothing.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="stockId">The stock's id.</param>
+    /// <param name="request">The day, or null to clear it.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">The date is out of range or the stock is out (`pantry-use-by-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such stock in its pantry.</response>
+    [HttpPut("stock/{stockId:guid}/use-by", Name = "SetPantryStockUseBy")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> SetStockUseBy(
+        Guid householdId,
+        Guid stockId,
+        PantryStockUseBy request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                new SetPantryStockUseBy(HttpContext.Caller(), stockId, request.UseBy),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Moves a stock to another location, keeping its state, amount and use-by date.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="stockId">The stock's id.</param>
     /// <param name="request">The location to move it to.</param>
@@ -480,6 +507,13 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
                     Problems.PantryAmountInvalid.Status,
                     Problems.PantryAmountInvalid.Refusing(
                         "The amount must be an exact fraction above 0, with a unit we know or none."
+                    )
+                );
+            case PantryUseByInvalid:
+                return StatusCode(
+                    Problems.PantryUseByInvalid.Status,
+                    Problems.PantryUseByInvalid.Refusing(
+                        "Give a day from 2000 to 2100 for a stock that is have or low, or none to clear it."
                     )
                 );
             case PantryEntriesInvalid:

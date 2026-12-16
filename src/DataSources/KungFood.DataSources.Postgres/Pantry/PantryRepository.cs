@@ -134,6 +134,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
             AmountNumerator = stock.Amount?.Lo.Numerator,
             AmountDenominator = stock.Amount?.Lo.Denominator,
             AmountUnit = stock.Amount?.Unit?.Code,
+            UseBy = stock.UseBy,
         };
 
     private static Domain.Pantry.PantryStock ToDomain(PantryStock row) =>
@@ -146,6 +147,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
                     new Rational(numerator, denominator),
                     row.AmountUnit is null ? null : Unit.Find(row.AmountUnit)
                 )
-                : null
+                : null,
+            row.UseBy
         );
 }

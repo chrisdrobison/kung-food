@@ -2,7 +2,7 @@
 
 Date: 2026-12-15. Status: accepted.
 
-Added later: see [0090](0090-pantry-fit-on-recipes.md): `PantryFit` is now built on one rule shared with the recipe page, and a staple the pantry lists as out counts as to buy.
+Added later: see [0091](0091-use-by-dates.md): with a pantry setting, use-by dates add week points for using food in time and make a food on hand only up to its last date. See [0090](0090-pantry-fit-on-recipes.md): `PantryFit` is now built on one rule shared with the recipe page, and a staple the pantry lists as out counts as to buy.
 
 ## Context
 

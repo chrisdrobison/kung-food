@@ -301,6 +301,22 @@ public static class PantryHandlers
     }
 
     public static Task<Result<PantryView>> Handle(
+        SetPantryStockUseBy command,
+        IPantryRepository pantry,
+        IHouseholdNotices notices,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    ) =>
+        ChangeAsync(
+            command.Caller,
+            current => PantryRules.SetUseBy(current, command.StockId, command.UseBy),
+            pantry,
+            notices,
+            foods,
+            cancellationToken
+        );
+
+    public static Task<Result<PantryView>> Handle(
         MovePantryStock command,
         IPantryRepository pantry,
         IHouseholdNotices notices,
@@ -386,6 +402,7 @@ public static class PantryHandlers
             PantryProblem.FoodAlreadyStocked => new PantryFoodAlreadyStocked(),
             PantryProblem.OrderInvalid => new PantryOrderInvalid(),
             PantryProblem.EntriesInvalid => new PantryEntriesInvalid(),
+            PantryProblem.UseByInvalid => new PantryUseByInvalid(),
             _ => throw new ArgumentOutOfRangeException(nameof(problem)),
         };
 }

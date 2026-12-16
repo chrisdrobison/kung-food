@@ -112,6 +112,30 @@ public class StockingThePantryByHand
     }
 
     [Test]
+    public async Task A_use_by_date_is_read_back_by_the_next_read_and_changes_the_version_once()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var fridge = (await App.AddLocation(sam, "Fridge")).Value.Location("Fridge");
+        var milk = (await App.Stock(sam, fridge.Id, "milk"))
+            .Value.Stocked("Fridge", "milk")
+            .Stock.Id;
+        var friday = new DateOnly(2026, 12, 18);
+
+        var set = await App.Send<Result<PantryView>>(new SetPantryStockUseBy(sam, milk, friday));
+        var again = await App.Send<Result<PantryView>>(new SetPantryStockUseBy(sam, milk, friday));
+        var refused = await App.Send<Result<PantryView>>(
+            new SetPantryStockUseBy(sam, milk, new DateOnly(1999, 12, 31))
+        );
+
+        await Assert
+            .That((await App.Pantry(sam)).Stocked("Fridge", "milk").Stock.UseBy)
+            .IsEqualTo(friday);
+        await Assert.That(set.Value.Version).IsEqualTo(3);
+        await Assert.That(again.Value.Version).IsEqualTo(3);
+        await Assert.That(refused.IsFailed).IsTrue();
+    }
+
+    [Test]
     public async Task One_food_may_be_in_several_locations_but_only_once_in_each()
     {
         var sam = await App.NewHouseholdAsync();

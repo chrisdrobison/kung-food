@@ -1,3 +1,4 @@
+using KungFood.Domain.Pantry;
 using KungFood.Domain.Recipes;
 
 namespace KungFood.Domain.Planning;
@@ -13,6 +14,8 @@ namespace KungFood.Domain.Planning;
 /// recipes with little to buy; <paramref name="OnHand"/> are the catalogue food ids the pantry has and
 /// <paramref name="UnrecognisedByRecipe"/> counts each recipe's lines the catalogue does not know; neither is read when it is off.
 /// <paramref name="OutOfStock"/> are the foods the pantry lists with none anywhere, which make a staple to buy.
+/// <paramref name="UseBy"/> are the dates of each food on hand; a food is on hand on a night only up to its last day, and one dated
+/// from today to the Sunday of the week is to be used up. Neither is read when the pantry is off.
 /// </summary>
 public sealed record WeekProposalFacts(
     IReadOnlyList<ProposalRecipe> Recipes,
@@ -31,5 +34,6 @@ public sealed record WeekProposalFacts(
     PantryFirst PantryFirst = PantryFirst.Off,
     IReadOnlySet<string>? OnHand = null,
     IReadOnlyDictionary<Guid, int>? UnrecognisedByRecipe = null,
-    IReadOnlySet<string>? OutOfStock = null
+    IReadOnlySet<string>? OutOfStock = null,
+    IReadOnlyDictionary<string, FoodUseBy>? UseBy = null
 );

@@ -6,6 +6,7 @@ defineProps<{ location: PantryLocationDetail; others: PantryLocationDetail[]; lo
 const emit = defineEmits<{
   state: [stockId: string, state: StockState]
   amount: [stockId: string, amount: PantryAmount | null]
+  useBy: [stockId: string, useBy: string | null]
   move: [stockId: string, locationId: string]
   remove: [stockId: string]
 }>()
@@ -25,6 +26,7 @@ const emit = defineEmits<{
         :offline="offline"
         @state="(state) => emit('state', stock.id, state)"
         @amount="(amount) => emit('amount', stock.id, amount)"
+        @use-by="(useBy) => emit('useBy', stock.id, useBy)"
         @move="(locationId) => emit('move', stock.id, locationId)"
         @remove="emit('remove', stock.id)"
       />
