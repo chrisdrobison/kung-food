@@ -8,7 +8,7 @@ defineProps<{ label: string; error?: string; describedby?: string }>()
 
 <template>
   <div class="space-y-1">
-    <UCheckbox v-model="model" :label="label" size="xl" :aria-describedby="describedby" :ui="{ root: 'min-h-11 items-center' }">
+    <UCheckbox v-model="model" :label="label" size="md" :aria-describedby="describedby" :ui="{ root: 'min-h-(--kf-target) items-center', base: 'size-(--kf-check)', icon: 'size-[calc(var(--kf-check)*0.9)]', container: 'relative z-10 h-auto', wrapper: 'text-(length:--kf-control-text)', label: 'after:absolute after:inset-0' }">
       <template v-if="$slots.label" #label><slot name="label" /></template>
     </UCheckbox>
     <p v-if="error" :id="describedby" role="alert" class="font-medium text-ink">{{ error }}</p>

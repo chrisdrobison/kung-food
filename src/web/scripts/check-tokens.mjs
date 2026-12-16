@@ -14,14 +14,17 @@ const cssFiles = files.filter((f) => f.endsWith('.css'))
 const fontFiles = files.filter((f) => f.endsWith('.woff2'))
 
 const expected = {
-  ground: '#F5F6F1',
+  ground: '#FBFCFA',
   surface: '#FFFFFF',
-  sunken: '#E7ECE7',
-  line: '#D5DDD6',
-  ink: '#16211C',
-  muted: '#3B4A43',
+  sidebar: '#F5F7F3',
+  sunken: '#EFF2ED',
+  line: '#DFE5DF',
+  ink: '#141D18',
+  muted: '#56635B',
   primary: '#173F30',
-  highlight: '#F2B632',
+  onPrimary: '#FFFFFF',
+  accentSoft: '#E3EFE8',
+  accentSoftInk: '#173F30',
 }
 
 const root = postcss.parse(cssFiles.map((f) => readFileSync(join(assets, f), 'utf8')).join('\n'))
@@ -92,15 +95,16 @@ const attempt = (name, fn, wanted) => {
 }
 
 attempt('solid primary button background (.bg-primary)', () => hex(ruleValue('.bg-primary', 'background-color')), expected.primary)
-attempt('solid primary button text (.text-inverted)', () => hex(ruleValue('.text-inverted', 'color')), expected.surface)
+attempt('solid primary button text (.text-inverted)', () => hex(ruleValue('.text-inverted', 'color')), expected.onPrimary)
 attempt('page ground (body background)', () => hex(ruleValue('body', 'background-color')), expected.ground)
 attempt('page ink (body color)', () => hex(ruleValue('body', 'color')), expected.ink)
 attempt('surface (.bg-default)', () => hex(ruleValue('.bg-default', 'background-color')), expected.surface)
 attempt('sunken (.bg-elevated)', () => hex(ruleValue('.bg-elevated', 'background-color')), expected.sunken)
 attempt('line (.border-default)', () => hex(ruleValue('.border-default', 'border-color')), expected.line)
 attempt('muted ink (.text-muted)', () => hex(ruleValue('.text-muted', 'color')), expected.muted)
-attempt('highlight (.bg-highlight)', () => hex(ruleValue('.bg-highlight', 'background-color')), expected.highlight)
-attempt('secondary colour (--ui-secondary)', () => hex(resolve('var(--ui-secondary)')), expected.highlight)
+attempt('side bar (.bg-sidebar)', () => hex(ruleValue('.bg-sidebar', 'background-color')), expected.sidebar)
+attempt('current destination ground (.bg-accent-soft)', () => hex(ruleValue('.bg-accent-soft', 'background-color')), expected.accentSoft)
+attempt('current destination text (.text-accent-soft-ink)', () => hex(ruleValue('.text-accent-soft-ink', 'color')), expected.accentSoftInk)
 
 const family = (v) => v.split(',')[0].replace(/["']/g, '').trim()
 attempt('body font', () => family(resolve(ruleValue('html', 'font-family'))), 'Inter Variable')

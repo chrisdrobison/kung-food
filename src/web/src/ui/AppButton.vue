@@ -10,6 +10,7 @@ const props = withDefaults(
     to?: ButtonProps['to']
     external?: boolean
     variant?: 'primary' | 'secondary' | 'quiet' | 'danger'
+    small?: boolean
     icon?: AppIconName
     type?: 'button' | 'submit'
     disabled?: boolean
@@ -23,13 +24,13 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
 const style = computed(() => {
   switch (props.variant) {
     case 'secondary':
-      return { color: 'neutral', variant: 'outline' } as const
+      return { color: 'neutral', variant: 'outline', extra: 'ring-default' } as const
     case 'quiet':
-      return { color: 'neutral', variant: 'ghost' } as const
+      return { color: 'neutral', variant: 'ghost', extra: '' } as const
     case 'danger':
-      return { color: 'error', variant: 'solid' } as const
+      return { color: 'error', variant: 'solid', extra: '' } as const
     default:
-      return { color: 'primary', variant: 'solid' } as const
+      return { color: 'primary', variant: 'solid', extra: '' } as const
   }
 })
 </script>
@@ -45,8 +46,13 @@ const style = computed(() => {
     :loading="props.loading"
     :color="style.color"
     :variant="style.variant"
-    size="xl"
-    class="min-h-11 min-w-11 justify-center"
+    size="md"
+    :ui="{ leadingIcon: 'size-(--kf-icon)', trailingIcon: 'size-(--kf-icon)' }"
+    :class="[
+      'kf-hit justify-center gap-2 px-(--kf-px) text-(length:--kf-control-text)',
+      props.small ? 'min-h-(--kf-control-sm) min-w-(--kf-control-sm) py-(--kf-py-sm)' : 'min-h-(--kf-control) min-w-(--kf-control) py-(--kf-py)',
+      style.extra,
+    ]"
     @click="emit('click', $event)"
   />
 </template>

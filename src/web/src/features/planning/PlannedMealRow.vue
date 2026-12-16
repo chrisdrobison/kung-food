@@ -85,7 +85,7 @@ async function take() {
       <RouterLink
         v-if="meal.kind !== 'EatingOut' && !meal.recipeGone"
         :to="`/recipes/${meal.recipeId}`"
-        class="inline-flex min-h-11 items-center text-lg font-semibold underline break-words"
+        class="inline-flex min-h-(--kf-target) items-center text-lg font-semibold underline break-words"
         data-planned-title
         >{{ name }}</RouterLink
       >

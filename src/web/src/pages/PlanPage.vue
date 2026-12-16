@@ -123,11 +123,10 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
 <template>
   <div ref="root" class="p-4 md:p-6" data-plan-page>
     <h1 class="text-2xl font-semibold">Plan</h1>
-    <div class="mt-2 h-1 w-12 rounded-full bg-highlight" />
 
     <div class="mt-4 flex flex-wrap items-center gap-2" data-plan-week :data-week="monday">
       <AppButton variant="secondary" label="Previous week" data-plan-prev @click="go(addDays(monday, -7))" />
-      <p class="min-w-0 flex-1 text-center text-lg font-semibold" data-plan-week-title>{{ weekInWords(monday) }}</p>
+      <p class="order-first min-w-0 basis-full text-lg font-semibold sm:order-none sm:flex-1 sm:text-center" data-plan-week-title>{{ weekInWords(monday) }}</p>
       <AppButton variant="secondary" label="Next week" data-plan-next @click="go(addDays(monday, 7))" />
       <AppButton
         variant="quiet"
@@ -156,7 +155,7 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
           <RouterLink
             v-if="waitingLast > 0"
             :to="{ name: 'plan', params: { week: previousMonday } }"
-            class="inline-flex min-h-11 items-center underline"
+            class="inline-flex min-h-(--kf-target) items-center underline"
             data-plan-waiting-last-week
             >Go to last week</RouterLink
           >

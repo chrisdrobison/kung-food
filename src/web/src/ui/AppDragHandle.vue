@@ -5,5 +5,5 @@ defineProps<{ kind: string }>()
 </script>
 
 <template>
-  <AppButton variant="quiet" icon="lucide:grip-vertical" class="cursor-grab touch-none" :data-sort-handle="kind" />
+  <AppButton variant="quiet" small icon="lucide:grip-vertical" class="cursor-grab touch-none" :data-sort-handle="kind" />
 </template>

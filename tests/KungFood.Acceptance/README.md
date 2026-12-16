@@ -31,6 +31,8 @@ Keeping suggestions (`Features/SuggestingMeals.feature`, third scenario): a memb
 
 People who eat here (`Features/PeopleWhoEatHere.feature`, `Screens/PeopleScreen.cs`): a member adds a child on the account page, sees them under the foods someone does not eat, finds a verdict row for them in the cook form, and removes them after the question. The cook form is closed before the next page is opened.
 
+Control sizes (`Features/ControlSizes.feature`, `Screens/ControlSizesScreen.cs`): with a mouse the recipe list's buttons and search field are 34 px high; in the `@phone` context every button, link and field on the same screen has a tap area of at least 44 by 44 px, measured by where a tap lands at the middle of each edge of that area (a field's label counts as part of it).
+
 ## References
 
 `AppHost`, to start the system through `Aspire.Hosting.Testing` (hard rule 7), and `KungFood.StandIns`, which holds the stand-in Google and references no project of ours. It references nothing else of ours and never reads the database; `AcceptanceRules` enforces both, and that the stand-ins reference nothing of ours, so sharing them with the integration tests does not open a way into the system.

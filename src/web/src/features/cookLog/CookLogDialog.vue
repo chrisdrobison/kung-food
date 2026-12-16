@@ -183,7 +183,6 @@ async function save() {
           :label="`Note on ${row.name}'s verdict`"
           :name="`verdict-note-${row.id}`"
           autocomplete="off"
-          compact
           :hint="`At most ${VERDICT_NOTE_MAX_LENGTH} characters`"
         />
       </fieldset>

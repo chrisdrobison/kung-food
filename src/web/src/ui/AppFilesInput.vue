@@ -27,8 +27,8 @@ watch(model, (files) => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-1.5">
-    <label :for="id" class="block text-base font-medium text-ink">{{ label }}</label>
+  <div class="flex flex-col">
+    <label :for="id" class="block pb-1.5 text-sm font-medium text-ink">{{ label }}</label>
     <p v-if="hint" :id="`${id}-hint`" class="text-sm text-ink-muted">
       {{ hint }}
     </p>
@@ -42,7 +42,7 @@ watch(model, (files) => {
       :disabled="disabled"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="[hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined"
-      class="min-h-11 w-full min-w-0 rounded-md border border-line-strong bg-surface p-1.5 text-base text-ink file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border-0 file:bg-sunken file:px-3 file:text-base file:font-medium file:text-ink"
+      class="min-h-(--kf-control) w-full min-w-0 rounded-md border border-line-strong bg-surface p-1 text-(length:--kf-field-text) text-ink file:mr-3 file:min-h-(--kf-control-sm) file:cursor-pointer file:rounded-md file:border-0 file:bg-sunken file:px-3 file:text-(length:--kf-field-text) file:font-medium file:text-ink"
       @change="changed"
     />
     <p v-if="chosen" class="break-all text-sm text-ink-muted" data-files-chosen>

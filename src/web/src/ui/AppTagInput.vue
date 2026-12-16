@@ -86,18 +86,18 @@ async function remove(label: string) {
 </script>
 
 <template>
-  <UFormField :label="label" :hint="hint" :error="error">
-    <ul v-if="tags.length > 0" class="mb-2 flex flex-wrap gap-2" data-tag-chips>
+  <UFormField :label="label" :hint="hint" :error="error" :ui="{ label: 'block flex-1 pb-1', container: 'mt-0' }">
+    <ul v-if="tags.length > 0" class="mb-2 flex flex-wrap gap-2 pointer-coarse:gap-3" data-tag-chips>
       <li
         v-for="tag in tags"
         :key="tag"
         data-tag-chip
-        class="flex min-h-11 items-center gap-1 rounded-full bg-sunken py-1 pr-1 pl-3 text-ink ring-1 ring-line"
+        class="flex min-h-(--kf-chip) items-center gap-1 rounded-full bg-sunken pr-0.5 pl-3 text-ink ring-1 ring-line"
       >
         <span class="break-all">{{ tag }}</span>
         <button
           type="button"
-          class="kf-focus-host flex min-h-11 min-w-11 items-center justify-center rounded-full"
+          class="kf-focus-host kf-hit flex min-h-(--kf-chip) min-w-(--kf-chip) items-center justify-center rounded-full"
           :aria-label="`Remove tag ${tag}`"
           :disabled="disabled"
           @click="remove(tag)"
@@ -114,9 +114,9 @@ async function remove(label: string) {
       :disabled="disabled"
       autocomplete="off"
       enterkeyhint="done"
-      size="xl"
+      size="md"
       class="w-full"
-      :ui="{ base: 'min-h-11' }"
+      :ui="{ base: 'min-h-(--kf-control) px-(--kf-px) text-(length:--kf-field-text)' }"
       role="combobox"
       aria-autocomplete="list"
       :aria-expanded="open"
@@ -142,7 +142,7 @@ async function remove(label: string) {
         role="option"
         :aria-selected="at === active"
         data-tag-suggestion
-        class="flex min-h-11 cursor-pointer items-center px-3 py-2 text-base"
+        class="flex min-h-(--kf-target) cursor-pointer items-center px-3 py-2 text-base"
         :class="at === active ? 'bg-sunken' : ''"
         @mousedown.prevent
         @click="pick(suggestion)"

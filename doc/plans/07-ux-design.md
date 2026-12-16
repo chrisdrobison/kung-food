@@ -12,7 +12,7 @@ Mock-ups: https://claude.ai/artifact/Te3FPQ1fXSwoW2atW5vnfP (a design canvas, pr
 4. **Scale and unit controls sit on the ingredient panel**, not in a menu: half, one, double, a custom factor, and "scale by ingredient".
 5. **Pantry status is on every ingredient line**: have, substitute available, buy. Status is a labelled chip, never colour alone.
 6. **Cook mode is its own full-screen layout**: one step in large type, the ingredients for that step, timers, screen stays on.
-7. Touch targets are at least 44 px. Text contrast meets WCAG AA. Light and dark themes come from the same tokens.
+7. Control sizes follow the pointer: dense with a mouse, and on touch a tap area of at least 44 px ([ADR 0084](../decisions/0084-control-sizes-follow-the-pointer.md)). Text contrast meets WCAG AA. Light and dark themes come from the same tokens.
 
 ## The three directions
 
@@ -28,58 +28,60 @@ Mock-ups: https://claude.ai/artifact/Te3FPQ1fXSwoW2atW5vnfP (a design canvas, pr
 | Best at | Information density on desktop | Photos and browsing | Cooking with messy hands, evenings |
 | Weakest at | Can feel plain without photos | Lower density; more scrolling | Long reading and editing sessions |
 
-## Decision (2026-12-06)
+## Decision (2026-12-06, palette and sizes revised 2026-12-15)
 
-Mise's layout and type with Market's colours, and Night Kitchen for cook mode and the dark theme.
+Mise's layout and type with a forest-green palette in both themes. Night Kitchen's charcoal and amber are cook mode's alone. [ADR 0084](../decisions/0084-control-sizes-follow-the-pointer.md) records the revision.
 
-| Token | Light (Mise layout, Market colours) | Dark (Night Kitchen) |
-|---|---|---|
-| Ground | Pale sage `#F5F6F1` | Charcoal `#121416` |
-| Surface | White `#FFFFFF` | `#1C1F23` |
-| Sunken surface | `#E7ECE7` | `#24282D` |
-| Line | `#D5DDD6` | `#2E3338` |
-| Ink | `#16211C` | `#F2F3F4` |
-| Muted ink | `#3B4A43` | `#A8B0B8` |
-| Primary | Forest green `#173F30` | Amber `#FFB020` |
-| Highlight | Saffron `#F2B632` | Teal `#5EEAD4` |
-| Headings | Space Grotesk | Manrope |
-| Body | Inter | Manrope |
+| Token | Light | Dark | Cook mode |
+|---|---|---|---|
+| Ground | `#FBFCFA` | `#101412` | `#121416` |
+| Surface | White `#FFFFFF` | `#171C19` | `#1C1F23` |
+| Side bar | `#F5F7F3` | `#0C100E` | `#121416` |
+| Sunken surface | `#EFF2ED` | `#1F2622` | `#24282D` |
+| Line | `#DFE5DF` | `#2A332E` | `#2E3338` |
+| Strong line (fields) | `#7D8B82` | `#708077` | `#6B7580` |
+| Ink | `#141D18` | `#EEF2EF` | `#F2F3F4` |
+| Muted ink | `#56635B` | `#A3AFA8` | `#A8B0B8` |
+| Primary | Forest green `#173F30` | Green `#7FCBA5` | Amber `#FFB020` |
+| On primary | `#FFFFFF` | `#08201A` | `#1C1F23` |
+| Accent soft, its text | `#E3EFE8`, `#173F30` | `#1D3A2C`, `#B8E8D0` | `#3A2C0A`, `#FFD98C` |
+| Headings | Space Grotesk | Space Grotesk | Space Grotesk |
+| Body | Inter | Inter | Inter |
 
-The owner chose Market's palette because it is easier on the eyes than Mise's white and red. The canvas artboards for direction A now show this combination; B's own boards are kept for reference.
+Saffron means caution only (the chip tones). The side bar, current destination and the soft accent are new roles; the saffron "highlight" role and the bars under titles are gone.
 
 ### App shell
 
 - Window 64 rem (1024 px) and wider: left sidebar of 15 rem with the four destinations as icon and label rows, and the content to its right. Narrower: a bottom bar with the four destinations as icon over label, padded for the device's safe areas. Both show the same items in the same order: Recipes, Plan, Pantry, List, then the account entry (see below).
-- The current destination has `aria-current="page"`, a sunken background, bold text and a saffron bar, so it never relies on colour alone. A recipe page keeps Recipes current.
+- The current destination has `aria-current="page"`, bold text on the soft accent ground, so it never relies on colour alone. The desktop side bar has its own ground (side bar). A recipe page keeps Recipes current.
 - Recipe panels follow their container, not the window: three columns (Ingredients, Method, Context) from 900 px of content width, tabs (Ingredients, Method, Notes) below. At 1360 px the sidebar leaves about 1120 px, so three columns; at 390 px, tabs with the bottom bar showing.
 - A "Skip to content" link is the first focus stop and moves focus to `main`.
 
 ### Light theme
 
-The light tokens live in `src/web/src/theme.css`, the single source. Role names (ground, surface, sunken, line, ink, muted, primary, highlight) are custom properties, so the dark theme gives the same names new values.
+The light tokens live in `src/web/src/theme.css`, the single source. Role names (ground, surface, side bar, sunken, line, ink, muted, primary, on primary, accent soft) are custom properties, so the dark theme gives the same names new values.
 
-- Nuxt UI's solid primary button uses its `primary` colour at shade 500 in light mode (400 in dark mode). We point `--ui-primary` straight at the primary role, which is forest 800, `#173F30`. Highlight is saffron 400, `#F2B632`, wired to `secondary`. Text on saffron is ink, never white (white on saffron is 1.8:1).
-- Forest scale, 50 to 950: `#F0F8F4 #DFF0E8 #C5E1D4 #A3CCB9 #7DB09A #5B947C #417560 #2B5947 #173F30 #0B291E #041810`.
-- Saffron scale: `#FFF9F0 #FEF2DC #FFE4B5 #FED486 #F2B632 #E0A61E #BB8800 #926A04 #6F4F00 #533B02 #342301`.
-- Neutral (`sage`) scale: ground at 50, sunken at 100, line at 200, muted ink at 600, ink at 900.
+- Nuxt UI's solid primary button uses its `primary` colour at shade 500 in light mode (400 in dark mode). We point `--ui-primary` straight at the primary role (`#173F30`) and `--ui-text-inverted` at on primary.
+- Forest scale, 50 to 950: `#F0F8F4 #DFF0E8 #C5E1D4 #A3CCB9 #7DB09A #5B947C #417560 #2B5947 #173F30 #0B291E #041810`. Saffron and neutral (`sage`) scales stay in the theme for Nuxt UI; the roles above no longer read them, except cook mode's tones.
 - Base radius is 6 px (`--ui-radius: 0.375rem`); Nuxt UI derives its other radii from it. Spacing is Tailwind's default.
 - Fonts are self-hosted variable fonts, Latin subset only: Inter and Space Grotesk, both OFL 1.1.
 
-### Touch targets, focus and error colour
+### Control sizes, focus and error colour
 
-- The 44 px minimum applies at every width, not only on phones. Every interactive wrapper (button, input, segmented option, tab, sheet close button) is at least 44 by 44 CSS px. Non-interactive chips are exempt. If the dense desktop layout needs smaller controls later, add a wider-screen override then and record it here.
-- One focus ring for everything: a 3 px solid outline in the `--kf-focus` token (ink in the light theme) with a 2 px offset, shown on `:focus-visible` only. It lives unlayered in `theme.css` so it beats Nuxt UI's faint per-component outlines. Segmented options hide the real radio, so the ring is drawn on the whole option instead.
-- Error text uses red 700 (`--ui-error`) so it meets AA on the ground colour; Nuxt UI's default red 500 does not.
+- Sizes are custom properties in `theme.css` (`--kf-control` and its siblings) that the wrappers read; none asks what the pointer is. With a mouse a button, field, select or tab is 34 px high, a small button, icon button or chip 28 px. Under `pointer: coarse` a button, field or tab is drawn at 40 px and a chip at 32 px, and `kf-hit` gives every control a tap area of at least 44 by 44 px; a field's label is part of its tap area, and the hit areas of neighbours do not overlap (rows of chips get a 12 px gap on touch). Rows and links that are the target themselves are 34 px, or 44 px on touch. Field text is 16 px on touch, because iOS zooms in on a smaller one. Cook mode (`.kf-night`) sets its own sizes, all 44 px, and keeps them with either pointer.
+- A button or chip with a text label has a faint outline (`line`); its label identifies it. A field, select or checkbox has the strong line, which keeps 3:1.
+- One focus ring for everything: a 3 px solid outline in the `--kf-focus` token (ink) with a 2 px offset, shown on `:focus-visible` only. It lives unlayered in `theme.css` so it beats Nuxt UI's faint per-component outlines. Segmented options hide the real radio, so the ring is drawn on the whole option instead.
+- Error text uses red 700 in light and red 400 in dark (`--ui-error`) so it meets AA; Nuxt UI's default red 500 does not.
 
 ### Dark theme
 
-- Same role names, second set of values under `.dark` in `theme.css`, using the palette in the decision table: ground `#121416`, surface `#1C1F23`, sunken `#24282D`, line `#2E3338`, ink `#F2F3F4`, muted `#A8B0B8`, primary amber `#FFB020`, highlight teal `#5EEAD4`. Error text is red 400. Components have no per-theme branch.
-- Type: the dark theme keeps Space Grotesk and Inter, not Manrope, so the two themes feel like one product and no third font ships ([ADR 0012](../decisions/0012-dark-theme-keeps-the-light-type.md)). Cook mode may revisit this.
-- New roles both themes define: `line-strong` (input, outline button and option boundaries, 3:1 or better; light sage 500, dark `#6B7580`), and `tone-good`, `tone-caution`, `tone-bad` with `-ink` and `-line` variants for chips. Chips use these, never raw palette shades. The light theme's old input border (sage 300, 1.8:1) failed 3:1 and now uses `line-strong`.
+- Same role names, second set of values under `.dark` in `theme.css` (the dark column above). The main colour is green, as in the light theme. Error text is red 400. Components have no per-theme branch.
+- Type: the dark theme keeps Space Grotesk and Inter, not Manrope, so the two themes feel like one product and no third font ships ([ADR 0012](../decisions/0012-dark-theme-keeps-the-light-type.md)).
+- Roles both themes define: `line-strong` (field, select and checkbox boundaries, 3:1 or better), `tone-good`, `tone-caution`, `tone-bad` with `-ink` and `-line` variants for chips (chips use these, never raw palette shades), side bar, and accent soft with its ink.
 - The theme follows the system (`prefers-color-scheme`) until the user picks System, Light or Dark in the Appearance section of the account page. A pick is stored in `localStorage` key `kf-theme`; System removes it. An inline script in `index.html` sets the `dark` class on `<html>` before first paint, so there is no flash. Logic is in `src/ui/theme.ts`, the control is `AppThemeToggle`.
-- Contrast: `npm run check:contrast` (after a build, in CI web checks) reads the built CSS, resolves both themes, and fails below 4.5:1 for text and 3:1 for component boundaries on every pairing the wrappers use (listed in `scripts/contrast-pairs.mjs`). It first proves it flags a known-bad pair. Exempt: disabled controls, the saffron or teal highlight bar (decorative; the current item is also bold, sunken and `aria-current`), and chip rings (the label carries the meaning). A new foreground/background pairing in a wrapper must be added to that list.
-- Lowest ratios when written: light, text 5.37:1 (error on sunken), component 4.56:1 (`line-strong` on sunken); dark, text 5.13:1 (error on sunken), component 3.16:1 (`line-strong` on sunken).
-- Screenshots: `doc/screenshots/58-dark-theme/`.
+- Contrast: `npm run check:contrast` (after a build, in CI web checks) reads the built CSS, resolves the light theme, the dark theme and cook mode (from `.kf-night` alone), and fails below 4.5:1 for text and 3:1 for the boundaries that identify a control, on every pairing the wrappers use (listed in `scripts/contrast-pairs.mjs`). It first proves it flags a known-bad pair. Exempt: disabled controls and the outlines of buttons, chips and options (the label identifies them). A new foreground/background pairing in a wrapper must be added to that list.
+- Lowest ratios when written: light, text 4.93:1 (muted on line), component 3.16:1 (`line-strong` on sunken); dark, text 5.34:1 (error on sunken), component 3.71:1 (`line-strong` on sunken); cook mode, text 5.13:1 (error on sunken), component 3.16:1.
+- Screenshots: `doc/screenshots/58-dark-theme/` (the earlier look), `doc/screenshots/341-control-sizes-and-colours/`.
 
 ### Sign-in screens
 
@@ -91,7 +93,7 @@ The light tokens live in `src/web/src/theme.css`, the single source. Role names 
 ### Cook mode
 
 - Route `/recipes/:recipeId/cook`, opened by a **Cook** button on the recipe (shown only with steps). No side bar or tab bar; the layout is a fixed full-screen column: a header (Close, title, Ingredients), a thin progress bar, the step area and two large Back and Next buttons (56 px) at the bottom, with the safe-area insets respected.
-- It always wears the dark tokens (Night Kitchen) through the `kf-night` scope in `theme.css`, whatever the app's theme; the dark theme's values are shared, not copied, so `check:contrast` covers it. Step text is fluid, 1.5rem at 360 px to 2.25rem on a tablet.
+- It always wears its own charcoal and amber tokens (Night Kitchen) and its 44 px control sizes through the `kf-night` scope in `theme.css`, whatever the app's theme; `check:contrast` resolves that scope on its own. Step text is fluid, 1.5rem at 360 px to 2.25rem on a tablet.
 - One step at a time, numbered across groups ("Step 3 of 8"), the group name above it, then that step's linked ingredients at the scale and units chosen on the recipe page, and the amount in brackets after each linked mention. Moving: buttons, arrow and Page keys, a deliberate horizontal swipe (60 px and twice as far across as down). The whole list, with check-offs, is one tap away.
 - The screen is kept on with a wake lock; where it is missing or refused, one quiet line says so. The step and ticks are kept for the session and in `?step=`.
 

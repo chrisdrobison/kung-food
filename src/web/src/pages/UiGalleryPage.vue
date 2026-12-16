@@ -4,7 +4,9 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppField from '@/ui/AppField.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInfo from '@/ui/AppInfo.vue'
+import AppMenu from '@/ui/AppMenu.vue'
 import AppNavItem from '@/ui/AppNavItem.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
@@ -12,6 +14,7 @@ import AppSelect from '@/ui/AppSelect.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import AppTabs from '@/ui/AppTabs.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import AppToggleChip from '@/ui/AppToggleChip.vue'
 
 const name = ref('')
 const email = ref('cook@example.com')
@@ -37,6 +40,16 @@ const unitOptions = [
 const step = ref('')
 const sheetOpen = ref(false)
 const clicks = ref(0)
+const picked = ref('')
+const menuItems = [
+  { label: 'Delete', icon: 'lucide:x' as const, danger: true, onSelect: () => (picked.value = 'Delete') },
+  { label: 'Edit', onSelect: () => (picked.value = 'Edit') },
+  { label: 'Move', onSelect: () => (picked.value = 'Move') },
+  { label: 'Not now', disabled: true },
+]
+const chips = ref(['Dinner'])
+const chipLabels = ['Dinner', 'Quick', 'Vegetarian', 'Soup']
+const toggleChip = (label: string) => (chips.value = chips.value.includes(label) ? chips.value.filter((c) => c !== label) : [...chips.value, label])
 </script>
 
 <template>
@@ -52,9 +65,17 @@ const clicks = ref(0)
         <AppButton label="With icon" icon="lucide:check" />
         <AppButton label="Disabled" disabled />
         <AppButton label="Loading" loading />
-        <AppButton icon="lucide:house" variant="quiet" aria-label="Home" />
       </div>
-      <p class="text-ink-muted">Primary clicked {{ clicks }} times</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <AppButton label="Small" small />
+        <AppButton label="Small secondary" variant="secondary" small />
+        <AppButton label="Small danger" variant="danger" small />
+        <AppIconButton icon="lucide:house" label="Home" />
+        <AppIconButton icon="lucide:search" label="Search" variant="secondary" />
+        <AppIconButton icon="lucide:x" label="Remove" variant="danger" />
+        <AppMenu label="More for Milk" :items="menuItems" />
+      </div>
+      <p class="text-ink-muted">Primary clicked {{ clicks }} times. Menu chose: {{ picked || 'nothing' }}</p>
     </section>
 
     <section class="space-y-3" aria-labelledby="g-field">
@@ -63,7 +84,6 @@ const clicks = ref(0)
       <AppField v-model="email" label="Email" type="email" required hint="We never share it" />
       <AppField model-value="" label="Password" type="password" error="Use at least 12 characters" />
       <AppField model-value="Locked" label="Disabled" disabled />
-      <AppField model-value="1 1/2" label="Compact" compact />
       <AppSelect v-model="unit" label="Unit" :options="unitOptions" />
       <AppSelect model-value="" label="Unit with an error" :options="unitOptions" error="Needs a quantity." />
       <AppTextarea v-model="step" label="Step" hint="Several lines are fine" />
@@ -100,6 +120,13 @@ const clicks = ref(0)
         <AppChip label="Substitute" tone="caution" icon="lucide:triangle-alert" />
         <AppChip label="Buy" tone="bad" icon="lucide:shopping-cart" />
         <AppChip label="Unknown" />
+      </div>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-toggle">
+      <h2 id="g-toggle" class="text-lg font-semibold">Toggle chip</h2>
+      <div class="flex flex-wrap gap-2 pointer-coarse:gap-3">
+        <AppToggleChip v-for="label in chipLabels" :key="label" :label="label" :pressed="chips.includes(label)" @toggle="toggleChip(label)" />
       </div>
     </section>
 

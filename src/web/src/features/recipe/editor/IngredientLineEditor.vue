@@ -71,7 +71,6 @@ function paste(event: ClipboardEvent) {
     <div v-if="line.readable" role="group" :aria-label="`Parts of ${label}`" class="grid grid-cols-2 gap-2 sm:grid-cols-4">
       <div data-chip class="rounded-lg bg-sunken p-2">
         <AppField
-          compact
           label="Quantity"
           :model-value="line.chips.quantity"
           :name="`${path}.quantity`"
@@ -92,7 +91,6 @@ function paste(event: ClipboardEvent) {
       </div>
       <div data-chip class="rounded-lg bg-sunken p-2">
         <AppField
-          compact
           label="Food"
           :model-value="line.chips.food"
           :name="`${path}.food`"
@@ -103,7 +101,6 @@ function paste(event: ClipboardEvent) {
       </div>
       <div data-chip class="rounded-lg bg-sunken p-2">
         <AppField
-          compact
           label="Note"
           :model-value="line.chips.note"
           :name="`${path}.note`"
@@ -137,7 +134,7 @@ function paste(event: ClipboardEvent) {
         <p data-original class="text-ink-muted">{{ originalLabel }}: {{ line.imported.original }}</p>
       </template>
       <details v-else>
-        <summary class="min-h-11 cursor-pointer py-2 text-ink-muted">{{ originalLabel }}</summary>
+        <summary class="min-h-(--kf-target) cursor-pointer py-2 text-ink-muted">{{ originalLabel }}</summary>
         <p data-original class="pb-2 text-ink-muted">{{ line.imported.original }}</p>
       </details>
     </div>

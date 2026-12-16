@@ -15,9 +15,9 @@ defineSlots<{ default?: (props: { item: TabItem }) => unknown }>()
     :items="items"
     :content="Boolean($slots.default)"
     variant="link"
-    size="lg"
+    size="md"
     class="w-full"
-    :ui="{ trigger: 'min-h-11 min-w-11 justify-center' }"
+    :ui="{ trigger: 'kf-hit min-h-(--kf-control) min-w-(--kf-control) justify-center text-(length:--kf-control-text)' }"
   >
     <template v-if="$slots.default" #content="{ item }">
       <slot :item="item as TabItem" />

@@ -87,3 +87,4 @@ A test fails when a file has no row or a row has no file.
 | [0081](0081-checked-items-to-the-pantry.md) | Checked shopping items to the pantry: the member chooses, one command, the list is left alone | pantry, shopping | accepted |
 | [0082](0082-pantry-from-a-photo.md) | Pantry from a photo: a model names what it can see, code matches it, the member confirms | pantry | accepted |
 | [0083](0083-pantry-first-suggestions.md) | Pantry first: Suggest meals can prefer recipes with little to buy, by night points that never outweigh a wish | planning, pantry | accepted |
+| [0084](0084-control-sizes-follow-the-pointer.md) | A denser look: control sizes follow the pointer, and both themes are green | web app | accepted |

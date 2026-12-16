@@ -67,7 +67,6 @@ onMounted(async () => {
 <template>
   <div class="p-4 md:p-6">
     <h1 class="text-2xl font-semibold">Your account</h1>
-    <div class="mt-2 h-1 w-12 rounded-full bg-highlight" />
 
     <div class="mt-4 max-w-xl space-y-4">
       <div v-if="refused || linked" ref="notice">
@@ -89,7 +88,7 @@ onMounted(async () => {
         </AppAlert>
 
         <ul v-else-if="methods.methods" class="mt-4 divide-y divide-line">
-          <li class="flex min-h-11 items-center justify-between gap-3 py-3">
+          <li class="flex min-h-(--kf-target) items-center justify-between gap-3 py-3">
             <span>Passkeys</span>
             <AppChip
               :label="passkeys === 1 ? '1 passkey' : `${passkeys} passkeys`"

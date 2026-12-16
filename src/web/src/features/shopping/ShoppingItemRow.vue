@@ -43,7 +43,7 @@ const recipes = computed(() => recipesOf(props.item))
         @click="emit('delete')"
       />
     </div>
-    <p v-if="recipes.length > 0" class="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted" data-shopping-recipes>
+    <p v-if="recipes.length > 0" class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted" data-shopping-recipes>
       <span>For</span>
       <span v-for="recipe in recipes" :key="recipe.id" class="inline-flex items-center gap-1">
         <span data-shopping-recipe>{{ recipe.title }}</span>

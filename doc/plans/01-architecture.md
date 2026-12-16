@@ -276,7 +276,7 @@ A wrapper exposes only the props, events and slots the app needs now, with its o
 To add a wrapper:
 
 1. Create `src/ui/App<Name>.vue`, import the Nuxt UI component by path, and give it a small typed API. Icons use `AppIconName`.
-2. Make it at least 44 px high and wide if it is interactive (`min-h-11 min-w-11`).
+2. Size it with the `--kf-*` custom properties if it is interactive (`min-h-(--kf-control)`, and `kf-hit` for a tap area of 44 px); see the web README.
 3. Style with theme tokens and Tailwind utilities, never hex values. Do not set a focus style; the shared ring in `theme.css` covers it.
 4. Add a `*.test.ts` beside it that checks behaviour through the rendered DOM (roles, labels, attributes, emitted `v-model` updates).
 5. Add it to the gallery at `/ui` (`src/pages/UiGalleryPage.vue`). The route exists only in the dev server (`import.meta.env.DEV`), so the production bundle has neither the page nor the route.

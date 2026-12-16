@@ -20,7 +20,7 @@ defineProps<{
     indicator="hidden"
     :size="large ? 'xl' : 'md'"
     :ui="{
-      item: `kf-focus-host group ${large ? 'min-h-14' : 'min-h-11'} min-w-11 flex-1 items-center justify-center border-line-strong has-data-[state=checked]:bg-primary has-data-[state=checked]:border-primary`,
+      item: `kf-focus-host group ${large ? 'min-h-14 min-w-11 border-line-strong' : 'kf-hit min-h-(--kf-control) min-w-(--kf-control) border-line py-(--kf-py)'} flex-1 items-center justify-center has-data-[state=checked]:bg-primary has-data-[state=checked]:border-primary`,
       label: 'cursor-pointer group-has-data-[state=checked]:text-inverted',
     }"
   />

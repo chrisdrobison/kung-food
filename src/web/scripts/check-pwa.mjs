@@ -7,7 +7,7 @@ const dist = join(root, 'dist')
 
 const theme = readFileSync(join(root, 'src/theme.css'), 'utf8')
 const token = (name) => new RegExp(`--${name}:\\s*(#[0-9a-f]{3,6})\\s*;`, 'i').exec(theme)?.[1].toLowerCase()
-const tokens = { theme: token('color-forest-800'), background: token('color-sage-50') }
+const tokens = { theme: token('color-forest-800'), background: token('kf-ground') }
 
 const pngSize = (file) => {
   const b = readFileSync(file)

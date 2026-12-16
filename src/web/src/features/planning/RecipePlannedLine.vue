@@ -25,7 +25,7 @@ watch(() => props.refresh, read)
 
 <template>
   <p v-if="next" class="mt-2" data-recipe-planned :data-date="next">
-    <RouterLink :to="`/plan/${mondayOf(next)}`" class="inline-flex min-h-11 items-center underline"
+    <RouterLink :to="`/plan/${mondayOf(next)}`" class="inline-flex min-h-(--kf-target) items-center underline"
       >Planned for {{ plannedWords(next, today) }}</RouterLink
     >
   </p>

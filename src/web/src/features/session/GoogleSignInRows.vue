@@ -47,7 +47,7 @@ async function remove() {
 
 <template>
   <template v-if="logins.length">
-    <li v-for="login in logins" :key="login.subject" class="flex min-h-11 flex-wrap items-center justify-between gap-3 py-3" data-google-login>
+    <li v-for="login in logins" :key="login.subject" class="flex min-h-(--kf-target) flex-wrap items-center justify-between gap-3 py-3" data-google-login>
       <span>
         Google
         <span class="block text-sm text-ink-muted">Linked {{ linkedOn(login.linkedAt) }}</span>
@@ -65,7 +65,7 @@ async function remove() {
       />
     </li>
   </template>
-  <li v-else class="flex min-h-11 flex-wrap items-center justify-between gap-3 py-3">
+  <li v-else class="flex min-h-(--kf-target) flex-wrap items-center justify-between gap-3 py-3">
     <span>Google</span>
     <AppButton v-if="providers.google" variant="secondary" label="Link Google" external :to="linkGoogleUrl()" />
     <AppChip v-else label="Not set up on this server" />

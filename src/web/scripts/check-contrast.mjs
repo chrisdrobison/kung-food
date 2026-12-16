@@ -1,20 +1,20 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { evaluate } from './contrast-pairs.mjs'
+import { evaluate, themeNames } from './contrast-pairs.mjs'
 
 let failed = false
 
-const known = `
-  :root { --kf-ground: #ffffff; --kf-surface: #ffffff; --kf-sunken: #ffffff; --kf-line: #ffffff;
-    --kf-ink: #000000; --kf-muted: #000000; --kf-primary: #000000; --ui-primary: var(--kf-primary);
-    --ui-text-inverted: #ffffff; --ui-error: #000000; --kf-line-strong: #000000; --kf-focus: #000000;
+const scope = `--kf-ground: #ffffff; --kf-surface: #ffffff; --kf-sidebar: #ffffff; --kf-sunken: #ffffff;
+    --kf-line: #ffffff; --kf-ink: #000000; --kf-muted: #000000; --kf-primary: #000000;
+    --ui-primary: var(--kf-primary); --kf-on-primary: #ffffff; --kf-accent-soft: #ffffff;
+    --kf-accent-soft-ink: #000000; --ui-error: #000000; --kf-line-strong: #000000; --kf-focus: #000000;
     --kf-good-ink: #000000; --kf-good-bg: #ffffff; --kf-caution-ink: #000000; --kf-caution-bg: #ffffff;
-    --kf-bad-ink: #000000; --kf-bad-bg: #ffffff; }
-`
-const worse = known.replace('--kf-muted: #000000', '--kf-muted: #8a988f')
+    --kf-bad-ink: #000000; --kf-bad-bg: #ffffff;`
+const known = `:root { ${scope} } .kf-night { ${scope} }`
+const worse = known.replaceAll('--kf-muted: #000000', '--kf-muted: #8a988f')
 const badRun = evaluate(worse)
 const flagged = (theme) => badRun.some((r) => r.theme === theme && r.fg === '--kf-muted' && !r.ok)
-const selfTestOk = evaluate(known).every((r) => r.ok) && flagged('light') && flagged('dark')
+const selfTestOk = evaluate(known).every((r) => r.ok) && themeNames.every(flagged)
 console.log(`${selfTestOk ? 'ok  ' : 'FAIL'} self-test: a known-bad pair is flagged and a good set passes`)
 if (!selfTestOk) failed = true
 
@@ -34,7 +34,7 @@ for (const r of results) {
   if (!r.ok) failed = true
   console.log(`${r.ok ? 'ok  ' : 'FAIL'} [${r.theme}] ${r.use}: ${r.fg} on ${r.bg} ${detail}`)
 }
-for (const theme of ['light', 'dark']) {
+for (const theme of themeNames) {
   const lowest = results
     .filter((r) => r.theme === theme && !r.error)
     .sort((a, b) => a.ratio / a.min - b.ratio / b.min)[0]

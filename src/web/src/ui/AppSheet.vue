@@ -12,7 +12,7 @@ defineProps<{ title: string; portal?: string }>()
     :title="title"
     side="bottom"
     :portal="portal ?? true"
-    :close="{ class: 'min-h-11 min-w-11' }"
+    :close="{ class: 'kf-hit min-h-(--kf-control-sm) min-w-(--kf-control-sm)' }"
     :ui="{ content: 'mx-auto max-w-xl rounded-t-lg' }"
   >
     <template #body>

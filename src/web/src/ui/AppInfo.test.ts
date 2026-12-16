@@ -25,8 +25,6 @@ describe('AppInfo', () => {
     expect(button().getAttribute('type')).toBe('button')
     expect(button().getAttribute('aria-expanded')).toBe('false')
     expect(button().hasAttribute('data-about')).toBe(true)
-    expect(button().className).toContain('min-h-11')
-    expect(button().className).toContain('min-w-11')
     expect(content()).toBeNull()
   })
 

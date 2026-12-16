@@ -78,6 +78,7 @@ Exit: the planner prefers what is in the house, and another household co-edits a
 4. Other app importers (Mealie, Tandoor, Copy Me That).
 5. Suggestions workflow on shared recipes.
 6. Nutrition, printable cookbooks, holiday menus.
+7. A denser, cleaner look (epic 340, six slices). Built (issue 341, [ADR 0084](../decisions/0084-control-sizes-follow-the-pointer.md)): control sizes that follow the pointer (34 px with a mouse, 40 px drawn with a 44 px tap area on touch, set in `theme.css` and read by the wrappers; cook mode keeps its own), the new green palettes for both themes with cook mode's amber kept apart, a faint outline on buttons, chips and options, the side bar ground, the soft green current destination in place of the saffron bar, the saffron bars under titles removed, and two new wrappers, `AppIconButton` and `AppMenu` (destructive items last), shown on the gallery. Not built: the side bar with cookbooks and tags and the recipe list (issue 342), the recipe page, cookbooks and editor (343), the shopping and pantry lists (344), the week plan (345), account, import and sign-in (346), and with them moving row actions into menus, the text cuts, body text size and page layouts; no screen uses `AppMenu` yet.
 
 ## Tracking
 

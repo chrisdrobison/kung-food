@@ -75,7 +75,7 @@ onBeforeUnmount(() => {
 .kf-sort-drag {
   background-color: var(--kf-surface);
   border-radius: var(--kf-radius);
-  box-shadow: 0 0 0 2px var(--kf-highlight);
+  box-shadow: 0 0 0 2px var(--kf-primary);
   cursor: grabbing;
 }
 </style>

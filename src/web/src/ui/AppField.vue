@@ -16,7 +16,6 @@ withDefaults(
     autocomplete?: string
     name?: string
     dataTestid?: string
-    compact?: boolean
     min?: number | string
     max?: number | string
     step?: number
@@ -28,7 +27,7 @@ withDefaults(
 </script>
 
 <template>
-  <UFormField :label="label" :hint="hint" :error="error" :required="required">
+  <UFormField :label="label" :hint="hint" :error="error" :required="required" :ui="{ label: 'block flex-1 pb-1', container: 'mt-0' }">
     <UInput
       v-model="model"
       :type="type"
@@ -43,9 +42,9 @@ withDefaults(
       :step="step"
       :inputmode="inputmode"
       v-bind="inputAttrs"
-      :size="compact ? 'md' : 'xl'"
+      size="md"
       class="w-full"
-      :ui="{ base: 'min-h-11' }"
+      :ui="{ base: 'min-h-(--kf-control) px-(--kf-px) text-(length:--kf-field-text)' }"
     />
   </UFormField>
 </template>

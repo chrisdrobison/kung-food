@@ -2,20 +2,24 @@ import postcss from 'postcss'
 import { contrast } from './contrast-lib.mjs'
 
 const lightSelectors = new Set([':root', ':host', '.light', 'html'])
+const palette = /^--color-[a-z]+-\d+$/
 
 // Cascade the custom properties each theme sees on <html>: unlayered beats layered, later beats earlier.
 function readThemes(cssText) {
-  const entries = { light: new Map(), dark: new Map() }
+  const entries = { light: new Map(), dark: new Map(), cook: new Map() }
   let order = 0
   postcss.parse(cssText).walkRules((rule) => {
     let layered = false
     for (let p = rule.parent; p; p = p.parent) if (p.type === 'atrule' && p.name === 'layer') layered = true
     const forLight = rule.selectors.some((s) => lightSelectors.has(s))
     const forDark = forLight || rule.selectors.includes('.dark')
+    const forCook = rule.selectors.includes('.kf-night')
     rule.walkDecls((decl) => {
       if (!decl.prop.startsWith('--')) return
       const entry = { value: decl.value, layered, order: order++ }
-      for (const [theme, applies] of [['light', forLight], ['dark', forDark]]) {
+      // Cook mode resolves from its own scope; only the palette scales come from the root.
+      const cookPalette = forLight && palette.test(decl.prop)
+      for (const [theme, applies] of [['light', forLight], ['dark', forDark], ['cook', forCook || cookPalette]]) {
         if (!applies) continue
         const list = entries[theme].get(decl.prop) ?? []
         list.push(entry)
@@ -41,7 +45,7 @@ function readThemes(cssText) {
       })
     return resolve
   }
-  return { light: resolver(entries.light), dark: resolver(entries.dark) }
+  return { light: resolver(entries.light), dark: resolver(entries.dark), cook: resolver(entries.cook) }
 }
 
 export const textMin = 4.5
@@ -49,18 +53,24 @@ export const componentMin = 3
 
 // Every foreground/background pairing the wrappers and shell put on screen.
 export const pairs = [
-  ...['--kf-ground', '--kf-surface', '--kf-sunken', '--kf-line'].flatMap((bg) => [
+  ...['--kf-ground', '--kf-surface', '--kf-sidebar', '--kf-sunken', '--kf-line'].flatMap((bg) => [
     { fg: '--kf-ink', bg, min: textMin, use: 'body text' },
     { fg: '--kf-muted', bg, min: textMin, use: 'muted text' },
   ]),
-  { fg: '--ui-text-inverted', bg: '--ui-primary', min: textMin, use: 'primary button label' },
+  { fg: '--kf-on-primary', bg: '--ui-primary', min: textMin, use: 'primary button label' },
+  { fg: '--kf-accent-soft-ink', bg: '--kf-accent-soft', min: textMin, use: 'current destination' },
   ...['--kf-surface', '--kf-ground'].flatMap((bg) => [
     { fg: '--ui-primary', bg, min: textMin, use: 'primary-coloured text' },
     { fg: '--ui-primary', bg, min: componentMin, use: 'primary boundary and indicator' },
   ]),
+  ...['--kf-surface', '--kf-ground', '--kf-sunken', '--kf-sidebar'].map((bg) => ({
+    fg: '--ui-error',
+    bg,
+    min: textMin,
+    use: 'error text',
+  })),
   ...['--kf-surface', '--kf-ground', '--kf-sunken'].flatMap((bg) => [
-    { fg: '--ui-error', bg, min: textMin, use: 'error text' },
-    { fg: '--kf-line-strong', bg, min: componentMin, use: 'input, outline button and option boundary' },
+    { fg: '--kf-line-strong', bg, min: componentMin, use: 'field, select and checkbox boundary' },
     { fg: '--kf-focus', bg, min: componentMin, use: 'focus ring' },
   ]),
   ...['good', 'caution', 'bad'].map((tone) => ({
@@ -71,10 +81,12 @@ export const pairs = [
   })),
 ]
 
+export const themeNames = ['light', 'dark', 'cook']
+
 export function evaluate(css) {
   const themes = readThemes(css)
   const results = []
-  for (const theme of ['light', 'dark']) {
+  for (const theme of themeNames) {
     for (const pair of pairs) {
       try {
         const ratio = contrast(themes[theme](`var(${pair.fg})`), themes[theme](`var(${pair.bg})`))

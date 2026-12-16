@@ -58,12 +58,14 @@
 
   --color-ground: var(--kf-ground);
   --color-surface: var(--kf-surface);
+  --color-sidebar: var(--kf-sidebar);
   --color-sunken: var(--kf-sunken);
   --color-line: var(--kf-line);
   --color-ink: var(--kf-ink);
   --color-ink-muted: var(--kf-muted);
-  --color-highlight: var(--kf-highlight);
   --color-line-strong: var(--kf-line-strong);
+  --color-accent-soft: var(--kf-accent-soft);
+  --color-accent-soft-ink: var(--kf-accent-soft-ink);
 
   --color-tone-good: var(--kf-good-bg);
   --color-tone-good-ink: var(--kf-good-ink);
@@ -76,34 +78,66 @@
   --color-tone-bad-line: var(--kf-bad-line);
 }
 
+:root {
+  --kf-control: 2.125rem;
+  --kf-control-sm: 1.75rem;
+  --kf-chip: 1.75rem;
+  --kf-hit: 0px;
+  --kf-target: 2.125rem;
+  --kf-control-text: 0.875rem;
+  --kf-chip-text: 0.875rem;
+  --kf-field-text: 0.875rem;
+  --kf-px: 0.625rem;
+  --kf-py: 0.375rem;
+  --kf-py-sm: 0.125rem;
+  --kf-icon: 1.25rem;
+  --kf-check: 1rem;
+  --kf-radius: 0.375rem;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --kf-control: 2.5rem;
+    --kf-control-sm: 2.5rem;
+    --kf-chip: 2rem;
+    --kf-hit: 2.75rem;
+    --kf-target: 2.75rem;
+    --kf-field-text: 1rem;
+    --kf-px: 0.75rem;
+    --kf-py-sm: 0.25rem;
+    --kf-check: 1.25rem;
+  }
+}
+
 :root,
 .light {
-  --kf-ground: var(--color-sage-50);
+  --kf-ground: #fbfcfa;
   --kf-surface: #ffffff;
-  --kf-sunken: var(--color-sage-100);
-  --kf-line: var(--color-sage-200);
-  --kf-line-strong: var(--color-sage-500);
-  --kf-ink: var(--color-sage-900);
-  --kf-muted: var(--color-sage-600);
-  --kf-primary: var(--color-forest-800);
-  --kf-highlight: var(--color-saffron-400);
+  --kf-sidebar: #f5f7f3;
+  --kf-sunken: #eff2ed;
+  --kf-line: #dfe5df;
+  --kf-line-strong: #7d8b82;
+  --kf-ink: #141d18;
+  --kf-muted: #56635b;
+  --kf-primary: #173f30;
+  --kf-on-primary: #ffffff;
+  --kf-accent-soft: #e3efe8;
+  --kf-accent-soft-ink: #173f30;
   --kf-focus: var(--kf-ink);
-  --kf-radius: 0.375rem;
 
-  --kf-good-bg: var(--color-forest-100);
-  --kf-good-ink: var(--color-forest-900);
-  --kf-good-line: var(--color-forest-300);
-  --kf-caution-bg: var(--color-saffron-400);
-  --kf-caution-ink: var(--color-sage-900);
-  --kf-caution-line: var(--color-saffron-600);
-  --kf-bad-bg: var(--color-red-100);
-  --kf-bad-ink: var(--color-red-900);
-  --kf-bad-line: var(--color-red-300);
+  --kf-good-bg: var(--kf-accent-soft);
+  --kf-good-ink: var(--kf-accent-soft-ink);
+  --kf-good-line: #c5e1d4;
+  --kf-caution-bg: #ffefc9;
+  --kf-caution-ink: #7a4b00;
+  --kf-caution-line: #f0d28a;
+  --kf-bad-bg: #fde8e8;
+  --kf-bad-ink: #9b1c1c;
+  --kf-bad-line: #f5c2c2;
 
   --ui-radius: var(--kf-radius);
   --ui-primary: var(--kf-primary);
   --ui-error: var(--color-red-700);
-  --ui-secondary: var(--kf-highlight);
 
   --ui-bg: var(--kf-surface);
   --ui-bg-muted: var(--kf-ground);
@@ -115,24 +149,54 @@
   --ui-text-toned: var(--kf-muted);
   --ui-text-muted: var(--kf-muted);
   --ui-text-dimmed: var(--kf-muted);
-  --ui-text-inverted: var(--kf-surface);
+  --ui-text-inverted: var(--kf-on-primary);
   --ui-border: var(--kf-line);
   --ui-border-muted: var(--kf-line);
   --ui-border-accented: var(--kf-line-strong);
   --ui-border-inverted: var(--kf-ink);
 }
 
-.dark,
+.dark {
+  --kf-ground: #101412;
+  --kf-surface: #171c19;
+  --kf-sidebar: #0c100e;
+  --kf-sunken: #1f2622;
+  --kf-line: #2a332e;
+  --kf-line-strong: #708077;
+  --kf-ink: #eef2ef;
+  --kf-muted: #a3afa8;
+  --kf-primary: #7fcba5;
+  --kf-on-primary: #08201a;
+  --kf-accent-soft: #1d3a2c;
+  --kf-accent-soft-ink: #b8e8d0;
+
+  --kf-good-line: #2f5a45;
+  --kf-caution-bg: #40300b;
+  --kf-caution-ink: #ffd98c;
+  --kf-caution-line: #6b5215;
+  --kf-bad-bg: #4a1715;
+  --kf-bad-ink: #ffb4ab;
+  --kf-bad-line: #7a2724;
+
+  --ui-error: var(--color-red-400);
+}
+
+/* Cook mode: its own amber night palette in both app themes, and the control sizes it has always had. */
 .kf-night {
+  color-scheme: dark;
   --kf-ground: #121416;
   --kf-surface: #1c1f23;
+  --kf-sidebar: #121416;
   --kf-sunken: #24282d;
   --kf-line: #2e3338;
   --kf-line-strong: #6b7580;
   --kf-ink: #f2f3f4;
   --kf-muted: #a8b0b8;
   --kf-primary: #ffb020;
-  --kf-highlight: #5eead4;
+  --kf-on-primary: #1c1f23;
+  --kf-accent-soft: #3a2c0a;
+  --kf-accent-soft-ink: #ffd98c;
+  --kf-focus: var(--kf-ink);
 
   --kf-good-bg: var(--color-forest-900);
   --kf-good-ink: var(--color-forest-100);
@@ -144,21 +208,30 @@
   --kf-bad-ink: var(--color-red-100);
   --kf-bad-line: var(--color-red-700);
 
-  --ui-error: var(--color-red-400);
-}
+  --kf-control: 2.75rem;
+  --kf-control-sm: 2.75rem;
+  --kf-chip: 2.75rem;
+  --kf-hit: 0px;
+  --kf-target: 2.75rem;
+  --kf-control-text: 1rem;
+  --kf-chip-text: 0.875rem;
+  --kf-field-text: 1rem;
+  --kf-px: 0.75rem;
+  --kf-py: 0.5rem;
+  --kf-py-sm: 0.5rem;
+  --kf-icon: 1.5rem;
+  --kf-check: 1.25rem;
 
-/* A dark island inside any theme: custom properties already resolved on <html> are copied again here. */
-.kf-night {
-  color-scheme: dark;
-  --kf-focus: var(--kf-ink);
   --color-ground: var(--kf-ground);
   --color-surface: var(--kf-surface);
+  --color-sidebar: var(--kf-sidebar);
   --color-sunken: var(--kf-sunken);
   --color-line: var(--kf-line);
   --color-ink: var(--kf-ink);
   --color-ink-muted: var(--kf-muted);
-  --color-highlight: var(--kf-highlight);
   --color-line-strong: var(--kf-line-strong);
+  --color-accent-soft: var(--kf-accent-soft);
+  --color-accent-soft-ink: var(--kf-accent-soft-ink);
   --color-tone-good: var(--kf-good-bg);
   --color-tone-good-ink: var(--kf-good-ink);
   --color-tone-good-line: var(--kf-good-line);
@@ -169,7 +242,7 @@
   --color-tone-bad-ink: var(--kf-bad-ink);
   --color-tone-bad-line: var(--kf-bad-line);
   --ui-primary: var(--kf-primary);
-  --ui-secondary: var(--kf-highlight);
+  --ui-error: var(--color-red-400);
   --ui-bg: var(--kf-surface);
   --ui-bg-muted: var(--kf-ground);
   --ui-bg-elevated: var(--kf-sunken);
@@ -180,13 +253,27 @@
   --ui-text-toned: var(--kf-muted);
   --ui-text-muted: var(--kf-muted);
   --ui-text-dimmed: var(--kf-muted);
-  --ui-text-inverted: var(--kf-surface);
+  --ui-text-inverted: var(--kf-on-primary);
   --ui-border: var(--kf-line);
   --ui-border-muted: var(--kf-line);
   --ui-border-accented: var(--kf-line-strong);
   --ui-border-inverted: var(--kf-ink);
   background-color: var(--kf-ground);
   color: var(--kf-ink);
+}
+
+.kf-hit {
+  position: relative;
+}
+
+.kf-hit::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--kf-hit));
+  height: max(100%, var(--kf-hit));
+  transform: translate(-50%, -50%);
 }
 
 /* Unlayered so it beats Nuxt UI's per-component focus utilities: one ring everywhere. */
