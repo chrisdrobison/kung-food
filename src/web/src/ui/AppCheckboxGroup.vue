@@ -26,8 +26,8 @@ const items = computed(() => props.options.map((option) => ({ label: option.labe
     :aria-label="label"
     :disabled="disabled"
     variant="card"
-    size="lg"
-    :ui="{ item: 'kf-focus-host min-h-11 items-start', label: 'cursor-pointer text-ink' }"
+    size="md"
+    :ui="{ item: 'kf-focus-host min-h-(--kf-target) items-start', base: 'size-(--kf-check)', icon: 'size-[calc(var(--kf-check)*0.9)]', label: 'cursor-pointer text-ink' }"
   >
     <template #label="{ item }">
       <span v-bind="options.find((option) => option.value === item.value)?.attrs">{{ item.label }}</span>

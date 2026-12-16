@@ -83,15 +83,16 @@ function keydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <UFormField :label="label" :hint="hint" :error="error">
+  <UFormField :label="label" :hint="hint" :error="error" :ui="{ label: 'block flex-1 pb-1', container: 'mt-0' }">
     <UTextarea
       ref="field"
       v-model="model"
       :name="name"
       :rows="rows"
       :disabled="disabled"
-      size="xl"
+      size="md"
       class="w-full"
+      :ui="{ base: 'px-(--kf-px) py-(--kf-py) text-(length:--kf-field-text)' }"
       role="combobox"
       aria-autocomplete="list"
       :aria-expanded="open"
@@ -116,7 +117,7 @@ function keydown(event: KeyboardEvent) {
         :key="option.id"
         role="option"
         :aria-selected="at === active"
-        class="min-h-11 cursor-pointer px-3 py-2 text-base"
+        class="min-h-(--kf-target) cursor-pointer px-3 py-2 text-base"
         :class="at === active ? 'bg-sunken' : ''"
         @mousedown.prevent
         @click="choose(option)"

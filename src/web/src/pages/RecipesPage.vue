@@ -182,7 +182,6 @@ const matchLine = (recipe: RecipeListItem) =>
       <h1 class="text-2xl font-semibold">Recipes</h1>
       <AppButton variant="quiet" label="Cookbooks" to="/cookbooks" class="lg:hidden" data-cookbooks-link />
     </div>
-    <div class="mt-2 h-1 w-12 rounded-full bg-highlight" />
     <AppAlert v-if="notice" tone="good" class="mt-4 sm:max-w-xl" data-list-notice>{{ notice }}</AppAlert>
 
     <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading recipes…</p>
@@ -211,7 +210,7 @@ const matchLine = (recipe: RecipeListItem) =>
       />
       <fieldset v-if="householdTags.length > 0" class="space-y-2" data-tag-filter>
         <legend class="mb-1 text-sm font-medium">Filter by tag</legend>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-2 pointer-coarse:gap-3">
           <AppToggleChip
             v-for="tag in shownTags"
             :key="tag.label"
@@ -257,7 +256,7 @@ const matchLine = (recipe: RecipeListItem) =>
         <li v-for="recipe in rows" :key="recipe.id">
           <RouterLink
             :to="`/recipes/${recipe.id}`"
-            class="flex min-h-11 items-center gap-3 rounded-lg border border-line bg-surface p-3 text-lg font-semibold"
+            class="flex min-h-(--kf-target) items-center gap-3 rounded-lg border border-line bg-surface p-3 text-lg font-semibold"
           >
             <RecipeThumbnail :household-id="household.householdId" :recipe-id="recipe.id" :photo="recipe.photo" />
             <span class="min-w-0">

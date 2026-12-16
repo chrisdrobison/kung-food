@@ -20,8 +20,9 @@ defineProps<{ label: string; portal?: string }>()
       :aria-label="label"
       color="neutral"
       variant="ghost"
-      size="xl"
-      class="min-h-11 min-w-11 shrink-0 justify-center text-ink-muted"
+      size="md"
+      :ui="{ leadingIcon: 'size-(--kf-icon)' }"
+      class="kf-hit min-h-(--kf-control-sm) min-w-(--kf-control-sm) shrink-0 justify-center text-ink-muted"
     />
     <template #content>
       <div data-info-content class="space-y-2 text-sm">

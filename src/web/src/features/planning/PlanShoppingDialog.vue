@@ -89,7 +89,7 @@ const added = computed(() => Number(done.value?.recipesAdded ?? 0))
   <AppDialog v-model:open="open" title="Add the week to the shopping list" description="Choose the meals whose recipes go on the list.">
     <div v-if="done" class="space-y-3" data-plan-shop-done>
       <p>{{ added === 1 ? 'Added 1 recipe to the shopping list.' : `Added ${added} recipes to the shopping list.` }}</p>
-      <RouterLink to="/shopping" class="inline-flex min-h-11 items-center underline" data-plan-shop-link @click="open = false"
+      <RouterLink to="/shopping" class="inline-flex min-h-(--kf-target) items-center underline" data-plan-shop-link @click="open = false"
         >Open the shopping list</RouterLink
       >
     </div>

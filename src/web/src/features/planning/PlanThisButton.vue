@@ -70,7 +70,7 @@ async function plan() {
     <AppDialog v-model:open="open" title="Plan this" :description="`Choose a day for ${title}.`">
       <div v-if="planned" class="space-y-3" data-plan-this-done>
         <p>Planned for {{ dayInWords(planned) }}.</p>
-        <RouterLink :to="`/plan/${mondayOf(planned)}`" class="inline-flex min-h-11 items-center underline" @click="open = false"
+        <RouterLink :to="`/plan/${mondayOf(planned)}`" class="inline-flex min-h-(--kf-target) items-center underline" @click="open = false"
           >Open that week</RouterLink
         >
       </div>

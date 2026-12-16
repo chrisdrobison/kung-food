@@ -83,7 +83,7 @@ async function destroy() {
 
 <template>
   <div ref="root" class="p-4 md:p-6" data-cookbook>
-    <RouterLink to="/cookbooks" class="inline-flex min-h-11 items-center underline">All cookbooks</RouterLink>
+    <RouterLink to="/cookbooks" class="inline-flex min-h-(--kf-target) items-center underline">All cookbooks</RouterLink>
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <h1 class="text-2xl font-semibold break-words" data-cookbook-name>{{ name }}</h1>
@@ -95,7 +95,6 @@ async function destroy() {
         <AppButton variant="quiet" label="Delete" data-cookbook-delete @click="((deleteProblem = null), (deleting = true))" />
       </div>
     </div>
-    <div class="mt-2 h-1 w-12 rounded-full bg-highlight" />
 
     <div class="mt-4 space-y-3 sm:max-w-xl">
       <div class="flex items-center gap-3">
@@ -123,7 +122,7 @@ async function destroy() {
             :aria-label="`Move ${recipe.title}, position ${at + 1} of ${recipes.length}. Press Alt with the up or down arrow to move it.`"
             @keydown="keydown($event, recipe.id)"
           />
-          <RouterLink :to="`/recipes/${recipe.id}`" class="flex min-h-11 min-w-0 flex-1 items-center gap-3 p-2 text-lg font-semibold">
+          <RouterLink :to="`/recipes/${recipe.id}`" class="flex min-h-(--kf-target) min-w-0 flex-1 items-center gap-3 p-2 text-lg font-semibold">
             <RecipeThumbnail :household-id="household.householdId" :recipe-id="recipe.id" :photo="recipe.photo" />
             <span class="min-w-0">
               <span class="block break-words">{{ recipe.title }}</span>

@@ -48,7 +48,6 @@ function committed(event: Event) {
       :step="1"
       inputmode="decimal"
       autocomplete="off"
-      compact
       :model-value="text"
       @update:model-value="typed"
       @change="committed"

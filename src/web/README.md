@@ -48,7 +48,8 @@ Something that polls (an import, a photo being made) stops when the page is hidd
 
 ## Conventions
 
-- Accessibility: every control has a name, a state change is announced through a `role="status"` or `aria-live="polite"` region, focus moves to the heading when a screen changes, a dialog (`ui/AppDialog.vue`) puts Cancel first and focused, closes on Escape and returns focus to what opened it, and touch targets are at least 44 by 44 px.
+- Accessibility: every control has a name, a state change is announced through a `role="status"` or `aria-live="polite"` region, focus moves to the heading when a screen changes, a dialog (`ui/AppDialog.vue`) puts Cancel first and focused, closes on Escape and returns focus to what opened it, and a touch target has a tap area of at least 44 by 44 px, drawn smaller where the pointer is a finger (a mouse gets 24 px or more, see [ADR 0084](../../doc/decisions/0084-control-sizes-follow-the-pointer.md)).
+- Sizes: a wrapper reads `--kf-control`, `--kf-chip`, `--kf-target` and their siblings from `theme.css` (for example `min-h-(--kf-control)`), never a fixed height or `min-h-11`, and puts `kf-hit` on a control that is smaller than a finger. The values change with `pointer: coarse`, and cook mode (`.kf-night`) sets its own.
 - Hooks for the acceptance journeys are `data-*` attributes named for the thing (`data-recipe-list`, `data-shopping-item`), set on the element the journey reads or acts on, not `class` or text. Grep `data-` in the feature to find them.
 - The recipe view's scale and units are kept per recipe on the device; cook mode reads the same choice.
 - Cook mode's night theme is the `.kf-night` scope in `theme.css`. Anything portalled out of it must target `#kf-night` (`AppSheet` has a `portal` prop), or it falls back to the app's theme.

@@ -29,19 +29,15 @@ const current = computed(() =>
       :href="href"
       :aria-current="current ? 'page' : undefined"
       :aria-label="accessibleName"
-      class="relative flex min-h-11 min-w-11 items-center rounded-lg text-ink-muted no-underline hover:bg-sunken hover:text-ink"
+      class="flex items-center rounded-lg no-underline"
       :class="[
-        layout === 'stacked' ? 'flex-col justify-center gap-0.5 px-2 py-1.5 text-xs' : 'gap-3 px-3 py-2 text-base',
-        current ? 'bg-sunken font-semibold text-ink' : 'font-medium',
+        layout === 'stacked'
+          ? 'min-h-11 min-w-11 flex-col justify-center gap-0.5 px-2 py-1.5 text-xs'
+          : 'min-h-(--kf-target) min-w-(--kf-target) gap-3 px-3 py-1 text-base',
+        current ? 'bg-accent-soft font-semibold text-accent-soft-ink' : 'font-medium text-ink-muted hover:bg-sunken hover:text-ink',
       ]"
       @click="navigate"
     >
-      <span
-        v-if="current"
-        aria-hidden="true"
-        class="absolute rounded-full bg-highlight"
-        :class="layout === 'stacked' ? 'inset-x-4 top-0 h-1' : 'inset-y-2 left-0 w-1'"
-      />
       <slot name="icon"><AppIcon v-if="icon" :name="icon" class="size-6 shrink-0" /></slot>
       <span class="min-w-0 truncate">{{ label }}</span>
     </a>

@@ -54,4 +54,6 @@ public sealed class AppScreens(Device device)
     public GoogleScreen Google { get; } = new(device);
 
     public ExportScreen Export { get; } = new(device);
+
+    public ControlSizesScreen ControlSizes { get; } = new(device);
 }

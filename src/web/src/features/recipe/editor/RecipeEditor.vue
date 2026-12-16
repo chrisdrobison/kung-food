@@ -64,8 +64,7 @@ function addStepGroup() {
 
 <template>
   <div class="p-4 md:p-6">
-    <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">{{ heading ?? (recipe ? 'Edit recipe' : 'Add a recipe') }}</h1>
-    <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
+    <h1 data-page-heading tabindex="-1" class="mb-6 text-2xl font-semibold">{{ heading ?? (recipe ? 'Edit recipe' : 'Add a recipe') }}</h1>
 
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
     <RecipePhotoArea v-if="!imported" :recipe-id="recipe?.id" :title="recipe?.title ?? editor.draft.title" :photo="recipe?.photo" :held="heldPhoto" />

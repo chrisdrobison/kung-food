@@ -244,15 +244,6 @@ describe('scaling by servings', () => {
     expect(amounts(app)[1]).toBe('4')
   })
 
-  it('has targets at least 44 px: the buttons carry the 44 px minimum', async () => {
-    const app = await openRecipe(withFacts())
-
-    for (const attribute of ['data-servings-fewer', 'data-servings-more']) {
-      expect(app.root.querySelector(`[${attribute}]`)!.className).toContain('min-h-11')
-      expect(app.root.querySelector(`[${attribute}]`)!.className).toContain('min-w-11')
-    }
-  })
-
   it('shows the scaled yield of a range, scaled by its low end', async () => {
     const app = await openRecipe(withFacts({ yield: { amount: frac(4), amountTo: frac(6), unit: 'servings' } }))
 

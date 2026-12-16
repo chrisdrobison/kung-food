@@ -57,7 +57,7 @@ async function add() {
   <AppDialog v-model:open="open" title="Add to shopping list" :description="`Choose what ${recipe.title} adds.`">
     <div v-if="added" class="space-y-3" data-add-to-shopping-added>
       <p>Added to the shopping list.</p>
-      <RouterLink to="/shopping" class="inline-flex min-h-11 items-center underline" data-add-to-shopping-done @click="open = false"
+      <RouterLink to="/shopping" class="inline-flex min-h-(--kf-target) items-center underline" data-add-to-shopping-done @click="open = false"
         >Open the shopping list</RouterLink
       >
     </div>

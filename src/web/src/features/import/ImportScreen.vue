@@ -155,8 +155,7 @@ async function tryAgain() {
       />
 
       <template v-else-if="phase === 'progress' || phase === 'timedOut'">
-        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Importing a recipe</h1>
-        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Importing a recipe</h1>
         <div class="space-y-3 sm:max-w-xl">
           <p v-if="phase === 'progress'" data-progress>{{ progress }}</p>
           <AppAlert v-else tone="caution" title="This is taking longer than expected">
@@ -169,8 +168,7 @@ async function tryAgain() {
       </template>
 
       <template v-else-if="phase === 'failed'">
-        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">This import did not work</h1>
-        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">This import did not work</h1>
         <div class="space-y-3 sm:max-w-xl">
           <AppAlert title="Why it did not work">{{ detail?.failure?.message ?? 'The page could not be imported.' }}</AppAlert>
           <AppAlert v-if="retryProblem" title="The import was not started">{{ retryProblem }}</AppAlert>
@@ -201,8 +199,7 @@ async function tryAgain() {
       </template>
 
       <template v-else-if="phase === 'saved'">
-        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Already saved</h1>
-        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Already saved</h1>
         <div class="space-y-3 sm:max-w-xl">
           <p>A recipe was saved from this import.</p>
           <p v-if="file">From the file {{ fileName }}.</p>
@@ -218,8 +215,7 @@ async function tryAgain() {
       </template>
 
       <template v-else-if="phase === 'recipeDeleted'">
-        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Recipe deleted</h1>
-        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Recipe deleted</h1>
         <div class="space-y-3 sm:max-w-xl">
           <p data-recipe-deleted>
             The recipe saved from this import was deleted<template v-if="detail?.recipeDeletedAt">
@@ -236,8 +232,7 @@ async function tryAgain() {
       </template>
 
       <template v-else-if="phase === 'discarded'">
-        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Import discarded</h1>
-        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Import discarded</h1>
         <div class="space-y-3 sm:max-w-xl">
           <p data-discarded>This import was discarded and its saved copy was removed.</p>
           <AppButton variant="secondary" label="Import a recipe" to="/recipes/import" />
@@ -245,17 +240,15 @@ async function tryAgain() {
       </template>
 
       <template v-else-if="phase === 'notFound'">
-        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Import not found</h1>
-        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Import not found</h1>
         <p class="text-ink-muted">There is no import at this address.</p>
         <AppButton class="mt-3" variant="secondary" label="Import a recipe" to="/recipes/import" />
       </template>
 
       <template v-else>
-        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">
           {{ phase === 'unreachable' ? 'Importing needs a connection' : 'Could not open the import' }}
         </h1>
-        <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
         <div class="space-y-3 sm:max-w-xl">
           <AppAlert :tone="phase === 'unreachable' ? 'caution' : 'bad'">
             {{ phase === 'unreachable' ? 'Try again when you are back online.' : failure?.message }}

@@ -20,7 +20,6 @@ const when = (savedAt: string) => new Date(savedAt).toLocaleString(undefined, { 
       </h1>
       <AppButton variant="secondary" label="Back to recipe" :to="`/recipes/${recipeId}`" />
     </div>
-    <div class="mt-2 h-1 w-12 rounded-full bg-highlight" />
 
     <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading history…</p>
 

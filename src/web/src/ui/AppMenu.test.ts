@@ -1,0 +1,92 @@
+import { h } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mountApp } from '@/test/mountApp'
+import AppMenu, { type MenuItem } from './AppMenu.vue'
+
+let mounted: { unmount(): void } | undefined
+afterEach(() => mounted?.unmount())
+
+function mountMenu(items: MenuItem[]) {
+  const wrapper = mountApp(() => h(AppMenu, { label: 'More for Milk', items }))
+  mounted = wrapper
+  const trigger = () => wrapper.root.querySelector<HTMLButtonElement>('button[aria-label="More for Milk"]')!
+  const menu = () => document.body.querySelector<HTMLElement>('[role="menu"]')
+  const entries = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  return { trigger, menu, entries }
+}
+
+const key = (target: Element, name: string) =>
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+
+async function openByKeyboard(trigger: HTMLElement) {
+  trigger.focus()
+  key(trigger, 'Enter')
+  await flushPromises()
+  await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).not.toBeNull())
+}
+
+describe('AppMenu', () => {
+  it('is a button named by its label that keeps the items off the screen until opened', async () => {
+    const { trigger, menu, entries } = mountMenu([{ label: 'Edit' }])
+
+    expect(trigger().getAttribute('aria-haspopup')).toBe('menu')
+    expect(menu()).toBeNull()
+
+    await openByKeyboard(trigger())
+
+    expect(entries().map((e) => e.textContent?.trim())).toEqual(['Edit'])
+  })
+
+  it('lists the destructive items last, after the others, whatever order they are given in', async () => {
+    const { trigger, entries } = mountMenu([{ label: 'Delete', danger: true }, { label: 'Edit' }, { label: 'Move' }])
+
+    await openByKeyboard(trigger())
+
+    expect(entries().map((e) => e.textContent?.trim())).toEqual(['Edit', 'Move', 'Delete'])
+    expect(document.body.querySelector('[role="separator"]')).not.toBeNull()
+  })
+
+  it('moves with the arrow keys, chooses with Enter and closes', async () => {
+    const onSelect = vi.fn()
+    const other = vi.fn()
+    const { trigger, menu } = mountMenu([
+      { label: 'Edit', onSelect: other },
+      { label: 'Move', onSelect },
+    ])
+    await openByKeyboard(trigger())
+
+    const menuEl = menu()!
+    await vi.waitFor(() => expect(menuEl.contains(document.activeElement)).toBe(true))
+    key(document.activeElement!, 'ArrowDown')
+    await flushPromises()
+    const focused = document.activeElement as HTMLElement
+    key(focused, 'Enter')
+    await flushPromises()
+
+    expect(other).not.toHaveBeenCalled()
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(menu()).toBeNull())
+  })
+
+  it('closes with Escape and returns focus to its button', async () => {
+    const { trigger, menu } = mountMenu([{ label: 'Edit' }])
+    await openByKeyboard(trigger())
+
+    key(document.activeElement ?? document.body, 'Escape')
+
+    await vi.waitFor(() => expect(menu()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger()))
+  })
+
+  it('does nothing when a disabled item is chosen', async () => {
+    const onSelect = vi.fn()
+    const { trigger, entries } = mountMenu([{ label: 'Edit', disabled: true, onSelect }])
+    await openByKeyboard(trigger())
+
+    entries()[0]!.click()
+    await flushPromises()
+
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+})

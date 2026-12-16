@@ -52,7 +52,7 @@ async function confirm() {
     <AppAlert v-else-if="status === 'failed'" data-pantry-put-problem>{{ problem }}</AppAlert>
     <p v-else-if="locations.length === 0" class="space-y-2" data-pantry-put-no-location>
       The pantry has no location yet.
-      <RouterLink to="/pantry" class="inline-flex min-h-11 items-center underline" @click="open = false">Add one in the pantry</RouterLink>
+      <RouterLink to="/pantry" class="inline-flex min-h-(--kf-target) items-center underline" @click="open = false">Add one in the pantry</RouterLink>
     </p>
     <form v-else class="space-y-3" novalidate @submit.prevent="confirm">
       <p class="text-ink-muted">Checked foods go in as have.</p>

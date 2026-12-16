@@ -116,9 +116,8 @@ const panels = [
       to see it.
     </p>
     <RecipeFactsRow :recipe="recipe" :factor="factor" />
-    <div class="mt-2 mb-6 h-1 w-12 rounded-full bg-highlight" />
     <RecipeFoodConflicts :conflicts="recipe.foodConflicts" :household-avoids-foods="recipe.householdAvoidsFoods" />
-    <AppPanels :panels="panels">
+    <AppPanels :panels="panels" class="mt-6">
       <template #ingredients>
         <div class="mb-5 grid gap-3 sm:max-w-md">
           <RecipeScale v-model="scale" :recipe-yield="recipe.yield" />

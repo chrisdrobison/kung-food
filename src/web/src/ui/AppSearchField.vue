@@ -20,7 +20,7 @@ const emit = defineEmits<{ clear: []; submit: [] }>()
 </script>
 
 <template>
-  <UFormField :label="label">
+  <UFormField :label="label" :ui="{ label: 'block flex-1 pb-1', container: 'mt-0' }">
     <UInput
       v-model="model"
       type="search"
@@ -30,9 +30,9 @@ const emit = defineEmits<{ clear: []; submit: [] }>()
       :name="name"
       :maxlength="maxlength"
       :data-testid="dataTestid"
-      size="xl"
+      size="md"
       class="w-full"
-      :ui="{ base: 'min-h-11 [&::-webkit-search-cancel-button]:hidden' }"
+      :ui="{ base: 'min-h-(--kf-control) px-(--kf-px) text-(length:--kf-field-text) [&::-webkit-search-cancel-button]:hidden' }"
       @keydown.enter.prevent="emit('submit')"
     >
       <template v-if="model" #trailing>
@@ -40,7 +40,8 @@ const emit = defineEmits<{ clear: []; submit: [] }>()
           color="neutral"
           variant="link"
           icon="lucide:x"
-          class="min-h-11 min-w-11 justify-center"
+          size="md"
+          class="kf-hit min-h-(--kf-control-sm) min-w-(--kf-control-sm) justify-center"
           :aria-label="clearLabel"
           @click="emit('clear')"
         />

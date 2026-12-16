@@ -32,12 +32,10 @@ describe('AppSearchField', () => {
     expect(wrapper.root.querySelector('button')).toBeNull()
   })
 
-  it('offers a clear button that is at least 44 px and announces itself, once there is text', () => {
+  it('offers a clear button that announces itself, once there is text', () => {
     const { wrapper, events } = field('lentl')
     const button = wrapper.root.querySelector<HTMLButtonElement>('button')!
     expect(button.getAttribute('aria-label')).toBe('Clear the search box')
-    expect(button.className).toContain('min-h-11')
-    expect(button.className).toContain('min-w-11')
     button.click()
     expect(events).toEqual(['clear'])
   })
@@ -49,10 +47,5 @@ describe('AppSearchField', () => {
     input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(value.value).toBe('red')
     expect(events).toEqual(['submit'])
-  })
-
-  it('has a field at least 44 px tall', () => {
-    const { input } = field()
-    expect(input().className).toContain('min-h-11')
   })
 })

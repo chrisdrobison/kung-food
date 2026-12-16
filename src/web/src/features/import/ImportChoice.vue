@@ -73,8 +73,7 @@ async function start(whole = false) {
 
 <template>
   <div data-import-choice>
-    <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">{{ title }}</h1>
-    <div class="mt-2 mb-4 h-1 w-12 rounded-full bg-highlight" />
+    <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">{{ title }}</h1>
     <div class="space-y-6 sm:max-w-xl">
       <p class="break-words text-ink-muted">
         Choose the recipes to import from <span class="font-medium text-ink">{{ name }}</span

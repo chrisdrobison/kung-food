@@ -13,8 +13,11 @@ const emit = defineEmits<{ toggle: [] }>()
     :aria-label="count === undefined ? undefined : `${label} (${count})`"
     :color="pressed ? 'primary' : 'neutral'"
     :variant="pressed ? 'solid' : 'outline'"
-    size="lg"
-    class="min-h-11 min-w-11 justify-center"
+    size="md"
+    :class="[
+      'kf-hit min-h-(--kf-chip) min-w-(--kf-chip) justify-center gap-2 px-(--kf-px) py-(--kf-py-sm) text-(length:--kf-chip-text)',
+      pressed ? '' : 'ring-default',
+    ]"
     @click="emit('toggle')"
   >
     <span class="break-words">{{ label }}</span>

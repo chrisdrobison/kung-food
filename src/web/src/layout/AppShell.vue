@@ -25,7 +25,7 @@ const chrome = computed(() => !route.meta.public && !route.meta.fullscreen)
     <nav
       v-if="desktop && chrome"
       aria-label="Main"
-      class="fixed inset-y-0 left-0 z-10 flex w-60 flex-col gap-1 border-r border-line bg-surface p-3 pl-[max(0.75rem,env(safe-area-inset-left))]"
+      class="fixed inset-y-0 left-0 z-10 flex w-60 flex-col gap-1 border-r border-line bg-sidebar p-3 pl-[max(0.75rem,env(safe-area-inset-left))]"
     >
       <p class="px-3 pt-3 pb-4 font-heading text-xl font-semibold">Kung Food</p>
       <AppNavItem v-for="item in sideNavItems" :key="item.to" v-bind="item" layout="inline" />

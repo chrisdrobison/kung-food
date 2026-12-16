@@ -32,7 +32,7 @@ const facts = computed(() => {
         <RouterLink
           :to="{ path: '/recipes', query: { tag } }"
           data-recipe-tag
-          class="inline-flex min-h-11 items-center rounded-full bg-sunken px-3 text-ink ring-1 ring-line"
+          class="inline-flex min-h-(--kf-target) items-center rounded-full bg-sunken px-3 text-ink ring-1 ring-line"
           >{{ tag }}</RouterLink
         >
       </li>

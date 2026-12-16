@@ -69,7 +69,6 @@ watch(online, (now) => {
 <template>
   <div class="p-4 md:p-6" data-pantry-page>
     <h1 class="text-2xl font-semibold">Pantry</h1>
-    <div class="mt-2 h-1 w-12 rounded-full bg-highlight" />
 
     <p v-if="!online && status !== 'ready'" class="mt-4 text-ink-muted" data-pantry-offline>{{ needsConnection }}</p>
 

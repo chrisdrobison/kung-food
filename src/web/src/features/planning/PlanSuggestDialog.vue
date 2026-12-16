@@ -254,7 +254,7 @@ async function confirm() {
                 v-if="week.eaters.length > 1"
                 role="group"
                 :aria-label="`Eating on ${dayInWords(day)}`"
-                class="flex flex-wrap gap-1.5"
+                class="flex flex-wrap gap-1.5 pointer-coarse:gap-3"
                 data-plan-suggest-eaters
               >
                 <AppToggleChip
@@ -325,7 +325,7 @@ async function confirm() {
               <h3 class="font-semibold">{{ dayInWords(entry.day) }}</h3>
               <p v-if="nightWords(entry)" class="break-words text-sm text-ink-muted" data-plan-proposed-night>{{ nightWords(entry) }}</p>
             </div>
-            <div class="flex shrink-0 items-center gap-1">
+            <div class="flex shrink-0 items-center gap-1 pointer-coarse:gap-2">
               <AppToggleChip
                 v-if="entry.pick"
                 label="Keep"
@@ -348,7 +348,7 @@ async function confirm() {
             <p class="break-words text-sm text-ink-muted">Cooked {{ dayInWords(entry.leftovers.sourceDay) }}.</p>
           </div>
           <div v-if="entry.pick" class="space-y-1" data-plan-proposed-pick :data-recipe-id="entry.pick.recipeId">
-            <RouterLink :to="`/recipes/${entry.pick.recipeId}`" class="inline-flex min-h-11 items-center break-words font-medium underline" @click="open = false">{{
+            <RouterLink :to="`/recipes/${entry.pick.recipeId}`" class="inline-flex min-h-(--kf-target) items-center break-words font-medium underline" @click="open = false">{{
               entry.pick.title
             }}</RouterLink>
             <ul class="space-y-0.5 text-sm text-ink-muted">

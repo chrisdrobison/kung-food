@@ -18,9 +18,8 @@ const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook
 
 <template>
   <div class="p-4 md:p-6">
-    <RouterLink to="/recipes" class="inline-flex min-h-11 items-center underline">Recipes</RouterLink>
+    <RouterLink to="/recipes" class="inline-flex min-h-(--kf-target) items-center underline">Recipes</RouterLink>
     <h1 class="text-2xl font-semibold">Cookbooks</h1>
-    <div class="mt-2 h-1 w-12 rounded-full bg-highlight" />
     <AppAlert v-if="notice" tone="good" class="mt-4 sm:max-w-xl" data-cookbook-notice>{{ notice }}</AppAlert>
 
     <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading cookbooks…</p>
@@ -39,7 +38,7 @@ const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook
         <li v-for="cookbook in cookbooks" :key="cookbook.id">
           <RouterLink
             :to="`/cookbooks/${cookbook.id}`"
-            class="block min-h-11 rounded-lg border border-line bg-surface p-3"
+            class="block min-h-(--kf-target) rounded-lg border border-line bg-surface p-3"
             data-cookbook-row
           >
             <span class="block text-lg font-semibold break-words">{{ cookbook.name }}</span>

@@ -67,7 +67,7 @@ function update(value: boolean) {
         :data-location-id="location.id"
       >
         <form v-if="renaming === location.id" class="space-y-2" novalidate @submit.prevent="saveRename(location.id)">
-          <AppField v-model="name" :label="`Name of ${location.name}`" name="pantry-location-name" autocomplete="off" compact :disabled="locked" />
+          <AppField v-model="name" :label="`Name of ${location.name}`" name="pantry-location-name" autocomplete="off" :disabled="locked" />
           <div class="flex gap-2">
             <AppButton type="submit" label="Save" :disabled="locked" data-pantry-location-rename-save />
             <AppButton variant="quiet" label="Cancel" @click="renaming = null" />

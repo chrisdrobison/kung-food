@@ -85,7 +85,6 @@ function clear() {
             name="pantry-amount"
             inputmode="decimal"
             autocomplete="off"
-            compact
           />
         </div>
         <div class="w-36 shrink-0">
