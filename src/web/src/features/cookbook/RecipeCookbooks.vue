@@ -115,7 +115,7 @@ async function create() {
     <p v-if="holding.length > 0" class="mt-3 min-w-0 break-words" data-recipe-cookbook-links>
       In
       <template v-for="(cookbook, at) in holding" :key="cookbook.id">
-        <RouterLink :to="`/cookbooks/${cookbook.id}`" class="underline" data-recipe-cookbook-link>{{ cookbook.name }}</RouterLink
+        <RouterLink :to="`/cookbooks/${cookbook.id}`" class="inline-flex min-h-(--kf-hit) items-center [overflow-wrap:anywhere] underline" data-recipe-cookbook-link>{{ cookbook.name }}</RouterLink
         ><template v-if="at < holding.length - 1">, </template>
       </template>
     </p>

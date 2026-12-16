@@ -200,7 +200,7 @@ async function tryAgain() {
           <p v-else-if="pasted">From pasted text.</p>
           <p v-else-if="linkable(sourceUrl)">
             From
-            <a :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="underline"
+            <a :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-(--kf-hit) items-center [overflow-wrap:anywhere] underline"
               >{{ hostOf(sourceUrl) }}<span class="sr-only"> (opens in a new tab)</span></a
             >.
           </p>

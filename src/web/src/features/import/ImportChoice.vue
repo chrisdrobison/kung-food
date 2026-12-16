@@ -149,7 +149,7 @@ async function start(whole = false) {
           >
             <RouterLink
               :to="child.state === 'Saved' && child.recipeId ? `/recipes/${child.recipeId}` : { name: 'import', params: { importId: child.id } }"
-              class="font-medium break-words underline"
+              class="flex min-h-(--kf-hit) items-center font-medium [overflow-wrap:anywhere] underline"
               :aria-describedby="`chosen-${child.id}-status`"
               >{{ child.name }}</RouterLink
             >
