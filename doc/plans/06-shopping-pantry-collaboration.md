@@ -51,7 +51,7 @@ Nothing is committed without user confirmation.
 
 Each ingredient of each recipe, matched through the food master table, is on hand, on hand with substitute, or missing. Where exact amounts are tracked they must cover the recipe. Substitutes resolve in order:
 
-1. Curated rules table with ratios and caveats ("buttermilk: milk plus lemon juice, 1:1, rest 5 minutes"). Written by hand for the project, so it has no source or licence to keep: [ADR 0092](../decisions/0092-curated-substitutes.md).
+1. Curated rules table with ratios and caveats ("buttermilk: milk plus lemon juice, 1:1, rest 5 minutes"). Written for the project, so it has no source or licence to keep: [ADR 0092](../decisions/0092-curated-substitutes.md).
 2. Embedding similarity within the same food category, shown as a weaker match.
 3. LLM judgement, labelled a suggestion and never counted as a confirmed match.
 
