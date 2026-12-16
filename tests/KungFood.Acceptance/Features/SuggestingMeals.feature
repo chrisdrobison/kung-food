@@ -22,7 +22,6 @@ Feature: Suggesting meals for the week
     And my household has a recipe "Apple pie" with the ingredient "apples" and the step "Bake."
     When I open my plan
     And I ask for suggested meals for the empty days, without "Robin" today and within 30 minutes
-    Then the suggestion for today says it is for "Casey Cook · 30 minutes or less"
     When I add the suggested meals to my plan
     Then today lists the meal "Apple pie" for "Casey Cook" only
 

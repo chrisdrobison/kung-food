@@ -91,3 +91,4 @@ A test fails when a file has no row or a row has no file.
 | [0085](0085-side-bar-leads-to-cookbooks-and-tags.md) | The side bar leads to cookbooks and tags, and recipes are a photo grid | web app, recipes | accepted |
 | [0086](0086-ingredients-first-and-one-line-editor.md) | The recipe page puts the ingredients first, and the editor is one line for each thing | web app, recipes | accepted |
 | [0087](0087-shopping-and-pantry-in-one-line-rows.md) | Shopping and pantry are lists of one-line rows, and a stocked food can be moved | web app, shopping, pantry | accepted |
+| [0088](0088-the-week-at-a-glance.md) | The week plan shows the week at a glance: seven columns, photo and time on each meal | web app, planning | accepted |

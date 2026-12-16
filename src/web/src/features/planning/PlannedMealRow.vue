@@ -4,16 +4,21 @@ import { RouterLink } from 'vue-router'
 import type { Fraction, PlannedMealDetail, WeekPlanDetail } from '@/api'
 import CookLogDialog from '@/features/cookLog/CookLogDialog.vue'
 import { scaleText, verdictTone } from '@/features/cookLog/cookLog'
-import { factorWords } from '@/features/recipe/servings'
+import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import { photoFacts } from '@/features/recipe/photo/recipePhoto'
+import { factorWords, formatMinutes } from '@/features/recipe/servings'
 import { parseScale } from '@/features/recipe/recipeView'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import AppIcon from '@/ui/AppIcon.vue'
+import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
+import AppPhoto from '@/ui/AppPhoto.vue'
 import PlannedMealConflicts from './PlannedMealConflicts.vue'
 import PlanMealDialog from './PlanMealDialog.vue'
 import PlanMoveDialog from './PlanMoveDialog.vue'
 import { asks, byPlace, mealName } from './plannedMeals'
-import { dayInWords } from './weekDates'
+import { dayInWords, weekdayName } from './weekDates'
 
 const props = defineProps<{
   meal: PlannedMealDetail
@@ -30,10 +35,11 @@ const emit = defineEmits<{ leftovers: []; answered: [] }>()
 
 const editing = ref(false)
 const moving = ref(false)
-const removing = ref(false)
 const confirming = ref(false)
 const recording = ref(false)
 const skipping = ref(false)
+
+const household = useHouseholdStore()
 
 const name = computed(() => mealName(props.meal))
 const asking = computed(() => asks(props.meal, props.today))
@@ -53,6 +59,29 @@ const eaterNames = computed(() =>
   props.meal.eaterIds.map((id) => props.week.eaters.find((eater) => eater.id === id)?.name).filter((eaterName) => eaterName !== undefined),
 )
 
+const facts = computed(() =>
+  props.meal.photo && props.meal.photo.state !== 'Failed' && props.meal.recipeId
+    ? photoFacts(household.householdId ? { householdId: household.householdId, recipeId: props.meal.recipeId } : null, props.meal.photo)
+    : null,
+)
+const hasTile = computed(() => props.meal.kind !== 'EatingOut' && !props.meal.recipeGone)
+const minutes = computed(() => (props.meal.totalMinutes == null ? null : formatMinutes(Number(props.meal.totalMinutes))))
+
+const menuItems = computed<MenuItem[]>(() => {
+  const offline = !props.online
+  const items: MenuItem[] = []
+  if (!props.meal.recipeGone) {
+    if (props.meal.kind === 'Recipe') {
+      items.push({ label: 'Cook', icon: 'lucide:timer', to: `/recipes/${props.meal.recipeId}/cook`, data: { 'data-planned-cook': '' } })
+      items.push({ label: 'Plan leftovers', icon: 'lucide:refrigerator', disabled: offline, data: { 'data-planned-leftovers': '' }, onSelect: () => emit('leftovers') })
+    }
+    items.push({ label: 'Edit', icon: 'lucide:pencil', disabled: offline, data: { 'data-planned-edit': '' }, onSelect: () => (editing.value = true) })
+    items.push({ label: 'Move', icon: 'lucide:calendar-days', disabled: offline, data: { 'data-planned-move': '' }, onSelect: () => (moving.value = true) })
+  }
+  items.push({ label: 'Remove', icon: 'lucide:trash-2', danger: true, disabled: offline, data: { 'data-planned-remove': '' }, onSelect: ask })
+  return items
+})
+
 async function answerSkip(skipped: boolean) {
   skipping.value = true
   try {
@@ -70,112 +99,116 @@ function ask() {
 
 async function take() {
   confirming.value = false
-  removing.value = true
-  try {
-    await props.remove()
-  } finally {
-    removing.value = false
-  }
+  await props.remove()
 }
 </script>
 
 <template>
-  <li class="space-y-2 rounded-lg border border-line bg-surface p-3" data-planned-meal :data-meal-id="meal.id" :data-kind="meal.kind">
-    <div class="min-w-0">
-      <RouterLink
-        v-if="meal.kind !== 'EatingOut' && !meal.recipeGone"
-        :to="`/recipes/${meal.recipeId}`"
-        class="inline-flex min-h-(--kf-target) items-center text-lg font-semibold underline break-words"
-        data-planned-title
-        >{{ name }}</RouterLink
-      >
-      <span v-else class="block text-lg font-semibold break-words" data-planned-title>{{ name }}</span>
-      <span v-if="scaleWords" class="ml-2 text-ink-muted" data-planned-scale>{{ scaleWords }}</span>
-      <p v-if="meal.kind === 'Leftovers' && meal.sourceDay" class="text-ink-muted" data-planned-leftovers-of>
-        Cooked on {{ dayInWords(meal.sourceDay) }}
+  <li
+    class="grid gap-x-3 gap-y-1"
+    :class="hasTile ? 'grid-cols-[3.5rem_minmax(0,1fr)] xl:grid-cols-1' : 'grid-cols-1'"
+    data-planned-meal
+    :data-meal-id="meal.id"
+    :data-kind="meal.kind"
+  >
+    <RouterLink
+      v-if="hasTile"
+      :to="`/recipes/${meal.recipeId}`"
+      tabindex="-1"
+      aria-hidden="true"
+      class="block size-14 overflow-hidden rounded-lg xl:aspect-4/3 xl:size-auto xl:w-full"
+    >
+      <AppPhoto
+        v-if="facts"
+        fill
+        lazy
+        data-planned-photo
+        alt=""
+        sizes="(min-width: 80rem) 10rem, 4rem"
+        :width="facts.width"
+        :height="facts.height"
+        :placeholder="facts.placeholder"
+        :avif="facts.sources?.avif"
+        :webp="facts.sources?.webp"
+        :src="facts.sources?.src"
+      />
+      <span v-else class="flex size-full items-center justify-center bg-sunken text-ink-muted" data-planned-photo-empty aria-hidden="true">
+        <AppIcon name="lucide:image" class="size-6" />
+      </span>
+    </RouterLink>
+    <div class="min-w-0 space-y-1">
+      <div class="flex items-start gap-1">
+        <RouterLink
+          v-if="meal.kind !== 'EatingOut' && !meal.recipeGone"
+          :to="`/recipes/${meal.recipeId}`"
+          class="flex min-h-(--kf-target) min-w-0 flex-1 items-center font-semibold no-underline xl:text-sm"
+          data-planned-title
+          ><span class="min-w-0 [overflow-wrap:anywhere] xl:line-clamp-3">{{ name }}</span></RouterLink
+        >
+        <span v-else class="flex min-h-(--kf-target) min-w-0 flex-1 items-center font-semibold [overflow-wrap:anywhere] xl:text-sm" data-planned-title>{{ name }}</span>
+        <AppMenu :label="`More for ${name}`" :items="menuItems" />
+      </div>
+      <p v-if="minutes || scaleWords" class="text-sm text-ink-muted">
+        <span v-if="minutes" data-planned-time>{{ minutes }}</span>
+        <template v-if="minutes && scaleWords"> · </template>
+        <span v-if="scaleWords" data-planned-scale>{{ scaleWords }}</span>
       </p>
-      <p v-if="meal.recipeGone" class="text-ink-muted" data-planned-gone>This recipe was deleted. You can only remove the meal.</p>
-      <p v-if="!meal.everyone" class="text-sm text-ink-muted" data-planned-eaters>
+      <p v-if="meal.kind === 'Leftovers' && meal.sourceDay" class="text-sm text-ink-muted" data-planned-leftovers-of>
+        Cooked on {{ weekdayName(meal.sourceDay) }}
+      </p>
+      <p v-if="meal.recipeGone" class="text-sm text-ink-muted" data-planned-gone>This recipe was deleted. You can only remove the meal.</p>
+      <p v-if="!meal.everyone" class="text-sm break-words text-ink-muted" data-planned-eaters>
         Eating: {{ eaterNames.length > 0 ? eaterNames.join(', ') : 'nobody listed' }}
       </p>
       <p v-if="meal.note" class="text-sm break-words text-ink-muted" data-planned-note>{{ meal.note }}</p>
       <PlannedMealConflicts :name="name" :conflicts="meal.foodConflicts" />
-    </div>
-    <div v-if="asking" class="space-y-1" data-planned-ask>
-      <p class="font-medium">How did it go?</p>
-      <div class="flex flex-wrap gap-1">
+      <div v-if="asking" class="space-y-1" data-planned-ask>
+        <p class="text-sm font-medium">How did it go?</p>
+        <div class="flex flex-wrap gap-2 xl:flex-col xl:gap-1">
+          <AppButton
+            small
+            variant="secondary"
+            label="Record it"
+            :aria-label="`Record it for ${name}`"
+            :disabled="!online"
+            data-planned-record
+            @click="recording = true"
+          />
+          <AppButton
+            small
+            variant="quiet"
+            label="Did not cook it"
+            :aria-label="`Did not cook it: ${name}`"
+            :loading="skipping"
+            :disabled="!online"
+            data-planned-skip
+            @click="answerSkip(true)"
+          />
+        </div>
+      </div>
+      <div v-else-if="cooked" class="space-y-1" data-planned-cooked>
+        <p class="text-sm font-medium">
+          Cooked<span v-if="cooked.cookedOn && cooked.cookedOn !== meal.day" class="font-normal text-ink-muted"> on {{ dayInWords(cooked.cookedOn) }}</span>
+        </p>
+        <ul v-if="(cooked.verdicts ?? []).length > 0" class="flex flex-wrap gap-1" aria-label="Verdicts">
+          <li v-for="verdict in cooked.verdicts" :key="verdict.eaterId" class="min-w-0 max-w-full" data-planned-verdict :data-eater-id="verdict.eaterId" :data-verdict="verdict.verdict">
+            <AppChip :label="`${verdict.eaterName}: ${verdict.verdict}`" :tone="verdictTone(verdict.verdict)" class="max-w-full [&_.truncate]:overflow-visible [&_.truncate]:break-words [&_.truncate]:whitespace-normal" />
+          </li>
+        </ul>
+      </div>
+      <div v-else-if="meal.outcome.kind === 'Skipped'" class="flex flex-wrap items-center gap-x-1" data-planned-skipped>
+        <p class="text-sm font-medium">Not cooked</p>
         <AppButton
-          variant="secondary"
-          label="Record it"
-          :aria-label="`Record it for ${name}`"
-          :disabled="!online"
-          data-planned-record
-          @click="recording = true"
-        />
-        <AppButton
+          small
           variant="quiet"
-          label="Did not cook it"
-          :aria-label="`Did not cook it: ${name}`"
+          label="Undo"
+          :aria-label="`Undo, ${name} was not cooked`"
           :loading="skipping"
           :disabled="!online"
-          data-planned-skip
-          @click="answerSkip(true)"
+          data-planned-unskip
+          @click="answerSkip(false)"
         />
       </div>
-    </div>
-    <div v-else-if="cooked" class="space-y-1" data-planned-cooked>
-      <p class="font-medium">
-        Cooked<span v-if="cooked.cookedOn && cooked.cookedOn !== meal.day" class="font-normal text-ink-muted"> on {{ dayInWords(cooked.cookedOn) }}</span>
-      </p>
-      <ul v-if="(cooked.verdicts ?? []).length > 0" class="flex flex-wrap gap-2" aria-label="Verdicts">
-        <li v-for="verdict in cooked.verdicts" :key="verdict.eaterId" data-planned-verdict :data-eater-id="verdict.eaterId" :data-verdict="verdict.verdict">
-          <AppChip :label="`${verdict.eaterName}: ${verdict.verdict}`" :tone="verdictTone(verdict.verdict)" />
-        </li>
-      </ul>
-    </div>
-    <div v-else-if="meal.outcome.kind === 'Skipped'" class="flex flex-wrap items-center gap-1" data-planned-skipped>
-      <p class="font-medium">Not cooked</p>
-      <AppButton
-        variant="quiet"
-        label="Undo"
-        :aria-label="`Undo, ${name} was not cooked`"
-        :loading="skipping"
-        :disabled="!online"
-        data-planned-unskip
-        @click="answerSkip(false)"
-      />
-    </div>
-    <div class="flex flex-wrap gap-1">
-      <template v-if="!meal.recipeGone">
-        <AppButton
-          v-if="meal.kind === 'Recipe'"
-          variant="quiet"
-          label="Cook"
-          :to="`/recipes/${meal.recipeId}/cook`"
-          :aria-label="`Cook ${name}`"
-          data-planned-cook
-        />
-        <AppButton
-          v-if="meal.kind === 'Recipe'"
-          variant="quiet"
-          label="Plan leftovers"
-          :aria-label="`Plan leftovers of ${name}`"
-          data-planned-leftovers
-          :disabled="!online"
-          @click="emit('leftovers')"
-        />
-        <AppButton variant="quiet" label="Edit" :aria-label="`Edit ${name}`" data-planned-edit :disabled="!online" @click="editing = true" />
-        <AppButton variant="quiet" label="Move" :aria-label="`Move ${name}`" data-planned-move :disabled="!online" @click="moving = true" />
-      </template>
-      <AppButton
-        variant="quiet"
-        label="Remove"
-        :aria-label="`Remove ${name}`"
-        :loading="removing"
-        :disabled="!online"
-        data-planned-remove
-        @click="ask"
-      />
     </div>
     <AppDialog
       v-if="confirming"

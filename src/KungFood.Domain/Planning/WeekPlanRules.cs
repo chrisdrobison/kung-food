@@ -188,15 +188,15 @@ public static class WeekPlanRules
     }
 
     /// <summary>
-    /// The plan as it is read. A recipe not in <paramref name="titles"/> is gone. Planned eaters who are no longer in
+    /// The plan as it is read. A recipe not in <paramref name="listings"/> is gone. Planned eaters who are no longer in
     /// <paramref name="roster"/> are left out. <paramref name="foods"/> are the matched foods of each recipe by id; a meal's food conflicts are those
-    /// of its recipe (for leftovers, of the meal they are of) with its own eaters only. A recipe meal with an entry in <paramref name="answers"/> (by planned meal id) is cooked,
+    /// of its recipe (for leftovers, of the meal they are of) with its own eaters only. A recipe meal has its recipe's photo and shown time; leftovers the photo only, of the recipe of the meal they are of; eating out and a gone recipe neither. A recipe meal with an entry in <paramref name="answers"/> (by planned meal id) is cooked,
     /// else skipped when it was, else without an outcome.
     /// </summary>
     public static WeekPlanView View(
         WeekPlan plan,
         IReadOnlyList<Eater> roster,
-        IReadOnlyDictionary<Guid, string> titles,
+        IReadOnlyDictionary<Guid, RecipeListing> listings,
         IReadOnlyDictionary<Guid, CookLogEntry> answers,
         IReadOnlyDictionary<Guid, IReadOnlyList<LineFood>> foods
     ) =>
@@ -212,15 +212,13 @@ public static class WeekPlanRules
                             ? Find(plan, of)
                             : meal;
                     var recipeId = source?.Kind == PlannedMealKind.Recipe ? source.RecipeId : null;
-                    var gone = recipeId is { } id && !titles.ContainsKey(id);
+                    var listing = recipeId is { } id ? listings.GetValueOrDefault(id) : null;
+                    var gone = recipeId is not null && listing is null;
                     var entry =
                         meal.Kind == PlannedMealKind.Recipe
                             ? answers.GetValueOrDefault(meal.Id)
                             : null;
-                    var title =
-                        recipeId is not { } known ? null
-                        : titles.TryGetValue(known, out var current) ? current
-                        : source!.RecipeTitle;
+                    var title = recipeId is null ? null : listing?.Title ?? source!.RecipeTitle;
                     return new PlannedMealView(
                         meal,
                         title,
@@ -259,7 +257,9 @@ public static class WeekPlanRules
                                         )
                                         .ThenBy(v => v.EaterId),
                                 ],
-                            }
+                            },
+                        listing?.Photo,
+                        meal.Kind == PlannedMealKind.Recipe ? listing?.ShownMinutes : null
                     );
                 }),
             ],

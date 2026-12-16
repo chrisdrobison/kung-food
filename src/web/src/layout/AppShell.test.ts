@@ -59,9 +59,9 @@ describe.each([
     expect(main().querySelector('h1')?.textContent).toBe('Recipes')
     const plan = links().find((a) => a.textContent?.trim() === 'Plan')!
     plan.click()
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/plan'))
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/plan')
-    expect(main().querySelector('h1')?.textContent).toBe('Plan')
+    expect(main().querySelector('h1')?.textContent).toMatch(/^Plan, /)
     expect(plan.getAttribute('aria-current')).toBe('page')
     expect(links()[0]!.hasAttribute('aria-current')).toBe(false)
   })

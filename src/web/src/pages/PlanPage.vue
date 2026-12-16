@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { NewPlannedMeal, PlannedMealDetail, WeekPlanDetail } from '@/api'
-import CalendarFeedSection from '@/features/calendar/CalendarFeedSection.vue'
+import CalendarFeedDialog from '@/features/calendar/CalendarFeedDialog.vue'
 import { useOnline } from '@/features/export/useOnline'
 import { conflictsLimit } from '@/features/household/foodLimits'
 import PlanAddDialog from '@/features/planning/PlanAddDialog.vue'
@@ -11,12 +11,14 @@ import PlannedMealRow from '@/features/planning/PlannedMealRow.vue'
 import PlanShoppingButton from '@/features/planning/PlanShoppingButton.vue'
 import PlanSuggestButton from '@/features/planning/PlanSuggestButton.vue'
 import { loadWeek, needsConnection } from '@/features/planning/planningSource'
-import { waitingIn, waitingWords } from '@/features/planning/plannedMeals'
+import { offlineNoteId, shopNoteId, shopReason, suggestNoteId, suggestReason, waitingIn, waitingWords } from '@/features/planning/plannedMeals'
 import { usePlanWeek } from '@/features/planning/usePlanWeek'
 import { useShoppingList } from '@/features/shopping/useShoppingList'
-import { addDays, addedWords, dayInWords, isDate, isMonday, localDate, mondayOf, weekDays, weekInWords } from '@/features/planning/weekDates'
+import { addDays, dayInWords, dayShort, isDate, isMonday, localDate, mondayOf, weekDays, weekInWords } from '@/features/planning/weekDates'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
+import AppMenu from '@/ui/AppMenu.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -38,6 +40,8 @@ const { week, status, problem, load, refresh, add, edit, place, remove, skip, sh
 const shopping = useShoppingList()
 const shopOpen = ref(false)
 const suggestOpen = ref(false)
+const feedOpen = ref(false)
+const heading = ref<HTMLElement | null>(null)
 
 const adding = ref<string | null>(null)
 const leftovers = ref<{ day?: string; source?: PlannedMealDetail } | null>(null)
@@ -95,6 +99,15 @@ const mealsOf = (day: string) =>
 
 const go = (target: string) => router.push({ name: 'plan', params: { week: target } })
 
+async function goToThisWeek() {
+  await go(thisWeek.value)
+  await nextTick()
+  heading.value?.focus()
+}
+
+const suggestWhy = computed(() => (week.value && online.value ? suggestReason(week.value, today.value) : null))
+const shopWhy = computed(() => (week.value && online.value ? shopReason(week.value) : null))
+
 async function addMeal(meal: NewPlannedMeal) {
   const kept = await add(meal)
   if (kept) await focusAdd(meal.day)
@@ -122,46 +135,17 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
 
 <template>
   <div ref="root" class="p-4 md:p-6" data-plan-page>
-    <h1 class="text-2xl font-semibold">Plan</h1>
-
-    <div class="mt-4 flex flex-wrap items-center gap-2" data-plan-week :data-week="monday">
-      <AppButton variant="secondary" label="Previous week" data-plan-prev @click="go(addDays(monday, -7))" />
-      <p class="order-first min-w-0 basis-full text-lg font-semibold sm:order-none sm:flex-1 sm:text-center" data-plan-week-title>{{ weekInWords(monday) }}</p>
-      <AppButton variant="secondary" label="Next week" data-plan-next @click="go(addDays(monday, 7))" />
-      <AppButton
-        variant="quiet"
-        label="This week"
-        :disabled="monday === thisWeek"
-        data-plan-this-week
-        @click="go(thisWeek)"
-      />
-    </div>
-
-    <p v-if="!online && status !== 'ready'" class="mt-4 text-ink-muted" data-plan-offline>{{ needsConnection }}</p>
-
-    <template v-else>
-      <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading the plan…</p>
-      <div v-else-if="status === 'failed'" class="mt-4 space-y-3 sm:max-w-xl">
-        <AppAlert title="Could not load the plan" data-plan-problem>{{ problem }}</AppAlert>
-        <AppButton variant="secondary" label="Try again" @click="load" />
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 items-center gap-1" data-plan-week :data-week="monday">
+        <h1 ref="heading" tabindex="-1" class="mr-1 text-xl font-semibold outline-none" data-plan-week-title>
+          <span class="sr-only">Plan, </span>{{ weekInWords(monday) }}
+        </h1>
+        <AppIconButton icon="lucide:chevron-left" label="Previous week" data-plan-prev @click="go(addDays(monday, -7))" />
+        <AppIconButton icon="lucide:chevron-right" label="Next week" data-plan-next @click="go(addDays(monday, 7))" />
+        <AppButton v-if="monday !== thisWeek" variant="quiet" label="This week" data-plan-this-week @click="goToThisWeek" />
       </div>
-
-      <div v-else-if="week" class="mt-4 space-y-4 sm:max-w-xl">
-        <p v-if="!online" class="text-ink-muted" data-plan-offline>Offline: this is the week as last read, and changing it needs a connection.</p>
-        <AppAlert v-if="problem && !adding && !leftovers && !shopOpen && !suggestOpen" data-plan-problem>{{ problem }}</AppAlert>
-        <p v-if="week.meals.length === 0" class="text-ink-muted" data-plan-empty>Nothing is planned this week.</p>
-        <div v-if="waitingThis + waitingLast > 0" class="space-y-1 rounded-lg border border-primary p-3" data-plan-waiting :data-count="waitingThis + waitingLast">
-          <p>{{ waitingWords(waitingThis, waitingLast) }}</p>
-          <RouterLink
-            v-if="waitingLast > 0"
-            :to="{ name: 'plan', params: { week: previousMonday } }"
-            class="inline-flex min-h-(--kf-target) items-center underline"
-            data-plan-waiting-last-week
-            >Go to last week</RouterLink
-          >
-        </div>
-        <div class="flex flex-wrap items-start gap-x-4 gap-y-3">
-          <PlanShoppingButton v-model:open="shopOpen" :week="week" :today="today" :online="online" :add="shopWeek" :problem="problem" />
+      <div class="flex items-center gap-2" data-plan-actions>
+        <template v-if="week && status === 'ready'">
           <PlanSuggestButton
             v-model:open="suggestOpen"
             :week="week"
@@ -172,24 +156,63 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
             :accept="accept"
             :problem="problem"
           />
-        </div>
-        <p v-if="week.addedToShoppingAt" class="text-ink-muted" data-plan-shopped>Added to the shopping list on {{ addedWords(week.addedToShoppingAt) }}.</p>
+          <PlanShoppingButton v-model:open="shopOpen" :week="week" :today="today" :online="online" :add="shopWeek" :problem="problem" />
+        </template>
+        <AppMenu label="More for the plan" :items="[{ label: 'Calendar feed', icon: 'lucide:calendar-days', data: { 'data-plan-calendar': '' }, onSelect: () => (feedOpen = true) }]" />
+      </div>
+    </div>
 
-        <ol class="grid gap-4">
+    <p v-if="!online && status !== 'ready'" :id="offlineNoteId" class="mt-3 text-ink-muted" data-plan-offline>{{ needsConnection }}</p>
+
+    <template v-else>
+      <p v-if="status === 'loading'" class="mt-3 text-ink-muted">Loading the plan…</p>
+      <div v-else-if="status === 'failed'" class="mt-3 max-w-xl space-y-3">
+        <AppAlert title="Could not load the plan" data-plan-problem>{{ problem }}</AppAlert>
+        <AppButton variant="secondary" label="Try again" @click="load" />
+      </div>
+
+      <div v-else-if="week" class="mt-3 space-y-3">
+        <p v-if="!online" :id="offlineNoteId" class="text-sm text-ink-muted" data-plan-offline>Offline: this is the week as last read, and changing it needs a connection.</p>
+        <div v-if="suggestWhy || shopWhy" class="space-y-0.5 text-sm text-ink-muted">
+          <p v-if="suggestWhy" :id="suggestNoteId" data-plan-suggest-reason>{{ suggestWhy }}</p>
+          <p v-if="shopWhy" :id="shopNoteId" data-plan-shop-reason>{{ shopWhy }}</p>
+        </div>
+        <AppAlert v-if="problem && !adding && !leftovers && !shopOpen && !suggestOpen" class="max-w-xl" data-plan-problem>{{ problem }}</AppAlert>
+        <p
+          v-if="waitingThis + waitingLast > 0"
+          class="max-w-2xl rounded-md bg-sunken px-3 py-2 text-sm xl:max-w-none"
+          data-plan-waiting
+          :data-count="waitingThis + waitingLast"
+        >
+          {{ waitingWords(waitingThis, waitingLast) }}
+          <RouterLink
+            v-if="waitingLast > 0"
+            :to="{ name: 'plan', params: { week: previousMonday } }"
+            class="inline-flex min-h-(--kf-target) items-center underline"
+            data-plan-waiting-last-week
+            >Go to last week</RouterLink
+          >
+        </p>
+
+        <ol class="grid max-w-2xl divide-y divide-line xl:max-w-none xl:grid-cols-[repeat(7,minmax(0,1fr))] xl:divide-x xl:divide-y-0 xl:rounded-lg xl:border xl:border-line" data-plan-days>
           <li
             v-for="day in days"
             :key="day"
-            class="space-y-2 rounded-lg border p-3"
-            :class="day === today ? 'border-primary' : 'border-line'"
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-3 max-xl:first:pt-0 xl:flex xl:min-w-0 xl:flex-col xl:items-stretch xl:gap-0 xl:p-2 xl:first:rounded-l-lg xl:last:rounded-r-lg"
+            :class="day === today ? 'xl:bg-accent-soft' : ''"
             data-plan-day
             :data-date="day"
             :data-today="day === today ? 'true' : undefined"
           >
-            <h2 class="text-lg font-semibold">
-              {{ dayInWords(day) }}
-              <span v-if="day === today" class="ml-1 text-sm font-normal text-ink-muted" data-plan-today>Today</span>
+            <h2
+              class="col-start-1 row-start-1 min-w-0 font-semibold xl:mb-2"
+              :class="day === today ? 'text-primary xl:text-accent-soft-ink' : ''"
+            >
+              <span class="xl:sr-only">{{ dayInWords(day) }}</span>
+              <span class="max-xl:hidden" aria-hidden="true">{{ dayShort(day) }}</span>
+              <span v-if="day === today" class="ml-1 text-sm font-normal" data-plan-today>Today</span>
             </h2>
-            <ul v-if="mealsOf(day).length > 0" class="grid gap-2">
+            <ul v-if="mealsOf(day).length > 0" class="col-span-2 row-start-2 mt-2 space-y-3 xl:mt-0 xl:flex-1 [&>li+li]:border-t [&>li+li]:border-line [&>li+li]:pt-3">
               <PlannedMealRow
                 v-for="meal in mealsOf(day)"
                 :key="meal.id"
@@ -206,9 +229,12 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
                 :online="online"
               />
             </ul>
+            <div v-else class="xl:flex-1" />
             <AppButton
-              variant="secondary"
-              label="Add a meal"
+              class="col-start-2 row-start-1 xl:mt-2 xl:w-full"
+              variant="quiet"
+              icon="lucide:plus"
+              label="Add"
               :aria-label="`Add a meal on ${dayInWords(day)}`"
               :disabled="!online"
               data-plan-add
@@ -220,7 +246,7 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
       </div>
     </template>
 
-    <CalendarFeedSection class="mt-8 sm:max-w-xl" />
+    <CalendarFeedDialog v-if="feedOpen" v-model:open="feedOpen" />
 
     <PlanAddDialog
       v-if="adding"

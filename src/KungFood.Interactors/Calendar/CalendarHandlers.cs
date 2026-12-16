@@ -101,13 +101,13 @@ public static class CalendarHandlers
                 cancellationToken
             )
         ).ToList();
-        var titles = weeks.Any(plan => plan.Meals.Any(m => m.RecipeId is not null))
+        var listings = weeks.Any(plan => plan.Meals.Any(m => m.RecipeId is not null))
             ? (
                 await recipes.ListAsync(householdId, cancellationToken: cancellationToken)
-            ).ToDictionary(r => r.Id, r => r.Title)
+            ).ToDictionary(r => r.Id)
             : [];
         var views = weeks.SelectMany(plan =>
-            WeekPlanRules.View(plan, roster, titles, NoAnswers, NoFoods).Meals
+            WeekPlanRules.View(plan, roster, listings, NoAnswers, NoFoods).Meals
         );
 
         return Result.Ok(CalendarFeedText.Write(now, [.. views], roster));

@@ -19,6 +19,8 @@ namespace KungFood.Contracts;
 /// <param name="LeftoversOf">For leftovers, the id of the recipe meal they are of. Absent for other meals.</param>
 /// <param name="SourceDay">For leftovers, the day the meal they are of is cooked, <c>yyyy-MM-dd</c>. Absent for other meals.</param>
 /// <param name="LeftoverIds">For a recipe meal with leftovers, their ids by day then position; they go with it when it is removed. Absent when it has none, and for other meals.</param>
+/// <param name="Photo">The recipe's photo; for leftovers, that of the recipe of the meal they are of. Absent for eating out, when the recipe is gone and when it has none.</param>
+/// <param name="TotalMinutes">The recipe's total time in minutes, or when it has none but has both prep and cook time, their sum, as the recipe list shows. Absent for leftovers, eating out, a gone recipe and a recipe with no time.</param>
 public sealed record PlannedMealDetail(
     Guid Id,
     DateOnly Day,
@@ -38,5 +40,8 @@ public sealed record PlannedMealDetail(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         DateOnly? SourceDay = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        IReadOnlyList<Guid>? LeftoverIds = null
+        IReadOnlyList<Guid>? LeftoverIds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        RecipePhotoDetail? Photo = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TotalMinutes = null
 );

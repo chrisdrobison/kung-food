@@ -44,7 +44,12 @@ public class WarningOfFoodsOnThePlan
         return WeekPlanRules.View(
             plan,
             roster.Length == 0 ? [Sam, Robin] : roster,
-            recipeIds.Distinct().ToDictionary(id => id, _ => "Satay"),
+            recipeIds
+                .Distinct()
+                .ToDictionary(
+                    id => id,
+                    id => new RecipeListing(id, "Satay", DateTimeOffset.UnixEpoch)
+                ),
             new Dictionary<Guid, CookLogEntry>(),
             recipeIds.Distinct().ToDictionary(id => id, _ => SatayFoods)
         );
@@ -105,7 +110,7 @@ public class WarningOfFoodsOnThePlan
         var view = WeekPlanRules.View(
             plan,
             [Sam, Robin],
-            new Dictionary<Guid, string>(),
+            new Dictionary<Guid, RecipeListing>(),
             new Dictionary<Guid, CookLogEntry>(),
             new Dictionary<Guid, IReadOnlyList<LineFood>> { [source.RecipeId!.Value] = SatayFoods }
         );

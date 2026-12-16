@@ -60,6 +60,7 @@ describe('planning from the recipe page', () => {
 
     app.root.querySelector<HTMLButtonElement>('[data-plan-this]')!.click()
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-this-day] select')).not.toBeNull())
+    expect(text(dialog()!.querySelector('h2, [role="heading"]'))).toBe('Plan Lentil soup')
     const select = dialog()!.querySelector<HTMLSelectElement>('[data-plan-this-day] select')!
     expect([...select.options].map((o) => o.value)).toEqual([
       ...Array.from({ length: 7 }, (_, at) => `2026-12-${14 + at}`),

@@ -1,4 +1,5 @@
 import type { PlannedMealDetail, WeekPlanDetail } from '@/api'
+import { weekDays } from './weekDates'
 
 export const byPlace = (a: PlannedMealDetail, b: PlannedMealDetail) => a.day.localeCompare(b.day) || Number(a.position) - Number(b.position)
 
@@ -44,3 +45,16 @@ export function waitingWords(thisWeek: number, lastWeek: number) {
   if (lastWeek > 0) return `${meals} waiting for an answer from last week.`
   return `${meals} waiting for an answer.`
 }
+
+/** Why Suggest meals is off while online, or null. */
+export const suggestReason = (week: WeekPlanDetail, today: string) =>
+  weekDays(week.week).some((day) => day >= today) ? null : 'This week is over.'
+
+/** Why Add to shopping is off while online, or null. */
+export const shopReason = (week: WeekPlanDetail) =>
+  week.meals.some((meal) => meal.kind === 'Recipe' && !meal.recipeGone) ? null : 'This week has no recipe to add.'
+
+/** The id of the page's one sentence about being offline, which the buttons it turns off point at. */
+export const offlineNoteId = 'plan-offline-note'
+export const suggestNoteId = 'plan-suggest-note'
+export const shopNoteId = 'plan-shop-note'

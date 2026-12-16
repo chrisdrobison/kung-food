@@ -59,6 +59,8 @@ export const pairs = [
   ]),
   { fg: '--kf-on-primary', bg: '--ui-primary', min: textMin, use: 'primary button label' },
   { fg: '--kf-accent-soft-ink', bg: '--kf-accent-soft', min: textMin, use: 'current destination' },
+  { fg: '--kf-ink', bg: '--kf-accent-soft', min: textMin, use: 'text on today\'s column' },
+  { fg: '--kf-muted', bg: '--kf-accent-soft', min: textMin, use: 'muted text on today\'s column' },
   ...['--kf-surface', '--kf-ground'].flatMap((bg) => [
     { fg: '--ui-primary', bg, min: textMin, use: 'primary-coloured text' },
     { fg: '--ui-primary', bg, min: componentMin, use: 'primary boundary and indicator' },

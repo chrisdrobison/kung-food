@@ -7,10 +7,13 @@ using KungFood.Application.Households;
 using KungFood.Application.Models;
 using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
+using KungFood.Domain.Blobs;
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
 using KungFood.Domain.Foods;
+using KungFood.Domain.Images;
 using KungFood.Domain.Planning;
+using KungFood.Domain.RecipePhotos;
 using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
@@ -60,7 +63,19 @@ public class WeekPlansOverTheApi
             [],
             RecipeId,
             Outcome: outcome,
-            Entry: entry
+            Entry: entry,
+            Photo: new RecipePhoto(
+                Guid.NewGuid(),
+                RecipeId,
+                new BlobId(Guid.NewGuid()),
+                ImageFormat.Jpeg,
+                400,
+                300,
+                RecipePhotoState.Processing,
+                Sam,
+                new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero)
+            ),
+            ShownMinutes: 40
         );
 
     private static WeekPlanView Week(params PlannedMealView[] meals) =>
@@ -120,6 +135,8 @@ public class WeekPlansOverTheApi
             .IsEqualTo($$"""["{{Sam}}","{{Robin}}"]""");
         await Assert.That(meal.GetProperty("everyone").GetBoolean()).IsTrue();
         await Assert.That(meal.GetProperty("note").GetString()).IsEqualTo("Hot");
+        await Assert.That(meal.GetProperty("totalMinutes").GetInt32()).IsEqualTo(40);
+        await Assert.That(meal.GetProperty("photo").GetProperty("width").GetInt32()).IsEqualTo(400);
         await Assert.That(meal.GetProperty("foodConflicts").GetRawText()).IsEqualTo("[]");
         var outcome = meal.GetProperty("outcome");
         await Assert.That(outcome.GetProperty("kind").GetString()).IsEqualTo("Cooked");

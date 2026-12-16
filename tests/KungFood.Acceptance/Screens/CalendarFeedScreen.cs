@@ -10,8 +10,20 @@ public sealed class CalendarFeedScreen(Device device)
 
     private ILocator Section => device.Page.Locator("[data-calendar-feed]");
 
+    private async Task OpenAsync()
+    {
+        if (await Section.CountAsync() > 0)
+            return;
+        await device
+            .Page.GetByRole(AriaRole.Button, new() { Name = "More for the plan" })
+            .ClickAsync();
+        await device.Page.Locator("[role='menuitem'][data-plan-calendar]").ClickAsync();
+        await Expect(Section).ToBeVisibleAsync();
+    }
+
     public async Task TurnOnAsync()
     {
+        await OpenAsync();
         await Section.Locator("[data-calendar-turn-on]").ScrollIntoViewIfNeededAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () => Section.Locator("[data-calendar-turn-on]").ClickAsync(),

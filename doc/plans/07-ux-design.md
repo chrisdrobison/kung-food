@@ -109,7 +109,7 @@ An explanation is one short sentence: aim for 12 words, never more than 18. A cl
 
 1. Recipe editor with grouped ingredients. Done in epic 340 (issue 343): see "The recipe page and the editor" below.
 2. Import review (source beside draft).
-3. Week plan on desktop.
+3. Week plan on desktop. Done in epic 340 (issue 345): see "The week plan" below.
 4. Pantry and photo capture confirmation. The pantry page is done in epic 340 (issue 344): see "The shopping list and the pantry" below.
 5. Shopping list in store mode. The list's rows are done in epic 340 (issue 344), below.
 6. Library and search results.
@@ -139,3 +139,7 @@ The editor has a bar at the top with the title, Cancel and Save recipe (the one 
 The shopping header is one line from 1024 px: the title, "3 of 14 checked", an info button for estimated weights (only when an item has one), the field "Add an item" with the filled Add, and a menu "More for the shopping list" (units, Put checked in pantry, Clear checked). A row is a checkbox, the name, the recipes in small muted type cut to one line, the amount and a menu "More for flour"; the whole row but the menu ticks the item. Aisles are one, two (from 1024 px) or three (from 1536 px) columns.
 
 The pantry header is the title with the number of foods, one field "Add a food" (with "Put in" when there are two or more locations), From a photo and a menu "More for the pantry" (Add a location, Manage locations). A row is the name, the amount, a state button (Have outlined, Low saffron, Out red) and a menu "More for Peas" (Set amount, Move to each other location, Remove from the location). Locations are a grid at least 18 rem wide. Rows are 38 px high with a mouse and at least 44 px on touch. See [ADR 0087](../decisions/0087-shopping-and-pantry-in-one-line-rows.md); screenshots in `doc/screenshots/344-shopping-and-pantry-lists/`.
+
+## The week plan
+
+The heading is the week ("14 to 20 December 2026") with icon buttons for the week before and after, and "This week" when another week is open. Suggest meals is the one filled button, then Add to shopping and a menu "More for the plan" with the calendar feed, which opens in a dialog. Why a button is off is one muted line under the header. From 1280 px the days are seven equal columns in one outlined block, today tinted and marked "Today", Add at the foot of each; narrower they are one under the other with Add at the right of the day's name. A meal has no box: a photo (a plain tile when the recipe has none), the name, then time and scale on one line, and below it only what there is to say (who eats, a note, food warnings). Its menu "More for {name}" has Cook, Plan leftovers, Edit, Move and Remove. "How did it go?" and the verdicts stay on the meal. See [ADR 0088](../decisions/0088-the-week-at-a-glance.md); screenshots in `doc/screenshots/345-week-plan/`.

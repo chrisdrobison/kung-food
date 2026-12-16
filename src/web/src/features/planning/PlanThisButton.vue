@@ -3,8 +3,6 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useOnline } from '@/features/export/useOnline'
 import { fractionOfScale } from '@/features/cookLog/cookLog'
-import { factorWords } from '@/features/recipe/servings'
-import { parseScale } from '@/features/recipe/recipeView'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -25,8 +23,6 @@ const options = ref<{ label: string; value: string }[]>([])
 const planned = ref<string | null>(null)
 const working = ref(false)
 const problem = ref<string | null>(null)
-
-const scaleWords = computed(() => (props.scale === '1' ? null : factorWords(parseScale(props.scale))))
 
 function show() {
   const today = localDate()
@@ -67,7 +63,7 @@ async function plan() {
       @click="show"
     />
     <span v-if="blocked && !describedby" :id="noteId" class="text-sm text-ink-muted" data-plan-offline>{{ needsConnection }}</span>
-    <AppDialog v-model:open="open" title="Plan this" :description="`Choose a day for ${title}.`">
+    <AppDialog v-model:open="open" :title="`Plan ${title}`">
       <div v-if="planned" class="space-y-3" data-plan-this-done>
         <p>Planned for {{ dayInWords(planned) }}.</p>
         <RouterLink :to="`/plan/${mondayOf(planned)}`" class="inline-flex min-h-(--kf-target) items-center underline" @click="open = false"
@@ -76,7 +72,6 @@ async function plan() {
       </div>
       <form v-else id="plan-this-form" class="space-y-3" @submit.prevent="plan">
         <AppSelect v-model="day" label="Day" :options="options" name="day" data-plan-this-day />
-        <p v-if="scaleWords" class="text-sm text-ink-muted">Scaled by {{ scaleWords }}</p>
         <AppAlert v-if="problem" data-plan-problem>{{ problem }}</AppAlert>
       </form>
       <template #actions>

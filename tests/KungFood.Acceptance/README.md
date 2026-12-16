@@ -27,7 +27,7 @@ Taking recipes out (`Features/TakingRecipesOut.feature`): a member downloads one
 Bringing an archive back in (the same feature file): the zip just downloaded is uploaded on the account page and the summary says what was added and what was already here; a second scenario renames the recipe inside the zip first so it is added (`Screens/ExportScreen.cs`).
 Warning of foods on the plan (`Features/WarningOfFoodsOnThePlan.feature`, `Steps/WarningOfFoodsOnThePlanSteps.cs`, `Screens/PlanScreen.cs`): a member marks an eater allergic to a food, plans a recipe with it for today, sees the warning on the meal and the limits text, edits the meal so that eater no longer eats it, and the warning goes. The edit dialog closes before the journey ends.
 
-Suggesting meals for a night (`Features/SuggestingMeals.feature`, second scenario): a member takes a child off today's night and sets a 30 minute limit in the Suggest sheet, sees who the night is for, and the added meal lists only the member as eating.
+Suggesting meals for a night (`Features/SuggestingMeals.feature`, second scenario): a member takes a child off today's night and sets a 30 minute limit in the Suggest sheet, and the added meal lists only the member as eating.
 
 Keeping suggestions (`Features/SuggestingMeals.feature`, third scenario): a member asks for three days of next week with one leftovers night, keeps the first suggestion, asks for others, sees it stay while the other meal changes, and the plan gets the meals and one leftovers meal.
 
@@ -36,6 +36,8 @@ People who eat here (`Features/PeopleWhoEatHere.feature`, `Screens/PeopleScreen.
 Control sizes (`Features/ControlSizes.feature`, `Screens/ControlSizesScreen.cs`): with a mouse the recipe list's buttons and search field are 34 px high; in the `@phone` context every button, link and field on the same screen has a tap area of at least 44 by 44 px, measured by where a tap lands at the middle of each edge of that area (a field's label counts as part of it). The same feature checks that a pantry row and a shopping row are at most 40 px high with a mouse and at least 44 px on a phone, and that the shopping list's controls have that tap area.
 
 Shopping and pantry rows (`Features/ShoppingRowsOnAPhone.feature`, `Features/StockingThePantryByHand.feature`): on a `@phone` a tap on a shopping row's amount, or on the right end of the row, ticks the item and a second tap on the amount unticks it; three pantry locations sit side by side on a wide screen and one under the other on a phone; peas set to Low from their state button and moved to the Fridge from their menu are there as Low after a reload (`Screens/PantryScreen.cs`, `Screens/ShoppingScreen.cs`).
+
+The week at a glance (`Features/WeekAtAGlance.feature`, `Screens/PlanScreen.cs`): at 1280 by 720 all seven days of the plan are inside the window and neither the page nor the plan scrolls sideways; on a `@phone` the days are under each other and the page does not scroll sideways. A meal's actions and the calendar feed sit in menus, found by their `data-` hooks in the portal, and the keyboard journey opens a meal's menu with Enter and moves to Move with ArrowDown.
 
 ## References
 
