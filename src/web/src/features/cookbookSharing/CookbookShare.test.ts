@@ -12,19 +12,24 @@ const bakeId = '44444444-0000-4000-8000-000000000001'
 const base = `/api/households/${householdId}`
 const sharesPath = `${base}/cookbooks/${bakeId}/shares`
 const token = 'dG9rZW50b2tlbnRva2VudG9rZW50b2tlbnRva2VudG9rZW4'
+const publicPath = `${base}/cookbooks/${bakeId}/public-link`
+const publicToken = 'cHVibGljcHVibGljcHVibGljcHVibGljcHVibGljcHVi'
 
 type Share = { id: string; createdAt: string; role: 'Viewer' | 'Editor'; householdName?: string; acceptedAt?: string; expiresAt?: string }
 let shares: Share[]
 let sent: string[]
 let bodies: unknown[]
+let publicLink: string | null
 
 const reader: Share = { id: 'share-a', role: 'Viewer', createdAt: '2026-12-10T10:00:00Z', householdName: 'The Nguyens', acceptedAt: '2026-12-16T12:00:00Z' }
 const waiting: Share = { id: 'share-b', role: 'Viewer', createdAt: '2026-12-16T12:00:00Z', expiresAt: '2026-12-23T12:00:00Z' }
 
+let mounted: { unmount: () => void } | null = null
+
 async function open(extra: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
   stubViewport(1360)
   stubContainerWidth(1120)
-  const app = await mountRoutedApp(
+  const app = (mounted = await mountRoutedApp(
     `/cookbooks/${bakeId}`,
     {
       'GET /api/auth/me': () => Response.json(cook),
@@ -33,6 +38,17 @@ async function open(extra: Record<string, (request: Request) => Response | Promi
       [`GET ${base}/cookbooks`]: () => Response.json([]),
       [`GET ${base}/cookbooks/${bakeId}`]: () => Response.json({ id: bakeId, name: 'Weeknights', recipes: [] }),
       [`GET ${sharesPath}`]: () => Response.json(shares),
+      [`GET ${publicPath}`]: () => Response.json({ path: publicLink, createdAt: publicLink ? '2026-12-16T09:30:00Z' : null }),
+      [`PUT ${publicPath}`]: () => {
+        sent.push('PUT public')
+        publicLink ??= `/c/${publicToken}`
+        return Response.json({ path: publicLink, createdAt: '2026-12-16T09:30:00Z' })
+      },
+      [`DELETE ${publicPath}`]: () => {
+        sent.push('DELETE public')
+        publicLink = null
+        return new Response(null, { status: 204 })
+      },
       [`POST ${sharesPath}`]: async (request) => {
         sent.push('POST')
         bodies.push(await request.json())
@@ -58,7 +74,7 @@ async function open(extra: Record<string, (request: Request) => Response | Promi
       ...extra,
     },
     true,
-  )
+  ))
   await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook]')).not.toBeNull())
   return app
 }
@@ -67,6 +83,9 @@ async function openDialog(extra: Parameters<typeof open>[0] = {}) {
   const app = await open(extra)
   await chooseFromMenu(menuButton(app.root, 'More for this cookbook')!, 'Share')
   await vi.waitFor(() => expect(dialog()).not.toBeNull())
+  await vi.waitFor(() =>
+    expect(dialog()!.querySelector('[data-public-page-on], [data-public-page-made], [data-public-page-problem]')).not.toBeNull(),
+  )
   return app
 }
 
@@ -77,6 +96,7 @@ const text = (element: Element | null | undefined) => element?.textContent?.repl
 
 beforeEach(async () => {
   shares = [reader]
+  publicLink = null
   sent = []
   bodies = []
   localStorage.clear()
@@ -84,6 +104,8 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  mounted?.unmount()
+  mounted = null
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
@@ -212,5 +234,123 @@ describe('sharing a cookbook', () => {
     expect((hook('make') as HTMLButtonElement).disabled).toBe(true)
     expect(hook('make')!.getAttribute('aria-describedby')).toBe('cookbook-share-offline')
     expect(app.requests.some((r) => new URL(r.url).pathname === sharesPath)).toBe(false)
+  })
+})
+
+describe('the public page of a cookbook', () => {
+  const section = () => dialog()!.querySelector<HTMLElement>('[data-public-page]')!
+  const part = (name: string) => section().querySelector<HTMLElement>(`[data-public-page-${name}]`)
+  const link = () => part('link') as HTMLInputElement | null
+
+  it('is the second section, after Another household, and says who can read it', async () => {
+    await openDialog()
+
+    expect([...dialog()!.querySelectorAll('h3')].map((h) => text(h))).toEqual(['Another household', 'Public page'])
+    expect(text(section())).toContain('Anyone with the link can read it, without an account.')
+    dialog()!.querySelector<HTMLElement>('[data-public-page] [data-info]')!.click()
+    await vi.waitFor(() =>
+      expect(text(document.body.querySelector('[data-info-content]'))).toBe(
+        "It shows the recipes with their photos and notes, as they are now. Your household's name, tags and cook log are left out. Search engines are asked not to list it.",
+      ),
+    )
+  })
+
+  it('offers Turn on while it is off, and shows the link read-only with Copy link, Open page and Turn off once it is on', async () => {
+    await openDialog()
+    await vi.waitFor(() => expect(part('on')).not.toBeNull())
+    expect(link()).toBeNull()
+
+    part('on')!.click()
+
+    await vi.waitFor(() => expect(link()).not.toBeNull())
+    expect(link()!.value).toBe(`${window.location.origin}/c/${publicToken}`)
+    expect(link()!.readOnly).toBe(true)
+    expect(text(part('copy'))).toBe('Copy link')
+    expect(text(part('off'))).toBe('Turn off')
+    const open = part('open') as HTMLAnchorElement
+    expect(text(open)).toBe('Open page')
+    expect(open.getAttribute('href')).toBe(`${window.location.origin}/c/${publicToken}`)
+    expect(open.getAttribute('target')).toBe('_blank')
+    expect(part('on')).toBeNull()
+    await vi.waitFor(() => expect(part('off')!.hasAttribute('disabled')).toBe(false))
+    expect(text(part('announcement'))).toBe('Public page on.')
+    expect(document.activeElement).toBe(link())
+  })
+
+  it('shows the same link when the dialog is opened again', async () => {
+    publicLink = `/c/${publicToken}`
+    const app = await openDialog()
+    await vi.waitFor(() => expect(link()?.value).toBe(`${window.location.origin}/c/${publicToken}`))
+    ;(hook('close') as HTMLElement).click()
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+
+    await chooseFromMenu(menuButton(app.root, 'More for this cookbook')!, 'Share')
+
+    await vi.waitFor(() => expect(link()?.value).toBe(`${window.location.origin}/c/${publicToken}`))
+    expect(sent).toEqual([])
+  })
+
+  it('asks before turning it off, and Cancel leaves it on', async () => {
+    publicLink = `/c/${publicToken}`
+    await openDialog()
+    await vi.waitFor(() => expect(part('off')).not.toBeNull())
+
+    part('off')!.click()
+
+    await vi.waitFor(() => expect(text(document.body.querySelector('[data-public-page-warning]'))).toBe('The link stops working. Turning it on again makes a new one.'))
+    const question = [...document.body.querySelectorAll('[role="dialog"]')].find((d) => text(d)?.includes('Turn off the public page?'))
+    expect(question).toBeDefined()
+    ;[...question!.querySelectorAll('button')].find((b) => text(b) === 'Cancel')!.click()
+    await vi.waitFor(() => expect(document.body.querySelector('[data-public-page-warning]')).toBeNull())
+    expect(link()).not.toBeNull()
+    expect(sent).toEqual([])
+  })
+
+  it('turns it off after the question, says so, and Turn on is back', async () => {
+    publicLink = `/c/${publicToken}`
+    await openDialog()
+    await vi.waitFor(() => expect(part('off')).not.toBeNull())
+    part('off')!.click()
+    await vi.waitFor(() => expect(document.body.querySelector('[data-public-page-off-confirm]')).not.toBeNull())
+
+    document.body.querySelector<HTMLElement>('[data-public-page-off-confirm]')!.click()
+
+    await vi.waitFor(() => expect(document.body.querySelector('[data-public-page-off-confirm]')).toBeNull())
+    expect(part('on')).not.toBeNull()
+    expect(sent).toEqual(['DELETE public'])
+    expect(link()).toBeNull()
+    expect(text(part('announcement'))).toBe('Public page off.')
+  })
+
+  it('copies the link and says it did', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, onLine: true, clipboard: { writeText } })
+    publicLink = `/c/${publicToken}`
+    await openDialog()
+    await vi.waitFor(() => expect(part('copy')).not.toBeNull())
+
+    part('copy')!.click()
+
+    await vi.waitFor(() => expect(text(part('announcement'))).toBe('The link was copied.'))
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/c/${publicToken}`)
+  })
+
+  it('shows the problem when the link cannot be read, as the dialog does for shares', async () => {
+    await openDialog({ [`GET ${publicPath}`]: () => Response.json({ type: 'urn:kungfood:problem:no-such-cookbook', title: 'No such cookbook', status: 404, detail: 'There is no cookbook with that id in this household.' }, { status: 404, headers: { 'Content-Type': 'application/problem+json' } }) })
+
+    await vi.waitFor(() => expect(text(part('problem'))).toContain('There is no cookbook with that id in this household.'))
+    expect(part('on')).toBeNull()
+  })
+
+  it('is online only: Turn on is disabled while offline, with no request made', async () => {
+    const app = await open()
+    vi.stubGlobal('navigator', { ...navigator, onLine: false })
+    window.dispatchEvent(new Event('offline'))
+    await chooseFromMenu(menuButton(app.root, 'More for this cookbook')!, 'Share')
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+
+    expect((part('on') as HTMLButtonElement).disabled).toBe(true)
+    expect(part('on')!.getAttribute('aria-describedby')).toBe('cookbook-share-offline')
+    expect(app.requests.some((r) => new URL(r.url).pathname === publicPath)).toBe(false)
   })
 })

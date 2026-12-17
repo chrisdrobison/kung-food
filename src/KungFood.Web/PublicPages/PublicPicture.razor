@@ -1,0 +1,17 @@
+<picture>
+    @foreach (var source in Photo.Sources)
+    {
+        <source type="@source.Type" srcset="@source.SrcSet" sizes="@Sizes">
+    }
+    <img src="@Photo.Fallback" alt="@Alt" width="@Photo.Width" height="@Photo.Height" loading="@Loading" decoding="async">
+</picture>
+
+@code {
+    [Parameter, EditorRequired] public required PhotoView Photo { get; set; }
+
+    [Parameter] public string Alt { get; set; } = "";
+
+    [Parameter] public string Sizes { get; set; } = "100vw";
+
+    [Parameter] public string Loading { get; set; } = "lazy";
+}

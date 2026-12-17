@@ -42,3 +42,19 @@ export const editingNotice = (household: string) => `You are changing a recipe o
 export const saveCopyLabel = 'Save a copy'
 
 export const saveCopyInfo = 'The copy is yours. Later changes to this recipe do not change it.'
+
+export const anotherHouseholdHeading = 'Another household'
+
+export const publicPageHeading = 'Public page'
+
+export const publicPageLine = 'Anyone with the link can read it, without an account.'
+
+export const publicPageInfo =
+  "It shows the recipes with their photos and notes, as they are now. Your household's name, tags and cook log are left out. Search engines are asked not to list it."
+
+export const turnOffQuestion = 'Turn off the public page?'
+
+export const turnOffWarning = 'The link stops working. Turning it on again makes a new one.'
+
+/** The address people open: this site's origin and the path the API gives. */
+export const publicPageLink = (path: string, origin: string) => `${origin}${path}`

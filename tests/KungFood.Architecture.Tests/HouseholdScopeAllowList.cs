@@ -4,6 +4,7 @@ using KungFood.Application.Calendar;
 using KungFood.Application.Households;
 using KungFood.Application.Invitations;
 using KungFood.Application.OAuth;
+using KungFood.Application.PublicCookbooks;
 using KungFood.Repositories;
 
 namespace KungFood.Architecture.Tests;
@@ -14,6 +15,9 @@ public static class HouseholdScopeAllowList
 {
     private const string AccountBelongsToAPerson =
         "An account belongs to a person, not to a household.";
+
+    private const string PublicLinkNamesTheHousehold =
+        "Made by a reader who is not signed in; the token in the address names the household and cookbook and is the only credential.";
 
     public static IReadOnlyDictionary<Type, string> Messages { get; } =
         new Dictionary<Type, string>
@@ -40,6 +44,9 @@ public static class HouseholdScopeAllowList
                 "Made by someone who is not a member yet; the token names the household, and accepting is what makes them one.",
             [typeof(ReadCalendarFeed)] =
                 "Made by a calendar app that is not signed in; the secret in the address names the household and is the only credential.",
+            [typeof(ReadPublicCookbook)] = PublicLinkNamesTheHousehold,
+            [typeof(ReadPublicRecipe)] = PublicLinkNamesTheHousehold,
+            [typeof(ReadPublicRecipePhotoImage)] = PublicLinkNamesTheHousehold,
             [typeof(CheckAccessTokenPermission)] =
                 "Asks only whether the permissions a token was given include one; it reads and changes nothing in any household.",
             [typeof(ResolveAccessToken)] =
@@ -139,6 +146,11 @@ public static class HouseholdScopeAllowList
             typeof(ICalendarFeedRepository),
             nameof(ICalendarFeedRepository.FindHouseholdAsync),
             "Finds the feed by the hash of its secret, which names the household, for a calendar app that is not signed in."
+        ),
+        new(
+            typeof(IPublicCookbookLinkRepository),
+            nameof(IPublicCookbookLinkRepository.FindByTokenAsync),
+            "Finds the link by its token, which names the household and cookbook, for a reader who is not signed in."
         ),
         new(
             typeof(IAccessTokenRepository),

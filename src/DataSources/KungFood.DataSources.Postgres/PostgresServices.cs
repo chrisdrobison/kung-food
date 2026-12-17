@@ -14,6 +14,7 @@ using KungFood.DataSources.Postgres.Models;
 using KungFood.DataSources.Postgres.OAuth;
 using KungFood.DataSources.Postgres.Pantry;
 using KungFood.DataSources.Postgres.Planning;
+using KungFood.DataSources.Postgres.PublicCookbooks;
 using KungFood.DataSources.Postgres.RecipePhotos;
 using KungFood.DataSources.Postgres.Recipes;
 using KungFood.DataSources.Postgres.Shopping;
@@ -58,6 +59,7 @@ public static class PostgresServices
         builder.Services.AddScoped<IRecipePhotoRepository, RecipePhotoRepository>();
         builder.Services.AddScoped<ICookbookRepository, CookbookRepository>();
         builder.Services.AddScoped<ICookbookShareRepository, CookbookShareRepository>();
+        builder.Services.AddScoped<IPublicCookbookLinkRepository, PublicCookbookLinkRepository>();
         builder.Services.AddScoped<ICookLogRepository, CookLogRepository>();
         builder.Services.AddScoped<IShoppingListRepository, ShoppingListRepository>();
         builder.Services.AddScoped<IPantryRepository, PantryRepository>();

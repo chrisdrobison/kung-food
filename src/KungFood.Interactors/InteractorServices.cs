@@ -37,6 +37,7 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IRecipePhotoRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<ICookbookRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<ICookbookShareRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IPublicCookbookLinkRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<ICookLogRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IShoppingListRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IPantryRepository>();

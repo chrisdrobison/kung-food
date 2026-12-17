@@ -39,3 +39,5 @@ An editor or commenter role, public links, saving a copy, comments, an activity 
 Added later: a share has a role, so the other household can edit, see [0095](0095-editing-a-shared-cookbook.md).
 
 Added later: a household can save a copy of a shared recipe, see [0096](0096-saving-a-copy-of-a-shared-recipe.md).
+
+Added later: a cookbook can have a public page that needs no account, see [0097](0097-a-public-page-for-a-cookbook.md).

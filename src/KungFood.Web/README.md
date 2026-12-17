@@ -60,6 +60,10 @@ dotnet user-secrets set "Parameters:google-client-secret" "<client secret>" --pr
 
 `Controllers/RecipePhotosController.cs` has `PUT`, `DELETE` and `GET .../photo/{variant}` ([ADR 0033](../../doc/decisions/0033-recipe-photos.md)). The upload checks the 15 MB limit before buffering (`RecipePhotos/RecipePhotoSizeLimitAttribute.cs`, 413 `recipe-photo-too-large`); the image action sets `Cache-Control: private, max-age=31536000, immutable` and `X-Content-Type-Options: nosniff` and returns a file, so it declares `[ProducesResponseType(typeof(byte[]), ...)]` and not `ActionResult<T>`. `Mapping/RecipePhotoMapping.cs` shapes the `photo` of a recipe and a list item, with the failure sentences.
 
+## Public pages
+
+`PublicPages/` holds Razor components (`CookbookPage`, `RecipePage`, `NotFoundPage`) that `PublicPageRenderer` renders to static HTML with `HtmlRenderer`: no script, no `blazor.js`, every value encoded by the framework. The only raw markup is the one stylesheet (`PublicPageStyles`, with the hash its content security policy allows) and the recipe's JSON-LD from the writer. `PublicPageViews` turns what the use case read into what a page shows, and `PublicPageHeaders` sets the headers every public response sends. `Controllers/PublicCookbookPagesController.cs` serves `GET` and `HEAD` `/c/{token}`, `/c/{token}/{recipeId}` and `/c/{token}/{recipeId}/photo/{variant}` anonymously and outside the OpenAPI document; every refusal, and any other address under `/c/`, is the same 404 page. `/c/` is left out of the single-page app's fallback (`WebAppHosting`), the service worker's and the Vite dev proxy. Absolute addresses come from `Hosting/PublicOrigin.cs`, the first of `Passkeys:Origins`, never the request's Host ([ADR 0097](../../doc/decisions/0097-a-public-page-for-a-cookbook.md)). The owner's side is `PublicCookbookLinksController`.
+
 ## Tests
 
 ```

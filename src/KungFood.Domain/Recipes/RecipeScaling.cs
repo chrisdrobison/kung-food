@@ -60,7 +60,8 @@ public static class RecipeScaling
         );
     }
 
-    private static string? YieldText(RecipeYield? yield, Rational factor) =>
+    /// <summary>The yield as shown at the factor, as scaling shows it; a factor of one is the recipe's own.</summary>
+    public static string? YieldText(RecipeYield? yield, Rational factor) =>
         yield switch
         {
             null => null,

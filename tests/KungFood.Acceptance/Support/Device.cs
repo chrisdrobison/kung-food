@@ -16,11 +16,12 @@ public sealed class Device
 
     public IAPIRequestContext Api => _context.APIRequest;
 
-    public async Task StartAsync(bool phone = false)
+    public async Task StartAsync(bool phone = false, bool javaScript = true)
     {
         var options = new BrowserNewContextOptions
         {
             BaseURL = AcceptanceRun.WebAddress.ToString(),
+            JavaScriptEnabled = javaScript,
         };
         if (phone)
         {
@@ -35,7 +36,8 @@ public sealed class Device
             new TracingStartOptions { Screenshots = true, Snapshots = true }
         );
         Page = await _context.NewPageAsync();
-        await VirtualAuthenticator.AttachAsync(_context, Page);
+        if (javaScript)
+            await VirtualAuthenticator.AttachAsync(_context, Page);
     }
 
     public Task SetOfflineAsync(bool offline) => _context.SetOfflineAsync(offline);

@@ -22,6 +22,15 @@ public sealed class CookbookSharingScreen(Device device)
         return await link.InputValueAsync();
     }
 
+    public async Task<string> TurnOnThePublicPageAsync()
+    {
+        await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "Share");
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Turn on" }).ClickAsync();
+        var link = Dialog.Locator("[data-public-page-link]");
+        await Expect(link).ToHaveValueAsync(new Regex("/c/[A-Za-z0-9_-]{43}$"));
+        return await link.InputValueAsync();
+    }
+
     public async Task OpenAsync(string link)
     {
         var address = new Uri(link);
