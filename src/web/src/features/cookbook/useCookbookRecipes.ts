@@ -14,7 +14,20 @@ import {
   orderOf,
   sectionOf,
 } from './cookbookLayout'
-import { addRecipeTo, addSectionTo, failureMessage, loadCookbook, removeRecipeFrom, removeSectionFrom, renameSectionOf, saveOrder } from './cookbookSource'
+import {
+  type SuggestedSection,
+  addRecipeTo,
+  addSectionTo,
+  addSuggestedSectionsTo,
+  failureMessage,
+  loadCookbook,
+  recipeCount,
+  removeRecipeFrom,
+  removeSectionFrom,
+  renameSectionOf,
+  saveOrder,
+  suggestSectionsFor,
+} from './cookbookSource'
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
@@ -32,6 +45,18 @@ export interface CookbookRecipeOperations {
   addSection?: (name: string) => Promise<SectionIds>
   renameSection?: (sectionId: string, name: string) => Promise<SectionIds>
   removeSection?: (sectionId: string) => Promise<void>
+  suggestSections?: () => Promise<SuggestedSection[]>
+  /** Answers the cookbook's sections as they are after the change. */
+  addSuggestedSections?: (sections: SuggestedSection[]) => Promise<SectionIds[]>
+}
+
+/** What came of accepting suggested sections: saved, with the first section touched, or the cookbook was loaded again. */
+export type AcceptedSections = { status: 'saved'; first: string } | { status: 'reloaded' }
+
+export interface SectionSuggestion {
+  sections: SuggestedSection[]
+  /** The recipes in no section when the model was asked. */
+  loose: RecipeListItem[]
 }
 
 /** The household's own cookbook: the calls the cookbook page makes. */
@@ -43,6 +68,8 @@ export const ownCookbookOperations = (cookbookId: string): CookbookRecipeOperati
   addSection: (name) => addSectionTo(cookbookId, name),
   renameSection: (sectionId, name) => renameSectionOf(cookbookId, sectionId, name),
   removeSection: (sectionId) => removeSectionFrom(cookbookId, sectionId),
+  suggestSections: () => suggestSectionsFor(cookbookId),
+  addSuggestedSections: (sections) => addSuggestedSectionsTo(cookbookId, sections),
 })
 
 interface Place {
@@ -116,16 +143,25 @@ export function useCookbookRecipes(
     return run
   }
 
+  async function readAgain() {
+    const state = await operations.reload()
+    confirmed = layoutOf(state.recipes, state.sections)
+    layout.value = cloneLayout(confirmed)
+  }
+
+  async function reloaded() {
+    await readAgain()
+    problem.value = 'Someone else changed this cookbook, so it was loaded again. Your change was not saved.'
+    announce(problem.value)
+    saveState.value = 'idle'
+  }
+
+  const refusedAs = (error: unknown, slug: string) => error instanceof ApiProblem && error.type?.endsWith(slug)
+
   async function putBack(error: unknown) {
-    const mismatch = error instanceof ApiProblem && error.type?.endsWith('cookbook-order-mismatch')
-    if (mismatch) {
+    if (refusedAs(error, 'cookbook-order-mismatch')) {
       try {
-        const state = await operations.reload()
-        confirmed = layoutOf(state.recipes, state.sections)
-        layout.value = cloneLayout(confirmed)
-        problem.value = 'Someone else changed this cookbook, so it was loaded again. Your change was not saved.'
-        announce(problem.value)
-        saveState.value = 'idle'
+        await reloaded()
         return
       } catch {
         // Fall through to the plain message.
@@ -285,6 +321,44 @@ export function useCookbookRecipes(
     })
   }
 
+  /** What the model suggests for the recipes in no section, once the changes already made are saved. Nothing is saved. */
+  function suggestSections(): Promise<SectionSuggestion> {
+    return chain.then(async () => {
+      const sections = await operations.suggestSections!()
+      const known = new Set(layout.value.loose.map((recipe) => recipe.id))
+      if (sections.some((section) => section.recipeIds.some((id) => !known.has(id)))) await readAgain()
+      return { sections, loose: [...layout.value.loose] }
+    })
+  }
+
+  /** Puts the chosen recipes in sections, all or nothing. A refusal is thrown for the sheet to show, except that the cookbook was changed by someone else. */
+  function acceptSections(chosen: SuggestedSection[]): Promise<AcceptedSections> {
+    return serial(async () => {
+      const before = new Set(layout.value.sections.map((section) => section.id))
+      let sections: SectionIds[]
+      try {
+        sections = await operations.addSuggestedSections!(chosen)
+      } catch (error) {
+        if (refusedAs(error, 'cookbook-sections-mismatch')) {
+          try {
+            await reloaded()
+            return { status: 'reloaded' }
+          } catch {
+            // Show the refusal in the sheet instead.
+          }
+        }
+        throw error
+      }
+      const next = layoutOf(flatten(layout.value), sections)
+      layout.value = next
+      confirmed = cloneLayout(next)
+      problem.value = null
+      const moved = chosen.reduce((sum, section) => sum + section.recipeIds.length, 0)
+      announce(`${recipeCount(moved)} moved into ${chosen.length} ${chosen.length === 1 ? 'section' : 'sections'}.`)
+      return { status: 'saved', first: chosen[0]!.sectionId ?? sections.find((section) => !before.has(section.id))!.id }
+    })
+  }
+
   return {
     layout,
     recipes,
@@ -302,6 +376,8 @@ export function useCookbookRecipes(
     addSection,
     renameSection,
     removeSection,
+    suggestSections,
+    acceptSections,
     announce,
     sectionOf: (recipeId: string) => sectionOf(layout.value, recipeId),
   }

@@ -310,6 +310,95 @@ public class CookbookAdapterGuards
         await Assert.That(read.UpdatedAt).IsEqualTo(Created.AddMinutes(1));
     }
 
+    [Test]
+    public async Task Suggested_sections_a_change_has_made_stale_are_refused_whole_by_the_adapter_when_the_handlers_have_not_checked()
+    {
+        await using var host = new ContractHost(System);
+        var cookbooks = await host.GetAsync<ICookbookRepository>();
+        var household = await host.NewHouseholdAsync();
+        var (a, b, c) = (
+            await RecipeAsync(host, household),
+            await RecipeAsync(host, household),
+            await RecipeAsync(host, household)
+        );
+        var soups = Guid.NewGuid();
+        var book = Book("Weeknights") with
+        {
+            UnsectionedRecipeIds = [a, b],
+            Sections = [new(soups, "Soups", [c])],
+        };
+        await cookbooks.AddAsync(household, book);
+        CookbookSection Made(string name, params Guid[] recipes) =>
+            new(Guid.NewGuid(), name, recipes);
+
+        var sectioned = await cookbooks.AddSuggestedSectionsAsync(
+            household,
+            book.Id,
+            [],
+            [Made("Pies", a, c)],
+            50,
+            Created
+        );
+        var unknown = await cookbooks.AddSuggestedSectionsAsync(
+            household,
+            book.Id,
+            [],
+            [Made("Pies", a, Guid.NewGuid())],
+            50,
+            Created
+        );
+        var twice = await cookbooks.AddSuggestedSectionsAsync(
+            household,
+            book.Id,
+            [new(soups, [a])],
+            [Made("Pies", a)],
+            50,
+            Created
+        );
+        var sectionGone = await cookbooks.AddSuggestedSectionsAsync(
+            household,
+            book.Id,
+            [new(Guid.NewGuid(), [a])],
+            [],
+            50,
+            Created
+        );
+        var taken = await cookbooks.AddSuggestedSectionsAsync(
+            household,
+            book.Id,
+            [],
+            [Made(" SOUPS", a)],
+            50,
+            Created
+        );
+        var full = await cookbooks.AddSuggestedSectionsAsync(
+            household,
+            book.Id,
+            [],
+            [Made("Pies", a)],
+            1,
+            Created
+        );
+        var missing = await cookbooks.AddSuggestedSectionsAsync(
+            household,
+            Guid.NewGuid(),
+            [],
+            [Made("Pies", a)],
+            50,
+            Created
+        );
+
+        await Assert.That(sectioned).IsEqualTo(CookbookSectionChange.Mismatch);
+        await Assert.That(unknown).IsEqualTo(CookbookSectionChange.Mismatch);
+        await Assert.That(twice).IsEqualTo(CookbookSectionChange.Mismatch);
+        await Assert.That(sectionGone).IsEqualTo(CookbookSectionChange.Mismatch);
+        await Assert.That(taken).IsEqualTo(CookbookSectionChange.NameTaken);
+        await Assert.That(full).IsEqualTo(CookbookSectionChange.Full);
+        await Assert.That(missing).IsEqualTo(CookbookSectionChange.Missing);
+        var read = await cookbooks.FindAsync(household, book.Id);
+        await Assert.That(read!.Layout()).IsEqualTo(book.Layout());
+    }
+
     private static Cookbook Book(string name, string? description = null, params Guid[] recipes) =>
         new(Guid.NewGuid(), name, description, Created, Created, recipes);
 }

@@ -91,4 +91,17 @@ internal static class CookbookScenes
 
     public static string Names(this IEnumerable<CookbookSection> sections) =>
         string.Join(", ", sections.Select(s => s.Name));
+
+    // Every place in the cookbook, in order, and when it last changed; a record's own equality compares lists by reference.
+    public static string Layout(this Cookbook cookbook) =>
+        string.Join(
+            " | ",
+            [
+                string.Join(",", cookbook.UnsectionedRecipeIds),
+                .. cookbook.Sections.Select(s =>
+                    $"{s.Id} {s.Name}: {string.Join(",", s.RecipeIds)}"
+                ),
+                cookbook.UpdatedAt.ToString("O"),
+            ]
+        );
 }

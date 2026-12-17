@@ -14,4 +14,7 @@ public enum ModelCapability
 
     /// <summary>Names the foods clearly visible in one to three photos of a shelf, for the member to confirm. Takes attachments.</summary>
     ReadPantryPhoto,
+
+    /// <summary>Sorts the recipes a cookbook has in no section into its sections or new ones, for the member to accept.</summary>
+    SuggestCookbookSections,
 }

@@ -18,6 +18,7 @@ namespace KungFood.Web.Controllers;
 public sealed class CookbooksController(IMessageBus bus) : ControllerBase
 {
     private const string SectionRoute = "cookbooks/{cookbookId:guid}/sections/{sectionId:guid}";
+    private const string AcceptedSectionsRoute = "cookbooks/{cookbookId:guid}/sections/accepted";
     private const string RecipeInCookbook = "cookbooks/{cookbookId:guid}/recipes/{recipeId:guid}";
 
     /// <summary>Lists the household's cookbooks.</summary>
@@ -279,6 +280,82 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
             : Refused(added);
     }
 
+    /// <summary>Suggests sections for the recipes of a cookbook that are in no section.</summary>
+    /// <remarks>
+    /// A model sorts them into the sections the cookbook has or new ones, and code guards the answer; nothing is saved.
+    /// Fewer than 2 recipes in no section answer no sections, and no model is asked. A recipe in a section is never sent or moved.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <response code="200">The suggested sections, those the cookbook has first, each with its recipes in the cookbook's order.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.</response>
+    /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
+    /// <response code="503">No model is available (`model-unavailable`).</response>
+    [HttpPost("cookbooks/{cookbookId:guid}/section-suggestions", Name = "SuggestCookbookSections")]
+    [ProducesResponseType<CookbookSectionSuggestions>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status429TooManyRequests,
+        Problems.ContentType
+    )]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status503ServiceUnavailable,
+        Problems.ContentType
+    )]
+    public async Task<ActionResult<CookbookSectionSuggestions>> SuggestSections(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken
+    )
+    {
+        var suggested = await bus.InvokeAsync<Result<IReadOnlyList<SuggestedSection>>>(
+            new SuggestCookbookSections(HttpContext.Caller(), cookbookId),
+            cancellationToken
+        );
+        return suggested.IsSuccess ? Ok(suggested.Value.ToSuggestions()) : Refused(suggested);
+    }
+
+    /// <summary>Puts recipes in no section into sections of a cookbook, making new sections at its end.</summary>
+    /// <remarks>
+    /// All or nothing. Each new section is made in the order sent, with its recipes; recipes for a section the cookbook has go at its end.
+    /// Every other recipe keeps its place and order, and who added a recipe and when are kept.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="request">The sections to add recipes to, as `section-suggestions` answered them, in whole or in part.</param>
+    /// <response code="200">The cookbook's sections as they are now, with their recipes, in order.</response>
+    /// <response code="400">A new section's name is blank or over 80 characters (`cookbook-section-name-invalid`), or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    /// <response code="409">The sections do not fit the cookbook as it is now (`cookbook-sections-mismatch`), a new name is another section's or is used twice (`cookbook-section-name-taken`), or the cookbook would have over 50 sections (`cookbook-sections-full`). Nothing changed.</response>
+    [HttpPost(AcceptedSectionsRoute, Name = "AddSuggestedCookbookSections")]
+    [ProducesResponseType<IReadOnlyList<CookbookSectionItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<IReadOnlyList<CookbookSectionItem>>> AddSuggestedSections(
+        Guid householdId,
+        Guid cookbookId,
+        AcceptedCookbookSections request,
+        CancellationToken cancellationToken
+    )
+    {
+        var added = await bus.InvokeAsync<Result<IReadOnlyList<CookbookSection>>>(
+            new AddSuggestedCookbookSections(HttpContext.Caller(), cookbookId, request.ToDomain()),
+            cancellationToken
+        );
+        return added.IsSuccess
+            ? Ok((IReadOnlyList<CookbookSectionItem>)[.. added.Value.Select(x => x.ToItem())])
+            : Refused(added);
+    }
+
     /// <summary>Renames a section.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="cookbookId">The cookbook's id.</param>
@@ -406,6 +483,13 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
                         $"A cookbook has at most {refusal.Limit} sections."
                     )
                 );
+            case CookbookSectionsMismatch:
+                return StatusCode(
+                    Problems.CookbookSectionsMismatch.Status,
+                    Problems.CookbookSectionsMismatch.Refusing(
+                        "Those sections no longer fit the cookbook. Read it again."
+                    )
+                );
             case NoSuchCookbookSection:
                 return StatusCode(
                     Problems.NoSuchCookbookSection.Status,
@@ -456,7 +540,9 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
                     )
                 );
             default:
-                return StatusCode(StatusCodes.Status500InternalServerError);
+                return ModelRefusals.ToProblem(result.Errors[0]) is { Status: { } status } model
+                    ? StatusCode(status, model)
+                    : StatusCode(StatusCodes.Status500InternalServerError);
         }
     }
 }

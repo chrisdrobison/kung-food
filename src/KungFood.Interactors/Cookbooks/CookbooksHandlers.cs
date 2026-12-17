@@ -2,6 +2,8 @@ using FluentResults;
 using KungFood.Application.Cookbooks;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Cookbooks;
+using KungFood.Domain.Models;
+using KungFood.Interactors.Models;
 using KungFood.Repositories;
 using Wolverine.Attributes;
 
@@ -248,6 +250,122 @@ public static class CookbooksHandlers
             ),
             _ => Result.Fail<CookbookSection>(new NoSuchCookbook()),
         };
+    }
+
+    public static async Task<Result<IReadOnlyList<SuggestedSection>>> Handle(
+        SuggestCookbookSections query,
+        ICookbookRepository cookbooks,
+        IRecipeRepository recipes,
+        ModelCaller models,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        if (
+            await cookbooks.FindAsync(householdId, query.CookbookId, cancellationToken)
+            is not { } cookbook
+        )
+            return Result.Fail<IReadOnlyList<SuggestedSection>>(new NoSuchCookbook());
+        if (cookbook.UnsectionedRecipeIds.Count < SectionSuggestionReading.MinUnsectionedToAsk)
+            return Result.Ok<IReadOnlyList<SuggestedSection>>([]);
+
+        var byId = (
+            await recipes.ListAsync(householdId, cancellationToken: cancellationToken)
+        ).ToDictionary(r => r.Id);
+        var listed = cookbook
+            .UnsectionedRecipeIds.Where(byId.ContainsKey)
+            .Select(id => byId[id])
+            .ToList();
+        if (listed.Count < SectionSuggestionReading.MinUnsectionedToAsk)
+            return Result.Ok<IReadOnlyList<SuggestedSection>>([]);
+
+        var asked = await models.AskAsync<SectionSuggestionAnswer>(
+            query.Caller,
+            ModelCapability.SuggestCookbookSections,
+            SectionSuggestionPrompt.Instructions,
+            SectionSuggestionPrompt.Input(cookbook, listed),
+            cancellationToken
+        );
+        return asked.IsFailed
+            ? asked.ToResult<IReadOnlyList<SuggestedSection>>()
+            : Result.Ok(
+                SectionSuggestionReading.Read(
+                    cookbook,
+                    [.. listed.Select(r => r.Id)],
+                    asked.Value.Value
+                )
+            );
+    }
+
+    public static async Task<Result<IReadOnlyList<CookbookSection>>> Handle(
+        AddSuggestedCookbookSections command,
+        ICookbookRepository cookbooks,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await cookbooks.FindAsync(householdId, command.CookbookId, cancellationToken)
+            is not { } cookbook
+        )
+            return Result.Fail<IReadOnlyList<CookbookSection>>(new NoSuchCookbook());
+        if (!CookbookRules.IsSuggestionFor(command.Sections, cookbook))
+            return Result.Fail<IReadOnlyList<CookbookSection>>(new CookbookSectionsMismatch());
+
+        var into = command
+            .Sections.Where(s => s.SectionId is not null)
+            .Select(s => new CookbookSectionOrder(s.SectionId!.Value, s.RecipeIds))
+            .ToList();
+        var made = command
+            .Sections.Where(s => s.SectionId is null)
+            .Select(s => new CookbookSection(
+                Guid.CreateVersion7(),
+                CookbookRules.CleanName(s.Name),
+                s.RecipeIds
+            ))
+            .ToList();
+        if (
+            made.Select(s => CookbookRules.NameProblem(s.Name))
+                .FirstOrDefault(p => p is not null) is
+            { } problem
+        )
+            return Result.Fail<IReadOnlyList<CookbookSection>>(
+                new CookbookSectionNameInvalid(problem)
+            );
+        if (cookbook.Sections.Count + made.Count > CookbookRules.MaxSections)
+            return Result.Fail<IReadOnlyList<CookbookSection>>(
+                new CookbookSectionsFull(CookbookRules.MaxSections)
+            );
+        var keys = cookbook.Sections.Select(s => s.NameKey).Concat(made.Select(s => s.NameKey));
+        if (keys.Distinct().Count() != cookbook.Sections.Count + made.Count)
+            return Result.Fail<IReadOnlyList<CookbookSection>>(new CookbookSectionNameTaken());
+
+        var changed = await cookbooks.AddSuggestedSectionsAsync(
+            householdId,
+            command.CookbookId,
+            into,
+            made,
+            CookbookRules.MaxSections,
+            clock.GetUtcNow(),
+            cancellationToken
+        );
+        if (changed != CookbookSectionChange.Changed)
+            return Result.Fail<IReadOnlyList<CookbookSection>>(
+                changed switch
+                {
+                    CookbookSectionChange.Full => (Error)
+                        new CookbookSectionsFull(CookbookRules.MaxSections),
+                    CookbookSectionChange.NameTaken => new CookbookSectionNameTaken(),
+                    CookbookSectionChange.Mismatch => new CookbookSectionsMismatch(),
+                    _ => new NoSuchCookbook(),
+                }
+            );
+
+        var now = await cookbooks.FindAsync(householdId, command.CookbookId, cancellationToken);
+        return now is null
+            ? Result.Fail<IReadOnlyList<CookbookSection>>(new NoSuchCookbook())
+            : Result.Ok(now.Sections);
     }
 
     public static async Task<Result<CookbookSection>> Handle(

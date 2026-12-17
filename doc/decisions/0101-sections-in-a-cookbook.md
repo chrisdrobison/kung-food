@@ -27,7 +27,7 @@ Issue 378, the first slice of epic 28, on top of [ADR 0041](0041-cookbooks.md), 
 
 ## Not built
 
-A suggestion by code or a model, adding a recipe straight into a section, a description or picture for a section, sections inside sections, folding a section, filtering the recipe list by section, sections in the side bar, the recipe page saying which section a recipe is in, MCP tools that change sections, an activity entry for a section, and offline.
+A suggestion by code or a model (added later: see [ADR 0102](0102-suggested-sections.md)), adding a recipe straight into a section, a description or picture for a section, sections inside sections, folding a section, filtering the recipe list by section, sections in the side bar, the recipe page saying which section a recipe is in, MCP tools that change sections, an activity entry for a section, and offline.
 
 ## Not chosen
 

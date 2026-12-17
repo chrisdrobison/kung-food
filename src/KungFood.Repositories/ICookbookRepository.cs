@@ -97,6 +97,22 @@ public interface ICookbookRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>
+    /// In one change under the cookbook's lock, puts recipes in no section at the end of sections the cookbook has (<paramref name="into"/>)
+    /// and makes the sections of <paramref name="made"/> at its end, in order, each with its recipes. Who added a recipe and when stay.
+    /// Anything but <see cref="CookbookSectionChange.Changed"/> leaves everything as it was:
+    /// <see cref="CookbookSectionChange.Mismatch"/> when a recipe is gone, is in a section now or is named twice, or a section is gone.
+    /// </summary>
+    Task<CookbookSectionChange> AddSuggestedSectionsAsync(
+        Guid householdId,
+        Guid cookbookId,
+        IReadOnlyList<CookbookSectionOrder> into,
+        IReadOnlyList<CookbookSection> made,
+        int limit,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>Gives the section a new name, leaving its recipes and place alone.</summary>
     Task<CookbookSectionChange> RenameSectionAsync(
         Guid householdId,

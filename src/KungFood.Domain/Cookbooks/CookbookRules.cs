@@ -45,4 +45,23 @@ public static class CookbookRules
             && sectionIds.Distinct().Count() == sectionIds.Count
             && sectionIds.ToHashSet().SetEquals(current.Sections.Select(s => s.Id));
     }
+
+    /// <summary>
+    /// Whether the sections can be added to <paramref name="current"/>: at least one, each holding a recipe, every recipe in the cookbook
+    /// and in no section now, none twice, and each section id the cookbook's and used once. A section with no id is a new one.
+    /// </summary>
+    public static bool IsSuggestionFor(IReadOnlyList<SuggestedSection> sections, Cookbook current)
+    {
+        var recipes = sections.SelectMany(s => s.RecipeIds).ToList();
+        var ids = sections
+            .Where(s => s.SectionId is not null)
+            .Select(s => s.SectionId!.Value)
+            .ToList();
+        return sections.Count > 0
+            && sections.All(s => s.RecipeIds.Count > 0)
+            && recipes.Distinct().Count() == recipes.Count
+            && recipes.All(current.UnsectionedRecipeIds.Contains)
+            && ids.Distinct().Count() == ids.Count
+            && ids.All(id => current.Sections.Any(s => s.Id == id));
+    }
 }
