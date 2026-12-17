@@ -18,7 +18,7 @@ const words = { label: 'Save a copy', info: 'The copy is yours. Later changes to
 type App = Awaited<ReturnType<typeof mountRoutedApp>>
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 
-let role: 'Viewer' | 'Editor'
+let role: 'Viewer' | 'Commenter' | 'Editor'
 let apps: App[]
 
 const copied = (over: Partial<RecipeDetail> = {}): RecipeDetail => ({
@@ -76,7 +76,7 @@ afterEach(() => {
 })
 
 describe('saving a copy of a shared recipe', () => {
-  it.each(['Viewer', 'Editor'] as const)('offers Save a copy to a reader with the %s role', async (given) => {
+  it.each(['Viewer', 'Commenter', 'Editor'] as const)('offers Save a copy to a reader with the %s role', async (given) => {
     role = given
     const app = await open(sharedPath)
     await ready(app)

@@ -34,3 +34,5 @@ Adding a recipe to a shared cookbook (it needs the rules for a recipe that moves
 2. **A link that upgrades a household that already reads.** A link would then change what a household may do without a member of the household that has the cookbook choosing it; the choice is the role change.
 3. **Edits kept as suggestions** that the household that has the recipe accepts: that is the suggestions workflow of epic 34.
 4. **Refusing tags in the request.** The editor cannot see them, so a client that sends none, or its own, must not be refused or wipe them.
+
+Added later: a third role, `Commenter`, and comments on the recipes, see [0098](0098-comments-on-a-shared-recipe.md).

@@ -15,6 +15,7 @@ using KungFood.DataSources.Postgres.OAuth;
 using KungFood.DataSources.Postgres.Pantry;
 using KungFood.DataSources.Postgres.Planning;
 using KungFood.DataSources.Postgres.PublicCookbooks;
+using KungFood.DataSources.Postgres.RecipeComments;
 using KungFood.DataSources.Postgres.RecipePhotos;
 using KungFood.DataSources.Postgres.Recipes;
 using KungFood.DataSources.Postgres.Shopping;
@@ -58,6 +59,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<CookbookShare> CookbookShares => Set<CookbookShare>();
 
     public DbSet<PublicCookbookLink> PublicCookbookLinks => Set<PublicCookbookLink>();
+
+    public DbSet<RecipeComment> RecipeComments => Set<RecipeComment>();
 
     public DbSet<CookbookRecipe> CookbookRecipes => Set<CookbookRecipe>();
 
@@ -449,6 +452,32 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             link.HasOne<Cookbook>()
                 .WithMany()
                 .HasForeignKey(l => new { l.HouseholdId, l.CookbookId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RecipeComment>(comment =>
+        {
+            comment.ToTable("RecipeComments");
+            comment.HasKey(c => new { c.HouseholdId, c.Id });
+            comment
+                .Property(c => c.Text)
+                .HasMaxLength(Domain.RecipeComments.RecipeCommentRules.TextMaxLength);
+            comment.HasIndex(c => new
+            {
+                c.HouseholdId,
+                c.RecipeId,
+                c.CookbookId,
+                c.WrittenAt,
+            });
+            comment
+                .HasOne<Cookbook>()
+                .WithMany()
+                .HasForeignKey(c => new { c.HouseholdId, c.CookbookId })
+                .OnDelete(DeleteBehavior.Cascade);
+            comment
+                .HasOne<Recipe>()
+                .WithMany()
+                .HasForeignKey(c => new { c.HouseholdId, c.RecipeId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

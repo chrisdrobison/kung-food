@@ -15,6 +15,8 @@ const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'num
 
 export const readLine = 'They can read it, and not change it.'
 
+export const commentLine = 'They can read it and comment on its recipes.'
+
 export const editLine = 'They can change its recipes, which are yours.'
 
 export const editInfo = 'A change shows everywhere you use the recipe. Every save is in its history, so you can restore an earlier one.'
@@ -23,15 +25,22 @@ export const readOnlyRefusal = 'Your household can read this cookbook, not chang
 
 export const roleOptions = [
   { label: 'Read', value: 'Viewer' },
+  { label: 'Comment', value: 'Commenter' },
   { label: 'Edit', value: 'Editor' },
 ]
 
-export const householdLine = (role: 'Viewer' | 'Editor', acceptedAt: string) => `${role === 'Editor' ? 'Can edit' : 'Can read'} · added ${day(acceptedAt)}`
+type Role = 'Viewer' | 'Commenter' | 'Editor'
 
-export const linkLine = (role: 'Viewer' | 'Editor', expiresAt: string) => `Link to ${role === 'Editor' ? 'edit' : 'read'}, works until ${day(expiresAt)}`
+const canWords: Record<Role, string> = { Viewer: 'Can read', Commenter: 'Can comment', Editor: 'Can edit' }
 
-export const roleChanged = (household: string, role: 'Viewer' | 'Editor') =>
-  role === 'Editor' ? `${household} can edit now.` : `${household} can only read now.`
+const linkWords: Record<Role, string> = { Viewer: 'read', Commenter: 'comment', Editor: 'edit' }
+
+export const householdLine = (role: Role, acceptedAt: string) => `${canWords[role]} · added ${day(acceptedAt)}`
+
+export const linkLine = (role: Role, expiresAt: string) => `Link to ${linkWords[role]}, works until ${day(expiresAt)}`
+
+export const roleChanged = (household: string, role: Role) =>
+  role === 'Viewer' ? `${household} can only read now.` : `${household} can ${linkWords[role]} now.`
 
 export const removeRecipeQuestion = (title: string) => `Remove “${title}”?`
 

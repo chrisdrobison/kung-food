@@ -28,6 +28,7 @@ export const appIcons = [
   'lucide:library',
   'lucide:list-checks',
   'lucide:log-out',
+  'lucide:message-square',
   'lucide:pencil',
   'lucide:plus',
   'lucide:refrigerator',

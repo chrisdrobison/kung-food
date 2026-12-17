@@ -16,8 +16,9 @@ import AppInfo from '@/ui/AppInfo.vue'
 import { saveCopyOf } from './cookbookSharingSource'
 import { saveCopyInfo, saveCopyLabel } from './sharingWords'
 import SharedRecipePhoto from './SharedRecipePhoto.vue'
+import SharedRecipeComments from '../recipeComments/SharedRecipeComments.vue'
 
-const props = defineProps<{ recipe: Recipe; cookbook: { id: string; name: string; householdName: string; role: 'Viewer' | 'Editor' } }>()
+const props = defineProps<{ recipe: Recipe; cookbook: { id: string; name: string; householdName: string; role: 'Viewer' | 'Commenter' | 'Editor' } }>()
 
 const household = useHouseholdStore()
 const router = useRouter()
@@ -83,5 +84,6 @@ const weightUnit = ref<WeightUnit>('g')
       </div>
     </header>
     <RecipePanels v-model:scale="scale" v-model:units="units" v-model:weight-unit="weightUnit" :recipe="recipe" class="mt-6" />
+    <SharedRecipeComments :cookbook-id="cookbook.id" :recipe-id="recipe.id" :can-comment="cookbook.role !== 'Viewer'" />
   </div>
 </template>

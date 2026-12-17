@@ -13,6 +13,7 @@ import RecipeCookbooks from '../cookbook/RecipeCookbooks.vue'
 import CookedThisButton from '../cookLog/CookedThisButton.vue'
 import CookLogSection from '../cookLog/CookLogSection.vue'
 import { useCookLog } from '../cookLog/useCookLog'
+import RecipeConversations from '../recipeComments/RecipeConversations.vue'
 import { hasRunningTimer } from './cook/cookTimers'
 import DeleteRecipe from './delete/DeleteRecipe.vue'
 import { recipeExportAddress } from '../export/exportAddress'
@@ -110,5 +111,6 @@ const menu = computed<MenuItem[]>(() => {
     />
     <RecipePanels v-model:scale="scale" v-model:units="units" v-model:weight-unit="weightUnit" :recipe="recipe" :fit="fit" class="mt-6" />
     <CookLogSection :recipe-id="recipe.id" :scale="scale" :offline="offline" />
+    <RecipeConversations :recipe-id="recipe.id" :offline="offline" />
   </div>
 </template>

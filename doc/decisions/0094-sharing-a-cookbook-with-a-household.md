@@ -41,3 +41,5 @@ Added later: a share has a role, so the other household can edit, see [0095](009
 Added later: a household can save a copy of a shared recipe, see [0096](0096-saving-a-copy-of-a-shared-recipe.md).
 
 Added later: a cookbook can have a public page that needs no account, see [0097](0097-a-public-page-for-a-cookbook.md).
+
+Added later: a share can let the other household comment on the recipes, see [0098](0098-comments-on-a-shared-recipe.md).

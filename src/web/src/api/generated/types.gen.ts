@@ -224,7 +224,7 @@ export type CalendarFeedStatus = {
  */
 export type ChangedCookbookShare = {
     /**
-     * What the household that reads the cookbook may do from its next request: `Viewer` or `Editor`.
+     * What the household that reads the cookbook may do from its next request: `Viewer`, `Commenter` or `Editor`.
      */
     role: CookbookShareRole;
 };
@@ -348,7 +348,7 @@ export type CookbookShareItem = {
 /**
  * What the household that reads a shared cookbook may do with it.
  */
-export type CookbookShareRole = 'Viewer' | 'Editor';
+export type CookbookShareRole = 'Viewer' | 'Commenter' | 'Editor';
 
 /**
  * The token of a cookbook link to accept.
@@ -1436,7 +1436,7 @@ export type NewCookbook = {
  */
 export type NewCookbookShare = {
     /**
-     * What the household that takes the link may do: `Viewer` to read, `Editor` to also change its recipes and their order and take recipes out.
+     * What the household that takes the link may do: `Viewer` to read, `Commenter` to also comment on its recipes, `Editor` to also change its recipes and their order and take recipes out.
      */
     role: CookbookShareRole;
 };
@@ -1645,6 +1645,16 @@ export type NewRecipe = {
      * Tags in order, at most 20 of 1 to 40 characters each after trimming and collapsing inner whitespace; empty ones are dropped. No comma or control character, and no two that differ only in case or accents. Omitted means none.
      */
     tags?: null | Array<string>;
+};
+
+/**
+ * A comment to add to a recipe in a cookbook.
+ */
+export type NewRecipeComment = {
+    /**
+     * What to say: 1 to 1000 characters once trimmed. Line breaks are kept and nothing is read as markup.
+     */
+    text: null | string;
 };
 
 /**
@@ -2449,6 +2459,54 @@ export type RecipeChangeDetail = {
 export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'StepLinksChanged' | 'PartsReordered' | 'YieldChanged' | 'PrepTimeChanged' | 'CookTimeChanged' | 'TotalTimeChanged' | 'NoteAdded' | 'NoteRemoved' | 'NoteChanged' | 'TagAdded' | 'TagRemoved';
 
 /**
+ * One comment on a recipe in a cookbook.
+ */
+export type RecipeCommentItem = {
+    /**
+     * The comment's id.
+     */
+    id: string;
+    /**
+     * What was said, as plain text with its line breaks.
+     */
+    text: string;
+    /**
+     * When it was written.
+     */
+    writtenAt: string;
+    /**
+     * Whether the signed-in person may delete it: the one who wrote it, or any member of the household that has the cookbook.
+     */
+    canDelete: boolean;
+    /**
+     * The writer's name now. Absent when their account is gone.
+     */
+    writerName?: null | string;
+    /**
+     * The name of the writer's household now. Absent when it is gone.
+     */
+    householdName?: null | string;
+};
+
+/**
+ * What was said about a recipe in one cookbook of the household.
+ */
+export type RecipeConversation = {
+    /**
+     * The cookbook's id.
+     */
+    cookbookId: string;
+    /**
+     * Its name.
+     */
+    cookbookName: string;
+    /**
+     * The comments, oldest first. Empty when the cookbook is shared and nobody has commented.
+     */
+    comments: Array<RecipeCommentItem>;
+};
+
+/**
  * A cookbook a recipe is in.
  */
 export type RecipeCookbookItem = {
@@ -2876,7 +2934,7 @@ export type SharedCookbookDetail = {
      */
     householdName: string;
     /**
-     * What the household may do with it: `Viewer` reads, `Editor` also changes its recipes and their order and takes recipes out.
+     * What the household may do with it: `Viewer` reads, `Commenter` also comments on its recipes, `Editor` also changes its recipes and their order and takes recipes out.
      */
     role: CookbookShareRole;
     /**
@@ -4580,7 +4638,7 @@ export type CreateCookbookShareData = {
 
 export type CreateCookbookShareErrors = {
     /**
-     * The request header is missing, or the role is missing or not one of `Viewer` and `Editor`.
+     * The request header is missing, or the role is missing or not one of `Viewer`, `Commenter` and `Editor`.
      */
     400: ProblemDetails;
     /**
@@ -4675,7 +4733,7 @@ export type SetCookbookShareRoleData = {
 
 export type SetCookbookShareRoleErrors = {
     /**
-     * The request header is missing, or the role is missing or not one of `Viewer` and `Editor`.
+     * The request header is missing, or the role is missing or not one of `Viewer`, `Commenter` and `Editor`.
      */
     400: ProblemDetails;
     /**
@@ -6886,6 +6944,143 @@ export type TurnOnPublicCookbookLinkResponses = {
 
 export type TurnOnPublicCookbookLinkResponse = TurnOnPublicCookbookLinkResponses[keyof TurnOnPublicCookbookLinkResponses];
 
+export type ListRecipeCommentsData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/recipes/{recipeId}/comments';
+};
+
+export type ListRecipeCommentsErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListRecipeCommentsError = ListRecipeCommentsErrors[keyof ListRecipeCommentsErrors];
+
+export type ListRecipeCommentsResponses = {
+    /**
+     * The parts by cookbook name, each with its comments oldest first.
+     */
+    200: Array<RecipeConversation>;
+};
+
+export type ListRecipeCommentsResponse = ListRecipeCommentsResponses[keyof ListRecipeCommentsResponses];
+
+export type CommentOnRecipeData = {
+    /**
+     * The text.
+     */
+    body: NewRecipeComment;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/recipes/{recipeId}/comments';
+};
+
+export type CommentOnRecipeErrors = {
+    /**
+     * The request header is missing, or the text is blank or too long: `reason` is `blank` or `too-long`. Nothing was saved.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such cookbook in it, or the recipe is not in the cookbook.
+     */
+    404: ProblemDetails;
+};
+
+export type CommentOnRecipeError = CommentOnRecipeErrors[keyof CommentOnRecipeErrors];
+
+export type CommentOnRecipeResponses = {
+    /**
+     * The comment as it is now listed.
+     */
+    201: RecipeCommentItem;
+};
+
+export type CommentOnRecipeResponse = CommentOnRecipeResponses[keyof CommentOnRecipeResponses];
+
+export type DeleteRecipeCommentData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+        /**
+         * The comment's id.
+         */
+        commentId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/recipes/{recipeId}/comments/{commentId}';
+};
+
+export type DeleteRecipeCommentErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such cookbook in it, the recipe is not in the cookbook, or the recipe has no such comment in it.
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteRecipeCommentError = DeleteRecipeCommentErrors[keyof DeleteRecipeCommentErrors];
+
+export type DeleteRecipeCommentResponses = {
+    /**
+     * The comment is gone for everyone who has the cookbook.
+     */
+    204: void;
+};
+
+export type DeleteRecipeCommentResponse = DeleteRecipeCommentResponses[keyof DeleteRecipeCommentResponses];
+
 export type DeleteRecipePhotoData = {
     body?: never;
     path: {
@@ -7921,6 +8116,155 @@ export type GetSharedRecipePhotoImageResponses = {
 };
 
 export type GetSharedRecipePhotoImageResponse = GetSharedRecipePhotoImageResponses[keyof GetSharedRecipePhotoImageResponses];
+
+export type ListSharedRecipeCommentsData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks/{cookbookId}/recipes/{recipeId}/comments';
+};
+
+export type ListSharedRecipeCommentsErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook.
+     */
+    404: ProblemDetails;
+};
+
+export type ListSharedRecipeCommentsError = ListSharedRecipeCommentsErrors[keyof ListSharedRecipeCommentsErrors];
+
+export type ListSharedRecipeCommentsResponses = {
+    /**
+     * The comments, oldest first.
+     */
+    200: Array<RecipeCommentItem>;
+};
+
+export type ListSharedRecipeCommentsResponse = ListSharedRecipeCommentsResponses[keyof ListSharedRecipeCommentsResponses];
+
+export type CommentOnSharedRecipeData = {
+    /**
+     * The text.
+     */
+    body: NewRecipeComment;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks/{cookbookId}/recipes/{recipeId}/comments';
+};
+
+export type CommentOnSharedRecipeErrors = {
+    /**
+     * The request header is missing, or the text is blank or too long: `reason` is `blank` or `too-long`. Nothing was saved.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The household may read the cookbook, not comment on it.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook.
+     */
+    404: ProblemDetails;
+};
+
+export type CommentOnSharedRecipeError = CommentOnSharedRecipeErrors[keyof CommentOnSharedRecipeErrors];
+
+export type CommentOnSharedRecipeResponses = {
+    /**
+     * The comment as it is now listed.
+     */
+    201: RecipeCommentItem;
+};
+
+export type CommentOnSharedRecipeResponse = CommentOnSharedRecipeResponses[keyof CommentOnSharedRecipeResponses];
+
+export type DeleteSharedRecipeCommentData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+        /**
+         * The comment's id.
+         */
+        commentId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks/{cookbookId}/recipes/{recipeId}/comments/{commentId}';
+};
+
+export type DeleteSharedRecipeCommentErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * Someone else wrote the comment.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, the cookbook is not shared with it, the recipe is not in the cookbook, or the recipe has no such comment in it.
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteSharedRecipeCommentError = DeleteSharedRecipeCommentErrors[keyof DeleteSharedRecipeCommentErrors];
+
+export type DeleteSharedRecipeCommentResponses = {
+    /**
+     * The comment is gone for everyone who has the cookbook.
+     */
+    204: void;
+};
+
+export type DeleteSharedRecipeCommentResponse = DeleteSharedRecipeCommentResponses[keyof DeleteSharedRecipeCommentResponses];
 
 export type GetShoppingListData = {
     body?: never;

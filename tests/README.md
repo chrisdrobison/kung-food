@@ -74,6 +74,8 @@ Recipes are migrated: rules in `KungFood.Specs/Rules/Recipes/`, use cases in `Ku
 
 Public pages of a cookbook ([ADR 0097](../doc/decisions/0097-a-public-page-for-a-cookbook.md)) are tested as above: the token, address and preview rules in `KungFood.Specs/Rules/PublicCookbooks/`, use cases in `KungFood.Integration.Tests/PublicCookbooks/` (the lookup by token in `HouseholdsApart/PublicCookbookLinksKeptApart`), the endpoints, headers and HTML in `KungFood.Web.Tests/PublicCookbookLinksOverTheApi.cs` and `PublicCookbookPagesOverTheApi.cs`, the journey in `PublishingACookbook.feature`.
 
+Comments on a shared recipe ([ADR 0098](../doc/decisions/0098-comments-on-a-shared-recipe.md)) are tested the same way: the text rule and who may delete in `KungFood.Specs/Rules/RecipeComments/`, use cases in `KungFood.Integration.Tests/RecipeComments/` (the adapter's household scoping in `HouseholdsApart/RecipeCommentsKeptApart`), the endpoints in `KungFood.Web.Tests/RecipeCommentsOverTheApi.cs`, the journey in `CommentingOnASharedRecipe.feature`.
+
 Recipe search is proved in the Integration tier against real Postgres (a misspelling, "tomatoes" finding "tomato", ranking, quotes and minus, the stored document being rewritten), and the Vitest tier covers the offline substring search in the web app ([ADR 0037](../doc/decisions/0037-recipe-search.md)).
 
 Containment, the GIN index and the household scoping of tags are proved in Integration (`HouseholdsApart/RecipeTagsKeptApart`, and a search narrowed by a tag in `Recipes/RecipesOverTheApi`), and the tags journey in Acceptance (`TaggingRecipes.feature`).

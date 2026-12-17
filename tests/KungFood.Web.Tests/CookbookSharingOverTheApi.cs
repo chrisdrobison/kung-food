@@ -242,19 +242,24 @@ public class CookbookSharingOverTheApi
     }
 
     [Test]
-    public async Task Changing_a_role_is_a_204()
+    [Arguments("Viewer", CookbookShareRole.Viewer)]
+    [Arguments("Commenter", CookbookShareRole.Commenter)]
+    [Arguments("Editor", CookbookShareRole.Editor)]
+    public async Task Changing_a_role_is_a_204_of_the_role_named(
+        string role,
+        CookbookShareRole expected
+    )
     {
         using var site = Site();
         site.Bus.WhenInvokedMessageOf<SetCookbookShareRole>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
                 && c.ShareId == ShareId
-                && c.Role == CookbookShareRole.Viewer
+                && c.Role == expected
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam)
-            .PutAsJsonAsync($"{Shares}/{ShareId}", new { role = "Viewer" });
+        var response = await site.Client(Sam).PutAsJsonAsync($"{Shares}/{ShareId}", new { role });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -264,7 +269,7 @@ public class CookbookSharingOverTheApi
     [Arguments("POST", "{\"role\":\"Boss\"}")]
     [Arguments("PUT", "{}")]
     [Arguments("POST", "{}")]
-    public async Task A_role_that_is_missing_or_not_one_of_the_two_is_a_400_and_asks_nothing_of_the_bus(
+    public async Task A_role_that_is_missing_or_not_one_of_the_three_is_a_400_and_asks_nothing_of_the_bus(
         string method,
         string body
     )

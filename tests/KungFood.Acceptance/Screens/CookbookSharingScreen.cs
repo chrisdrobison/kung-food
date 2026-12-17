@@ -11,11 +11,11 @@ public sealed class CookbookSharingScreen(Device device)
 
     private ILocator Dialog => device.Page.GetByRole(AriaRole.Dialog);
 
-    public async Task<string> MakeALinkAsync(bool toEdit = false)
+    public async Task<string> MakeALinkAsync(string? to = null)
     {
         await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "Share");
-        if (toEdit)
-            await Dialog.Locator("label").Filter(new() { HasText = "Edit" }).ClickAsync();
+        if (to is not null)
+            await Dialog.Locator("label").Filter(new() { HasText = to }).ClickAsync();
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Make a link" }).ClickAsync();
         var link = Dialog.Locator("[data-cookbook-share-link]");
         await Expect(link).ToHaveValueAsync(new Regex("/cookbooks/join#"));

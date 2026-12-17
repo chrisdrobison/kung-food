@@ -186,6 +186,34 @@ internal static class Problems
         "A household that may read a shared cookbook, and not edit it, tried to change a recipe in it, its order, or take a recipe out. Nothing changed. Raised only after the cookbook and recipe are found, so a household that has no right to them is told they do not exist."
     );
 
+    internal static readonly Problem CommentsNotAllowed = new(
+        "urn:kungfood:problem:comments-not-allowed",
+        "The household may not comment on this cookbook",
+        StatusCodes.Status403Forbidden,
+        "A household that reads a shared cookbook as `Viewer` tried to comment on one of its recipes. Nothing was saved. Raised only after the cookbook and recipe are found, so a household that has no right to them is told they do not exist."
+    );
+
+    internal static readonly Problem CommentNotYours = new(
+        "urn:kungfood:problem:comment-not-yours",
+        "The comment is not the caller's to delete",
+        StatusCodes.Status403Forbidden,
+        "A member of a household that reads a shared cookbook tried to delete a comment someone else wrote. Only the writer may, from the reading household. Nothing changed."
+    );
+
+    internal static readonly Problem NoSuchComment = new(
+        "urn:kungfood:problem:no-such-comment",
+        "No such comment",
+        StatusCodes.Status404NotFound,
+        "The recipe has no comment with that id in that cookbook. A comment of another recipe or cookbook, or of another household, is the same response."
+    );
+
+    internal static readonly Problem CommentInvalid = new(
+        "urn:kungfood:problem:comment-invalid",
+        "The comment is not valid",
+        StatusCodes.Status400BadRequest,
+        "A comment is blank once trimmed (`reason` is `blank`) or over 1000 characters once trimmed, a line break counting as one (`too-long`). Nothing is saved."
+    );
+
     internal static readonly Problem CookbookNameInvalid = new(
         "urn:kungfood:problem:cookbook-name-invalid",
         "The cookbook's name is not valid",

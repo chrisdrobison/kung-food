@@ -11,7 +11,7 @@ import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import type { CookbookShare, ShareRole } from './cookbookSharingSource'
 import PublicPageSection from './PublicPageSection.vue'
-import { anotherHouseholdHeading, editInfo, editLine, householdLine, linkLine, readLine, roleOptions } from './sharingWords'
+import { anotherHouseholdHeading, commentLine, editInfo, editLine, householdLine, linkLine, readLine, roleOptions } from './sharingWords'
 import { useCookbookShares } from './useCookbookShares'
 
 const props = defineProps<{ cookbookId: string }>()
@@ -38,26 +38,31 @@ async function makeAndShow() {
 
 const copyLink = () => copy(root.value?.querySelector<HTMLInputElement>('[data-cookbook-share-link]') ?? null)
 
-const menuOf = (share: CookbookShare): MenuItem[] => {
-  const editor = share.role === 'Editor'
-  return [
-    {
-      label: editor ? 'Only let them read' : 'Let them edit',
-      icon: editor ? 'lucide:book-open' : 'lucide:pencil',
+const roleChoices: { role: ShareRole; label: string; icon: 'lucide:book-open' | 'lucide:message-square' | 'lucide:pencil' }[] = [
+  { role: 'Viewer', label: 'Only let them read', icon: 'lucide:book-open' },
+  { role: 'Commenter', label: 'Let them comment', icon: 'lucide:message-square' },
+  { role: 'Editor', label: 'Let them edit', icon: 'lucide:pencil' },
+]
+
+const menuOf = (share: CookbookShare): MenuItem[] => [
+  ...roleChoices
+    .filter((choice) => choice.role !== share.role)
+    .map((choice) => ({
+      label: choice.label,
+      icon: choice.icon,
       disabled: !online.value || working.value,
-      data: { 'data-cookbook-share-role': '' },
-      onSelect: () => void changeRole(share, editor ? 'Viewer' : 'Editor'),
-    },
-    {
-      label: 'Stop sharing',
-      icon: 'lucide:x',
-      danger: true,
-      disabled: !online.value || working.value,
-      data: { 'data-cookbook-share-end': '' },
-      onSelect: () => void end(share),
-    },
-  ]
-}
+      data: { 'data-cookbook-share-role': choice.role },
+      onSelect: () => void changeRole(share, choice.role),
+    })),
+  {
+    label: 'Stop sharing',
+    icon: 'lucide:x',
+    danger: true,
+    disabled: !online.value || working.value,
+    data: { 'data-cookbook-share-end': '' },
+    onSelect: () => void end(share),
+  },
+]
 </script>
 
 <template>
@@ -72,6 +77,7 @@ const menuOf = (share: CookbookShare): MenuItem[] => {
             <p>{{ editLine }}</p>
             <AppInfo label="About editing"><p>{{ editInfo }}</p></AppInfo>
           </div>
+          <p v-else-if="role === 'Commenter'" data-cookbook-share-comment-line>{{ commentLine }}</p>
           <p v-else data-cookbook-share-read-line>{{ readLine }}</p>
         </div>
 
