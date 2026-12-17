@@ -2064,6 +2064,70 @@
         }
       }
     },
+    "/api/households/{householdId}/cookbooks/{cookbookId}/duplicates": {
+      "get": {
+        "tags": [
+          "Cookbooks"
+        ],
+        "summary": "Finds the recipes of a cookbook that look like the same dish.",
+        "description": "Code compares them, as an import is compared with the household\u0027s recipes; no model is asked and nothing is saved.\nTwo recipes look alike when they were saved from one page, have the same title words, or have similar titles and nearly the same foods.\nRecipes linked directly or through another are one group. A cookbook with fewer than 2 recipes answers no groups.",
+        "operationId": "FindCookbookDuplicates",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The groups, in the cookbook\u0027s order of their first recipe, each with its recipes in the cookbook\u0027s order and why they look alike.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookbookDuplicates"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such cookbook in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/cookbooks/{cookbookId}/section-suggestions": {
       "post": {
         "tags": [
@@ -11707,6 +11771,56 @@
           }
         },
         "description": "A cookbook with its recipes."
+      },
+      "CookbookDuplicateGroup": {
+        "required": [
+          "recipeIds",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "recipeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Two or more, in the cookbook\u0027s order."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CookbookDuplicateReason"
+            },
+            "description": "Each reason that links two recipes of the group, once, in the order of the enum."
+          }
+        },
+        "description": "Recipes of a cookbook that look alike, directly or through one another."
+      },
+      "CookbookDuplicateReason": {
+        "enum": [
+          "SameSource",
+          "MatchingNames",
+          "SimilarContent"
+        ],
+        "type": "string",
+        "description": "Why recipes of a cookbook look like the same dish."
+      },
+      "CookbookDuplicates": {
+        "required": [
+          "groups"
+        ],
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CookbookDuplicateGroup"
+            },
+            "description": "In the cookbook\u0027s order of each group\u0027s first recipe; empty when none look alike."
+          }
+        },
+        "description": "The groups of recipes in a cookbook that look alike. Nothing is saved."
       },
       "CookbookListItem": {
         "required": [

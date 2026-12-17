@@ -62,7 +62,7 @@ public sealed class CookbooksScreen(Device device)
             AriaRole.Button,
             new() { NameRegex = new Regex($"^Add {Regex.Escape(title)} to ") }
         );
-        await add.ClickAsync();
+        await add.First.ClickAsync();
         await Expect(Dialog.Locator("[data-add-status]")).ToContainTextAsync($"{title} added");
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
         await Expect(Dialog).ToHaveCountAsync(0);
@@ -85,6 +85,30 @@ public sealed class CookbooksScreen(Device device)
     {
         await MoreMenu.ChooseAsync(device, Main, $"More for {title}", "Remove from cookbook");
         await Expect(Rows.Filter(new() { HasText = title })).ToHaveCountAsync(0);
+    }
+
+    public async Task FindDuplicatesAsync()
+    {
+        await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "Find duplicates");
+        await Expect(Dialog.Locator("[data-duplicates-asking]")).ToHaveCountAsync(0);
+    }
+
+    public async Task ShouldSayInDuplicatesAsync(string words) =>
+        await Expect(Dialog.GetByRole(AriaRole.Status).Filter(new() { HasText = words }))
+            .ToBeVisibleAsync();
+
+    public async Task RemoveFirstDuplicateAsync() =>
+        await Dialog
+            .GetByRole(
+                AriaRole.Button,
+                new() { NameRegex = new Regex("^Remove .* from cookbook$") }
+            )
+            .First.ClickAsync();
+
+    public async Task FinishDuplicatesAsync()
+    {
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Done", Exact = true }).ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
     }
 
     public async Task DeleteAsync()

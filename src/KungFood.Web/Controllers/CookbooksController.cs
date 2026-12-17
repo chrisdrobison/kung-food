@@ -8,6 +8,7 @@ using KungFood.Web.Mapping;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
+using CookbookDuplicates = KungFood.Contracts.CookbookDuplicates;
 
 namespace KungFood.Web.Controllers;
 
@@ -278,6 +279,34 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
         return added.IsSuccess
             ? CreatedAtRoute("GetCookbook", new { householdId, cookbookId }, added.Value.ToItem())
             : Refused(added);
+    }
+
+    /// <summary>Finds the recipes of a cookbook that look like the same dish.</summary>
+    /// <remarks>
+    /// Code compares them, as an import is compared with the household's recipes; no model is asked and nothing is saved.
+    /// Two recipes look alike when they were saved from one page, have the same title words, or have similar titles and nearly the same foods.
+    /// Recipes linked directly or through another are one group. A cookbook with fewer than 2 recipes answers no groups.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <response code="200">The groups, in the cookbook's order of their first recipe, each with its recipes in the cookbook's order and why they look alike.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    [HttpGet("cookbooks/{cookbookId:guid}/duplicates", Name = "FindCookbookDuplicates")]
+    [ProducesResponseType<CookbookDuplicates>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<CookbookDuplicates>> FindDuplicates(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken
+    )
+    {
+        var found = await bus.InvokeAsync<Result<IReadOnlyList<DuplicateGroup>>>(
+            new FindCookbookDuplicates(HttpContext.Caller(), cookbookId),
+            cancellationToken
+        );
+        return found.IsSuccess ? Ok(found.Value.ToDuplicates()) : Refused(found);
     }
 
     /// <summary>Suggests sections for the recipes of a cookbook that are in no section.</summary>

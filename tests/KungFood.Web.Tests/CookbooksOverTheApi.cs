@@ -372,6 +372,33 @@ public class CookbooksOverTheApi
     }
 
     [Test]
+    public async Task Finding_duplicates_is_a_200_of_each_group_with_its_recipes_and_reasons_by_name()
+    {
+        using var site = Site();
+        var (first, second, third) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        site.Bus.WhenInvokedMessageOf<FindCookbookDuplicates>(q =>
+                q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
+            )
+            .RespondWith(
+                Result.Ok<IReadOnlyList<DuplicateGroup>>([
+                    new DuplicateGroup(
+                        [first, second, third],
+                        [LookalikeReason.SameSource, LookalikeReason.SimilarContent]
+                    ),
+                ])
+            );
+
+        var response = await site.Client(Sam).GetAsync($"{Root}/cookbooks/{CookbookId}/duplicates");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"groups":[{"recipeIds":["{{first}}","{{second}}","{{third}}"],"reasons":["SameSource","SimilarContent"]}]}"""
+            );
+    }
+
+    [Test]
     public async Task Accepting_sections_sends_each_on_in_the_order_given_and_answers_the_cookbooks_sections()
     {
         using var site = Site();
@@ -501,6 +528,7 @@ public class CookbooksOverTheApi
     [Arguments("AddSuggestedCookbookSections", "cookbook-section-name-invalid", 400, "too-long")]
     [Arguments("AddSuggestedCookbookSections", "cookbook-section-name-taken", 409, null)]
     [Arguments("AddSuggestedCookbookSections", "cookbook-sections-full", 409, null)]
+    [Arguments("FindCookbookDuplicates", "no-such-cookbook", 404, null)]
     [Arguments("RemoveCookbookSection", "no-such-cookbook", 404, null)]
     [Arguments("RemoveCookbookSection", "no-such-cookbook-section", 404, null)]
     public async Task Each_refusal_is_its_problem_with_its_status(
@@ -575,6 +603,7 @@ public class CookbooksOverTheApi
             "RemoveCookbookSection",
             "SuggestCookbookSections",
             "AddSuggestedCookbookSections",
+            "FindCookbookDuplicates",
         ];
 
     private static HttpRequestMessage Request(string endpoint)
@@ -602,6 +631,7 @@ public class CookbooksOverTheApi
             ),
             "RemoveCookbookSection" => (HttpMethod.Delete, $"{book}/sections/{SoupsId}", null),
             "SuggestCookbookSections" => (HttpMethod.Post, $"{book}/section-suggestions", null),
+            "FindCookbookDuplicates" => (HttpMethod.Get, $"{book}/duplicates", null),
             "AddSuggestedCookbookSections" => (
                 HttpMethod.Post,
                 $"{book}/sections/accepted",
@@ -690,6 +720,10 @@ public class CookbooksOverTheApi
             case "SuggestCookbookSections":
                 site.Bus.WhenInvokedMessageOf<SuggestCookbookSections>()
                     .RespondWith(Result.Fail<IReadOnlyList<SuggestedSection>>(refusal!));
+                break;
+            case "FindCookbookDuplicates":
+                site.Bus.WhenInvokedMessageOf<FindCookbookDuplicates>()
+                    .RespondWith(Result.Fail<IReadOnlyList<DuplicateGroup>>(refusal!));
                 break;
             case "AddSuggestedCookbookSections":
                 site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookSections>()

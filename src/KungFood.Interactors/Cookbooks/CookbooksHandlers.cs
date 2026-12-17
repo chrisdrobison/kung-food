@@ -252,6 +252,34 @@ public static class CookbooksHandlers
         };
     }
 
+    public static async Task<Result<IReadOnlyList<DuplicateGroup>>> Handle(
+        FindCookbookDuplicates query,
+        ICookbookRepository cookbooks,
+        IRecipeRepository recipes,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        if (
+            await cookbooks.FindAsync(householdId, query.CookbookId, cancellationToken)
+            is not { } cookbook
+        )
+            return Result.Fail<IReadOnlyList<DuplicateGroup>>(new NoSuchCookbook());
+        if (cookbook.RecipeIds.Count < 2)
+            return Result.Ok<IReadOnlyList<DuplicateGroup>>([]);
+
+        return Result.Ok(
+            CookbookDuplicates.Find(
+                cookbook.RecipeIds,
+                await recipes.ListFingerprintsOfAsync(
+                    householdId,
+                    cookbook.RecipeIds,
+                    cancellationToken
+                )
+            )
+        );
+    }
+
     public static async Task<Result<IReadOnlyList<SuggestedSection>>> Handle(
         SuggestCookbookSections query,
         ICookbookRepository cookbooks,

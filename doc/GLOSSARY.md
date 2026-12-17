@@ -93,6 +93,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Readable text | The visible text of a page that goes to a model when the page's recipe data lacks a part ([ADR 0025](decisions/0025-model-fallback-for-imports.md)). |
 | Import whose recipe was deleted | An import whose recipe a member deleted; only a small record stays ([ADR 0029](decisions/0029-deleting-a-recipe.md)). |
 | Duplicate import | A recipe the household already has that a draft looks like ([ADR 0028](decisions/0028-duplicate-imports.md)). |
+| Likely duplicates | Recipes of one cookbook that look like the same dish: saved from one page, matching names, or similar names and ingredients; grouped, and shown for the member to remove ([ADR 0103](decisions/0103-likely-duplicates-in-a-cookbook.md)). |
 | Provenance | What a recipe saved from an import records about where it came from, set once when saved ([ADR 0024](decisions/0024-saving-an-import-with-provenance.md)). |
 | Snapshot | The raw HTML, file or screenshot kept with its URL, fetch time and hash, so re-extraction is possible. |
 | Pasted text | A recipe a member pasted as text instead of giving an address ([ADR 0027](decisions/0027-importing-pasted-text.md)). |

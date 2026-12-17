@@ -19,6 +19,7 @@ import CookbookFormDialog from './CookbookFormDialog.vue'
 import CookbookOrderList from './CookbookOrderList.vue'
 import CookbookSectionDialog from './CookbookSectionDialog.vue'
 import CookbookSections from './CookbookSections.vue'
+import FindDuplicatesSheet from './FindDuplicatesSheet.vue'
 import MoveToSectionDialog from './MoveToSectionDialog.vue'
 import SuggestSectionsSheet from './SuggestSectionsSheet.vue'
 import { leaveCookbookNotice } from './cookbookNotice'
@@ -56,6 +57,7 @@ const {
   renameSection,
   removeSection,
   suggestSections,
+  findDuplicates,
   acceptSections,
   sectionOf,
 } = useCookbookRecipes(props.cookbook.id, () => name.value, props.cookbook)
@@ -78,6 +80,7 @@ const removeWorking = ref(false)
 const removeProblem = ref<string | null>(null)
 const moving = ref<RecipeListItem | null>(null)
 const suggesting = ref(false)
+const finding = ref(false)
 const modelOffered = ref(false)
 
 void modelIsAvailable().then((offered) => (modelOffered.value = offered))
@@ -89,6 +92,8 @@ const menu = computed<MenuItem[]>(() => {
   items.push({ label: 'New section', icon: 'lucide:list-plus', data: { 'data-section-new': '' }, onSelect: () => (newSection.value = true) })
   if (modelOffered.value && layout.value.loose.length >= 2)
     items.push({ label: 'Suggest sections', icon: 'lucide:sparkles', data: { 'data-sections-suggest': '' }, onSelect: () => (suggesting.value = true) })
+  if (recipes.value.length >= 2)
+    items.push({ label: 'Find duplicates', icon: 'lucide:copy', data: { 'data-duplicates-find': '' }, onSelect: () => (finding.value = true) })
   if (recipes.value.length > 1 || layout.value.sections.length > 0)
     items.push({ label: 'Change order', icon: 'lucide:arrow-up-down', data: { 'data-cookbook-order': '' }, onSelect: startOrdering })
   items.push({ label: 'Share', icon: 'lucide:share-2', data: { 'data-cookbook-share-open': '' }, onSelect: () => (sharing.value = true) })
@@ -272,6 +277,7 @@ async function destroy() {
       :accept="acceptSections"
       :focus-after="(id) => root?.querySelector<HTMLElement>(`[data-section-id='${id}']`)"
     />
+    <FindDuplicatesSheet v-model:open="finding" :find="findDuplicates" :remove="remove" :problem="problem" />
     <CookbookSectionDialog v-model:open="renameOpen" :section="renaming" :submit="(typed) => renameSection(renaming!.id, typed)" />
     <AppDialog :open="removingSection !== null" title="Remove this section?" @update:open="!$event && (removingSection = null)">
       <div class="space-y-3">

@@ -15,24 +15,27 @@ public class EatersOverTheApi
     [Test]
     public async Task A_child_added_to_the_household_appears_without_an_account()
     {
+        var child = $"Robin {Guid.NewGuid():N}";
         using var browser = NewBrowser();
         await Register(browser, "Sam Cook");
         var household = await HouseholdOf(browser);
 
         var added = await browser.Post(
             $"/api/households/{household}/eaters",
-            new { name = "Robin", dietaryFlags = new[] { "NutFree", "Vegetarian" } }
+            new { name = child, dietaryFlags = new[] { "NutFree", "Vegetarian" } }
         );
         var listed = await Eaters(browser, household);
 
         await Assert.That(added.StatusCode).IsEqualTo(HttpStatusCode.Created);
         var robin = (await added.Content.ReadFromJsonAsync<EaterBody>())!;
-        await Assert.That(listed.Select(e => e.Name)).IsEquivalentTo(["Sam Cook", "Robin"]);
+        await Assert.That(listed.Select(e => e.Name)).IsEquivalentTo(["Sam Cook", child]);
         await Assert
             .That(listed.Single(e => e.Id == robin.Id).DietaryFlags)
             .IsEquivalentTo(["Vegetarian", "NutFree"]);
         await Assert
-            .That(await Count("SELECT count(*) FROM \"Accounts\" WHERE \"DisplayName\" = 'Robin'"))
+            .That(
+                await Count($"SELECT count(*) FROM \"Accounts\" WHERE \"DisplayName\" = '{child}'")
+            )
             .IsEqualTo(0);
     }
 
