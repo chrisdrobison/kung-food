@@ -97,3 +97,4 @@ A test fails when a file has no row or a row has no file.
 | [0091](0091-use-by-dates.md) | Use-by dates: a stock may carry one, and the planner prefers meals that use food in time, by week points that never outweigh a wish | pantry, planning, web app | accepted |
 | [0092](0092-curated-substitutes.md) | Curated substitutes: a hand-written table says what in the pantry can stand in for a food to buy | pantry, recipes, web app | accepted |
 | [0093](0093-recipes-by-food-due-soon.md) | Recipes by food due soon: "What can I make" can order by the soonest use-by date, and each recipe says which of its foods is due | pantry, recipes, web app | accepted |
+| [0094](0094-sharing-a-cookbook-with-a-household.md) | Sharing a cookbook with a household: a single-use link gives another household a read-only view of it | cookbooks, households, web app | accepted |

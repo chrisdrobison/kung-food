@@ -1,0 +1,397 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using FluentResults;
+using KungFood.Application.Cookbooks;
+using KungFood.Application.CookbookSharing;
+using KungFood.Application.Recipes;
+using KungFood.Domain.Blobs;
+using KungFood.Domain.CookbookSharing;
+using KungFood.Domain.Recipes;
+
+namespace KungFood.Web.Tests;
+
+// The sharing endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
+// What sharing does is tested on Postgres, in KungFood.Integration.Tests/CookbookSharing.
+public class CookbookSharingOverTheApi
+{
+    private static readonly Guid Household = Guid.NewGuid();
+    private static readonly Guid Sam = Guid.NewGuid();
+    private static readonly Guid Stranger = Guid.NewGuid();
+    private static readonly Guid CookbookId = Guid.NewGuid();
+    private static readonly Guid RecipeId = Guid.NewGuid();
+    private static readonly Guid ShareId = Guid.NewGuid();
+    private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
+    private static readonly string Root = $"/api/households/{Household}";
+    private static readonly string Shares = $"{Root}/cookbooks/{CookbookId}/shares";
+    private static readonly string Shared = $"{Root}/shared-cookbooks";
+
+    private static EdgeOnlySite Site()
+    {
+        var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+        return site;
+    }
+
+    [Test]
+    public async Task Listing_the_shares_is_a_200_where_each_item_has_only_the_members_it_has()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ListCookbookShares>(q =>
+                q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
+            )
+            .RespondWith(
+                Result.Ok<IReadOnlyList<CookbookShareListing>>([
+                    new CookbookShareListing(ShareId, Day, "Alex's", Day.AddDays(1), null),
+                    new CookbookShareListing(Guid.Empty, Day, null, null, Day.AddDays(7)),
+                ])
+            );
+
+        var response = await site.Client(Sam).GetAsync(Shares);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var items = (await response.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()
+            .ToList();
+        await Assert
+            .That(items[0].EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo(["id", "createdAt", "householdName", "acceptedAt"]);
+        await Assert
+            .That(items[1].EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo(["id", "createdAt", "expiresAt"]);
+    }
+
+    [Test]
+    public async Task Making_a_link_is_a_201_with_the_token_and_when_it_ends()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<CreateCookbookShare>(c =>
+                c.Caller.HouseholdId == Household && c.CookbookId == CookbookId
+            )
+            .RespondWith(
+                Result.Ok(
+                    new IssuedCookbookShare(
+                        new CookbookShare(ShareId, CookbookId, Sam, Day, Day.AddDays(7)),
+                        "token"
+                    )
+                )
+            );
+
+        var response = await site.Client(Sam).PostAsync(Shares, null);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(created.GetProperty("id").GetGuid()).IsEqualTo(ShareId);
+        await Assert.That(created.GetProperty("token").GetString()).IsEqualTo("token");
+        await Assert
+            .That(created.GetProperty("expiresAt").GetDateTimeOffset())
+            .IsEqualTo(Day.AddDays(7));
+    }
+
+    [Test]
+    public async Task Ending_a_share_is_a_204()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<EndCookbookShare>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.ShareId == ShareId
+            )
+            .RespondWith(Result.Ok());
+
+        var response = await site.Client(Sam).DeleteAsync($"{Shares}/{ShareId}");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+    }
+
+    [Test]
+    public async Task Accepting_a_link_sends_the_token_on_and_is_a_200_of_the_cookbook_as_a_list_shows_it()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AcceptCookbookShare>(c =>
+                c.Caller.HouseholdId == Household && c.Token == "abc"
+            )
+            .RespondWith(
+                Result.Ok(new SharedCookbookListing(CookbookId, "Weeknights", null, 2, "Alex's"))
+            );
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync($"{Shared}/accept", new { token = "abc" });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"id":"{{CookbookId}}","name":"Weeknights","recipeCount":2,"householdName":"Alex's"}"""
+            );
+    }
+
+    [Test]
+    public async Task Listing_the_shared_cookbooks_is_a_200()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ListSharedCookbooks>(q => q.Caller.HouseholdId == Household)
+            .RespondWith<IReadOnlyList<SharedCookbookListing>>([
+                new SharedCookbookListing(CookbookId, "Weeknights", "Fast", 2, "Alex's"),
+            ]);
+
+        var response = await site.Client(Sam).GetAsync(Shared);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""[{"id":"{{CookbookId}}","name":"Weeknights","recipeCount":2,"householdName":"Alex's","description":"Fast"}]"""
+            );
+    }
+
+    [Test]
+    public async Task Reading_a_shared_cookbook_is_a_200_of_its_recipes_in_order()
+    {
+        using var site = Site();
+        var beans = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<GetSharedCookbook>(q =>
+                q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
+            )
+            .RespondWith(
+                Result.Ok(
+                    new SharedCookbookContents(
+                        CookbookId,
+                        "Weeknights",
+                        null,
+                        "Alex's",
+                        [
+                            new RecipeListing(RecipeId, "Chili", Day),
+                            new RecipeListing(beans, "Beans", Day),
+                        ]
+                    )
+                )
+            );
+
+        var response = await site.Client(Sam).GetAsync($"{Shared}/{CookbookId}");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var read = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(read.GetProperty("householdName").GetString()).IsEqualTo("Alex's");
+        await Assert
+            .That(
+                read.GetProperty("recipes")
+                    .EnumerateArray()
+                    .Select(r => r.GetProperty("id").GetGuid())
+            )
+            .IsEquivalentTo([RecipeId, beans], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Removing_a_shared_cookbook_is_a_204()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<LeaveSharedCookbook>(c =>
+                c.Caller.HouseholdId == Household && c.CookbookId == CookbookId
+            )
+            .RespondWith(Result.Ok());
+
+        var response = await site.Client(Sam).DeleteAsync($"{Shared}/{CookbookId}");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+    }
+
+    [Test]
+    public async Task Reading_a_shared_recipe_is_a_200_of_the_recipe()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<GetSharedRecipe>(q =>
+                q.Caller.HouseholdId == Household
+                && q.CookbookId == CookbookId
+                && q.RecipeId == RecipeId
+            )
+            .RespondWith(Result.Ok(new Recipe(RecipeId, "Chili", [], [], Day, Day, 2)));
+
+        var response = await site.Client(Sam).GetAsync($"{Shared}/{CookbookId}/recipes/{RecipeId}");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var read = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(read.GetProperty("title").GetString()).IsEqualTo("Chili");
+    }
+
+    [Test]
+    public async Task A_shared_photo_is_a_200_of_the_image_cached_privately()
+    {
+        using var site = Site();
+        var bytes = new byte[] { 9, 8, 7 };
+        site.Bus.WhenInvokedMessageOf<GetSharedRecipePhotoImage>(q =>
+                q.Caller.HouseholdId == Household
+                && q.CookbookId == CookbookId
+                && q.RecipeId == RecipeId
+                && q.Variant == "640.avif"
+            )
+            .RespondWith(Result.Ok(new Blob(bytes, "image/avif")));
+
+        var response = await site.Client(Sam)
+            .GetAsync($"{Shared}/{CookbookId}/recipes/{RecipeId}/photo/640.avif?v=abc");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("image/avif");
+        await Assert.That(response.Headers.CacheControl!.Private).IsTrue();
+        await Assert
+            .That(await response.Content.ReadAsByteArrayAsync())
+            .IsEquivalentTo(bytes, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments("ListCookbookShares", "no-such-cookbook", 404, null)]
+    [Arguments("CreateCookbookShare", "no-such-cookbook", 404, null)]
+    [Arguments("EndCookbookShare", "no-such-cookbook-share", 404, null)]
+    [Arguments(
+        "AcceptCookbookShare",
+        "cookbook-share-not-usable",
+        404,
+        "That link cannot be used. It may have expired, been used or been withdrawn."
+    )]
+    [Arguments(
+        "AcceptCookbookShare",
+        "cookbook-already-yours",
+        409,
+        "That cookbook is already your household's own."
+    )]
+    [Arguments("GetSharedCookbook", "no-such-cookbook", 404, null)]
+    [Arguments("LeaveSharedCookbook", "no-such-cookbook", 404, null)]
+    [Arguments("GetSharedRecipe", "no-such-cookbook", 404, null)]
+    [Arguments("GetSharedRecipe", "no-such-recipe", 404, null)]
+    [Arguments("GetSharedRecipePhotoImage", "no-such-cookbook", 404, null)]
+    [Arguments("GetSharedRecipePhotoImage", "no-such-recipe", 404, null)]
+    [Arguments("GetSharedRecipePhotoImage", "no-such-recipe-photo", 404, null)]
+    public async Task Each_refusal_is_its_problem_with_its_status(
+        string endpoint,
+        string slug,
+        int status,
+        string? detail
+    )
+    {
+        using var site = Site();
+        IError refusal = slug switch
+        {
+            "no-such-cookbook" => new NoSuchCookbook(),
+            "no-such-recipe" => new NoSuchRecipe(),
+            "no-such-recipe-photo" => new KungFood.Application.RecipePhotos.NoSuchRecipePhoto(),
+            "no-such-cookbook-share" => new NoSuchCookbookShare(),
+            "cookbook-already-yours" => new CookbookAlreadyYours(),
+            _ => new CookbookShareNotUsable(),
+        };
+        switch (endpoint)
+        {
+            case "ListCookbookShares":
+                site.Bus.WhenInvokedMessageOf<ListCookbookShares>()
+                    .RespondWith(Result.Fail<IReadOnlyList<CookbookShareListing>>(refusal));
+                break;
+            case "CreateCookbookShare":
+                site.Bus.WhenInvokedMessageOf<CreateCookbookShare>()
+                    .RespondWith(Result.Fail<IssuedCookbookShare>(refusal));
+                break;
+            case "EndCookbookShare":
+                site.Bus.WhenInvokedMessageOf<EndCookbookShare>().RespondWith(Result.Fail(refusal));
+                break;
+            case "AcceptCookbookShare":
+                site.Bus.WhenInvokedMessageOf<AcceptCookbookShare>()
+                    .RespondWith(Result.Fail<SharedCookbookListing>(refusal));
+                break;
+            case "GetSharedCookbook":
+                site.Bus.WhenInvokedMessageOf<GetSharedCookbook>()
+                    .RespondWith(Result.Fail<SharedCookbookContents>(refusal));
+                break;
+            case "LeaveSharedCookbook":
+                site.Bus.WhenInvokedMessageOf<LeaveSharedCookbook>()
+                    .RespondWith(Result.Fail(refusal));
+                break;
+            case "GetSharedRecipe":
+                site.Bus.WhenInvokedMessageOf<GetSharedRecipe>()
+                    .RespondWith(Result.Fail<Recipe>(refusal));
+                break;
+            default:
+                site.Bus.WhenInvokedMessageOf<GetSharedRecipePhotoImage>()
+                    .RespondWith(Result.Fail<Blob>(refusal));
+                break;
+        }
+
+        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+
+        await Assert.That((int)response.StatusCode).IsEqualTo(status);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo($"urn:kungfood:problem:{slug}");
+        if (detail is not null)
+            await Assert.That(problem.GetProperty("detail").GetString()).IsEqualTo(detail);
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_sharing_endpoint_refuses_a_signed_out_request(string endpoint)
+    {
+        using var site = Site();
+
+        var response = await site.Client().SendAsync(Request(endpoint));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(site.Bus.Invoked).IsEmpty();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Endpoints))]
+    public async Task Every_sharing_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household(
+        string endpoint
+    )
+    {
+        using var site = Site();
+
+        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:no-such-household");
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
+    }
+
+    public static IEnumerable<string> Endpoints() =>
+        [
+            "ListCookbookShares",
+            "CreateCookbookShare",
+            "EndCookbookShare",
+            "AcceptCookbookShare",
+            "ListSharedCookbooks",
+            "GetSharedCookbook",
+            "LeaveSharedCookbook",
+            "GetSharedRecipe",
+            "GetSharedRecipePhotoImage",
+        ];
+
+    private static HttpRequestMessage Request(string endpoint)
+    {
+        var read = $"{Shared}/{CookbookId}";
+        var (method, path, body) = endpoint switch
+        {
+            "ListCookbookShares" => (HttpMethod.Get, Shares, null),
+            "CreateCookbookShare" => (HttpMethod.Post, Shares, null),
+            "EndCookbookShare" => (HttpMethod.Delete, $"{Shares}/{ShareId}", null),
+            "AcceptCookbookShare" => (
+                HttpMethod.Post,
+                $"{Shared}/accept",
+                (object?)new { token = "x" }
+            ),
+            "ListSharedCookbooks" => (HttpMethod.Get, Shared, null),
+            "GetSharedCookbook" => (HttpMethod.Get, read, null),
+            "LeaveSharedCookbook" => (HttpMethod.Delete, read, null),
+            "GetSharedRecipe" => (HttpMethod.Get, $"{read}/recipes/{RecipeId}", null),
+            _ => (HttpMethod.Get, $"{read}/recipes/{RecipeId}/photo/640.avif", null),
+        };
+        var request = new HttpRequestMessage(method, path);
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
+        return request;
+    }
+}

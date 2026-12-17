@@ -106,7 +106,7 @@ internal static class Problems
         "urn:kungfood:problem:no-such-recipe",
         "No such recipe",
         StatusCodes.Status404NotFound,
-        "The household has no recipe with that id, whether reading, editing or deleting it. Another household's recipe is the same response, and so is a recipe that was already deleted."
+        "The household has no recipe with that id, whether reading, editing or deleting it. Another household's recipe is the same response, and so is a recipe that was already deleted. For `shared-cookbooks` it is also a recipe that is not in the cookbook."
     );
 
     internal static readonly Problem NoSuchRecipeVersion = new(
@@ -155,7 +155,28 @@ internal static class Problems
         "urn:kungfood:problem:no-such-cookbook",
         "No such cookbook",
         StatusCodes.Status404NotFound,
-        "The household has no cookbook with that id, whether reading, changing, deleting or ordering it, adding or removing a recipe, or filtering the recipe list by it (`cookbook` of `GET .../recipes`). Another household's cookbook is the same response."
+        "The household has no cookbook with that id, whether reading, changing, deleting or ordering it, adding or removing a recipe, or filtering the recipe list by it (`cookbook` of `GET .../recipes`), or making, listing or reading shares of it. Another household's cookbook is the same response. For `shared-cookbooks` it is a cookbook that is not shared with the household."
+    );
+
+    internal static readonly Problem CookbookShareNotUsable = new(
+        "urn:kungfood:problem:cookbook-share-not-usable",
+        "The cookbook link cannot be used",
+        StatusCodes.Status404NotFound,
+        "The token of a cookbook link to accept is unknown, expired, already used or withdrawn, or is not shaped like a token. All of these give this one response."
+    );
+
+    internal static readonly Problem CookbookAlreadyYours = new(
+        "urn:kungfood:problem:cookbook-already-yours",
+        "The cookbook is already the household's own",
+        StatusCodes.Status409Conflict,
+        "A member of the household that has a cookbook tried to accept a link to it. The link is not used up."
+    );
+
+    internal static readonly Problem NoSuchCookbookShare = new(
+        "urn:kungfood:problem:no-such-cookbook-share",
+        "No such cookbook share",
+        StatusCodes.Status404NotFound,
+        "The cookbook has no household that reads it and no link with that id, when stopping a share. Another household's share is the same response."
     );
 
     internal static readonly Problem CookbookNameInvalid = new(

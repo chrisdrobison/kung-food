@@ -21,6 +21,7 @@ import AddCookbookRecipes from './AddCookbookRecipes.vue'
 import CookbookFormDialog from './CookbookFormDialog.vue'
 import { leaveCookbookNotice } from './cookbookNotice'
 import { type CookbookContents, deleteCookbookOf, failureMessage } from './cookbookSource'
+import CookbookShareDialog from '@/features/cookbookSharing/CookbookShareDialog.vue'
 import { useCookbookRecipes } from './useCookbookRecipes'
 
 const props = defineProps<{ cookbook: CookbookContents }>()
@@ -43,6 +44,7 @@ const heading = ref<HTMLElement | null>(null)
 const editing = ref(false)
 const adding = ref(false)
 const ordering = ref(false)
+const sharing = ref(false)
 const deleting = ref(false)
 const deleteWorking = ref(false)
 const deleteProblem = ref<string | null>(null)
@@ -53,6 +55,7 @@ const menu = computed<MenuItem[]>(() => {
   ]
   if (recipes.value.length > 1)
     items.push({ label: 'Change order', icon: 'lucide:arrow-up-down', data: { 'data-cookbook-order': '' }, onSelect: startOrdering })
+  items.push({ label: 'Share', icon: 'lucide:share-2', data: { 'data-cookbook-share-open': '' }, onSelect: () => (sharing.value = true) })
   items.push({
     label: 'Delete cookbook',
     icon: 'lucide:trash-2',
@@ -187,6 +190,7 @@ async function destroy() {
 
     <CookbookFormDialog v-model:open="editing" :cookbook="{ id: cookbook.id, name, description }" @saved="edited" />
     <AddCookbookRecipes v-model:open="adding" :cookbook-name="name" :held="ids" :add="add" />
+    <CookbookShareDialog v-model:open="sharing" :cookbook-id="cookbook.id" />
     <AppDialog v-model:open="deleting" title="Delete this cookbook?">
       <div class="space-y-3">
         <p data-delete-warning>“{{ name }}” is deleted. Its recipes are kept.</p>

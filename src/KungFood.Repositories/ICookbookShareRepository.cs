@@ -1,0 +1,67 @@
+using KungFood.Domain.CookbookSharing;
+
+namespace KungFood.Repositories;
+
+/// <summary>
+/// Where the shares of a cookbook are kept: a link not yet used, or the household that took it. Only the hash of a token is stored.
+/// Methods that name the household that has the cookbook take its id as <c>householdId</c>; the reading methods take the id of the household that reads.
+/// </summary>
+public interface ICookbookShareRepository
+{
+    /// <summary>Keeps a new link for a cookbook of the household, with the hash of its token.</summary>
+    Task AddAsync(
+        Guid householdId,
+        CookbookShare share,
+        byte[] tokenHash,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>The shares of the household's cookbook: each household that reads it, and each link not used and not expired at <paramref name="now"/>.</summary>
+    Task<IReadOnlyList<CookbookShare>> ListAsync(
+        Guid householdId,
+        Guid cookbookId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Deletes a share of the household's cookbook, whether a link or a household that reads it. False when the cookbook has none with that id.</summary>
+    Task<bool> EndAsync(
+        Guid householdId,
+        Guid cookbookId,
+        Guid shareId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Makes the reading household read the cookbook the link with this token hash is for, in one step that only one caller can win,
+    /// and uses the link up. Null, with nothing changed, when no open link has the hash. A cookbook the household has itself,
+    /// or already reads, is answered as such and the link stays open.
+    /// </summary>
+    Task<CookbookShareAcceptance?> AcceptAsync(
+        Guid householdId,
+        Guid accountId,
+        byte[] tokenHash,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Which household has the cookbook that the reading household reads, or null when it does not read it.</summary>
+    Task<CookbookShareAccess?> FindAsync(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>The cookbooks the reading household reads, by the id of the cookbook.</summary>
+    Task<IReadOnlyList<CookbookShareAccess>> ListReadAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>The reading household stops reading the cookbook. False when it did not.</summary>
+    Task<bool> LeaveAsync(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken = default
+    );
+}

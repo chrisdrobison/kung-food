@@ -128,18 +128,14 @@ public static class RecipePhotosHandlers
         var householdId = query.Caller.HouseholdId;
         if (!await recipes.ExistsAsync(householdId, query.RecipeId, cancellationToken))
             return Result.Fail<Blob>(new NoSuchRecipe());
-        if (
-            !PhotoVariantName.TryParse(query.Variant, out var edge, out var format)
-            || await photos.FindAsync(householdId, query.RecipeId, cancellationToken)
-                is not { State: RecipePhotoState.Ready } photo
-            || photo.Variants.FirstOrDefault(v => v.Edge == edge && v.Format == format)
-                is not { } variant
-        )
-            return Result.Fail<Blob>(new NoSuchRecipePhoto());
-
-        return await blobs.ReadAsync(householdId, variant.Blob, cancellationToken) is { } blob
-            ? Result.Ok(blob)
-            : Result.Fail<Blob>(new NoSuchRecipePhoto());
+        return await RecipePhotoImages.ReadAsync(
+            householdId,
+            query.RecipeId,
+            query.Variant,
+            photos,
+            blobs,
+            cancellationToken
+        );
     }
 
     public static async Task<OutgoingMessages> Handle(

@@ -1,0 +1,76 @@
+import { nextTick, ref } from 'vue'
+import { failureMessage } from '@/features/cookbook/cookbookSource'
+import { failureOf } from '@/features/recipe/recipeSource'
+import { type CookbookShare, endShare, loadShares, makeLink } from './cookbookSharingSource'
+import { shareLink } from './sharingWords'
+
+/** Who a cookbook is shared with, the link just made (kept only until the dialog closes), and the changes to both. */
+export function useCookbookShares(cookbookId: string) {
+  const shares = ref<CookbookShare[] | null>(null)
+  const link = ref<string | null>(null)
+  const working = ref(false)
+  const problem = ref<string | null>(null)
+  const announcement = ref('')
+
+  async function announce(text: string) {
+    announcement.value = ''
+    await nextTick()
+    announcement.value = text
+  }
+
+  async function load() {
+    try {
+      shares.value = await loadShares(cookbookId)
+    } catch (error) {
+      problem.value = failureMessage(failureOf(error))
+    }
+  }
+
+  async function run(action: () => Promise<void>) {
+    if (working.value) return
+    working.value = true
+    problem.value = null
+    try {
+      await action()
+    } catch (error) {
+      problem.value = failureMessage(failureOf(error))
+    } finally {
+      working.value = false
+    }
+  }
+
+  const make = () =>
+    run(async () => {
+      const made = await makeLink(cookbookId)
+      link.value = shareLink(made.token, window.location.origin)
+      await announce('The link is made. It is shown below.')
+      await load()
+    })
+
+  const end = (share: CookbookShare) =>
+    run(async () => {
+      await endShare(cookbookId, share.id)
+      await announce(share.householdName ? `Stopped sharing with ${share.householdName}.` : 'The link is withdrawn.')
+      await load()
+    })
+
+  async function copy(field: HTMLInputElement | null) {
+    if (!link.value) return
+    try {
+      await navigator.clipboard.writeText(link.value)
+      await announce('The link was copied.')
+    } catch {
+      field?.select()
+      await announce('The link could not be copied. It is selected: copy it yourself.')
+    }
+  }
+
+  function reset() {
+    link.value = null
+    problem.value = null
+    announcement.value = ''
+    shares.value = null
+  }
+
+  return { shares, link, working, problem, announcement, load, make, end, copy, reset }
+}

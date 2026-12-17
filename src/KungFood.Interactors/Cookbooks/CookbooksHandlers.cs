@@ -31,27 +31,16 @@ public static class CookbooksHandlers
         )
             return Result.Fail<CookbookContents>(new NoSuchCookbook());
 
-        var byId = (
-            await recipes.ListAsync(householdId, cancellationToken: cancellationToken)
-        ).ToDictionary(r => r.Id);
-        var photoOf = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>
-            p.RecipeId
-        );
         return Result.Ok(
             new CookbookContents(
                 cookbook,
-                [
-                    .. cookbook
-                        .RecipeIds.Where(byId.ContainsKey)
-                        .Select(id =>
-                            photoOf.TryGetValue(id, out var photo)
-                                ? byId[id] with
-                                {
-                                    Photo = photo,
-                                }
-                                : byId[id]
-                        ),
-                ]
+                await CookbookRecipes.ListAsync(
+                    householdId,
+                    cookbook,
+                    recipes,
+                    photos,
+                    cancellationToken
+                )
             )
         );
     }

@@ -25,10 +25,12 @@ export interface PhotoFacts {
 export interface PhotoOwner {
   householdId: string
   recipeId: string
+  /** Set when the recipe is read through a cookbook another household shares. */
+  cookbookId?: string
 }
 
-const imageAddress = ({ householdId, recipeId }: PhotoOwner, edge: number | string, extension: string, version: string) =>
-  `/api/households/${householdId}/recipes/${recipeId}/photo/${edge}.${extension}?v=${encodeURIComponent(version)}`
+const imageAddress = ({ householdId, recipeId, cookbookId }: PhotoOwner, edge: number | string, extension: string, version: string) =>
+  `/api/households/${householdId}/${cookbookId ? `shared-cookbooks/${cookbookId}/` : ''}recipes/${recipeId}/photo/${edge}.${extension}?v=${encodeURIComponent(version)}`
 
 /** `srcset` strings built from the real pixel width of each size, so a portrait photo is not mistaken for a wider one. */
 export function photoSources(owner: PhotoOwner, photo: RecipePhotoDetail): PhotoSources | null {

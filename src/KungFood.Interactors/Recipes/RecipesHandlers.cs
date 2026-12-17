@@ -155,8 +155,6 @@ public static class RecipesHandlers
         )
             return Result.Fail<Recipe>(new NoSuchRecipe());
 
-        var catalogue = await foods.GetAsync(cancellationToken);
-        var recipe = found.WithKnownFoods(catalogue);
         var roster = await EaterRoster.ReadAsync(
             householdId,
             households,
@@ -164,14 +162,12 @@ public static class RecipesHandlers
             cancellationToken
         );
         return Result.Ok(
-            recipe with
+            RecipeReading.Marked(found, await foods.GetAsync(cancellationToken), roster) with
             {
                 Photo = await photos.FindAsync(householdId, query.RecipeId, cancellationToken),
                 CookLog = CookLogRules.Summarise(
                     await cookLog.ListAsync(householdId, query.RecipeId, cancellationToken)
                 ),
-                FoodConflicts = FoodConflicts.For(found.MatchedLines(catalogue), roster),
-                HouseholdAvoidsFoods = roster.Any(e => e.FoodExclusions.Count > 0),
             }
         );
     }

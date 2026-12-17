@@ -19,6 +19,15 @@ public sealed class SecondDevice
         Started = true;
     }
 
+    public async Task SignInWithGoogleAsync(string name)
+    {
+        await StartAsync();
+        await Screens.SignIn.OpenAsync();
+        await Screens.SignIn.ContinueWithGoogleAsync();
+        await Screens.Google.ChooseAccountAsync($"google-{Guid.NewGuid():N}@example.com", name);
+        await Screens.Account.ShouldShowSignedInAsAsync(name);
+    }
+
     public Task FinishAsync(string scenario, bool failed) =>
         Started ? Device.FinishAsync($"{scenario} (second device)", failed) : Task.CompletedTask;
 }

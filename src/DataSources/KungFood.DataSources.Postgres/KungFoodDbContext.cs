@@ -3,6 +3,7 @@ using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.ArchiveRestores;
 using KungFood.DataSources.Postgres.Calendar;
 using KungFood.DataSources.Postgres.Cookbooks;
+using KungFood.DataSources.Postgres.CookbookSharing;
 using KungFood.DataSources.Postgres.CookLog;
 using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Foods;
@@ -52,6 +53,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<Cookbook> Cookbooks => Set<Cookbook>();
 
     public DbSet<ArchiveRestore> ArchiveRestores => Set<ArchiveRestore>();
+
+    public DbSet<CookbookShare> CookbookShares => Set<CookbookShare>();
 
     public DbSet<CookbookRecipe> CookbookRecipes => Set<CookbookRecipe>();
 
@@ -404,6 +407,25 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<Recipe>()
                 .WithMany()
                 .HasForeignKey(p => new { p.HouseholdId, p.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CookbookShare>(share =>
+        {
+            share.ToTable("CookbookShares");
+            share.HasKey(s => new { s.HouseholdId, s.Id });
+            share.HasIndex(s => s.TokenHash).IsUnique();
+            share.HasIndex(s => new { s.CookbookId, s.SharedWithHouseholdId }).IsUnique();
+            share.HasIndex(s => s.SharedWithHouseholdId);
+            share
+                .HasOne<Cookbook>()
+                .WithMany()
+                .HasForeignKey(s => new { s.HouseholdId, s.CookbookId })
+                .OnDelete(DeleteBehavior.Cascade);
+            share
+                .HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(s => s.SharedWithHouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
