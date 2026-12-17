@@ -460,6 +460,33 @@ public class RecipesKeptApart
     }
 
     [Test]
+    public async Task The_fingerprints_of_asked_recipes_are_the_households_own_with_no_limit_and_never_another_households()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
+        var asked = Sample("Asked");
+        var left = Sample("Left");
+        var theirs = Sample("Theirs");
+        await recipes.AddAsync(seeded.HouseholdA, asked, seeded.AccountA);
+        await recipes.AddAsync(seeded.HouseholdA, left, seeded.AccountA);
+        await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
+
+        var mine = await recipes.ListFingerprintsOfAsync(
+            seeded.HouseholdA,
+            [asked.Id, theirs.Id, Guid.NewGuid()]
+        );
+        var other = await recipes.ListFingerprintsOfAsync(seeded.HouseholdB, [asked.Id]);
+        var none = await recipes.ListFingerprintsOfAsync(seeded.HouseholdA, []);
+
+        await Assert.That(mine.Select(f => f.Title)).IsEquivalentTo(["Asked"]);
+        await Assert.That(mine[0].Foods).IsEquivalentTo(["olive oil", "lemon"]);
+        await Assert.That(other).IsEmpty();
+        await Assert.That(none).IsEmpty();
+    }
+
+    [Test]
     public async Task The_ingredient_lines_of_only_the_asked_recipes_are_read_and_never_another_households()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);

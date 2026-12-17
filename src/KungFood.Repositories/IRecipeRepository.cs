@@ -47,6 +47,13 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>The same as <see cref="ListFingerprintsAsync"/> for only the household's recipes among <paramref name="recipeIds"/>, with no limit, in no set order.</summary>
+    Task<IReadOnlyList<RecipeFingerprint>> ListFingerprintsOfAsync(
+        Guid householdId,
+        IReadOnlyCollection<Guid> recipeIds,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>
     /// The text and food of every ingredient line of every recipe of the household, in one read, in recipe order within each recipe.
     /// What the catalogue matcher needs and nothing else.

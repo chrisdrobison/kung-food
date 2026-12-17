@@ -35,6 +35,19 @@ public sealed class CollectingRecipesInCookbooksSteps(AppScreens screens)
     [When("I remove {string} from this cookbook")]
     public Task WhenIRemove(string title) => screens.Cookbooks.RemoveAsync(title);
 
+    [When("I find duplicates in this cookbook")]
+    public Task WhenIFindDuplicates() => screens.Cookbooks.FindDuplicatesAsync();
+
+    [Then("the duplicates say {string}")]
+    public Task ThenTheDuplicatesSay(string words) =>
+        screens.Cookbooks.ShouldSayInDuplicatesAsync(words);
+
+    [When("I remove the first duplicate")]
+    public Task WhenIRemoveTheFirstDuplicate() => screens.Cookbooks.RemoveFirstDuplicateAsync();
+
+    [When("I am done with the duplicates")]
+    public Task WhenIAmDoneWithTheDuplicates() => screens.Cookbooks.FinishDuplicatesAsync();
+
     [When("I delete this cookbook")]
     public Task WhenIDelete() => screens.Cookbooks.DeleteAsync();
 

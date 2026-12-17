@@ -242,17 +242,44 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         int limit,
         CancellationToken cancellationToken = default
     ) =>
+        await FingerprintsAsync(
+            householdId,
+            db.Recipes.Where(r => r.HouseholdId == householdId)
+                .OrderByDescending(r => r.CreatedAt)
+                .ThenBy(r => r.Id)
+                .Take(limit),
+            cancellationToken
+        );
+
+    public async Task<IReadOnlyList<RecipeFingerprint>> ListFingerprintsOfAsync(
+        Guid householdId,
+        IReadOnlyCollection<Guid> recipeIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (recipeIds.Count == 0)
+            return [];
+        var asked = recipeIds.ToArray();
+        return await FingerprintsAsync(
+            householdId,
+            db.Recipes.Where(r => r.HouseholdId == householdId && asked.Contains(r.Id))
+                .OrderBy(r => r.Id),
+            cancellationToken
+        );
+    }
+
+    private async Task<IReadOnlyList<RecipeFingerprint>> FingerprintsAsync(
+        Guid householdId,
+        IQueryable<Recipe> recipes,
+        CancellationToken cancellationToken
+    ) =>
         [
             .. (
                 await db.InHouseholdAsync(
                     householdId,
                     () =>
-                        db
-                            .Recipes.AsNoTracking()
-                            .Where(r => r.HouseholdId == householdId)
-                            .OrderByDescending(r => r.CreatedAt)
-                            .ThenBy(r => r.Id)
-                            .Take(limit)
+                        recipes
+                            .AsNoTracking()
                             .Select(r => new
                             {
                                 r.Id,

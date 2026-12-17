@@ -4,6 +4,7 @@ import {
   addRecipeToCookbook,
   createCookbook,
   deleteCookbook,
+  findCookbookDuplicates,
   getCookbook,
   listCookbooks,
   listCookbooksOfRecipe,
@@ -13,6 +14,7 @@ import {
   setCookbookOrder,
   suggestCookbookSections,
   updateCookbook,
+  type CookbookDuplicateReason,
   type RecipeListItem,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
@@ -137,6 +139,24 @@ export async function addSuggestedSectionsTo(cookbookId: string, sections: Sugge
   const householdId = await useHouseholdStore().resolve()
   const { data } = await addSuggestedCookbookSections({ path: { householdId, cookbookId }, body: { sections } })
   return data.map((section) => ({ id: section.id, name: section.name, recipeIds: section.recipeIds }))
+}
+
+/** Recipes of the cookbook that look like the same dish, in the cookbook's order, with why. */
+export interface DuplicateGroup {
+  recipeIds: string[]
+  reasons: CookbookDuplicateReason[]
+}
+
+export const duplicateReasonWords: Record<CookbookDuplicateReason, string> = {
+  SameSource: 'Saved from the same page',
+  MatchingNames: 'Matching names',
+  SimilarContent: 'Similar names and ingredients',
+}
+
+export async function findDuplicatesIn(cookbookId: string): Promise<DuplicateGroup[]> {
+  const householdId = await useHouseholdStore().resolve()
+  const { data } = await findCookbookDuplicates({ path: { householdId, cookbookId } })
+  return data.groups.map((group) => ({ recipeIds: group.recipeIds, reasons: group.reasons }))
 }
 
 export async function loadCookbooksOfRecipe(recipeId: string): Promise<RecipeCookbook[]> {

@@ -35,3 +35,18 @@ Feature: Collecting recipes in cookbooks
     And I move "Lentil soup" to the section "Soups"
     And I reload the page
     Then the section "Soups" lists "Lentil soup"
+
+  Scenario: A member finds duplicates in a cookbook and removes one
+    Given "Casey Cook" has created an account and is signed in
+    And my household has a recipe "Banana bread" with the ingredient "bananas" and the step "Bake."
+    And my household has a recipe "Banana bread" with the ingredient "walnuts" and the step "Bake."
+    When I open my cookbooks
+    And I create a cookbook named "Baking"
+    And I add the recipe "Banana bread" to this cookbook
+    And I add the recipe "Banana bread" to this cookbook
+    And I find duplicates in this cookbook
+    Then the duplicates say "1 group of recipes looks alike."
+    When I remove the first duplicate
+    Then the duplicates say "No duplicates left."
+    When I am done with the duplicates
+    Then the cookbook lists "Banana bread"

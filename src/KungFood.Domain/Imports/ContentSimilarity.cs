@@ -39,7 +39,8 @@ public static class ContentSimilarity
         IReadOnlySet<string> titleA,
         IReadOnlySet<string> foodsA,
         IReadOnlySet<string> titleB,
-        IReadOnlySet<string> foodsB
+        IReadOnlySet<string> foodsB,
+        double titleThreshold = TitleThreshold
     )
     {
         if (titleA.Count == 0 || titleB.Count == 0)
@@ -47,7 +48,7 @@ public static class ContentSimilarity
         if (foodsA.Count < MinimumFoods || foodsB.Count < MinimumFoods)
             return null;
         var titles = Jaccard(titleA, titleB);
-        if (titles < TitleThreshold)
+        if (titles < titleThreshold)
             return null;
         var foods = Jaccard(foodsA, foodsB);
         return foods >= FoodThreshold ? (titles, foods) : null;

@@ -1,6 +1,6 @@
 # Cookbooks
 
-Named, ordered collections of a household's recipes. Decisions: [ADR 0041](../../../doc/decisions/0041-cookbooks.md), [ADR 0101](../../../doc/decisions/0101-sections-in-a-cookbook.md), [ADR 0102](../../../doc/decisions/0102-suggested-sections.md).
+Named, ordered collections of a household's recipes. Decisions: [ADR 0041](../../../doc/decisions/0041-cookbooks.md), [ADR 0101](../../../doc/decisions/0101-sections-in-a-cookbook.md), [ADR 0102](../../../doc/decisions/0102-suggested-sections.md), [ADR 0103](../../../doc/decisions/0103-likely-duplicates-in-a-cookbook.md).
 
 ## Rules
 
@@ -13,7 +13,8 @@ Named, ordered collections of a household's recipes. Decisions: [ADR 0041](../..
 7. A section name is cleaned and checked as the cookbook's (`CleanName`, `NameProblem`) and is unique by key in its cookbook; at most `CookbookRules.MaxSections`.
 8. `SuggestCookbookSections` asks a model (`ModelCaller`, capability `SuggestCookbookSections`) to sort the recipes in no section and writes nothing; with fewer than 2 such recipes it answers empty and asks no one. `SectionSuggestionReading` (Domain) guards the answer, and `SectionSuggestionPrompt` holds what the model is told and given (titles and tags, no ids).
 9. `AddSuggestedCookbookSections` is all or nothing: `CookbookRules.IsSuggestionFor` (else `cookbook-sections-mismatch`), then the names (invalid, full, taken), then `AddSuggestedSectionsAsync`, which checks the same again under the row lock. Recipes keep who added them and when; only the household that has the cookbook does either.
-10. Online only.
+10. `FindCookbookDuplicates` compares the cookbook's recipes by code and writes nothing: `CookbookDuplicates.Find` (Domain) over `IRecipeRepository.ListFingerprintsOfAsync`, never `ListFingerprintsAsync`, whose limit could miss a recipe of the cookbook. Fewer than 2 recipes answers empty and reads none; no model is asked, and only the household that has the cookbook asks.
+11. Online only.
 
 ## Where things are
 

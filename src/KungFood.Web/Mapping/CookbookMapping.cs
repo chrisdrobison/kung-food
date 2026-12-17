@@ -49,4 +49,14 @@ internal static class CookbookMapping
                 x.RecipeIds ?? []
             )),
         ];
+
+    public static CookbookDuplicates ToDuplicates(
+        this IReadOnlyList<Domain.Cookbooks.DuplicateGroup> groups
+    ) =>
+        new([
+            .. groups.Select(g => new CookbookDuplicateGroup(
+                g.RecipeIds,
+                [.. g.Reasons.Select(r => Enum.Parse<CookbookDuplicateReason>(r.ToString()))]
+            )),
+        ]);
 }

@@ -357,6 +357,35 @@ export type CookbookDetail = {
 };
 
 /**
+ * Recipes of a cookbook that look alike, directly or through one another.
+ */
+export type CookbookDuplicateGroup = {
+    /**
+     * Two or more, in the cookbook's order.
+     */
+    recipeIds: Array<string>;
+    /**
+     * Each reason that links two recipes of the group, once, in the order of the enum.
+     */
+    reasons: Array<CookbookDuplicateReason>;
+};
+
+/**
+ * Why recipes of a cookbook look like the same dish.
+ */
+export type CookbookDuplicateReason = 'SameSource' | 'MatchingNames' | 'SimilarContent';
+
+/**
+ * The groups of recipes in a cookbook that look alike. Nothing is saved.
+ */
+export type CookbookDuplicates = {
+    /**
+     * In the cookbook's order of each group's first recipe; empty when none look alike.
+     */
+    groups: Array<CookbookDuplicateGroup>;
+};
+
+/**
  * One cookbook in a list.
  */
 export type CookbookListItem = {
@@ -4875,6 +4904,44 @@ export type AddCookbookSectionResponses = {
 };
 
 export type AddCookbookSectionResponse = AddCookbookSectionResponses[keyof AddCookbookSectionResponses];
+
+export type FindCookbookDuplicatesData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/duplicates';
+};
+
+export type FindCookbookDuplicatesErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+};
+
+export type FindCookbookDuplicatesError = FindCookbookDuplicatesErrors[keyof FindCookbookDuplicatesErrors];
+
+export type FindCookbookDuplicatesResponses = {
+    /**
+     * The groups, in the cookbook's order of their first recipe, each with its recipes in the cookbook's order and why they look alike.
+     */
+    200: CookbookDuplicates;
+};
+
+export type FindCookbookDuplicatesResponse = FindCookbookDuplicatesResponses[keyof FindCookbookDuplicatesResponses];
 
 export type SuggestCookbookSectionsData = {
     body?: never;

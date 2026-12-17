@@ -15,11 +15,13 @@ import {
   sectionOf,
 } from './cookbookLayout'
 import {
+  type DuplicateGroup,
   type SuggestedSection,
   addRecipeTo,
   addSectionTo,
   addSuggestedSectionsTo,
   failureMessage,
+  findDuplicatesIn,
   loadCookbook,
   recipeCount,
   removeRecipeFrom,
@@ -46,12 +48,19 @@ export interface CookbookRecipeOperations {
   renameSection?: (sectionId: string, name: string) => Promise<SectionIds>
   removeSection?: (sectionId: string) => Promise<void>
   suggestSections?: () => Promise<SuggestedSection[]>
+  findDuplicates?: () => Promise<DuplicateGroup[]>
   /** Answers the cookbook's sections as they are after the change. */
   addSuggestedSections?: (sections: SuggestedSection[]) => Promise<SectionIds[]>
 }
 
 /** What came of accepting suggested sections: saved, with the first section touched, or the cookbook was loaded again. */
 export type AcceptedSections = { status: 'saved'; first: string } | { status: 'reloaded' }
+
+export interface DuplicatesFound {
+  groups: DuplicateGroup[]
+  /** The cookbook's recipes when the answer came, which the groups name. */
+  recipes: RecipeListItem[]
+}
 
 export interface SectionSuggestion {
   sections: SuggestedSection[]
@@ -69,6 +78,7 @@ export const ownCookbookOperations = (cookbookId: string): CookbookRecipeOperati
   renameSection: (sectionId, name) => renameSectionOf(cookbookId, sectionId, name),
   removeSection: (sectionId) => removeSectionFrom(cookbookId, sectionId),
   suggestSections: () => suggestSectionsFor(cookbookId),
+  findDuplicates: () => findDuplicatesIn(cookbookId),
   addSuggestedSections: (sections) => addSuggestedSectionsTo(cookbookId, sections),
 })
 
@@ -331,6 +341,15 @@ export function useCookbookRecipes(
     })
   }
 
+  /** The groups of recipes that look alike, once the changes already made are saved. Nothing is saved. */
+  function findDuplicates(): Promise<DuplicatesFound> {
+    return chain.then(async () => {
+      const groups = await operations.findDuplicates!()
+      if (groups.some((group) => group.recipeIds.some((id) => !ids.value.has(id)))) await readAgain()
+      return { groups, recipes: [...recipes.value] }
+    })
+  }
+
   /** Puts the chosen recipes in sections, all or nothing. A refusal is thrown for the sheet to show, except that the cookbook was changed by someone else. */
   function acceptSections(chosen: SuggestedSection[]): Promise<AcceptedSections> {
     return serial(async () => {
@@ -377,6 +396,7 @@ export function useCookbookRecipes(
     renameSection,
     removeSection,
     suggestSections,
+    findDuplicates,
     acceptSections,
     announce,
     sectionOf: (recipeId: string) => sectionOf(layout.value, recipeId),
