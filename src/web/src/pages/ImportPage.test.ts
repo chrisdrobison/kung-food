@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { File as NodeFile } from 'node:buffer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ImportDetail, ImportDraftDetail, ImportDraftLineDetail, NewRecipe } from '@/api'
+import type { ImportDetail, ImportDraftDetail, ImportFailureCode, ImportDraftLineDetail, NewRecipe } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
@@ -585,6 +585,116 @@ describe('an import that failed', () => {
 
     expect(await posted(app, imports)[0]!.json()).toEqual({ url: 'https://recipes.example/pancakes' })
     expect(app.where().fullPath).toBe(`/recipes/import/${next}`)
+  })
+})
+
+describe('an import of a web address that failed where the bookmark helps', () => {
+  const failedWith = (code: ImportFailureCode, over: Partial<ImportDetail> = {}) =>
+    detail({ state: 'Failed', draft: null, failure: { code, message: 'It failed.' }, ...over })
+  const hint = (app: App) => app.root.querySelector('[data-import-bookmark-hint]')
+
+  it.each(['NotAllowedByRobots', 'BadStatus', 'Unreachable', 'TimedOut'] as const)('points to the bookmark after %s', async (code) => {
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(failedWith(code)) })
+
+    expect(hint(app)!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Open the page yourself and use the bookmark.')
+    expect(hint(app)!.querySelector('a')!.getAttribute('href')).toBe('/recipes/import#bookmark')
+  })
+
+  it.each(['NothingReadable', 'BlockedAddress', 'TooLarge', 'NotAWebPage'] as const)('does not after %s', async (code) => {
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(failedWith(code)) })
+
+    expect(hint(app)).toBeNull()
+  })
+
+  it('does not for a file or pasted text that failed', async () => {
+    const app = await open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () => Response.json(failedWith('Unreachable', { kind: 'Text', url: null })),
+    })
+
+    expect(hint(app)).toBeNull()
+  })
+})
+
+describe('the import from your browser section of the start page', () => {
+  const pointer = (fine: boolean) =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: fine && query.includes('any-pointer: fine'),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+  const section = (app: App) => app.root.querySelector<HTMLElement>('section#bookmark')!
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('comes below the import queue, with a heading and what it is for in a popover', async () => {
+    const app = await open('/recipes/import')
+
+    const queue = app.root.querySelector('[data-import-queue]') ?? app.root.querySelector('form')!
+    expect(queue.compareDocumentPosition(section(app)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(section(app).querySelector('h2')!.textContent).toBe('Import from your browser')
+    section(app).querySelector<HTMLElement>('[data-bookmark-about]')!.click()
+    await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
+    const about = document.body.querySelector('[data-info-content]')!.textContent!
+    expect(about).toContain('For a site that refuses Kung Food, or that you have to sign in to.')
+    expect(about).toContain('It sends the page you have open. Nothing is sent until you press Import recipe.')
+  })
+
+  it('with a mouse offers a draggable link that does nothing when clicked, and a button to copy the code', async () => {
+    pointer(true)
+    const app = await open('/recipes/import')
+
+    expect(section(app).textContent).toContain('Drag this to your bookmarks bar, then press it on any recipe page.')
+    const link = section(app).querySelector<HTMLAnchorElement>('a[data-bookmark-link]')!
+    expect(link.textContent!.trim()).toBe('Import to Kung Food')
+    expect(link.getAttribute('href')).toMatch(/^javascript:/)
+    expect(decodeURIComponent(link.getAttribute('href')!)).toContain(window.location.origin)
+    expect(decodeURIComponent(link.getAttribute('href')!)).toContain('/recipes/import/from-browser')
+    expect(link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))).toBe(false)
+    expect(section(app).querySelector('[data-bookmark-copy]')!.textContent).toContain('Copy the code')
+  })
+
+  it('with a finger only offers the code to copy and no link', async () => {
+    pointer(false)
+    const app = await open('/recipes/import')
+
+    expect(section(app).textContent).toContain('Copy this code, save it as the address of a bookmark, then press that on any recipe page.')
+    expect(section(app).textContent).not.toContain('Drag this')
+    expect(section(app).querySelector('a[data-bookmark-link]')).toBeNull()
+    expect(section(app).querySelector('[data-bookmark-copy]')).not.toBeNull()
+  })
+
+  it('copies the same address the link has and says Copied', async () => {
+    pointer(true)
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const app = await open('/recipes/import')
+
+    section(app).querySelector<HTMLElement>('[data-bookmark-copy]')!.click()
+    await later(app)
+
+    expect(writeText).toHaveBeenCalledWith(section(app).querySelector('a[data-bookmark-link]')!.getAttribute('href'))
+    expect(section(app).querySelector('[data-bookmark-copied]')!.textContent).toBe('Copied')
+  })
+
+  it('shows the code selected in a field when the clipboard refuses', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('no')) } })
+    const app = await open('/recipes/import')
+
+    section(app).querySelector<HTMLElement>('[data-bookmark-copy]')!.click()
+    await later(app)
+
+    const field = section(app).querySelector<HTMLInputElement>('[data-bookmark-code]')!
+    expect(field.readOnly).toBe(true)
+    expect(field.value).toMatch(/^javascript:/)
+    expect(section(app).querySelector('[data-bookmark-copied]')!.textContent).toContain('It is selected')
+  })
+
+  it('scrolls to the section when the address ends in #bookmark', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    await open('/recipes/import#bookmark')
+    await vi.waitFor(() => expect(scroll).toHaveBeenCalled())
+    expect(scroll.mock.contexts[0]).toBe(document.getElementById('bookmark'))
   })
 })
 

@@ -40,6 +40,11 @@ public sealed class Device
             await VirtualAuthenticator.AttachAsync(_context, Page);
     }
 
+    public Task<IPage> NewPageAsync() => _context.NewPageAsync();
+
+    // The tab the person is now working in.
+    public void Use(IPage page) => Page = page;
+
     public Task SetOfflineAsync(bool offline) => _context.SetOfflineAsync(offline);
 
     // The page and the live connection still work: only the shopping list's requests cannot get through.

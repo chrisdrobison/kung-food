@@ -98,6 +98,52 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
             : Refused(started);
     }
 
+    /// <summary>Starts an import of the page a member's browser sent, with no fetch by the server.</summary>
+    /// <remarks>
+    /// Send one `multipart/form-data` request with the page's address as `url` and its HTML as the file part `page`, up to 5 MB, read as UTF-8. The address is kept without its `#` part. The import is recorded as a web address import whose snapshot is the page sent, and it is drafted in the background like any other; the server never fetches the page, so a site that refuses the server, or needs a sign-in, can be imported. The photo the draft names is still fetched by the server. Read the import from the `Location` address until its state is no longer queued or fetched.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="request">The page's address and its HTML.</param>
+    /// <response code="202">The import, fetched. The draft has not been read yet.</response>
+    /// <response code="400">The address is missing, too long, or not an absolute http or https address without a user name or password; or the page is missing or blank. Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    /// <response code="413">The page is larger than 5 MB.</response>
+    [HttpPost("pages", Name = "StartPageImport")]
+    [Consumes("multipart/form-data")]
+    [ImportPageSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = ImportPageSizeLimitAttribute.BodyLimit)]
+    [ProducesResponseType<ImportDetail>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status413PayloadTooLarge,
+        Problems.ContentType
+    )]
+    public async Task<ActionResult<ImportDetail>> StartPage(
+        Guid householdId,
+        [FromForm] NewPageImport request,
+        CancellationToken cancellationToken
+    )
+    {
+        var started = await bus.InvokeAsync<Result<Import>>(
+            new StartPageImport(
+                HttpContext.Caller(),
+                request.Url,
+                await ReadAsync(request.Page, cancellationToken)
+            ),
+            cancellationToken
+        );
+        return started.IsSuccess
+            ? AcceptedAtRoute(
+                "GetImport",
+                new { householdId, importId = started.Value.Id },
+                started.Value.ToDetail()
+            )
+            : Refused(started);
+    }
+
     /// <summary>Reads an import: its state, why it failed, the facts of the page that was kept, and the draft read from it.</summary>
     /// <remarks>The draft is present once the state is drafted, and for pasted text so is the text itself. The page's bytes and where they are kept are never part of the answer. An import from a web address whose draft names an image also has an `image`: fetching, kept (read its preview from the image address) or failed; read the import again while it is fetching.</remarks>
     /// <param name="householdId">The household's id.</param>
@@ -291,6 +337,16 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
             ImportFileTooLarge => StatusCode(
                 Problems.ImportFileTooLarge.Status,
                 Problems.ImportFileTooLarge.Refusing(ImportFileSizeLimitAttribute.TooLargeDetail)
+            ),
+            ImportPageInvalid => StatusCode(
+                Problems.ImportPageInvalid.Status,
+                Problems.ImportPageInvalid.Refusing(
+                    "The page is empty. Open the recipe's page and try again."
+                )
+            ),
+            ImportPageTooLarge => StatusCode(
+                Problems.ImportPageTooLarge.Status,
+                Problems.ImportPageTooLarge.Refusing(ImportPageSizeLimitAttribute.TooLargeDetail)
             ),
             ImportChoiceInvalid => StatusCode(
                 Problems.ImportChoiceInvalid.Status,

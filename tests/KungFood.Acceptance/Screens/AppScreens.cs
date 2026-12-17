@@ -51,6 +51,8 @@ public sealed class AppScreens(Device device)
 
     public ImportScreen Import { get; } = new(device);
 
+    public ImportBookmarkScreen ImportBookmark { get; } = new(device);
+
     public AccountMenu Account { get; } = new(device);
 
     public HouseholdScreen Household { get; } = new(device);

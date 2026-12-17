@@ -12,7 +12,11 @@ public sealed class ScenarioRecipeSite
             "/recipe"
         );
 
-    public async Task PublishAsync(string fixture, bool withPhoto = false)
+    public async Task PublishAsync(
+        string fixture,
+        bool withPhoto = false,
+        bool refusingRobots = false
+    )
     {
         var html = await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "fixtures", "recipe-pages", $"{fixture}.html")
@@ -31,7 +35,8 @@ public sealed class ScenarioRecipeSite
                         )
                     ),
                 }
-                : null
+                : null,
+            refusingRobots ? "User-agent: *\nDisallow: /\n" : null
         );
     }
 

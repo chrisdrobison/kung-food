@@ -4,6 +4,7 @@ export const appIcons = [
   'lucide:arrow-up-down',
   'lucide:book',
   'lucide:book-open',
+  'lucide:bookmark',
   'lucide:calendar-days',
   'lucide:camera',
   'lucide:check',

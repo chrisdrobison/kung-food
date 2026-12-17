@@ -202,3 +202,14 @@ Feature: Importing recipes
     Then I see the recipe "Pear Tart" imported from the file "library.paprikarecipes"
     And the recipe shows the tags "Dessert" and "Weeknight"
     And the recipe "Pear Tart" shows its photo from our own storage
+
+  Scenario: A member imports a page their browser has open from a site that refuses our server
+    Given "Casey Cook" has created an account and is signed in
+    And a recipe site that refuses robots publishes the page "lentil-stew"
+    And I have the bookmark from the import page and the recipe page is open in my browser
+    When I press the bookmark on the recipe page
+    Then a new tab asks whether to import this page
+    When I import the open page
+    Then a draft appears titled "Smoky Lentil & Tomato Stew" with 8 ingredients and 4 steps
+    When I save the recipe
+    Then I see the recipe "Smoky Lentil & Tomato Stew" imported from the recipe site

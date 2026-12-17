@@ -4181,6 +4181,99 @@
         }
       }
     },
+    "/api/households/{householdId}/imports/pages": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Starts an import of the page a member\u0027s browser sent, with no fetch by the server.",
+        "description": "Send one \u0060multipart/form-data\u0060 request with the page\u0027s address as \u0060url\u0060 and its HTML as the file part \u0060page\u0060, up to 5 MB, read as UTF-8. The address is kept without its \u0060#\u0060 part. The import is recorded as a web address import whose snapshot is the page sent, and it is drafted in the background like any other; the server never fetches the page, so a site that refuses the server, or needs a sign-in, can be imported. The photo the draft names is still fetched by the server. Read the import from the \u0060Location\u0060 address until its state is no longer queued or fetched.",
+        "operationId": "StartPageImport",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The page\u0027s HTML.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "page": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The import, fetched. The draft has not been read yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The address is missing, too long, or not an absolute http or https address without a user name or password; or the page is missing or blank. Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The page is larger than 5 MB.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/imports/{importId}": {
       "get": {
         "tags": [

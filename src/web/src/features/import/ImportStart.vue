@@ -11,6 +11,7 @@ import AppFileInput from '@/ui/AppFileInput.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import ImportBookmark from './ImportBookmark.vue'
 import ImportQueue from './ImportQueue.vue'
 import { fileRefusal, startFileImportOf, startImportOf, startTextImportOf, textMaxLength } from './importSource'
 
@@ -128,5 +129,6 @@ async function submit() {
       <p v-if="source === 'file'" class="text-sm text-ink-muted" data-import-scan-note>A scan or photo is sent to an AI model.</p>
     </form>
     <ImportQueue />
+    <ImportBookmark />
   </div>
 </template>

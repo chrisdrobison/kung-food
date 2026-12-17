@@ -176,6 +176,59 @@ public static class ImportsHandlers
         return (Result.Ok(import), [new FetchImport(command.Caller, import.Id)]);
     }
 
+    public static async Task<(Result<Import>, OutgoingMessages)> Handle(
+        StartPageImport command,
+        IImportRepository imports,
+        IBlobStore blobs,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        if (ImportRules.ParseSource(command.Url) is not { } parsed)
+            return (Result.Fail<Import>(new ImportUrlInvalid()), []);
+        if (command.Html.LongLength > ImportRules.PageMaxBytes)
+            return (Result.Fail<Import>(new ImportPageTooLarge()), []);
+        if (string.IsNullOrWhiteSpace(Encoding.UTF8.GetString(command.Html)))
+            return (Result.Fail<Import>(new ImportPageInvalid()), []);
+
+        var address = new Uri(parsed.GetLeftPart(UriPartial.Query));
+        var householdId = command.Caller.HouseholdId;
+        var blob = await blobs.StoreAsync(
+            householdId,
+            new Blob(command.Html, "text/html; charset=utf-8"),
+            cancellationToken
+        );
+        var now = clock.GetUtcNow();
+        var import = new Import(
+            Guid.CreateVersion7(),
+            address,
+            ImportStatus.Fetched,
+            command.Caller.AccountId,
+            now,
+            null,
+            new PageSnapshot(
+                blob,
+                address,
+                now,
+                Convert.ToHexStringLower(SHA256.HashData(command.Html)),
+                "text/html",
+                command.Html.LongLength,
+                "utf-8"
+            ),
+            Kind: ImportSourceKind.Url
+        );
+        try
+        {
+            await imports.AddAsync(householdId, import, cancellationToken);
+        }
+        catch
+        {
+            await blobs.RemoveAsync(householdId, blob, CancellationToken.None);
+            throw;
+        }
+        return (Result.Ok(import), [new DraftImport(command.Caller, import.Id)]);
+    }
+
     public static async Task<OutgoingMessages> Handle(
         FetchImport command,
         IImportRepository imports,

@@ -31,3 +31,5 @@ An import starts from a URL a member typed, and the server fetches it. That is s
 2. A host with both a public and a private address (split-horizon DNS) is refused whole.
 3. One extra request per import and per redirect hop for robots.txt.
 4. An import fetches from the machine's own network position. A network where the server can reach private ranges is still protected by the check, but the check is the only defence there; egress rules on the host are worth adding when the system is deployed.
+
+Added later: see [ADR 0100](0100-importing-the-page-open-in-the-browser.md) for a page the member's browser hands over, which the server does not fetch.

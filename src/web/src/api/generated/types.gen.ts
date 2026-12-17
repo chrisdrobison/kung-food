@@ -5957,6 +5957,54 @@ export type StartFileImportResponses = {
 
 export type StartFileImportResponse = StartFileImportResponses[keyof StartFileImportResponses];
 
+export type StartPageImportData = {
+    /**
+     * The page's HTML.
+     */
+    body: {
+        url?: string;
+        page?: IFormFile;
+    };
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/imports/pages';
+};
+
+export type StartPageImportErrors = {
+    /**
+     * The address is missing, too long, or not an absolute http or https address without a user name or password; or the page is missing or blank. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+    /**
+     * The page is larger than 5 MB.
+     */
+    413: ProblemDetails;
+};
+
+export type StartPageImportError = StartPageImportErrors[keyof StartPageImportErrors];
+
+export type StartPageImportResponses = {
+    /**
+     * The import, fetched. The draft has not been read yet.
+     */
+    202: ImportDetail;
+};
+
+export type StartPageImportResponse = StartPageImportResponses[keyof StartPageImportResponses];
+
 export type DiscardImportData = {
     body?: never;
     path: {

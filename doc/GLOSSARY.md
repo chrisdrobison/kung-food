@@ -97,6 +97,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Pasted text | A recipe a member pasted as text instead of giving an address ([ADR 0027](decisions/0027-importing-pasted-text.md)). |
 | Scan reading | One vision call that reads a file code found no text in ([ADR 0031](decisions/0031-reading-scans-and-photos-with-a-model.md)). |
 | Uploaded file | A recipe a member uploaded as a PDF, a Word file or a photo ([ADR 0030](decisions/0030-importing-an-uploaded-file.md)). |
+| Import bookmark | The bookmark "Import to Kung Food" that hands the page open in a member's browser to an import, with no fetch by the server ([ADR 0100](decisions/0100-importing-the-page-open-in-the-browser.md)). |
 | Found recipe | One of the recipes code finds in text that holds several ([ADR 0032](decisions/0032-several-recipes-in-one-document.md)). |
 | Waiting for a choice | The import state `NeedsChoice`: a member must choose which of several recipes to import ([ADR 0032](decisions/0032-several-recipes-in-one-document.md)). |
 | Child import | The import made from one recipe a member chose out of a document that holds several ([ADR 0032](decisions/0032-several-recipes-in-one-document.md)). |

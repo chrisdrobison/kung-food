@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.StandIns;
 
-// A web site on a loopback port that serves the pages a test gives it, as UTF-8 HTML, and the images it is given under /images. It has no robots.txt.
+// A web site on a loopback port that serves the pages a test gives it, as UTF-8 HTML, and the images it is given under /images. It has no robots.txt unless a test gives it one.
 // An image address on example.com/images in a page is rewritten to this site's own, so no page sends the API to the internet; the image is a 404 unless a test serves it.
 // The API fetches it only when the system was started with PageFetcher:AllowLoopbackForTests, which only test fixtures set.
 public sealed class StandInRecipeSite : IAsyncDisposable
@@ -30,9 +30,11 @@ public sealed class StandInRecipeSite : IAsyncDisposable
 
     /// <param name="pages">The HTML to serve, by absolute path such as <c>/lentil-stew</c>.</param>
     /// <param name="images">The image bytes to serve as JPEG, by absolute path such as <c>/images/lentil-stew.jpg</c>.</param>
+    /// <param name="robots">The text of <c>/robots.txt</c>; without it the path is a 404.</param>
     public static async Task<StandInRecipeSite> StartAsync(
         IReadOnlyDictionary<string, string> pages,
-        IReadOnlyDictionary<string, byte[]>? images = null
+        IReadOnlyDictionary<string, byte[]>? images = null,
+        string? robots = null
     )
     {
         var address = "";
@@ -49,6 +51,13 @@ public sealed class StandInRecipeSite : IAsyncDisposable
             {
                 context.Response.ContentType = "image/jpeg";
                 await context.Response.Body.WriteAsync(image);
+                return;
+            }
+
+            if (robots is not null && context.Request.Path.Value == "/robots.txt")
+            {
+                context.Response.ContentType = "text/plain; charset=utf-8";
+                await context.Response.Body.WriteAsync(Encoding.UTF8.GetBytes(robots));
                 return;
             }
 
