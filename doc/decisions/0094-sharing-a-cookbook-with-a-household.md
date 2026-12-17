@@ -37,3 +37,5 @@ An editor or commenter role, public links, saving a copy, comments, an activity 
 4. **A `Caller` for the other household.** A `Caller` is proof of membership; reading someone else's cookbook is not membership.
 
 Added later: a share has a role, so the other household can edit, see [0095](0095-editing-a-shared-cookbook.md).
+
+Added later: a household can save a copy of a shared recipe, see [0096](0096-saving-a-copy-of-a-shared-recipe.md).

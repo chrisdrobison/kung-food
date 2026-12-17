@@ -50,4 +50,11 @@ public sealed class SharingACookbookSteps(AppScreens screens, SecondDevice secon
     [Then("{string} on the second device sees the recipe is from {string}")]
     public Task ThenTheySeeFrom(string person, string household) =>
         second.Screens.CookbookSharing.ShouldShowTheRecipeFromAsync(household);
+
+    [When("{string} saves a copy of the recipe on the second device")]
+    public Task WhenTheySaveACopy(string person) => second.Screens.CookbookSharing.SaveACopyAsync();
+
+    [Then("{string} on the second device sees the recipe {string} is copied from {string}")]
+    public Task ThenTheySeeCopiedFrom(string person, string title, string household) =>
+        second.Screens.CookbookSharing.ShouldShowTheCopyFromAsync(title, household);
 }

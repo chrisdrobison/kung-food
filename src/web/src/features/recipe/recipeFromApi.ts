@@ -109,6 +109,9 @@ export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   id: detail.id,
   title: detail.title,
   source: sourceOf(detail),
+  ...(detail.copiedFrom
+    ? { copiedFrom: { householdName: detail.copiedFrom.householdName, cookbookId: detail.copiedFrom.cookbookId, recipeId: detail.copiedFrom.recipeId } }
+    : {}),
   imported: importOf(detail),
   edits: Math.max(0, Number(detail.version) - 1),
   groups: detail.ingredientGroups.map((group) => ({

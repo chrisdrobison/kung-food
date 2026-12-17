@@ -1,19 +1,43 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
+import { failureMessage } from '@/features/cookbook/cookbookSource'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import RecipeFactsRow from '@/features/recipe/RecipeFactsRow.vue'
 import RecipeFoodConflicts from '@/features/recipe/RecipeFoodConflicts.vue'
 import RecipePanels from '@/features/recipe/RecipePanels.vue'
 import RecipeSourceLine from '@/features/recipe/RecipeSourceLine.vue'
+import { failureOf } from '@/features/recipe/recipeSource'
 import { type Recipe, type UnitView, type WeightUnit, parseScale } from '@/features/recipe/recipeView'
+import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
+import AppInfo from '@/ui/AppInfo.vue'
+import { saveCopyOf } from './cookbookSharingSource'
+import { saveCopyInfo, saveCopyLabel } from './sharingWords'
 import SharedRecipePhoto from './SharedRecipePhoto.vue'
 
-defineProps<{ recipe: Recipe; cookbook: { id: string; name: string; householdName: string; role: 'Viewer' | 'Editor' } }>()
+const props = defineProps<{ recipe: Recipe; cookbook: { id: string; name: string; householdName: string; role: 'Viewer' | 'Editor' } }>()
 
 const household = useHouseholdStore()
+const router = useRouter()
+
+const saving = ref(false)
+const problem = ref<string | null>(null)
+
+async function saveCopy() {
+  if (saving.value) return
+  saving.value = true
+  problem.value = null
+  try {
+    const copy = await saveCopyOf(props.cookbook.id, props.recipe.id)
+    await router.push(`/recipes/${copy.id}`)
+  } catch (error) {
+    problem.value = failureMessage(failureOf(error))
+  } finally {
+    saving.value = false
+  }
+}
 
 // The choices last only while the page is open: nothing of a shared recipe is kept on this device.
 const scale = ref('1')
@@ -42,15 +66,19 @@ const weightUnit = ref<WeightUnit>('g')
         :photo="recipe.photo"
       />
       <div class="col-span-2 min-w-0 sm:col-span-1 sm:row-start-2" data-recipe-rest>
-        <AppButton
-          v-if="cookbook.role === 'Editor'"
-          class="mt-3"
-          variant="secondary"
-          label="Edit"
-          icon="lucide:pencil"
-          :to="{ name: 'shared-recipe-edit', params: { cookbookId: cookbook.id, recipeId: recipe.id } }"
-          data-shared-recipe-edit
-        />
+        <div class="mt-3 flex flex-wrap items-center gap-2" data-shared-recipe-actions>
+          <AppButton
+            v-if="cookbook.role === 'Editor'"
+            variant="secondary"
+            label="Edit"
+            icon="lucide:pencil"
+            :to="{ name: 'shared-recipe-edit', params: { cookbookId: cookbook.id, recipeId: recipe.id } }"
+            data-shared-recipe-edit
+          />
+          <AppButton variant="secondary" :label="saveCopyLabel" icon="lucide:copy" :loading="saving" data-shared-recipe-copy @click="saveCopy" />
+          <AppInfo label="About saving a copy"><p>{{ saveCopyInfo }}</p></AppInfo>
+        </div>
+        <AppAlert v-if="problem" class="mt-3 sm:max-w-xl" data-shared-recipe-copy-problem>{{ problem }}</AppAlert>
         <RecipeFoodConflicts class="mt-3" :conflicts="recipe.foodConflicts" :household-avoids-foods="recipe.householdAvoidsFoods" />
       </div>
     </header>

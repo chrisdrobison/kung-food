@@ -69,4 +69,18 @@ public sealed class CookbookSharingScreen(Device device)
 
     public async Task ShouldShowTheRecipeFromAsync(string household) =>
         await Expect(Main.Locator("[data-shared-from]")).ToHaveTextAsync($"From {household}");
+
+    public async Task SaveACopyAsync()
+    {
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Save a copy" }).ClickAsync();
+        await Expect(device.Page).ToHaveURLAsync(new Regex("/recipes/[0-9a-f-]+$"));
+    }
+
+    public async Task ShouldShowTheCopyFromAsync(string title, string household)
+    {
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = title, Level = 1 }))
+            .ToBeVisibleAsync();
+        await Expect(Main.Locator("[data-recipe-copied-from]"))
+            .ToHaveTextAsync($"Copied from {household}");
+    }
 }

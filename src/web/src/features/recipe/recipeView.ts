@@ -65,6 +65,13 @@ export type RecipeSource =
   | { kind: 'file'; fileName: string }
   | { kind: 'assistant'; tokenName: string; link?: { url: string; host: string } }
 
+/** Whose recipe this one was copied from. The shared recipe it names may no longer be there. */
+export interface RecipeCopiedFrom {
+  householdName: string
+  cookbookId: string
+  recipeId: string
+}
+
 /** The import an imported recipe was saved from. */
 export interface RecipeImport {
   importId: string
@@ -86,6 +93,8 @@ export interface Recipe {
   id: string
   title: string
   source: RecipeSource | null
+  /** Set for a copy of another household's recipe; absent for the rest, and for a copy kept before the API sent it. */
+  copiedFrom?: RecipeCopiedFrom
   imported: RecipeImport | null
   /** How many times the recipe was saved again after the first save. */
   edits: number

@@ -147,9 +147,15 @@ export async function saveNewRecipe(body: NewRecipe) {
   const householdId = await useHouseholdStore().resolve()
   const since = offlineEpoch()
   const { data } = await createRecipe({ path: { householdId }, body })
-  await keepSaved(householdId, data, since)
-  announceRecipesChanged()
+  await keepMadeRecipe(data, since)
   return data
+}
+
+/** Keeps a recipe that was made for the household by another route, such as a copy of a shared recipe, as a saved one is. */
+export async function keepMadeRecipe(detail: RecipeDetail, since: number) {
+  const householdId = await useHouseholdStore().resolve()
+  await keepSaved(householdId, detail, since)
+  announceRecipesChanged()
 }
 
 export async function saveRecipeChanges(recipeId: string, body: UpdatedRecipe) {

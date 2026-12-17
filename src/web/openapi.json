@@ -7613,6 +7613,90 @@
         }
       }
     },
+    "/api/households/{householdId}/shared-cookbooks/{cookbookId}/recipes/{recipeId}/copy": {
+      "post": {
+        "tags": [
+          "SharedCookbooks"
+        ],
+        "summary": "Saves a copy of a recipe of a cookbook shared with the household as a new recipe of the household.",
+        "description": "Any member may, whether the cookbook is shared to read or to edit. The household that has the recipe is not asked or told.\nThe copy is at version 1, saved by the signed-in person, with no tags, cook log or earlier versions, and in no cookbook. It names the household and links to the original in \u0060copiedFrom\u0060.\nIts photo is made from the largest WebP size of the original\u0027s, never from the uploaded file, and only when that photo is ready. Saving again makes another copy.",
+        "operationId": "SaveCopyOfSharedRecipe",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The new recipe, as \u0060GET\u0060 on its own address shows it; \u0060Location\u0060 is that address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook. Nothing was saved.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/shared-cookbooks/{cookbookId}/order": {
       "put": {
         "tags": [
@@ -14098,6 +14182,37 @@
         },
         "description": "A cookbook a recipe is in."
       },
+      "RecipeCopyOriginDetail": {
+        "required": [
+          "householdName",
+          "cookbookId",
+          "recipeId",
+          "copiedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "householdName": {
+            "type": "string",
+            "description": "The name of the household that had the recipe, as it was when the copy was made."
+          },
+          "cookbookId": {
+            "type": "string",
+            "description": "The cookbook the recipe was read in.",
+            "format": "uuid"
+          },
+          "recipeId": {
+            "type": "string",
+            "description": "The original recipe\u0027s id. With the cookbook it names the shared recipe\u0027s page, which may no longer exist.",
+            "format": "uuid"
+          },
+          "copiedAt": {
+            "type": "string",
+            "description": "When the copy was made.",
+            "format": "date-time"
+          }
+        },
+        "description": "Whose recipe a copy was made from. Set when the copy is saved; later edits never change it, and nothing ties it to the other household, so it stays when the original is gone."
+      },
       "RecipeDetail": {
         "required": [
           "id",
@@ -14262,6 +14377,17 @@
               "boolean"
             ],
             "description": "Whether any eater of the household has a food they do not eat, so the page can say what its warnings cannot promise. Present with \u0060foodConflicts\u0060."
+          },
+          "copiedFrom": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Whose recipe this is a copy of. Absent for a recipe that is not a copy, and always absent on a recipe read from a shared cookbook.",
+                "$ref": "#/components/schemas/RecipeCopyOriginDetail"
+              }
+            ]
           }
         },
         "description": "A recipe with its groups, lines and steps in the order they were given."

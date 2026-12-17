@@ -3,7 +3,7 @@ using KungFood.Domain.Recipes;
 
 namespace KungFood.Domain.CookbookSharing;
 
-/// <summary>What another household may see of a recipe: never its cook log, tags or how it came in.</summary>
+/// <summary>What another household may see of a recipe: never its cook log, tags, how it came in or whose copy it is.</summary>
 public static class SharedRecipe
 {
     public static Recipe Of(Recipe recipe) =>
@@ -11,6 +11,7 @@ public static class SharedRecipe
         {
             Tags = [],
             CookLog = null,
+            CopiedFrom = null,
             Provenance = recipe.Provenance is { SourceUrl: not null } provenance
                 ? new RecipeProvenance(
                     provenance.SourceUrl,

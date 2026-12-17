@@ -20,6 +20,7 @@ import RecipePhotoArea from './photo/RecipePhotoArea.vue'
 import RecipeFactsRow from './RecipeFactsRow.vue'
 import RecipeFoodConflicts from './RecipeFoodConflicts.vue'
 import RecipeTags from './RecipeTags.vue'
+import RecipeCopiedFromLine from './RecipeCopiedFromLine.vue'
 import RecipeSourceLine from './RecipeSourceLine.vue'
 import RecipePanels from './RecipePanels.vue'
 import { parseScale, type Recipe } from './recipeView'
@@ -73,6 +74,7 @@ const menu = computed<MenuItem[]>(() => {
     <header class="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-rows-[auto_1fr]" data-recipe-header>
       <div class="min-w-0 space-y-2 sm:row-start-1">
         <h1 class="text-2xl font-semibold break-words">{{ recipe.title }}</h1>
+        <RecipeCopiedFromLine :copied-from="recipe.copiedFrom" />
         <RecipeSourceLine :source="recipe.source" />
         <RecipeFactsRow :recipe="recipe" :factor="factor" />
       </div>

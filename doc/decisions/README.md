@@ -99,3 +99,4 @@ A test fails when a file has no row or a row has no file.
 | [0093](0093-recipes-by-food-due-soon.md) | Recipes by food due soon: "What can I make" can order by the soonest use-by date, and each recipe says which of its foods is due | pantry, recipes, web app | accepted |
 | [0094](0094-sharing-a-cookbook-with-a-household.md) | Sharing a cookbook with a household: a single-use link gives another household a read-only view of it | cookbooks, households, web app | accepted |
 | [0095](0095-editing-a-shared-cookbook.md) | Editing a shared cookbook: a share has a role, and a household that may edit changes the one recipe the other household has | cookbooks, recipes, households, web app | accepted |
+| [0096](0096-saving-a-copy-of-a-shared-recipe.md) | Saving a copy of a shared recipe: the copy is a new recipe of the household, with the other household's name and a link to the original | cookbooks, recipes, households, photos, export, web app | accepted |

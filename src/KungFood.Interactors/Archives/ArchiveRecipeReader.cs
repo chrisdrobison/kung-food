@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Xml;
 using KungFood.Application.Recipes;
 using KungFood.Domain.AccessTokens;
+using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
 using KungFood.Domain.Recipes;
 using KungFood.Interactors.Recipes;
@@ -85,7 +86,11 @@ internal static class ArchiveRecipeReader
                 }
             );
 
-        var recipe = built.Value with { Provenance = ProvenanceOf(extension) };
+        var recipe = built.Value with
+        {
+            Provenance = ProvenanceOf(extension),
+            CopiedFrom = CopiedFromOf(extension),
+        };
         var image = Text(root, "image");
         return new ArchivedRecipe(
             recipe,
@@ -193,6 +198,37 @@ internal static class ArchiveRecipeReader
             aiModel,
             fileName,
             method == ExtractedMethod.AssistantSaved ? tokenName : null
+        );
+    }
+
+    private static CopiedFrom? CopiedFromOf(JsonElement extension)
+    {
+        if (Child(extension, "copiedFrom", JsonValueKind.Object) is not { } copiedFrom)
+            return null;
+
+        var name = Text(copiedFrom, "householdName");
+        var version = Int(copiedFrom, "version");
+        if (
+            string.IsNullOrWhiteSpace(name)
+            || name.Length > HouseholdRules.NameMaxLength
+            || !Guid.TryParse(Text(copiedFrom, "cookbookId"), out var cookbookId)
+            || cookbookId == Guid.Empty
+            || !Guid.TryParse(Text(copiedFrom, "recipeId"), out var recipeId)
+            || recipeId == Guid.Empty
+            || version is not > 0
+        )
+            throw new ArchiveFileException(NotARecipeFile);
+
+        return new CopiedFrom(
+            name,
+            cookbookId,
+            recipeId,
+            version.Value,
+            DateTimeOffset.Parse(
+                Text(copiedFrom, "copiedAt") ?? throw new FormatException(),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal
+            )
         );
     }
 

@@ -1,6 +1,6 @@
 # Cookbook sharing
 
-A household lets another household read, or edit, one of its cookbooks, by a link that works once. Decisions: [ADR 0094](../../../doc/decisions/0094-sharing-a-cookbook-with-a-household.md), [ADR 0095](../../../doc/decisions/0095-editing-a-shared-cookbook.md).
+A household lets another household read, or edit, one of its cookbooks, by a link that works once. Decisions: [ADR 0094](../../../doc/decisions/0094-sharing-a-cookbook-with-a-household.md), [ADR 0095](../../../doc/decisions/0095-editing-a-shared-cookbook.md), [ADR 0096](../../../doc/decisions/0096-saving-a-copy-of-a-shared-recipe.md).
 
 ## Rules
 
@@ -11,6 +11,7 @@ A household lets another household read, or edit, one of its cookbooks, by a lin
 5. Shared work with other slices is an internal service here, never a call to their handler: `CookbookRecipes`, `RecipeReading`, `RecipePhotoImages`, `RecipeSaving`.
 6. A read never changes anything. A write (`UpdateSharedRecipe`, `TakeRecipeOutOfSharedCookbook`, `SetSharedCookbookOrder`) goes through `EditableAsync`: the share, then the cookbook, then the recipe in it, then the role, so a household with no right is told `NoSuchCookbook` or `NoSuchRecipe` and a viewer `CookbookReadOnly`. A recipe is saved by `RecipeSaving` with the owner's household id and the editor's account id, and keeps its tags whatever the request carries. Online only.
 7. Only a member of the household that has the cookbook sets a share's role (`SetCookbookShareRole`); a link's role is the share's once it is taken, and a household that already has the cookbook keeps its own.
+8. `SaveCopyOfSharedRecipe` is a read of the other household and a write of the caller's own. It finds the share, the cookbook and the recipe in it as every read does (`InCookbookAsync`), makes the copy with `RecipeCopy.Of`, and adds it with the caller's household id and account id; a viewer may. The copy's photo is made only from a ready photo's largest WebP variant, read with the owner's household id and stored in the caller's household before the recipe is added; `photo.Original` is never read. If adding the recipe or recording the photo throws, the stored blob is removed. `SharedRecipe.Of` gives no `CopiedFrom`, so a copy of a copy names only the household it was copied from.
 
 ## Where things are
 

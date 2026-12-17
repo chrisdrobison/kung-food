@@ -1,17 +1,21 @@
 using FluentResults;
 using KungFood.Application.Cookbooks;
 using KungFood.Application.CookbookSharing;
+using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Cookbooks;
 using KungFood.Domain.CookbookSharing;
 using KungFood.Domain.Households;
+using KungFood.Domain.Images;
+using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
 using KungFood.Interactors.Cookbooks;
 using KungFood.Interactors.Eaters;
 using KungFood.Interactors.RecipePhotos;
 using KungFood.Interactors.Recipes;
 using KungFood.Repositories;
+using Wolverine;
 using Wolverine.Attributes;
 
 namespace KungFood.Interactors.CookbookSharing;
@@ -267,32 +271,30 @@ public static class CookbookSharingHandlers
         CancellationToken cancellationToken
     )
     {
-        var access = await shares.FindAsync(
-            query.Caller.HouseholdId,
+        var readable = await InCookbookAsync(
+            query.Caller,
             query.CookbookId,
+            query.RecipeId,
+            cookbooks,
+            shares,
             cancellationToken
         );
+        if (readable.IsFailed)
+            return readable.ToResult<Recipe>();
         if (
-            access is null
-            || await cookbooks.FindAsync(
-                access.OwnerHouseholdId,
-                access.CookbookId,
+            await recipes.FindAsync(
+                readable.Value.OwnerHouseholdId,
+                query.RecipeId,
                 cancellationToken
             )
-                is not { } cookbook
-        )
-            return Result.Fail<Recipe>(new NoSuchCookbook());
-        if (
-            !cookbook.RecipeIds.Contains(query.RecipeId)
-            || await recipes.FindAsync(access.OwnerHouseholdId, query.RecipeId, cancellationToken)
-                is not { } found
+            is not { } found
         )
             return Result.Fail<Recipe>(new NoSuchRecipe());
 
         return Result.Ok(
             await ReadAsync(
                 found,
-                access.OwnerHouseholdId,
+                readable.Value.OwnerHouseholdId,
                 query.Caller.HouseholdId,
                 photos,
                 foods,
@@ -300,6 +302,100 @@ public static class CookbookSharingHandlers
                 eaters,
                 cancellationToken
             )
+        );
+    }
+
+    public static async Task<(Result<Recipe>, OutgoingMessages)> Handle(
+        SaveCopyOfSharedRecipe command,
+        ICookbookRepository cookbooks,
+        ICookbookShareRepository shares,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
+        IFoodCatalogue foods,
+        IHouseholdRepository households,
+        IBlobStore blobs,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var readable = await InCookbookAsync(
+            command.Caller,
+            command.CookbookId,
+            command.RecipeId,
+            cookbooks,
+            shares,
+            cancellationToken
+        );
+        if (readable.IsFailed)
+            return (readable.ToResult<Recipe>(), []);
+
+        var ownerId = readable.Value.OwnerHouseholdId;
+        if (
+            await recipes.FindAsync(ownerId, command.RecipeId, cancellationToken)
+            is not { } original
+        )
+            return (Result.Fail<Recipe>(new NoSuchRecipe()), []);
+        if (await households.FindAsync(ownerId, cancellationToken) is not { } owner)
+            return (Result.Fail<Recipe>(new NoSuchCookbook()), []);
+
+        var householdId = command.Caller.HouseholdId;
+        var now = clock.GetUtcNow();
+        var copy = RecipeCopy.Of(
+            original,
+            Guid.CreateVersion7(),
+            owner.Name,
+            command.CookbookId,
+            now
+        );
+
+        RecipePhoto? photo = null;
+        BlobId? stored = null;
+        if (
+            await photos.FindAsync(ownerId, original.Id, cancellationToken)
+                is { State: RecipePhotoState.Ready } source
+            && source.Variants.Where(v => v.Format == PhotoVariantFormat.WebP).MaxBy(v => v.Edge)
+                is { } variant
+            && await blobs.ReadAsync(ownerId, variant.Blob, cancellationToken) is { } image
+        )
+        {
+            stored = await blobs.StoreAsync(
+                householdId,
+                new Blob(image.Content, RecipePhotoRules.ContentTypeOf(ImageFormat.WebP)),
+                cancellationToken
+            );
+            photo = new RecipePhoto(
+                Guid.CreateVersion7(),
+                copy.Id,
+                stored.Value,
+                ImageFormat.WebP,
+                variant.Width,
+                variant.Height,
+                RecipePhotoState.Processing,
+                command.Caller.AccountId,
+                now
+            );
+        }
+
+        try
+        {
+            await recipes.AddAsync(householdId, copy, command.Caller.AccountId, cancellationToken);
+            if (photo is not null)
+                await photos.ReplaceAsync(householdId, photo, cancellationToken);
+        }
+        catch
+        {
+            if (stored is { } kept)
+                await blobs.RemoveAsync(householdId, kept, CancellationToken.None);
+            throw;
+        }
+
+        var saved = copy.WithKnownFoods(await foods.GetAsync(cancellationToken)) with
+        {
+            Photo = photo,
+        };
+        return (
+            Result.Ok(saved),
+            photo is null ? [] : [new MakePhotoVariants(command.Caller, copy.Id, photo.Id)]
         );
     }
 
@@ -431,26 +527,19 @@ public static class CookbookSharingHandlers
         CancellationToken cancellationToken
     )
     {
-        var access = await shares.FindAsync(
-            query.Caller.HouseholdId,
+        var readable = await InCookbookAsync(
+            query.Caller,
             query.CookbookId,
+            query.RecipeId,
+            cookbooks,
+            shares,
             cancellationToken
         );
-        if (
-            access is null
-            || await cookbooks.FindAsync(
-                access.OwnerHouseholdId,
-                access.CookbookId,
-                cancellationToken
-            )
-                is not { } cookbook
-        )
-            return Result.Fail<Blob>(new NoSuchCookbook());
-        if (!cookbook.RecipeIds.Contains(query.RecipeId))
-            return Result.Fail<Blob>(new NoSuchRecipe());
+        if (readable.IsFailed)
+            return readable.ToResult<Blob>();
 
         return await RecipePhotoImages.ReadAsync(
-            access.OwnerHouseholdId,
+            readable.Value.OwnerHouseholdId,
             query.RecipeId,
             query.Variant,
             photos,
@@ -459,9 +548,11 @@ public static class CookbookSharingHandlers
         );
     }
 
-    // The share is found by the caller's household, then the cookbook, then the recipe in it, and only then the role,
+    // The share is found by the caller's household, then the cookbook, then the recipe in it, and the role only after,
     // so a household that has no right to know is told nothing more than "not found".
-    private static async Task<Result<(Guid OwnerHouseholdId, Cookbook Cookbook)>> EditableAsync(
+    private static async Task<
+        Result<(Guid OwnerHouseholdId, Cookbook Cookbook, CookbookShareRole Role)>
+    > InCookbookAsync(
         Caller caller,
         Guid cookbookId,
         Guid? recipeId,
@@ -480,11 +571,33 @@ public static class CookbookSharingHandlers
             )
                 is not { } cookbook
         )
-            return Result.Fail<(Guid, Cookbook)>(new NoSuchCookbook());
+            return Result.Fail<(Guid, Cookbook, CookbookShareRole)>(new NoSuchCookbook());
         if (recipeId is { } id && !cookbook.RecipeIds.Contains(id))
-            return Result.Fail<(Guid, Cookbook)>(new NoSuchRecipe());
-        return access.Role == CookbookShareRole.Editor
-            ? Result.Ok((access.OwnerHouseholdId, cookbook))
+            return Result.Fail<(Guid, Cookbook, CookbookShareRole)>(new NoSuchRecipe());
+        return Result.Ok((access.OwnerHouseholdId, cookbook, access.Role));
+    }
+
+    private static async Task<Result<(Guid OwnerHouseholdId, Cookbook Cookbook)>> EditableAsync(
+        Caller caller,
+        Guid cookbookId,
+        Guid? recipeId,
+        ICookbookRepository cookbooks,
+        ICookbookShareRepository shares,
+        CancellationToken cancellationToken
+    )
+    {
+        var readable = await InCookbookAsync(
+            caller,
+            cookbookId,
+            recipeId,
+            cookbooks,
+            shares,
+            cancellationToken
+        );
+        if (readable.IsFailed)
+            return readable.ToResult<(Guid, Cookbook)>();
+        return readable.Value.Role == CookbookShareRole.Editor
+            ? Result.Ok((readable.Value.OwnerHouseholdId, readable.Value.Cookbook))
             : Result.Fail<(Guid, Cookbook)>(new CookbookReadOnly());
     }
 

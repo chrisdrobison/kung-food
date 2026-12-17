@@ -114,6 +114,16 @@ internal static class RecipeJsonLd
                 writer.WriteString("assistantTokenId", tokenId);
             writer.WriteEndObject();
         }
+        if (recipe.CopiedFrom is { } copiedFrom)
+        {
+            writer.WriteStartObject("copiedFrom");
+            writer.WriteString("householdName", copiedFrom.HouseholdName);
+            writer.WriteString("cookbookId", copiedFrom.CookbookId);
+            writer.WriteString("recipeId", copiedFrom.RecipeId);
+            writer.WriteNumber("version", copiedFrom.Version);
+            writer.WriteString("copiedAt", ExportJson.Instant(copiedFrom.CopiedAt));
+            writer.WriteEndObject();
+        }
         writer.WriteEndObject();
     }
 

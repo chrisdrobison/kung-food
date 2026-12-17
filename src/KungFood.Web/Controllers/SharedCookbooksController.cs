@@ -183,6 +183,44 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
         return saved.IsSuccess ? Ok(saved.Value.ToDetail()) : Refused(saved);
     }
 
+    /// <summary>Saves a copy of a recipe of a cookbook shared with the household as a new recipe of the household.</summary>
+    /// <remarks>
+    /// Any member may, whether the cookbook is shared to read or to edit. The household that has the recipe is not asked or told.
+    /// The copy is at version 1, saved by the signed-in person, with no tags, cook log or earlier versions, and in no cookbook. It names the household and links to the original in `copiedFrom`.
+    /// Its photo is made from the largest WebP size of the original's, never from the uploaded file, and only when that photo is ready. Saving again makes another copy.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <response code="201">The new recipe, as `GET` on its own address shows it; `Location` is that address.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook. Nothing was saved.</response>
+    [HttpPost(RecipeRoute + "/copy", Name = "SaveCopyOfSharedRecipe")]
+    [ProducesResponseType<RecipeDetail>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<RecipeDetail>> SaveCopy(
+        Guid householdId,
+        Guid cookbookId,
+        Guid recipeId,
+        CancellationToken cancellationToken
+    )
+    {
+        var copied = await bus.InvokeAsync<Result<Domain.Recipes.Recipe>>(
+            new SaveCopyOfSharedRecipe(HttpContext.Caller(), cookbookId, recipeId),
+            cancellationToken
+        );
+        return copied.IsSuccess
+            ? CreatedAtRoute(
+                "GetRecipe",
+                new { householdId, recipeId = copied.Value.Id },
+                copied.Value.ToDetail()
+            )
+            : Refused(copied);
+    }
+
     /// <summary>Takes a recipe out of a cookbook the household may edit.</summary>
     /// <remarks>The recipe stays in the household that has it, and the household cannot put it back. A recipe that is not in the cookbook is left as it is.</remarks>
     /// <param name="householdId">The household's id.</param>

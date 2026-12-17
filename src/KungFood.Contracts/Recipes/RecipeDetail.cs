@@ -21,6 +21,7 @@ namespace KungFood.Contracts;
 /// <param name="FoodConflicts">Foods on the recipe's lines that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Only the catalogue's matches count, so an empty list is not a promise that the recipe is safe. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change.</param>
 /// <param name="HouseholdAvoidsFoods">Whether any eater of the household has a food they do not eat, so the page can say what its warnings cannot promise. Present with `foodConflicts`.</param>
 /// <param name="CookLog">What the recipe's cook log comes to: when it was last cooked, how many times, each eater's latest verdict. Not part of the recipe's versions. Absent when it was never cooked.</param>
+/// <param name="CopiedFrom">Whose recipe this is a copy of. Absent for a recipe that is not a copy, and always absent on a recipe read from a shared cookbook.</param>
 public sealed record RecipeDetail(
     Guid Id,
     string Title,
@@ -47,5 +48,7 @@ public sealed record RecipeDetail(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         IReadOnlyList<RecipeFoodConflictDetail>? FoodConflicts = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        bool? HouseholdAvoidsFoods = null
+        bool? HouseholdAvoidsFoods = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        RecipeCopyOriginDetail? CopiedFrom = null
 );

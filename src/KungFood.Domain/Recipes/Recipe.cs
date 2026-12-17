@@ -31,6 +31,9 @@ public sealed record Recipe(
 
     public IReadOnlyList<string> Notes { get; init; } = [];
 
+    /// <summary>Set once, when the recipe is a copy of another household's. Like <see cref="Provenance"/> it never changes after and is in no version.</summary>
+    public CopiedFrom? CopiedFrom { get; init; }
+
     /// <summary>Labels as the member typed them, in order. No two share a <see cref="TagKey"/>.</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
 

@@ -73,6 +73,15 @@ internal static class RecipeMapping
             TotalMinutes = row.TotalMinutes,
             Notes = [.. row.Notes],
             Tags = [.. row.Tags],
+            CopiedFrom = row.CopiedFromRecipeId is not null
+                ? new Domain.Recipes.CopiedFrom(
+                    row.CopiedFromHouseholdName!,
+                    row.CopiedFromCookbookId!.Value,
+                    row.CopiedFromRecipeId.Value,
+                    row.CopiedFromVersion!.Value,
+                    row.CopiedFromCopiedAt!.Value
+                )
+                : null,
         };
 
     private static Rational? Fraction(BigInteger? numerator, BigInteger? denominator) =>
@@ -96,6 +105,11 @@ internal static class RecipeMapping
             ProvenanceFileName = recipe.Provenance?.FileName,
             ProvenanceAssistantTokenName = recipe.Provenance?.AssistantTokenName,
             ProvenanceAssistantTokenId = recipe.Provenance?.AssistantTokenId,
+            CopiedFromHouseholdName = recipe.CopiedFrom?.HouseholdName,
+            CopiedFromCookbookId = recipe.CopiedFrom?.CookbookId,
+            CopiedFromRecipeId = recipe.CopiedFrom?.RecipeId,
+            CopiedFromVersion = recipe.CopiedFrom?.Version,
+            CopiedFromCopiedAt = recipe.CopiedFrom?.CopiedAt,
             YieldNumerator = recipe.Yield?.Amount?.Numerator,
             YieldDenominator = recipe.Yield?.Amount?.Denominator,
             YieldNumeratorTo = recipe.Yield?.AmountTo?.Numerator,
