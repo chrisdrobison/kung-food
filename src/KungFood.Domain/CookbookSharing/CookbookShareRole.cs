@@ -6,6 +6,9 @@ public enum CookbookShareRole
     /// <summary>Read the cookbook and its recipes.</summary>
     Viewer,
 
-    /// <summary>Also change its recipes and their order, and take recipes out of it.</summary>
+    /// <summary>Also comment on its recipes, not change them.</summary>
+    Commenter,
+
+    /// <summary>Also change its recipes and their order, and take recipes out of it. Comments too.</summary>
     Editor,
 }

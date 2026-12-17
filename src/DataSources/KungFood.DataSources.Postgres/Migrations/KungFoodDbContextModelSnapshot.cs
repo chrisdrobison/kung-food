@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217031225_PublicCookbookLinks";
+    public override string LastMigrationId => "20261217044255_AddRecipeComments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1262,6 +1262,43 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("PublicCookbookLinks");
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.RecipeComments.RecipeComment", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CookbookId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTimeOffset>("WrittenAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("WrittenBy")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("WrittenByHouseholdId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "CookbookId");
+
+                b.HasIndex("HouseholdId", "RecipeId", "CookbookId", "WrittenAt");
+
+                b.ToTable("RecipeComments");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.RecipePhotos.RecipePhoto", b =>
             {
                 b.Property<Guid>("HouseholdId")
@@ -2074,6 +2111,21 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Cookbooks.Cookbook", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId", "CookbookId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.RecipeComments.RecipeComment", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Cookbooks.Cookbook", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "CookbookId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("KungFood.DataSources.Postgres.Recipes.Recipe", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "RecipeId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

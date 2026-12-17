@@ -48,7 +48,8 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Servings scaling | Choosing how many a recipe should make; the factor is the wanted amount over the yield's ([ADR 0035](decisions/0035-yield-times-and-notes.md)). |
 | Share link | A public read-only link to a recipe or cookbook, using an unguessable, revocable token that may expire. |
 | Public page | A cookbook's page at `/c/<token>` that anyone with the link reads with no account and no script, turned on and off by any member ([ADR 0097](decisions/0097-a-public-page-for-a-cookbook.md)). |
-| Cookbook share | A cookbook one household lets another household read or edit, made by a link that works once for 7 days. Its role is `Viewer` (read) or `Editor` (also change its recipes and order, and take recipes out) ([ADR 0094](decisions/0094-sharing-a-cookbook-with-a-household.md), [ADR 0095](decisions/0095-editing-a-shared-cookbook.md)). |
+| Cookbook share | A cookbook one household lets another household read, comment on or edit, made by a link that works once for 7 days. Its role is `Viewer` (read), `Commenter` (also comment on its recipes) or `Editor` (also change its recipes and order, and take recipes out) ([ADR 0094](decisions/0094-sharing-a-cookbook-with-a-household.md), [ADR 0095](decisions/0095-editing-a-shared-cookbook.md), [ADR 0098](decisions/0098-comments-on-a-shared-recipe.md)). |
+| Recipe comment | What a person wrote about a recipe in one cookbook, plain text of up to 1000 characters, read by every household that has the cookbook and deleted by its writer or the household that has it ([ADR 0098](decisions/0098-comments-on-a-shared-recipe.md)). |
 | Step | Text, its ingredient links, detected timers and an optional photo. |
 | Step group | A named section of steps ("Mix", "Cook"), like an ingredient group. |
 | Sub-recipe | A recipe used as an ingredient line of another recipe. |

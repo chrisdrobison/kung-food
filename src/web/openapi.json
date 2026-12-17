@@ -1886,7 +1886,7 @@
         "tags": [
           "CookbookShares"
         ],
-        "summary": "Makes a link that lets one other household read the cookbook, or edit it.",
+        "summary": "Makes a link that lets one other household read the cookbook, comment on its recipes, or edit it.",
         "description": "The token is in the answer once and is never stored. The link is \u0060/cookbooks/join#\u0060 followed by the token; the part after \u0060#\u0060 is not sent to a server when the page is opened. It works once, for seven days. A household that already has the cookbook from another link keeps the role it has, and the link is not used.",
         "operationId": "CreateCookbookShare",
         "parameters": [
@@ -1944,7 +1944,7 @@
             }
           },
           "400": {
-            "description": "The request header is missing, or the role is missing or not one of \u0060Viewer\u0060 and \u0060Editor\u0060.",
+            "description": "The request header is missing, or the role is missing or not one of \u0060Viewer\u0060, \u0060Commenter\u0060 and \u0060Editor\u0060.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2042,7 +2042,7 @@
             "description": "The share has the role."
           },
           "400": {
-            "description": "The request header is missing, or the role is missing or not one of \u0060Viewer\u0060 and \u0060Editor\u0060.",
+            "description": "The request header is missing, or the role is missing or not one of \u0060Viewer\u0060, \u0060Commenter\u0060 and \u0060Editor\u0060.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -6166,6 +6166,264 @@
         }
       }
     },
+    "/api/households/{householdId}/recipes/{recipeId}/comments": {
+      "get": {
+        "tags": [
+          "RecipeComments"
+        ],
+        "summary": "Reads the comments on a recipe, one part for each cookbook that holds it.",
+        "description": "A cookbook has a part when it is shared with a household, or has comments on this recipe. Comments on a recipe that has since been taken out of a cookbook are not shown.",
+        "operationId": "ListRecipeComments",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The parts by cookbook name, each with its comments oldest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeConversation"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/cookbooks/{cookbookId}/recipes/{recipeId}/comments": {
+      "post": {
+        "tags": [
+          "RecipeComments"
+        ],
+        "summary": "Comments on a recipe in one of the household\u0027s cookbooks.",
+        "description": "Any member. Every household that has the cookbook sees it, with the signed-in person\u0027s name and the household\u0027s. It cannot be edited, only deleted.",
+        "operationId": "CommentOnRecipe",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The text.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecipeComment"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecipeComment"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecipeComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The comment as it is now listed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeCommentItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing, or the text is blank or too long: \u0060reason\u0060 is \u0060blank\u0060 or \u0060too-long\u0060. Nothing was saved.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such cookbook in it, or the recipe is not in the cookbook.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/cookbooks/{cookbookId}/recipes/{recipeId}/comments/{commentId}": {
+      "delete": {
+        "tags": [
+          "RecipeComments"
+        ],
+        "summary": "Deletes a comment on a recipe in one of the household\u0027s cookbooks, whoever wrote it.",
+        "operationId": "DeleteRecipeComment",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "description": "The comment\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The comment is gone for everyone who has the cookbook."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such cookbook in it, the recipe is not in the cookbook, or the recipe has no such comment in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/recipes/{recipeId}/photo": {
       "put": {
         "tags": [
@@ -8090,6 +8348,293 @@
           },
           "404": {
             "description": "There is no such household, the cookbook is not shared with it, the recipe is not in the cookbook, it has no photo that is ready, or the photo has no such variant.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/shared-cookbooks/{cookbookId}/recipes/{recipeId}/comments": {
+      "get": {
+        "tags": [
+          "SharedRecipeComments"
+        ],
+        "summary": "Reads the comments on a recipe of a cookbook shared with the household.",
+        "description": "Whatever the household\u0027s role. Every household that has the cookbook sees the same comments.",
+        "operationId": "ListSharedRecipeComments",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The comments, oldest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeCommentItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "SharedRecipeComments"
+        ],
+        "summary": "Comments on a recipe of a cookbook shared with the household.",
+        "description": "For a household that may comment or edit. Everyone who has the cookbook sees it, with the signed-in person\u0027s name and their household\u0027s. It cannot be edited, only deleted.",
+        "operationId": "CommentOnSharedRecipe",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The text.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecipeComment"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecipeComment"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecipeComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The comment as it is now listed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeCommentItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing, or the text is blank or too long: \u0060reason\u0060 is \u0060blank\u0060 or \u0060too-long\u0060. Nothing was saved.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The household may read the cookbook, not comment on it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/shared-cookbooks/{cookbookId}/recipes/{recipeId}/comments/{commentId}": {
+      "delete": {
+        "tags": [
+          "SharedRecipeComments"
+        ],
+        "summary": "Deletes a comment the signed-in person wrote.",
+        "description": "Also after the household\u0027s role became read-only. Someone else\u0027s comment is not theirs to delete.",
+        "operationId": "DeleteSharedRecipeComment",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "description": "The comment\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The comment is gone for everyone who has the cookbook."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Someone else wrote the comment.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, the cookbook is not shared with it, the recipe is not in the cookbook, or the recipe has no such comment in it.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -10147,7 +10692,7 @@
         "type": "object",
         "properties": {
           "role": {
-            "description": "What the household that reads the cookbook may do from its next request: \u0060Viewer\u0060 or \u0060Editor\u0060.",
+            "description": "What the household that reads the cookbook may do from its next request: \u0060Viewer\u0060, \u0060Commenter\u0060 or \u0060Editor\u0060.",
             "$ref": "#/components/schemas/CookbookShareRole"
           }
         },
@@ -10343,6 +10888,7 @@
       "CookbookShareRole": {
         "enum": [
           "Viewer",
+          "Commenter",
           "Editor"
         ],
         "type": "string",
@@ -12304,7 +12850,7 @@
         "type": "object",
         "properties": {
           "role": {
-            "description": "What the household that takes the link may do: \u0060Viewer\u0060 to read, \u0060Editor\u0060 to also change its recipes and their order and take recipes out.",
+            "description": "What the household that takes the link may do: \u0060Viewer\u0060 to read, \u0060Commenter\u0060 to also comment on its recipes, \u0060Editor\u0060 to also change its recipes and their order and take recipes out.",
             "$ref": "#/components/schemas/CookbookShareRole"
           }
         },
@@ -12784,6 +13330,22 @@
           }
         },
         "description": "A recipe to create, already split into its structured parts."
+      },
+      "NewRecipeComment": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What to say: 1 to 1000 characters once trimmed. Line breaks are kept and nothing is read as markup."
+          }
+        },
+        "description": "A comment to add to a recipe in a cookbook."
       },
       "NewShoppingItem": {
         "required": [
@@ -14388,6 +14950,77 @@
         "type": "string",
         "description": "What a change to a recipe did, in recipe terms. It says which members of the change are set."
       },
+      "RecipeCommentItem": {
+        "required": [
+          "id",
+          "text",
+          "writtenAt",
+          "canDelete"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The comment\u0027s id.",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "description": "What was said, as plain text with its line breaks."
+          },
+          "writtenAt": {
+            "type": "string",
+            "description": "When it was written.",
+            "format": "date-time"
+          },
+          "canDelete": {
+            "type": "boolean",
+            "description": "Whether the signed-in person may delete it: the one who wrote it, or any member of the household that has the cookbook."
+          },
+          "writerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The writer\u0027s name now. Absent when their account is gone."
+          },
+          "householdName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the writer\u0027s household now. Absent when it is gone."
+          }
+        },
+        "description": "One comment on a recipe in a cookbook."
+      },
+      "RecipeConversation": {
+        "required": [
+          "cookbookId",
+          "cookbookName",
+          "comments"
+        ],
+        "type": "object",
+        "properties": {
+          "cookbookId": {
+            "type": "string",
+            "description": "The cookbook\u0027s id.",
+            "format": "uuid"
+          },
+          "cookbookName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeCommentItem"
+            },
+            "description": "The comments, oldest first. Empty when the cookbook is shared and nobody has commented."
+          }
+        },
+        "description": "What was said about a recipe in one cookbook of the household."
+      },
       "RecipeCookbookItem": {
         "required": [
           "id",
@@ -15188,7 +15821,7 @@
             "description": "The name of the household that has it."
           },
           "role": {
-            "description": "What the household may do with it: \u0060Viewer\u0060 reads, \u0060Editor\u0060 also changes its recipes and their order and takes recipes out.",
+            "description": "What the household may do with it: \u0060Viewer\u0060 reads, \u0060Commenter\u0060 also comments on its recipes, \u0060Editor\u0060 also changes its recipes and their order and takes recipes out.",
             "$ref": "#/components/schemas/CookbookShareRole"
           },
           "recipes": {
@@ -16389,6 +17022,9 @@
       "name": "PublicCookbookLinks"
     },
     {
+      "name": "RecipeComments"
+    },
+    {
       "name": "RecipePhotos"
     },
     {
@@ -16396,6 +17032,9 @@
     },
     {
       "name": "SharedCookbooks"
+    },
+    {
+      "name": "SharedRecipeComments"
     },
     {
       "name": "Shopping"

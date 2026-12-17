@@ -23,7 +23,7 @@ const item = (id: string, title: string) => ({ id, title, createdAt: '2026-12-01
 const refusal = (status: number, slug: string, detail: string, extra: object = {}) =>
   Response.json({ type: `urn:kungfood:problem:${slug}`, title: slug, status, detail, ...extra }, { status, headers: { 'Content-Type': 'application/problem+json' } })
 
-let role: 'Viewer' | 'Editor'
+let role: 'Viewer' | 'Commenter' | 'Editor'
 let apps: App[]
 
 const shared = (): RecipeDetail => ({ ...soup, tags: undefined })
@@ -157,9 +157,9 @@ describe('a shared cookbook for an editor', () => {
   })
 })
 
-describe('a shared cookbook for a viewer', () => {
+describe.each(['Viewer', 'Commenter'] as const)('a shared cookbook for a %s', (given) => {
   beforeEach(() => {
-    role = 'Viewer'
+    role = given
   })
 
   it('shows no edit control on the cookbook, the cards or the recipe', async () => {

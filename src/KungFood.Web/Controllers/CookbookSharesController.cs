@@ -42,13 +42,13 @@ public sealed class CookbookSharesController(IMessageBus bus) : ControllerBase
             : Refused(listed);
     }
 
-    /// <summary>Makes a link that lets one other household read the cookbook, or edit it.</summary>
+    /// <summary>Makes a link that lets one other household read the cookbook, comment on its recipes, or edit it.</summary>
     /// <remarks>The token is in the answer once and is never stored. The link is `/cookbooks/join#` followed by the token; the part after `#` is not sent to a server when the page is opened. It works once, for seven days. A household that already has the cookbook from another link keeps the role it has, and the link is not used.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="cookbookId">The cookbook's id.</param>
     /// <param name="request">What the household that takes the link may do.</param>
     /// <response code="201">The new link's id, its token and when it stops working.</response>
-    /// <response code="400">The request header is missing, or the role is missing or not one of `Viewer` and `Editor`.</response>
+    /// <response code="400">The request header is missing, or the role is missing or not one of `Viewer`, `Commenter` and `Editor`.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such cookbook in it.</response>
     [HttpPost(Name = "CreateCookbookShare")]
@@ -79,7 +79,7 @@ public sealed class CookbookSharesController(IMessageBus bus) : ControllerBase
     /// <param name="shareId">The share's id, from the list.</param>
     /// <param name="request">The new role.</param>
     /// <response code="204">The share has the role.</response>
-    /// <response code="400">The request header is missing, or the role is missing or not one of `Viewer` and `Editor`.</response>
+    /// <response code="400">The request header is missing, or the role is missing or not one of `Viewer`, `Commenter` and `Editor`.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the cookbook has no share with that id.</response>
     [HttpPut("{shareId:guid}", Name = "SetCookbookShareRole")]

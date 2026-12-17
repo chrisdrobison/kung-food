@@ -15,7 +15,7 @@ const token = 'dG9rZW50b2tlbnRva2VudG9rZW50b2tlbnRva2VudG9rZW4'
 const publicPath = `${base}/cookbooks/${bakeId}/public-link`
 const publicToken = 'cHVibGljcHVibGljcHVibGljcHVibGljcHVibGljcHVi'
 
-type Share = { id: string; createdAt: string; role: 'Viewer' | 'Editor'; householdName?: string; acceptedAt?: string; expiresAt?: string }
+type Share = { id: string; createdAt: string; role: 'Viewer' | 'Commenter' | 'Editor'; householdName?: string; acceptedAt?: string; expiresAt?: string }
 let shares: Share[]
 let sent: string[]
 let bodies: unknown[]
@@ -52,11 +52,11 @@ async function open(extra: Record<string, (request: Request) => Response | Promi
       [`POST ${sharesPath}`]: async (request) => {
         sent.push('POST')
         bodies.push(await request.json())
-        shares = [reader, { ...waiting, role: (bodies.at(-1) as { role: 'Viewer' | 'Editor' }).role }]
+        shares = [reader, { ...waiting, role: (bodies.at(-1) as { role: 'Viewer' | 'Commenter' | 'Editor' }).role }]
         return Response.json({ id: 'share-b', token, expiresAt: '2026-12-23T12:00:00Z' }, { status: 201 })
       },
       [`PUT ${sharesPath}/share-a`]: async (request) => {
-        const { role } = (await request.json()) as { role: 'Viewer' | 'Editor' }
+        const { role } = (await request.json()) as { role: 'Viewer' | 'Commenter' | 'Editor' }
         sent.push(`PUT share-a ${role}`)
         shares = shares.map((s) => (s.id === 'share-a' ? { ...s, role } : s))
         return new Response(null, { status: 204 })
@@ -112,11 +112,11 @@ afterEach(() => {
 })
 
 describe('sharing a cookbook', () => {
-  it('opens with the choice Read or Edit, Read first and chosen, and lists who has it', async () => {
+  it('opens with the choice Read, Comment or Edit, Read first and chosen, and lists who has it', async () => {
     await openDialog()
 
     expect(text(dialog()!.querySelector('[role="heading"], h2'))).toBe('Share this cookbook')
-    expect([...dialog()!.querySelectorAll('[role="radio"]')].map((r) => text(r.closest('label')))).toEqual(['Read', 'Edit'])
+    expect([...dialog()!.querySelectorAll('[role="radio"]')].map((r) => text(r.closest('label')))).toEqual(['Read', 'Comment', 'Edit'])
     expect(text(dialog()!.querySelector('[role="radio"][aria-checked="true"]')!.closest('label'))).toBe('Read')
     expect(text(hook('read-line'))).toBe('They can read it, and not change it.')
     expect(hook('make')!.textContent).toContain('Make a link')
@@ -144,21 +144,41 @@ describe('sharing a cookbook', () => {
     expect(text(rows()[1])).toContain('Link to edit, works until 23 December')
   })
 
-  it('has Let them edit and Stop sharing in the row menu, and announces the role change', async () => {
+  it('says what Comment allows and makes a link to comment', async () => {
+    await openDialog()
+    ;[...dialog()!.querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => text(r.closest('label')) === 'Comment')!.click()
+
+    await vi.waitFor(() => expect(text(hook('comment-line'))).toBe('They can read it and comment on its recipes.'))
+    expect(hook('read-line')).toBeNull()
+    hook('make')!.click()
+
+    await vi.waitFor(() => expect(bodies).toEqual([{ role: 'Commenter' }]))
+    await vi.waitFor(() => expect(rows()).toHaveLength(2))
+    expect(text(rows()[1])).toContain('Link to comment, works until 23 December')
+  })
+
+  it('offers the two roles a household does not have and Stop sharing in the row menu, and announces each role change', async () => {
     await openDialog()
     await vi.waitFor(() => expect(rows()).toHaveLength(1))
     const trigger = menuButton(dialog()!, 'More for The Nguyens')!
 
     await openMenu(trigger)
-    expect(menuEntries().map((e) => text(e))).toEqual(['Let them edit', 'Stop sharing'])
-    entryNamed('Let them edit')!.click()
+    expect(menuEntries().map((e) => text(e))).toEqual(['Let them comment', 'Let them edit', 'Stop sharing'])
+    entryNamed('Let them comment')!.click()
 
-    await vi.waitFor(() => expect(sent).toEqual(['PUT share-a Editor']))
-    await vi.waitFor(() => expect(text(rows()[0])).toContain('Can edit · added 16 December'))
-    expect(text(hook('announcement'))).toBe('The Nguyens can edit now.')
+    await vi.waitFor(() => expect(sent).toEqual(['PUT share-a Commenter']))
+    await vi.waitFor(() => expect(text(rows()[0])).toContain('Can comment · added 16 December'))
+    expect(text(hook('announcement'))).toBe('The Nguyens can comment now.')
+    await openMenu(menuButton(dialog()!, 'More for The Nguyens')!)
+    expect(menuEntries().map((e) => text(e))).toEqual(['Only let them read', 'Let them edit', 'Stop sharing'])
+    entryNamed('Let them edit')!.click()
+    await vi.waitFor(() => expect(text(hook('announcement'))).toBe('The Nguyens can edit now.'))
+    expect(text(rows()[0])).toContain('Can edit · added 16 December')
+    await chooseFromMenu(menuButton(dialog()!, 'More for The Nguyens')!, 'Let them comment')
+    await vi.waitFor(() => expect(text(rows()[0])).toContain('Can comment · added 16 December'))
     await chooseFromMenu(menuButton(dialog()!, 'More for The Nguyens')!, 'Only let them read')
     await vi.waitFor(() => expect(text(hook('announcement'))).toBe('The Nguyens can only read now.'))
-    expect(sent).toEqual(['PUT share-a Editor', 'PUT share-a Viewer'])
+    expect(sent).toEqual(['PUT share-a Commenter', 'PUT share-a Editor', 'PUT share-a Commenter', 'PUT share-a Viewer'])
   })
 
   it('makes a link with the token after the hash, shown once, and lists the open link', async () => {
