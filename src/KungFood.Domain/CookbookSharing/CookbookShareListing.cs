@@ -4,6 +4,7 @@ namespace KungFood.Domain.CookbookSharing;
 public sealed record CookbookShareListing(
     Guid Id,
     DateTimeOffset CreatedAt,
+    CookbookShareRole Role,
     string? HouseholdName,
     DateTimeOffset? AcceptedAt,
     DateTimeOffset? ExpiresAt

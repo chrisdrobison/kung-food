@@ -341,48 +341,35 @@ public static class RecipesHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (
-            await recipes.FindAsync(householdId, command.RecipeId, cancellationToken)
-            is not { } current
-        )
-            return Result.Fail<Recipe>(new NoSuchRecipe());
-        if (command.Version is null)
-            return Result.Fail<Recipe>(new RecipeInvalid("version", "is missing"));
-        if (command.Version != current.Version)
-            return Result.Fail<Recipe>(new RecipeChanged());
-
-        var built = RecipeBuilder.Build(
-            current.Id,
-            command.Title,
-            command.IngredientGroups,
-            command.StepGroups,
-            RecipeIdentities.Of(current),
-            current.CreatedAt,
-            clock.GetUtcNow(),
-            current.Version + 1,
-            command.Facts
-        );
-        if (built.IsFailed)
-            return built;
-
-        var updated = built.Value with { Provenance = current.Provenance };
-        return await recipes.ReplaceAsync(
+        var saved = await RecipeSaving.UpdateAsync(
             householdId,
-            updated,
-            current.Version,
             command.Caller.AccountId,
+            command.RecipeId,
+            command.Version,
+            new RecipeContent(
+                command.Title,
+                command.IngredientGroups,
+                command.StepGroups,
+                command.Facts
+            ),
+            keepTags: false,
+            recipes,
+            clock,
             cancellationToken
-        )
-            ? Result.Ok(
-                updated.WithKnownFoods(await foods.GetAsync(cancellationToken)) with
-                {
-                    Photo = await photos.FindAsync(householdId, updated.Id, cancellationToken),
-                    CookLog = CookLogRules.Summarise(
-                        await cookLog.ListAsync(householdId, updated.Id, cancellationToken)
-                    ),
-                }
-            )
-            : Result.Fail<Recipe>(new RecipeChanged());
+        );
+        if (saved.IsFailed)
+            return saved;
+
+        var updated = saved.Value;
+        return Result.Ok(
+            updated.WithKnownFoods(await foods.GetAsync(cancellationToken)) with
+            {
+                Photo = await photos.FindAsync(householdId, updated.Id, cancellationToken),
+                CookLog = CookLogRules.Summarise(
+                    await cookLog.ListAsync(householdId, updated.Id, cancellationToken)
+                ),
+            }
+        );
     }
 
     public static async Task<Result<AssistantRecipeSaved>> Handle(

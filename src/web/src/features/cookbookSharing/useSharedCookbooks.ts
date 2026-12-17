@@ -1,4 +1,5 @@
 import { ref, shallowRef } from 'vue'
+import type { RecipeDetail } from '@/api'
 import { type Failure, failureOf } from '@/features/recipe/recipeSource'
 import type { Recipe } from '@/features/recipe/recipeView'
 import {
@@ -7,6 +8,7 @@ import {
   loadSharedCookbook,
   loadSharedCookbooks,
   loadSharedRecipe,
+  loadSharedRecipeDetail,
 } from './cookbookSharingSource'
 
 function useRead<T>(load: () => Promise<T>) {
@@ -35,3 +37,7 @@ export const useSharedCookbookList = () => useRead<SharedCookbookSummary[]>(load
 export const useSharedCookbookRead = (cookbookId: string) => useRead<SharedCookbookContents>(() => loadSharedCookbook(cookbookId))
 
 export const useSharedRecipeRead = (cookbookId: string, recipeId: string) => useRead<Recipe>(() => loadSharedRecipe(cookbookId, recipeId))
+
+/** The recipe as the editor needs it, not as the page shows it. */
+export const useSharedRecipeDetailRead = (cookbookId: string, recipeId: string) =>
+  useRead<RecipeDetail>(() => loadSharedRecipeDetail(cookbookId, recipeId))

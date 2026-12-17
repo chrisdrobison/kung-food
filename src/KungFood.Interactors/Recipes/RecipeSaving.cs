@@ -1,0 +1,63 @@
+using FluentResults;
+using KungFood.Application.Recipes;
+using KungFood.Domain.Recipes;
+using KungFood.Repositories;
+
+namespace KungFood.Interactors.Recipes;
+
+internal static class RecipeSaving
+{
+    /// <summary>
+    /// Saves a recipe of the household as its next version, by <paramref name="accountId"/>, which may belong to another household.
+    /// With <paramref name="keepTags"/> the tags in the content are ignored and the recipe keeps the ones it has.
+    /// </summary>
+    public static async Task<Result<Recipe>> UpdateAsync(
+        Guid householdId,
+        Guid accountId,
+        Guid recipeId,
+        int? version,
+        RecipeContent content,
+        bool keepTags,
+        IRecipeRepository recipes,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        if (await recipes.FindAsync(householdId, recipeId, cancellationToken) is not { } current)
+            return Result.Fail<Recipe>(new NoSuchRecipe());
+        if (version is null)
+            return Result.Fail<Recipe>(new RecipeInvalid("version", "is missing"));
+        if (version != current.Version)
+            return Result.Fail<Recipe>(new RecipeChanged());
+
+        var built = RecipeBuilder.Build(
+            current.Id,
+            content.Title,
+            content.IngredientGroups,
+            content.StepGroups,
+            RecipeIdentities.Of(current),
+            current.CreatedAt,
+            clock.GetUtcNow(),
+            current.Version + 1,
+            keepTags
+                ? (content.Facts ?? new RecipeFactsDraft()) with
+                {
+                    Tags = current.Tags,
+                }
+                : content.Facts
+        );
+        if (built.IsFailed)
+            return built;
+
+        var updated = built.Value with { Provenance = current.Provenance };
+        return await recipes.ReplaceAsync(
+            householdId,
+            updated,
+            current.Version,
+            accountId,
+            cancellationToken
+        )
+            ? Result.Ok(updated)
+            : Result.Fail<Recipe>(new RecipeChanged());
+    }
+}

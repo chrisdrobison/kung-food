@@ -1886,8 +1886,8 @@
         "tags": [
           "CookbookShares"
         ],
-        "summary": "Makes a link that lets one other household read the cookbook.",
-        "description": "The token is in the answer once and is never stored. The link is \u0060/cookbooks/join#\u0060 followed by the token; the part after \u0060#\u0060 is not sent to a server when the page is opened. It works once, for seven days.",
+        "summary": "Makes a link that lets one other household read the cookbook, or edit it.",
+        "description": "The token is in the answer once and is never stored. The link is \u0060/cookbooks/join#\u0060 followed by the token; the part after \u0060#\u0060 is not sent to a server when the page is opened. It works once, for seven days. A household that already has the cookbook from another link keeps the role it has, and the link is not used.",
         "operationId": "CreateCookbookShare",
         "parameters": [
           {
@@ -1911,6 +1911,27 @@
             }
           }
         ],
+        "requestBody": {
+          "description": "What the household that takes the link may do.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookbookShare"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookbookShare"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookbookShare"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "description": "The new link\u0027s id, its token and when it stops working.",
@@ -1923,7 +1944,7 @@
             }
           },
           "400": {
-            "description": "The request header is missing.",
+            "description": "The request header is missing, or the role is missing or not one of \u0060Viewer\u0060 and \u0060Editor\u0060.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -1956,6 +1977,102 @@
       }
     },
     "/api/households/{householdId}/cookbooks/{cookbookId}/shares/{shareId}": {
+      "put": {
+        "tags": [
+          "CookbookShares"
+        ],
+        "summary": "Changes what a household that reads the cookbook may do.",
+        "description": "It counts from the household\u0027s next request. The recipes and their history are not touched.",
+        "operationId": "SetCookbookShareRole",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "description": "The share\u0027s id, from the list.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new role.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangedCookbookShare"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangedCookbookShare"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangedCookbookShare"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The share has the role."
+          },
+          "400": {
+            "description": "The request header is missing, or the role is missing or not one of \u0060Viewer\u0060 and \u0060Editor\u0060.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the cookbook has no share with that id.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "CookbookShares"
@@ -7118,7 +7235,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The cookbook and its recipes in its order, without tags or when they were last cooked.",
+            "description": "The cookbook and its recipes in its order, without tags or when they were last cooked, and what the household may do with it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7277,6 +7394,321 @@
           },
           "404": {
             "description": "There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "SharedCookbooks"
+        ],
+        "summary": "Saves a recipe of a cookbook the household may edit as the recipe\u0027s next version.",
+        "description": "As \u0060PUT recipes/{recipeId}\u0060 does for the household\u0027s own recipes, with the save made by the signed-in person, so the household that has the recipe sees their name in its history.\nTags in the request are ignored: the household is never shown the recipe\u0027s tags, so the recipe keeps the ones it has. The photo, the web address it came from and the cook log are not touched.",
+        "operationId": "UpdateSharedRecipe",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The version the edit started from, the title, ingredient groups and step groups.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatedRecipe"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatedRecipe"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatedRecipe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The saved recipe with the next version, as \u0060GET\u0060 on the same address shows it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A part is missing or not valid, or an id is not one of this recipe\u0027s or is used twice; the problem\u0027s field names it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The household may read the cookbook, not change it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The recipe changed since the version the edit started from. Read it again and redo the edit.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "SharedCookbooks"
+        ],
+        "summary": "Takes a recipe out of a cookbook the household may edit.",
+        "description": "The recipe stays in the household that has it, and the household cannot put it back. A recipe that is not in the cookbook is left as it is.",
+        "operationId": "TakeRecipeOutOfSharedCookbook",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The recipe is not in the cookbook."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The household may read the cookbook, not change it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the cookbook is not shared with it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/shared-cookbooks/{cookbookId}/order": {
+      "put": {
+        "tags": [
+          "SharedCookbooks"
+        ],
+        "summary": "Sets the order of the recipes of a cookbook the household may edit.",
+        "operationId": "SetSharedCookbookOrder",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Every recipe the cookbook holds, each once, in the new order.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookOrder"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookOrder"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The cookbook lists its recipes in that order, for both households."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The household may read the cookbook, not change it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the cookbook is not shared with it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The ids are not exactly the recipes the cookbook holds now, each once. Nothing changed.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -9424,6 +9856,19 @@
         },
         "description": "Whether the household\u0027s calendar feed is on. It never carries the secret of the address."
       },
+      "ChangedCookbookShare": {
+        "required": [
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "description": "What the household that reads the cookbook may do from its next request: \u0060Viewer\u0060 or \u0060Editor\u0060.",
+            "$ref": "#/components/schemas/CookbookShareRole"
+          }
+        },
+        "description": "A new role for a share."
+      },
       "CookbookChanges": {
         "required": [
           "name",
@@ -9566,7 +10011,8 @@
       "CookbookShareItem": {
         "required": [
           "id",
-          "createdAt"
+          "createdAt",
+          "role"
         ],
         "type": "object",
         "properties": {
@@ -9579,6 +10025,10 @@
             "type": "string",
             "description": "When the link was made.",
             "format": "date-time"
+          },
+          "role": {
+            "description": "What the household that reads the cookbook, or that takes the link, may do.",
+            "$ref": "#/components/schemas/CookbookShareRole"
           },
           "householdName": {
             "type": [
@@ -9605,6 +10055,14 @@
           }
         },
         "description": "A household that reads a cookbook, or a link to it that has not been used."
+      },
+      "CookbookShareRole": {
+        "enum": [
+          "Viewer",
+          "Editor"
+        ],
+        "type": "string",
+        "description": "What the household that reads a shared cookbook may do with it."
       },
       "CookbookShareToken": {
         "required": [
@@ -11554,6 +12012,19 @@
           }
         },
         "description": "A cookbook to start in the household. It starts with no recipes."
+      },
+      "NewCookbookShare": {
+        "required": [
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "description": "What the household that takes the link may do: \u0060Viewer\u0060 to read, \u0060Editor\u0060 to also change its recipes and their order and take recipes out.",
+            "$ref": "#/components/schemas/CookbookShareRole"
+          }
+        },
+        "description": "A new link to a cookbook."
       },
       "NewCookLogEntry": {
         "required": [
@@ -14347,6 +14818,7 @@
           "id",
           "name",
           "householdName",
+          "role",
           "recipes"
         ],
         "type": "object",
@@ -14363,6 +14835,10 @@
           "householdName": {
             "type": "string",
             "description": "The name of the household that has it."
+          },
+          "role": {
+            "description": "What the household may do with it: \u0060Viewer\u0060 reads, \u0060Editor\u0060 also changes its recipes and their order and takes recipes out.",
+            "$ref": "#/components/schemas/CookbookShareRole"
           },
           "recipes": {
             "type": "array",

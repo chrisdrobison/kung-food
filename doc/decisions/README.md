@@ -98,3 +98,4 @@ A test fails when a file has no row or a row has no file.
 | [0092](0092-curated-substitutes.md) | Curated substitutes: a hand-written table says what in the pantry can stand in for a food to buy | pantry, recipes, web app | accepted |
 | [0093](0093-recipes-by-food-due-soon.md) | Recipes by food due soon: "What can I make" can order by the soonest use-by date, and each recipe says which of its foods is due | pantry, recipes, web app | accepted |
 | [0094](0094-sharing-a-cookbook-with-a-household.md) | Sharing a cookbook with a household: a single-use link gives another household a read-only view of it | cookbooks, households, web app | accepted |
+| [0095](0095-editing-a-shared-cookbook.md) | Editing a shared cookbook: a share has a role, and a household that may edit changes the one recipe the other household has | cookbooks, recipes, households, web app | accepted |

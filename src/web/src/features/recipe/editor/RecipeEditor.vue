@@ -19,16 +19,19 @@ import TagsEditor from './TagsEditor.vue'
 import YieldAndTimesEditor from './YieldAndTimesEditor.vue'
 import { createRecipeEditor, type ImportedDraft } from './recipeEditor'
 import { describePaste, provideEditorMoves } from './useEditorMoves'
+import { type RecipeEditorTarget, ownRecipeTarget } from './recipeEditorTarget'
 import { focusField, useRecipeSave } from './useRecipeSave'
 
-const props = defineProps<{ recipe?: RecipeDetail; imported?: ImportedDraft; heading?: string }>()
+const props = withDefaults(defineProps<{ recipe?: RecipeDetail; imported?: ImportedDraft; heading?: string; target?: RecipeEditorTarget }>(), {
+  target: () => ownRecipeTarget,
+})
 
 const router = useRouter()
 const form = ref<HTMLElement | null>(null)
 const editor = createRecipeEditor(props.recipe ?? props.imported)
 const heldPhoto = useHeldPhoto()
 const unsaved = computed(() => editor.dirty.value || heldPhoto.pending.value)
-const { working, errors, alert, conflict, confirmProblem, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value, heldPhoto)
+const { working, errors, alert, conflict, confirmProblem, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value, heldPhoto, props.target)
 const { message: announcement, moves } = provideEditorMoves(editor, () => form.value)
 
 const leaveQuestion = 'Leave without saving? What you changed here will be lost.'
@@ -71,7 +74,7 @@ function addStepGroup() {
         <div class="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 border-b border-line bg-ground px-4 py-2 md:-mx-6 md:px-6" data-editor-bar>
           <h1 data-page-heading tabindex="-1" class="min-w-0 text-base font-semibold break-words outline-none sm:text-2xl">{{ heading ?? (recipe ? 'Edit recipe' : 'Add a recipe') }}</h1>
           <div class="flex shrink-0 items-center gap-2">
-            <AppButton variant="quiet" label="Cancel" :to="recipe ? `/recipes/${recipe.id}` : '/recipes'" />
+            <AppButton variant="quiet" label="Cancel" :to="recipe ? target.back(recipe.id) : '/recipes'" />
             <AppButton type="submit" aria-label="Save recipe" :loading="working">
               <span class="sm:hidden" aria-hidden="true">Save</span><span class="max-sm:hidden">Save recipe</span>
             </AppButton>
@@ -84,6 +87,7 @@ function addStepGroup() {
           <AppButton class="mt-2" variant="secondary" label="Load the latest version" @click="loadLatest" />
         </AppAlert>
 
+        <p v-if="target.notice" class="text-ink-muted" data-editor-notice>{{ target.notice }}</p>
         <slot name="notice" />
 
         <AppAlert v-if="editor.ai" tone="caution" title="AI filled in part of this recipe" data-ai-notice>
@@ -92,17 +96,17 @@ function addStepGroup() {
 
         <div
           class="grid items-start gap-x-3 gap-y-3 sm:gap-x-4"
-          :class="imported ? 'grid-cols-1' : 'grid-cols-[5.5rem_minmax(0,1fr)] sm:grid-cols-[8.25rem_minmax(0,1fr)]'"
+          :class="imported || !target.own ? 'grid-cols-1' : 'grid-cols-[5.5rem_minmax(0,1fr)] sm:grid-cols-[8.25rem_minmax(0,1fr)]'"
         >
           <RecipePhotoArea
-            v-if="!imported"
+            v-if="!imported && target.own"
             class="row-start-1 sm:row-span-3"
             :recipe-id="recipe?.id"
             :title="recipe?.title ?? editor.draft.title"
             :photo="recipe?.photo"
             :held="heldPhoto"
           />
-          <div :class="imported ? '' : 'min-w-0 max-sm:col-start-2 max-sm:row-start-1'">
+          <div :class="imported || !target.own ? '' : 'min-w-0 max-sm:col-start-2 max-sm:row-start-1'">
             <AppField
               label="Title"
               name="title"
@@ -114,10 +118,10 @@ function addStepGroup() {
             />
             <AiMark v-if="editor.ai?.title" class="mt-1" part="title" :text="aiMarkText(editor.ai)" />
           </div>
-          <div :class="imported ? '' : 'col-span-2 sm:col-span-1 sm:col-start-2'">
+          <div :class="imported || !target.own ? '' : 'col-span-2 sm:col-span-1 sm:col-start-2'">
             <YieldAndTimesEditor :editor="editor" :errors="errors" />
           </div>
-          <div :class="imported ? '' : 'col-span-2 sm:col-span-1 sm:col-start-2'">
+          <div v-if="target.own" :class="imported ? '' : 'col-span-2 sm:col-span-1 sm:col-start-2'">
             <TagsEditor :editor="editor" :errors="errors" />
           </div>
         </div>

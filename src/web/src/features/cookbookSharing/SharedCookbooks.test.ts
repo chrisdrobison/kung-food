@@ -49,7 +49,7 @@ const answers = (extra: Answers = {}): Answers => ({
   [`GET ${base}/cookbooks`]: () => Response.json([{ id: 'own', name: 'Weeknights', recipeCount: 1 }]),
   [`GET ${base}/shared-cookbooks`]: () => Response.json(shared),
   [`GET ${bookPath}`]: () =>
-    Response.json({ id: bakeId, name: 'Sunday lunches', description: 'Long and slow', householdName: 'The Nguyens', recipes: [lentils, bread] }),
+    Response.json({ id: bakeId, name: 'Sunday lunches', description: 'Long and slow', householdName: 'The Nguyens', role: 'Viewer', recipes: [lentils, bread] }),
   [`GET ${recipePath}`]: () => Response.json(imported),
   [`DELETE ${bookPath}`]: () => {
     removed += 1

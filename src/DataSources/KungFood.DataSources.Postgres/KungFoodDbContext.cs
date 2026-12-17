@@ -418,6 +418,11 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             share.HasIndex(s => new { s.CookbookId, s.SharedWithHouseholdId }).IsUnique();
             share.HasIndex(s => s.SharedWithHouseholdId);
             share
+                .Property(s => s.Role)
+                .HasConversion<string>()
+                .HasMaxLength(10)
+                .HasDefaultValue(Domain.CookbookSharing.CookbookShareRole.Viewer);
+            share
                 .HasOne<Cookbook>()
                 .WithMany()
                 .HasForeignKey(s => new { s.HouseholdId, s.CookbookId })

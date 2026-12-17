@@ -1,3 +1,5 @@
+using KungFood.Domain.CookbookSharing;
+
 namespace KungFood.DataSources.Postgres.CookbookSharing;
 
 public sealed class CookbookShare
@@ -11,6 +13,8 @@ public sealed class CookbookShare
     public byte[] TokenHash { get; set; } = [];
 
     public Guid CreatedBy { get; set; }
+
+    public CookbookShareRole Role { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

@@ -328,50 +328,18 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
         return deleted.IsSuccess ? NoContent() : Refused(deleted);
     }
 
-    private static string TagProblemReason(TagProblem problem) =>
-        problem switch
-        {
-            TagProblem.TooLong => "too-long",
-            TagProblem.TooMany => "too-many",
-            TagProblem.HasComma => "has-comma",
-            TagProblem.HasControlCharacter => "has-control-character",
-            TagProblem.Blank => "blank",
-            _ => "duplicate",
-        };
-
-    private static string TagProblemWords(TagProblem problem) =>
-        problem switch
-        {
-            TagProblem.TooLong => $"it is over {RecipeTags.LabelMaxLength} characters",
-            TagProblem.TooMany => $"a recipe has at most {RecipeTags.Max} tags",
-            TagProblem.HasComma => "it has a comma",
-            TagProblem.HasControlCharacter => "it has a control character",
-            TagProblem.Blank => "it is blank",
-            _ => "another tag is the same ignoring case and accents",
-        };
-
     private ActionResult Refused(ResultBase result)
     {
         switch (result.Errors[0])
         {
-            case RecipeInvalid refusal:
-                var problem = Problems.RecipeInvalid.Refusing(
-                    $"The recipe's {refusal.Field} {refusal.Reason}."
-                );
-                problem.Extensions["field"] = refusal.Field;
-                return StatusCode(Problems.RecipeInvalid.Status, problem);
-            case RecipeTagInvalid refusal:
-                var tagProblem = Problems.RecipeTagInvalid.Refusing(
-                    $"The recipe's {refusal.Field} is not a valid tag: {TagProblemWords(refusal.Problem)}."
-                );
-                tagProblem.Extensions["field"] = refusal.Field;
-                tagProblem.Extensions["reason"] = TagProblemReason(refusal.Problem);
-                return StatusCode(Problems.RecipeTagInvalid.Status, tagProblem);
+            case RecipeInvalid or RecipeTagInvalid or RecipeChanged:
+                var saving = RecipeRefusals.ToProblem(result.Errors[0])!;
+                return StatusCode(saving.Status!.Value, saving);
             case TagNameInvalid refusal:
                 var nameProblem = Problems.TagNameInvalid.Refusing(
-                    $"The new tag name is not valid: {TagProblemWords(refusal.Problem)}."
+                    $"The new tag name is not valid: {RecipeRefusals.TagWords(refusal.Problem)}."
                 );
-                nameProblem.Extensions["reason"] = TagProblemReason(refusal.Problem);
+                nameProblem.Extensions["reason"] = RecipeRefusals.TagReason(refusal.Problem);
                 return StatusCode(Problems.TagNameInvalid.Status, nameProblem);
             case NoSuchTag:
                 return StatusCode(
@@ -439,13 +407,6 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
                     Problems.RecipeSearchTooLong.Status,
                     Problems.RecipeSearchTooLong.Refusing(
                         $"A search can be at most {RecipeRules.SearchMaxLength} characters."
-                    )
-                );
-            case RecipeChanged:
-                return StatusCode(
-                    Problems.RecipeChanged.Status,
-                    Problems.RecipeChanged.Refusing(
-                        "The recipe was changed after the version this edit started from."
                     )
                 );
             default:

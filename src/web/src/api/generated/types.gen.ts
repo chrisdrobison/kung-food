@@ -220,6 +220,16 @@ export type CalendarFeedStatus = {
 };
 
 /**
+ * A new role for a share.
+ */
+export type ChangedCookbookShare = {
+    /**
+     * What the household that reads the cookbook may do from its next request: `Viewer` or `Editor`.
+     */
+    role: CookbookShareRole;
+};
+
+/**
  * What a cookbook's name and description become. Its recipes are not touched.
  */
 export type CookbookChanges = {
@@ -318,6 +328,10 @@ export type CookbookShareItem = {
      */
     createdAt: string;
     /**
+     * What the household that reads the cookbook, or that takes the link, may do.
+     */
+    role: CookbookShareRole;
+    /**
      * The name of the household that reads the cookbook. Absent for a link not used yet.
      */
     householdName?: null | string;
@@ -330,6 +344,11 @@ export type CookbookShareItem = {
      */
     expiresAt?: null | string;
 };
+
+/**
+ * What the household that reads a shared cookbook may do with it.
+ */
+export type CookbookShareRole = 'Viewer' | 'Editor';
 
 /**
  * The token of a cookbook link to accept.
@@ -1410,6 +1429,16 @@ export type NewCookbook = {
      * What it is for, up to 500 characters. Omitted or blank means none.
      */
     description: null | string;
+};
+
+/**
+ * A new link to a cookbook.
+ */
+export type NewCookbookShare = {
+    /**
+     * What the household that takes the link may do: `Viewer` to read, `Editor` to also change its recipes and their order and take recipes out.
+     */
+    role: CookbookShareRole;
 };
 
 /**
@@ -2809,6 +2838,10 @@ export type SharedCookbookDetail = {
      * The name of the household that has it.
      */
     householdName: string;
+    /**
+     * What the household may do with it: `Viewer` reads, `Editor` also changes its recipes and their order and takes recipes out.
+     */
+    role: CookbookShareRole;
     /**
      * Its recipes in the cookbook's own order. They carry no tags and no last cooked date.
      */
@@ -4490,7 +4523,10 @@ export type ListCookbookSharesResponses = {
 export type ListCookbookSharesResponse = ListCookbookSharesResponses[keyof ListCookbookSharesResponses];
 
 export type CreateCookbookShareData = {
-    body?: never;
+    /**
+     * What the household that takes the link may do.
+     */
+    body: NewCookbookShare;
     path: {
         /**
          * The household's id.
@@ -4507,7 +4543,7 @@ export type CreateCookbookShareData = {
 
 export type CreateCookbookShareErrors = {
     /**
-     * The request header is missing.
+     * The request header is missing, or the role is missing or not one of `Viewer` and `Editor`.
      */
     400: ProblemDetails;
     /**
@@ -4576,6 +4612,55 @@ export type EndCookbookShareResponses = {
 };
 
 export type EndCookbookShareResponse = EndCookbookShareResponses[keyof EndCookbookShareResponses];
+
+export type SetCookbookShareRoleData = {
+    /**
+     * The new role.
+     */
+    body: ChangedCookbookShare;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The share's id, from the list.
+         */
+        shareId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/shares/{shareId}';
+};
+
+export type SetCookbookShareRoleErrors = {
+    /**
+     * The request header is missing, or the role is missing or not one of `Viewer` and `Editor`.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the cookbook has no share with that id.
+     */
+    404: ProblemDetails;
+};
+
+export type SetCookbookShareRoleError = SetCookbookShareRoleErrors[keyof SetCookbookShareRoleErrors];
+
+export type SetCookbookShareRoleResponses = {
+    /**
+     * The share has the role.
+     */
+    204: void;
+};
+
+export type SetCookbookShareRoleResponse = SetCookbookShareRoleResponses[keyof SetCookbookShareRoleResponses];
 
 export type ListCookLogData = {
     body?: never;
@@ -7372,12 +7457,62 @@ export type GetSharedCookbookError = GetSharedCookbookErrors[keyof GetSharedCook
 
 export type GetSharedCookbookResponses = {
     /**
-     * The cookbook and its recipes in its order, without tags or when they were last cooked.
+     * The cookbook and its recipes in its order, without tags or when they were last cooked, and what the household may do with it.
      */
     200: SharedCookbookDetail;
 };
 
 export type GetSharedCookbookResponse = GetSharedCookbookResponses[keyof GetSharedCookbookResponses];
+
+export type TakeRecipeOutOfSharedCookbookData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks/{cookbookId}/recipes/{recipeId}';
+};
+
+export type TakeRecipeOutOfSharedCookbookErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The household may read the cookbook, not change it.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or the cookbook is not shared with it.
+     */
+    404: ProblemDetails;
+};
+
+export type TakeRecipeOutOfSharedCookbookError = TakeRecipeOutOfSharedCookbookErrors[keyof TakeRecipeOutOfSharedCookbookErrors];
+
+export type TakeRecipeOutOfSharedCookbookResponses = {
+    /**
+     * The recipe is not in the cookbook.
+     */
+    204: void;
+};
+
+export type TakeRecipeOutOfSharedCookbookResponse = TakeRecipeOutOfSharedCookbookResponses[keyof TakeRecipeOutOfSharedCookbookResponses];
 
 export type GetSharedRecipeData = {
     body?: never;
@@ -7420,6 +7555,116 @@ export type GetSharedRecipeResponses = {
 };
 
 export type GetSharedRecipeResponse = GetSharedRecipeResponses[keyof GetSharedRecipeResponses];
+
+export type UpdateSharedRecipeData = {
+    /**
+     * The version the edit started from, the title, ingredient groups and step groups.
+     */
+    body: UpdatedRecipe;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks/{cookbookId}/recipes/{recipeId}';
+};
+
+export type UpdateSharedRecipeErrors = {
+    /**
+     * A part is missing or not valid, or an id is not one of this recipe's or is used twice; the problem's field names it.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The household may read the cookbook, not change it.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook.
+     */
+    404: ProblemDetails;
+    /**
+     * The recipe changed since the version the edit started from. Read it again and redo the edit.
+     */
+    409: ProblemDetails;
+};
+
+export type UpdateSharedRecipeError = UpdateSharedRecipeErrors[keyof UpdateSharedRecipeErrors];
+
+export type UpdateSharedRecipeResponses = {
+    /**
+     * The saved recipe with the next version, as `GET` on the same address shows it.
+     */
+    200: RecipeDetail;
+};
+
+export type UpdateSharedRecipeResponse = UpdateSharedRecipeResponses[keyof UpdateSharedRecipeResponses];
+
+export type SetSharedCookbookOrderData = {
+    /**
+     * Every recipe the cookbook holds, each once, in the new order.
+     */
+    body: CookbookOrder;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks/{cookbookId}/order';
+};
+
+export type SetSharedCookbookOrderErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The household may read the cookbook, not change it.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or the cookbook is not shared with it.
+     */
+    404: ProblemDetails;
+    /**
+     * The ids are not exactly the recipes the cookbook holds now, each once. Nothing changed.
+     */
+    409: ProblemDetails;
+};
+
+export type SetSharedCookbookOrderError = SetSharedCookbookOrderErrors[keyof SetSharedCookbookOrderErrors];
+
+export type SetSharedCookbookOrderResponses = {
+    /**
+     * The cookbook lists its recipes in that order, for both households.
+     */
+    204: void;
+};
+
+export type SetSharedCookbookOrderResponse = SetSharedCookbookOrderResponses[keyof SetSharedCookbookOrderResponses];
 
 export type GetSharedRecipePhotoImageData = {
     body?: never;

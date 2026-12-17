@@ -8,5 +8,6 @@ public sealed record SharedCookbookContents(
     string Name,
     string? Description,
     string HouseholdName,
+    CookbookShareRole Role,
     IReadOnlyList<RecipeListing> Recipes
 );

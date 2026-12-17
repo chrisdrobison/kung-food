@@ -179,6 +179,13 @@ internal static class Problems
         "The cookbook has no household that reads it and no link with that id, when stopping a share. Another household's share is the same response."
     );
 
+    internal static readonly Problem CookbookReadOnly = new(
+        "urn:kungfood:problem:cookbook-read-only",
+        "The cookbook is read-only for this household",
+        StatusCodes.Status403Forbidden,
+        "A household that may read a shared cookbook, and not edit it, tried to change a recipe in it, its order, or take a recipe out. Nothing changed. Raised only after the cookbook and recipe are found, so a household that has no right to them is told they do not exist."
+    );
+
     internal static readonly Problem CookbookNameInvalid = new(
         "urn:kungfood:problem:cookbook-name-invalid",
         "The cookbook's name is not valid",
@@ -204,7 +211,7 @@ internal static class Problems
         "urn:kungfood:problem:cookbook-order-mismatch",
         "That order is not the cookbook's recipes",
         StatusCodes.Status409Conflict,
-        "The order sent to `PUT .../cookbooks/{cookbookId}/order` is not exactly the recipes the cookbook holds now, each once: one is missing, extra, unknown or repeated. Nothing is changed; read the cookbook again."
+        "The order sent to `PUT .../cookbooks/{cookbookId}/order`, or to `PUT .../shared-cookbooks/{cookbookId}/order`, is not exactly the recipes the cookbook holds now, each once: one is missing, extra, unknown or repeated. Nothing is changed; read the cookbook again."
     );
 
     internal static readonly Problem CookbookFull = new(

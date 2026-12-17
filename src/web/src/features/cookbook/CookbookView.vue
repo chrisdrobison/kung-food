@@ -3,22 +3,18 @@ import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { todayLocal } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { moveDelta } from '@/features/recipe/editor/useEditorMoves'
-import RecipeThumbnail from '@/features/recipe/photo/RecipeThumbnail.vue'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
 import { failureOf } from '@/features/recipe/recipeSource'
 import { useMediaQuery } from '@/layout/useMediaQuery'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
-import AppDragHandle from '@/ui/AppDragHandle.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
-import AppSortable from '@/ui/AppSortable.vue'
-import { type SortMove, sortItem } from '@/ui/sortable'
 import AddCookbookRecipes from './AddCookbookRecipes.vue'
 import CookbookFormDialog from './CookbookFormDialog.vue'
+import CookbookOrderList from './CookbookOrderList.vue'
 import { leaveCookbookNotice } from './cookbookNotice'
 import { type CookbookContents, deleteCookbookOf, failureMessage } from './cookbookSource'
 import CookbookShareDialog from '@/features/cookbookSharing/CookbookShareDialog.vue'
@@ -86,19 +82,6 @@ async function stopOrdering() {
   root.value?.querySelector<HTMLElement>('button[aria-label="More for this cookbook"]')?.focus()
 }
 
-function keydown(event: KeyboardEvent, id: string) {
-  const delta = moveDelta(event)
-  if (delta === null) return
-  event.preventDefault()
-  const handle = event.currentTarget as HTMLElement | null
-  if (step(id, delta)) void nextTick(() => root.value?.querySelector<HTMLElement>(`[data-sort-id="${id}"] [data-sort-handle]`)?.focus())
-  else handle?.focus()
-}
-
-function dropped(move: SortMove) {
-  drop(move.id, move.index)
-}
-
 async function take(id: string, at: number) {
   const next = recipes.value[at + 1] ?? recipes.value[at - 1]
   if (!(await remove(id))) return
@@ -151,23 +134,7 @@ async function destroy() {
       <AppAlert v-if="problem" class="sm:max-w-xl" data-cookbook-problem>{{ problem }}</AppAlert>
       <p class="sr-only" role="status" aria-live="polite" data-cookbook-announcement>{{ announcement }}</p>
 
-      <AppSortable v-if="ordering" tag="ul" kind="cookbook-recipe" list-id="cookbook-recipes" class="divide-y divide-line sm:max-w-xl" data-recipe-list @move="dropped">
-        <li
-          v-for="(recipe, at) in recipes"
-          :key="recipe.id"
-          v-bind="sortItem('cookbook-recipe', recipe.id)"
-          class="flex items-center gap-2 py-2"
-          data-cookbook-recipe
-        >
-          <AppDragHandle
-            kind="cookbook-recipe"
-            :aria-label="`Move ${recipe.title}, position ${at + 1} of ${recipes.length}. Press Alt with the up or down arrow to move it.`"
-            @keydown="keydown($event, recipe.id)"
-          />
-          <RecipeThumbnail class="size-10!" :household-id="household.householdId" :recipe-id="recipe.id" :photo="recipe.photo" />
-          <span class="min-w-0 flex-1 break-words font-semibold" data-recipe-title>{{ recipe.title }}</span>
-        </li>
-      </AppSortable>
+      <CookbookOrderList v-if="ordering" :recipes="recipes" :step="step" @drop="drop" />
       <ul
         v-else
         class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-y-6"

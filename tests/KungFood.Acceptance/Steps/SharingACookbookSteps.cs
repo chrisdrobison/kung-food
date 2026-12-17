@@ -12,6 +12,18 @@ public sealed class SharingACookbookSteps(AppScreens screens, SecondDevice secon
     [When("I make a link to share this cookbook")]
     public async Task WhenIMakeALink() => _link = await screens.CookbookSharing.MakeALinkAsync();
 
+    [When("I make a link to share this cookbook to edit")]
+    public async Task WhenIMakeALinkToEdit() =>
+        _link = await screens.CookbookSharing.MakeALinkAsync(toEdit: true);
+
+    [When("{string} changes the first ingredient to {string} on the second device")]
+    public async Task WhenTheyChangeTheIngredient(string person, string text)
+    {
+        await second.Screens.CookbookSharing.StartEditingAsync();
+        await second.Screens.Editor.ReplaceIngredientAsync(1, 1, text);
+        await second.Screens.CookbookSharing.SaveTheEditAsync();
+    }
+
     [Given("{string} is signed in on a second device")]
     public Task GivenSignedInOnASecondDevice(string name) => second.SignInWithGoogleAsync(name);
 
