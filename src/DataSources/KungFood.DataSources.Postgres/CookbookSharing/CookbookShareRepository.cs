@@ -202,7 +202,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
     ) =>
         ReadBy(householdId)
             .Where(s => s.CookbookId == cookbookId)
-            .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId, s.Role))
+            .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId, s.Role, s.AcceptedAt))
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<CookbookShareAccess>> ListReadAsync(
@@ -211,8 +211,25 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
     ) =>
         await ReadBy(householdId)
             .OrderBy(s => s.CookbookId)
-            .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId, s.Role))
+            .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId, s.Role, s.AcceptedAt))
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> ListAcceptedCookbookIdsAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync<IReadOnlyList<Guid>>(
+            householdId,
+            async () =>
+                await db
+                    .CookbookShares.AsNoTracking()
+                    .Where(s => s.HouseholdId == householdId && s.SharedWithHouseholdId != null)
+                    .Select(s => s.CookbookId)
+                    .Distinct()
+                    .OrderBy(id => id)
+                    .ToListAsync(cancellationToken),
+            cancellationToken
+        );
 
     public async Task<bool> LeaveAsync(
         Guid householdId,

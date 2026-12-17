@@ -8,6 +8,8 @@ import { takeListNotice } from '@/features/recipe/listNotice'
 import { fewestToBuy, fitStatus, fitWords, soonestFirst, useSoonStatus, useSoonWords } from '@/features/pantry/pantryFit'
 import { useRecipeFits } from '@/features/pantry/useRecipeFits'
 import { listStatus } from '@/features/recipe/listStatus'
+import { phoneLineText } from '@/features/cookbookActivity/cookbookActivityWords'
+import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
 import { cookbookInAddress } from '@/features/cookbook/cookbookFilter'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
 import RecipeFilterSheet from '@/features/recipe/RecipeFilterSheet.vue'
@@ -33,6 +35,7 @@ const { status, data: recipes, failure, fromCache, retry } = useRecipeList()
 const notice = takeListNotice()
 const today = todayLocal()
 const household = useHouseholdStore()
+const activity = useCookbookActivity()
 
 const route = useRoute()
 const router = useRouter()
@@ -279,6 +282,14 @@ const statusText = computed(() => {
       </template>
     </div>
     <AppAlert v-if="notice" tone="good" class="mt-4 sm:max-w-xl" data-list-notice>{{ notice }}</AppAlert>
+    <RouterLink
+      v-if="!desktop && activity.total > 0"
+      to="/cookbooks"
+      class="mt-3 inline-flex min-h-(--kf-hit) items-center text-sm font-semibold text-accent-soft-ink underline"
+      data-new-in-cookbooks
+    >
+      {{ phoneLineText(activity.total) }}
+    </RouterLink>
 
     <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading recipes…</p>
 

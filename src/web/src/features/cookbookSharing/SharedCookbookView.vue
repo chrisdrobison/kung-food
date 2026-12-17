@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import CookbookActivityButton from '@/features/cookbookActivity/CookbookActivityButton.vue'
 import CookbookOrderList from '@/features/cookbook/CookbookOrderList.vue'
 import { failureMessage } from '@/features/cookbook/cookbookSource'
 import { useCookbookRecipes } from '@/features/cookbook/useCookbookRecipes'
@@ -119,6 +120,7 @@ async function remove() {
       </div>
       <p class="text-ink-muted break-words" data-shared-from>From {{ cookbook.householdName }}</p>
       <p v-if="cookbook.description" class="mt-1 break-words whitespace-pre-line text-ink-muted" data-cookbook-description>{{ cookbook.description }}</p>
+      <CookbookActivityButton class="mt-2" :cookbook-id="cookbook.id" :recipe-to="(id) => `/cookbooks/shared/${cookbook.id}/recipes/${id}`" />
     </template>
     <div v-else class="flex items-center justify-between gap-3">
       <h1 ref="heading" tabindex="-1" class="min-w-0 text-2xl font-semibold break-words outline-none" data-cookbook-name>Order of {{ cookbook.name }}</h1>

@@ -17,6 +17,8 @@ import CookbookFormDialog from './CookbookFormDialog.vue'
 import CookbookOrderList from './CookbookOrderList.vue'
 import { leaveCookbookNotice } from './cookbookNotice'
 import { type CookbookContents, deleteCookbookOf, failureMessage } from './cookbookSource'
+import CookbookActivityButton from '@/features/cookbookActivity/CookbookActivityButton.vue'
+import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
 import CookbookShareDialog from '@/features/cookbookSharing/CookbookShareDialog.vue'
 import { useCookbookRecipes } from './useCookbookRecipes'
 
@@ -26,6 +28,7 @@ const router = useRouter()
 const household = useHouseholdStore()
 const wide = useMediaQuery('(min-width: 64rem)')
 const today = todayLocal()
+const activity = useCookbookActivity()
 
 const name = ref(props.cookbook.name)
 const description = ref(props.cookbook.description)
@@ -123,6 +126,7 @@ async function destroy() {
         </div>
       </div>
       <p v-if="description" class="mt-1 break-words whitespace-pre-line text-ink-muted" data-cookbook-description>{{ description }}</p>
+      <CookbookActivityButton v-if="activity.has(cookbook.id)" class="mt-2" :cookbook-id="cookbook.id" :recipe-to="(id) => `/recipes/${id}`" />
     </template>
     <div v-else class="flex items-center justify-between gap-3">
       <h1 ref="heading" tabindex="-1" class="min-w-0 text-2xl font-semibold break-words outline-none" data-cookbook-name>Order of {{ name }}</h1>

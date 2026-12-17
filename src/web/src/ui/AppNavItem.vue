@@ -12,9 +12,13 @@ const props = withDefaults(
     accessibleName?: string
     layout?: 'stacked' | 'inline'
     alsoUnder?: string[]
+    /** A count shown on the item: nothing at 0 and "99+" above 99. Give `accessibleName` with it, since the badge itself is hidden from assistive technology. */
+    badge?: number
   }>(),
   { layout: 'inline' },
 )
+
+const badgeText = computed(() => ((props.badge ?? 0) <= 0 ? '' : (props.badge as number) > 99 ? '99+' : String(props.badge)))
 
 const route = useRoute()
 const router = useRouter()
@@ -29,7 +33,7 @@ const current = computed(() =>
       :href="href"
       :aria-current="current ? 'page' : undefined"
       :aria-label="accessibleName"
-      class="flex items-center rounded-lg no-underline"
+      class="relative flex items-center rounded-lg no-underline"
       :class="[
         layout === 'stacked'
           ? 'min-h-11 min-w-11 flex-col justify-center gap-0.5 px-2 py-1.5 text-xs'
@@ -40,6 +44,15 @@ const current = computed(() =>
     >
       <slot name="icon"><AppIcon v-if="icon" :name="icon" class="size-6 shrink-0" /></slot>
       <span class="min-w-0 truncate">{{ label }}</span>
+      <span
+        v-if="badgeText"
+        aria-hidden="true"
+        class="rounded-full bg-ink px-1.5 text-xs leading-5 font-semibold text-surface tabular-nums"
+        :class="layout === 'stacked' ? 'absolute top-0.5 left-1/2 ml-1' : 'ml-auto'"
+        data-nav-badge
+      >
+        {{ badgeText }}
+      </span>
     </a>
   </RouterLink>
 </template>

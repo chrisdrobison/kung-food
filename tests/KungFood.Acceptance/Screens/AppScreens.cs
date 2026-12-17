@@ -30,6 +30,8 @@ public sealed class AppScreens(Device device)
 
     public RecipeCommentsScreen RecipeComments { get; } = new(device);
 
+    public CookbookActivityScreen CookbookActivity { get; } = new(device);
+
     public CookLogScreen CookLog { get; } = new(device);
 
     public ShoppingScreen Shopping { get; } = new(device);

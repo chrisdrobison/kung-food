@@ -2,6 +2,7 @@ using KungFood.DataSources.Postgres.AccessTokens;
 using KungFood.DataSources.Postgres.Accounts;
 using KungFood.DataSources.Postgres.ArchiveRestores;
 using KungFood.DataSources.Postgres.Calendar;
+using KungFood.DataSources.Postgres.CookbookActivity;
 using KungFood.DataSources.Postgres.Cookbooks;
 using KungFood.DataSources.Postgres.CookbookSharing;
 using KungFood.DataSources.Postgres.CookLog;
@@ -61,6 +62,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<PublicCookbookLink> PublicCookbookLinks => Set<PublicCookbookLink>();
 
     public DbSet<RecipeComment> RecipeComments => Set<RecipeComment>();
+
+    public DbSet<CookbookActivityRead> CookbookActivityReads => Set<CookbookActivityRead>();
 
     public DbSet<CookbookRecipe> CookbookRecipes => Set<CookbookRecipe>();
 
@@ -478,6 +481,30 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<Recipe>()
                 .WithMany()
                 .HasForeignKey(c => new { c.HouseholdId, c.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CookbookActivityRead>(read =>
+        {
+            read.ToTable("CookbookActivityReads");
+            read.HasKey(r => new
+            {
+                r.HouseholdId,
+                r.AccountId,
+                r.CookbookId,
+            });
+            read.HasIndex(r => new { r.OwnerHouseholdId, r.CookbookId });
+            read.HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(r => r.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+            read.HasOne<Account>()
+                .WithMany()
+                .HasForeignKey(r => r.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+            read.HasOne<Cookbook>()
+                .WithMany()
+                .HasForeignKey(r => new { r.OwnerHouseholdId, r.CookbookId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

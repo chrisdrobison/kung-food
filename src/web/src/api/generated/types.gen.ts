@@ -230,6 +230,83 @@ export type ChangedCookbookShare = {
 };
 
 /**
+ * How much of a cookbook's activity is new for the signed-in person.
+ */
+export type CookbookActivityCountItem = {
+    /**
+     * The cookbook's id. Another household's cookbook is one the household reads.
+     */
+    cookbookId: string;
+    /**
+     * How many of the entries the activity lists are new for the signed-in person. Zero when none.
+     */
+    newCount: number | string;
+};
+
+/**
+ * One entry of a cookbook's activity.
+ */
+export type CookbookActivityEntryItem = {
+    /**
+     * What happened.
+     */
+    kind: CookbookActivityKind;
+    /**
+     * The recipe's id.
+     */
+    recipeId: string;
+    /**
+     * The recipe's title now.
+     */
+    recipeTitle: string;
+    /**
+     * When it happened. For several saves in a row by one person, the last.
+     */
+    at: string;
+    /**
+     * Whether it is new for the signed-in person: another household did it after they last looked.
+     */
+    isNew: boolean;
+    /**
+     * Who did it, by the name they have now. Absent when their account is gone.
+     */
+    personName?: null | string;
+    /**
+     * The name their household has now. Absent when it is gone.
+     */
+    householdName?: null | string;
+    /**
+     * What the comment says, as plain text with its line breaks. Only for a comment.
+     */
+    comment?: null | string;
+};
+
+/**
+ * What happened in a cookbook.
+ */
+export type CookbookActivityItem = {
+    /**
+     * The newest 50 entries, newest first.
+     */
+    entries: Array<CookbookActivityEntryItem>;
+};
+
+/**
+ * What happened to a recipe in a cookbook.
+ */
+export type CookbookActivityKind = 'Added' | 'Changed' | 'Commented';
+
+/**
+ * That the signed-in person has looked at a cookbook's activity.
+ */
+export type CookbookActivitySeen = {
+    /**
+     * The time of the newest entry they saw, as the activity gave it. A time in the future counts as now, and a time earlier than the one kept changes nothing.
+     */
+    through: string;
+};
+
+/**
  * What a cookbook's name and description become. Its recipes are not touched.
  */
 export type CookbookChanges = {
@@ -4187,6 +4264,123 @@ export type ReplaceCalendarFeedResponses = {
 };
 
 export type ReplaceCalendarFeedResponse = ReplaceCalendarFeedResponses[keyof ReplaceCalendarFeedResponses];
+
+export type CountNewCookbookActivityData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbook-activity';
+};
+
+export type CountNewCookbookActivityErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type CountNewCookbookActivityError = CountNewCookbookActivityErrors[keyof CountNewCookbookActivityErrors];
+
+export type CountNewCookbookActivityResponses = {
+    /**
+     * One item for each such cookbook, in no set order.
+     */
+    200: Array<CookbookActivityCountItem>;
+};
+
+export type CountNewCookbookActivityResponse = CountNewCookbookActivityResponses[keyof CountNewCookbookActivityResponses];
+
+export type GetCookbookActivityData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbook-activity/{cookbookId}';
+};
+
+export type GetCookbookActivityErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the household neither has the cookbook nor reads it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetCookbookActivityError = GetCookbookActivityErrors[keyof GetCookbookActivityErrors];
+
+export type GetCookbookActivityResponses = {
+    /**
+     * The newest 50 entries, newest first.
+     */
+    200: CookbookActivityItem;
+};
+
+export type GetCookbookActivityResponse = GetCookbookActivityResponses[keyof GetCookbookActivityResponses];
+
+export type MarkCookbookActivitySeenData = {
+    /**
+     * The time of the newest entry they saw.
+     */
+    body: CookbookActivitySeen;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbook-activity/{cookbookId}/seen';
+};
+
+export type MarkCookbookActivitySeenErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the household neither has the cookbook nor reads it.
+     */
+    404: ProblemDetails;
+};
+
+export type MarkCookbookActivitySeenError = MarkCookbookActivitySeenErrors[keyof MarkCookbookActivitySeenErrors];
+
+export type MarkCookbookActivitySeenResponses = {
+    /**
+     * Entries up to that time are no longer new for them.
+     */
+    204: void;
+};
+
+export type MarkCookbookActivitySeenResponse = MarkCookbookActivitySeenResponses[keyof MarkCookbookActivitySeenResponses];
 
 export type ListCookbooksData = {
     body?: never;

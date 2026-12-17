@@ -92,13 +92,13 @@ public interface IRecipeRepository
     /// Replaces the recipe's title, groups, lines and steps with those of <paramref name="recipe"/>, which carries the next version.
     /// Rows whose ids it names are kept, in their new place and order; the others are removed. Nothing changes and false
     /// comes back when the household has no such recipe or its stored version is not <paramref name="expectedVersion"/>.
-    /// The new state is kept as a version of the recipe's history, saved by <paramref name="savedBy"/>, in the same transaction.
+    /// The new state is kept as a version of the recipe's history, saved by <paramref name="savedBy"/> (an account's id converts to it), in the same transaction.
     /// </summary>
     Task<bool> ReplaceAsync(
         Guid householdId,
         Recipe recipe,
         int expectedVersion,
-        Guid savedBy,
+        RecipeSavedBy savedBy,
         CancellationToken cancellationToken = default
     );
 

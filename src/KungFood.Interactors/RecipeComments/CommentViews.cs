@@ -15,28 +15,17 @@ internal static class CommentViews
         CancellationToken cancellationToken
     )
     {
-        var writers = new Dictionary<Guid, string?>();
-        var houses = new Dictionary<Guid, string?>();
+        var names = new PeopleNames(accounts, households, cancellationToken);
         var views = new List<RecipeCommentView>();
         foreach (var comment in comments)
-        {
-            if (!writers.TryGetValue(comment.WrittenBy, out var writer))
-                writers[comment.WrittenBy] = writer = (
-                    await accounts.FindAsync(comment.WrittenBy, cancellationToken)
-                )?.DisplayName;
-            if (!houses.TryGetValue(comment.WrittenByHouseholdId, out var house))
-                houses[comment.WrittenByHouseholdId] = house = (
-                    await households.FindAsync(comment.WrittenByHouseholdId, cancellationToken)
-                )?.Name;
             views.Add(
                 new RecipeCommentView(
                     comment,
-                    writer,
-                    house,
+                    await names.PersonAsync(comment.WrittenBy),
+                    await names.HouseholdAsync(comment.WrittenByHouseholdId),
                     RecipeCommentRules.MayDelete(comment, callerAccountId, callerHasCookbook)
                 )
             );
-        }
 
         return views;
     }

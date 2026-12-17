@@ -35,3 +35,5 @@ The activity feed, any notice or count of new comments, replies and mentions, ed
 1. **Comments on the recipe itself, across cookbooks.** The same recipe shared with two households would join them in one conversation.
 2. **A foreign key to the recipe's place in the cookbook.** Taking a recipe out would then delete its comments, and putting it back would not bring them.
 3. **Editing a comment.** Deleting and writing again does it, and nobody has to wonder what an edited comment said before.
+
+Added later: the activity and a count of what is new, see [0099](0099-activity-of-a-shared-cookbook.md).

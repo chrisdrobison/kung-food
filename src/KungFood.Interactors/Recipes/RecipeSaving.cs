@@ -8,12 +8,12 @@ namespace KungFood.Interactors.Recipes;
 internal static class RecipeSaving
 {
     /// <summary>
-    /// Saves a recipe of the household as its next version, by <paramref name="accountId"/>, which may belong to another household.
+    /// Saves a recipe of the household as its next version, by <paramref name="savedBy"/>, whose account may belong to another household.
     /// With <paramref name="keepTags"/> the tags in the content are ignored and the recipe keeps the ones it has.
     /// </summary>
     public static async Task<Result<Recipe>> UpdateAsync(
         Guid householdId,
-        Guid accountId,
+        RecipeSavedBy savedBy,
         Guid recipeId,
         int? version,
         RecipeContent content,
@@ -58,7 +58,7 @@ internal static class RecipeSaving
             householdId,
             updated,
             current.Version,
-            accountId,
+            savedBy,
             cancellationToken
         )
             ? Result.Ok(updated)

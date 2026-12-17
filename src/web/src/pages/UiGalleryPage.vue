@@ -197,10 +197,10 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
       <h2 id="g-nav" class="text-lg font-semibold">Nav item</h2>
       <div class="flex max-w-md gap-2">
         <AppNavItem class="flex-1" label="Plan" to="/ui" icon="lucide:calendar-days" layout="stacked" />
-        <AppNavItem class="flex-1" label="Pantry" to="/pantry" icon="lucide:refrigerator" layout="stacked" />
+        <AppNavItem class="flex-1" label="Pantry" to="/pantry" icon="lucide:refrigerator" layout="stacked" :badge="3" accessible-name="Pantry, 3 new" />
       </div>
       <div class="max-w-xs space-y-1">
-        <AppNavItem label="Recipes" to="/recipes" icon="lucide:book-open" />
+        <AppNavItem label="Recipes" to="/recipes" icon="lucide:book-open" :badge="120" accessible-name="Recipes, 120 new" />
         <AppNavItem label="Gallery (current)" to="/ui" icon="lucide:list-checks" />
       </div>
     </section>

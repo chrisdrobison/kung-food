@@ -108,7 +108,14 @@ internal sealed class ArchiveCookbooks(
                     Full(name);
                     break;
                 }
-                await cookbooks.AddRecipeAsync(householdId, id, recipe, now, cancellationToken);
+                await cookbooks.AddRecipeAsync(
+                    householdId,
+                    id,
+                    recipe,
+                    now,
+                    null,
+                    cancellationToken
+                );
                 held.Add(recipe);
                 added++;
             }

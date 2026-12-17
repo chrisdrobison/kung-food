@@ -189,6 +189,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         Guid cookbookId,
         Guid recipeId,
         DateTimeOffset at,
+        Guid? addedBy = null,
         CancellationToken cancellationToken = default
     ) =>
         db.InHouseholdTransactionAsync(
@@ -226,6 +227,8 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                                     .MaxAsync(r => (int?)r.Position, cancellationToken)
                                 ?? -1
                             ) + 1,
+                        AddedAt = addedBy is null ? null : at,
+                        AddedBy = addedBy,
                     }
                 );
                 await db.SaveChangesAsync(cancellationToken);

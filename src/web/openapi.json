@@ -1115,6 +1115,215 @@
         }
       }
     },
+    "/api/households/{householdId}/cookbook-activity": {
+      "get": {
+        "tags": [
+          "CookbookActivity"
+        ],
+        "summary": "Counts what is new in each cookbook that has activity to show.",
+        "description": "The household\u0027s own cookbooks that another household reads, and every cookbook it reads. Each count is of the entries the cookbook\u0027s activity lists, so it is never more than 50. A count of zero is listed.",
+        "operationId": "CountNewCookbookActivity",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One item for each such cookbook, in no set order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CookbookActivityCountItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/cookbook-activity/{cookbookId}": {
+      "get": {
+        "tags": [
+          "CookbookActivity"
+        ],
+        "summary": "Reads what happened in a cookbook: recipes added, recipes changed and comments.",
+        "description": "For the household that has the cookbook, everything; for one that reads it, what happened since it accepted the share.\nReading it does not mark it seen. Taking a recipe out hides its entries, and so does deleting a comment.",
+        "operationId": "GetCookbookActivity",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newest 50 entries, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookbookActivityItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the household neither has the cookbook nor reads it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/cookbook-activity/{cookbookId}/seen": {
+      "put": {
+        "tags": [
+          "CookbookActivity"
+        ],
+        "summary": "Marks a cookbook\u0027s activity seen by the signed-in person.",
+        "description": "Only for them: another member of the household still has it as new.",
+        "operationId": "MarkCookbookActivitySeen",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The time of the newest entry they saw.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookActivitySeen"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookActivitySeen"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookActivitySeen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Entries up to that time are no longer new for them."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the household neither has the cookbook nor reads it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/cookbooks": {
       "get": {
         "tags": [
@@ -10698,6 +10907,125 @@
         },
         "description": "A new role for a share."
       },
+      "CookbookActivityCountItem": {
+        "required": [
+          "cookbookId",
+          "newCount"
+        ],
+        "type": "object",
+        "properties": {
+          "cookbookId": {
+            "type": "string",
+            "description": "The cookbook\u0027s id. Another household\u0027s cookbook is one the household reads.",
+            "format": "uuid"
+          },
+          "newCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of the entries the activity lists are new for the signed-in person. Zero when none.",
+            "format": "int32"
+          }
+        },
+        "description": "How much of a cookbook\u0027s activity is new for the signed-in person."
+      },
+      "CookbookActivityEntryItem": {
+        "required": [
+          "kind",
+          "recipeId",
+          "recipeTitle",
+          "at",
+          "isNew"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "What happened.",
+            "$ref": "#/components/schemas/CookbookActivityKind"
+          },
+          "recipeId": {
+            "type": "string",
+            "description": "The recipe\u0027s id.",
+            "format": "uuid"
+          },
+          "recipeTitle": {
+            "type": "string",
+            "description": "The recipe\u0027s title now."
+          },
+          "at": {
+            "type": "string",
+            "description": "When it happened. For several saves in a row by one person, the last.",
+            "format": "date-time"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "Whether it is new for the signed-in person: another household did it after they last looked."
+          },
+          "personName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who did it, by the name they have now. Absent when their account is gone."
+          },
+          "householdName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name their household has now. Absent when it is gone."
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the comment says, as plain text with its line breaks. Only for a comment."
+          }
+        },
+        "description": "One entry of a cookbook\u0027s activity."
+      },
+      "CookbookActivityItem": {
+        "required": [
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CookbookActivityEntryItem"
+            },
+            "description": "The newest 50 entries, newest first."
+          }
+        },
+        "description": "What happened in a cookbook."
+      },
+      "CookbookActivityKind": {
+        "enum": [
+          "Added",
+          "Changed",
+          "Commented"
+        ],
+        "type": "string",
+        "description": "What happened to a recipe in a cookbook."
+      },
+      "CookbookActivitySeen": {
+        "required": [
+          "through"
+        ],
+        "type": "object",
+        "properties": {
+          "through": {
+            "type": "string",
+            "description": "The time of the newest entry they saw, as the activity gave it. A time in the future counts as now, and a time earlier than the one kept changes nothing.",
+            "format": "date-time"
+          }
+        },
+        "description": "That the signed-in person has looked at a cookbook\u0027s activity."
+      },
       "CookbookChanges": {
         "required": [
           "name",
@@ -16975,6 +17303,9 @@
     },
     {
       "name": "CookLog"
+    },
+    {
+      "name": "CookbookActivity"
     },
     {
       "name": "CookbookShares"

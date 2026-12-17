@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { mountApp } from '@/test/mountApp'
 import AppNavItem from './AppNavItem.vue'
 
-async function mountItem(path: string) {
+async function mountItem(path: string, extra: Record<string, unknown> = {}) {
   const Page = { render: () => null }
   const router = createRouter({
     history: createMemoryHistory(),
@@ -17,7 +17,7 @@ async function mountItem(path: string) {
     ],
   })
   await router.push(path)
-  const wrapper = mountApp(() => h(AppNavItem, { label: 'Plan', to: '/plan', icon: 'lucide:calendar-days' }), {
+  const wrapper = mountApp(() => h(AppNavItem, { label: 'Plan', to: '/plan', icon: 'lucide:calendar-days', ...extra }), {
     plugins: [router],
   })
   await flushPromises()
@@ -57,5 +57,23 @@ describe('AppNavItem', () => {
     const { link } = await mountItem('/')
     link.focus()
     expect(document.activeElement).toBe(link)
+  })
+
+  it('shows no badge at 0 or without one', async () => {
+    expect((await mountItem('/', { badge: 0 })).link.querySelector('[data-nav-badge]')).toBeNull()
+    expect((await mountItem('/')).link.querySelector('[data-nav-badge]')).toBeNull()
+  })
+
+  it('shows the count as a badge that assistive technology skips, so the name carries the count', async () => {
+    const { link } = await mountItem('/', { badge: 3, accessibleName: 'Plan, 3 new' })
+    const badge = link.querySelector('[data-nav-badge]')!
+    expect(badge.textContent?.trim()).toBe('3')
+    expect(badge.getAttribute('aria-hidden')).toBe('true')
+    expect(link.getAttribute('aria-label')).toBe('Plan, 3 new')
+  })
+
+  it('shows 99 as it is and anything above as 99+', async () => {
+    expect((await mountItem('/', { badge: 99 })).link.querySelector('[data-nav-badge]')?.textContent?.trim()).toBe('99')
+    expect((await mountItem('/', { badge: 100 })).link.querySelector('[data-nav-badge]')?.textContent?.trim()).toBe('99+')
   })
 })

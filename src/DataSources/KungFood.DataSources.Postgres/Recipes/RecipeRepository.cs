@@ -409,7 +409,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         Guid householdId,
         Domain.Recipes.Recipe recipe,
         int expectedVersion,
-        Guid savedBy,
+        Domain.Recipes.RecipeSavedBy savedBy,
         CancellationToken cancellationToken = default
     )
     {
