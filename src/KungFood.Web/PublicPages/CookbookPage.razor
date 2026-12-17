@@ -1,0 +1,43 @@
+<PublicShell Head="Head">
+    <header class="band">
+        <div class="wrap">
+            <h1>@Model.Name</h1>
+            @if (Model.Description is not null)
+            {
+                <p class="lede">@Model.Description</p>
+            }
+            <p class="meta">@Model.Count</p>
+        </div>
+    </header>
+    @if (Model.Cards.Count == 0)
+    {
+        <p class="empty wrap">No recipes yet.</p>
+    }
+    else
+    {
+        <ul class="grid">
+            @foreach (var card in Model.Cards)
+            {
+                <li class="card">
+                    <a href="@card.Href">
+                        @if (card.Photo is { } photo)
+                        {
+                            <PublicPicture Photo="photo" Sizes="(min-width: 68rem) 15rem, (min-width: 40rem) 33vw, 100vw" />
+                        }
+                        else
+                        {
+                            <div class="none" aria-hidden="true"></div>
+                        }
+                        <h2>@card.Title</h2>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+</PublicShell>
+
+@code {
+    [Parameter, EditorRequired] public required PageHead Head { get; set; }
+
+    [Parameter, EditorRequired] public required CookbookView Model { get; set; }
+}

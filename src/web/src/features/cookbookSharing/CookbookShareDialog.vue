@@ -10,7 +10,8 @@ import AppInfo from '@/ui/AppInfo.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import type { CookbookShare, ShareRole } from './cookbookSharingSource'
-import { editInfo, editLine, householdLine, linkLine, readLine, roleOptions } from './sharingWords'
+import PublicPageSection from './PublicPageSection.vue'
+import { anotherHouseholdHeading, editInfo, editLine, householdLine, linkLine, readLine, roleOptions } from './sharingWords'
 import { useCookbookShares } from './useCookbookShares'
 
 const props = defineProps<{ cookbookId: string }>()
@@ -61,62 +62,66 @@ const menuOf = (share: CookbookShare): MenuItem[] => {
 
 <template>
   <AppDialog v-model:open="open" title="Share this cookbook">
-    <div ref="root" class="space-y-4" data-cookbook-share>
-      <p class="sr-only" role="status" aria-live="polite" data-cookbook-share-announcement>{{ announcement }}</p>
-      <div class="space-y-2">
-        <AppSegmentedControl v-model="role" label="What they can do" :options="roleOptions" data-cookbook-share-role-choice />
-        <div v-if="role === 'Editor'" class="flex items-center gap-1" data-cookbook-share-edit-line>
-          <p>{{ editLine }}</p>
-          <AppInfo label="About editing"><p>{{ editInfo }}</p></AppInfo>
+    <div class="space-y-6">
+      <section ref="root" class="space-y-4" aria-labelledby="another-household-heading" data-cookbook-share>
+        <p class="sr-only" role="status" aria-live="polite" data-cookbook-share-announcement>{{ announcement }}</p>
+        <h3 id="another-household-heading" class="font-semibold">{{ anotherHouseholdHeading }}</h3>
+        <div class="space-y-2">
+          <AppSegmentedControl v-model="role" label="What they can do" :options="roleOptions" data-cookbook-share-role-choice />
+          <div v-if="role === 'Editor'" class="flex items-center gap-1" data-cookbook-share-edit-line>
+            <p>{{ editLine }}</p>
+            <AppInfo label="About editing"><p>{{ editInfo }}</p></AppInfo>
+          </div>
+          <p v-else data-cookbook-share-read-line>{{ readLine }}</p>
         </div>
-        <p v-else data-cookbook-share-read-line>{{ readLine }}</p>
-      </div>
 
-      <p v-if="!online" id="cookbook-share-offline" class="text-ink-muted" data-cookbook-share-offline>{{ needsConnection }}</p>
-      <AppAlert v-if="problem" data-cookbook-share-problem>{{ problem }}</AppAlert>
+        <p v-if="!online" id="cookbook-share-offline" class="text-ink-muted" data-cookbook-share-offline>{{ needsConnection }}</p>
+        <AppAlert v-if="problem" data-cookbook-share-problem>{{ problem }}</AppAlert>
 
-      <AppButton
-        label="Make a link"
-        :disabled="!online"
-        :loading="working"
-        :aria-describedby="online ? undefined : 'cookbook-share-offline'"
-        data-cookbook-share-make
-        @click="makeAndShow"
-      />
+        <AppButton
+          label="Make a link"
+          :disabled="!online"
+          :loading="working"
+          :aria-describedby="online ? undefined : 'cookbook-share-offline'"
+          data-cookbook-share-make
+          @click="makeAndShow"
+        />
 
-      <div v-if="link" class="space-y-3" data-cookbook-share-made>
-        <AppField label="Link" :model-value="link" readonly autocomplete="off" :input-attrs="{ 'data-cookbook-share-link': '' }" />
-        <AppButton variant="secondary" label="Copy link" data-cookbook-share-copy @click="copyLink" />
-        <p class="text-ink-muted">It works once, for 7 days. You will not see it again.</p>
-      </div>
+        <div v-if="link" class="space-y-3" data-cookbook-share-made>
+          <AppField label="Link" :model-value="link" readonly autocomplete="off" :input-attrs="{ 'data-cookbook-share-link': '' }" />
+          <AppButton variant="secondary" label="Copy link" data-cookbook-share-copy @click="copyLink" />
+          <p class="text-ink-muted">It works once, for 7 days. You will not see it again.</p>
+        </div>
 
-      <ul v-if="shares && shares.length" class="divide-y divide-line" data-cookbook-share-list>
-        <li
-          v-for="share in shares"
-          :key="share.id"
-          class="flex items-center justify-between gap-3 py-2"
-          data-cookbook-share-row
-        >
-          <span class="min-w-0 break-words">
-            <template v-if="share.householdName && share.acceptedAt">
-              <span class="block font-semibold" data-cookbook-share-household>{{ share.householdName }}</span>
-              <span class="block text-sm text-ink-muted">{{ householdLine(share.role, share.acceptedAt) }}</span>
-            </template>
-            <span v-else-if="share.expiresAt" class="block text-sm">{{ linkLine(share.role, share.expiresAt) }}</span>
-          </span>
-          <AppMenu v-if="share.householdName" :label="`More for ${share.householdName}`" :items="menuOf(share)" />
-          <AppButton
-            v-else
-            variant="quiet"
-            class="shrink-0"
-            label="Withdraw"
-            aria-label="Withdraw this link"
-            :disabled="!online || working"
-            data-cookbook-share-end
-            @click="end(share)"
-          />
-        </li>
-      </ul>
+        <ul v-if="shares && shares.length" class="divide-y divide-line" data-cookbook-share-list>
+          <li
+            v-for="share in shares"
+            :key="share.id"
+            class="flex items-center justify-between gap-3 py-2"
+            data-cookbook-share-row
+          >
+            <span class="min-w-0 break-words">
+              <template v-if="share.householdName && share.acceptedAt">
+                <span class="block font-semibold" data-cookbook-share-household>{{ share.householdName }}</span>
+                <span class="block text-sm text-ink-muted">{{ householdLine(share.role, share.acceptedAt) }}</span>
+              </template>
+              <span v-else-if="share.expiresAt" class="block text-sm">{{ linkLine(share.role, share.expiresAt) }}</span>
+            </span>
+            <AppMenu v-if="share.householdName" :label="`More for ${share.householdName}`" :items="menuOf(share)" />
+            <AppButton
+              v-else
+              variant="quiet"
+              class="shrink-0"
+              label="Withdraw"
+              aria-label="Withdraw this link"
+              :disabled="!online || working"
+              data-cookbook-share-end
+              @click="end(share)"
+            />
+          </li>
+        </ul>
+      </section>
+      <PublicPageSection :cookbook-id="cookbookId" :active="open" />
     </div>
     <template #actions>
       <AppButton variant="secondary" label="Close" data-cookbook-share-close @click="open = false" />

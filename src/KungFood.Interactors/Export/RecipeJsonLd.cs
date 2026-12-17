@@ -10,8 +10,13 @@ internal static class RecipeJsonLd
 {
     public const string ContentType = "application/ld+json";
 
-    /// <param name="imagePath">Where the recipe's photo is, relative to the document; null when the document carries no photo.</param>
-    public static byte[] Write(Recipe recipe, string? imagePath = null) =>
+    /// <param name="imagePath">Where the recipe's photo is, relative to the document or absolute; null when the document carries no photo.</param>
+    /// <param name="withKungFoodExtension">False for a document other people read: no ids, versions or provenance of ours.</param>
+    public static byte[] Write(
+        Recipe recipe,
+        string? imagePath = null,
+        bool withKungFoodExtension = true
+    ) =>
         ExportJson.Write(writer =>
         {
             writer.WriteStartObject();
@@ -45,7 +50,8 @@ internal static class RecipeJsonLd
             }
 
             WriteInstructions(writer, recipe);
-            WriteExtension(writer, recipe);
+            if (withKungFoodExtension)
+                WriteExtension(writer, recipe);
             writer.WriteEndObject();
         });
 

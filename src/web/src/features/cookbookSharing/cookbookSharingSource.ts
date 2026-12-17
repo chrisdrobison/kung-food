@@ -2,6 +2,7 @@ import {
   acceptCookbookShare,
   createCookbookShare,
   endCookbookShare,
+  getPublicCookbookLink,
   getSharedCookbook,
   getSharedRecipe,
   leaveSharedCookbook,
@@ -11,6 +12,8 @@ import {
   setCookbookShareRole,
   setSharedCookbookOrder,
   takeRecipeOutOfSharedCookbook,
+  turnOffPublicCookbookLink,
+  turnOnPublicCookbookLink,
   updateSharedRecipe,
   type CookbookShareRole,
   type RecipeDetail,
@@ -74,6 +77,24 @@ export async function makeLink(cookbookId: string, role: ShareRole): Promise<Mad
   const householdId = await useHouseholdStore().resolve()
   const { data } = await createCookbookShare({ path: { householdId, cookbookId }, body: { role } })
   return { id: data.id, token: data.token }
+}
+
+/** The address of a cookbook's public page, or null when it is off. */
+export async function loadPublicPage(cookbookId: string): Promise<string | null> {
+  const householdId = await useHouseholdStore().resolve()
+  const { data } = await getPublicCookbookLink({ path: { householdId, cookbookId } })
+  return data.path ?? null
+}
+
+export async function turnPublicPageOn(cookbookId: string): Promise<string> {
+  const householdId = await useHouseholdStore().resolve()
+  const { data } = await turnOnPublicCookbookLink({ path: { householdId, cookbookId } })
+  return data.path!
+}
+
+export async function turnPublicPageOff(cookbookId: string): Promise<void> {
+  const householdId = await useHouseholdStore().resolve()
+  await turnOffPublicCookbookLink({ path: { householdId, cookbookId } })
 }
 
 export async function changeShareRole(cookbookId: string, shareId: string, role: ShareRole) {

@@ -52,6 +52,7 @@ builder.AddApi();
 builder.AddAuth();
 builder.AddMcp();
 builder.AddOAuth();
+builder.AddPublicPages();
 
 var app = builder.Build();
 

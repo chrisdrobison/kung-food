@@ -74,3 +74,5 @@ ACCEPTANCE_HEADED=1 ./build.ps1 Test-Acceptance   # watch the browser
 ```
 
 A failed scenario leaves `failure.png` and `trace.zip` under `TestResults/acceptance-artifacts/<scenario>/` at the repository root. Open the trace with `pwsh tests/KungFood.Acceptance/bin/Debug/net11.0/playwright.ps1 show-trace <trace.zip>`.
+
+A public page for a cookbook (`Features/PublishingACookbook.feature`, `Screens/PublicPageScreen.cs`, `Support/SignedOutReader.cs`): a member turns on the public page in the share dialog, and a second browser context with no sign-in and JavaScript off opens the link, sees the cookbook and its two recipes in order and opens one.

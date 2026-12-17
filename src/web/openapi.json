@@ -5966,6 +5966,206 @@
         }
       }
     },
+    "/api/households/{householdId}/cookbooks/{cookbookId}/public-link": {
+      "get": {
+        "tags": [
+          "PublicCookbookLinks"
+        ],
+        "summary": "Reads the public link of a cookbook of the household.",
+        "operationId": "GetPublicCookbookLink",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link\u0027s path and when it was made; both are null when the public page is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCookbookLinkStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such cookbook in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "PublicCookbookLinks"
+        ],
+        "summary": "Turns the cookbook\u0027s public page on.",
+        "description": "Any member may. A page that is on answers the link it has, so two members turning it on at once get the same one. Anyone who has the link can read the cookbook and its recipes with no account. The link does not expire; turning the page off ends it, and turning it on again makes a new one.",
+        "operationId": "TurnOnPublicCookbookLink",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link\u0027s path and when it was made.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCookbookLinkStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such cookbook in it. A cookbook of another household is the same response, also when it is shared with this one.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "PublicCookbookLinks"
+        ],
+        "summary": "Turns the cookbook\u0027s public page off.",
+        "description": "The page, its recipes and its photos are not found at once. A page that is off stays off.",
+        "operationId": "TurnOffPublicCookbookLink",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The public page is off."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such cookbook in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/recipes/{recipeId}/photo": {
       "put": {
         "tags": [
@@ -13951,6 +14151,31 @@
           null
         ]
       },
+      "PublicCookbookLinkStatus": {
+        "required": [
+          "path",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page\u0027s path on this server, \u0060/c/{token}\u0060; null when the page is off. Whoever has it can read the cookbook."
+          },
+          "createdAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the link was made; null when the page is off.",
+            "format": "date-time"
+          }
+        },
+        "description": "The public link of a cookbook: where its page is, or nothing when the page is off."
+      },
       "RecipeChangeDetail": {
         "required": [
           "kind",
@@ -16159,6 +16384,9 @@
     },
     {
       "name": "Pantry"
+    },
+    {
+      "name": "PublicCookbookLinks"
     },
     {
       "name": "RecipePhotos"

@@ -9,6 +9,8 @@ const props = withDefaults(
     label?: string
     to?: ButtonProps['to']
     external?: boolean
+    /** Opens the link in a new tab. */
+    newTab?: boolean
     variant?: 'primary' | 'secondary' | 'quiet' | 'danger'
     small?: boolean
     icon?: AppIconName
@@ -40,6 +42,7 @@ const style = computed(() => {
     :label="props.label"
     :to="props.to"
     :external="props.external"
+    :target="props.newTab ? '_blank' : undefined"
     :icon="props.icon"
     :type="props.type"
     :disabled="props.disabled"

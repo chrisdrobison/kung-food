@@ -2372,6 +2372,20 @@ export type ProposedRecipeDetail = {
 export type ProteinGroup = 'Meat' | 'Poultry' | 'Seafood' | 'Legume' | 'Egg';
 
 /**
+ * The public link of a cookbook: where its page is, or nothing when the page is off.
+ */
+export type PublicCookbookLinkStatus = {
+    /**
+     * The page's path on this server, `/c/{token}`; null when the page is off. Whoever has it can read the cookbook.
+     */
+    path: null | string;
+    /**
+     * When the link was made; null when the page is off.
+     */
+    createdAt: null | string;
+};
+
+/**
  * One difference between two versions of a recipe. Kind says which of the other members are set;
  * the rest are null. Quantities are exact fractions, never rounded.
  */
@@ -6749,6 +6763,128 @@ export type RemovePantryStockResponses = {
 };
 
 export type RemovePantryStockResponse = RemovePantryStockResponses[keyof RemovePantryStockResponses];
+
+export type TurnOffPublicCookbookLinkData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/public-link';
+};
+
+export type TurnOffPublicCookbookLinkErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+};
+
+export type TurnOffPublicCookbookLinkError = TurnOffPublicCookbookLinkErrors[keyof TurnOffPublicCookbookLinkErrors];
+
+export type TurnOffPublicCookbookLinkResponses = {
+    /**
+     * The public page is off.
+     */
+    204: void;
+};
+
+export type TurnOffPublicCookbookLinkResponse = TurnOffPublicCookbookLinkResponses[keyof TurnOffPublicCookbookLinkResponses];
+
+export type GetPublicCookbookLinkData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/public-link';
+};
+
+export type GetPublicCookbookLinkErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetPublicCookbookLinkError = GetPublicCookbookLinkErrors[keyof GetPublicCookbookLinkErrors];
+
+export type GetPublicCookbookLinkResponses = {
+    /**
+     * The link's path and when it was made; both are null when the public page is off.
+     */
+    200: PublicCookbookLinkStatus;
+};
+
+export type GetPublicCookbookLinkResponse = GetPublicCookbookLinkResponses[keyof GetPublicCookbookLinkResponses];
+
+export type TurnOnPublicCookbookLinkData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/public-link';
+};
+
+export type TurnOnPublicCookbookLinkErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it. A cookbook of another household is the same response, also when it is shared with this one.
+     */
+    404: ProblemDetails;
+};
+
+export type TurnOnPublicCookbookLinkError = TurnOnPublicCookbookLinkErrors[keyof TurnOnPublicCookbookLinkErrors];
+
+export type TurnOnPublicCookbookLinkResponses = {
+    /**
+     * The link's path and when it was made.
+     */
+    200: PublicCookbookLinkStatus;
+};
+
+export type TurnOnPublicCookbookLinkResponse = TurnOnPublicCookbookLinkResponses[keyof TurnOnPublicCookbookLinkResponses];
 
 export type DeleteRecipePhotoData = {
     body?: never;

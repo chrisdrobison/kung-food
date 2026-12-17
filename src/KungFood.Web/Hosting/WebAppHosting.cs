@@ -11,11 +11,12 @@ internal static class WebAppHosting
     }
 
     // Any path nothing else handles gets the app's index page so deep links reach the client router.
-    // The API, the MCP endpoint, the OAuth endpoints, the API's document and its reference are left out, so an unknown one is a 404 and not a page.
+    // The API, the MCP endpoint, the OAuth endpoints, the API's document and its reference, and the public pages under /c/ are left out,
+    // so an unknown one is a 404 and not a page. /cookbooks is the app's.
     public static WebApplication MapWebApp(this WebApplication app)
     {
         app.MapFallbackToFile(
-            "{*path:regex(^(?!(api|mcp|oauth|\\.well-known|openapi|scalar)(/|$)).*)}",
+            "{*path:regex(^(?!((api|mcp|oauth|\\.well-known|openapi|scalar)(/|$)|c/)).*)}",
             "index.html"
         );
         return app;

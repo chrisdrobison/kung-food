@@ -1,0 +1,83 @@
+<PublicShell Head="Head">
+    <div class="wrap">
+        <nav class="head" aria-label="Cookbook">
+            <a class="back" href="@Model.CookbookHref"><span aria-hidden="true">&larr; </span>@Model.CookbookName</a>
+        </nav>
+        <h1 class="head">@Model.Title</h1>
+        @if (Model.Facts.Count > 0)
+        {
+            <dl class="facts">
+                @foreach (var fact in Model.Facts)
+                {
+                    <div><dt>@fact.Label</dt><dd>@fact.Value</dd></div>
+                }
+            </dl>
+        }
+        @if (Model.Photo is { } photo)
+        {
+            <div class="hero">
+                <PublicPicture Photo="photo" Alt="@Model.Title" Sizes="(min-width: 68rem) 66rem, 100vw" Loading="eager" />
+            </div>
+        }
+        <div class="cols">
+            @if (Model.Ingredients.Count > 0)
+            {
+                <section aria-labelledby="ingredients">
+                    <h2 id="ingredients">Ingredients</h2>
+                    @foreach (var group in Model.Ingredients)
+                    {
+                        @if (group.Name is not null)
+                        {
+                            <h3>@group.Name</h3>
+                        }
+                        <ul class="ingredients">
+                            @foreach (var line in group.Items)
+                            {
+                                <li>@line</li>
+                            }
+                        </ul>
+                    }
+                </section>
+            }
+            @if (Model.Steps.Count > 0)
+            {
+                <section aria-labelledby="steps">
+                    <h2 id="steps">Steps</h2>
+                    @foreach (var group in Model.Steps)
+                    {
+                        @if (group.Name is not null)
+                        {
+                            <h3>@group.Name</h3>
+                        }
+                        <ol class="steps">
+                            @foreach (var step in group.Items)
+                            {
+                                <li>@step</li>
+                            }
+                        </ol>
+                    }
+                </section>
+            }
+        </div>
+        @if (Model.Notes.Count > 0)
+        {
+            <section class="notes" aria-labelledby="notes">
+                <h2 id="notes">Notes</h2>
+                @foreach (var note in Model.Notes)
+                {
+                    <p>@note</p>
+                }
+            </section>
+        }
+        @if (Model.SourceHref is not null)
+        {
+            <p class="source"><a href="@Model.SourceHref" rel="noopener noreferrer nofollow">From @Model.SourceHost</a></p>
+        }
+    </div>
+</PublicShell>
+
+@code {
+    [Parameter, EditorRequired] public required PageHead Head { get; set; }
+
+    [Parameter, EditorRequired] public required RecipeView Model { get; set; }
+}

@@ -28,6 +28,29 @@ public class ServingTheWebApp
     }
 
     [Test]
+    public async Task A_route_that_starts_like_the_public_pages_but_is_not_under_c_is_still_the_app()
+    {
+        using var site = new BuiltSite();
+        using var client = site.CreateClient();
+
+        var response = await client.GetAsync("/cookbooks/join");
+
+        await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo(IndexHtml);
+    }
+
+    [Test]
+    public async Task An_address_under_c_is_the_public_pages_and_never_the_apps_index_page()
+    {
+        using var site = new BuiltSite();
+        using var client = site.CreateClient();
+
+        var response = await client.GetAsync("/c/a/b/c/d");
+
+        await Assert.That((int)response.StatusCode).IsEqualTo(404);
+        await Assert.That(await response.Content.ReadAsStringAsync()).IsNotEqualTo(IndexHtml);
+    }
+
+    [Test]
     public async Task Built_assets_are_served_as_files()
     {
         using var site = new BuiltSite();

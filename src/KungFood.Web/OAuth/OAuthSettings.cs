@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using KungFood.Web.Hosting;
 
 #pragma warning disable CS1591 // public only so a controller can take it; not part of the API document
 
@@ -29,10 +30,7 @@ public sealed record OAuthSettings(
 
     public static OAuthSettings From(IConfiguration configuration)
     {
-        var origin = configuration.GetSection("Passkeys:Origins").Get<string[]>()
-            is { Length: > 0 } origins
-            ? origins[0].TrimEnd('/')
-            : throw new InvalidOperationException("Configuration 'Passkeys:Origins' is missing.");
+        var origin = PublicOrigin.From(configuration);
         if (configuration["OAuth:KeySecret"] is not { Length: >= MinimumSecretLength } secret)
             throw new InvalidOperationException(
                 $"Configuration 'OAuth:KeySecret' is missing or shorter than {MinimumSecretLength} characters."

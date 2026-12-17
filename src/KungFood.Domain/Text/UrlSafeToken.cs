@@ -18,9 +18,10 @@ public static class UrlSafeToken
 
     /// <summary>The SHA-256 of the token. Null for text that cannot be a token <see cref="New"/> made.</summary>
     public static byte[]? HashOf(string? token) =>
-        token is { Length: Length } && token.All(IsUrlSafe)
-            ? SHA256.HashData(Encoding.ASCII.GetBytes(token))
-            : null;
+        IsToken(token) ? SHA256.HashData(Encoding.ASCII.GetBytes(token!)) : null;
+
+    /// <summary>Whether the text has the shape of a token <see cref="New"/> makes.</summary>
+    public static bool IsToken(string? text) => text is { Length: Length } && text.All(IsUrlSafe);
 
     private static bool IsUrlSafe(char c) =>
         c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_';
