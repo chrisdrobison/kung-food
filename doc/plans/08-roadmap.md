@@ -73,7 +73,7 @@ Exit: the planner prefers what is in the house, and another household co-edits a
 ## Phase 4: Reach and polish (open-ended)
 
 1. Voice routes: CalDAV feed, webhooks, Home Assistant, Alexa decision.
-2. Browser extension and share-target import; email-in.
+2. Browser extension and share-target import; email-in. Built (issue 376, [ADR 0100](../decisions/0100-importing-the-page-open-in-the-browser.md)): a bookmark on the import page that hands the page open in the member's browser to Kung Food in a new tab, imported after the member presses Import, with no fetch by the server. Not built: the extension, the phone share target, an iOS route, email-in, and sending the page's photo from the browser (the server still copies it).
 3. Inline widgets in Claude and ChatGPT; directory listing.
 4. Other app importers (Mealie, Tandoor, Copy Me That).
 5. Suggestions workflow on shared recipes.

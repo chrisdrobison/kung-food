@@ -17,6 +17,26 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     [Given("a recipe site publishes the page {string}")]
     public Task GivenARecipeSitePublishes(string page) => site.PublishAsync(page);
 
+    [Given("a recipe site that refuses robots publishes the page {string}")]
+    public Task GivenARecipeSiteRefusingRobotsPublishes(string page) =>
+        site.PublishAsync(page, refusingRobots: true);
+
+    [Given("I have the bookmark from the import page and the recipe page is open in my browser")]
+    public async Task GivenTheRecipePageIsOpen()
+    {
+        await screens.ImportBookmark.TakeTheBookmarkAsync();
+        await screens.ImportBookmark.OpenThePageAsync(site.Recipe);
+    }
+
+    [When("I press the bookmark on the recipe page")]
+    public Task WhenIPressTheBookmark() => screens.ImportBookmark.PressAsync();
+
+    [Then("a new tab asks whether to import this page")]
+    public Task ThenANewTabAsks() => screens.ImportBookmark.ShouldAskToImportAsync();
+
+    [When("I import the open page")]
+    public Task WhenIImportTheOpenPage() => screens.ImportBookmark.ImportTheOpenPageAsync();
+
     [Given("a recipe site publishes the page {string} with a photo")]
     public Task GivenARecipeSitePublishesWithAPhoto(string page) =>
         site.PublishAsync(page, withPhoto: true);

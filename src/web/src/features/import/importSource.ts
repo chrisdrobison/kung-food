@@ -4,6 +4,7 @@ import {
   getImport,
   listImports,
   startFileImport,
+  startPageImport,
   startImport,
   type ImportDetail,
   type ImportListItem,
@@ -41,6 +42,12 @@ export function fileRefusal(file: File | null): string | undefined {
 export async function startFileImportOf(file: File): Promise<ImportDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await startFileImport({ path: { householdId }, body: { file } })).data
+}
+
+export async function startPageImportOf(url: string, html: string): Promise<ImportDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  const page = new File([html], 'page.html', { type: 'text/html' })
+  return (await startPageImport({ path: { householdId }, body: { url, page } })).data
 }
 
 export async function loadImport(importId: string): Promise<ImportDetail> {

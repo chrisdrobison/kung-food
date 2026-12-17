@@ -6,6 +6,11 @@ export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/recipes' },
   { path: '/recipes', name: 'recipes', component: () => import('./pages/RecipesPage.vue') },
   { path: '/recipes/new', name: 'recipe-new', component: () => import('./pages/RecipeNewPage.vue') },
+  {
+    path: '/recipes/import/from-browser',
+    name: 'import-from-browser',
+    component: () => import('./pages/ImportFromBrowserPage.vue'),
+  },
   { path: '/recipes/import', name: 'import-start', component: () => import('./pages/ImportStartPage.vue') },
   { path: '/recipes/import/:importId', name: 'import', component: () => import('./pages/ImportPage.vue'), props: true },
   { path: '/recipes/:recipeId', name: 'recipe', component: () => import('./pages/RecipePage.vue') },

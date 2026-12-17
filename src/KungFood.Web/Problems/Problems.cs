@@ -655,6 +655,20 @@ internal static class Problems
         "The file to import is larger than 10 MB (`ImportRules.FileMaxBytes`), or 50 MB for a Paprika export (`PaprikaRules.FileMaxBytes`), or the request body is larger than 50 MB plus a little for the multipart framing. Nothing is recorded or stored."
     );
 
+    internal static readonly Problem ImportPageInvalid = new(
+        "urn:kungfood:problem:import-page-invalid",
+        "That is not a page that can be imported",
+        StatusCodes.Status400BadRequest,
+        "The page sent from the browser (`POST .../imports/pages`, part `page`) is missing, empty or only whitespace once read as UTF-8. A bad `url` is `import-url-invalid`. Nothing is recorded or stored."
+    );
+
+    internal static readonly Problem ImportPageTooLarge = new(
+        "urn:kungfood:problem:import-page-too-large",
+        "That page is too large to import",
+        StatusCodes.Status413PayloadTooLarge,
+        "The page sent from the browser is larger than 5 MB (`ImportRules.PageMaxBytes`), or the request body is larger than that plus a little for the multipart framing. Nothing is recorded or stored."
+    );
+
     internal static readonly Problem NoSuchImport = new(
         "urn:kungfood:problem:no-such-import",
         "No such import",

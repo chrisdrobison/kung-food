@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import RecipeEditor from '@/features/recipe/editor/RecipeEditor.vue'
 import { aiReviewOf } from '@/features/recipe/editor/aiReview'
 import { draftFromImport } from '@/features/recipe/editor/draftFromImport'
@@ -38,6 +38,12 @@ const retryProblem = ref<string>()
 
 const file = computed(() => detail.value?.kind === 'File')
 const pasted = computed(() => detail.value?.kind === 'Text' || file.value)
+const bookmarkable = computed(
+  () =>
+    !pasted.value &&
+    !detail.value?.parentId &&
+    ['NotAllowedByRobots', 'BadStatus', 'Unreachable', 'TimedOut'].includes(detail.value?.failure?.code ?? ''),
+)
 const scan = computed(() => detail.value?.draft?.method === 'ImageRead')
 const fileName = computed(() => detail.value?.fileName ?? '')
 const progress = computed(() =>
@@ -169,6 +175,10 @@ async function tryAgain() {
           <AppAlert v-if="retryProblem" title="The import was not started">{{ retryProblem }}</AppAlert>
           <p v-if="file && fileName" class="break-all text-ink-muted">{{ fileName }}</p>
           <p v-else-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
+          <p v-if="bookmarkable" data-import-bookmark-hint>
+            Open the page yourself and use
+            <RouterLink to="/recipes/import#bookmark" class="inline-flex min-h-(--kf-hit) items-center underline">the bookmark</RouterLink>.
+          </p>
           <div v-if="parentLink" class="flex flex-wrap gap-3">
             <AppButton :label="`Back to the other recipes in this ${file ? 'file' : 'text'}`" :to="parentLink" data-back-to-choice />
           </div>

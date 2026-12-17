@@ -10,6 +10,9 @@ public static class ImportRules
 
     public const int FileNameMaxLength = 200;
 
+    /// <summary>The largest page a browser may send as the page it has open.</summary>
+    public const int PageMaxBytes = 5 * 1024 * 1024;
+
     /// <summary>The most pages of a scanned PDF a model is asked to read in one call.</summary>
     public const int ScanMaxPages = 10;
 
