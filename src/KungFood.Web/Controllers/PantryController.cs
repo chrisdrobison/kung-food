@@ -1,4 +1,5 @@
 using FluentResults;
+using KungFood.Application.CookLog;
 using KungFood.Application.Pantry;
 using KungFood.Application.Recipes;
 using KungFood.Contracts;
@@ -91,6 +92,43 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     {
         var result = await bus.InvokeAsync<Result<RecipePantryFit>>(
             new GetRecipePantryFit(HttpContext.Caller(), recipeId, today),
+            cancellationToken
+        );
+        return result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+    }
+
+    /// <summary>Reads what the pantry might hold after a recipe is cooked, for the member to confirm.</summary>
+    /// <remarks>
+    /// One row for each catalogue food of the recipe's lines that is have or low somewhere, once, with the one stock it would be taken from: the earliest use-by date, then the first location in the household's order. A stock with an exact amount is proposed with what is left after the recipe's lines at the scale are taken off (zero is out, with no amount); a fraction with a denominator above 1000 is rounded to the nearest thousandth. When that cannot be worked out the stock is proposed unchanged. A stock with no amount of a vegetable, fruit, meat, poultry or seafood goes one step down; any other food stays. Rows with a proposed change come first. Nothing is changed: put the answer in with `PUT .../pantry/stock`.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <param name="scaleNumerator">The scale cooked at, numerator. Omit both parts for 1.</param>
+    /// <param name="scaleDenominator">The scale cooked at, denominator. Omit both parts for 1.</param>
+    /// <response code="200">The rows, empty when nothing the recipe uses is on hand.</response>
+    /// <response code="400">The scale is not above 0, or only one part is given, or a part is above 1,000,000 (`cook-log-scale-invalid`).</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such recipe in it (`no-such-recipe`).</response>
+    [HttpGet("recipes/{recipeId:guid}/use", Name = "GetRecipePantryUse")]
+    [ProducesResponseType<RecipePantryUseDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<RecipePantryUseDetail>> GetRecipeUse(
+        Guid householdId,
+        Guid recipeId,
+        [FromQuery] long? scaleNumerator,
+        [FromQuery] long? scaleDenominator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result<PantryUseProposal>>(
+            new GetRecipePantryUse(
+                HttpContext.Caller(),
+                recipeId,
+                scaleNumerator,
+                scaleDenominator
+            ),
             cancellationToken
         );
         return result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
@@ -243,6 +281,31 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult<PantryDetail>> StockFoods(
         Guid householdId,
         PantryPlacements request,
+        CancellationToken cancellationToken
+    ) =>
+        Answer(
+            await bus.InvokeAsync<Result<PantryView>>(
+                request.ToCommand(HttpContext.Caller()),
+                cancellationToken
+            )
+        );
+
+    /// <summary>Sets the state, amount and use-by day of several stocks, in one change.</summary>
+    /// <remarks>Each entry replaces the state, amount and use-by day of its stock. All or nothing: one refused entry changes none. One version step and one notice; a request that changes nothing answers the pantry as it is, with no new version. Undo is the same call with the earlier values.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="request">1 to 100 entries, each stock at most once.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">There are no entries, more than 100, or a stock twice (`pantry-entries-invalid`); an amount is not an exact fraction above 0 with a unit we know or none (`pantry-amount-invalid`); a use-by day is out of range or on a stock set to out (`pantry-use-by-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or an entry names no such stock in its pantry (`no-such-pantry-stock`).</response>
+    [HttpPut("stock", Name = "SetPantryStocks")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> SetStocks(
+        Guid householdId,
+        PantryStockUpdates request,
         CancellationToken cancellationToken
     ) =>
         Answer(
@@ -460,6 +523,13 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
                     Problems.PantryPhotoTooLarge.Status,
                     Problems.PantryPhotoTooLarge.Refusing(
                         PantryPhotoSizeLimitAttribute.TooLargeDetail
+                    )
+                );
+            case CookLogScaleInvalid refusal:
+                return StatusCode(
+                    Problems.CookLogScaleInvalid.Status,
+                    Problems.CookLogScaleInvalid.Refusing(
+                        $"The scale must be above 0, with a numerator and a denominator of at most {refusal.Limit}."
                     )
                 );
             case NoSuchRecipe:

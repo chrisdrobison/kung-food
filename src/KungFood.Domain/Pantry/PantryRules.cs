@@ -239,13 +239,13 @@ public static class PantryRules
         if (LocationOf(pantry, stockId) is not { } location)
             return PantryChange.Refused(PantryProblem.NoSuchStock);
         var stock = location.Stock.Single(s => s.Id == stockId);
-        if (
-            useBy is { } day
-            && (day < UseByFirst || day > UseByLast || stock.State == StockState.Out)
-        )
+        if (useBy is { } day && !UseByAllowed(day, stock.State))
             return PantryChange.Refused(PantryProblem.UseByInvalid);
         return ChangeStock(pantry, stockId, s => s.UseBy == useBy ? s : s with { UseBy = useBy });
     }
+
+    private static bool UseByAllowed(DateOnly day, StockState state) =>
+        day >= UseByFirst && day <= UseByLast && state != StockState.Out;
 
     /// <summary>
     /// For each catalogue food that is have or low somewhere: the soonest of its dates from <paramref name="today"/> on, and the last day
@@ -283,6 +283,59 @@ public static class PantryRules
                 f.Value.Soonest is { } soonest && soonest.DayNumber - today.DayNumber < DueSoonDays
             )
             .ToDictionary(f => f.Key, f => f.Value.Soonest!.Value);
+
+    public const int EntriesMax = 100;
+
+    /// <summary>
+    /// The state, amount and use-by day of each stock replaced by its entry. All or nothing: 1 to 100 entries, each stock once, each a stock
+    /// of the pantry, with a day that is in range and not on a stock set to out.
+    /// </summary>
+    public static PantryChange SetStocks(
+        HouseholdPantry pantry,
+        IReadOnlyList<PantryStockEntry> entries
+    )
+    {
+        if (
+            entries.Count is 0 or > EntriesMax
+            || entries.Select(e => e.StockId).Distinct().Count() != entries.Count
+        )
+            return PantryChange.Refused(PantryProblem.EntriesInvalid);
+        if (entries.Any(e => LocationOf(pantry, e.StockId) is null))
+            return PantryChange.Refused(PantryProblem.NoSuchStock);
+        if (entries.Any(e => e.UseBy is { } day && !UseByAllowed(day, e.State)))
+            return PantryChange.Refused(PantryProblem.UseByInvalid);
+
+        var wanted = entries.ToDictionary(e => e.StockId);
+        var changed = pantry with
+        {
+            Locations =
+            [
+                .. pantry.Locations.Select(l =>
+                    l with
+                    {
+                        Stock =
+                        [
+                            .. l.Stock.Select(s =>
+                                wanted.TryGetValue(s.Id, out var e)
+                                    ? s with
+                                    {
+                                        State = e.State,
+                                        Amount = e.Amount,
+                                        UseBy = e.UseBy,
+                                    }
+                                    : s
+                            ),
+                        ],
+                    }
+                ),
+            ],
+        };
+        return changed
+            .Locations.Zip(pantry.Locations)
+            .All(p => p.First.Stock.SequenceEqual(p.Second.Stock))
+            ? PantryChange.Unchanged
+            : PantryChange.Kept(changed);
+    }
 
     public static PantryChange SetAmount(HouseholdPantry pantry, Guid stockId, Quantity? amount) =>
         ChangeStock(pantry, stockId, s =>

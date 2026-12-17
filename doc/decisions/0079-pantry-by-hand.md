@@ -30,3 +30,5 @@ Issue 327, the first slice of the pantry ([plan 06](../plans/06-shopping-pantry-
 1. **Row-by-row tables with a change per row.** Whole-aggregate replacement gives one lock, one version and one rule set, as the list does, at the price of rewriting on each change.
 2. **A reorder by one location and a position.** Sending every id is idempotent and has one refusal.
 3. **Matching typed text to a food in the command.** Two ways to find a food, and a wrong match would stock the wrong thing; the member picks.
+
+Added later: cooking proposing what is left is built, see [ADR 0104](0104-what-is-left-after-cooking.md).

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentResults;
+using KungFood.Application.CookLog;
 using KungFood.Application.Models;
 using KungFood.Application.Pantry;
 using KungFood.Application.Recipes;
@@ -209,6 +210,151 @@ public class PantryOverTheApi
         await Assert
             .That(problem.GetProperty("type").GetString())
             .IsEqualTo("urn:kungfood:problem:no-such-recipe");
+    }
+
+    [Test]
+    public async Task What_a_recipe_might_leave_is_a_200_of_rows_with_before_after_used_and_estimate()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<GetRecipePantryUse>(q =>
+                q.Caller.HouseholdId == Household
+                && q.RecipeId == RecipeId
+                && q.ScaleNumerator == 3
+                && q.ScaleDenominator == 2
+            )
+            .RespondWith(
+                Result.Ok(
+                    new PantryUseProposal([
+                        new PantryUseRow(
+                            StockId,
+                            "Flour",
+                            "Cupboard",
+                            new PantryStockValues(
+                                StockState.Have,
+                                Quantity.Exact(1, Unit.Kilogram),
+                                new DateOnly(2026, 12, 18)
+                            ),
+                            new PantryStockValues(
+                                StockState.Have,
+                                Quantity.Exact(new Rational(7, 8), Unit.Kilogram),
+                                new DateOnly(2026, 12, 18)
+                            ),
+                            Quantity.Exact(new Rational(1, 8), Unit.Kilogram),
+                            true
+                        ),
+                        new PantryUseRow(
+                            Guid.NewGuid(),
+                            "Eggs",
+                            "Fridge",
+                            new PantryStockValues(StockState.Low, null, null),
+                            new PantryStockValues(StockState.Out, null, null),
+                            null,
+                            false
+                        ),
+                    ])
+                )
+            );
+
+        var response = await site.Client(Sam)
+            .GetAsync($"{Root}/recipes/{RecipeId}/use?scaleNumerator=3&scaleDenominator=2");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var rows = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rows");
+        await Assert
+            .That(rows[0].GetRawText())
+            .IsEqualTo(
+                $$$"""{"stockId":"{{{StockId}}}","name":"Flour","locationName":"Cupboard","before":{"state":"Have","amount":{"quantity":{"numerator":1,"denominator":1},"unit":"kg"},"useBy":"2026-12-18"},"after":{"state":"Have","amount":{"quantity":{"numerator":7,"denominator":8},"unit":"kg"},"useBy":"2026-12-18"},"estimate":true,"used":{"quantity":{"numerator":1,"denominator":8},"unit":"kg"}}"""
+            );
+        await Assert
+            .That(rows[1].GetProperty("after").GetRawText())
+            .IsEqualTo("""{"state":"Out"}""");
+        await Assert.That(rows[1].TryGetProperty("used", out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task A_used_fraction_too_large_for_an_amount_is_shown_to_the_nearest_thousandth()
+    {
+        using var site = Site();
+        var huge = new Rational(1, System.Numerics.BigInteger.Pow(10, 30) + 1);
+        site.Bus.WhenInvokedMessageOf<GetRecipePantryUse>()
+            .RespondWith(
+                Result.Ok(
+                    new PantryUseProposal([
+                        new PantryUseRow(
+                            StockId,
+                            "Flour",
+                            "Cupboard",
+                            new PantryStockValues(StockState.Have, Quantity.Exact(1), null),
+                            new PantryStockValues(StockState.Have, Quantity.Exact(1), null),
+                            Quantity.Exact(huge + new Rational(1, 2)),
+                            false
+                        ),
+                    ])
+                )
+            );
+
+        var response = await site.Client(Sam).GetAsync($"{Root}/recipes/{RecipeId}/use");
+
+        var rows = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rows");
+        await Assert
+            .That(rows[0].GetProperty("used").GetRawText())
+            .IsEqualTo("""{"quantity":{"numerator":1,"denominator":2}}""");
+    }
+
+    [Test]
+    public async Task Setting_several_stocks_sends_each_entry_with_its_state_amount_and_day_and_answers_the_pantry()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<SetPantryStocks>(c =>
+                c.Caller.HouseholdId == Household
+                && c.Entries.Count == 2
+                && c.Entries[0]
+                    is {
+                        StockId: var first,
+                        State: StockState.Low,
+                        AmountNumerator: 8,
+                        AmountDenominator: 1,
+                        AmountUnit: "kg",
+                        UseBy: { } day,
+                    }
+                && first == StockId
+                && day == new DateOnly(2026, 12, 18)
+                && c.Entries[1]
+                    is {
+                        State: StockState.Out,
+                        AmountNumerator: null,
+                        AmountUnit: null,
+                        UseBy: null
+                    }
+            )
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/stock",
+                new
+                {
+                    entries = new object[]
+                    {
+                        new
+                        {
+                            stockId = StockId,
+                            state = "Low",
+                            amount = new
+                            {
+                                quantity = new { numerator = 8, denominator = 1 },
+                                unit = "kg",
+                            },
+                            useBy = "2026-12-18",
+                        },
+                        new { stockId = Guid.NewGuid(), state = "Out" },
+                    },
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var pantry = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(pantry.GetProperty("version").GetInt64()).IsEqualTo(4);
     }
 
     [Test]
@@ -501,6 +647,12 @@ public class PantryOverTheApi
     [Arguments("MoveStock", "no-such-pantry-location", 404, null)]
     [Arguments("MoveStock", "pantry-food-already-stocked", 409, null)]
     [Arguments("RemoveStock", "no-such-pantry-stock", 404, null)]
+    [Arguments("RecipeUse", "cook-log-scale-invalid", 400, null)]
+    [Arguments("RecipeUse", "no-such-recipe", 404, null)]
+    [Arguments("SetStocks", "pantry-entries-invalid", 400, null)]
+    [Arguments("SetStocks", "pantry-amount-invalid", 400, null)]
+    [Arguments("SetStocks", "pantry-use-by-invalid", 400, null)]
+    [Arguments("SetStocks", "no-such-pantry-stock", 404, null)]
     [Arguments("Photos", "pantry-photos-invalid", 400, null)]
     [Arguments("Photos", "pantry-photo-too-large", 413, null)]
     [Arguments("Photos", "model-budget-spent", 429, null)]
@@ -579,6 +731,8 @@ public class PantryOverTheApi
             "Photos",
             "RecipeFits",
             "RecipeFit",
+            "RecipeUse",
+            "SetStocks",
         ];
 
     private static HttpRequestMessage Request(string endpoint)
@@ -588,6 +742,12 @@ public class PantryOverTheApi
             "Get" => (HttpMethod.Get, Root, null),
             "RecipeFits" => (HttpMethod.Get, $"{Root}/recipes", null),
             "RecipeFit" => (HttpMethod.Get, $"{Root}/recipes/{RecipeId}", null),
+            "RecipeUse" => (HttpMethod.Get, $"{Root}/recipes/{RecipeId}/use", null),
+            "SetStocks" => (
+                HttpMethod.Put,
+                $"{Root}/stock",
+                new { entries = new[] { new { stockId = StockId, state = "Low" } } }
+            ),
             "AddLocation" => (
                 HttpMethod.Post,
                 $"{Root}/locations",
@@ -667,6 +827,17 @@ public class PantryOverTheApi
                             : Result.Fail<PantryPhotoProposal>(refusal)
                     );
                 break;
+            case "RecipeUse":
+                site.Bus.WhenInvokedMessageOf<GetRecipePantryUse>()
+                    .RespondWith(
+                        refusal is null
+                            ? Result.Ok(new PantryUseProposal([]))
+                            : Result.Fail<PantryUseProposal>(refusal)
+                    );
+                break;
+            case "SetStocks":
+                site.Bus.WhenInvokedMessageOf<SetPantryStocks>().RespondWith(answer);
+                break;
             case "AddLocation":
                 site.Bus.WhenInvokedMessageOf<AddPantryLocation>().RespondWith(answer);
                 break;
@@ -722,6 +893,8 @@ public class PantryOverTheApi
             "pantry-use-by-invalid" => new PantryUseByInvalid(),
             "pantry-order-invalid" => new PantryOrderInvalid(),
             "pantry-entries-invalid" => new PantryEntriesInvalid(),
+            "cook-log-scale-invalid" => new CookLogScaleInvalid(1_000_000),
+            "no-such-recipe" => new NoSuchRecipe(),
             "pantry-photos-invalid" => new PantryPhotosInvalid(),
             "pantry-photo-too-large" => new PantryPhotoTooLarge(),
             "model-budget-spent" => new ModelBudgetSpent(1.5m, 1m),

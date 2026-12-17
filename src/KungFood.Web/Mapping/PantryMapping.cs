@@ -53,6 +53,32 @@ internal static class PantryMapping
         this IReadOnlyList<FoodDueSoon> foods
     ) => [.. foods.Select(f => new FoodDueSoonDetail(f.Name, f.UseBy))];
 
+    public static RecipePantryUseDetail ToDetail(this PantryUseProposal proposal) =>
+        new([
+            .. proposal.Rows.Select(r => new PantryUseRowDetail(
+                r.StockId,
+                r.FoodName,
+                r.LocationName,
+                r.Before.ToDetail(),
+                r.After.ToDetail(),
+                r.Estimate,
+                r.Used is { } used ? ToDetail(Shown(used)) : null
+            )),
+        ]);
+
+    private static PantryStockValuesDetail ToDetail(this PantryStockValues values) =>
+        new(
+            Enum.Parse<Contracts.StockState>(values.State.ToString()),
+            values.Amount is { } amount ? ToDetail(amount) : null,
+            values.UseBy
+        );
+
+    // What was used is only shown, so a fraction too large for an amount is rounded rather than left out.
+    private static Quantity Shown(Quantity used) =>
+        used.Lo.Numerator <= long.MaxValue && used.Lo.Denominator <= long.MaxValue
+            ? used
+            : Quantity.Exact(PantryUse.Rounded(used.Lo), used.Unit);
+
     public static PantryPhotoProposalDetail ToDetail(this PantryPhotoProposal proposal) =>
         new(
             [
@@ -90,6 +116,24 @@ internal static class PantryMapping
                 .. (request.Entries ?? []).Select(e => new Domain.Pantry.PantryPlacement(
                     e.LocationId,
                     e.FoodId ?? ""
+                )),
+            ]
+        );
+
+    public static SetPantryStocks ToCommand(
+        this PantryStockUpdates request,
+        Domain.Households.Caller caller
+    ) =>
+        new(
+            caller,
+            [
+                .. (request.Entries ?? []).Select(e => new PantryStockSetting(
+                    e.StockId,
+                    e.State.ToDomain(),
+                    e.Amount?.Quantity?.Numerator,
+                    e.Amount?.Quantity?.Denominator,
+                    e.Amount?.Unit,
+                    e.UseBy
                 )),
             ]
         );

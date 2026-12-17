@@ -107,3 +107,4 @@ A test fails when a file has no row or a row has no file.
 | [0101](0101-sections-in-a-cookbook.md) | Sections in a cookbook: each recipe is in one section or none, and the cookbook's one order stays a flat list | cookbooks, recipes, export, web app | accepted |
 | [0102](0102-suggested-sections.md) | Suggested sections: a model sorts the recipes in no section, code guards the answer, the member accepts | cookbooks, models, web app | accepted |
 | [0103](0103-likely-duplicates-in-a-cookbook.md) | Likely duplicates in a cookbook: code compares the recipes, the member removes the extra ones | cookbooks, imports, web app | accepted |
+| [0104](0104-what-is-left-after-cooking.md) | What is left after cooking: code works out the pantry's change, the member confirms it, one call can undo it | pantry, cook log, kitchen, web app | accepted |

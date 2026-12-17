@@ -4,6 +4,7 @@ import {
   getPantry,
   getRecipePantryFit,
   getRecipePantryFits,
+  getRecipePantryUse,
   movePantryStock,
   proposePantryFoodsFromPhotos,
   removePantryLocation,
@@ -14,15 +15,19 @@ import {
   setPantryStockAmount,
   setPantryStockState,
   setPantryStockUseBy,
+  setPantryStocks,
   stockPantryFood,
   stockPantryFoods,
+  type Fraction,
   type KnownFoodDetail,
   type PantryAmount,
   type PantryDetail,
   type PantryPhotoProposalDetail,
   type PantryPlacement,
+  type PantryStockUpdate,
   type RecipePantryFitDetail,
   type RecipePantryFitsDetail,
+  type RecipePantryUseDetail,
   type StockState,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
@@ -101,6 +106,11 @@ export async function setUseBy(stockId: string, useBy: string | null): Promise<P
   return (await setPantryStockUseBy({ path: { householdId, stockId }, body: { useBy } })).data
 }
 
+export async function setStocks(entries: PantryStockUpdate[]): Promise<PantryDetail> {
+  const householdId = await householdOf()
+  return (await setPantryStocks({ path: { householdId }, body: { entries } })).data
+}
+
 export async function moveStock(stockId: string, locationId: string): Promise<PantryDetail> {
   const householdId = await householdOf()
   return (await movePantryStock({ path: { householdId, stockId }, body: { locationId } })).data
@@ -152,4 +162,10 @@ export async function loadRecipeFits(): Promise<RecipePantryFitsDetail> {
 export async function loadRecipeFit(recipeId: string): Promise<RecipePantryFitDetail> {
   const householdId = await householdOf()
   return (await getRecipePantryFit({ path: { householdId, recipeId }, query: { today: todayLocal() } })).data
+}
+
+/** What the pantry might hold after the recipe is cooked at a scale. Changes nothing. */
+export async function loadRecipeUse(recipeId: string, scale: Fraction): Promise<RecipePantryUseDetail> {
+  const householdId = await householdOf()
+  return (await getRecipePantryUse({ path: { householdId, recipeId }, query: { scaleNumerator: scale.numerator, scaleDenominator: scale.denominator } })).data
 }

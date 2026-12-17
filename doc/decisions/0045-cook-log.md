@@ -36,3 +36,5 @@ Per-eater ratings over time in the planner, a "How did it go?" prompt after a pl
 3. **The cook date as a timestamp.** What matters is the day the person lived, not an instant.
 
 Addendum: the cook log is in the archive and restored by [ADR 0069](0069-cook-log-in-the-archive.md).
+
+Added later: after a new cook is saved the sheet asks what is left in the pantry, see [ADR 0104](0104-what-is-left-after-cooking.md).
