@@ -35,6 +35,16 @@ public sealed class Recipe
 
     public Guid? ProvenanceAssistantTokenId { get; set; }
 
+    public string? CopiedFromHouseholdName { get; set; }
+
+    public Guid? CopiedFromCookbookId { get; set; }
+
+    public Guid? CopiedFromRecipeId { get; set; }
+
+    public int? CopiedFromVersion { get; set; }
+
+    public DateTimeOffset? CopiedFromCopiedAt { get; set; }
+
     public BigInteger? YieldNumerator { get; set; }
 
     public BigInteger? YieldDenominator { get; set; }

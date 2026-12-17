@@ -315,6 +315,49 @@ public class CookbookSharingOverTheApi
     }
 
     [Test]
+    public async Task Saving_a_copy_is_a_201_of_the_new_recipe_with_its_address_and_where_it_came_from()
+    {
+        var copyId = Guid.NewGuid();
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<SaveCopyOfSharedRecipe>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.RecipeId == RecipeId
+            )
+            .RespondWith(
+                Result.Ok(
+                    new Recipe(copyId, "Chili", [], [], Day, Day, 1)
+                    {
+                        CopiedFrom = new CopiedFrom(
+                            "Casey Cook's household",
+                            CookbookId,
+                            RecipeId,
+                            4,
+                            Day
+                        ),
+                    }
+                )
+            );
+
+        var response = await site.Client(Sam)
+            .PostAsync($"{Shared}/{CookbookId}/recipes/{RecipeId}/copy", null);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        await Assert
+            .That(response.Headers.Location!.AbsolutePath)
+            .IsEqualTo($"{Root}/recipes/{copyId}");
+        var copy = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var from = copy.GetProperty("copiedFrom");
+        await Assert
+            .That(from.GetProperty("householdName").GetString())
+            .IsEqualTo("Casey Cook's household");
+        await Assert.That(from.GetProperty("cookbookId").GetGuid()).IsEqualTo(CookbookId);
+        await Assert.That(from.GetProperty("recipeId").GetGuid()).IsEqualTo(RecipeId);
+        await Assert.That(from.GetProperty("copiedAt").GetDateTimeOffset()).IsEqualTo(Day);
+        await Assert.That(from.TryGetProperty("version", out _)).IsFalse();
+    }
+
+    [Test]
     public async Task Taking_a_recipe_out_of_a_shared_cookbook_is_a_204()
     {
         using var site = Site();
@@ -422,6 +465,8 @@ public class CookbookSharingOverTheApi
     )]
     [Arguments("SetSharedCookbookOrder", "no-such-cookbook", 404, null)]
     [Arguments("SetSharedCookbookOrder", "cookbook-order-mismatch", 409, null)]
+    [Arguments("SaveCopyOfSharedRecipe", "no-such-cookbook", 404, null)]
+    [Arguments("SaveCopyOfSharedRecipe", "no-such-recipe", 404, null)]
     [Arguments("GetSharedRecipePhotoImage", "no-such-cookbook", 404, null)]
     [Arguments("GetSharedRecipePhotoImage", "no-such-recipe", 404, null)]
     [Arguments("GetSharedRecipePhotoImage", "no-such-recipe-photo", 404, null)]
@@ -491,6 +536,10 @@ public class CookbookSharingOverTheApi
                 site.Bus.WhenInvokedMessageOf<GetSharedRecipe>()
                     .RespondWith(Result.Fail<Recipe>(refusal));
                 break;
+            case "SaveCopyOfSharedRecipe":
+                site.Bus.WhenInvokedMessageOf<SaveCopyOfSharedRecipe>()
+                    .RespondWith(Result.Fail<Recipe>(refusal));
+                break;
             default:
                 site.Bus.WhenInvokedMessageOf<GetSharedRecipePhotoImage>()
                     .RespondWith(Result.Fail<Blob>(refusal));
@@ -557,6 +606,7 @@ public class CookbookSharingOverTheApi
             "GetSharedCookbook",
             "LeaveSharedCookbook",
             "GetSharedRecipe",
+            "SaveCopyOfSharedRecipe",
             "GetSharedRecipePhotoImage",
         ];
 
@@ -597,6 +647,7 @@ public class CookbookSharingOverTheApi
             "GetSharedCookbook" => (HttpMethod.Get, read, null),
             "LeaveSharedCookbook" => (HttpMethod.Delete, read, null),
             "GetSharedRecipe" => (HttpMethod.Get, $"{read}/recipes/{RecipeId}", null),
+            "SaveCopyOfSharedRecipe" => (HttpMethod.Post, $"{read}/recipes/{RecipeId}/copy", null),
             _ => (HttpMethod.Get, $"{read}/recipes/{RecipeId}/photo/640.avif", null),
         };
         var request = new HttpRequestMessage(method, path);

@@ -329,4 +329,73 @@ public class BringingAnArchiveBackIn
         var mine = await App.Send<IReadOnlyList<ArchiveRestore>>(new ListArchiveRestores(lee));
         await Assert.That(mine.Select(r => r.Id)).IsEquivalentTo([restore.Id]);
     }
+
+    [Test]
+    public async Task Twelve_A_copy_still_names_the_household_it_was_copied_from()
+    {
+        var (sam, lee) = await App.TwoHouseholdsAsync();
+        App.Clock.Set(Today);
+        var copiedFrom = new CopiedFrom(
+            "Casey Cook's household",
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            3,
+            Today.AddDays(-2)
+        );
+        await App.Keep(
+            sam,
+            ExportFixtures.HandwrittenToast(ExportFixtures.OwnIds()) with
+            {
+                CopiedFrom = copiedFrom,
+            }
+        );
+
+        await App.Run(lee, ArchiveFiles.Zip(await App.Download(sam)));
+
+        var brought = await App.Read(lee, (await App.RecipesOf(lee)).Single().Id);
+        await Assert.That(brought.CopiedFrom).IsEqualTo(copiedFrom);
+    }
+
+    [Test]
+    [Arguments(
+        """{"cookbookId":"7d5f2b0e-6b53-4c63-9d3c-0a5a1b8f1c11","recipeId":"0c4f7d7e-2f6a-4b3e-8f43-5a7f0e3d9b22","version":2,"copiedAt":"2026-12-05T09:00:00Z"}"""
+    )]
+    [Arguments(
+        """{"householdName":"","cookbookId":"7d5f2b0e-6b53-4c63-9d3c-0a5a1b8f1c11","recipeId":"0c4f7d7e-2f6a-4b3e-8f43-5a7f0e3d9b22","version":2,"copiedAt":"2026-12-05T09:00:00Z"}"""
+    )]
+    [Arguments(
+        """{"householdName":"Casey","cookbookId":"not an id","recipeId":"0c4f7d7e-2f6a-4b3e-8f43-5a7f0e3d9b22","version":2,"copiedAt":"2026-12-05T09:00:00Z"}"""
+    )]
+    [Arguments(
+        """{"householdName":"Casey","cookbookId":"7d5f2b0e-6b53-4c63-9d3c-0a5a1b8f1c11","recipeId":"00000000-0000-0000-0000-000000000000","version":2,"copiedAt":"2026-12-05T09:00:00Z"}"""
+    )]
+    [Arguments(
+        """{"householdName":"Casey","cookbookId":"7d5f2b0e-6b53-4c63-9d3c-0a5a1b8f1c11","recipeId":"0c4f7d7e-2f6a-4b3e-8f43-5a7f0e3d9b22","version":0,"copiedAt":"2026-12-05T09:00:00Z"}"""
+    )]
+    [Arguments(
+        """{"householdName":"Casey","cookbookId":"7d5f2b0e-6b53-4c63-9d3c-0a5a1b8f1c11","recipeId":"0c4f7d7e-2f6a-4b3e-8f43-5a7f0e3d9b22","version":2}"""
+    )]
+    [Arguments(
+        """{"householdName":"Casey","cookbookId":"7d5f2b0e-6b53-4c63-9d3c-0a5a1b8f1c11","recipeId":"0c4f7d7e-2f6a-4b3e-8f43-5a7f0e3d9b22","version":2,"copiedAt":"yesterday"}"""
+    )]
+    public async Task A_recipe_file_with_a_copiedFrom_that_is_not_one_is_unreadable(
+        string copiedFrom
+    )
+    {
+        var lee = await App.NewHouseholdAsync();
+        var file = ExportFixtures
+            .Expected("handwritten-toast.jsonld")
+            .Replace("\"formatVersion\": 1", $"\"formatVersion\": 1, \"copiedFrom\": {copiedFrom}");
+
+        var restore = await App.Run(
+            lee,
+            ArchiveFiles.Zip(
+                ("manifest.json", ArchiveFiles.Manifest),
+                ("recipes/toast-1.jsonld", ArchiveFiles.Text(file))
+            )
+        );
+
+        await Assert.That(restore.Summary!.Added).IsEqualTo(0);
+        await Assert.That(restore.Summary.Unreadable).Count().IsEqualTo(1);
+    }
 }

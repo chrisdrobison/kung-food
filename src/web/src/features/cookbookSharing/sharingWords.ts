@@ -38,3 +38,7 @@ export const removeRecipeQuestion = (title: string) => `Remove “${title}”?`
 export const removeRecipeWarning = (household: string) => `You cannot add it back. ${household} keeps the recipe.`
 
 export const editingNotice = (household: string) => `You are changing a recipe of ${household}.`
+
+export const saveCopyLabel = 'Save a copy'
+
+export const saveCopyInfo = 'The copy is yours. Later changes to this recipe do not change it.'

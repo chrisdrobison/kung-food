@@ -682,6 +682,7 @@ public static class RecipesHandlers
             UpdatedAt = clock.GetUtcNow(),
             Version = current.Version + 1,
             Provenance = current.Provenance,
+            CopiedFrom = current.CopiedFrom,
         };
         return await recipes.ReplaceAsync(
             householdId,

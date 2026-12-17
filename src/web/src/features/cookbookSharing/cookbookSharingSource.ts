@@ -7,6 +7,7 @@ import {
   leaveSharedCookbook,
   listCookbookShares,
   listSharedCookbooks,
+  saveCopyOfSharedRecipe,
   setCookbookShareRole,
   setSharedCookbookOrder,
   takeRecipeOutOfSharedCookbook,
@@ -17,7 +18,9 @@ import {
   type UpdatedRecipe,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import { offlineEpoch } from '@/features/offline/offlineStore'
 import { recipeFromApi } from '@/features/recipe/recipeFromApi'
+import { keepMadeRecipe } from '@/features/recipe/recipeSource'
 import type { Recipe } from '@/features/recipe/recipeView'
 
 export type ShareRole = CookbookShareRole
@@ -142,4 +145,13 @@ export async function loadSharedRecipeDetail(cookbookId: string, recipeId: strin
 export async function saveSharedRecipe(cookbookId: string, recipeId: string, body: UpdatedRecipe): Promise<RecipeDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await updateSharedRecipe({ path: { householdId, cookbookId, recipeId }, body })).data
+}
+
+/** Saves a copy of the shared recipe as a recipe of this household, kept on the device with its attribution. */
+export async function saveCopyOf(cookbookId: string, recipeId: string): Promise<RecipeDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  const since = offlineEpoch()
+  const { data } = await saveCopyOfSharedRecipe({ path: { householdId, cookbookId, recipeId } })
+  await keepMadeRecipe(data, since)
+  return data
 }

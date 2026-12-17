@@ -21,7 +21,8 @@ internal static class ArchiveReadme
             apps can read it. Ingredients are written exactly as you wrote them.
             Under the "kungFood" key it also holds what schema.org has no place
             for: ingredient groups with quantities as exact fractions, which words
-            of a step link which ingredient, notes and where the recipe came from.
+            of a step link which ingredient, notes, where the recipe came from and,
+            for a copy, whose recipe it was.
             "image", when there is one, is the photo's path relative to the file.
 
         versions/<title>-<id>/<number>.json

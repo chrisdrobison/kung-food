@@ -2449,6 +2449,28 @@ export type RecipeCookbookItem = {
 };
 
 /**
+ * Whose recipe a copy was made from. Set when the copy is saved; later edits never change it, and nothing ties it to the other household, so it stays when the original is gone.
+ */
+export type RecipeCopyOriginDetail = {
+    /**
+     * The name of the household that had the recipe, as it was when the copy was made.
+     */
+    householdName: string;
+    /**
+     * The cookbook the recipe was read in.
+     */
+    cookbookId: string;
+    /**
+     * The original recipe's id. With the cookbook it names the shared recipe's page, which may no longer exist.
+     */
+    recipeId: string;
+    /**
+     * When the copy was made.
+     */
+    copiedAt: string;
+};
+
+/**
  * A recipe with its groups, lines and steps in the order they were given.
  */
 export type RecipeDetail = {
@@ -2512,6 +2534,7 @@ export type RecipeDetail = {
      * Whether any eater of the household has a food they do not eat, so the page can say what its warnings cannot promise. Present with `foodConflicts`.
      */
     householdAvoidsFoods?: null | boolean;
+    copiedFrom?: null | RecipeCopyOriginDetail;
 };
 
 /**
@@ -7612,6 +7635,52 @@ export type UpdateSharedRecipeResponses = {
 };
 
 export type UpdateSharedRecipeResponse = UpdateSharedRecipeResponses[keyof UpdateSharedRecipeResponses];
+
+export type SaveCopyOfSharedRecipeData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks/{cookbookId}/recipes/{recipeId}/copy';
+};
+
+export type SaveCopyOfSharedRecipeErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook. Nothing was saved.
+     */
+    404: ProblemDetails;
+};
+
+export type SaveCopyOfSharedRecipeError = SaveCopyOfSharedRecipeErrors[keyof SaveCopyOfSharedRecipeErrors];
+
+export type SaveCopyOfSharedRecipeResponses = {
+    /**
+     * The new recipe, as `GET` on its own address shows it; `Location` is that address.
+     */
+    201: RecipeDetail;
+};
+
+export type SaveCopyOfSharedRecipeResponse = SaveCopyOfSharedRecipeResponses[keyof SaveCopyOfSharedRecipeResponses];
 
 export type SetSharedCookbookOrderData = {
     /**

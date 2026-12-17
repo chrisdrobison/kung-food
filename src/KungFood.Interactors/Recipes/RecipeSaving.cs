@@ -49,7 +49,11 @@ internal static class RecipeSaving
         if (built.IsFailed)
             return built;
 
-        var updated = built.Value with { Provenance = current.Provenance };
+        var updated = built.Value with
+        {
+            Provenance = current.Provenance,
+            CopiedFrom = current.CopiedFrom,
+        };
         return await recipes.ReplaceAsync(
             householdId,
             updated,
