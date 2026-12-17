@@ -1868,7 +1868,7 @@
         "tags": [
           "Cookbooks"
         ],
-        "summary": "Sets the order of a cookbook\u0027s recipes.",
+        "summary": "Sets the order of a cookbook\u0027s recipes and sections.",
         "operationId": "SetCookbookOrder",
         "parameters": [
           {
@@ -1893,7 +1893,7 @@
           }
         ],
         "requestBody": {
-          "description": "Every recipe the cookbook holds, each once, in the new order.",
+          "description": "The recipes in no section, then each section with its recipes: every recipe and every section the cookbook holds, each once.",
           "content": {
             "application/json": {
               "schema": {
@@ -1915,7 +1915,7 @@
         },
         "responses": {
           "204": {
-            "description": "The cookbook lists its recipes in that order."
+            "description": "The cookbook lists its recipes and sections in that order."
           },
           "400": {
             "description": "The request header is missing.",
@@ -1948,7 +1948,299 @@
             }
           },
           "409": {
-            "description": "The ids are not exactly the recipes the cookbook holds now, each once. Nothing changed.",
+            "description": "The ids are not exactly the recipes and sections the cookbook holds now, each once. Nothing changed.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/cookbooks/{cookbookId}/sections": {
+      "post": {
+        "tags": [
+          "Cookbooks"
+        ],
+        "summary": "Makes an empty section at the end of a cookbook.",
+        "operationId": "AddCookbookSection",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The section\u0027s name.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookbookSection"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookbookSection"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookbookSection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new section, with no recipes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookbookSectionItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is blank or over 80 characters, or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such cookbook in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another section of the cookbook has the same name, ignoring case and accents, or the cookbook already has 50 sections.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/cookbooks/{cookbookId}/sections/{sectionId}": {
+      "put": {
+        "tags": [
+          "Cookbooks"
+        ],
+        "summary": "Renames a section.",
+        "operationId": "RenameCookbookSection",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sectionId",
+            "in": "path",
+            "description": "The section\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The section\u0027s new name.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookbookSection"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookbookSection"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCookbookSection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The section as changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookbookSectionItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is blank or over 80 characters, or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such cookbook in it, or no such section in the cookbook.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another section of the cookbook has the same name, ignoring case and accents.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Cookbooks"
+        ],
+        "summary": "Removes a section. Its recipes stay in the cookbook, at the end of those in no section.",
+        "operationId": "RemoveCookbookSection",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sectionId",
+            "in": "path",
+            "description": "The section\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The section is gone; its recipes are still in the cookbook."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such cookbook in it, or no such section in the cookbook.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -8462,7 +8754,7 @@
         "tags": [
           "SharedCookbooks"
         ],
-        "summary": "Sets the order of the recipes of a cookbook the household may edit.",
+        "summary": "Sets the order of the recipes and sections of a cookbook the household may edit.",
         "operationId": "SetSharedCookbookOrder",
         "parameters": [
           {
@@ -8487,7 +8779,7 @@
           }
         ],
         "requestBody": {
-          "description": "Every recipe the cookbook holds, each once, in the new order.",
+          "description": "The recipes in no section, then each section with its recipes: every recipe and every section the cookbook holds, each once.",
           "content": {
             "application/json": {
               "schema": {
@@ -8509,7 +8801,7 @@
         },
         "responses": {
           "204": {
-            "description": "The cookbook lists its recipes in that order, for both households."
+            "description": "The cookbook lists its recipes and sections in that order, for both households."
           },
           "400": {
             "description": "The request header is missing.",
@@ -8552,7 +8844,7 @@
             }
           },
           "409": {
-            "description": "The ids are not exactly the recipes the cookbook holds now, each once. Nothing changed.",
+            "description": "The ids are not exactly the recipes and sections the cookbook holds now, each once. Nothing changed.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -11147,7 +11439,8 @@
         "required": [
           "id",
           "name",
-          "recipes"
+          "recipes",
+          "sections"
         ],
         "type": "object",
         "properties": {
@@ -11165,7 +11458,14 @@
             "items": {
               "$ref": "#/components/schemas/RecipeListItem"
             },
-            "description": "Its recipes in the cookbook\u0027s own order, shaped as a recipe list shows them."
+            "description": "All its recipes in the cookbook\u0027s own order (those in no section, then each section\u0027s), shaped as a recipe list shows them."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CookbookSectionItem"
+            },
+            "description": "Its sections in order, empty ones too. A recipe that is in none of them is in no section."
           },
           "description": {
             "type": [
@@ -11228,10 +11528,71 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "Every recipe the cookbook holds, each once, first to last. Anything else is refused."
+            "description": "The recipes in no section, first to last."
+          },
+          "sections": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CookbookOrderSection"
+            },
+            "description": "Each section the cookbook has, in order, with its recipes. Absent means none, which a cookbook that has sections refuses."
           }
         },
-        "description": "The order a cookbook\u0027s recipes are to be in."
+        "description": "The order a cookbook\u0027s recipes and sections are to be in."
+      },
+      "CookbookOrderSection": {
+        "required": [
+          "id",
+          "recipeIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The section\u0027s id.",
+            "format": "uuid"
+          },
+          "recipeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The recipes it is to hold, first to last."
+          }
+        },
+        "description": "A section in a cookbook\u0027s order."
+      },
+      "CookbookSectionItem": {
+        "required": [
+          "id",
+          "name",
+          "recipeIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The section\u0027s id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "recipeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Its recipes, first to last. Each is also in the cookbook\u0027s recipes."
+          }
+        },
+        "description": "A section of a cookbook."
       },
       "CookbookShareCreated": {
         "required": [
@@ -13263,6 +13624,22 @@
           }
         },
         "description": "A cookbook to start in the household. It starts with no recipes."
+      },
+      "NewCookbookSection": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name, 1 to 80 characters once trimmed, and not the name of another section of the cookbook, ignoring case and accents."
+          }
+        },
+        "description": "A section to make in a cookbook, or the new name of one."
       },
       "NewCookbookShare": {
         "required": [
@@ -16224,7 +16601,8 @@
           "name",
           "householdName",
           "role",
-          "recipes"
+          "recipes",
+          "sections"
         ],
         "type": "object",
         "properties": {
@@ -16251,6 +16629,13 @@
               "$ref": "#/components/schemas/RecipeListItem"
             },
             "description": "Its recipes in the cookbook\u0027s own order. They carry no tags and no last cooked date."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CookbookSectionItem"
+            },
+            "description": "Its sections in order, empty ones too: an editor needs them to set the order. A recipe that is in none of them is in no section."
           },
           "description": {
             "type": [

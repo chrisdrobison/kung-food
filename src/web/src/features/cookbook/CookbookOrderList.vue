@@ -1,54 +1,79 @@
 <script setup lang="ts">
-import { nextTick } from 'vue'
-import type { RecipeListItem } from '@/api'
-import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import { nextTick, ref } from 'vue'
+import { type Delta } from '@/features/recipe/editor/moves'
 import { moveDelta } from '@/features/recipe/editor/useEditorMoves'
-import RecipeThumbnail from '@/features/recipe/photo/RecipeThumbnail.vue'
 import AppDragHandle from '@/ui/AppDragHandle.vue'
 import AppSortable from '@/ui/AppSortable.vue'
 import { type SortMove, sortItem } from '@/ui/sortable'
-import type { Delta } from './cookbookOrder'
+import { type CookbookLayout, LOOSE } from './cookbookLayout'
+import CookbookOrderRows from './CookbookOrderRows.vue'
 
 const props = defineProps<{
-  recipes: RecipeListItem[]
-  /** Moves a recipe one place; false at the edge. */
+  layout: CookbookLayout
+  /** Moves a recipe one place, on into the next list at the end of one; false at the edge. */
   step: (id: string, delta: Delta) => boolean
+  stepSection: (id: string, delta: Delta) => boolean
   /** Set for a cookbook another household shares, so photos are read through it. */
   cookbookId?: string
 }>()
-const emit = defineEmits<{ drop: [id: string, index: number] }>()
+const emit = defineEmits<{ drop: [move: SortMove]; dropSection: [move: SortMove] }>()
 
-const household = useHouseholdStore()
+const root = ref<HTMLElement | null>(null)
 
-function keydown(event: KeyboardEvent, id: string) {
+const handleOf = (id: string) => root.value?.querySelector<HTMLElement>(`[data-sort-id="${id}"] [data-sort-handle]`)
+
+async function stepRecipe(id: string, delta: Delta) {
+  const focused = document.activeElement as HTMLElement | null
+  if (props.step(id, delta)) {
+    await nextTick()
+    handleOf(id)?.focus()
+  } else focused?.focus()
+}
+
+async function sectionKey(event: KeyboardEvent, id: string) {
   const delta = moveDelta(event)
   if (delta === null) return
   event.preventDefault()
-  const handle = event.currentTarget as HTMLElement | null
-  const list = handle?.closest('ul')
-  if (props.step(id, delta)) void nextTick(() => list?.querySelector<HTMLElement>(`[data-sort-id="${id}"] [data-sort-handle]`)?.focus())
-  else handle?.focus()
+  const focused = event.currentTarget as HTMLElement | null
+  if (props.stepSection(id, delta)) {
+    await nextTick()
+    handleOf(id)?.focus()
+  } else focused?.querySelector<HTMLElement>('[data-sort-handle]')?.focus()
 }
-
-const dropped = (move: SortMove) => emit('drop', move.id, move.index)
 </script>
 
 <template>
-  <AppSortable tag="ul" kind="cookbook-recipe" list-id="cookbook-recipes" class="divide-y divide-line sm:max-w-xl" data-recipe-list @move="dropped">
-    <li
-      v-for="(recipe, at) in recipes"
-      :key="recipe.id"
-      v-bind="sortItem('cookbook-recipe', recipe.id)"
-      class="flex items-center gap-2 py-2"
-      data-cookbook-recipe
-    >
-      <AppDragHandle
-        kind="cookbook-recipe"
-        :aria-label="`Move ${recipe.title}, position ${at + 1} of ${recipes.length}. Press Alt with the up or down arrow to move it.`"
-        @keydown="keydown($event, recipe.id)"
-      />
-      <RecipeThumbnail class="size-10!" :household-id="household.householdId" :recipe-id="recipe.id" :photo="recipe.photo" :cookbook-id="cookbookId" />
-      <span class="min-w-0 flex-1 break-words font-semibold" data-recipe-title>{{ recipe.title }}</span>
-    </li>
-  </AppSortable>
+  <div ref="root" class="sm:max-w-xl" data-order-list>
+    <CookbookOrderRows
+      v-if="layout.sections.length === 0"
+      :list-id="LOOSE"
+      :recipes="layout.loose"
+      :cookbook-id="cookbookId"
+      @drop="emit('drop', $event)"
+      @step="stepRecipe"
+    />
+    <template v-else>
+      <p class="mb-1 font-semibold text-ink-muted" data-order-none>No section</p>
+      <CookbookOrderRows :list-id="LOOSE" :recipes="layout.loose" :cookbook-id="cookbookId" @drop="emit('drop', $event)" @step="stepRecipe" />
+      <AppSortable kind="cookbook-section" list-id="cookbook-sections" class="mt-4 space-y-4" @move="emit('dropSection', $event)">
+        <section
+          v-for="(section, at) in layout.sections"
+          :key="section.id"
+          v-bind="sortItem('cookbook-section', section.id)"
+          role="group"
+          :aria-label="section.name"
+          data-order-section
+        >
+          <div class="mb-1 flex items-center gap-2" @keydown="sectionKey($event, section.id)">
+            <AppDragHandle
+              kind="cookbook-section"
+              :aria-label="`Move ${section.name}, position ${at + 1} of ${layout.sections.length}. Press Alt with the up or down arrow to move it.`"
+            />
+            <h2 class="min-w-0 break-words font-semibold" data-section-name>{{ section.name }}</h2>
+          </div>
+          <CookbookOrderRows :list-id="section.id" :recipes="section.recipes" :cookbook-id="cookbookId" @drop="emit('drop', $event)" @step="stepRecipe" />
+        </section>
+      </AppSortable>
+    </template>
+  </div>
 </template>

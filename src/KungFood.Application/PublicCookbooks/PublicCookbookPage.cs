@@ -2,9 +2,10 @@ using KungFood.Domain.Recipes;
 
 namespace KungFood.Application.PublicCookbooks;
 
-/// <summary>What a public cookbook page shows: its name, description and recipes in order, each with its photo only when that is ready.</summary>
+/// <summary>What a public cookbook page shows: its name, description and recipes in order, each with its photo only when that is ready. <paramref name="Sections"/> are those that hold a recipe; the recipes in none are the others.</summary>
 public sealed record PublicCookbookPage(
     string Name,
     string? Description,
-    IReadOnlyList<RecipeListing> Recipes
+    IReadOnlyList<RecipeListing> Recipes,
+    IReadOnlyList<PublicCookbookSection> Sections
 );

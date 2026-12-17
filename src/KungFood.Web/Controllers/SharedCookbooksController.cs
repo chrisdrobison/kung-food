@@ -251,16 +251,16 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
         return taken.IsSuccess ? NoContent() : Refused(taken);
     }
 
-    /// <summary>Sets the order of the recipes of a cookbook the household may edit.</summary>
+    /// <summary>Sets the order of the recipes and sections of a cookbook the household may edit.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="cookbookId">The cookbook's id.</param>
-    /// <param name="request">Every recipe the cookbook holds, each once, in the new order.</param>
-    /// <response code="204">The cookbook lists its recipes in that order, for both households.</response>
+    /// <param name="request">The recipes in no section, then each section with its recipes: every recipe and every section the cookbook holds, each once.</param>
+    /// <response code="204">The cookbook lists its recipes and sections in that order, for both households.</response>
     /// <response code="400">The request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="403">The household may read the cookbook, not change it.</response>
     /// <response code="404">There is no such household, or the cookbook is not shared with it.</response>
-    /// <response code="409">The ids are not exactly the recipes the cookbook holds now, each once. Nothing changed.</response>
+    /// <response code="409">The ids are not exactly the recipes and sections the cookbook holds now, each once. Nothing changed.</response>
     [HttpPut("{cookbookId:guid}/order", Name = "SetSharedCookbookOrder")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
@@ -276,7 +276,12 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var ordered = await bus.InvokeAsync<Result>(
-            new SetSharedCookbookOrder(HttpContext.Caller(), cookbookId, request.RecipeIds ?? []),
+            new SetSharedCookbookOrder(
+                HttpContext.Caller(),
+                cookbookId,
+                request.RecipeIds ?? [],
+                request.ToDomain()
+            ),
             cancellationToken
         );
         return ordered.IsSuccess ? NoContent() : Refused(ordered);
@@ -332,7 +337,7 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
             CookbookOrderMismatch => StatusCode(
                 Problems.CookbookOrderMismatch.Status,
                 Problems.CookbookOrderMismatch.Refusing(
-                    "That order is not exactly the recipes the cookbook holds now, each once."
+                    "That order is not exactly the recipes and sections the cookbook holds now, each once."
                 )
             ),
             CookbookShareNotUsable => StatusCode(

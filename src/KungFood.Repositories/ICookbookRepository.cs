@@ -14,7 +14,7 @@ public interface ICookbookRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>The cookbook with its recipe ids in order, or null when the household has none with that id.</summary>
+    /// <summary>The cookbook with its recipes in no section and its sections, each in order, or null when the household has none with that id.</summary>
     Task<Cookbook?> FindAsync(
         Guid householdId,
         Guid cookbookId,
@@ -28,7 +28,7 @@ public interface ICookbookRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Adds the cookbook with its recipes in order. False, with nothing kept, when another cookbook of the household has the same name key.</summary>
+    /// <summary>Adds the cookbook with its recipes and sections in order. False, with nothing kept, when another cookbook of the household has the same name key.</summary>
     Task<bool> AddAsync(
         Guid householdId,
         Cookbook cookbook,
@@ -53,7 +53,7 @@ public interface ICookbookRepository
     );
 
     /// <summary>
-    /// Puts the recipe at the end of the cookbook. Nothing changes when it is already there or the household has no such cookbook or recipe.
+    /// Puts the recipe at the end of the recipes in no section. Nothing changes when it is already there or the household has no such cookbook or recipe.
     /// With <paramref name="addedBy"/>, the place keeps who added the recipe and when (<paramref name="at"/>); without it, neither is kept.
     /// </summary>
     Task AddRecipeAsync(
@@ -65,7 +65,7 @@ public interface ICookbookRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Takes the recipe out of the cookbook and closes the gap. Nothing changes when it is not there.</summary>
+    /// <summary>Takes the recipe out of the cookbook, and so out of its section, and closes the gap. Nothing changes when it is not there.</summary>
     Task RemoveRecipeAsync(
         Guid householdId,
         Guid cookbookId,
@@ -74,11 +74,44 @@ public interface ICookbookRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Puts the cookbook's recipes in the order given, which holds each of them once.</summary>
+    /// <summary>
+    /// Puts the cookbook's recipes and sections in the order given: the recipes in no section, then each section with its recipes.
+    /// A recipe or section the order leaves out stays in its section (or in none) and goes last there; an id the cookbook does not hold is ignored.
+    /// </summary>
     Task SetOrderAsync(
         Guid householdId,
         Guid cookbookId,
-        IReadOnlyList<Guid> recipeIds,
+        IReadOnlyList<Guid> unsectionedRecipeIds,
+        IReadOnlyList<CookbookSectionOrder> sections,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Makes an empty section at the end of the cookbook. <see cref="CookbookSectionChange.NameTaken"/> and <see cref="CookbookSectionChange.Full"/> leave everything as it was.</summary>
+    Task<CookbookSectionChange> AddSectionAsync(
+        Guid householdId,
+        Guid cookbookId,
+        CookbookSection section,
+        int limit,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Gives the section a new name, leaving its recipes and place alone.</summary>
+    Task<CookbookSectionChange> RenameSectionAsync(
+        Guid householdId,
+        Guid cookbookId,
+        Guid sectionId,
+        string name,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Removes the section and puts its recipes, in their order, at the end of the recipes in no section. False when there is no such section.</summary>
+    Task<bool> RemoveSectionAsync(
+        Guid householdId,
+        Guid cookbookId,
+        Guid sectionId,
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     );

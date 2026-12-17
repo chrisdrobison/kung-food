@@ -121,7 +121,8 @@ public partial class PublicCookbookPagesOverTheApi
             new PublicCookbookPage(
                 "Weeknights",
                 "Quick and kind.",
-                [Listed(PieId, "Apple pie", Photo(PieId)), Listed(SoupId, "Soup")]
+                [Listed(PieId, "Apple pie", Photo(PieId)), Listed(SoupId, "Soup")],
+                []
             )
         );
 
@@ -154,12 +155,61 @@ public partial class PublicCookbookPagesOverTheApi
     }
 
     [Test]
+    public async Task A_cookbook_with_sections_shows_the_recipes_in_no_section_first_then_each_section_under_its_heading_and_never_an_empty_one()
+    {
+        using var site = Site();
+        var bread = Guid.NewGuid();
+        CookbookIs(
+            site,
+            new PublicCookbookPage(
+                "Weeknights",
+                null,
+                [Listed(PieId, "Apple pie"), Listed(SoupId, "Soup"), Listed(bread, "Rye")],
+                [new PublicCookbookSection("Soups & stews", [SoupId]), new("Bakes", [bread])]
+            )
+        );
+
+        var html = await Html(await site.Client().GetAsync($"/c/{Token}"));
+
+        var first = html.IndexOf("<h3>Apple pie</h3>", StringComparison.Ordinal);
+        var soups = html.IndexOf(
+            "<h2 class=\"part\">Soups &amp; stews</h2>",
+            StringComparison.Ordinal
+        );
+        var soup = html.IndexOf("<h3>Soup</h3>", StringComparison.Ordinal);
+        var bakes = html.IndexOf("<h2 class=\"part\">Bakes</h2>", StringComparison.Ordinal);
+        var rye = html.IndexOf("<h3>Rye</h3>", StringComparison.Ordinal);
+        await Assert.That(first).IsGreaterThan(-1);
+        await Assert.That(first).IsLessThan(soups);
+        await Assert.That(soups).IsLessThan(soup);
+        await Assert.That(soup).IsLessThan(bakes);
+        await Assert.That(bakes).IsLessThan(rye);
+        await Assert.That(html).Contains("3 recipes").And.DoesNotContain("<h2>");
+        await Assert.That(html.Split("<h1>").Length).IsEqualTo(2);
+        await Assert.That(html).DoesNotContain("<script");
+    }
+
+    [Test]
+    public async Task A_cookbook_with_no_sections_keeps_its_recipe_titles_at_the_second_heading_level_and_has_no_section_headings()
+    {
+        using var site = Site();
+        CookbookIs(
+            site,
+            new PublicCookbookPage("Weeknights", null, [Listed(PieId, "Apple pie")], [])
+        );
+
+        var html = await Html(await site.Client().GetAsync($"/c/{Token}"));
+
+        await Assert.That(html).Contains("<h2>Apple pie</h2>").And.DoesNotContain("class=\"part\"");
+    }
+
+    [Test]
     public async Task An_empty_cookbook_says_no_recipes_yet_and_a_single_recipe_is_counted_in_the_singular()
     {
         using var site = Site();
-        CookbookIs(site, new PublicCookbookPage("Weeknights", null, []));
+        CookbookIs(site, new PublicCookbookPage("Weeknights", null, [], []));
         using var other = Site();
-        CookbookIs(other, new PublicCookbookPage("Weeknights", null, [Listed(PieId, "Pie")]));
+        CookbookIs(other, new PublicCookbookPage("Weeknights", null, [Listed(PieId, "Pie")], []));
 
         var empty = await Html(await site.Client().GetAsync($"/c/{Token}"));
         var one = await Html(await other.Client().GetAsync($"/c/{Token}"));
@@ -177,7 +227,8 @@ public partial class PublicCookbookPagesOverTheApi
             new PublicCookbookPage(
                 "Weeknights",
                 "Quick and kind.",
-                [Listed(SoupId, "Soup"), Listed(PieId, "Apple pie", Photo(PieId))]
+                [Listed(SoupId, "Soup"), Listed(PieId, "Apple pie", Photo(PieId))],
+                []
             )
         );
         var request = new HttpRequestMessage(HttpMethod.Get, $"/c/{Token}");
@@ -216,7 +267,8 @@ public partial class PublicCookbookPagesOverTheApi
             new PublicCookbookPage(
                 "Weeknights",
                 null,
-                [Listed(PieId, "Pie"), Listed(SoupId, "Soup")]
+                [Listed(PieId, "Pie"), Listed(SoupId, "Soup")],
+                []
             )
         );
 
@@ -370,7 +422,7 @@ public partial class PublicCookbookPagesOverTheApi
     public async Task Every_page_sends_the_privacy_headers_and_a_content_security_policy_that_allows_its_one_style_by_hash()
     {
         using var site = Site();
-        CookbookIs(site, new PublicCookbookPage("Weeknights", null, []));
+        CookbookIs(site, new PublicCookbookPage("Weeknights", null, [], []));
         RecipeIs(site, PieRecipe());
 
         foreach (var path in new[] { $"/c/{Token}", $"/c/{Token}/{PieId}" })
@@ -404,7 +456,7 @@ public partial class PublicCookbookPagesOverTheApi
     public async Task The_pages_are_read_with_no_account_and_the_token_is_what_the_message_carries()
     {
         using var site = Site();
-        CookbookIs(site, new PublicCookbookPage("Weeknights", null, []));
+        CookbookIs(site, new PublicCookbookPage("Weeknights", null, [], []));
         RecipeIs(site, PieRecipe());
 
         await site.Client().GetAsync($"/c/{Token}");
@@ -421,7 +473,7 @@ public partial class PublicCookbookPagesOverTheApi
     public async Task A_head_request_answers_like_a_get()
     {
         using var site = Site();
-        CookbookIs(site, new PublicCookbookPage("Weeknights", null, []));
+        CookbookIs(site, new PublicCookbookPage("Weeknights", null, [], []));
 
         var response = await site.Client()
             .SendAsync(new HttpRequestMessage(HttpMethod.Head, $"/c/{Token}"));

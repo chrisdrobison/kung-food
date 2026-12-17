@@ -17,7 +17,7 @@ const lentils = item(soupId, 'Lentil soup')
 const bread = item('55555555-0000-4000-8000-000000000001', 'Soda bread')
 const stew = item('55555555-0000-4000-8000-000000000002', 'Bean stew')
 
-let cookbook: { id: string; name: string; description?: string; recipes: ReturnType<typeof item>[] }
+let cookbook: { id: string; name: string; description?: string; recipes: ReturnType<typeof item>[]; sections: unknown[] }
 let listed: { id: string; name: string; recipeCount: number; description?: string }[]
 let holding: { id: string; name: string }[]
 
@@ -64,7 +64,7 @@ const altDown = (el: HTMLElement) =>
   el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true }))
 
 beforeEach(async () => {
-  cookbook = { id: bakeId, name: 'Weeknights', description: 'Quick and easy', recipes: [lentils, bread] }
+  cookbook = { id: bakeId, name: 'Weeknights', description: 'Quick and easy', recipes: [lentils, bread], sections: [] }
   listed = [{ id: bakeId, name: 'Weeknights', recipeCount: 2, description: 'Quick and easy' }]
   holding = [{ id: bakeId, name: 'Weeknights' }]
   localStorage.clear()
@@ -184,7 +184,7 @@ describe('a cookbook page', () => {
     await vi.waitFor(() => expect(rows(app)).toEqual(['Soda bread', 'Lentil soup']))
     await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-announcement]')!.textContent).toBe('Lentil soup moved to position 2 of 2.'))
     await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-saved]')!.textContent?.trim()).toBe('Saved'))
-    expect(await requests(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({ recipeIds: [bread.id, soupId] })
+    expect(await requests(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({ recipeIds: [bread.id, soupId], sections: [] })
     await vi.waitFor(() => expect(document.activeElement).toBe(handle(app, 1)))
   })
 
@@ -280,13 +280,14 @@ describe('a cookbook page', () => {
     await vi.waitFor(() => expect(app.root.querySelector('h1')!.firstChild!.textContent!.trim()).toBe('Busy nights'))
   })
 
-  it('keeps Edit, Change order, Share and Delete in the cookbook menu, with Delete last', async () => {
+  it('keeps Edit, New section, Change order, Share and Delete in the cookbook menu, with Delete last', async () => {
     const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
 
     await openMenu(bookMenu(app))
 
     expect([...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim())).toEqual([
       'Edit name and description',
+      'New section',
       'Change order',
       'Share',
       'Delete cookbook',

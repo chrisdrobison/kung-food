@@ -16,3 +16,5 @@ Issue 300, Phase 2 item 4 of the [roadmap](../plans/08-roadmap.md). Cookbooks ([
 
 1. `get_cookbook` lists every recipe of the cookbook; a cookbook holds at most the app's own limit ([ADR 0041](0041-cookbooks.md)), so no paging is added.
 2. Changing a cookbook (a new cookbook, adding, removing or ordering recipes) stays in the app until a later tool with its own permission.
+
+Added later: `get_cookbook` names each recipe's section, see [0101](0101-sections-in-a-cookbook.md).

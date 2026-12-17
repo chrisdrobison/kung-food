@@ -16,11 +16,23 @@ internal static class PublicPageViews
     )
     {
         var count = PublicPageText.Recipes(page.Recipes.Count);
-        var cards = page
-            .Recipes.Select(r => new CardView(
+        var card = page.Recipes.ToDictionary(
+            r => r.Id,
+            r => new CardView(
                 r.Title,
                 PublicCookbookRules.RecipePath(token, r.Id),
                 PhotoOf(r.Photo, token, r.Id)
+            )
+        );
+        var sectioned = page.Sections.SelectMany(s => s.RecipeIds).ToHashSet();
+        var cards = page
+            .Recipes.Where(r => !sectioned.Contains(r.Id))
+            .Select(r => card[r.Id])
+            .ToList();
+        var sections = page
+            .Sections.Select(s => new CookbookSectionView(
+                s.Name,
+                [.. s.RecipeIds.Select(id => card[id])]
             ))
             .ToList();
         var cover = page
@@ -37,7 +49,7 @@ internal static class PublicPageViews
                 cover,
                 null
             ),
-            new CookbookView(page.Name, description, count, cards)
+            new CookbookView(page.Name, description, count, cards, sections)
         );
     }
 

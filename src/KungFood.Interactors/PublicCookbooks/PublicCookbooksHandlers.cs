@@ -93,11 +93,20 @@ public static class PublicCookbooksHandlers
             photos,
             cancellationToken
         );
+        var shown = listed.Select(r => r.Id).ToHashSet();
         return Result.Ok(
             new PublicCookbookPage(
                 cookbook.Name,
                 cookbook.Description,
-                [.. listed.Select(r => SharedRecipe.Listed(r with { Photo = ReadyOnly(r.Photo) }))]
+                [.. listed.Select(r => SharedRecipe.Listed(r with { Photo = ReadyOnly(r.Photo) }))],
+                [
+                    .. cookbook
+                        .Sections.Select(x => new PublicCookbookSection(
+                            x.Name,
+                            [.. x.RecipeIds.Where(shown.Contains)]
+                        ))
+                        .Where(x => x.RecipeIds.Count > 0),
+                ]
             )
         );
     }

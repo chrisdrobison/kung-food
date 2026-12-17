@@ -1,15 +1,17 @@
 # Cookbooks
 
-Named, ordered collections of a household's recipes. Decision: [ADR 0041](../../../doc/decisions/0041-cookbooks.md).
+Named, ordered collections of a household's recipes. Decisions: [ADR 0041](../../../doc/decisions/0041-cookbooks.md), [ADR 0101](../../../doc/decisions/0101-sections-in-a-cookbook.md).
 
 ## Rules
 
-1. `Cookbook` (Domain) holds its recipe ids in order. Recipes do not know their cookbooks.
+1. `Cookbook` (Domain) holds the recipe ids in no section and its `CookbookSection`s, each with its recipe ids; `RecipeIds` is the whole flat order, computed. Recipes do not know their cookbooks.
 2. `CookbookRules` checks the name and description. `TextKey.Of` (shared with `TagKey`) makes the name key, and `(HouseholdId, NameKey)` is unique.
-3. `ICookbookRepository` is `CookbookRepository` over `Cookbooks` and `CookbookRecipes`: household id on both, cascade from `Recipes` and from `Cookbooks`, a dense `Position`.
-4. `CookbooksHandlers` answers create, update, delete, list, get, add and remove a recipe, set the order, and the cookbooks of a recipe.
+3. `ICookbookRepository` is `CookbookRepository` over `Cookbooks`, `CookbookSections` and `CookbookRecipes`: household id on all, cascade from `Recipes` and from `Cookbooks`, a dense `Position` across the whole cookbook. Every change to places or sections takes the cookbook row lock and renumbers. `CookbookRecipes.SectionId` has no delete action: `RemoveSectionAsync` moves the recipes out first.
+4. `CookbooksHandlers` answers create, update, delete, list, get, add and remove a recipe, make, rename and remove a section, set the order, and the cookbooks of a recipe. Only the household that has the cookbook makes, renames and removes a section; every such change touches `UpdatedAt`.
 5. `AddRecipeToCookbook` passes the caller's account to `AddRecipeAsync`, so the place keeps who added the recipe and when; the archive restore passes none, and a reorder keeps both ([ADR 0099](../../../doc/decisions/0099-activity-of-a-shared-cookbook.md)).
-6. Online only.
+6. An order is the recipes in no section and each section with its recipes: `CookbookRules.IsOrderOf` accepts it only when it holds every recipe and section of the cookbook once. Adding a recipe puts it last in no section; removing a section puts its recipes last in no section. A recipe is moved to another section only by `SetCookbookOrder` or `SetSharedCookbookOrder`, or by removing its section.
+7. A section name is cleaned and checked as the cookbook's (`CleanName`, `NameProblem`) and is unique by key in its cookbook; at most `CookbookRules.MaxSections`.
+8. Online only.
 
 ## Where things are
 

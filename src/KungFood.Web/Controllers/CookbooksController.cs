@@ -17,6 +17,7 @@ namespace KungFood.Web.Controllers;
 [Authorize(Policy = HouseholdMemberPolicy.Name)]
 public sealed class CookbooksController(IMessageBus bus) : ControllerBase
 {
+    private const string SectionRoute = "cookbooks/{cookbookId:guid}/sections/{sectionId:guid}";
     private const string RecipeInCookbook = "cookbooks/{cookbookId:guid}/recipes/{recipeId:guid}";
 
     /// <summary>Lists the household's cookbooks.</summary>
@@ -213,15 +214,15 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
         return removed.IsSuccess ? NoContent() : Refused(removed);
     }
 
-    /// <summary>Sets the order of a cookbook's recipes.</summary>
+    /// <summary>Sets the order of a cookbook's recipes and sections.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="cookbookId">The cookbook's id.</param>
-    /// <param name="request">Every recipe the cookbook holds, each once, in the new order.</param>
-    /// <response code="204">The cookbook lists its recipes in that order.</response>
+    /// <param name="request">The recipes in no section, then each section with its recipes: every recipe and every section the cookbook holds, each once.</param>
+    /// <response code="204">The cookbook lists its recipes and sections in that order.</response>
     /// <response code="400">The request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such cookbook in it.</response>
-    /// <response code="409">The ids are not exactly the recipes the cookbook holds now, each once. Nothing changed.</response>
+    /// <response code="409">The ids are not exactly the recipes and sections the cookbook holds now, each once. Nothing changed.</response>
     [HttpPut("cookbooks/{cookbookId:guid}/order", Name = "SetCookbookOrder")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
@@ -236,10 +237,109 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var ordered = await bus.InvokeAsync<Result>(
-            new SetCookbookOrder(HttpContext.Caller(), cookbookId, request.RecipeIds ?? []),
+            new SetCookbookOrder(
+                HttpContext.Caller(),
+                cookbookId,
+                request.RecipeIds ?? [],
+                request.ToDomain()
+            ),
             cancellationToken
         );
         return ordered.IsSuccess ? NoContent() : Refused(ordered);
+    }
+
+    /// <summary>Makes an empty section at the end of a cookbook.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="request">The section's name.</param>
+    /// <response code="201">The new section, with no recipes.</response>
+    /// <response code="400">The name is blank or over 80 characters, or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    /// <response code="409">Another section of the cookbook has the same name, ignoring case and accents, or the cookbook already has 50 sections.</response>
+    [HttpPost("cookbooks/{cookbookId:guid}/sections", Name = "AddCookbookSection")]
+    [ProducesResponseType<CookbookSectionItem>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<CookbookSectionItem>> AddSection(
+        Guid householdId,
+        Guid cookbookId,
+        NewCookbookSection request,
+        CancellationToken cancellationToken
+    )
+    {
+        var added = await bus.InvokeAsync<Result<CookbookSection>>(
+            new AddCookbookSection(HttpContext.Caller(), cookbookId, request.Name ?? ""),
+            cancellationToken
+        );
+        return added.IsSuccess
+            ? CreatedAtRoute("GetCookbook", new { householdId, cookbookId }, added.Value.ToItem())
+            : Refused(added);
+    }
+
+    /// <summary>Renames a section.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="sectionId">The section's id.</param>
+    /// <param name="request">The section's new name.</param>
+    /// <response code="200">The section as changed.</response>
+    /// <response code="400">The name is blank or over 80 characters, or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, no such cookbook in it, or no such section in the cookbook.</response>
+    /// <response code="409">Another section of the cookbook has the same name, ignoring case and accents.</response>
+    [HttpPut(SectionRoute, Name = "RenameCookbookSection")]
+    [ProducesResponseType<CookbookSectionItem>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<CookbookSectionItem>> RenameSection(
+        Guid householdId,
+        Guid cookbookId,
+        Guid sectionId,
+        NewCookbookSection request,
+        CancellationToken cancellationToken
+    )
+    {
+        var renamed = await bus.InvokeAsync<Result<CookbookSection>>(
+            new RenameCookbookSection(
+                HttpContext.Caller(),
+                cookbookId,
+                sectionId,
+                request.Name ?? ""
+            ),
+            cancellationToken
+        );
+        return renamed.IsSuccess ? Ok(renamed.Value.ToItem()) : Refused(renamed);
+    }
+
+    /// <summary>Removes a section. Its recipes stay in the cookbook, at the end of those in no section.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="sectionId">The section's id.</param>
+    /// <response code="204">The section is gone; its recipes are still in the cookbook.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, no such cookbook in it, or no such section in the cookbook.</response>
+    [HttpDelete(SectionRoute, Name = "RemoveCookbookSection")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> RemoveSection(
+        Guid householdId,
+        Guid cookbookId,
+        Guid sectionId,
+        CancellationToken cancellationToken
+    )
+    {
+        var removed = await bus.InvokeAsync<Result>(
+            new RemoveCookbookSection(HttpContext.Caller(), cookbookId, sectionId),
+            cancellationToken
+        );
+        return removed.IsSuccess ? NoContent() : Refused(removed);
     }
 
     /// <summary>Lists the cookbooks a recipe is in.</summary>
@@ -283,6 +383,36 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
                 invalid.Extensions["reason"] =
                     refusal.Problem == CookbookNameProblem.Blank ? "blank" : "too-long";
                 return StatusCode(Problems.CookbookNameInvalid.Status, invalid);
+            case CookbookSectionNameInvalid refusal:
+                var sectionInvalid = Problems.CookbookSectionNameInvalid.Refusing(
+                    refusal.Problem == CookbookNameProblem.Blank
+                        ? "A section needs a name."
+                        : $"A section's name is at most {CookbookRules.NameMaxLength} characters."
+                );
+                sectionInvalid.Extensions["reason"] =
+                    refusal.Problem == CookbookNameProblem.Blank ? "blank" : "too-long";
+                return StatusCode(Problems.CookbookSectionNameInvalid.Status, sectionInvalid);
+            case CookbookSectionNameTaken:
+                return StatusCode(
+                    Problems.CookbookSectionNameTaken.Status,
+                    Problems.CookbookSectionNameTaken.Refusing(
+                        "Another section of the cookbook has that name, ignoring case and accents."
+                    )
+                );
+            case CookbookSectionsFull refusal:
+                return StatusCode(
+                    Problems.CookbookSectionsFull.Status,
+                    Problems.CookbookSectionsFull.Refusing(
+                        $"A cookbook has at most {refusal.Limit} sections."
+                    )
+                );
+            case NoSuchCookbookSection:
+                return StatusCode(
+                    Problems.NoSuchCookbookSection.Status,
+                    Problems.NoSuchCookbookSection.Refusing(
+                        "There is no section with that id in this cookbook."
+                    )
+                );
             case CookbookNameTaken:
                 return StatusCode(
                     Problems.CookbookNameTaken.Status,
@@ -301,7 +431,7 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
                 return StatusCode(
                     Problems.CookbookOrderMismatch.Status,
                     Problems.CookbookOrderMismatch.Refusing(
-                        "The order must hold exactly the recipes the cookbook has now, each once."
+                        "The order must hold exactly the recipes and sections the cookbook has now, each once."
                     )
                 );
             case CookbookFull refusal:

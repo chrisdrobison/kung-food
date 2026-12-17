@@ -155,7 +155,7 @@ internal static class Problems
         "urn:kungfood:problem:no-such-cookbook",
         "No such cookbook",
         StatusCodes.Status404NotFound,
-        "The household has no cookbook with that id, whether reading, changing, deleting or ordering it, adding or removing a recipe, or filtering the recipe list by it (`cookbook` of `GET .../recipes`), or making, listing or reading shares of it. Another household's cookbook is the same response. For `shared-cookbooks` it is a cookbook that is not shared with the household."
+        "The household has no cookbook with that id, whether reading, changing, deleting or ordering it, adding or removing a recipe or a section, or filtering the recipe list by it (`cookbook` of `GET .../recipes`), or making, listing or reading shares of it. Another household's cookbook is the same response. For `shared-cookbooks` it is a cookbook that is not shared with the household."
     );
 
     internal static readonly Problem CookbookShareNotUsable = new(
@@ -237,9 +237,37 @@ internal static class Problems
 
     internal static readonly Problem CookbookOrderMismatch = new(
         "urn:kungfood:problem:cookbook-order-mismatch",
-        "That order is not the cookbook's recipes",
+        "That order is not the cookbook's recipes and sections",
         StatusCodes.Status409Conflict,
-        "The order sent to `PUT .../cookbooks/{cookbookId}/order`, or to `PUT .../shared-cookbooks/{cookbookId}/order`, is not exactly the recipes the cookbook holds now, each once: one is missing, extra, unknown or repeated. Nothing is changed; read the cookbook again."
+        "The order sent to `PUT .../cookbooks/{cookbookId}/order`, or to `PUT .../shared-cookbooks/{cookbookId}/order`, is not exactly the recipes and sections the cookbook holds now, each once: one is missing, extra, unknown or repeated. Nothing is changed; read the cookbook again."
+    );
+
+    internal static readonly Problem NoSuchCookbookSection = new(
+        "urn:kungfood:problem:no-such-cookbook-section",
+        "No such cookbook section",
+        StatusCodes.Status404NotFound,
+        "The cookbook has no section with that id, whether renaming or removing it. A section of another cookbook is the same response."
+    );
+
+    internal static readonly Problem CookbookSectionNameInvalid = new(
+        "urn:kungfood:problem:cookbook-section-name-invalid",
+        "That is not a name for a section",
+        StatusCodes.Status400BadRequest,
+        "A section's name is blank once trimmed (`reason` is `blank`), or over 80 characters (`reason` is `too-long`)."
+    );
+
+    internal static readonly Problem CookbookSectionNameTaken = new(
+        "urn:kungfood:problem:cookbook-section-name-taken",
+        "The cookbook already has a section of that name",
+        StatusCodes.Status409Conflict,
+        "Making a section, or renaming one, to a name another section of the cookbook has, ignoring case and accents. Renaming a section to its own name in another case is allowed. Another cookbook may have a section of that name."
+    );
+
+    internal static readonly Problem CookbookSectionsFull = new(
+        "urn:kungfood:problem:cookbook-sections-full",
+        "The cookbook has as many sections as it may",
+        StatusCodes.Status409Conflict,
+        "Making a section in a cookbook that already has 50 (`CookbookRules.MaxSections`). Nothing is changed."
     );
 
     internal static readonly Problem CookbookFull = new(

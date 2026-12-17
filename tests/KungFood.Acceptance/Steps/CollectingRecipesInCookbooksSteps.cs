@@ -45,6 +45,17 @@ public sealed class CollectingRecipesInCookbooksSteps(AppScreens screens)
     public Task ThenTheCookbookListsTwo(string a, string b) =>
         screens.Cookbooks.ShouldListInOrderAsync(a, b);
 
+    [When("I make a section named {string}")]
+    public Task WhenIMakeASection(string name) => screens.Cookbooks.MakeSectionAsync(name);
+
+    [When("I move {string} to the section {string}")]
+    public Task WhenIMoveToTheSection(string title, string section) =>
+        screens.Cookbooks.MoveToSectionAsync(title, section);
+
+    [Then("the section {string} lists {string}")]
+    public Task ThenTheSectionLists(string section, string title) =>
+        screens.Cookbooks.ShouldListInSectionAsync(section, title);
+
     [Then("the recipe list still has {string} and {string}")]
     public async Task ThenTheRecipeListStillHas(string a, string b)
     {

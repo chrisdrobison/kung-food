@@ -23,7 +23,7 @@ const answers = (extra: Answers = {}): Answers => ({
   [`GET ${base}/cookbooks`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks/${bakeId}`]: () =>
-    Response.json({ id: bakeId, name: 'Weeknights', householdName: 'The Nguyens', recipes: [] }),
+    Response.json({ id: bakeId, name: 'Weeknights', householdName: 'The Nguyens', recipes: [], sections: [] }),
   [`POST ${base}/shared-cookbooks/accept`]: async (request) => {
     accepted.push(await request.json())
     return Response.json({ id: bakeId, name: 'Weeknights', recipeCount: 0, householdName: 'The Nguyens' })

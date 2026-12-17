@@ -333,9 +333,13 @@ export type CookbookDetail = {
      */
     name: string;
     /**
-     * Its recipes in the cookbook's own order, shaped as a recipe list shows them.
+     * All its recipes in the cookbook's own order (those in no section, then each section's), shaped as a recipe list shows them.
      */
     recipes: Array<RecipeListItem>;
+    /**
+     * Its sections in order, empty ones too. A recipe that is in none of them is in no section.
+     */
+    sections: Array<CookbookSectionItem>;
     /**
      * What it is for. Absent when it has none.
      */
@@ -365,13 +369,49 @@ export type CookbookListItem = {
 };
 
 /**
- * The order a cookbook's recipes are to be in.
+ * The order a cookbook's recipes and sections are to be in.
  */
 export type CookbookOrder = {
     /**
-     * Every recipe the cookbook holds, each once, first to last. Anything else is refused.
+     * The recipes in no section, first to last.
      */
     recipeIds: null | Array<string>;
+    /**
+     * Each section the cookbook has, in order, with its recipes. Absent means none, which a cookbook that has sections refuses.
+     */
+    sections?: null | Array<CookbookOrderSection>;
+};
+
+/**
+ * A section in a cookbook's order.
+ */
+export type CookbookOrderSection = {
+    /**
+     * The section's id.
+     */
+    id: string;
+    /**
+     * The recipes it is to hold, first to last.
+     */
+    recipeIds: Array<string>;
+};
+
+/**
+ * A section of a cookbook.
+ */
+export type CookbookSectionItem = {
+    /**
+     * The section's id.
+     */
+    id: string;
+    /**
+     * Its name.
+     */
+    name: string;
+    /**
+     * Its recipes, first to last. Each is also in the cookbook's recipes.
+     */
+    recipeIds: Array<string>;
 };
 
 /**
@@ -1506,6 +1546,16 @@ export type NewCookbook = {
      * What it is for, up to 500 characters. Omitted or blank means none.
      */
     description: null | string;
+};
+
+/**
+ * A section to make in a cookbook, or the new name of one.
+ */
+export type NewCookbookSection = {
+    /**
+     * Its name, 1 to 80 characters once trimmed, and not the name of another section of the cookbook, ignoring case and accents.
+     */
+    name: null | string;
 };
 
 /**
@@ -3018,6 +3068,10 @@ export type SharedCookbookDetail = {
      * Its recipes in the cookbook's own order. They carry no tags and no last cooked date.
      */
     recipes: Array<RecipeListItem>;
+    /**
+     * Its sections in order, empty ones too: an editor needs them to set the order. A recipe that is in none of them is in no section.
+     */
+    sections: Array<CookbookSectionItem>;
     /**
      * What it is for. Absent when it has none.
      */
@@ -4688,7 +4742,7 @@ export type AddRecipeToCookbookResponse = AddRecipeToCookbookResponses[keyof Add
 
 export type SetCookbookOrderData = {
     /**
-     * Every recipe the cookbook holds, each once, in the new order.
+     * The recipes in no section, then each section with its recipes: every recipe and every section the cookbook holds, each once.
      */
     body: CookbookOrder;
     path: {
@@ -4719,7 +4773,7 @@ export type SetCookbookOrderErrors = {
      */
     404: ProblemDetails;
     /**
-     * The ids are not exactly the recipes the cookbook holds now, each once. Nothing changed.
+     * The ids are not exactly the recipes and sections the cookbook holds now, each once. Nothing changed.
      */
     409: ProblemDetails;
 };
@@ -4728,12 +4782,160 @@ export type SetCookbookOrderError = SetCookbookOrderErrors[keyof SetCookbookOrde
 
 export type SetCookbookOrderResponses = {
     /**
-     * The cookbook lists its recipes in that order.
+     * The cookbook lists its recipes and sections in that order.
      */
     204: void;
 };
 
 export type SetCookbookOrderResponse = SetCookbookOrderResponses[keyof SetCookbookOrderResponses];
+
+export type AddCookbookSectionData = {
+    /**
+     * The section's name.
+     */
+    body: NewCookbookSection;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/sections';
+};
+
+export type AddCookbookSectionErrors = {
+    /**
+     * The name is blank or over 80 characters, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+    /**
+     * Another section of the cookbook has the same name, ignoring case and accents, or the cookbook already has 50 sections.
+     */
+    409: ProblemDetails;
+};
+
+export type AddCookbookSectionError = AddCookbookSectionErrors[keyof AddCookbookSectionErrors];
+
+export type AddCookbookSectionResponses = {
+    /**
+     * The new section, with no recipes.
+     */
+    201: CookbookSectionItem;
+};
+
+export type AddCookbookSectionResponse = AddCookbookSectionResponses[keyof AddCookbookSectionResponses];
+
+export type RemoveCookbookSectionData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The section's id.
+         */
+        sectionId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/sections/{sectionId}';
+};
+
+export type RemoveCookbookSectionErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such cookbook in it, or no such section in the cookbook.
+     */
+    404: ProblemDetails;
+};
+
+export type RemoveCookbookSectionError = RemoveCookbookSectionErrors[keyof RemoveCookbookSectionErrors];
+
+export type RemoveCookbookSectionResponses = {
+    /**
+     * The section is gone; its recipes are still in the cookbook.
+     */
+    204: void;
+};
+
+export type RemoveCookbookSectionResponse = RemoveCookbookSectionResponses[keyof RemoveCookbookSectionResponses];
+
+export type RenameCookbookSectionData = {
+    /**
+     * The section's new name.
+     */
+    body: NewCookbookSection;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The section's id.
+         */
+        sectionId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/sections/{sectionId}';
+};
+
+export type RenameCookbookSectionErrors = {
+    /**
+     * The name is blank or over 80 characters, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such cookbook in it, or no such section in the cookbook.
+     */
+    404: ProblemDetails;
+    /**
+     * Another section of the cookbook has the same name, ignoring case and accents.
+     */
+    409: ProblemDetails;
+};
+
+export type RenameCookbookSectionError = RenameCookbookSectionErrors[keyof RenameCookbookSectionErrors];
+
+export type RenameCookbookSectionResponses = {
+    /**
+     * The section as changed.
+     */
+    200: CookbookSectionItem;
+};
+
+export type RenameCookbookSectionResponse = RenameCookbookSectionResponses[keyof RenameCookbookSectionResponses];
 
 export type ListCookbooksOfRecipeData = {
     body?: never;
@@ -8257,7 +8459,7 @@ export type SaveCopyOfSharedRecipeResponse = SaveCopyOfSharedRecipeResponses[key
 
 export type SetSharedCookbookOrderData = {
     /**
-     * Every recipe the cookbook holds, each once, in the new order.
+     * The recipes in no section, then each section with its recipes: every recipe and every section the cookbook holds, each once.
      */
     body: CookbookOrder;
     path: {
@@ -8292,7 +8494,7 @@ export type SetSharedCookbookOrderErrors = {
      */
     404: ProblemDetails;
     /**
-     * The ids are not exactly the recipes the cookbook holds now, each once. Nothing changed.
+     * The ids are not exactly the recipes and sections the cookbook holds now, each once. Nothing changed.
      */
     409: ProblemDetails;
 };
@@ -8301,7 +8503,7 @@ export type SetSharedCookbookOrderError = SetSharedCookbookOrderErrors[keyof Set
 
 export type SetSharedCookbookOrderResponses = {
     /**
-     * The cookbook lists its recipes in that order, for both households.
+     * The cookbook lists its recipes and sections in that order, for both households.
      */
     204: void;
 };

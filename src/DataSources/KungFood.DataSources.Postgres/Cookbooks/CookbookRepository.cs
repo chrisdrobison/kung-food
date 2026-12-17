@@ -1,4 +1,5 @@
 using KungFood.Domain.Cookbooks;
+using KungFood.Domain.Text;
 using KungFood.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -53,13 +54,20 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                 if (row is null)
                     return null;
 
-                var recipeIds = await db
+                var sections = await db
+                    .CookbookSections.AsNoTracking()
+                    .Where(x => x.HouseholdId == householdId && x.CookbookId == cookbookId)
+                    .OrderBy(x => x.Position)
+                    .ThenBy(x => x.Id)
+                    .ToListAsync(cancellationToken);
+                var placed = await db
                     .CookbookRecipes.AsNoTracking()
                     .Where(r => r.HouseholdId == householdId && r.CookbookId == cookbookId)
                     .OrderBy(r => r.Position)
                     .ThenBy(r => r.RecipeId)
-                    .Select(r => r.RecipeId)
+                    .Select(r => new { r.RecipeId, r.SectionId })
                     .ToListAsync(cancellationToken);
+                var bySection = placed.ToLookup(r => r.SectionId);
                 return (Domain.Cookbooks.Cookbook?)
                     new Domain.Cookbooks.Cookbook(
                         row.Id,
@@ -67,7 +75,14 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                         row.Description,
                         row.CreatedAt,
                         row.UpdatedAt,
-                        recipeIds
+                        [.. bySection[null].Select(r => r.RecipeId)],
+                        [
+                            .. sections.Select(x => new Domain.Cookbooks.CookbookSection(
+                                x.Id,
+                                x.Name,
+                                [.. bySection[x.Id].Select(r => r.RecipeId)]
+                            )),
+                        ]
                     );
             },
             cancellationToken
@@ -113,17 +128,43 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                             UpdatedAt = cookbook.UpdatedAt,
                         }
                     );
-                    db.CookbookRecipes.AddRange(
-                        cookbook.RecipeIds.Select(
-                            (recipeId, position) =>
-                                new CookbookRecipe
+                    db.CookbookSections.AddRange(
+                        cookbook.Sections.Select(
+                            (section, position) =>
+                                new CookbookSection
                                 {
                                     HouseholdId = householdId,
                                     CookbookId = cookbook.Id,
-                                    RecipeId = recipeId,
+                                    Id = section.Id,
+                                    Name = section.Name,
+                                    NameKey = section.NameKey,
                                     Position = position,
                                 }
                         )
+                    );
+                    db.CookbookRecipes.AddRange(
+                        cookbook
+                            .UnsectionedRecipeIds.Select(id =>
+                                (RecipeId: id, SectionId: (Guid?)null)
+                            )
+                            .Concat(
+                                cookbook.Sections.SelectMany(section =>
+                                    section.RecipeIds.Select(id =>
+                                        (RecipeId: id, SectionId: (Guid?)section.Id)
+                                    )
+                                )
+                            )
+                            .Select(
+                                (placed, position) =>
+                                    new CookbookRecipe
+                                    {
+                                        HouseholdId = householdId,
+                                        CookbookId = cookbook.Id,
+                                        RecipeId = placed.RecipeId,
+                                        SectionId = placed.SectionId,
+                                        Position = position,
+                                    }
+                            )
                     );
                     return db.SaveChangesAsync(cancellationToken);
                 },
@@ -212,25 +253,18 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                 )
                     return 0;
 
-                db.CookbookRecipes.Add(
-                    new CookbookRecipe
-                    {
-                        HouseholdId = householdId,
-                        CookbookId = cookbookId,
-                        RecipeId = recipeId,
-                        Position =
-                            (
-                                await db
-                                    .CookbookRecipes.Where(r =>
-                                        r.HouseholdId == householdId && r.CookbookId == cookbookId
-                                    )
-                                    .MaxAsync(r => (int?)r.Position, cancellationToken)
-                                ?? -1
-                            ) + 1,
-                        AddedAt = addedBy is null ? null : at,
-                        AddedBy = addedBy,
-                    }
-                );
+                var (_, rows) = await ReadPlacesAsync(householdId, cookbookId, cancellationToken);
+                var added = new CookbookRecipe
+                {
+                    HouseholdId = householdId,
+                    CookbookId = cookbookId,
+                    RecipeId = recipeId,
+                    AddedAt = addedBy is null ? null : at,
+                    AddedBy = addedBy,
+                };
+                db.CookbookRecipes.Add(added);
+                rows.Insert(rows.Count(r => r.SectionId is null), added);
+                Renumber(rows);
                 await db.SaveChangesAsync(cancellationToken);
                 return await TouchAsync(householdId, cookbookId, at, cancellationToken);
             },
@@ -261,15 +295,8 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                 if (removed == 0)
                     return 0;
 
-                var remaining = await db
-                    .CookbookRecipes.Where(r =>
-                        r.HouseholdId == householdId && r.CookbookId == cookbookId
-                    )
-                    .OrderBy(r => r.Position)
-                    .ThenBy(r => r.RecipeId)
-                    .ToListAsync(cancellationToken);
-                for (var position = 0; position < remaining.Count; position++)
-                    remaining[position].Position = position;
+                var (_, rows) = await ReadPlacesAsync(householdId, cookbookId, cancellationToken);
+                Renumber(rows);
                 await db.SaveChangesAsync(cancellationToken);
                 return await TouchAsync(householdId, cookbookId, at, cancellationToken);
             },
@@ -279,7 +306,8 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
     public Task SetOrderAsync(
         Guid householdId,
         Guid cookbookId,
-        IReadOnlyList<Guid> recipeIds,
+        IReadOnlyList<Guid> unsectionedRecipeIds,
+        IReadOnlyList<CookbookSectionOrder> sections,
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
@@ -290,23 +318,185 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                 if (!await LockAsync(householdId, cookbookId, cancellationToken))
                     return 0;
 
-                var rows = await db
-                    .CookbookRecipes.Where(r =>
-                        r.HouseholdId == householdId && r.CookbookId == cookbookId
-                    )
-                    .ToListAsync(cancellationToken);
-                var placed = recipeIds
-                    .Select((id, position) => (id, position))
-                    .ToDictionary(p => p.id, p => p.position);
-                var next = recipeIds.Count;
-                foreach (
-                    var row in rows.OrderBy(r => placed.ContainsKey(r.RecipeId) ? 0 : 1)
-                        .ThenBy(r => r.Position)
-                        .ThenBy(r => r.RecipeId)
-                )
-                    row.Position = placed.TryGetValue(row.RecipeId, out var place) ? place : next++;
+                var (held, rows) = await ReadPlacesAsync(
+                    householdId,
+                    cookbookId,
+                    cancellationToken
+                );
+                var rowOf = rows.ToDictionary(r => r.RecipeId);
+                var sectionOf = held.ToDictionary(x => x.Id);
+                var placed = new HashSet<Guid>();
+                List<CookbookRecipe> TakeFrom(IEnumerable<Guid> ids) =>
+                    [
+                        .. ids.Where(id => rowOf.ContainsKey(id) && placed.Add(id))
+                            .Select(id => rowOf[id]),
+                    ];
+
+                var given = sections
+                    .Where(x => sectionOf.ContainsKey(x.Id))
+                    .DistinctBy(x => x.Id)
+                    .ToList();
+                var inSection = given.ToDictionary(x => x.Id, x => TakeFrom(x.RecipeIds));
+                var none = TakeFrom(unsectionedRecipeIds);
+                var sectionOrder = given
+                    .Select(x => sectionOf[x.Id])
+                    .Concat(held.Where(x => !inSection.ContainsKey(x.Id)))
+                    .ToList();
+                foreach (var x in sectionOrder)
+                    inSection.TryAdd(x.Id, []);
+                foreach (var row in rows.Where(r => !placed.Contains(r.RecipeId)))
+                    (row.SectionId is { } own ? inSection[own] : none).Add(row);
+
+                foreach (var (x, position) in sectionOrder.Select((x, i) => (x, i)))
+                    x.Position = position;
+                foreach (var row in none)
+                    row.SectionId = null;
+                foreach (var (id, members) in inSection)
+                foreach (var row in members)
+                    row.SectionId = id;
+                Renumber([.. none, .. sectionOrder.SelectMany(x => inSection[x.Id])]);
                 await db.SaveChangesAsync(cancellationToken);
                 return await TouchAsync(householdId, cookbookId, at, cancellationToken);
+            },
+            cancellationToken
+        );
+
+    public async Task<CookbookSectionChange> AddSectionAsync(
+        Guid householdId,
+        Guid cookbookId,
+        Domain.Cookbooks.CookbookSection section,
+        int limit,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            return await db.InHouseholdTransactionAsync(
+                householdId,
+                async () =>
+                {
+                    if (!await LockAsync(householdId, cookbookId, cancellationToken))
+                        return CookbookSectionChange.Missing;
+
+                    var count = await db.CookbookSections.CountAsync(
+                        x => x.HouseholdId == householdId && x.CookbookId == cookbookId,
+                        cancellationToken
+                    );
+                    if (count >= limit)
+                        return CookbookSectionChange.Full;
+
+                    db.CookbookSections.Add(
+                        new CookbookSection
+                        {
+                            HouseholdId = householdId,
+                            CookbookId = cookbookId,
+                            Id = section.Id,
+                            Name = section.Name,
+                            NameKey = section.NameKey,
+                            Position = count,
+                        }
+                    );
+                    await db.SaveChangesAsync(cancellationToken);
+                    await TouchAsync(householdId, cookbookId, at, cancellationToken);
+                    return CookbookSectionChange.Changed;
+                },
+                cancellationToken
+            );
+        }
+        catch (Exception failure) when (SectionNameTaken(failure))
+        {
+            db.ChangeTracker.Clear();
+            return CookbookSectionChange.NameTaken;
+        }
+    }
+
+    public async Task<CookbookSectionChange> RenameSectionAsync(
+        Guid householdId,
+        Guid cookbookId,
+        Guid sectionId,
+        string name,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            return await db.InHouseholdTransactionAsync(
+                householdId,
+                async () =>
+                {
+                    if (!await LockAsync(householdId, cookbookId, cancellationToken))
+                        return CookbookSectionChange.Missing;
+
+                    var renamed = await db
+                        .CookbookSections.Where(x =>
+                            x.HouseholdId == householdId
+                            && x.CookbookId == cookbookId
+                            && x.Id == sectionId
+                        )
+                        .ExecuteUpdateAsync(
+                            set =>
+                                set.SetProperty(x => x.Name, name)
+                                    .SetProperty(x => x.NameKey, TextKey.Of(name)),
+                            cancellationToken
+                        );
+                    if (renamed == 0)
+                        return CookbookSectionChange.Missing;
+
+                    await TouchAsync(householdId, cookbookId, at, cancellationToken);
+                    return CookbookSectionChange.Changed;
+                },
+                cancellationToken
+            );
+        }
+        catch (Exception failure) when (SectionNameTaken(failure))
+        {
+            return CookbookSectionChange.NameTaken;
+        }
+    }
+
+    public Task<bool> RemoveSectionAsync(
+        Guid householdId,
+        Guid cookbookId,
+        Guid sectionId,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdTransactionAsync(
+            householdId,
+            async () =>
+            {
+                if (!await LockAsync(householdId, cookbookId, cancellationToken))
+                    return false;
+
+                var (held, rows) = await ReadPlacesAsync(
+                    householdId,
+                    cookbookId,
+                    cancellationToken
+                );
+                if (held.FirstOrDefault(x => x.Id == sectionId) is not { } gone)
+                    return false;
+
+                var moved = rows.Where(r => r.SectionId == sectionId).ToList();
+                var rest = rows.Where(r => r.SectionId != sectionId).ToList();
+                var none = rest.Where(r => r.SectionId is null).ToList();
+                foreach (var row in moved)
+                    row.SectionId = null;
+                var following = held.Where(x => x.Id != sectionId).ToList();
+                foreach (var (x, position) in following.Select((x, i) => (x, i)))
+                    x.Position = position;
+                Renumber([.. none, .. moved, .. rest.Where(r => r.SectionId is not null)]);
+                await db.SaveChangesAsync(cancellationToken);
+                await db
+                    .CookbookSections.Where(x =>
+                        x.HouseholdId == householdId
+                        && x.CookbookId == cookbookId
+                        && x.Id == gone.Id
+                    )
+                    .ExecuteDeleteAsync(cancellationToken);
+                await TouchAsync(householdId, cookbookId, at, cancellationToken);
+                return true;
             },
             cancellationToken
         );
@@ -356,6 +546,40 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         );
     }
 
+    // The sections by position and the places in the cookbook's whole order: those in no section, then each section's.
+    private async Task<(List<CookbookSection> Sections, List<CookbookRecipe> Rows)> ReadPlacesAsync(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken
+    )
+    {
+        var sections = await db
+            .CookbookSections.Where(x => x.HouseholdId == householdId && x.CookbookId == cookbookId)
+            .OrderBy(x => x.Position)
+            .ThenBy(x => x.Id)
+            .ToListAsync(cancellationToken);
+        var rank = sections.Select((x, i) => (x.Id, i)).ToDictionary(p => p.Id, p => p.i);
+        var rows = (
+            await db
+                .CookbookRecipes.Where(r =>
+                    r.HouseholdId == householdId && r.CookbookId == cookbookId
+                )
+                .ToListAsync(cancellationToken)
+        )
+            .OrderBy(r => r.SectionId is { } id ? rank[id] : -1)
+            .ThenBy(r => r.Position)
+            .ThenBy(r => r.RecipeId)
+            .ToList();
+        return (sections, rows);
+    }
+
+    private static void Renumber(IEnumerable<CookbookRecipe> inOrder)
+    {
+        var position = 0;
+        foreach (var row in inOrder)
+            row.Position = position++;
+    }
+
     private Task<int> TouchAsync(
         Guid householdId,
         Guid cookbookId,
@@ -365,6 +589,14 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         db
             .Cookbooks.Where(c => c.HouseholdId == householdId && c.Id == cookbookId)
             .ExecuteUpdateAsync(set => set.SetProperty(c => c.UpdatedAt, at), cancellationToken);
+
+    private static bool SectionNameTaken(Exception failure) =>
+        (failure.InnerException ?? failure)
+            is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: CookbookEntityNames.SectionNameIndex,
+            };
 
     private static bool NameTaken(Exception failure) =>
         (failure.InnerException ?? failure)

@@ -3,6 +3,8 @@ import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import CookbookActivityButton from '@/features/cookbookActivity/CookbookActivityButton.vue'
 import CookbookOrderList from '@/features/cookbook/CookbookOrderList.vue'
+import CookbookSections from '@/features/cookbook/CookbookSections.vue'
+import MoveToSectionDialog from '@/features/cookbook/MoveToSectionDialog.vue'
 import { failureMessage } from '@/features/cookbook/cookbookSource'
 import { useCookbookRecipes } from '@/features/cookbook/useCookbookRecipes'
 import { todayLocal } from '@/features/cookLog/cookLog'
@@ -26,13 +28,26 @@ const household = useHouseholdStore()
 const today = todayLocal()
 
 const editor = computed(() => props.cookbook.role === 'Editor')
-const { recipes, saveState, problem: changeProblem, announcement, drop, step, remove: takeRecipeOut } = useCookbookRecipes(
+const {
+  layout,
+  recipes,
+  saveState,
+  problem: changeProblem,
+  announcement,
+  drop,
+  step,
+  dropSection,
+  stepSection,
+  moveTo,
+  sectionOf,
+  remove: takeRecipeOut,
+} = useCookbookRecipes(
   props.cookbook.id,
   () => props.cookbook.name,
-  props.cookbook.recipes,
+  props.cookbook,
   {
-    reload: async () => (await loadSharedCookbook(props.cookbook.id)).recipes,
-    saveOrder: (recipeIds) => saveSharedOrder(props.cookbook.id, recipeIds),
+    reload: () => loadSharedCookbook(props.cookbook.id),
+    saveOrder: (order) => saveSharedOrder(props.cookbook.id, order),
     remove: (recipeId) => takeOutOfShared(props.cookbook.id, recipeId),
     add: () => Promise.reject(new Error('A shared cookbook takes no new recipes.')),
   },
@@ -42,6 +57,7 @@ const root = ref<HTMLElement | null>(null)
 const heading = ref<HTMLElement | null>(null)
 const ordering = ref(false)
 const taking = ref<RecipeListItem | null>(null)
+const moving = ref<RecipeListItem | null>(null)
 const takingOut = ref(false)
 // The card whose menu opened the question is gone once the recipe is taken out.
 const afterTaking = ref<string | null>(null)
@@ -51,7 +67,7 @@ const problem = ref<string | null>(null)
 
 const menu = computed<MenuItem[]>(() => {
   const items: MenuItem[] = []
-  if (editor.value && recipes.value.length > 1)
+  if (editor.value && (recipes.value.length > 1 || layout.value.sections.length > 0))
     items.push({ label: 'Change order', icon: 'lucide:arrow-up-down', data: { 'data-cookbook-order': '' }, onSelect: startOrdering })
   items.push({
     label: 'Remove',
@@ -65,6 +81,13 @@ const menu = computed<MenuItem[]>(() => {
   })
   return items
 })
+
+const recipeMenu = (recipe: RecipeListItem): MenuItem[] => [
+  ...(layout.value.sections.length > 0
+    ? [{ label: 'Move to section', icon: 'lucide:arrow-right-left' as const, data: { 'data-recipe-move': '' }, onSelect: () => (moving.value = recipe) }]
+    : []),
+  { label: 'Remove from cookbook', icon: 'lucide:x', data: { 'data-recipe-take-out': '' }, onSelect: () => (taking.value = recipe) },
+]
 
 async function startOrdering() {
   ordering.value = true
@@ -132,28 +155,44 @@ async function remove() {
       <AppAlert v-if="changeProblem" class="sm:max-w-xl" data-cookbook-problem>{{ changeProblem }}</AppAlert>
       <p class="sr-only" role="status" aria-live="polite" data-cookbook-announcement>{{ announcement }}</p>
 
-      <CookbookOrderList v-if="ordering" :recipes="recipes" :step="step" :cookbook-id="cookbook.id" @drop="drop" />
-      <ul v-else class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-y-6" data-recipe-list>
-        <li v-for="recipe in recipes" :key="recipe.id" :data-recipe-id="recipe.id" data-shared-recipe>
-          <RecipeCard
-            :recipe="recipe"
-            :household-id="household.householdId"
-            :today="today"
-            :cookbook-id="cookbook.id"
-            :to="`/cookbooks/shared/${cookbook.id}/recipes/${recipe.id}`"
-          >
-            <template v-if="editor" #menu>
-              <AppMenu
-                :label="`More for ${recipe.title}`"
-                :items="[{ label: 'Remove from cookbook', icon: 'lucide:x', data: { 'data-recipe-take-out': '' }, onSelect: () => (taking = recipe) }]"
-              >
-                <template #trigger><AppIconButton icon="lucide:ellipsis" :label="`More for ${recipe.title}`" data-recipe-menu /></template>
-              </AppMenu>
-            </template>
-          </RecipeCard>
-        </li>
-      </ul>
+      <CookbookOrderList
+        v-if="ordering"
+        :layout="layout"
+        :step="step"
+        :step-section="stepSection"
+        :cookbook-id="cookbook.id"
+        @drop="drop"
+        @drop-section="dropSection"
+      />
+      <CookbookSections v-else :layout="layout" hide-empty>
+        <template #recipe="{ recipe }">
+          <li :data-recipe-id="recipe.id" data-shared-recipe>
+            <RecipeCard
+              :recipe="recipe"
+              :household-id="household.householdId"
+              :today="today"
+              :cookbook-id="cookbook.id"
+              :to="`/cookbooks/shared/${cookbook.id}/recipes/${recipe.id}`"
+            >
+              <template v-if="editor" #menu>
+                <AppMenu :label="`More for ${recipe.title}`" :items="recipeMenu(recipe)">
+                  <template #trigger><AppIconButton icon="lucide:ellipsis" :label="`More for ${recipe.title}`" data-recipe-menu /></template>
+                </AppMenu>
+              </template>
+            </RecipeCard>
+          </li>
+        </template>
+      </CookbookSections>
     </div>
+
+    <MoveToSectionDialog
+      :recipe="moving"
+      :sections="layout.sections"
+      :current="moving ? (sectionOf(moving.id)?.id ?? null) : null"
+      :focus-after="(id) => root?.querySelector<HTMLElement>(`[data-recipe-id='${id}'] [data-recipe-menu]`)"
+      @move="moveTo"
+      @close="moving = null"
+    />
 
     <AppDialog
       :open="taking !== null"

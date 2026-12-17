@@ -105,8 +105,8 @@ public class CookbookAdapterGuards
         await cookbooks.AddRecipeAsync(other, book.Id, theirs, later);
         await cookbooks.RemoveRecipeAsync(household, Guid.NewGuid(), a, later);
         await cookbooks.RemoveRecipeAsync(other, book.Id, a, later);
-        await cookbooks.SetOrderAsync(household, Guid.NewGuid(), [b, a], later);
-        await cookbooks.SetOrderAsync(other, book.Id, [b, a], later);
+        await cookbooks.SetOrderAsync(household, Guid.NewGuid(), [b, a], [], later);
+        await cookbooks.SetOrderAsync(other, book.Id, [b, a], [], later);
 
         var read = await cookbooks.FindAsync(household, book.Id);
         await Assert.That(read!.RecipeIds).IsEquivalentTo([a, b], CollectionOrdering.Matching);
@@ -134,7 +134,7 @@ public class CookbookAdapterGuards
                 Description = null,
                 CreatedAt = Created.AddYears(-1),
                 UpdatedAt = Created.AddHours(2),
-                RecipeIds = [],
+                UnsectionedRecipeIds = [],
             }
         );
         var updatedMissing = await cookbooks.UpdateDetailsAsync(household, missing);
@@ -163,6 +163,151 @@ public class CookbookAdapterGuards
             host.AccountOf(household)
         );
         return recipe;
+    }
+
+    [Test]
+    public async Task A_cookbook_added_with_sections_keeps_them_and_their_recipes_in_the_order_given()
+    {
+        await using var host = new ContractHost(System);
+        var cookbooks = await host.GetAsync<ICookbookRepository>();
+        var household = await host.NewHouseholdAsync();
+        var (a, b, c) = (
+            await RecipeAsync(host, household),
+            await RecipeAsync(host, household),
+            await RecipeAsync(host, household)
+        );
+        var book = Book("Weeknights") with
+        {
+            UnsectionedRecipeIds = [b],
+            Sections = [new(Guid.NewGuid(), "Soups", [c, a]), new(Guid.NewGuid(), "Bakes", [])],
+        };
+
+        var added = await cookbooks.AddAsync(household, book);
+
+        await Assert.That(added).IsTrue();
+        var read = await cookbooks.FindAsync(household, book.Id);
+        await Assert.That(read!.UnsectionedRecipeIds).IsEquivalentTo([b]);
+        await Assert
+            .That(read.Sections.Select(s => s.Name))
+            .IsEquivalentTo(["Soups", "Bakes"], CollectionOrdering.Matching);
+        await Assert
+            .That(read.Sections[0].RecipeIds)
+            .IsEquivalentTo([c, a], CollectionOrdering.Matching);
+        await Assert.That(read.Sections[1].RecipeIds).IsEmpty();
+        await Assert.That(read.RecipeIds).IsEquivalentTo([b, c, a], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task The_section_name_index_limit_and_missing_ids_are_held_to_when_the_handlers_have_not_checked()
+    {
+        await using var host = new ContractHost(System);
+        var cookbooks = await host.GetAsync<ICookbookRepository>();
+        var household = await host.NewHouseholdAsync();
+        var book = Book("Weeknights");
+        await cookbooks.AddAsync(household, book);
+        var soups = new CookbookSection(Guid.NewGuid(), "Soups", []);
+        var bakes = new CookbookSection(Guid.NewGuid(), "Bakes", []);
+        await cookbooks.AddSectionAsync(household, book.Id, soups, 2, Created);
+        await cookbooks.AddSectionAsync(household, book.Id, bakes, 2, Created);
+
+        var same = await cookbooks.AddSectionAsync(
+            household,
+            book.Id,
+            new(Guid.NewGuid(), " SOUPS", []),
+            3,
+            Created
+        );
+        var full = await cookbooks.AddSectionAsync(
+            household,
+            book.Id,
+            new(Guid.NewGuid(), "Sides", []),
+            2,
+            Created
+        );
+        var renamedToTaken = await cookbooks.RenameSectionAsync(
+            household,
+            book.Id,
+            bakes.Id,
+            "soups",
+            Created
+        );
+        var renamedMissing = await cookbooks.RenameSectionAsync(
+            household,
+            book.Id,
+            Guid.NewGuid(),
+            "Sides",
+            Created
+        );
+        var addedMissing = await cookbooks.AddSectionAsync(
+            household,
+            Guid.NewGuid(),
+            new(Guid.NewGuid(), "Sides", []),
+            2,
+            Created
+        );
+        var removedMissing = await cookbooks.RemoveSectionAsync(
+            household,
+            book.Id,
+            Guid.NewGuid(),
+            Created
+        );
+
+        await Assert.That(same).IsEqualTo(CookbookSectionChange.NameTaken);
+        await Assert.That(full).IsEqualTo(CookbookSectionChange.Full);
+        await Assert.That(renamedToTaken).IsEqualTo(CookbookSectionChange.NameTaken);
+        await Assert.That(renamedMissing).IsEqualTo(CookbookSectionChange.Missing);
+        await Assert.That(addedMissing).IsEqualTo(CookbookSectionChange.Missing);
+        await Assert.That(removedMissing).IsFalse();
+        var read = await cookbooks.FindAsync(household, book.Id);
+        await Assert
+            .That(read!.Sections.Select(s => s.Name))
+            .IsEquivalentTo(["Soups", "Bakes"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task An_order_that_a_concurrent_change_has_made_stale_puts_what_it_left_out_last_where_it_was_and_ignores_what_is_gone()
+    {
+        await using var host = new ContractHost(System);
+        var cookbooks = await host.GetAsync<ICookbookRepository>();
+        var household = await host.NewHouseholdAsync();
+        var (a, b, c, d) = (
+            await RecipeAsync(host, household),
+            await RecipeAsync(host, household),
+            await RecipeAsync(host, household),
+            await RecipeAsync(host, household)
+        );
+        var (soups, bakes, sides) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var book = Book("Weeknights") with
+        {
+            UnsectionedRecipeIds = [a],
+            Sections =
+            [
+                new(soups, "Soups", [b, c]),
+                new(bakes, "Bakes", [d]),
+                new(sides, "Sides", []),
+            ],
+        };
+        await cookbooks.AddAsync(household, book);
+
+        // Leaves out c (in Soups) and Bakes and Sides, and names a recipe and a section that are not there.
+        await cookbooks.SetOrderAsync(
+            household,
+            book.Id,
+            [Guid.NewGuid(), d],
+            [new(soups, [a, b]), new(Guid.NewGuid(), [c])],
+            Created.AddMinutes(1)
+        );
+
+        var read = await cookbooks.FindAsync(household, book.Id);
+        await Assert.That(read!.UnsectionedRecipeIds).IsEquivalentTo([d]);
+        await Assert
+            .That(read.Sections.Select(s => s.Name))
+            .IsEquivalentTo(["Soups", "Bakes", "Sides"], CollectionOrdering.Matching);
+        await Assert
+            .That(read.Sections[0].RecipeIds)
+            .IsEquivalentTo([a, b, c], CollectionOrdering.Matching);
+        await Assert.That(read.Sections[1].RecipeIds).IsEmpty();
+        await Assert.That(read.UpdatedAt).IsEqualTo(Created.AddMinutes(1));
     }
 
     private static Cookbook Book(string name, string? description = null, params Guid[] recipes) =>

@@ -26,9 +26,11 @@ internal static class PublicPageStyles
         .grid{list-style:none;margin:2rem auto;padding:0 1rem;max-width:68rem;display:grid;gap:1.25rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,14.5rem),1fr))}
         .card{background:var(--surface);border:1px solid var(--line);border-radius:.75rem;overflow:hidden}
         .card a{display:block;height:100%;color:inherit;text-decoration:none}
-        .card a:hover h2{text-decoration:underline}
+        .card a:hover h2,.card a:hover h3{text-decoration:underline}
         .card a:focus-visible{outline-offset:-3px}
-        .card h2{font-size:1.05rem;padding:.75rem 1rem 1rem}
+        .card h2,.card h3{font-size:1.05rem;margin:0;padding:.75rem 1rem 1rem}
+        .part{max-width:68rem;margin:2.5rem auto 0;padding:0 1rem}
+        .part+.grid{margin-top:1rem}
         .card img,.card .none{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--sunken)}
         @media(max-width:30rem){.card .none{display:none}}
         .empty{margin:2.5rem auto;color:var(--muted)}

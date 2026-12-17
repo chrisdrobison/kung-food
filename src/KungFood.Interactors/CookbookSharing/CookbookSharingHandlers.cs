@@ -245,7 +245,8 @@ public static class CookbookSharingHandlers
                 cookbook.Description,
                 owner.Name,
                 access.Role,
-                [.. listed.Select(SharedRecipe.Listed)]
+                [.. listed.Select(SharedRecipe.Listed)],
+                cookbook.Sections
             )
         );
     }
@@ -505,13 +506,14 @@ public static class CookbookSharingHandlers
         );
         if (editable.IsFailed)
             return editable.ToResult();
-        if (!CookbookRules.IsReorderingOf(command.RecipeIds, editable.Value.Cookbook.RecipeIds))
+        if (!CookbookRules.IsOrderOf(command.RecipeIds, command.Sections, editable.Value.Cookbook))
             return Result.Fail(new CookbookOrderMismatch());
 
         await cookbooks.SetOrderAsync(
             editable.Value.OwnerHouseholdId,
             command.CookbookId,
             command.RecipeIds,
+            command.Sections,
             clock.GetUtcNow(),
             cancellationToken
         );

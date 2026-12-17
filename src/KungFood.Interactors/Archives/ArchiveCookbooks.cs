@@ -8,7 +8,8 @@ namespace KungFood.Interactors.Archives;
 
 /// <summary>
 /// Puts the archive's cookbooks in the household: one that is missing is made by name with its recipes in the archive's order; one with the same
-/// name key gets only the recipes it lacks, at its end. A recipe the archive names that is not in the household is left out.
+/// name key gets only the recipes it lacks, at the end of those in no section, and keeps its own sections. A recipe the archive names that is not
+/// in the household is left out. A section the archive names that breaks a rule is left out and its recipes are put in no section.
 /// </summary>
 internal sealed class ArchiveCookbooks(
     Guid householdId,
@@ -28,7 +29,7 @@ internal sealed class ArchiveCookbooks(
         CancellationToken cancellationToken
     )
     {
-        List<(string Name, string? Description, List<Guid> Recipes)> books;
+        List<ArchivedCookbook> books;
         try
         {
             books = Read(json, recipeByPath);
@@ -47,7 +48,7 @@ internal sealed class ArchiveCookbooks(
             return;
         }
 
-        foreach (var (typed, description, recipes) in books)
+        foreach (var (typed, description, recipes, sectionNames) in books)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var name = CookbookRules.CleanName(typed);
@@ -71,19 +72,36 @@ internal sealed class ArchiveCookbooks(
             if (existing is null)
             {
                 var kept = recipes.Take(CookbookRules.MaxRecipes).ToList();
+                var sections = Sections(sectionNames);
+                var inSection = kept.Select(r => (r.Id, Key: KeyOf(r.Section)))
+                    .ToLookup(r => r.Key is { } key && sections.ContainsKey(key) ? key : null);
                 var made = new Cookbook(
                     Guid.CreateVersion7(),
                     name,
                     Description(description),
                     now,
                     now,
-                    kept
+                    [.. inSection[null].Select(r => r.Id)],
+                    [
+                        .. sections.Select(x => new CookbookSection(
+                            x.Value.Id,
+                            x.Value.Name,
+                            [.. inSection[x.Key].Select(r => r.Id)]
+                        )),
+                    ]
                 );
                 if (await cookbooks.AddAsync(householdId, made, cancellationToken))
                 {
                     Made.Add(name);
                     if (kept.Count < recipes.Count)
                         Full(name);
+                    if (sections.Count < sectionNames.Count)
+                        Unreadable.Add(
+                            new(
+                                ArchiveRules.Cookbooks,
+                                $"Sections of the cookbook {name} were left out: a name is blank, over {CookbookRules.NameMaxLength} characters or used twice, or there are over {CookbookRules.MaxSections}."
+                            )
+                        );
                     continue;
                 }
                 existing = await cookbooks.FindIdByNameKeyAsync(
@@ -101,7 +119,7 @@ internal sealed class ArchiveCookbooks(
 
             var held = book.RecipeIds.ToHashSet();
             var added = 0;
-            foreach (var recipe in recipes.Where(r => !held.Contains(r)))
+            foreach (var recipe in recipes.Select(r => r.Id).Where(r => !held.Contains(r)))
             {
                 if (held.Count >= CookbookRules.MaxRecipes)
                 {
@@ -137,37 +155,66 @@ internal sealed class ArchiveCookbooks(
             ? d
             : null;
 
-    private static List<(string Name, string? Description, List<Guid> Recipes)> Read(
+    private static string? KeyOf(string? sectionName) =>
+        sectionName is null ? null : TextKey.Of(CookbookRules.CleanName(sectionName));
+
+    // The sections the archive names that may be kept, by name key, in the archive's order.
+    private static Dictionary<string, (Guid Id, string Name)> Sections(IEnumerable<string> names)
+    {
+        Dictionary<string, (Guid, string)> kept = [];
+        foreach (var name in names.Select(CookbookRules.CleanName))
+            if (CookbookRules.NameProblem(name) is null && kept.Count < CookbookRules.MaxSections)
+                kept.TryAdd(TextKey.Of(name), (Guid.CreateVersion7(), name));
+        return kept;
+    }
+
+    private static List<ArchivedCookbook> Read(
         byte[] json,
         IReadOnlyDictionary<string, Guid> recipeByPath
     )
     {
         using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
-        List<(string, string?, List<Guid>)> books = [];
+        List<ArchivedCookbook> books = [];
         foreach (var book in document.RootElement.GetProperty("cookbooks").EnumerateArray())
         {
-            List<Guid> recipes = [];
+            List<ArchivedCookbookRecipe> recipes = [];
             foreach (var recipe in book.GetProperty("recipes").EnumerateArray())
                 if (
                     recipe.GetProperty("path").GetString() is { } path
                     && recipeByPath.TryGetValue(path, out var id)
-                    && !recipes.Contains(id)
+                    && !recipes.Any(r => r.Id == id)
                 )
-                    recipes.Add(id);
+                    recipes.Add(new ArchivedCookbookRecipe(id, Text(recipe, "section")));
+
+            List<string> sections = [];
+            if (
+                book.TryGetProperty("sections", out var named)
+                && named.ValueKind == JsonValueKind.Array
+            )
+                sections =
+                [
+                    .. named
+                        .EnumerateArray()
+                        .Where(n => n.ValueKind == JsonValueKind.String)
+                        .Select(n => NoNul(n.GetString()!)),
+                ];
 
             books.Add(
-                (
+                new ArchivedCookbook(
                     NoNul(book.GetProperty("name").GetString() ?? ""),
-                    book.TryGetProperty("description", out var description)
-                    && description.ValueKind == JsonValueKind.String
-                        ? NoNul(description.GetString()!)
-                        : null,
-                    recipes
+                    Text(book, "description"),
+                    recipes,
+                    sections
                 )
             );
         }
         return books;
     }
+
+    private static string? Text(JsonElement of, string property) =>
+        of.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? NoNul(value.GetString()!)
+            : null;
 
     // A NUL cannot be kept by the database.
     private static string NoNul(string text) =>

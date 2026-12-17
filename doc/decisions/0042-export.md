@@ -68,3 +68,5 @@ Importing an archive (built in [ADR 0043](0043-bringing-an-archive-back-in.md) f
 4. **A mapper in the web project or in a data source.** It has no IO and is the behaviour under test, so it sits with the use case.
 
 Addendum: the cook log is in the archive and restored by [ADR 0069](0069-cook-log-in-the-archive.md).
+
+Addendum: `cookbooks.json` also carries a cookbook's sections, see [ADR 0101](0101-sections-in-a-cookbook.md).

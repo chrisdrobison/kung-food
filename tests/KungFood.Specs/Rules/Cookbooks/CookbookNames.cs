@@ -64,4 +64,12 @@ public class CookbookNames
     {
         await Assert.That(Named("  Crème   Brûlée ").NameKey).IsEqualTo(TagKey.Of("creme brulee"));
     }
+
+    [Test]
+    public async Task A_section_name_has_the_same_key_as_a_cookbook_name()
+    {
+        var section = new CookbookSection(Guid.NewGuid(), "  Crème   Brûlée ", []);
+
+        await Assert.That(section.NameKey).IsEqualTo(Named("creme brulee").NameKey);
+    }
 }
