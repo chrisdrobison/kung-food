@@ -52,12 +52,16 @@ public interface ICookbookRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Puts the recipe at the end of the cookbook. Nothing changes when it is already there or the household has no such cookbook or recipe.</summary>
+    /// <summary>
+    /// Puts the recipe at the end of the cookbook. Nothing changes when it is already there or the household has no such cookbook or recipe.
+    /// With <paramref name="addedBy"/>, the place keeps who added the recipe and when (<paramref name="at"/>); without it, neither is kept.
+    /// </summary>
     Task AddRecipeAsync(
         Guid householdId,
         Guid cookbookId,
         Guid recipeId,
         DateTimeOffset at,
+        Guid? addedBy = null,
         CancellationToken cancellationToken = default
     );
 

@@ -43,3 +43,5 @@ Added later: a household can save a copy of a shared recipe, see [0096](0096-sav
 Added later: a cookbook can have a public page that needs no account, see [0097](0097-a-public-page-for-a-cookbook.md).
 
 Added later: a share can let the other household comment on the recipes, see [0098](0098-comments-on-a-shared-recipe.md).
+
+Added later: a shared cookbook has an activity of what others added, changed and commented on, see [0099](0099-activity-of-a-shared-cookbook.md).

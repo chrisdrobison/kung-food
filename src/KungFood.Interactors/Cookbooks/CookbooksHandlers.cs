@@ -146,6 +146,7 @@ public static class CookbooksHandlers
             command.CookbookId,
             command.RecipeId,
             clock.GetUtcNow(),
+            command.Caller.AccountId,
             cancellationToken
         );
         return Result.Ok();

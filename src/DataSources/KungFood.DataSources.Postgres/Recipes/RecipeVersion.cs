@@ -12,5 +12,11 @@ public sealed class RecipeVersion
 
     public DateTimeOffset SavedAt { get; set; }
 
+    /// <summary>The household of <see cref="SavedBy"/> when it is not the household that has the recipe; null otherwise.</summary>
+    public Guid? SavedByHouseholdId { get; set; }
+
+    /// <summary>Whether the save only renamed a tag across the household's recipes.</summary>
+    public bool TagsOnly { get; set; }
+
     public string Snapshot { get; set; } = "";
 }

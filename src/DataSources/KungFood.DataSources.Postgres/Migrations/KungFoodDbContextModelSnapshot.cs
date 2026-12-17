@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217044255_AddRecipeComments";
+    public override string LastMigrationId => "20261217120116_AddCookbookActivity";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -331,6 +331,32 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("CookLogVerdicts");
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.CookbookActivity.CookbookActivityRead", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CookbookId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("OwnerHouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("SeenThrough")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("HouseholdId", "AccountId", "CookbookId");
+
+                b.HasIndex("AccountId");
+
+                b.HasIndex("OwnerHouseholdId", "CookbookId");
+
+                b.ToTable("CookbookActivityReads");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.CookbookSharing.CookbookShare", b =>
             {
                 b.Property<Guid>("HouseholdId")
@@ -431,6 +457,12 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid");
 
                 b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("AddedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("AddedBy")
                     .HasColumnType("uuid");
 
                 b.Property<int>("Position")
@@ -1646,9 +1678,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("SavedBy")
                     .HasColumnType("uuid");
 
+                b.Property<Guid?>("SavedByHouseholdId")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("Snapshot")
                     .IsRequired()
                     .HasColumnType("jsonb");
+
+                b.Property<bool>("TagsOnly")
+                    .HasColumnType("boolean");
 
                 b.HasKey("RecipeId", "Version");
 
@@ -1915,6 +1953,27 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.CookLog.CookLogEntry", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId", "EntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.CookbookActivity.CookbookActivityRead", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("KungFood.DataSources.Postgres.Cookbooks.Cookbook", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerHouseholdId", "CookbookId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

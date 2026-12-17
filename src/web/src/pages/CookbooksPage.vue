@@ -6,12 +6,14 @@ import CookbookTile from '@/features/cookbook/CookbookTile.vue'
 import { takeCookbookNotice } from '@/features/cookbook/cookbookNotice'
 import { failureMessage, recipeCount } from '@/features/cookbook/cookbookSource'
 import { useCookbookList } from '@/features/cookbook/useCookbooks'
+import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
 import { useSharedCookbookList } from '@/features/cookbookSharing/useSharedCookbooks'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 
 const { status, data: cookbooks, failure, retry } = useCookbookList()
 const { data: shared } = useSharedCookbookList()
+const activity = useCookbookActivity()
 const notice = takeCookbookNotice()
 const router = useRouter()
 const creating = ref(false)
@@ -39,7 +41,7 @@ const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook
 
     <ul v-else-if="cookbooks?.length" class="mt-4 grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3" data-cookbook-list>
       <li v-for="cookbook in cookbooks" :key="cookbook.id">
-        <CookbookTile :to="`/cookbooks/${cookbook.id}`" :name="cookbook.name" :count="recipeCount(cookbook.recipeCount)" data-cookbook-row />
+        <CookbookTile :to="`/cookbooks/${cookbook.id}`" :name="cookbook.name" :count="recipeCount(cookbook.recipeCount)" :new-count="activity.countOf(cookbook.id)" data-cookbook-row />
       </li>
     </ul>
 
@@ -52,6 +54,7 @@ const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook
             :name="cookbook.name"
             :count="recipeCount(cookbook.recipeCount)"
             :from="cookbook.householdName"
+            :new-count="activity.countOf(cookbook.id)"
             data-shared-cookbook
           />
         </li>

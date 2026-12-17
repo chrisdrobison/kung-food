@@ -36,3 +36,5 @@ Adding a recipe to a shared cookbook (it needs the rules for a recipe that moves
 4. **Refusing tags in the request.** The editor cannot see them, so a client that sends none, or its own, must not be refused or wipe them.
 
 Added later: a third role, `Commenter`, and comments on the recipes, see [0098](0098-comments-on-a-shared-recipe.md).
+
+Added later: a save by an editor keeps the household that made it, and the activity shows it, see [0099](0099-activity-of-a-shared-cookbook.md).

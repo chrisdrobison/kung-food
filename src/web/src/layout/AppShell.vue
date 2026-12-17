@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
+import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
+import { navName, tabName } from '@/features/cookbookActivity/cookbookActivityWords'
 import { useRecipeGroups } from '@/features/recipe/useRecipeGroups'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppNavItem from '@/ui/AppNavItem.vue'
@@ -16,9 +18,32 @@ const chrome = computed(() => !route.meta.public && !route.meta.fullscreen)
 
 const session = useSessionStore()
 const groups = useRecipeGroups()
+const activity = useCookbookActivity()
 const signedIn = computed(() => session.status === 'signedIn' || session.mayWorkOffline)
 watch(() => chrome.value && signedIn.value, (on) => groups.want(on), { immediate: true })
-onBeforeUnmount(() => groups.want(false))
+watch(() => chrome.value && signedIn.value, (on) => activity.want(on), { immediate: true })
+watch(
+  () => route.path,
+  (path) => {
+    if (path === '/cookbooks' || path.startsWith('/cookbooks/')) void activity.refresh()
+  },
+)
+onBeforeUnmount(() => {
+  groups.want(false)
+  activity.want(false)
+})
+
+// The total of what is new in cookbooks shows on Cookbooks at the side, and on Recipes in the tab bar, where cookbooks sit.
+const sideItems = computed(() =>
+  sideNavItems.map((item) =>
+    item.to === '/cookbooks' ? { ...item, badge: activity.total, accessibleName: activity.total > 0 ? navName(item.label, activity.total) : undefined } : item,
+  ),
+)
+const tabItems = computed(() =>
+  tabNavItems.map((item) =>
+    item.to === '/recipes' ? { ...item, badge: activity.total, accessibleName: activity.total > 0 ? tabName(item.label, activity.total) : undefined } : item,
+  ),
+)
 </script>
 
 <template>
@@ -37,7 +62,7 @@ onBeforeUnmount(() => groups.want(false))
       class="fixed inset-y-0 left-0 z-10 flex w-60 flex-col gap-1 border-r border-line bg-sidebar p-3 pl-[max(0.75rem,env(safe-area-inset-left))]"
     >
       <p class="px-3 pt-3 pb-4 font-heading text-xl font-semibold">Kung Food</p>
-      <AppNavItem v-for="item in sideNavItems" :key="item.to" v-bind="item" layout="inline" />
+      <AppNavItem v-for="item in sideItems" :key="item.to" v-bind="item" layout="inline" />
       <SideBarGroups class="min-h-0 flex-1 overflow-y-auto pt-4 pb-3" />
       <div class="border-t border-line pt-1"><AccountLink layout="row" /></div>
     </nav>
@@ -63,7 +88,7 @@ onBeforeUnmount(() => groups.want(false))
       aria-label="Main"
       class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col gap-1 border-t border-line bg-surface px-[max(0.5rem,env(safe-area-inset-left))] pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
-      <AppNavItem v-for="item in tabNavItems" :key="item.to" v-bind="item" layout="stacked" />
+      <AppNavItem v-for="item in tabItems" :key="item.to" v-bind="item" layout="stacked" />
       <AccountLink layout="tab" />
     </nav>
   </div>

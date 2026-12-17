@@ -12,14 +12,16 @@ internal static class RecipeSnapshots
     public static RecipeVersion ToVersion(
         this Domain.Recipes.Recipe recipe,
         Guid householdId,
-        Guid savedBy
+        Domain.Recipes.RecipeSavedBy savedBy
     ) =>
         new()
         {
             HouseholdId = householdId,
             RecipeId = recipe.Id,
             Version = recipe.Version,
-            SavedBy = savedBy,
+            SavedBy = savedBy.AccountId,
+            SavedByHouseholdId = savedBy.OtherHouseholdId,
+            TagsOnly = savedBy.TagsOnly,
             SavedAt = recipe.UpdatedAt,
             Snapshot = JsonSerializer.Serialize(Snapshot(recipe), Options),
         };

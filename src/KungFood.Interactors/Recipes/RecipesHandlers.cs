@@ -121,7 +121,7 @@ public static class RecipesHandlers
                         Version = current.Version + 1,
                     },
                     current.Version,
-                    command.Caller.AccountId,
+                    new RecipeSavedBy(command.Caller.AccountId, TagsOnly: true),
                     cancellationToken
                 );
                 if (!renamed && attempt == RenameAttempts - 1)
@@ -343,7 +343,7 @@ public static class RecipesHandlers
         var householdId = command.Caller.HouseholdId;
         var saved = await RecipeSaving.UpdateAsync(
             householdId,
-            command.Caller.AccountId,
+            new RecipeSavedBy(command.Caller.AccountId),
             command.RecipeId,
             command.Version,
             new RecipeContent(

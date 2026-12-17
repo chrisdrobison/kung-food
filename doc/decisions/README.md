@@ -102,3 +102,4 @@ A test fails when a file has no row or a row has no file.
 | [0096](0096-saving-a-copy-of-a-shared-recipe.md) | Saving a copy of a shared recipe: the copy is a new recipe of the household, with the other household's name and a link to the original | cookbooks, recipes, households, photos, export, web app | accepted |
 | [0097](0097-a-public-page-for-a-cookbook.md) | A public page for a cookbook: a link in the path opens a server-rendered page that needs no account and no script | cookbooks, recipes, export, photos, web app | accepted |
 | [0098](0098-comments-on-a-shared-recipe.md) | Comments on a shared recipe: a comment belongs to a recipe in one cookbook, and a third role may write it | cookbooks, recipes, households, web app | accepted |
+| [0099](0099-activity-of-a-shared-cookbook.md) | Activity of a shared cookbook: read from what is already kept, and what is new is counted for each person | cookbooks, recipes, households, web app | accepted |

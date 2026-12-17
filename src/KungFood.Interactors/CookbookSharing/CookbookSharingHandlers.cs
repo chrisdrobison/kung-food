@@ -426,7 +426,7 @@ public static class CookbookSharingHandlers
         var ownerId = editable.Value.OwnerHouseholdId;
         var saved = await RecipeSaving.UpdateAsync(
             ownerId,
-            command.Caller.AccountId,
+            new RecipeSavedBy(command.Caller.AccountId, command.Caller.HouseholdId),
             command.RecipeId,
             command.Version,
             new RecipeContent(
