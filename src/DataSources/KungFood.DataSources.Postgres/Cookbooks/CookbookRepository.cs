@@ -411,6 +411,90 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         }
     }
 
+    public async Task<CookbookSectionChange> AddSuggestedSectionsAsync(
+        Guid householdId,
+        Guid cookbookId,
+        IReadOnlyList<CookbookSectionOrder> into,
+        IReadOnlyList<Domain.Cookbooks.CookbookSection> made,
+        int limit,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            return await db.InHouseholdTransactionAsync(
+                householdId,
+                async () =>
+                {
+                    if (!await LockAsync(householdId, cookbookId, cancellationToken))
+                        return CookbookSectionChange.Missing;
+
+                    var (held, rows) = await ReadPlacesAsync(
+                        householdId,
+                        cookbookId,
+                        cancellationToken
+                    );
+                    var rowOf = rows.ToDictionary(r => r.RecipeId);
+                    var named = into.SelectMany(x => x.RecipeIds)
+                        .Concat(made.SelectMany(x => x.RecipeIds))
+                        .ToList();
+                    if (
+                        into.Any(x => held.All(h => h.Id != x.Id))
+                        || named.Distinct().Count() != named.Count
+                        || named.Any(id =>
+                            !rowOf.TryGetValue(id, out var row) || row.SectionId != null
+                        )
+                    )
+                        return CookbookSectionChange.Mismatch;
+                    if (held.Count + made.Count > limit)
+                        return CookbookSectionChange.Full;
+                    var keys = held.Select(x => x.NameKey).Concat(made.Select(x => x.NameKey));
+                    if (keys.Distinct().Count() != held.Count + made.Count)
+                        return CookbookSectionChange.NameTaken;
+
+                    var none = rows.Where(r => r.SectionId is null && !named.Contains(r.RecipeId))
+                        .ToList();
+                    var members = held.ToDictionary(
+                        x => x.Id,
+                        x => rows.Where(r => r.SectionId == x.Id).ToList()
+                    );
+                    foreach (var x in into)
+                        members[x.Id].AddRange(x.RecipeIds.Select(id => rowOf[id]));
+                    foreach (var (x, position) in made.Select((x, i) => (x, i)))
+                    {
+                        db.CookbookSections.Add(
+                            new CookbookSection
+                            {
+                                HouseholdId = householdId,
+                                CookbookId = cookbookId,
+                                Id = x.Id,
+                                Name = x.Name,
+                                NameKey = x.NameKey,
+                                Position = held.Count + position,
+                            }
+                        );
+                        members[x.Id] = [.. x.RecipeIds.Select(id => rowOf[id])];
+                    }
+                    var order = held.Select(x => x.Id).Concat(made.Select(x => x.Id)).ToList();
+                    foreach (var id in order)
+                    foreach (var row in members[id])
+                        row.SectionId = id;
+                    Renumber([.. none, .. order.SelectMany(id => members[id])]);
+                    await db.SaveChangesAsync(cancellationToken);
+                    await TouchAsync(householdId, cookbookId, at, cancellationToken);
+                    return CookbookSectionChange.Changed;
+                },
+                cancellationToken
+            );
+        }
+        catch (Exception failure) when (SectionNameTaken(failure))
+        {
+            db.ChangeTracker.Clear();
+            return CookbookSectionChange.NameTaken;
+        }
+    }
+
     public async Task<CookbookSectionChange> RenameSectionAsync(
         Guid householdId,
         Guid cookbookId,

@@ -1,5 +1,6 @@
 import {
   addCookbookSection,
+  addSuggestedCookbookSections,
   addRecipeToCookbook,
   createCookbook,
   deleteCookbook,
@@ -10,6 +11,7 @@ import {
   removeRecipeFromCookbook,
   renameCookbookSection,
   setCookbookOrder,
+  suggestCookbookSections,
   updateCookbook,
   type RecipeListItem,
 } from '@/api'
@@ -115,6 +117,26 @@ export async function renameSectionOf(cookbookId: string, sectionId: string, nam
 export async function removeSectionFrom(cookbookId: string, sectionId: string) {
   const householdId = await useHouseholdStore().resolve()
   await removeCookbookSection({ path: { householdId, cookbookId, sectionId } })
+}
+
+/** Recipes to put in one section: a section the cookbook has (`sectionId`) or a new one (null). */
+export interface SuggestedSection {
+  sectionId: string | null
+  name: string
+  recipeIds: string[]
+}
+
+export async function suggestSectionsFor(cookbookId: string): Promise<SuggestedSection[]> {
+  const householdId = await useHouseholdStore().resolve()
+  const { data } = await suggestCookbookSections({ path: { householdId, cookbookId } })
+  return data.sections.map((section) => ({ sectionId: section.sectionId ?? null, name: section.name ?? '', recipeIds: section.recipeIds ?? [] }))
+}
+
+/** The cookbook's sections as they are after the recipes were put in. */
+export async function addSuggestedSectionsTo(cookbookId: string, sections: SuggestedSection[]): Promise<SectionIds[]> {
+  const householdId = await useHouseholdStore().resolve()
+  const { data } = await addSuggestedCookbookSections({ path: { householdId, cookbookId }, body: { sections } })
+  return data.map((section) => ({ id: section.id, name: section.name, recipeIds: section.recipeIds }))
 }
 
 export async function loadCookbooksOfRecipe(recipeId: string): Promise<RecipeCookbook[]> {

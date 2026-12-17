@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Cookbooks;
+using KungFood.Application.Models;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Cookbooks;
 using KungFood.Domain.Recipes;
@@ -345,6 +346,99 @@ public class CookbooksOverTheApi
     }
 
     [Test]
+    public async Task Suggesting_sections_is_a_200_of_each_section_with_its_id_or_null_for_a_new_one()
+    {
+        using var site = Site();
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        site.Bus.WhenInvokedMessageOf<SuggestCookbookSections>(q =>
+                q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
+            )
+            .RespondWith(
+                Result.Ok<IReadOnlyList<SuggestedSection>>([
+                    new SuggestedSection(SoupsId, "Soups", [first]),
+                    new SuggestedSection(null, "Salads", [second, first]),
+                ])
+            );
+
+        var response = await site.Client(Sam)
+            .PostAsync($"{Root}/cookbooks/{CookbookId}/section-suggestions", null);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"sections":[{"sectionId":"{{SoupsId}}","name":"Soups","recipeIds":["{{first}}"]},{"sectionId":null,"name":"Salads","recipeIds":["{{second}}","{{first}}"]}]}"""
+            );
+    }
+
+    [Test]
+    public async Task Accepting_sections_sends_each_on_in_the_order_given_and_answers_the_cookbooks_sections()
+    {
+        using var site = Site();
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookSections>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.Sections.Count == 2
+                && c.Sections[0].SectionId == SoupsId
+                && c.Sections[0].RecipeIds.SequenceEqual([first])
+                && c.Sections[1].SectionId == null
+                && c.Sections[1].Name == "Salads"
+                && c.Sections[1].RecipeIds.SequenceEqual([second])
+            )
+            .RespondWith(
+                Result.Ok<IReadOnlyList<CookbookSection>>([
+                    new CookbookSection(SoupsId, "Soups", [first]),
+                    new CookbookSection(Guid.Empty, "Salads", [second]),
+                ])
+            );
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/cookbooks/{CookbookId}/sections/accepted",
+                new
+                {
+                    sections = new object[]
+                    {
+                        new
+                        {
+                            sectionId = SoupsId,
+                            name = "ignored",
+                            recipeIds = new[] { first },
+                        },
+                        new { name = "Salads", recipeIds = new[] { second } },
+                    },
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var read = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(read.EnumerateArray().Select(x => x.GetProperty("name").GetString()!))
+            .IsEquivalentTo(
+                ["Soups", "Salads"],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching
+            );
+        await Assert.That(read[0].GetProperty("id").GetGuid()).IsEqualTo(SoupsId);
+        await Assert.That(read[1].GetProperty("recipeIds")[0].GetGuid()).IsEqualTo(second);
+    }
+
+    [Test]
+    public async Task A_body_without_sections_is_sent_on_as_none_for_the_rules_to_refuse()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookSections>(c => c.Sections.Count == 0)
+            .RespondWith(
+                Result.Fail<IReadOnlyList<CookbookSection>>(new CookbookSectionsMismatch())
+            );
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync($"{Root}/cookbooks/{CookbookId}/sections/accepted", new { });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+    }
+
+    [Test]
     public async Task The_cookbooks_of_a_recipe_are_a_200_of_ids_and_names_in_the_order_given()
     {
         using var site = Site();
@@ -397,6 +491,16 @@ public class CookbooksOverTheApi
     [Arguments("RenameCookbookSection", "no-such-cookbook-section", 404, null)]
     [Arguments("RenameCookbookSection", "cookbook-section-name-invalid", 400, "blank")]
     [Arguments("RenameCookbookSection", "cookbook-section-name-taken", 409, null)]
+    [Arguments("SuggestCookbookSections", "no-such-cookbook", 404, null)]
+    [Arguments("SuggestCookbookSections", "model-budget-spent", 429, null)]
+    [Arguments("SuggestCookbookSections", "model-answer-not-usable", 502, null)]
+    [Arguments("SuggestCookbookSections", "model-unavailable", 503, null)]
+    [Arguments("AddSuggestedCookbookSections", "no-such-cookbook", 404, null)]
+    [Arguments("AddSuggestedCookbookSections", "cookbook-sections-mismatch", 409, null)]
+    [Arguments("AddSuggestedCookbookSections", "cookbook-section-name-invalid", 400, "blank")]
+    [Arguments("AddSuggestedCookbookSections", "cookbook-section-name-invalid", 400, "too-long")]
+    [Arguments("AddSuggestedCookbookSections", "cookbook-section-name-taken", 409, null)]
+    [Arguments("AddSuggestedCookbookSections", "cookbook-sections-full", 409, null)]
     [Arguments("RemoveCookbookSection", "no-such-cookbook", 404, null)]
     [Arguments("RemoveCookbookSection", "no-such-cookbook-section", 404, null)]
     public async Task Each_refusal_is_its_problem_with_its_status(
@@ -469,6 +573,8 @@ public class CookbooksOverTheApi
             "AddCookbookSection",
             "RenameCookbookSection",
             "RemoveCookbookSection",
+            "SuggestCookbookSections",
+            "AddSuggestedCookbookSections",
         ];
 
     private static HttpRequestMessage Request(string endpoint)
@@ -495,6 +601,23 @@ public class CookbooksOverTheApi
                 (object?)new { name = "x" }
             ),
             "RemoveCookbookSection" => (HttpMethod.Delete, $"{book}/sections/{SoupsId}", null),
+            "SuggestCookbookSections" => (HttpMethod.Post, $"{book}/section-suggestions", null),
+            "AddSuggestedCookbookSections" => (
+                HttpMethod.Post,
+                $"{book}/sections/accepted",
+                new
+                {
+                    sections = new[]
+                    {
+                        new
+                        {
+                            sectionId = (Guid?)null,
+                            name = "x",
+                            recipeIds = new[] { RecipeId },
+                        },
+                    },
+                }
+            ),
             "ListCookbooksOfRecipe" => (
                 HttpMethod.Get,
                 $"{Root}/recipes/{RecipeId}/cookbooks",
@@ -564,6 +687,14 @@ public class CookbooksOverTheApi
                 site.Bus.WhenInvokedMessageOf<RemoveCookbookSection>(c => c.SectionId == SoupsId)
                     .RespondWith(plain);
                 break;
+            case "SuggestCookbookSections":
+                site.Bus.WhenInvokedMessageOf<SuggestCookbookSections>()
+                    .RespondWith(Result.Fail<IReadOnlyList<SuggestedSection>>(refusal!));
+                break;
+            case "AddSuggestedCookbookSections":
+                site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookSections>()
+                    .RespondWith(Result.Fail<IReadOnlyList<CookbookSection>>(refusal!));
+                break;
             case "ListCookbooksOfRecipe":
                 site.Bus.WhenInvokedMessageOf<ListCookbooksOfRecipe>()
                     .RespondWith(Result.Fail<IReadOnlyList<CookbookRef>>(refusal!));
@@ -593,6 +724,10 @@ public class CookbooksOverTheApi
             ),
             "cookbook-section-name-taken" => new CookbookSectionNameTaken(),
             "cookbook-sections-full" => new CookbookSectionsFull(CookbookRules.MaxSections),
+            "cookbook-sections-mismatch" => new CookbookSectionsMismatch(),
+            "model-budget-spent" => new ModelBudgetSpent(1.5m, 1m),
+            "model-answer-not-usable" => new ModelAnswerNotUsable("not json"),
+            "model-unavailable" => new ModelUnavailable("no model"),
             _ => throw new ArgumentOutOfRangeException(nameof(slug)),
         };
 }

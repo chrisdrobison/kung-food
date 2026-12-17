@@ -242,6 +242,13 @@ internal static class Problems
         "The order sent to `PUT .../cookbooks/{cookbookId}/order`, or to `PUT .../shared-cookbooks/{cookbookId}/order`, is not exactly the recipes and sections the cookbook holds now, each once: one is missing, extra, unknown or repeated. Nothing is changed; read the cookbook again."
     );
 
+    internal static readonly Problem CookbookSectionsMismatch = new(
+        "urn:kungfood:problem:cookbook-sections-mismatch",
+        "Those sections no longer fit the cookbook",
+        StatusCodes.Status409Conflict,
+        "The sections sent to `POST .../cookbooks/{cookbookId}/sections/accepted` are none, hold no recipe, name a recipe that is not in the cookbook, is in a section now or is named twice, or name a section the cookbook does not have or one twice. Nothing is changed; read the cookbook again."
+    );
+
     internal static readonly Problem NoSuchCookbookSection = new(
         "urn:kungfood:problem:no-such-cookbook-section",
         "No such cookbook section",

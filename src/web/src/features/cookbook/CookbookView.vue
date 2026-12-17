@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import type { RecipeListItem } from '@/api'
 import { todayLocal } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import { modelIsAvailable } from '@/features/models/modelUsageSource'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
 import { failureOf } from '@/features/recipe/recipeSource'
 import { useMediaQuery } from '@/layout/useMediaQuery'
@@ -19,6 +20,7 @@ import CookbookOrderList from './CookbookOrderList.vue'
 import CookbookSectionDialog from './CookbookSectionDialog.vue'
 import CookbookSections from './CookbookSections.vue'
 import MoveToSectionDialog from './MoveToSectionDialog.vue'
+import SuggestSectionsSheet from './SuggestSectionsSheet.vue'
 import { leaveCookbookNotice } from './cookbookNotice'
 import { type CookbookContents, deleteCookbookOf, failureMessage } from './cookbookSource'
 import CookbookActivityButton from '@/features/cookbookActivity/CookbookActivityButton.vue'
@@ -53,6 +55,8 @@ const {
   addSection,
   renameSection,
   removeSection,
+  suggestSections,
+  acceptSections,
   sectionOf,
 } = useCookbookRecipes(props.cookbook.id, () => name.value, props.cookbook)
 
@@ -73,12 +77,18 @@ const removedName = ref('')
 const removeWorking = ref(false)
 const removeProblem = ref<string | null>(null)
 const moving = ref<RecipeListItem | null>(null)
+const suggesting = ref(false)
+const modelOffered = ref(false)
+
+void modelIsAvailable().then((offered) => (modelOffered.value = offered))
 
 const menu = computed<MenuItem[]>(() => {
   const items: MenuItem[] = [
     { label: 'Edit name and description', icon: 'lucide:pencil', data: { 'data-cookbook-edit': '' }, onSelect: () => (editing.value = true) },
   ]
   items.push({ label: 'New section', icon: 'lucide:list-plus', data: { 'data-section-new': '' }, onSelect: () => (newSection.value = true) })
+  if (modelOffered.value && layout.value.loose.length >= 2)
+    items.push({ label: 'Suggest sections', icon: 'lucide:sparkles', data: { 'data-sections-suggest': '' }, onSelect: () => (suggesting.value = true) })
   if (recipes.value.length > 1 || layout.value.sections.length > 0)
     items.push({ label: 'Change order', icon: 'lucide:arrow-up-down', data: { 'data-cookbook-order': '' }, onSelect: startOrdering })
   items.push({ label: 'Share', icon: 'lucide:share-2', data: { 'data-cookbook-share-open': '' }, onSelect: () => (sharing.value = true) })
@@ -255,6 +265,12 @@ async function destroy() {
       v-model:open="newSection"
       :submit="makeSection"
       :focus-after="madeHeading"
+    />
+    <SuggestSectionsSheet
+      v-model:open="suggesting"
+      :suggest="suggestSections"
+      :accept="acceptSections"
+      :focus-after="(id) => root?.querySelector<HTMLElement>(`[data-section-id='${id}']`)"
     />
     <CookbookSectionDialog v-model:open="renameOpen" :section="renaming" :submit="(typed) => renameSection(renaming!.id, typed)" />
     <AppDialog :open="removingSection !== null" title="Remove this section?" @update:open="!$event && (removingSection = null)">

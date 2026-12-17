@@ -1,6 +1,6 @@
 # Cookbooks
 
-Named, ordered collections of a household's recipes. Decisions: [ADR 0041](../../../doc/decisions/0041-cookbooks.md), [ADR 0101](../../../doc/decisions/0101-sections-in-a-cookbook.md).
+Named, ordered collections of a household's recipes. Decisions: [ADR 0041](../../../doc/decisions/0041-cookbooks.md), [ADR 0101](../../../doc/decisions/0101-sections-in-a-cookbook.md), [ADR 0102](../../../doc/decisions/0102-suggested-sections.md).
 
 ## Rules
 
@@ -11,7 +11,9 @@ Named, ordered collections of a household's recipes. Decisions: [ADR 0041](../..
 5. `AddRecipeToCookbook` passes the caller's account to `AddRecipeAsync`, so the place keeps who added the recipe and when; the archive restore passes none, and a reorder keeps both ([ADR 0099](../../../doc/decisions/0099-activity-of-a-shared-cookbook.md)).
 6. An order is the recipes in no section and each section with its recipes: `CookbookRules.IsOrderOf` accepts it only when it holds every recipe and section of the cookbook once. Adding a recipe puts it last in no section; removing a section puts its recipes last in no section. A recipe is moved to another section only by `SetCookbookOrder` or `SetSharedCookbookOrder`, or by removing its section.
 7. A section name is cleaned and checked as the cookbook's (`CleanName`, `NameProblem`) and is unique by key in its cookbook; at most `CookbookRules.MaxSections`.
-8. Online only.
+8. `SuggestCookbookSections` asks a model (`ModelCaller`, capability `SuggestCookbookSections`) to sort the recipes in no section and writes nothing; with fewer than 2 such recipes it answers empty and asks no one. `SectionSuggestionReading` (Domain) guards the answer, and `SectionSuggestionPrompt` holds what the model is told and given (titles and tags, no ids).
+9. `AddSuggestedCookbookSections` is all or nothing: `CookbookRules.IsSuggestionFor` (else `cookbook-sections-mismatch`), then the names (invalid, full, taken), then `AddSuggestedSectionsAsync`, which checks the same again under the row lock. Recipes keep who added them and when; only the household that has the cookbook does either.
+10. Online only.
 
 ## Where things are
 

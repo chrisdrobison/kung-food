@@ -33,6 +33,7 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 | `urn:kungfood:problem:cookbook-section-name-invalid` | 400 | A section's name is blank once trimmed (`reason` is `blank`), or over 80 characters (`reason` is `too-long`). |
 | `urn:kungfood:problem:cookbook-section-name-taken` | 409 | Making a section, or renaming one, to a name another section of the cookbook has, ignoring case and accents. Renaming a section to its own name in another case is allowed. Another cookbook may have a section of that name. |
 | `urn:kungfood:problem:cookbook-sections-full` | 409 | Making a section in a cookbook that already has 50 (`CookbookRules.MaxSections`). Nothing is changed. |
+| `urn:kungfood:problem:cookbook-sections-mismatch` | 409 | The sections sent to `POST .../cookbooks/{cookbookId}/sections/accepted` are none, hold no recipe, name a recipe that is not in the cookbook, is in a section now or is named twice, or name a section the cookbook does not have or one twice. Nothing is changed; read the cookbook again. |
 | `urn:kungfood:problem:cookbook-share-not-usable` | 404 | The token of a cookbook link to accept is unknown, expired, already used or withdrawn, or is not shaped like a token. All of these give this one response. |
 | `urn:kungfood:problem:display-name-missing` | 400 | The display name is empty once trimmed. |
 | `urn:kungfood:problem:display-name-too-long` | 400 | The display name is over 100 characters. |

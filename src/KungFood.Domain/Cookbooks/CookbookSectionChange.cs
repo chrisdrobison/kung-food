@@ -9,4 +9,7 @@ public enum CookbookSectionChange
     Missing,
     NameTaken,
     Full,
+
+    /// <summary>What was proposed no longer fits: a recipe is gone or in a section now, or a section is gone.</summary>
+    Mismatch,
 }

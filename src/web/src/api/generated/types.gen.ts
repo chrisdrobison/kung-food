@@ -5,6 +5,16 @@ export type ClientOptions = {
 };
 
 /**
+ * The suggested sections a member accepted, whole or in part.
+ */
+export type AcceptedCookbookSections = {
+    /**
+     * Each section with the recipes to put in it. A new section is made at the end, in this order; a section the cookbook has gets its recipes at its end.
+     */
+    sections: null | Array<SuggestedCookbookSection>;
+};
+
+/**
  * The recipes to add to a week.
  */
 export type AcceptWeekProposalRequest = {
@@ -412,6 +422,16 @@ export type CookbookSectionItem = {
      * Its recipes, first to last. Each is also in the cookbook's recipes.
      */
     recipeIds: Array<string>;
+};
+
+/**
+ * What a model suggests for a cookbook's recipes in no section. Nothing is saved.
+ */
+export type CookbookSectionSuggestions = {
+    /**
+     * The sections the cookbook has, in its order, then new ones in the order they are suggested; empty when there is nothing to suggest.
+     */
+    sections: Array<SuggestedCookbookSection>;
 };
 
 /**
@@ -3323,6 +3343,24 @@ export type StepLinkRequest = {
 export type StockState = 'Have' | 'Low' | 'Out';
 
 /**
+ * Recipes to put in one section of a cookbook.
+ */
+export type SuggestedCookbookSection = {
+    /**
+     * The id of a section the cookbook has, or null for a new section.
+     */
+    sectionId: null | string;
+    /**
+     * The section's name. For a section the cookbook has, the one it has; sent back, it is ignored.
+     */
+    name: null | string;
+    /**
+     * The recipes, in the cookbook's order. Each is in the cookbook and in no section.
+     */
+    recipeIds: null | Array<string>;
+};
+
+/**
  * Which tag to rename and what it becomes.
  */
 export type TagRename = {
@@ -4837,6 +4875,109 @@ export type AddCookbookSectionResponses = {
 };
 
 export type AddCookbookSectionResponse = AddCookbookSectionResponses[keyof AddCookbookSectionResponses];
+
+export type SuggestCookbookSectionsData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/section-suggestions';
+};
+
+export type SuggestCookbookSectionsErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     */
+    429: ProblemDetails;
+    /**
+     * The model did not answer in the form asked for (`model-answer-not-usable`).
+     */
+    502: ProblemDetails;
+    /**
+     * No model is available (`model-unavailable`).
+     */
+    503: ProblemDetails;
+};
+
+export type SuggestCookbookSectionsError = SuggestCookbookSectionsErrors[keyof SuggestCookbookSectionsErrors];
+
+export type SuggestCookbookSectionsResponses = {
+    /**
+     * The suggested sections, those the cookbook has first, each with its recipes in the cookbook's order.
+     */
+    200: CookbookSectionSuggestions;
+};
+
+export type SuggestCookbookSectionsResponse = SuggestCookbookSectionsResponses[keyof SuggestCookbookSectionsResponses];
+
+export type AddSuggestedCookbookSectionsData = {
+    /**
+     * The sections to add recipes to, as `section-suggestions` answered them, in whole or in part.
+     */
+    body: AcceptedCookbookSections;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/sections/accepted';
+};
+
+export type AddSuggestedCookbookSectionsErrors = {
+    /**
+     * A new section's name is blank or over 80 characters (`cookbook-section-name-invalid`), or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The sections do not fit the cookbook as it is now (`cookbook-sections-mismatch`), a new name is another section's or is used twice (`cookbook-section-name-taken`), or the cookbook would have over 50 sections (`cookbook-sections-full`). Nothing changed.
+     */
+    409: ProblemDetails;
+};
+
+export type AddSuggestedCookbookSectionsError = AddSuggestedCookbookSectionsErrors[keyof AddSuggestedCookbookSectionsErrors];
+
+export type AddSuggestedCookbookSectionsResponses = {
+    /**
+     * The cookbook's sections as they are now, with their recipes, in order.
+     */
+    200: Array<CookbookSectionItem>;
+};
+
+export type AddSuggestedCookbookSectionsResponse = AddSuggestedCookbookSectionsResponses[keyof AddSuggestedCookbookSectionsResponses];
 
 export type RemoveCookbookSectionData = {
     body?: never;

@@ -31,4 +31,22 @@ internal static class CookbookMapping
                 x.RecipeIds ?? []
             )),
         ];
+
+    public static CookbookSectionSuggestions ToSuggestions(
+        this IReadOnlyList<Domain.Cookbooks.SuggestedSection> sections
+    ) =>
+        new([
+            .. sections.Select(x => new SuggestedCookbookSection(x.SectionId, x.Name, x.RecipeIds)),
+        ]);
+
+    public static IReadOnlyList<Domain.Cookbooks.SuggestedSection> ToDomain(
+        this AcceptedCookbookSections accepted
+    ) =>
+        [
+            .. (accepted.Sections ?? []).Select(x => new Domain.Cookbooks.SuggestedSection(
+                x.SectionId,
+                x.Name ?? "",
+                x.RecipeIds ?? []
+            )),
+        ];
 }
