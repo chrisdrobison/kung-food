@@ -29,6 +29,8 @@ const askOpen = ref(false)
 const removing = ref(false)
 const removeProblem = ref<string | null>(null)
 const root = ref<HTMLElement | null>(null)
+// The button that opened the question is gone once its comment is deleted.
+const removedAt = ref<number | null>(null)
 
 const longProblem = computed(() => (isTooLong(text.value) ? tooLong : undefined))
 const cannotSend = computed(() => isBlank(text.value) || isTooLong(text.value))
@@ -56,14 +58,15 @@ async function send() {
 
 function ask(comment: RecipeCommentItem) {
   asking.value = comment
+  removedAt.value = null
   removeProblem.value = null
   askOpen.value = true
 }
 
-function focusAfterRemoval(at: number) {
-  const buttons = root.value?.querySelectorAll<HTMLElement>('[data-recipe-comment-delete]')
-  const next = buttons && buttons.length > 0 ? buttons[Math.min(at, buttons.length - 1)] : document.getElementById(props.headingId)
-  next?.focus()
+function focusAfterRemoval() {
+  if (removedAt.value === null) return null
+  const buttons = root.value?.querySelectorAll<HTMLElement>('[data-recipe-comment-delete]') ?? []
+  return buttons[Math.min(removedAt.value, buttons.length - 1)] ?? document.getElementById(props.headingId)
 }
 
 async function remove() {
@@ -72,13 +75,11 @@ async function remove() {
   removing.value = true
   removeProblem.value = null
   try {
-    const at = items.value.findIndex((item) => item.id === comment.id)
     await props.source.remove(comment.id)
+    removedAt.value = items.value.filter((item) => item.canDelete).findIndex((item) => item.id === comment.id)
     items.value = items.value.filter((item) => item.id !== comment.id)
     askOpen.value = false
     await announce(deleted)
-    await nextTick()
-    setTimeout(() => focusAfterRemoval(at), 0)
   } catch (error) {
     removeProblem.value = failureMessage(failureOf(error))
   } finally {
@@ -112,7 +113,7 @@ async function remove() {
       </div>
     </div>
 
-    <AppDialog v-model:open="askOpen" :title="deleteQuestion">
+    <AppDialog v-model:open="askOpen" :title="deleteQuestion" :focus-after-close="focusAfterRemoval">
       <div class="space-y-3">
         <p>{{ deleteWarning }}</p>
         <AppAlert v-if="removeProblem">{{ removeProblem }}</AppAlert>

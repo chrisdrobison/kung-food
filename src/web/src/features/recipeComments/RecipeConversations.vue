@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useOnline } from '@/features/export/useOnline'
 import CommentThread from './CommentThread.vue'
 import { loadConversations, ownSource, type RecipeConversation } from './recipeCommentsSource'
@@ -7,11 +7,10 @@ import { loadConversations, ownSource, type RecipeConversation } from './recipeC
 const props = defineProps<{ recipeId: string; offline?: boolean }>()
 
 const online = useOnline()
-const blocked = computed(() => props.offline || !online.value)
 const conversations = ref<RecipeConversation[]>([])
 
 onMounted(async () => {
-  if (blocked.value) return
+  if (props.offline || !online.value) return
   try {
     conversations.value = await loadConversations(props.recipeId)
   } catch {
@@ -21,7 +20,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section v-if="!blocked && conversations.length > 0" class="mt-8 border-t border-line pt-4" aria-labelledby="recipe-comments-heading" data-recipe-conversations>
+  <section v-if="conversations.length > 0" class="mt-8 border-t border-line pt-4" aria-labelledby="recipe-comments-heading" data-recipe-conversations>
     <h2 id="recipe-comments-heading" tabindex="-1" class="text-lg font-semibold outline-none">Comments</h2>
     <div v-for="conversation in conversations" :key="conversation.cookbookId" class="mt-5" data-recipe-conversation>
       <h3 :id="`recipe-comments-${conversation.cookbookId}`" tabindex="-1" class="font-semibold break-words outline-none">{{ conversation.cookbookName }}</h3>
