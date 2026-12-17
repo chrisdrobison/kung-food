@@ -1,0 +1,35 @@
+using KungFood.Domain.Imports;
+using KungFood.Domain.Recipes;
+
+namespace KungFood.Domain.CookbookSharing;
+
+/// <summary>What another household may see of a recipe: never its cook log, tags or how it came in.</summary>
+public static class SharedRecipe
+{
+    public static Recipe Of(Recipe recipe) =>
+        recipe with
+        {
+            Tags = [],
+            CookLog = null,
+            Provenance = recipe.Provenance is { SourceUrl: not null } provenance
+                ? new RecipeProvenance(
+                    provenance.SourceUrl,
+                    // An assistant's or file's method would say how the recipe came in.
+                    provenance.Kind == RecipeSourceKind.Url
+                        ? provenance.Method
+                        : ExtractedMethod.JsonLd,
+                    ImportId: null,
+                    provenance.ImportedAt,
+                    provenance.ParserVersion
+                )
+                : null,
+        };
+
+    public static RecipeListing Listed(RecipeListing listing) =>
+        listing with
+        {
+            Tags = null,
+            LastCookedOn = null,
+            Match = null,
+        };
+}

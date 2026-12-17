@@ -7,11 +7,22 @@ import AppPhoto from '@/ui/AppPhoto.vue'
 import { photoFacts } from './photo/recipePhoto'
 import { recipeLine } from './recipeLine'
 
-const props = defineProps<{ recipe: RecipeListItem; householdId: string | null; today: string; fitWords?: string; useSoonWords?: string }>()
+const props = defineProps<{
+  recipe: RecipeListItem
+  householdId: string | null
+  today: string
+  fitWords?: string
+  useSoonWords?: string
+  /** Where the card leads; the household's own recipe page when absent. */
+  to?: string
+  /** Set when the recipe is read through a cookbook another household shares, so its photo comes from there. */
+  cookbookId?: string
+}>()
+const target = computed(() => props.to ?? `/recipes/${props.recipe.id}`)
 
 const facts = computed(() =>
   props.recipe.photo && props.recipe.photo.state !== 'Failed'
-    ? photoFacts(props.householdId ? { householdId: props.householdId, recipeId: props.recipe.id } : null, props.recipe.photo)
+    ? photoFacts(props.householdId ? { householdId: props.householdId, recipeId: props.recipe.id, cookbookId: props.cookbookId } : null, props.recipe.photo)
     : null,
 )
 const line = computed(() =>
@@ -29,7 +40,7 @@ const match = computed(() =>
 <template>
   <div class="flex items-center gap-3 sm:block" data-recipe-card-box>
     <RouterLink
-      :to="`/recipes/${recipe.id}`"
+      :to="target"
       tabindex="-1"
       aria-hidden="true"
       class="block size-15 shrink-0 overflow-hidden rounded-lg sm:aspect-4/3 sm:size-auto sm:w-full"
@@ -53,7 +64,7 @@ const match = computed(() =>
       </span>
     </RouterLink>
     <div class="flex min-w-0 flex-1 items-start gap-1 max-sm:items-center sm:mt-2">
-      <RouterLink :to="`/recipes/${recipe.id}`" class="block min-h-(--kf-target) min-w-0 flex-1 no-underline max-sm:flex max-sm:flex-col max-sm:justify-center" data-recipe-card>
+      <RouterLink :to="target" class="block min-h-(--kf-target) min-w-0 flex-1 no-underline max-sm:flex max-sm:flex-col max-sm:justify-center" data-recipe-card>
         <span class="block break-words font-semibold text-ink sm:line-clamp-2" data-recipe-title>{{ recipe.title }}</span>
         <span v-if="line" data-recipe-line class="block text-sm text-ink-muted">{{ line }}</span>
         <span v-if="fitWords" data-fit-words class="block text-sm text-ink-muted">{{ fitWords }}</span>

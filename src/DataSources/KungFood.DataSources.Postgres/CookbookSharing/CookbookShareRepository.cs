@@ -1,0 +1,217 @@
+using KungFood.Domain.CookbookSharing;
+using KungFood.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace KungFood.DataSources.Postgres.CookbookSharing;
+
+internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookShareRepository
+{
+    public Task AddAsync(
+        Guid householdId,
+        Domain.CookbookSharing.CookbookShare share,
+        byte[] tokenHash,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            async () =>
+            {
+                db.CookbookShares.Add(
+                    new CookbookShare
+                    {
+                        HouseholdId = householdId,
+                        Id = share.Id,
+                        CookbookId = share.CookbookId,
+                        TokenHash = tokenHash,
+                        CreatedBy = share.CreatedBy,
+                        CreatedAt = share.CreatedAt,
+                        ExpiresAt = share.ExpiresAt,
+                    }
+                );
+                return await db.SaveChangesAsync(cancellationToken);
+            },
+            cancellationToken
+        );
+
+    public async Task<IReadOnlyList<Domain.CookbookSharing.CookbookShare>> ListAsync(
+        Guid householdId,
+        Guid cookbookId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default
+    ) =>
+        [
+            .. (
+                await db.InHouseholdAsync(
+                    householdId,
+                    () =>
+                        db
+                            .CookbookShares.AsNoTracking()
+                            .Where(s =>
+                                s.HouseholdId == householdId
+                                && s.CookbookId == cookbookId
+                                && (s.SharedWithHouseholdId != null || s.ExpiresAt > now)
+                            )
+                            .OrderBy(s => s.CreatedAt)
+                            .ThenBy(s => s.Id)
+                            .ToListAsync(cancellationToken),
+                    cancellationToken
+                )
+            ).Select(s => new Domain.CookbookSharing.CookbookShare(
+                s.Id,
+                s.CookbookId,
+                s.CreatedBy,
+                s.CreatedAt,
+                s.ExpiresAt,
+                s.SharedWithHouseholdId,
+                s.AcceptedAt
+            )),
+        ];
+
+    public async Task<bool> EndAsync(
+        Guid householdId,
+        Guid cookbookId,
+        Guid shareId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .CookbookShares.Where(s =>
+                        s.HouseholdId == householdId
+                        && s.CookbookId == cookbookId
+                        && s.Id == shareId
+                    )
+                    .ExecuteDeleteAsync(cancellationToken),
+            cancellationToken
+        ) > 0;
+
+    public async Task<CookbookShareAcceptance?> AcceptAsync(
+        Guid householdId,
+        Guid accountId,
+        byte[] tokenHash,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var found = await db
+            .CookbookShares.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(s =>
+                s.TokenHash == tokenHash && s.SharedWithHouseholdId == null && s.ExpiresAt > now
+            )
+            .Select(s => new
+            {
+                s.HouseholdId,
+                s.Id,
+                s.CookbookId,
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (found is null)
+            return null;
+        if (found.HouseholdId == householdId)
+            return new CookbookShareAcceptance(
+                found.HouseholdId,
+                found.CookbookId,
+                CookbookShareOutcome.YourOwn
+            );
+
+        return await db.InHouseholdTransactionAsync<CookbookShareAcceptance?>(
+            found.HouseholdId,
+            async () =>
+            {
+                // Two links of one cookbook taken by one household at once take turns here, so the unique index never fires.
+                var key = $"cookbook-share:{found.CookbookId}:{householdId}";
+                await db.Database.ExecuteSqlAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))",
+                    cancellationToken
+                );
+
+                if (
+                    await db.CookbookShares.AnyAsync(
+                        s =>
+                            s.HouseholdId == found.HouseholdId
+                            && s.CookbookId == found.CookbookId
+                            && s.SharedWithHouseholdId == householdId,
+                        cancellationToken
+                    )
+                )
+                    return new CookbookShareAcceptance(
+                        found.HouseholdId,
+                        found.CookbookId,
+                        CookbookShareOutcome.AlreadyShared
+                    );
+
+                // The row lock makes a second simultaneous accept of this link wait, then match nothing.
+                var used = await db
+                    .CookbookShares.Where(s =>
+                        s.HouseholdId == found.HouseholdId
+                        && s.Id == found.Id
+                        && s.SharedWithHouseholdId == null
+                        && s.ExpiresAt > now
+                    )
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(s => s.SharedWithHouseholdId, householdId)
+                                .SetProperty(s => s.AcceptedBy, accountId)
+                                .SetProperty(s => s.AcceptedAt, now)
+                                .SetProperty(s => s.ExpiresAt, (DateTimeOffset?)null),
+                        cancellationToken
+                    );
+                return used == 0
+                    ? null
+                    : new CookbookShareAcceptance(
+                        found.HouseholdId,
+                        found.CookbookId,
+                        CookbookShareOutcome.Added
+                    );
+            },
+            cancellationToken
+        );
+    }
+
+    public Task<CookbookShareAccess?> FindAsync(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken = default
+    ) =>
+        ReadBy(householdId)
+            .Where(s => s.CookbookId == cookbookId)
+            .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<CookbookShareAccess>> ListReadAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await ReadBy(householdId)
+            .OrderBy(s => s.CookbookId)
+            .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId))
+            .ToListAsync(cancellationToken);
+
+    public async Task<bool> LeaveAsync(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await FindAsync(householdId, cookbookId, cancellationToken) is { } access
+        && await db.InHouseholdAsync(
+            access.OwnerHouseholdId,
+            () =>
+                db
+                    .CookbookShares.Where(s =>
+                        s.HouseholdId == access.OwnerHouseholdId
+                        && s.CookbookId == cookbookId
+                        && s.SharedWithHouseholdId == householdId
+                    )
+                    .ExecuteDeleteAsync(cancellationToken),
+            cancellationToken
+        ) > 0;
+
+    // The reading household's rows sit in the other household, so they are found by the column that names the reader.
+    private IQueryable<CookbookShare> ReadBy(Guid readingHouseholdId) =>
+        db
+            .CookbookShares.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(s => s.SharedWithHouseholdId == readingHouseholdId);
+}

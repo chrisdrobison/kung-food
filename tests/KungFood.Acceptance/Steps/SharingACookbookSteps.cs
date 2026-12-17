@@ -1,0 +1,41 @@
+using KungFood.Acceptance.Screens;
+using KungFood.Acceptance.Support;
+using Reqnroll;
+
+namespace KungFood.Acceptance.Steps;
+
+[Binding]
+public sealed class SharingACookbookSteps(AppScreens screens, SecondDevice second)
+{
+    private string _link = "";
+
+    [When("I make a link to share this cookbook")]
+    public async Task WhenIMakeALink() => _link = await screens.CookbookSharing.MakeALinkAsync();
+
+    [Given("{string} is signed in on a second device")]
+    public Task GivenSignedInOnASecondDevice(string name) => second.SignInWithGoogleAsync(name);
+
+    [When("{string} opens the link on the second device")]
+    public Task WhenTheyOpenTheLink(string person) =>
+        second.Screens.CookbookSharing.OpenAsync(_link);
+
+    [When("{string} adds the cookbook to {string} on the second device")]
+    public Task WhenTheyAddIt(string person, string household) =>
+        second.Screens.CookbookSharing.AddToMyHouseholdAsync(household);
+
+    [Then("{string} on the second device sees the cookbook {string} from {string}")]
+    public Task ThenTheySee(string person, string name, string household) =>
+        second.Screens.CookbookSharing.ShouldShowTheCookbookFromAsync(name, household);
+
+    [Then("{string} on the second device sees the recipe {string} in it")]
+    public Task ThenTheySeeTheRecipe(string person, string title) =>
+        second.Screens.CookbookSharing.ShouldListAsync(title);
+
+    [When("{string} reads the recipe {string} on the second device")]
+    public Task WhenTheyReadIt(string person, string title) =>
+        second.Screens.CookbookSharing.OpenTheRecipeAsync(title);
+
+    [Then("{string} on the second device sees the recipe is from {string}")]
+    public Task ThenTheySeeFrom(string person, string household) =>
+        second.Screens.CookbookSharing.ShouldShowTheRecipeFromAsync(household);
+}

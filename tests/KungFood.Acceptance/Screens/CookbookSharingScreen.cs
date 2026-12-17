@@ -1,0 +1,57 @@
+using System.Text.RegularExpressions;
+using KungFood.Acceptance.Support;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace KungFood.Acceptance.Screens;
+
+public sealed class CookbookSharingScreen(Device device)
+{
+    private ILocator Main => device.Page.GetByRole(AriaRole.Main);
+
+    private ILocator Dialog => device.Page.GetByRole(AriaRole.Dialog);
+
+    public async Task<string> MakeALinkAsync()
+    {
+        await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "Share");
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Make a link" }).ClickAsync();
+        var link = Dialog.Locator("[data-cookbook-share-link]");
+        await Expect(link).ToHaveValueAsync(new Regex("/cookbooks/join#"));
+        return await link.InputValueAsync();
+    }
+
+    public async Task OpenAsync(string link)
+    {
+        var address = new Uri(link);
+        await device.Page.GotoAsync(address.PathAndQuery + address.Fragment);
+    }
+
+    public async Task AddToMyHouseholdAsync(string household)
+    {
+        await Main.GetByRole(AriaRole.Button, new() { Name = $"Add to {household}" }).ClickAsync();
+        await Expect(device.Page).ToHaveURLAsync(new Regex("/cookbooks/shared/[0-9a-f-]+$"));
+    }
+
+    public async Task ShouldShowTheCookbookFromAsync(string name, string household)
+    {
+        await Expect(Main.Locator("[data-cookbook-name]")).ToContainTextAsync(name);
+        await Expect(Main.Locator("[data-shared-from]")).ToHaveTextAsync($"From {household}");
+    }
+
+    public async Task ShouldListAsync(string title) =>
+        await Expect(Main.Locator("[data-shared-recipe]").Filter(new() { HasText = title }))
+            .ToHaveCountAsync(1);
+
+    public async Task OpenTheRecipeAsync(string title)
+    {
+        await Main.Locator("[data-shared-recipe]")
+            .Filter(new() { HasText = title })
+            .GetByRole(AriaRole.Link)
+            .First.ClickAsync();
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = title, Level = 1 }))
+            .ToBeVisibleAsync();
+    }
+
+    public async Task ShouldShowTheRecipeFromAsync(string household) =>
+        await Expect(Main.Locator("[data-shared-from]")).ToHaveTextAsync($"From {household}");
+}

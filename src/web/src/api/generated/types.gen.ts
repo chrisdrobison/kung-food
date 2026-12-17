@@ -288,6 +288,60 @@ export type CookbookOrder = {
 };
 
 /**
+ * A new link to a cookbook. The token is shown here once and cannot be read again.
+ */
+export type CookbookShareCreated = {
+    /**
+     * The share's id, used to withdraw the link.
+     */
+    id: string;
+    /**
+     * The secret to share, 43 URL-safe characters. Whoever holds it can add the cookbook to one household until it expires or is used.
+     */
+    token: string;
+    /**
+     * When it stops working, seven days after it was made.
+     */
+    expiresAt: string;
+};
+
+/**
+ * A household that reads a cookbook, or a link to it that has not been used.
+ */
+export type CookbookShareItem = {
+    /**
+     * The share's id, used to stop it.
+     */
+    id: string;
+    /**
+     * When the link was made.
+     */
+    createdAt: string;
+    /**
+     * The name of the household that reads the cookbook. Absent for a link not used yet.
+     */
+    householdName?: null | string;
+    /**
+     * When the household added the cookbook. Absent for a link not used yet.
+     */
+    acceptedAt?: null | string;
+    /**
+     * When the link stops working. Absent once a household has used it.
+     */
+    expiresAt?: null | string;
+};
+
+/**
+ * The token of a cookbook link to accept.
+ */
+export type CookbookShareToken = {
+    /**
+     * The secret that came with the link, after the `#`.
+     */
+    token: null | string;
+};
+
+/**
  * What a cook log entry becomes. Who recorded it and when stay as they were.
  */
 export type CookLogEntryChanges = {
@@ -2740,6 +2794,58 @@ export type RestoreRecipe = {
 };
 
 /**
+ * A cookbook of another household with its recipes as they are now.
+ */
+export type SharedCookbookDetail = {
+    /**
+     * The cookbook's id.
+     */
+    id: string;
+    /**
+     * Its name.
+     */
+    name: string;
+    /**
+     * The name of the household that has it.
+     */
+    householdName: string;
+    /**
+     * Its recipes in the cookbook's own order. They carry no tags and no last cooked date.
+     */
+    recipes: Array<RecipeListItem>;
+    /**
+     * What it is for. Absent when it has none.
+     */
+    description?: null | string;
+};
+
+/**
+ * One cookbook of another household that the household reads.
+ */
+export type SharedCookbookListItem = {
+    /**
+     * The cookbook's id.
+     */
+    id: string;
+    /**
+     * Its name.
+     */
+    name: string;
+    /**
+     * How many recipes it holds.
+     */
+    recipeCount: number | string;
+    /**
+     * The name of the household that has it.
+     */
+    householdName: string;
+    /**
+     * What it is for. Absent when it has none.
+     */
+    description?: null | string;
+};
+
+/**
  * The items of one aisle.
  */
 export type ShoppingAisleDetail = {
@@ -4344,6 +4450,132 @@ export type ListCookbooksOfRecipeResponses = {
 };
 
 export type ListCookbooksOfRecipeResponse = ListCookbooksOfRecipeResponses[keyof ListCookbooksOfRecipeResponses];
+
+export type ListCookbookSharesData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/shares';
+};
+
+export type ListCookbookSharesErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListCookbookSharesError = ListCookbookSharesErrors[keyof ListCookbookSharesErrors];
+
+export type ListCookbookSharesResponses = {
+    /**
+     * The households that read the cookbook, by name, then the links not used and not expired, oldest first.
+     */
+    200: Array<CookbookShareItem>;
+};
+
+export type ListCookbookSharesResponse = ListCookbookSharesResponses[keyof ListCookbookSharesResponses];
+
+export type CreateCookbookShareData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/shares';
+};
+
+export type CreateCookbookShareErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+};
+
+export type CreateCookbookShareError = CreateCookbookShareErrors[keyof CreateCookbookShareErrors];
+
+export type CreateCookbookShareResponses = {
+    /**
+     * The new link's id, its token and when it stops working.
+     */
+    201: CookbookShareCreated;
+};
+
+export type CreateCookbookShareResponse = CreateCookbookShareResponses[keyof CreateCookbookShareResponses];
+
+export type EndCookbookShareData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The share's id, from the list.
+         */
+        shareId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/shares/{shareId}';
+};
+
+export type EndCookbookShareErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the cookbook has no share with that id.
+     */
+    404: ProblemDetails;
+};
+
+export type EndCookbookShareError = EndCookbookShareErrors[keyof EndCookbookShareErrors];
+
+export type EndCookbookShareResponses = {
+    /**
+     * The share is gone.
+     */
+    204: void;
+};
+
+export type EndCookbookShareResponse = EndCookbookShareResponses[keyof EndCookbookShareResponses];
 
 export type ListCookLogData = {
     body?: never;
@@ -6987,6 +7219,258 @@ export type RestoreRecipeVersionResponses = {
 };
 
 export type RestoreRecipeVersionResponse = RestoreRecipeVersionResponses[keyof RestoreRecipeVersionResponses];
+
+export type AcceptCookbookShareData = {
+    /**
+     * The token from the link.
+     */
+    body: CookbookShareToken;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks/accept';
+};
+
+export type AcceptCookbookShareErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The token is unknown, expired, already used or withdrawn: all the same response. Or there is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * The cookbook is the household's own. The link is not used up.
+     */
+    409: ProblemDetails;
+};
+
+export type AcceptCookbookShareError = AcceptCookbookShareErrors[keyof AcceptCookbookShareErrors];
+
+export type AcceptCookbookShareResponses = {
+    /**
+     * The cookbook, as a list shows it.
+     */
+    200: SharedCookbookListItem;
+};
+
+export type AcceptCookbookShareResponse = AcceptCookbookShareResponses[keyof AcceptCookbookShareResponses];
+
+export type ListSharedCookbooksData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks';
+};
+
+export type ListSharedCookbooksErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type ListSharedCookbooksError = ListSharedCookbooksErrors[keyof ListSharedCookbooksErrors];
+
+export type ListSharedCookbooksResponses = {
+    /**
+     * The cookbooks by name, each with how many recipes it holds and the household that has it.
+     */
+    200: Array<SharedCookbookListItem>;
+};
+
+export type ListSharedCookbooksResponse = ListSharedCookbooksResponses[keyof ListSharedCookbooksResponses];
+
+export type LeaveSharedCookbookData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks/{cookbookId}';
+};
+
+export type LeaveSharedCookbookErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the cookbook is not shared with it.
+     */
+    404: ProblemDetails;
+};
+
+export type LeaveSharedCookbookError = LeaveSharedCookbookErrors[keyof LeaveSharedCookbookErrors];
+
+export type LeaveSharedCookbookResponses = {
+    /**
+     * The household no longer reads the cookbook. It needs a new link to read it again.
+     */
+    204: void;
+};
+
+export type LeaveSharedCookbookResponse = LeaveSharedCookbookResponses[keyof LeaveSharedCookbookResponses];
+
+export type GetSharedCookbookData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks/{cookbookId}';
+};
+
+export type GetSharedCookbookErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the cookbook is not shared with it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetSharedCookbookError = GetSharedCookbookErrors[keyof GetSharedCookbookErrors];
+
+export type GetSharedCookbookResponses = {
+    /**
+     * The cookbook and its recipes in its order, without tags or when they were last cooked.
+     */
+    200: SharedCookbookDetail;
+};
+
+export type GetSharedCookbookResponse = GetSharedCookbookResponses[keyof GetSharedCookbookResponses];
+
+export type GetSharedRecipeData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shared-cookbooks/{cookbookId}/recipes/{recipeId}';
+};
+
+export type GetSharedRecipeErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook.
+     */
+    404: ProblemDetails;
+};
+
+export type GetSharedRecipeError = GetSharedRecipeErrors[keyof GetSharedRecipeErrors];
+
+export type GetSharedRecipeResponses = {
+    /**
+     * The recipe as it is now.
+     */
+    200: RecipeDetail;
+};
+
+export type GetSharedRecipeResponse = GetSharedRecipeResponses[keyof GetSharedRecipeResponses];
+
+export type GetSharedRecipePhotoImageData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+        /**
+         * The size and format, such as `640.avif`.
+         */
+        variant: string;
+    };
+    query?: {
+        /**
+         * The photo's version token. It only varies the address.
+         */
+        v?: string;
+    };
+    url: '/api/households/{householdId}/shared-cookbooks/{cookbookId}/recipes/{recipeId}/photo/{variant}';
+};
+
+export type GetSharedRecipePhotoImageErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, the cookbook is not shared with it, the recipe is not in the cookbook, it has no photo that is ready, or the photo has no such variant.
+     */
+    404: ProblemDetails;
+};
+
+export type GetSharedRecipePhotoImageError = GetSharedRecipePhotoImageErrors[keyof GetSharedRecipePhotoImageErrors];
+
+export type GetSharedRecipePhotoImageResponses = {
+    /**
+     * The image.
+     */
+    200: string;
+};
+
+export type GetSharedRecipePhotoImageResponse = GetSharedRecipePhotoImageResponses[keyof GetSharedRecipePhotoImageResponses];
 
 export type GetShoppingListData = {
     body?: never;

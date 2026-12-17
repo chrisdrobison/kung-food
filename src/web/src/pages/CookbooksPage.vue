@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import CookbookFormDialog from '@/features/cookbook/CookbookFormDialog.vue'
+import CookbookTile from '@/features/cookbook/CookbookTile.vue'
 import { takeCookbookNotice } from '@/features/cookbook/cookbookNotice'
 import { failureMessage, recipeCount } from '@/features/cookbook/cookbookSource'
 import { useCookbookList } from '@/features/cookbook/useCookbooks'
+import { useSharedCookbookList } from '@/features/cookbookSharing/useSharedCookbooks'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 
 const { status, data: cookbooks, failure, retry } = useCookbookList()
+const { data: shared } = useSharedCookbookList()
 const notice = takeCookbookNotice()
 const router = useRouter()
 const creating = ref(false)
@@ -36,16 +39,24 @@ const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook
 
     <ul v-else-if="cookbooks?.length" class="mt-4 grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3" data-cookbook-list>
       <li v-for="cookbook in cookbooks" :key="cookbook.id">
-        <RouterLink
-          :to="`/cookbooks/${cookbook.id}`"
-          class="block min-h-(--kf-target) rounded-lg border border-line bg-surface p-3 no-underline"
-          data-cookbook-row
-        >
-          <span class="block text-lg font-semibold break-words text-ink">{{ cookbook.name }}</span>
-          <span class="block text-sm text-ink-muted" data-cookbook-row-count>{{ recipeCount(cookbook.recipeCount) }}</span>
-        </RouterLink>
+        <CookbookTile :to="`/cookbooks/${cookbook.id}`" :name="cookbook.name" :count="recipeCount(cookbook.recipeCount)" data-cookbook-row />
       </li>
     </ul>
+
+    <section v-if="shared?.length" class="mt-8" aria-labelledby="shared-with-you">
+      <h2 id="shared-with-you" class="text-xl font-semibold">Shared with you</h2>
+      <ul class="mt-3 grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3" data-shared-cookbook-list>
+        <li v-for="cookbook in shared" :key="cookbook.id">
+          <CookbookTile
+            :to="`/cookbooks/shared/${cookbook.id}`"
+            :name="cookbook.name"
+            :count="recipeCount(cookbook.recipeCount)"
+            :from="cookbook.householdName"
+            data-shared-cookbook
+          />
+        </li>
+      </ul>
+    </section>
 
     <CookbookFormDialog v-model:open="creating" @saved="created" />
   </div>

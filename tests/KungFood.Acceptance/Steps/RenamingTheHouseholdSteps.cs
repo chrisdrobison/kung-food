@@ -14,14 +14,7 @@ public sealed class RenamingTheHouseholdSteps(
     [Given("{string} has joined my household on a second device")]
     public async Task GivenSomeoneHasJoined(string name)
     {
-        await second.StartAsync();
-        await second.Screens.SignIn.OpenAsync();
-        await second.Screens.SignIn.ContinueWithGoogleAsync();
-        await second.Screens.Google.ChooseAccountAsync(
-            $"google-{Guid.NewGuid():N}@example.com",
-            name
-        );
-        await second.Screens.Account.ShouldShowSignedInAsAsync(name);
+        await second.SignInWithGoogleAsync(name);
         await MemberJoiner.JoinAsync(device, second.Device);
     }
 

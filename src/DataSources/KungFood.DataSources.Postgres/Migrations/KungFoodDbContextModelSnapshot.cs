@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216192752_AddPantryUseBy";
+    public override string LastMigrationId => "20261216233722_AddCookbookShares";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -329,6 +329,54 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("HouseholdId", "EntryId", "EaterId");
 
                 b.ToTable("CookLogVerdicts");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.CookbookSharing.CookbookShare", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("AcceptedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("AcceptedBy")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CookbookId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("SharedWithHouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<byte[]>("TokenHash")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("SharedWithHouseholdId");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.HasIndex("CookbookId", "SharedWithHouseholdId")
+                    .IsUnique();
+
+                b.HasIndex("HouseholdId", "CookbookId");
+
+                b.ToTable("CookbookShares");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Cookbooks.Cookbook", b =>
@@ -1780,6 +1828,20 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.CookLog.CookLogEntry", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId", "EntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.CookbookSharing.CookbookShare", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("SharedWithHouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.HasOne("KungFood.DataSources.Postgres.Cookbooks.Cookbook", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "CookbookId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

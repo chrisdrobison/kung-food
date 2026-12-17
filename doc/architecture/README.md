@@ -23,7 +23,7 @@ flowchart LR
 
     subgraph Core["Core"]
         direction TB
-        INT["Interactors, one handler class per slice:<br/>AccessTokens, Accounts, Archives, Calendar,<br/>CookLog, Cookbooks, Eaters, Export, Foods,<br/>Households, Imports, Invitations, Models,<br/>Planning, RecipePhotos, Recipes, Shopping"]
+        INT["Interactors, one handler class per slice:<br/>AccessTokens, Accounts, Archives, Calendar,<br/>CookLog, CookbookSharing, Cookbooks, Eaters, Export,<br/>Foods, Households, Imports, Invitations, Models,<br/>Planning, RecipePhotos, Recipes, Shopping"]
         APP["Application<br/>commands, queries, refusals"]
         DOM["Domain<br/>aggregates and pure rules"]
         KIT["Kitchen<br/>quantities, scaling, rounding,<br/>line parsing, food weights"]
@@ -78,7 +78,7 @@ flowchart LR
 
 Every command and query is scoped to a household ([ADR 0007](../decisions/0007-household-scoping.md)). A message carries a `Caller` (account and household) that only `ResolveCaller` can make for a member, and a port method takes `householdId`. A message or port method that works outside a household is listed with a reason in `HouseholdScopeAllowList.cs`; `HouseholdScopeRules` fails on one that is neither scoped nor listed, and on a stale entry. Ports that only transform bytes or text (image processor, page reader, document text, model gateway) are exempt for that reason.
 
-The Postgres data source keeps households apart itself, with no row-level security ([ADR 0065](../decisions/0065-household-scoping-without-row-level-security.md)). The context has a current household that each repository method sets from the `householdId` it receives; a query filter on every household entity reads it, and `SaveChanges` refuses a row of another household. Raw SQL names `"HouseholdId"` itself, and `HouseholdScopeGuard` in the integration tests fails on an entity with no filter and on a raw statement that does not. The four flows that find a row before a household is known (an account's memberships, an invitation, a calendar feed, an access token; the last three by a stored hash) ignore the filter by name. The application connects as `kungfood_app`, which owns nothing; the migrator owns the tables. Shared reference data (the food catalogue) has no household and is read-only for the app role.
+The Postgres data source keeps households apart itself, with no row-level security ([ADR 0065](../decisions/0065-household-scoping-without-row-level-security.md)). The context has a current household that each repository method sets from the `householdId` it receives; a query filter on every household entity reads it, and `SaveChanges` refuses a row of another household. Raw SQL names `"HouseholdId"` itself, and `HouseholdScopeGuard` in the integration tests fails on an entity with no filter and on a raw statement that does not. The five flows that find a row before a household is known (an account's memberships; an invitation, a calendar feed and an access token, each by a stored hash; a cookbook share, by a stored hash or by the household that reads it) ignore the filter by name. The application connects as `kungfood_app`, which owns nothing; the migrator owns the tables. Shared reference data (the food catalogue) has no household and is read-only for the app role.
 
 Files go through `IBlobStore` ([ADR 0008](../decisions/0008-s3-emulator-and-blob-keys.md)): every call takes the household, the adapter composes the key, and another household's blob reads as absent. The API never serves a blob address; it streams the bytes under a policy.
 

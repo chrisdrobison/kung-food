@@ -280,7 +280,7 @@ describe('a cookbook page', () => {
     await vi.waitFor(() => expect(app.root.querySelector('h1')!.firstChild!.textContent!.trim()).toBe('Busy nights'))
   })
 
-  it('keeps Edit, Change order and Delete in the cookbook menu, with Delete last', async () => {
+  it('keeps Edit, Change order, Share and Delete in the cookbook menu, with Delete last', async () => {
     const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
 
     await openMenu(bookMenu(app))
@@ -288,6 +288,7 @@ describe('a cookbook page', () => {
     expect([...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim())).toEqual([
       'Edit name and description',
       'Change order',
+      'Share',
       'Delete cookbook',
     ])
   })
