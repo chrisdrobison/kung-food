@@ -40,3 +40,5 @@ A public link for one recipe, an expiry date, choosing what is shown, how often 
 4. **Leaving out `noindex` because the page carries JSON-LD.** The JSON-LD is for apps that import a recipe from a page someone gave them, not for a search engine to list a private household's cookbook.
 5. **Building the HTML from strings.** Razor components encode by default; a string builder encodes only where someone remembered to.
 6. **A client-rendered page.** A message preview, a browser with no script and a search crawler all see nothing.
+
+Added later: the page shows the recipes under their section's heading, see [0101](0101-sections-in-a-cookbook.md).

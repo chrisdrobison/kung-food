@@ -1,0 +1,19 @@
+<script setup lang="ts">
+import URadioGroup from '@nuxt/ui/components/RadioGroup.vue'
+
+const model = defineModel<string>()
+
+defineProps<{ label: string; options: { label: string; value: string }[] }>()
+</script>
+
+<template>
+  <URadioGroup
+    v-model="model"
+    :items="options"
+    :aria-label="label"
+    orientation="vertical"
+    variant="card"
+    size="md"
+    :ui="{ item: 'kf-focus-host min-h-(--kf-target) items-center', label: 'cursor-pointer text-ink break-words' }"
+  />
+</template>

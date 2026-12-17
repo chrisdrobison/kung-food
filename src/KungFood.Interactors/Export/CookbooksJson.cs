@@ -2,7 +2,10 @@ using KungFood.Domain.Cookbooks;
 
 namespace KungFood.Interactors.Export;
 
-/// <summary>Each cookbook's name, description and recipes in the cookbook's order, with where each recipe's file is in the archive.</summary>
+/// <summary>
+/// Each cookbook's name, description, section names and recipes in the cookbook's order, with where each recipe's file is in the archive
+/// and the name of the section it is in.
+/// </summary>
 internal static class CookbooksJson
 {
     public static byte[] Write(
@@ -21,6 +24,16 @@ internal static class CookbooksJson
                 writer.WriteString("name", cookbook.Name);
                 if (cookbook.Description is { } description)
                     writer.WriteString("description", description);
+                if (cookbook.Sections.Count > 0)
+                {
+                    writer.WriteStartArray("sections");
+                    foreach (var section in cookbook.Sections)
+                        writer.WriteStringValue(section.Name);
+                    writer.WriteEndArray();
+                }
+                var sectionOf = cookbook
+                    .Sections.SelectMany(s => s.RecipeIds.Select(id => (id, s.Name)))
+                    .ToDictionary(p => p.id, p => p.Name);
                 writer.WriteStartArray("recipes");
                 foreach (var id in cookbook.RecipeIds)
                 {
@@ -31,6 +44,8 @@ internal static class CookbooksJson
                     writer.WriteString("id", id);
                     writer.WriteString("title", recipe.Title);
                     writer.WriteString("path", recipe.Path);
+                    if (sectionOf.TryGetValue(id, out var sectionName))
+                        writer.WriteString("section", sectionName);
                     writer.WriteEndObject();
                 }
                 writer.WriteEndArray();

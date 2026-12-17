@@ -48,4 +48,47 @@ internal static class CookbookScenes
 
     public static string Titles(this CookbookContents contents) =>
         string.Join(", ", contents.Recipes.Select(r => r.Title));
+
+    public static async Task<CookbookSection> MakeSection(
+        this UseCaseSystem app,
+        Caller who,
+        Cookbook cookbook,
+        string name
+    ) =>
+        (
+            await app.Send<Result<CookbookSection>>(new AddCookbookSection(who, cookbook.Id, name))
+        ).Value;
+
+    // The cookbook as it is stored now, as the use cases read it.
+    public static async Task<Cookbook> Stored(
+        this UseCaseSystem app,
+        Caller who,
+        Cookbook cookbook
+    ) => (await app.Opened(who, cookbook)).Cookbook;
+
+    public static async Task<Cookbook> StoredById(
+        this UseCaseSystem app,
+        Caller who,
+        Guid cookbookId
+    ) =>
+        (await app.Send<Result<CookbookContents>>(new GetCookbook(who, cookbookId))).Value.Cookbook;
+
+    public static Task<Result> Order(
+        this UseCaseSystem app,
+        Caller who,
+        Cookbook cookbook,
+        IReadOnlyList<Guid> unsectioned,
+        params (CookbookSection Section, Guid[] Recipes)[] sections
+    ) =>
+        app.Send<Result>(
+            new SetCookbookOrder(
+                who,
+                cookbook.Id,
+                unsectioned,
+                [.. sections.Select(s => new CookbookSectionOrder(s.Section.Id, s.Recipes))]
+            )
+        );
+
+    public static string Names(this IEnumerable<CookbookSection> sections) =>
+        string.Join(", ", sections.Select(s => s.Name));
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import type { RecipeListItem } from '@/api'
 import { todayLocal } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
@@ -15,6 +16,9 @@ import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AddCookbookRecipes from './AddCookbookRecipes.vue'
 import CookbookFormDialog from './CookbookFormDialog.vue'
 import CookbookOrderList from './CookbookOrderList.vue'
+import CookbookSectionDialog from './CookbookSectionDialog.vue'
+import CookbookSections from './CookbookSections.vue'
+import MoveToSectionDialog from './MoveToSectionDialog.vue'
 import { leaveCookbookNotice } from './cookbookNotice'
 import { type CookbookContents, deleteCookbookOf, failureMessage } from './cookbookSource'
 import CookbookActivityButton from '@/features/cookbookActivity/CookbookActivityButton.vue'
@@ -32,11 +36,25 @@ const activity = useCookbookActivity()
 
 const name = ref(props.cookbook.name)
 const description = ref(props.cookbook.description)
-const { recipes, ids, saveState, problem, announcement, drop, step, remove, add } = useCookbookRecipes(
-  props.cookbook.id,
-  () => name.value,
-  props.cookbook.recipes,
-)
+const {
+  layout,
+  recipes,
+  ids,
+  saveState,
+  problem,
+  announcement,
+  drop,
+  step,
+  dropSection,
+  stepSection,
+  moveTo,
+  remove,
+  add,
+  addSection,
+  renameSection,
+  removeSection,
+  sectionOf,
+} = useCookbookRecipes(props.cookbook.id, () => name.value, props.cookbook)
 
 const root = ref<HTMLElement | null>(null)
 const heading = ref<HTMLElement | null>(null)
@@ -47,12 +65,21 @@ const sharing = ref(false)
 const deleting = ref(false)
 const deleteWorking = ref(false)
 const deleteProblem = ref<string | null>(null)
+const newSection = ref(false)
+const renaming = ref<{ id: string; name: string } | null>(null)
+const renameOpen = ref(false)
+const removingSection = ref<{ id: string; name: string } | null>(null)
+const removedName = ref('')
+const removeWorking = ref(false)
+const removeProblem = ref<string | null>(null)
+const moving = ref<RecipeListItem | null>(null)
 
 const menu = computed<MenuItem[]>(() => {
   const items: MenuItem[] = [
     { label: 'Edit name and description', icon: 'lucide:pencil', data: { 'data-cookbook-edit': '' }, onSelect: () => (editing.value = true) },
   ]
-  if (recipes.value.length > 1)
+  items.push({ label: 'New section', icon: 'lucide:list-plus', data: { 'data-section-new': '' }, onSelect: () => (newSection.value = true) })
+  if (recipes.value.length > 1 || layout.value.sections.length > 0)
     items.push({ label: 'Change order', icon: 'lucide:arrow-up-down', data: { 'data-cookbook-order': '' }, onSelect: startOrdering })
   items.push({ label: 'Share', icon: 'lucide:share-2', data: { 'data-cookbook-share-open': '' }, onSelect: () => (sharing.value = true) })
   items.push({
@@ -71,6 +98,63 @@ const menu = computed<MenuItem[]>(() => {
 function edited(saved: { name: string; description: string | null }) {
   name.value = saved.name
   description.value = saved.description
+}
+
+const recipeMenu = (recipe: RecipeListItem): MenuItem[] => [
+  ...(layout.value.sections.length > 0
+    ? [{ label: 'Move to section', icon: 'lucide:arrow-right-left' as const, data: { 'data-recipe-move': '' }, onSelect: () => (moving.value = recipe) }]
+    : []),
+  {
+    label: 'Remove from cookbook',
+    icon: 'lucide:x',
+    data: { 'data-recipe-remove': '' },
+    onSelect: () => take(recipe.id, recipes.value.findIndex((r) => r.id === recipe.id)),
+  },
+]
+
+const sectionMenu = (section: { id: string; name: string }): MenuItem[] => [
+  { label: 'Rename section', icon: 'lucide:pencil', data: { 'data-section-rename': '' }, onSelect: () => startRename(section) },
+  {
+    label: 'Remove section',
+    icon: 'lucide:trash-2',
+    danger: true,
+    data: { 'data-section-remove': '' },
+    onSelect: () => {
+      removeProblem.value = null
+      removedName.value = section.name
+      removingSection.value = section
+    },
+  },
+]
+
+const madeSection = ref<string | null>(null)
+
+const madeHeading = () => root.value?.querySelector<HTMLElement>(`[data-section-id="${madeSection.value}"]`)
+
+async function makeSection(typed: string) {
+  madeSection.value = await addSection(typed)
+}
+
+function startRename(section: { id: string; name: string }) {
+  renaming.value = section
+  renameOpen.value = true
+}
+
+async function dropSectionAndRecipes() {
+  const section = removingSection.value
+  if (!section) return
+  removeWorking.value = true
+  removeProblem.value = null
+  try {
+    await removeSection(section.id)
+    removingSection.value = null
+    await nextTick()
+    heading.value?.focus()
+  } catch (error) {
+    removeProblem.value = failureMessage(failureOf(error))
+  } finally {
+    removeWorking.value = false
+  }
 }
 
 async function startOrdering() {
@@ -138,30 +222,59 @@ async function destroy() {
       <AppAlert v-if="problem" class="sm:max-w-xl" data-cookbook-problem>{{ problem }}</AppAlert>
       <p class="sr-only" role="status" aria-live="polite" data-cookbook-announcement>{{ announcement }}</p>
 
-      <CookbookOrderList v-if="ordering" :recipes="recipes" :step="step" @drop="drop" />
-      <ul
-        v-else
-        class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-y-6"
-        data-recipe-list
-      >
-        <li v-for="(recipe, at) in recipes" :key="recipe.id" :data-recipe-id="recipe.id" data-cookbook-recipe>
-          <RecipeCard :recipe="recipe" :household-id="household.householdId" :today="today">
-            <template #menu>
-              <AppMenu
-                :label="`More for ${recipe.title}`"
-                :items="[{ label: 'Remove from cookbook', icon: 'lucide:x', data: { 'data-recipe-remove': '' }, onSelect: () => take(recipe.id, at) }]"
-              >
-                <template #trigger><AppIconButton icon="lucide:ellipsis" :label="`More for ${recipe.title}`" data-recipe-menu /></template>
-              </AppMenu>
-            </template>
-          </RecipeCard>
-        </li>
-      </ul>
+      <CookbookOrderList
+        v-if="ordering"
+        :layout="layout"
+        :step="step"
+        :step-section="stepSection"
+        @drop="drop"
+        @drop-section="dropSection"
+      />
+      <CookbookSections v-else :layout="layout">
+        <template #recipe="{ recipe }">
+          <li :data-recipe-id="recipe.id" data-cookbook-recipe>
+            <RecipeCard :recipe="recipe" :household-id="household.householdId" :today="today">
+              <template #menu>
+                <AppMenu :label="`More for ${recipe.title}`" :items="recipeMenu(recipe)">
+                  <template #trigger><AppIconButton icon="lucide:ellipsis" :label="`More for ${recipe.title}`" data-recipe-menu /></template>
+                </AppMenu>
+              </template>
+            </RecipeCard>
+          </li>
+        </template>
+        <template #section-menu="{ section }">
+          <AppMenu :label="`More for ${section.name}`" :items="sectionMenu(section)" />
+        </template>
+      </CookbookSections>
     </div>
 
     <CookbookFormDialog v-model:open="editing" :cookbook="{ id: cookbook.id, name, description }" @saved="edited" />
     <AddCookbookRecipes v-model:open="adding" :cookbook-name="name" :held="ids" :add="add" />
     <CookbookShareDialog v-model:open="sharing" :cookbook-id="cookbook.id" />
+    <CookbookSectionDialog
+      v-model:open="newSection"
+      :submit="makeSection"
+      :focus-after="madeHeading"
+    />
+    <CookbookSectionDialog v-model:open="renameOpen" :section="renaming" :submit="(typed) => renameSection(renaming!.id, typed)" />
+    <AppDialog :open="removingSection !== null" title="Remove this section?" @update:open="!$event && (removingSection = null)">
+      <div class="space-y-3">
+        <p data-section-remove-warning>“{{ removedName }}” is removed. Its recipes stay in the cookbook.</p>
+        <AppAlert v-if="removeProblem">{{ removeProblem }}</AppAlert>
+      </div>
+      <template #actions>
+        <AppButton variant="secondary" label="Cancel" :disabled="removeWorking" @click="removingSection = null" />
+        <AppButton variant="danger" label="Remove section" :loading="removeWorking" data-section-remove-confirm @click="dropSectionAndRecipes" />
+      </template>
+    </AppDialog>
+    <MoveToSectionDialog
+      :recipe="moving"
+      :sections="layout.sections"
+      :current="moving ? (sectionOf(moving.id)?.id ?? null) : null"
+      :focus-after="(id) => root?.querySelector<HTMLElement>(`[data-recipe-id='${id}'] [data-recipe-menu]`)"
+      @move="moveTo"
+      @close="moving = null"
+    />
     <AppDialog v-model:open="deleting" title="Delete this cookbook?">
       <div class="space-y-3">
         <p data-delete-warning>“{{ name }}” is deleted. Its recipes are kept.</p>

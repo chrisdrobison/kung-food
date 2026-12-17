@@ -20,6 +20,7 @@ import {
   type RecipeListItem,
   type UpdatedRecipe,
 } from '@/api'
+import type { SectionIds } from '@/features/cookbook/cookbookLayout'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { offlineEpoch } from '@/features/offline/offlineStore'
 import { recipeFromApi } from '@/features/recipe/recipeFromApi'
@@ -57,6 +58,7 @@ export interface SharedCookbookContents {
   householdName: string
   role: ShareRole
   recipes: RecipeListItem[]
+  sections: SectionIds[]
 }
 
 // Nothing shared is kept on the device: every read goes to the server and none is written to the offline store.
@@ -134,12 +136,13 @@ export async function loadSharedCookbook(cookbookId: string): Promise<SharedCook
     householdName: data.householdName,
     role: data.role,
     recipes: data.recipes,
+    sections: data.sections,
   }
 }
 
-export async function saveSharedOrder(cookbookId: string, recipeIds: string[]) {
+export async function saveSharedOrder(cookbookId: string, order: { recipeIds: string[]; sections: { id: string; recipeIds: string[] }[] }) {
   const householdId = await useHouseholdStore().resolve()
-  await setSharedCookbookOrder({ path: { householdId, cookbookId }, body: { recipeIds } })
+  await setSharedCookbookOrder({ path: { householdId, cookbookId }, body: order })
 }
 
 export async function takeOutOfShared(cookbookId: string, recipeId: string) {

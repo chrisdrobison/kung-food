@@ -38,8 +38,15 @@ internal static class CookbookReply
     public static CallToolResult From(CookbookContents contents)
     {
         var cookbook = contents.Cookbook;
+        var sectionOf = cookbook
+            .Sections.SelectMany(x => x.RecipeIds.Select(id => (id, x.Name)))
+            .ToDictionary(p => p.id, p => p.Name);
         var recipes = contents
-            .Recipes.Select(r => new CookbookRecipeOutput(r.Id, r.Title))
+            .Recipes.Select(r => new CookbookRecipeOutput(
+                r.Id,
+                r.Title,
+                sectionOf.GetValueOrDefault(r.Id)
+            ))
             .ToList();
         var text = new StringBuilder();
         text.AppendLine(
@@ -47,8 +54,14 @@ internal static class CookbookReply
         );
         if (!string.IsNullOrWhiteSpace(cookbook.Description))
             text.AppendLine(cookbook.Description);
+        string? heading = null;
         foreach (var (recipe, number) in recipes.Select((r, i) => (r, i + 1)))
+        {
+            if (recipe.Section is not null && recipe.Section != heading)
+                text.AppendLine(recipe.Section);
+            heading = recipe.Section;
             text.AppendLine($"{number}. {recipe.Title} (id {recipe.Id})");
+        }
         if (recipes.Count > 0)
             text.AppendLine("Use get_recipe with an id to read one recipe in full.");
         return McpReply.Success(

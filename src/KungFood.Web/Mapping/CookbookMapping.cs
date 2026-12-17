@@ -15,6 +15,20 @@ internal static class CookbookMapping
             contents.Cookbook.Id,
             contents.Cookbook.Name,
             [.. contents.Recipes.Select(r => r.ToListItem())],
+            [.. contents.Cookbook.Sections.Select(x => x.ToItem())],
             contents.Cookbook.Description
         );
+
+    public static CookbookSectionItem ToItem(this Domain.Cookbooks.CookbookSection section) =>
+        new(section.Id, section.Name, section.RecipeIds);
+
+    public static IReadOnlyList<Domain.Cookbooks.CookbookSectionOrder> ToDomain(
+        this CookbookOrder order
+    ) =>
+        [
+            .. (order.Sections ?? []).Select(x => new Domain.Cookbooks.CookbookSectionOrder(
+                x.Id,
+                x.RecipeIds ?? []
+            )),
+        ];
 }

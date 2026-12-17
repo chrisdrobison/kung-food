@@ -40,7 +40,7 @@ const answers = (extra: Answers = {}): Answers => ({
   [`GET ${base}/recipes`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks/${bakeId}`]: () =>
-    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [] }),
+    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [], sections: [] }),
   [`GET ${base}/shared-cookbooks/${bakeId}/recipes/${soupId}`]: () => Response.json({ ...soup, provenance: undefined }),
   [`GET ${base}/recipes/${copyId}`]: () => Response.json(copied()),
   ...extra,

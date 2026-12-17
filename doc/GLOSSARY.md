@@ -24,6 +24,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 |---|---|
 | Cook log entry | A record that a recipe was cooked: date, scale, note and a verdict per eater ([ADR 0045](decisions/0045-cook-log.md)). "Cook log" is the collection. |
 | Cookbook | A named, ordered collection of a household's recipes ([ADR 0041](decisions/0041-cookbooks.md)). A recipe can appear in many. |
+| Cookbook section | A named run of a cookbook's recipes; a recipe is in one section of the cookbook or in none. The recipes in no section come first, then each section, which is the cookbook's one order ([ADR 0101](decisions/0101-sections-in-a-cookbook.md)). |
 | Shopping list | A household's one list of things to buy, filled from recipes and by hand ([ADR 0048](decisions/0048-shopping-list.md)). |
 | Device copy | The shopping list as the device last had it from the server, shown when offline ([ADR 0050](decisions/0050-offline-shopping-list.md)). |
 | Change queue | The shopping list changes a device made while offline, kept in order and sent when the connection returns ([ADR 0050](decisions/0050-offline-shopping-list.md)). |

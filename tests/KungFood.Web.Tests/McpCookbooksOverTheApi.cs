@@ -85,6 +85,49 @@ public class McpCookbooksOverTheApi
     }
 
     [Test]
+    public async Task A_cookbook_with_sections_prints_each_non_empty_section_s_name_above_its_recipes_with_numbering_running_on()
+    {
+        using var site = new McpSite();
+        var token = site.Token();
+        var (loose, soup, bread) = (Recipe("Rice"), Recipe("Lentil soup"), Recipe("Rye"));
+        site.Answer<GetCookbook>(
+            Result.Ok(
+                new CookbookContents(
+                    new Cookbook(
+                        Guid.NewGuid(),
+                        "Weeknights",
+                        null,
+                        McpRecipes.Day,
+                        McpRecipes.Day,
+                        [loose.Id],
+                        [
+                            new CookbookSection(Guid.NewGuid(), "Soups", [soup.Id]),
+                            new CookbookSection(Guid.NewGuid(), "Empty", []),
+                            new CookbookSection(Guid.NewGuid(), "Bakes", [bread.Id]),
+                        ]
+                    ),
+                    [loose, soup, bread]
+                )
+            )
+        );
+
+        var answer = await site.CallAsync(token, "get_cookbook", new { id = Guid.NewGuid() });
+
+        await Assert.That(answer.IsToolError).IsFalse().Because(answer.Body);
+        var lines = answer.Text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        await Assert.That(lines[1]).StartsWith("1. Rice");
+        await Assert.That(lines[2]).IsEqualTo("Soups");
+        await Assert.That(lines[3]).StartsWith("2. Lentil soup");
+        await Assert.That(lines[4]).IsEqualTo("Bakes");
+        await Assert.That(lines[5]).StartsWith("3. Rye");
+        await Assert.That(answer.Text).DoesNotContain("Empty");
+        var recipes = answer.Structured.GetProperty("recipes").EnumerateArray().ToList();
+        await Assert.That(recipes[0].TryGetProperty("section", out _)).IsFalse();
+        await Assert.That(recipes[1].GetProperty("section").GetString()).IsEqualTo("Soups");
+        await Assert.That(recipes[2].GetProperty("section").GetString()).IsEqualTo("Bakes");
+    }
+
+    [Test]
     public async Task A_cookbook_the_household_does_not_have_and_an_id_that_is_not_one_are_tool_errors_that_point_to_list_cookbooks()
     {
         using var site = new McpSite();

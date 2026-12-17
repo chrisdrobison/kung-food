@@ -24,3 +24,14 @@ Feature: Collecting recipes in cookbooks
     Then I have no cookbooks
     When I open my recipes
     Then the recipe list still has "Chickpea stew" and "Lentil soup"
+
+  Scenario: A member sorts a cookbook into sections
+    Given "Casey Cook" has created an account and is signed in
+    And my household has a recipe "Lentil soup" with the ingredient "lentils" and the step "Simmer."
+    When I open my cookbooks
+    And I create a cookbook named "Weeknights"
+    And I add the recipe "Lentil soup" to this cookbook
+    And I make a section named "Soups"
+    And I move "Lentil soup" to the section "Soups"
+    And I reload the page
+    Then the section "Soups" lists "Lentil soup"

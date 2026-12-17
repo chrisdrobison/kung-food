@@ -56,3 +56,5 @@ Kept versions, saved import pages, other apps' archives, cancelling, an archive 
 5. **Re-parsing the ingredient text.** The archive holds the stored quantities exactly; parsing again could change them and would call a model for lines the parser is unsure of.
 
 Addendum: the cook log is in the archive and restored by [ADR 0069](0069-cook-log-in-the-archive.md).
+
+Addendum: the sections of a cookbook are restored as [ADR 0101](0101-sections-in-a-cookbook.md) says.

@@ -68,6 +68,7 @@ internal static class CookbookSharingMapping
             contents.HouseholdName,
             contents.Role.ToContract(),
             [.. contents.Recipes.Select(r => r.ToListItem())],
+            [.. contents.Sections.Select(x => x.ToItem())],
             contents.Description
         );
 }

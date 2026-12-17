@@ -191,17 +191,130 @@ public static class CookbooksHandlers
             is not { } cookbook
         )
             return Result.Fail(new NoSuchCookbook());
-        if (!CookbookRules.IsReorderingOf(command.RecipeIds, cookbook.RecipeIds))
+        if (!CookbookRules.IsOrderOf(command.RecipeIds, command.Sections, cookbook))
             return Result.Fail(new CookbookOrderMismatch());
 
         await cookbooks.SetOrderAsync(
             householdId,
             command.CookbookId,
             command.RecipeIds,
+            command.Sections,
             clock.GetUtcNow(),
             cancellationToken
         );
         return Result.Ok();
+    }
+
+    public static async Task<Result<CookbookSection>> Handle(
+        AddCookbookSection command,
+        ICookbookRepository cookbooks,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await cookbooks.FindAsync(householdId, command.CookbookId, cancellationToken)
+            is not { } cookbook
+        )
+            return Result.Fail<CookbookSection>(new NoSuchCookbook());
+
+        var name = CookbookRules.CleanName(command.Name);
+        if (CookbookRules.NameProblem(name) is { } problem)
+            return Result.Fail<CookbookSection>(new CookbookSectionNameInvalid(problem));
+        var section = new CookbookSection(Guid.CreateVersion7(), name, []);
+        if (cookbook.Sections.Count >= CookbookRules.MaxSections)
+            return Result.Fail<CookbookSection>(
+                new CookbookSectionsFull(CookbookRules.MaxSections)
+            );
+        if (cookbook.Sections.Any(s => s.NameKey == section.NameKey))
+            return Result.Fail<CookbookSection>(new CookbookSectionNameTaken());
+
+        return await cookbooks.AddSectionAsync(
+            householdId,
+            command.CookbookId,
+            section,
+            CookbookRules.MaxSections,
+            clock.GetUtcNow(),
+            cancellationToken
+        ) switch
+        {
+            CookbookSectionChange.Changed => Result.Ok(section),
+            CookbookSectionChange.Full => Result.Fail<CookbookSection>(
+                new CookbookSectionsFull(CookbookRules.MaxSections)
+            ),
+            CookbookSectionChange.NameTaken => Result.Fail<CookbookSection>(
+                new CookbookSectionNameTaken()
+            ),
+            _ => Result.Fail<CookbookSection>(new NoSuchCookbook()),
+        };
+    }
+
+    public static async Task<Result<CookbookSection>> Handle(
+        RenameCookbookSection command,
+        ICookbookRepository cookbooks,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await cookbooks.FindAsync(householdId, command.CookbookId, cancellationToken)
+            is not { } cookbook
+        )
+            return Result.Fail<CookbookSection>(new NoSuchCookbook());
+        if (cookbook.Sections.FirstOrDefault(s => s.Id == command.SectionId) is not { } current)
+            return Result.Fail<CookbookSection>(new NoSuchCookbookSection());
+
+        var name = CookbookRules.CleanName(command.Name);
+        if (CookbookRules.NameProblem(name) is { } problem)
+            return Result.Fail<CookbookSection>(new CookbookSectionNameInvalid(problem));
+        var renamed = current with { Name = name };
+        if (cookbook.Sections.Any(s => s.Id != current.Id && s.NameKey == renamed.NameKey))
+            return Result.Fail<CookbookSection>(new CookbookSectionNameTaken());
+
+        return await cookbooks.RenameSectionAsync(
+            householdId,
+            command.CookbookId,
+            command.SectionId,
+            name,
+            clock.GetUtcNow(),
+            cancellationToken
+        ) switch
+        {
+            CookbookSectionChange.Changed => Result.Ok(renamed),
+            CookbookSectionChange.NameTaken => Result.Fail<CookbookSection>(
+                new CookbookSectionNameTaken()
+            ),
+            _ => Result.Fail<CookbookSection>(new NoSuchCookbookSection()),
+        };
+    }
+
+    public static async Task<Result> Handle(
+        RemoveCookbookSection command,
+        ICookbookRepository cookbooks,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await cookbooks.FindAsync(householdId, command.CookbookId, cancellationToken)
+            is not { } cookbook
+        )
+            return Result.Fail(new NoSuchCookbook());
+
+        return
+            cookbook.Sections.Any(s => s.Id == command.SectionId)
+            && await cookbooks.RemoveSectionAsync(
+                householdId,
+                command.CookbookId,
+                command.SectionId,
+                clock.GetUtcNow(),
+                cancellationToken
+            )
+            ? Result.Ok()
+            : Result.Fail(new NoSuchCookbookSection());
     }
 
     public static async Task<Result<IReadOnlyList<CookbookRef>>> Handle(

@@ -38,3 +38,5 @@ Adding a recipe to a shared cookbook (it needs the rules for a recipe that moves
 Added later: a third role, `Commenter`, and comments on the recipes, see [0098](0098-comments-on-a-shared-recipe.md).
 
 Added later: a save by an editor keeps the household that made it, and the activity shows it, see [0099](0099-activity-of-a-shared-cookbook.md).
+
+Added later: an editor also moves recipes between a cookbook's sections and changes the order of its sections, see [0101](0101-sections-in-a-cookbook.md).

@@ -1,5 +1,6 @@
 export const appIcons = [
   'lucide:arrow-down',
+  'lucide:arrow-right-left',
   'lucide:arrow-up',
   'lucide:arrow-up-down',
   'lucide:book',
@@ -28,6 +29,7 @@ export const appIcons = [
   'lucide:key-round',
   'lucide:library',
   'lucide:list-checks',
+  'lucide:list-plus',
   'lucide:log-out',
   'lucide:message-square',
   'lucide:pencil',

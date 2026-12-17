@@ -67,6 +67,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<CookbookRecipe> CookbookRecipes => Set<CookbookRecipe>();
 
+    public DbSet<CookbookSection> CookbookSections => Set<CookbookSection>();
+
     public DbSet<CookLogEntry> CookLogEntries => Set<CookLogEntry>();
 
     public DbSet<CookLogVerdict> CookLogVerdicts => Set<CookLogVerdict>();
@@ -392,6 +394,36 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<CookbookSection>(section =>
+        {
+            section.ToTable("CookbookSections", table =>
+                table.HasCheckConstraint("CK_CookbookSections_Position", "\"Position\" >= 0")
+            );
+            section.HasKey(s => new
+            {
+                s.HouseholdId,
+                s.CookbookId,
+                s.Id,
+            });
+            section
+                .Property(s => s.Name)
+                .HasMaxLength(Domain.Cookbooks.CookbookRules.NameMaxLength);
+            section
+                .HasIndex(s => new
+                {
+                    s.HouseholdId,
+                    s.CookbookId,
+                    s.NameKey,
+                })
+                .HasDatabaseName(CookbookEntityNames.SectionNameIndex)
+                .IsUnique();
+            section
+                .HasOne<Cookbook>()
+                .WithMany()
+                .HasForeignKey(s => new { s.HouseholdId, s.CookbookId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<CookbookRecipe>(placed =>
         {
             placed.ToTable("CookbookRecipes", table =>
@@ -410,6 +442,16 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 p.Position,
             });
             placed.HasIndex(p => new { p.HouseholdId, p.RecipeId });
+            placed
+                .HasOne<CookbookSection>()
+                .WithMany()
+                .HasForeignKey(p => new
+                {
+                    p.HouseholdId,
+                    p.CookbookId,
+                    p.SectionId,
+                })
+                .OnDelete(DeleteBehavior.NoAction);
             placed
                 .HasOne<Cookbook>()
                 .WithMany()

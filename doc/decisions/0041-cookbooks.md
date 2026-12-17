@@ -57,3 +57,5 @@ Sections inside a cookbook, covers, sharing outside the household, filtering the
 4. **Offline.** The cookbook list and the filtered list are read from the server and never from the device, so a saved list could not honour the filter and a wrong list is not shown. Offline the chooser is disabled with "Cookbooks need a connection."; an address that holds a cookbook shows that line and no list, and never falls back to the on-device search. Searching and tags offline are unchanged.
 
 Added later: a household can share a cookbook with another household to read, see [0094](0094-sharing-a-cookbook-with-a-household.md).
+
+Added later: a cookbook can be divided into sections made by hand, so the order is the recipes in no section and then each section, see [0101](0101-sections-in-a-cookbook.md).

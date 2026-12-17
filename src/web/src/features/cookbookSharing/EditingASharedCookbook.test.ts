@@ -34,7 +34,7 @@ const answers = (extra: Answers = {}): Answers => ({
   [`GET ${base}/cookbooks`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks`]: () => Response.json([]),
   [`GET ${bookPath}`]: () =>
-    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [item(soupId, 'Lentil soup'), item(breadId, 'Soda bread')] }),
+    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [item(soupId, 'Lentil soup'), item(breadId, 'Soda bread')], sections: [] }),
   [`GET ${recipePath}`]: () => Response.json(shared()),
   ...extra,
 })
@@ -81,7 +81,7 @@ describe('a shared cookbook for an editor', () => {
 
   it('does not offer Change order for a cookbook with one recipe', async () => {
     const app = await open(`/cookbooks/shared/${bakeId}`, {
-      [`GET ${bookPath}`]: () => Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [item(soupId, 'Lentil soup')] }),
+      [`GET ${bookPath}`]: () => Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [item(soupId, 'Lentil soup')], sections: [] }),
     })
     await vi.waitFor(() => expect(app.root.querySelector('[data-shared-recipe]')).not.toBeNull())
 
@@ -140,7 +140,7 @@ describe('a shared cookbook for an editor', () => {
     altDown(app.root.querySelectorAll<HTMLElement>('[data-cookbook-recipe] [data-sort-handle]')[0]!)
 
     await vi.waitFor(() => expect(asked(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
-    expect(await asked(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({ recipeIds: [breadId, soupId] })
+    expect(await asked(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({ recipeIds: [breadId, soupId], sections: [] })
     expect(text(app.root.querySelector('[data-cookbook-announcement]'))).toBe('Lentil soup moved to position 2 of 2.')
   })
 

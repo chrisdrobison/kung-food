@@ -18,6 +18,7 @@ public class CookbooksOverTheApi
     private static readonly Guid Stranger = Guid.NewGuid();
     private static readonly Guid CookbookId = Guid.NewGuid();
     private static readonly Guid RecipeId = Guid.NewGuid();
+    private static readonly Guid SoupsId = Guid.NewGuid();
     private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
     private static readonly string Root = $"/api/households/{Household}";
 
@@ -72,6 +73,12 @@ public class CookbooksOverTheApi
                         Weeknights with
                         {
                             Description = "Fast",
+                            UnsectionedRecipeIds = [RecipeId],
+                            Sections =
+                            [
+                                new CookbookSection(SoupsId, "Soups", [beans]),
+                                new(Guid.NewGuid(), "Bakes", []),
+                            ],
                         },
                         [
                             new RecipeListing(RecipeId, "Chili", Day, Tags: ["spicy"]),
@@ -87,7 +94,7 @@ public class CookbooksOverTheApi
         var read = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert
             .That(read.EnumerateObject().Select(p => p.Name))
-            .IsEquivalentTo(["id", "name", "recipes", "description"]);
+            .IsEquivalentTo(["id", "name", "recipes", "sections", "description"]);
         await Assert.That(read.GetProperty("id").GetGuid()).IsEqualTo(CookbookId);
         await Assert.That(read.GetProperty("name").GetString()).IsEqualTo("Weeknights");
         await Assert.That(read.GetProperty("description").GetString()).IsEqualTo("Fast");
@@ -96,6 +103,15 @@ public class CookbooksOverTheApi
             .That(recipes.EnumerateArray().Select(r => r.GetProperty("id").GetGuid()))
             .IsEquivalentTo([RecipeId, beans], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(recipes[0].GetProperty("title").GetString()).IsEqualTo("Chili");
+        var sections = read.GetProperty("sections");
+        await Assert
+            .That(sections.EnumerateArray().Select(x => x.GetProperty("name").GetString()!))
+            .IsEquivalentTo(["Soups", "Bakes"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(sections[0].GetProperty("id").GetGuid()).IsEqualTo(SoupsId);
+        await Assert
+            .That(sections[0].GetProperty("recipeIds").EnumerateArray().Select(x => x.GetGuid()))
+            .IsEquivalentTo([beans]);
+        await Assert.That(sections[1].GetProperty("recipeIds").GetArrayLength()).IsEqualTo(0);
         await Assert.That(recipes[0].GetProperty("tags")[0].GetString()).IsEqualTo("spicy");
     }
 
@@ -108,7 +124,7 @@ public class CookbooksOverTheApi
                 && c.Name == "  Week   nights "
                 && c.Description == "Fast"
             )
-            .RespondWith(Result.Ok(Weeknights with { RecipeIds = [] }));
+            .RespondWith(Result.Ok(Weeknights with { UnsectionedRecipeIds = [] }));
 
         var response = await site.Client(Sam)
             .PostAsJsonAsync(
@@ -167,6 +183,7 @@ public class CookbooksOverTheApi
     [Arguments("DeleteCookbook")]
     [Arguments("AddRecipeToCookbook")]
     [Arguments("RemoveRecipeFromCookbook")]
+    [Arguments("RemoveCookbookSection")]
     public async Task A_change_that_has_nothing_to_show_is_a_204_with_no_body(string endpoint)
     {
         using var site = Site();
@@ -208,6 +225,121 @@ public class CookbooksOverTheApi
 
         var response = await site.Client(Sam)
             .PutAsJsonAsync($"{Root}/cookbooks/{CookbookId}/order", new { });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+    }
+
+    [Test]
+    public async Task Making_a_section_is_a_201_of_the_section_with_the_cookbook_as_its_location()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AddCookbookSection>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.Name == "  Soups "
+            )
+            .RespondWith(Result.Ok(new CookbookSection(SoupsId, "Soups", [])));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync($"{Root}/cookbooks/{CookbookId}/sections", new { name = "  Soups " });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        await Assert
+            .That(response.Headers.Location!.AbsolutePath)
+            .IsEqualTo($"{Root}/cookbooks/{CookbookId}");
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo($$"""{"id":"{{SoupsId}}","name":"Soups","recipeIds":[]}""");
+    }
+
+    [Test]
+    public async Task Renaming_a_section_is_a_200_of_the_section_as_changed()
+    {
+        using var site = Site();
+        var (beans, other) = (Guid.NewGuid(), Guid.NewGuid());
+        site.Bus.WhenInvokedMessageOf<RenameCookbookSection>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.SectionId == SoupsId
+                && c.Name == "Stews"
+            )
+            .RespondWith(Result.Ok(new CookbookSection(SoupsId, "Stews", [beans, other])));
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/cookbooks/{CookbookId}/sections/{SoupsId}",
+                new { name = "Stews" }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"id":"{{SoupsId}}","name":"Stews","recipeIds":["{{beans}}","{{other}}"]}"""
+            );
+    }
+
+    [Test]
+    public async Task A_body_without_a_name_for_a_section_is_sent_on_as_an_empty_name_for_the_rules_to_refuse()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AddCookbookSection>(c => c.Name == "")
+            .RespondWith(
+                Result.Fail<CookbookSection>(
+                    new CookbookSectionNameInvalid(CookbookNameProblem.Blank)
+                )
+            );
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync($"{Root}/cookbooks/{CookbookId}/sections", new { });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task Setting_the_order_with_sections_sends_the_recipes_in_no_section_and_each_section_on_in_the_order_given()
+    {
+        using var site = Site();
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        var bakes = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<SetCookbookOrder>(c =>
+                c.CookbookId == CookbookId
+                && c.RecipeIds.SequenceEqual([first])
+                && c.Sections.Select(x => x.Id).SequenceEqual([bakes, SoupsId])
+                && c.Sections[0].RecipeIds.Count == 0
+                && c.Sections[1].RecipeIds.SequenceEqual([second])
+            )
+            .RespondWith(Result.Ok());
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/cookbooks/{CookbookId}/order",
+                new
+                {
+                    recipeIds = new[] { first },
+                    sections = new object[]
+                    {
+                        new { id = bakes, recipeIds = Array.Empty<Guid>() },
+                        new { id = SoupsId, recipeIds = new[] { second } },
+                    },
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+    }
+
+    [Test]
+    public async Task An_order_without_sections_is_sent_on_with_none_for_the_rules_to_refuse_when_the_cookbook_has_some()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<SetCookbookOrder>(c => c.Sections.Count == 0)
+            .RespondWith(Result.Fail(new CookbookOrderMismatch()));
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/cookbooks/{CookbookId}/order",
+                new { recipeIds = new[] { RecipeId } }
+            );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
     }
@@ -256,6 +388,17 @@ public class CookbooksOverTheApi
     [Arguments("SetCookbookOrder", "no-such-cookbook", 404, null)]
     [Arguments("SetCookbookOrder", "cookbook-order-mismatch", 409, null)]
     [Arguments("ListCookbooksOfRecipe", "no-such-recipe", 404, null)]
+    [Arguments("AddCookbookSection", "no-such-cookbook", 404, null)]
+    [Arguments("AddCookbookSection", "cookbook-section-name-invalid", 400, "blank")]
+    [Arguments("AddCookbookSection", "cookbook-section-name-invalid", 400, "too-long")]
+    [Arguments("AddCookbookSection", "cookbook-section-name-taken", 409, null)]
+    [Arguments("AddCookbookSection", "cookbook-sections-full", 409, null)]
+    [Arguments("RenameCookbookSection", "no-such-cookbook", 404, null)]
+    [Arguments("RenameCookbookSection", "no-such-cookbook-section", 404, null)]
+    [Arguments("RenameCookbookSection", "cookbook-section-name-invalid", 400, "blank")]
+    [Arguments("RenameCookbookSection", "cookbook-section-name-taken", 409, null)]
+    [Arguments("RemoveCookbookSection", "no-such-cookbook", 404, null)]
+    [Arguments("RemoveCookbookSection", "no-such-cookbook-section", 404, null)]
     public async Task Each_refusal_is_its_problem_with_its_status(
         string endpoint,
         string slug,
@@ -323,6 +466,9 @@ public class CookbooksOverTheApi
             "RemoveRecipeFromCookbook",
             "SetCookbookOrder",
             "ListCookbooksOfRecipe",
+            "AddCookbookSection",
+            "RenameCookbookSection",
+            "RemoveCookbookSection",
         ];
 
     private static HttpRequestMessage Request(string endpoint)
@@ -342,6 +488,13 @@ public class CookbooksOverTheApi
                 $"{book}/order",
                 (object?)new { recipeIds = new[] { RecipeId } }
             ),
+            "AddCookbookSection" => (HttpMethod.Post, $"{book}/sections", new { name = "x" }),
+            "RenameCookbookSection" => (
+                HttpMethod.Put,
+                $"{book}/sections/{SoupsId}",
+                (object?)new { name = "x" }
+            ),
+            "RemoveCookbookSection" => (HttpMethod.Delete, $"{book}/sections/{SoupsId}", null),
             "ListCookbooksOfRecipe" => (
                 HttpMethod.Get,
                 $"{Root}/recipes/{RecipeId}/cookbooks",
@@ -391,6 +544,26 @@ public class CookbooksOverTheApi
             case "SetCookbookOrder":
                 site.Bus.WhenInvokedMessageOf<SetCookbookOrder>().RespondWith(plain);
                 break;
+            case "AddCookbookSection":
+                site.Bus.WhenInvokedMessageOf<AddCookbookSection>()
+                    .RespondWith(
+                        refusal is null
+                            ? Result.Ok(new CookbookSection(SoupsId, "x", []))
+                            : Result.Fail<CookbookSection>(refusal)
+                    );
+                break;
+            case "RenameCookbookSection":
+                site.Bus.WhenInvokedMessageOf<RenameCookbookSection>()
+                    .RespondWith(
+                        refusal is null
+                            ? Result.Ok(new CookbookSection(SoupsId, "x", []))
+                            : Result.Fail<CookbookSection>(refusal)
+                    );
+                break;
+            case "RemoveCookbookSection":
+                site.Bus.WhenInvokedMessageOf<RemoveCookbookSection>(c => c.SectionId == SoupsId)
+                    .RespondWith(plain);
+                break;
             case "ListCookbooksOfRecipe":
                 site.Bus.WhenInvokedMessageOf<ListCookbooksOfRecipe>()
                     .RespondWith(Result.Fail<IReadOnlyList<CookbookRef>>(refusal!));
@@ -414,6 +587,12 @@ public class CookbooksOverTheApi
             "cookbook-name-taken" => new CookbookNameTaken(),
             "cookbook-order-mismatch" => new CookbookOrderMismatch(),
             "cookbook-full" => new CookbookFull(CookbookRules.MaxRecipes),
+            "no-such-cookbook-section" => new NoSuchCookbookSection(),
+            "cookbook-section-name-invalid" => new CookbookSectionNameInvalid(
+                reason == "blank" ? CookbookNameProblem.Blank : CookbookNameProblem.TooLong
+            ),
+            "cookbook-section-name-taken" => new CookbookSectionNameTaken(),
+            "cookbook-sections-full" => new CookbookSectionsFull(CookbookRules.MaxSections),
             _ => throw new ArgumentOutOfRangeException(nameof(slug)),
         };
 }

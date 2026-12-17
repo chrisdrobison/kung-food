@@ -6,6 +6,7 @@ using KungFood.Application.Cookbooks;
 using KungFood.Application.CookbookSharing;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
+using KungFood.Domain.Cookbooks;
 using KungFood.Domain.CookbookSharing;
 using KungFood.Domain.Recipes;
 
@@ -171,7 +172,7 @@ public class CookbookSharingOverTheApi
     }
 
     [Test]
-    public async Task Reading_a_shared_cookbook_is_a_200_of_its_recipes_in_order()
+    public async Task Reading_a_shared_cookbook_is_a_200_of_its_recipes_in_order_and_its_sections_empty_ones_too()
     {
         using var site = Site();
         var beans = Guid.NewGuid();
@@ -189,6 +190,18 @@ public class CookbookSharingOverTheApi
                         [
                             new RecipeListing(RecipeId, "Chili", Day),
                             new RecipeListing(beans, "Beans", Day),
+                        ],
+                        [
+                            new CookbookSection(
+                                Guid.Parse("00000000-0000-0000-0000-0000000000a1"),
+                                "Soups",
+                                [beans]
+                            ),
+                            new CookbookSection(
+                                Guid.Parse("00000000-0000-0000-0000-0000000000a2"),
+                                "Bakes",
+                                []
+                            ),
                         ]
                     )
                 )
@@ -207,6 +220,14 @@ public class CookbookSharingOverTheApi
                     .Select(r => r.GetProperty("id").GetGuid())
             )
             .IsEquivalentTo([RecipeId, beans], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        var sections = read.GetProperty("sections");
+        await Assert
+            .That(sections.EnumerateArray().Select(x => x.GetProperty("name").GetString()!))
+            .IsEquivalentTo(["Soups", "Bakes"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert
+            .That(sections[0].GetProperty("recipeIds").EnumerateArray().Select(x => x.GetGuid()))
+            .IsEquivalentTo([beans]);
+        await Assert.That(sections[1].GetProperty("recipeIds").GetArrayLength()).IsEqualTo(0);
     }
 
     [Test]
@@ -383,18 +404,25 @@ public class CookbookSharingOverTheApi
     public async Task Ordering_a_shared_cookbook_is_a_204()
     {
         using var site = Site();
-        var other = Guid.NewGuid();
+        var (other, soups) = (Guid.NewGuid(), Guid.NewGuid());
         site.Bus.WhenInvokedMessageOf<SetSharedCookbookOrder>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
-                && c.RecipeIds.SequenceEqual(new[] { other, RecipeId })
+                && c.RecipeIds.SequenceEqual(new[] { other })
+                && c.Sections.Count == 1
+                && c.Sections[0].Id == soups
+                && c.Sections[0].RecipeIds.SequenceEqual(new[] { RecipeId })
             )
             .RespondWith(Result.Ok());
 
         var response = await site.Client(Sam)
             .PutAsJsonAsync(
                 $"{Shared}/{CookbookId}/order",
-                new { recipeIds = new[] { other, RecipeId } }
+                new
+                {
+                    recipeIds = new[] { other },
+                    sections = new[] { new { id = soups, recipeIds = new[] { RecipeId } } },
+                }
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);

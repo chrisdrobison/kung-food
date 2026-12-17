@@ -9,14 +9,33 @@
             <p class="meta">@Model.Count</p>
         </div>
     </header>
-    @if (Model.Cards.Count == 0)
+    @if (Model.Cards.Count == 0 && Model.Sections.Count == 0)
     {
         <p class="empty wrap">No recipes yet.</p>
     }
     else
     {
-        <ul class="grid">
-            @foreach (var card in Model.Cards)
+        @if (Model.Cards.Count > 0)
+        {
+            @Grid(Model.Cards)
+        }
+        @foreach (var section in Model.Sections)
+        {
+            <h2 class="part">@section.Name</h2>
+            @Grid(section.Cards)
+        }
+    }
+</PublicShell>
+
+@code {
+    [Parameter, EditorRequired] public required PageHead Head { get; set; }
+
+    [Parameter, EditorRequired] public required CookbookView Model { get; set; }
+
+    // A recipe's title is a level below the section headings, whether or not it is in a section.
+    private RenderFragment Grid(IReadOnlyList<CardView> cards) =>
+        @<ul class="grid">
+            @foreach (var card in cards)
             {
                 <li class="card">
                     <a href="@card.Href">
@@ -28,16 +47,16 @@
                         {
                             <div class="none" aria-hidden="true"></div>
                         }
-                        <h2>@card.Title</h2>
+                        @if (Model.Sections.Count > 0)
+                        {
+                            <h3>@card.Title</h3>
+                        }
+                        else
+                        {
+                            <h2>@card.Title</h2>
+                        }
                     </a>
                 </li>
             }
-        </ul>
-    }
-</PublicShell>
-
-@code {
-    [Parameter, EditorRequired] public required PageHead Head { get; set; }
-
-    [Parameter, EditorRequired] public required CookbookView Model { get; set; }
+        </ul>;
 }

@@ -94,6 +94,39 @@ public sealed class CookbooksScreen(Device device)
         await Expect(device.Page).ToHaveURLAsync(new Regex("/cookbooks$"));
     }
 
+    public async Task MakeSectionAsync(string name)
+    {
+        await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "New section");
+        await Dialog.GetByRole(AriaRole.Textbox, new() { Name = "Name" }).FillAsync(name);
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Add section" }).ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = name, Level = 2 }))
+            .ToBeVisibleAsync();
+    }
+
+    public async Task MoveToSectionAsync(string title, string section)
+    {
+        await MoreMenu.ChooseAsync(device, Main, $"More for {title}", "Move to section");
+        await Dialog.GetByRole(AriaRole.Radio, new() { Name = section, Exact = true }).ClickAsync();
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Move", Exact = true }).ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+        await Expect(Section(section).Locator("[data-cookbook-recipe]")).ToContainTextAsync(title);
+    }
+
+    public async Task ShouldListInSectionAsync(string section, string title)
+    {
+        await Expect(Section(section).Locator("[data-cookbook-recipe]")).ToContainTextAsync(title);
+    }
+
+    private ILocator Section(string name) =>
+        Main.Locator("[data-cookbook-section]")
+            .Filter(
+                new()
+                {
+                    Has = device.Page.GetByRole(AriaRole.Heading, new() { Name = name, Level = 2 }),
+                }
+            );
+
     public async Task ReloadAsync() => await device.Page.ReloadAsync();
 
     public async Task ShouldListInOrderAsync(params string[] titles)

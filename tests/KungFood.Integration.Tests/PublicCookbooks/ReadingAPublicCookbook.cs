@@ -56,6 +56,34 @@ public class ReadingAPublicCookbook
     }
 
     [Test]
+    public async Task Ten_The_page_has_each_section_that_holds_a_recipe_with_its_recipes_and_no_empty_one()
+    {
+        var (a, _) = await App.TwoHouseholdsAsync();
+        var (cookbook, link) = await App.PublishedAsync(
+            a,
+            "Weeknights",
+            "Rice",
+            "Lentil soup",
+            "Rye"
+        );
+        var opened = await App.Opened(a, cookbook);
+        var (rice, soup, rye) = (opened.Recipes[0], opened.Recipes[1], opened.Recipes[2]);
+        var soups = await App.MakeSection(a, cookbook, "Soups");
+        var empty = await App.MakeSection(a, cookbook, "Empty");
+        var bakes = await App.MakeSection(a, cookbook, "Bakes");
+        await App.Order(a, cookbook, [rice.Id], (soups, [soup.Id]), (empty, []), (bakes, [rye.Id]));
+
+        var page = (await Cookbook(link.Token)).Value;
+
+        await Assert
+            .That(page.Sections.Select(s => s.Name))
+            .IsEquivalentTo(["Soups", "Bakes"], CollectionOrdering.Matching);
+        await Assert.That(page.Sections[0].RecipeIds).IsEquivalentTo([soup.Id]);
+        await Assert.That(page.Sections[1].RecipeIds).IsEquivalentTo([rye.Id]);
+        await Assert.That(page.Recipes.Count).IsEqualTo(3);
+    }
+
+    [Test]
     public async Task Five_The_page_shows_the_cookbook_as_it_is_now_and_a_recipe_taken_out_is_not_found()
     {
         var (a, _) = await App.TwoHouseholdsAsync();
