@@ -111,6 +111,8 @@ public sealed class CookbooksScreen(Device device)
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Move", Exact = true }).ClickAsync();
         await Expect(Dialog).ToHaveCountAsync(0);
         await Expect(Section(section).Locator("[data-cookbook-recipe]")).ToContainTextAsync(title);
+        // The move shows before it is saved, and a reload would cut the save off.
+        await Expect(Saved).ToHaveTextAsync("Saved");
     }
 
     public async Task ShouldListInSectionAsync(string section, string title)
