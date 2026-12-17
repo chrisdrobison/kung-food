@@ -31,6 +31,10 @@ A flat folder, one type per file: `Quantity.cs`, `Rational.cs`, `UsVolumeDisplay
 
 `ShoppingSum.Of(lines, portions, unsized)` adds up the lines that want one food and returns a `ShoppingAmount` ([ADR 0048](../../doc/decisions/0048-shopping-list.md)): exact sums per dimension (their own unit when shared, else g or mL), or one estimated total in grams when the dimensions differ and every amount can be weighed through `FoodWeigher`, else one sum per dimension. No amount or to taste adds nothing. Golden rows: `src/fixtures/kitchen/shopping/shopping.json`.
 
+## What a recipe takes from a stock
+
+`PantryUse.Of(held, lines, portions[, unsizedCount])` ([ADR 0104](../../doc/decisions/0104-what-is-left-after-cooking.md)) takes what a recipe's lines (already scaled) use off a stock's exact amount and answers a `PantryUseAmount` (used in the stock's own unit, left, and whether it is an estimate) or nothing when it cannot be worked out. A line counts its low end; the same dimension is converted exactly; otherwise `FoodWeigher` weighs the line (and, for a stock kept by volume, the stock) and the result is an estimate. A plain count takes only a counted line, not one counted in parts of the item (`LineReader`'s piece word). What is left is exact unless its denominator is above 1000, then the nearest thousandth (`PantryUse.Rounded`). The browser does not repeat it, so there is no TypeScript port and no golden fixture; `PantryUseTests` are the check.
+
 ## Tests
 
 ```

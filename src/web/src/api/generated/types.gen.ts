@@ -2143,6 +2143,35 @@ export type PantryStockState = {
 };
 
 /**
+ * The state, amount and use-by day to set on one stock; each replaces what the stock has.
+ */
+export type PantryStockUpdate = {
+    /**
+     * The stock's id.
+     */
+    stockId: string;
+    /**
+     * Have, low or out. Required.
+     */
+    state: StockState;
+    amount?: null | PantryAmount;
+    /**
+     * The day it should be used by, such as `2026-12-18`, or absent for none.
+     */
+    useBy?: null | string;
+};
+
+/**
+ * Stocks to set, in one change.
+ */
+export type PantryStockUpdates = {
+    /**
+     * 1 to 100 entries; a stock at most once.
+     */
+    entries: null | Array<PantryStockUpdate>;
+};
+
+/**
  * The use-by date to set on a stock.
  */
 export type PantryStockUseBy = {
@@ -2150,6 +2179,52 @@ export type PantryStockUseBy = {
      * The day, such as `2026-12-18`, or null to clear it.
      */
     useBy: null | string;
+};
+
+/**
+ * What a stock holds, or is proposed to hold.
+ */
+export type PantryStockValuesDetail = {
+    /**
+     * Have, low or out.
+     */
+    state: StockState;
+    amount?: null | PantryAmount;
+    /**
+     * The day it should be used by, left out when there is none or the stock is out.
+     */
+    useBy?: null | string;
+};
+
+/**
+ * One stock a cooked recipe may have used, with what is proposed for it.
+ */
+export type PantryUseRowDetail = {
+    /**
+     * The stock's id.
+     */
+    stockId: string;
+    /**
+     * The food's name in the catalogue.
+     */
+    name: string;
+    /**
+     * The name of the location the stock is in.
+     */
+    locationName: string;
+    /**
+     * What the stock holds now.
+     */
+    before: PantryStockValuesDetail;
+    /**
+     * What is proposed.
+     */
+    after: PantryStockValuesDetail;
+    /**
+     * True when `used` rests on what the food weighs rather than on a stated amount.
+     */
+    estimate: boolean;
+    used?: null | PantryAmount;
 };
 
 /**
@@ -2952,6 +3027,16 @@ export type RecipePantryFitsDetail = {
      * Every recipe that has ingredient lines, in no set order.
      */
     recipes: Array<RecipePantryFitItem>;
+};
+
+/**
+ * What the pantry might hold after a recipe is cooked.
+ */
+export type RecipePantryUseDetail = {
+    /**
+     * The foods of the recipe that are have or low, rows with a proposed change first, then the others, each in recipe order. Empty when nothing is on hand.
+     */
+    rows: Array<PantryUseRowDetail>;
 };
 
 export type RecipePartKind = 'IngredientGroups' | 'IngredientLines' | 'StepGroups' | 'Steps' | 'Notes';
@@ -6922,6 +7007,57 @@ export type GetRecipePantryFitResponses = {
 
 export type GetRecipePantryFitResponse = GetRecipePantryFitResponses[keyof GetRecipePantryFitResponses];
 
+export type GetRecipePantryUseData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: {
+        /**
+         * The scale cooked at, numerator. Omit both parts for 1.
+         */
+        scaleNumerator?: number | string;
+        /**
+         * The scale cooked at, denominator. Omit both parts for 1.
+         */
+        scaleDenominator?: number | string;
+    };
+    url: '/api/households/{householdId}/pantry/recipes/{recipeId}/use';
+};
+
+export type GetRecipePantryUseErrors = {
+    /**
+     * The scale is not above 0, or only one part is given, or a part is above 1,000,000 (`cook-log-scale-invalid`).
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it (`no-such-recipe`).
+     */
+    404: ProblemDetails;
+};
+
+export type GetRecipePantryUseError = GetRecipePantryUseErrors[keyof GetRecipePantryUseErrors];
+
+export type GetRecipePantryUseResponses = {
+    /**
+     * The rows, empty when nothing the recipe uses is on hand.
+     */
+    200: RecipePantryUseDetail;
+};
+
+export type GetRecipePantryUseResponse = GetRecipePantryUseResponses[keyof GetRecipePantryUseResponses];
+
 export type AddPantryLocationData = {
     /**
      * The name.
@@ -7188,6 +7324,47 @@ export type StockPantryFoodsResponses = {
 };
 
 export type StockPantryFoodsResponse = StockPantryFoodsResponses[keyof StockPantryFoodsResponses];
+
+export type SetPantryStocksData = {
+    /**
+     * 1 to 100 entries, each stock at most once.
+     */
+    body: PantryStockUpdates;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/stock';
+};
+
+export type SetPantryStocksErrors = {
+    /**
+     * There are no entries, more than 100, or a stock twice (`pantry-entries-invalid`); an amount is not an exact fraction above 0 with a unit we know or none (`pantry-amount-invalid`); a use-by day is out of range or on a stock set to out (`pantry-use-by-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or an entry names no such stock in its pantry (`no-such-pantry-stock`).
+     */
+    404: ProblemDetails;
+};
+
+export type SetPantryStocksError = SetPantryStocksErrors[keyof SetPantryStocksErrors];
+
+export type SetPantryStocksResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type SetPantryStocksResponse = SetPantryStocksResponses[keyof SetPantryStocksResponses];
 
 export type ProposePantryFoodsFromPhotosData = {
     /**

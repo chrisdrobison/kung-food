@@ -5713,6 +5713,106 @@
         }
       }
     },
+    "/api/households/{householdId}/pantry/recipes/{recipeId}/use": {
+      "get": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Reads what the pantry might hold after a recipe is cooked, for the member to confirm.",
+        "description": "One row for each catalogue food of the recipe\u0027s lines that is have or low somewhere, once, with the one stock it would be taken from: the earliest use-by date, then the first location in the household\u0027s order. A stock with an exact amount is proposed with what is left after the recipe\u0027s lines at the scale are taken off (zero is out, with no amount); a fraction with a denominator above 1000 is rounded to the nearest thousandth. When that cannot be worked out the stock is proposed unchanged. A stock with no amount of a vegetable, fruit, meat, poultry or seafood goes one step down; any other food stays. Rows with a proposed change come first. Nothing is changed: put the answer in with \u0060PUT .../pantry/stock\u0060.",
+        "operationId": "GetRecipePantryUse",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scaleNumerator",
+            "in": "query",
+            "description": "The scale cooked at, numerator. Omit both parts for 1.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "scaleDenominator",
+            "in": "query",
+            "description": "The scale cooked at, denominator. Omit both parts for 1.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rows, empty when nothing the recipe uses is on hand.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipePantryUseDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The scale is not above 0, or only one part is given, or a part is above 1,000,000 (\u0060cook-log-scale-invalid\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it (\u0060no-such-recipe\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/pantry/locations": {
       "post": {
         "tags": [
@@ -6245,6 +6345,89 @@
           },
           "404": {
             "description": "There is no such household, or an entry names no such location in its pantry.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Sets the state, amount and use-by day of several stocks, in one change.",
+        "description": "Each entry replaces the state, amount and use-by day of its stock. All or nothing: one refused entry changes none. One version step and one notice; a request that changes nothing answers the pantry as it is, with no new version. Undo is the same call with the earlier values.",
+        "operationId": "SetPantryStocks",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "1 to 100 entries, each stock at most once.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockUpdates"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockUpdates"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockUpdates"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The pantry as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantryDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "There are no entries, more than 100, or a stock twice (\u0060pantry-entries-invalid\u0060); an amount is not an exact fraction above 0 with a unit we know or none (\u0060pantry-amount-invalid\u0060); a use-by day is out of range or on a stock set to out (\u0060pantry-use-by-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or an entry names no such stock in its pantry (\u0060no-such-pantry-stock\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -15037,6 +15220,63 @@
         },
         "description": "The state to set on a stock."
       },
+      "PantryStockUpdate": {
+        "required": [
+          "stockId",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "stockId": {
+            "type": "string",
+            "description": "The stock\u0027s id.",
+            "format": "uuid"
+          },
+          "state": {
+            "description": "Have, low or out. Required.",
+            "$ref": "#/components/schemas/StockState"
+          },
+          "amount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "An exact amount, or absent for none.",
+                "$ref": "#/components/schemas/PantryAmount"
+              }
+            ]
+          },
+          "useBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it should be used by, such as \u00602026-12-18\u0060, or absent for none.",
+            "format": "date"
+          }
+        },
+        "description": "The state, amount and use-by day to set on one stock; each replaces what the stock has."
+      },
+      "PantryStockUpdates": {
+        "required": [
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PantryStockUpdate"
+            },
+            "description": "1 to 100 entries; a stock at most once."
+          }
+        },
+        "description": "Stocks to set, in one change."
+      },
       "PantryStockUseBy": {
         "required": [
           "useBy"
@@ -15053,6 +15293,88 @@
           }
         },
         "description": "The use-by date to set on a stock."
+      },
+      "PantryStockValuesDetail": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "Have, low or out.",
+            "$ref": "#/components/schemas/StockState"
+          },
+          "amount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The exact amount, left out when none is kept.",
+                "$ref": "#/components/schemas/PantryAmount"
+              }
+            ]
+          },
+          "useBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it should be used by, left out when there is none or the stock is out.",
+            "format": "date"
+          }
+        },
+        "description": "What a stock holds, or is proposed to hold."
+      },
+      "PantryUseRowDetail": {
+        "required": [
+          "stockId",
+          "name",
+          "locationName",
+          "before",
+          "after",
+          "estimate"
+        ],
+        "type": "object",
+        "properties": {
+          "stockId": {
+            "type": "string",
+            "description": "The stock\u0027s id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The food\u0027s name in the catalogue."
+          },
+          "locationName": {
+            "type": "string",
+            "description": "The name of the location the stock is in."
+          },
+          "before": {
+            "description": "What the stock holds now.",
+            "$ref": "#/components/schemas/PantryStockValuesDetail"
+          },
+          "after": {
+            "description": "What is proposed.",
+            "$ref": "#/components/schemas/PantryStockValuesDetail"
+          },
+          "estimate": {
+            "type": "boolean",
+            "description": "True when \u0060used\u0060 rests on what the food weighs rather than on a stated amount."
+          },
+          "used": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the recipe took, in the stock\u0027s own unit, left out when it could not be worked out. Only shown, so a fraction too large for an amount is rounded to a thousandth.",
+                "$ref": "#/components/schemas/PantryAmount"
+              }
+            ]
+          }
+        },
+        "description": "One stock a cooked recipe may have used, with what is proposed for it."
       },
       "PhotoState": {
         "enum": [
@@ -16704,6 +17026,22 @@
           }
         },
         "description": "What the household\u0027s recipes need from the store."
+      },
+      "RecipePantryUseDetail": {
+        "required": [
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PantryUseRowDetail"
+            },
+            "description": "The foods of the recipe that are have or low, rows with a proposed change first, then the others, each in recipe order. Empty when nothing is on hand."
+          }
+        },
+        "description": "What the pantry might hold after a recipe is cooked."
       },
       "RecipePartKind": {
         "enum": [

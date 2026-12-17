@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { CookLogEntryDetail, CookLogPlannedMeal, CookLogVerdictKind, CookLogVerdictRequest, EaterSummary } from '@/api'
+import type { CookLogEntryDetail, CookLogPlannedMeal, CookLogVerdictKind, CookLogVerdictRequest, EaterSummary, Fraction, PantryUseRowDetail } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import PantryUseStep from '@/features/pantry/PantryUseStep.vue'
+import { loadRecipeUse } from '@/features/pantry/pantrySource'
 import { NOTE_MAX_LENGTH, VERDICT_NOTE_MAX_LENGTH, fractionOfScale, scaleText, todayLocal, verdictOptions } from './cookLog'
 import { changeCook, failureMessage, loadEaters, recordCook } from './cookLogSource'
 
@@ -41,12 +43,16 @@ const others = ref<Row[]>([])
 const addedEater = ref('')
 const loadingEaters = ref(false)
 const working = ref(false)
+const step = ref<'form' | 'use'>('form')
+const useRows = ref<PantryUseRowDetail[]>([])
 const problem = ref<string | null>(null)
 const dateError = ref<string | undefined>()
 const scaleError = ref<string | undefined>()
 const noteError = ref<string | undefined>()
 
 async function prepare() {
+  step.value = 'form'
+  useRows.value = []
   problem.value = null
   dateError.value = scaleError.value = noteError.value = undefined
   today.value = todayLocal()
@@ -102,6 +108,15 @@ watch(
   { immediate: true },
 )
 
+/** What the pantry might hold after this cook; nothing when there is none to propose or it cannot be read. */
+async function readUse(scale: Fraction): Promise<PantryUseRowDetail[]> {
+  try {
+    return (await loadRecipeUse(props.recipeId, scale)).rows
+  } catch {
+    return []
+  }
+}
+
 async function save() {
   if (working.value) return
   problem.value = null
@@ -128,10 +143,17 @@ async function save() {
   }
   working.value = true
   try {
-    if (props.entry) await changeCook(props.recipeId, props.entry.id, body)
-    else await recordCook(props.recipeId, body)
-    open.value = false
-    emit('saved')
+    if (props.entry) {
+      await changeCook(props.recipeId, props.entry.id, body)
+      open.value = false
+      emit('saved')
+    } else {
+      await recordCook(props.recipeId, body)
+      emit('saved')
+      useRows.value = await readUse(fraction)
+      if (useRows.value.length > 0) step.value = 'use'
+      else open.value = false
+    }
   } catch (error) {
     problem.value = failureMessage(error)
   } finally {
@@ -141,8 +163,9 @@ async function save() {
 </script>
 
 <template>
-  <AppSheet v-model:open="open" :title="entry ? 'Change this cook' : 'I cooked this'" :portal="portal">
-    <form class="space-y-4" data-cook-log-form novalidate @submit.prevent="save">
+  <AppSheet v-model:open="open" :title="step === 'use' ? 'What is left?' : entry ? 'Change this cook' : 'I cooked this'" :portal="portal">
+    <PantryUseStep v-if="step === 'use'" :rows="useRows" :portal="portal" @close="open = false" />
+    <form v-else class="space-y-4" data-cook-log-form novalidate @submit.prevent="save">
       <AppField
         v-model="date"
         label="Date cooked"

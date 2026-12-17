@@ -1,6 +1,8 @@
 using FluentResults;
+using KungFood.Application.CookLog;
 using KungFood.Application.Pantry;
 using KungFood.Application.Recipes;
+using KungFood.Domain.CookLog;
 using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
 using KungFood.Domain.Live;
@@ -83,6 +85,34 @@ public static class PantryHandlers
                 PantryRules.Out(stocked),
                 await SubstitutesAsync(query.Caller.HouseholdId, eaters, cancellationToken),
                 PantryRules.DueSoon(stocked, query.Today)
+            )
+        );
+    }
+
+    public static async Task<Result<PantryUseProposal>> Handle(
+        GetRecipePantryUse query,
+        IPantryRepository pantry,
+        IRecipeRepository recipes,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            await recipes.FindAsync(query.Caller.HouseholdId, query.RecipeId, cancellationToken)
+            is not { } recipe
+        )
+            return Result.Fail<PantryUseProposal>(new NoSuchRecipe());
+        if (CookLogRules.ScaleOf(query.ScaleNumerator, query.ScaleDenominator) is not { } scale)
+            return Result.Fail<PantryUseProposal>(
+                new CookLogScaleInvalid(CookLogRules.ScalePartMax)
+            );
+
+        return Result.Ok(
+            PantryUseProposal.Of(
+                recipe.IngredientGroups.SelectMany(g => g.Lines),
+                scale,
+                await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken),
+                await foods.GetAsync(cancellationToken)
             )
         );
     }
@@ -267,6 +297,41 @@ public static class PantryHandlers
         return await ChangeAsync(
             command.Caller,
             current => PantryRules.StockFoods(current, command.Entries, Guid.CreateVersion7),
+            pantry,
+            notices,
+            foods,
+            cancellationToken
+        );
+    }
+
+    public static async Task<Result<PantryView>> Handle(
+        SetPantryStocks command,
+        IPantryRepository pantry,
+        IHouseholdNotices notices,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        List<PantryStockEntry> entries = [];
+        foreach (var setting in command.Entries)
+        {
+            if (
+                !PantryRules.TryAmount(
+                    setting.AmountNumerator,
+                    setting.AmountDenominator,
+                    setting.AmountUnit,
+                    out var amount
+                )
+            )
+                return Result.Fail<PantryView>(new PantryAmountInvalid());
+            entries.Add(
+                new PantryStockEntry(setting.StockId, setting.State, amount, setting.UseBy)
+            );
+        }
+
+        return await ChangeAsync(
+            command.Caller,
+            current => PantryRules.SetStocks(current, entries),
             pantry,
             notices,
             foods,

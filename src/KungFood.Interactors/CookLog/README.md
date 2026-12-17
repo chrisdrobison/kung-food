@@ -14,4 +14,4 @@
 
 ## Where things are
 
-`CookLogController` serves `/recipes/{r}/cook-log`. Web app: `features/cookLog/` (the sheet, the section, the button used on the recipe page and in cook mode, and `CookLogDialog.vue`, which takes a planned meal's date, scale and eaters).
+`CookLogController` serves `/recipes/{r}/cook-log`. Web app: `features/cookLog/` (the sheet, the section, the button used on the recipe page and in cook mode, and `CookLogDialog.vue`, which takes a planned meal's date, scale and eaters, and after a new cook goes on to the pantry's "What is left?" step, [ADR 0104](../../../doc/decisions/0104-what-is-left-after-cooking.md)).
