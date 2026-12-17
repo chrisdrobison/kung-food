@@ -341,15 +341,7 @@ public class SuggestingSectionsForACookbook
         var gonesSection = await Accept(sam, cookbook, Of(gone.Id, "Gone", [r[0].Id]));
         var mismatchFirst = await Accept(sam, cookbook, Of(null, " ", [r[2].Id]));
 
-        foreach (
-            var refused in new[]
-            {
-                sectioned,
-                removed,
-                gonesSection,
-                mismatchFirst,
-            }
-        )
+        foreach (var refused in new[] { sectioned, removed, gonesSection, mismatchFirst })
             await Assert.That(refused.HasError<CookbookSectionsMismatch>()).IsTrue();
         await Assert.That((await App.Stored(sam, cookbook)).Layout()).IsEqualTo(before.Layout());
     }
