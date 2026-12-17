@@ -13,6 +13,28 @@ export function tokenInHash(hash: string): string | null {
 
 const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
 
-export const readsSince = (acceptedAt: string) => `Reads it since ${day(acceptedAt)}`
+export const readLine = 'They can read it, and not change it.'
 
-export const linkNotUsed = (expiresAt: string) => `Link not used yet, works until ${day(expiresAt)}`
+export const editLine = 'They can change its recipes, which are yours.'
+
+export const editInfo = 'A change shows everywhere you use the recipe. Every save is in its history, so you can restore an earlier one.'
+
+export const readOnlyRefusal = 'Your household can read this cookbook, not change it.'
+
+export const roleOptions = [
+  { label: 'Read', value: 'Viewer' },
+  { label: 'Edit', value: 'Editor' },
+]
+
+export const householdLine = (role: 'Viewer' | 'Editor', acceptedAt: string) => `${role === 'Editor' ? 'Can edit' : 'Can read'} · added ${day(acceptedAt)}`
+
+export const linkLine = (role: 'Viewer' | 'Editor', expiresAt: string) => `Link to ${role === 'Editor' ? 'edit' : 'read'}, works until ${day(expiresAt)}`
+
+export const roleChanged = (household: string, role: 'Viewer' | 'Editor') =>
+  role === 'Editor' ? `${household} can edit now.` : `${household} can only read now.`
+
+export const removeRecipeQuestion = (title: string) => `Remove “${title}”?`
+
+export const removeRecipeWarning = (household: string) => `You cannot add it back. ${household} keeps the recipe.`
+
+export const editingNotice = (household: string) => `You are changing a recipe of ${household}.`

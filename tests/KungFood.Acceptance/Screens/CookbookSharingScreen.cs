@@ -11,9 +11,11 @@ public sealed class CookbookSharingScreen(Device device)
 
     private ILocator Dialog => device.Page.GetByRole(AriaRole.Dialog);
 
-    public async Task<string> MakeALinkAsync()
+    public async Task<string> MakeALinkAsync(bool toEdit = false)
     {
         await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "Share");
+        if (toEdit)
+            await Dialog.Locator("label").Filter(new() { HasText = "Edit" }).ClickAsync();
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Make a link" }).ClickAsync();
         var link = Dialog.Locator("[data-cookbook-share-link]");
         await Expect(link).ToHaveValueAsync(new Regex("/cookbooks/join#"));
@@ -50,6 +52,19 @@ public sealed class CookbookSharingScreen(Device device)
             .First.ClickAsync();
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = title, Level = 1 }))
             .ToBeVisibleAsync();
+    }
+
+    public async Task StartEditingAsync()
+    {
+        await Main.Locator("[data-shared-recipe-edit]").ClickAsync();
+        await Expect(device.Page).ToHaveURLAsync(new Regex("/recipes/[0-9a-f-]+/edit$"));
+    }
+
+    public async Task SaveTheEditAsync()
+    {
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Save recipe" }).ClickAsync();
+        await Expect(device.Page)
+            .ToHaveURLAsync(new Regex("/cookbooks/shared/[0-9a-f-]+/recipes/[0-9a-f-]+$"));
     }
 
     public async Task ShouldShowTheRecipeFromAsync(string household) =>

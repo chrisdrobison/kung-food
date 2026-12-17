@@ -1,6 +1,6 @@
 # Cookbook sharing
 
-A household lets another household read one of its cookbooks, by a link that works once. Decision: [ADR 0094](../../../doc/decisions/0094-sharing-a-cookbook-with-a-household.md).
+A household lets another household read, or edit, one of its cookbooks, by a link that works once. Decisions: [ADR 0094](../../../doc/decisions/0094-sharing-a-cookbook-with-a-household.md), [ADR 0095](../../../doc/decisions/0095-editing-a-shared-cookbook.md).
 
 ## Rules
 
@@ -8,8 +8,9 @@ A household lets another household read one of its cookbooks, by a link that wor
 2. Every refusal of a token is `CookbookShareNotUsable`, whatever the cause. A household that has the cookbook gets `CookbookAlreadyYours`; one that already reads it gets it again as a success. Neither spends the link.
 3. Every read of the other household's data finds the share by the caller's household and the cookbook id, then uses the existing ports with the owner's household id. The recipe must be in the cookbook's `RecipeIds` before it, or its photo, is read. No `Caller` is made for the other household.
 4. What the reader sees of a recipe is `SharedRecipe` (Domain) and nothing else; food warnings use the reader's eaters (`EaterRoster` of the caller's household).
-5. Shared work with other slices is an internal service here, never a call to their handler: `CookbookRecipes`, `RecipeReading`, `RecipePhotoImages`.
-6. Nothing a reader asks changes the cookbook or its recipes. Online only.
+5. Shared work with other slices is an internal service here, never a call to their handler: `CookbookRecipes`, `RecipeReading`, `RecipePhotoImages`, `RecipeSaving`.
+6. A read never changes anything. A write (`UpdateSharedRecipe`, `TakeRecipeOutOfSharedCookbook`, `SetSharedCookbookOrder`) goes through `EditableAsync`: the share, then the cookbook, then the recipe in it, then the role, so a household with no right is told `NoSuchCookbook` or `NoSuchRecipe` and a viewer `CookbookReadOnly`. A recipe is saved by `RecipeSaving` with the owner's household id and the editor's account id, and keeps its tags whatever the request carries. Online only.
+7. Only a member of the household that has the cookbook sets a share's role (`SetCookbookShareRole`); a link's role is the share's once it is taken, and a household that already has the cookbook keeps its own.
 
 ## Where things are
 

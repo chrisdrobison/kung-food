@@ -6,11 +6,31 @@ import { addRecipeTo, failureMessage, loadCookbook, removeRecipeFrom, saveOrder 
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
+export interface CookbookRecipeOperations {
+  reload: () => Promise<RecipeListItem[]>
+  saveOrder: (recipeIds: string[]) => Promise<void>
+  remove: (recipeId: string) => Promise<void>
+  add: (recipeId: string) => Promise<void>
+}
+
+/** The household's own cookbook: the calls the cookbook page makes. */
+export const ownCookbookOperations = (cookbookId: string): CookbookRecipeOperations => ({
+  reload: async () => (await loadCookbook(cookbookId)).recipes,
+  saveOrder: (recipeIds) => saveOrder(cookbookId, recipeIds),
+  remove: (recipeId) => removeRecipeFrom(cookbookId, recipeId),
+  add: (recipeId) => addRecipeTo(cookbookId, recipeId),
+})
+
 /**
  * The recipes of one cookbook in its order. A change shows at once and is sent in turn; a refused one puts the recipes back
  * as the server last had them and says so.
  */
-export function useCookbookRecipes(cookbookId: string, name: () => string, first: RecipeListItem[]) {
+export function useCookbookRecipes(
+  cookbookId: string,
+  name: () => string,
+  first: RecipeListItem[],
+  operations: CookbookRecipeOperations = ownCookbookOperations(cookbookId),
+) {
   const recipes = ref<RecipeListItem[]>([...first])
   const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
   const problem = ref<string | null>(null)
@@ -56,7 +76,7 @@ export function useCookbookRecipes(cookbookId: string, name: () => string, first
     const mismatch = error instanceof ApiProblem && error.type?.endsWith('cookbook-order-mismatch')
     if (mismatch) {
       try {
-        confirmed = (await loadCookbook(cookbookId)).recipes
+        confirmed = await operations.reload()
         recipes.value = [...confirmed]
         problem.value = 'Someone else changed this cookbook, so it was loaded again. Your change was not saved.'
         announce(problem.value)
@@ -78,7 +98,7 @@ export function useCookbookRecipes(cookbookId: string, name: () => string, first
     announce(message)
     const order = next.map((recipe) => recipe.id)
     void enqueue(async () => {
-      await saveOrder(cookbookId, order)
+      await operations.saveOrder(order)
       confirmed = next
     })
   }
@@ -112,7 +132,7 @@ export function useCookbookRecipes(cookbookId: string, name: () => string, first
     if (!recipe) return Promise.resolve(false)
     problem.value = null
     return enqueue(async () => {
-      await removeRecipeFrom(cookbookId, id)
+      await operations.remove(id)
       recipes.value = recipes.value.filter((r) => r.id !== id)
       confirmed = confirmed.filter((r) => r.id !== id)
       announce(`${sentence(recipe.title)} removed from ${name()}.`)
@@ -124,7 +144,7 @@ export function useCookbookRecipes(cookbookId: string, name: () => string, first
     if (ids.value.has(recipe.id)) return Promise.resolve(true)
     problem.value = null
     return enqueue(async () => {
-      await addRecipeTo(cookbookId, recipe.id)
+      await operations.add(recipe.id)
       recipes.value = [...recipes.value, recipe]
       confirmed = [...confirmed, recipe]
       announce(`${sentence(recipe.title)} added to ${name()}.`)

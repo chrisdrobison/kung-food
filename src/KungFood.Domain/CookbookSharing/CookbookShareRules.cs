@@ -10,8 +10,13 @@ public static class CookbookShareRules
         Guid id,
         Guid cookbookId,
         Guid createdBy,
-        DateTimeOffset now
-    ) => new(new CookbookShare(id, cookbookId, createdBy, now, now + Lifetime), UrlSafeToken.New());
+        DateTimeOffset now,
+        CookbookShareRole role = CookbookShareRole.Viewer
+    ) =>
+        new(
+            new CookbookShare(id, cookbookId, createdBy, now, now + Lifetime, role),
+            UrlSafeToken.New()
+        );
 
     /// <summary>The SHA-256 of the token, which is all that is stored. Null for text that cannot be a token we issued.</summary>
     public static byte[]? HashOf(string? token) => UrlSafeToken.HashOf(token);

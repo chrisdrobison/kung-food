@@ -35,3 +35,5 @@ An editor or commenter role, public links, saving a copy, comments, an activity 
 2. **A copy of the cookbook per household.** It would go stale and needs the save-a-copy slice's attribution rules.
 3. **A second table on the reader's side.** One row has one home; the reader's list is a query by the column that names it.
 4. **A `Caller` for the other household.** A `Caller` is proof of membership; reading someone else's cookbook is not membership.
+
+Added later: a share has a role, so the other household can edit, see [0095](0095-editing-a-shared-cookbook.md).

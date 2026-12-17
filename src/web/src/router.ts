@@ -25,6 +25,12 @@ export const routes: RouteRecordRaw[] = [
     name: 'shared-recipe',
     component: () => import('./pages/SharedRecipePage.vue'),
   },
+  {
+    path: '/cookbooks/shared/:cookbookId/recipes/:recipeId/edit',
+    name: 'shared-recipe-edit',
+    component: () => import('./pages/SharedRecipeEditPage.vue'),
+    props: true,
+  },
   { path: '/cookbooks/:cookbookId', name: 'cookbook', component: () => import('./pages/CookbookPage.vue') },
   { path: '/plan/:week?', name: 'plan', component: () => import('./pages/PlanPage.vue') },
   {

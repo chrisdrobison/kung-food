@@ -42,12 +42,13 @@ public sealed class CookbookSharesController(IMessageBus bus) : ControllerBase
             : Refused(listed);
     }
 
-    /// <summary>Makes a link that lets one other household read the cookbook.</summary>
-    /// <remarks>The token is in the answer once and is never stored. The link is `/cookbooks/join#` followed by the token; the part after `#` is not sent to a server when the page is opened. It works once, for seven days.</remarks>
+    /// <summary>Makes a link that lets one other household read the cookbook, or edit it.</summary>
+    /// <remarks>The token is in the answer once and is never stored. The link is `/cookbooks/join#` followed by the token; the part after `#` is not sent to a server when the page is opened. It works once, for seven days. A household that already has the cookbook from another link keeps the role it has, and the link is not used.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="request">What the household that takes the link may do.</param>
     /// <response code="201">The new link's id, its token and when it stops working.</response>
-    /// <response code="400">The request header is missing.</response>
+    /// <response code="400">The request header is missing, or the role is missing or not one of `Viewer` and `Editor`.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such cookbook in it.</response>
     [HttpPost(Name = "CreateCookbookShare")]
@@ -58,16 +59,52 @@ public sealed class CookbookSharesController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult<CookbookShareCreated>> Create(
         Guid householdId,
         Guid cookbookId,
+        NewCookbookShare request,
         CancellationToken cancellationToken
     )
     {
         var created = await bus.InvokeAsync<Result<IssuedCookbookShare>>(
-            new CreateCookbookShare(HttpContext.Caller(), cookbookId),
+            new CreateCookbookShare(HttpContext.Caller(), cookbookId, request.Role.ToDomain()),
             cancellationToken
         );
         return created.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, created.Value.ToCreated())
             : Refused(created);
+    }
+
+    /// <summary>Changes what a household that reads the cookbook may do.</summary>
+    /// <remarks>It counts from the household's next request. The recipes and their history are not touched.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="shareId">The share's id, from the list.</param>
+    /// <param name="request">The new role.</param>
+    /// <response code="204">The share has the role.</response>
+    /// <response code="400">The request header is missing, or the role is missing or not one of `Viewer` and `Editor`.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or the cookbook has no share with that id.</response>
+    [HttpPut("{shareId:guid}", Name = "SetCookbookShareRole")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> SetRole(
+        Guid householdId,
+        Guid cookbookId,
+        Guid shareId,
+        ChangedCookbookShare request,
+        CancellationToken cancellationToken
+    )
+    {
+        var changed = await bus.InvokeAsync<Result>(
+            new SetCookbookShareRole(
+                HttpContext.Caller(),
+                cookbookId,
+                shareId,
+                request.Role.ToDomain()
+            ),
+            cancellationToken
+        );
+        return changed.IsSuccess ? NoContent() : Refused(changed);
     }
 
     /// <summary>Stops a household reading the cookbook, or withdraws a link not yet used.</summary>

@@ -24,6 +24,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
                         CookbookId = share.CookbookId,
                         TokenHash = tokenHash,
                         CreatedBy = share.CreatedBy,
+                        Role = share.Role,
                         CreatedAt = share.CreatedAt,
                         ExpiresAt = share.ExpiresAt,
                     }
@@ -62,6 +63,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
                 s.CreatedBy,
                 s.CreatedAt,
                 s.ExpiresAt,
+                s.Role,
                 s.SharedWithHouseholdId,
                 s.AcceptedAt
             )),
@@ -83,6 +85,29 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
                         && s.Id == shareId
                     )
                     .ExecuteDeleteAsync(cancellationToken),
+            cancellationToken
+        ) > 0;
+
+    public async Task<bool> SetRoleAsync(
+        Guid householdId,
+        Guid cookbookId,
+        Guid shareId,
+        CookbookShareRole role,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .CookbookShares.Where(s =>
+                        s.HouseholdId == householdId
+                        && s.CookbookId == cookbookId
+                        && s.Id == shareId
+                    )
+                    .ExecuteUpdateAsync(
+                        set => set.SetProperty(s => s.Role, role),
+                        cancellationToken
+                    ),
             cancellationToken
         ) > 0;
 
@@ -177,7 +202,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
     ) =>
         ReadBy(householdId)
             .Where(s => s.CookbookId == cookbookId)
-            .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId))
+            .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId, s.Role))
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<CookbookShareAccess>> ListReadAsync(
@@ -186,7 +211,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
     ) =>
         await ReadBy(householdId)
             .OrderBy(s => s.CookbookId)
-            .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId))
+            .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId, s.Role))
             .ToListAsync(cancellationToken);
 
     public async Task<bool> LeaveAsync(

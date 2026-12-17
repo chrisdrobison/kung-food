@@ -5,11 +5,11 @@ import AppIcon from '@/ui/AppIcon.vue'
 import AppPhoto from '@/ui/AppPhoto.vue'
 import { photoFacts } from './recipePhoto'
 
-const props = defineProps<{ householdId: string | null; recipeId: string; photo?: RecipePhotoDetail | null }>()
+const props = defineProps<{ householdId: string | null; recipeId: string; photo?: RecipePhotoDetail | null; cookbookId?: string }>()
 
 const facts = computed(() =>
   props.photo && props.photo.state !== 'Failed'
-    ? photoFacts(props.householdId ? { householdId: props.householdId, recipeId: props.recipeId } : null, props.photo)
+    ? photoFacts(props.householdId ? { householdId: props.householdId, recipeId: props.recipeId, cookbookId: props.cookbookId } : null, props.photo)
     : null,
 )
 </script>

@@ -32,10 +32,19 @@ public interface ICookbookShareRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Changes what the household that reads may do. False when the household's cookbook has no share with that id.</summary>
+    Task<bool> SetRoleAsync(
+        Guid householdId,
+        Guid cookbookId,
+        Guid shareId,
+        CookbookShareRole role,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>
     /// Makes the reading household read the cookbook the link with this token hash is for, in one step that only one caller can win,
     /// and uses the link up. Null, with nothing changed, when no open link has the hash. A cookbook the household has itself,
-    /// or already reads, is answered as such and the link stays open.
+    /// or already reads, is answered as such and the link stays open, and a household that already reads keeps the role it has.
     /// </summary>
     Task<CookbookShareAcceptance?> AcceptAsync(
         Guid householdId,
@@ -45,7 +54,7 @@ public interface ICookbookShareRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Which household has the cookbook that the reading household reads, or null when it does not read it.</summary>
+    /// <summary>Which household has the cookbook that the reading household reads, and the role it has, or null when it does not read it.</summary>
     Task<CookbookShareAccess?> FindAsync(
         Guid householdId,
         Guid cookbookId,

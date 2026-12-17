@@ -14,13 +14,14 @@ using Wolverine;
 
 namespace KungFood.Web.Controllers;
 
-/// <summary>The cookbooks of other households that the household reads. Nothing here changes them.</summary>
+/// <summary>The cookbooks of other households that the household reads, and, where it may edit one, its recipes and their order.</summary>
 [ApiController]
 [Route("/api/households/{householdId:guid}/shared-cookbooks")]
 [Authorize(Policy = HouseholdMemberPolicy.Name)]
 public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
 {
-    private const string PhotoRoute = "{cookbookId:guid}/recipes/{recipeId:guid}/photo/{variant}";
+    private const string RecipeRoute = "{cookbookId:guid}/recipes/{recipeId:guid}";
+    private const string PhotoRoute = RecipeRoute + "/photo/{variant}";
 
     /// <summary>Adds the cookbook a link was made for to the household, to read.</summary>
     /// <remarks>A household that already reads the cookbook gets it again and the link is not used up.</remarks>
@@ -74,7 +75,7 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     /// <summary>Reads a cookbook shared with the household, with its recipes as they are now.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="cookbookId">The cookbook's id.</param>
-    /// <response code="200">The cookbook and its recipes in its order, without tags or when they were last cooked.</response>
+    /// <response code="200">The cookbook and its recipes in its order, without tags or when they were last cooked, and what the household may do with it.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the cookbook is not shared with it.</response>
     [HttpGet("{cookbookId:guid}", Name = "GetSharedCookbook")]
@@ -127,7 +128,7 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     /// <response code="200">The recipe as it is now.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook.</response>
-    [HttpGet("{cookbookId:guid}/recipes/{recipeId:guid}", Name = "GetSharedRecipe")]
+    [HttpGet(RecipeRoute, Name = "GetSharedRecipe")]
     [ProducesResponseType<RecipeDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
@@ -143,6 +144,104 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
             cancellationToken
         );
         return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
+    }
+
+    /// <summary>Saves a recipe of a cookbook the household may edit as the recipe's next version.</summary>
+    /// <remarks>
+    /// As `PUT recipes/{recipeId}` does for the household's own recipes, with the save made by the signed-in person, so the household that has the recipe sees their name in its history.
+    /// Tags in the request are ignored: the household is never shown the recipe's tags, so the recipe keeps the ones it has. The photo, the web address it came from and the cook log are not touched.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <param name="request">The version the edit started from, the title, ingredient groups and step groups.</param>
+    /// <response code="200">The saved recipe with the next version, as `GET` on the same address shows it.</response>
+    /// <response code="400">A part is missing or not valid, or an id is not one of this recipe's or is used twice; the problem's field names it.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="403">The household may read the cookbook, not change it.</response>
+    /// <response code="404">There is no such household, the cookbook is not shared with it, or the recipe is not in the cookbook.</response>
+    /// <response code="409">The recipe changed since the version the edit started from. Read it again and redo the edit.</response>
+    [HttpPut(RecipeRoute, Name = "UpdateSharedRecipe")]
+    [ProducesResponseType<RecipeDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<RecipeDetail>> UpdateRecipe(
+        Guid householdId,
+        Guid cookbookId,
+        Guid recipeId,
+        UpdatedRecipe request,
+        CancellationToken cancellationToken
+    )
+    {
+        var saved = await bus.InvokeAsync<Result<Domain.Recipes.Recipe>>(
+            request.ToSharedCommand(HttpContext.Caller(), cookbookId, recipeId),
+            cancellationToken
+        );
+        return saved.IsSuccess ? Ok(saved.Value.ToDetail()) : Refused(saved);
+    }
+
+    /// <summary>Takes a recipe out of a cookbook the household may edit.</summary>
+    /// <remarks>The recipe stays in the household that has it, and the household cannot put it back. A recipe that is not in the cookbook is left as it is.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <response code="204">The recipe is not in the cookbook.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="403">The household may read the cookbook, not change it.</response>
+    /// <response code="404">There is no such household, or the cookbook is not shared with it.</response>
+    [HttpDelete(RecipeRoute, Name = "TakeRecipeOutOfSharedCookbook")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> TakeRecipeOut(
+        Guid householdId,
+        Guid cookbookId,
+        Guid recipeId,
+        CancellationToken cancellationToken
+    )
+    {
+        var taken = await bus.InvokeAsync<Result>(
+            new TakeRecipeOutOfSharedCookbook(HttpContext.Caller(), cookbookId, recipeId),
+            cancellationToken
+        );
+        return taken.IsSuccess ? NoContent() : Refused(taken);
+    }
+
+    /// <summary>Sets the order of the recipes of a cookbook the household may edit.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="request">Every recipe the cookbook holds, each once, in the new order.</param>
+    /// <response code="204">The cookbook lists its recipes in that order, for both households.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="403">The household may read the cookbook, not change it.</response>
+    /// <response code="404">There is no such household, or the cookbook is not shared with it.</response>
+    /// <response code="409">The ids are not exactly the recipes the cookbook holds now, each once. Nothing changed.</response>
+    [HttpPut("{cookbookId:guid}/order", Name = "SetSharedCookbookOrder")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> SetOrder(
+        Guid householdId,
+        Guid cookbookId,
+        CookbookOrder request,
+        CancellationToken cancellationToken
+    )
+    {
+        var ordered = await bus.InvokeAsync<Result>(
+            new SetSharedCookbookOrder(HttpContext.Caller(), cookbookId, request.RecipeIds ?? []),
+            cancellationToken
+        );
+        return ordered.IsSuccess ? NoContent() : Refused(ordered);
     }
 
     /// <summary>Reads one sized copy of the photo of a recipe of a shared cookbook.</summary>
@@ -182,6 +281,22 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
         {
+            var error when RecipeRefusals.ToProblem(error) is { } problem => StatusCode(
+                problem.Status!.Value,
+                problem
+            ),
+            CookbookReadOnly => StatusCode(
+                Problems.CookbookReadOnly.Status,
+                Problems.CookbookReadOnly.Refusing(
+                    "Your household can read this cookbook, not change it."
+                )
+            ),
+            CookbookOrderMismatch => StatusCode(
+                Problems.CookbookOrderMismatch.Status,
+                Problems.CookbookOrderMismatch.Refusing(
+                    "That order is not exactly the recipes the cookbook holds now, each once."
+                )
+            ),
             CookbookShareNotUsable => StatusCode(
                 Problems.CookbookShareNotUsable.Status,
                 Problems.CookbookShareNotUsable.Refusing(

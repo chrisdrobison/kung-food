@@ -6,12 +6,14 @@ namespace KungFood.Contracts;
 /// <param name="Id">The cookbook's id.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="HouseholdName">The name of the household that has it.</param>
+/// <param name="Role">What the household may do with it: `Viewer` reads, `Editor` also changes its recipes and their order and takes recipes out.</param>
 /// <param name="Recipes">Its recipes in the cookbook's own order. They carry no tags and no last cooked date.</param>
 /// <param name="Description">What it is for. Absent when it has none.</param>
 public sealed record SharedCookbookDetail(
     Guid Id,
     string Name,
     string HouseholdName,
+    CookbookShareRole Role,
     IReadOnlyList<RecipeListItem> Recipes,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         string? Description = null

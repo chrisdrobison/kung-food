@@ -42,8 +42,22 @@ public class CookbookSharingOverTheApi
             )
             .RespondWith(
                 Result.Ok<IReadOnlyList<CookbookShareListing>>([
-                    new CookbookShareListing(ShareId, Day, "Alex's", Day.AddDays(1), null),
-                    new CookbookShareListing(Guid.Empty, Day, null, null, Day.AddDays(7)),
+                    new CookbookShareListing(
+                        ShareId,
+                        Day,
+                        CookbookShareRole.Editor,
+                        "Alex's",
+                        Day.AddDays(1),
+                        null
+                    ),
+                    new CookbookShareListing(
+                        Guid.Empty,
+                        Day,
+                        CookbookShareRole.Viewer,
+                        null,
+                        null,
+                        Day.AddDays(7)
+                    ),
                 ])
             );
 
@@ -55,10 +69,12 @@ public class CookbookSharingOverTheApi
             .ToList();
         await Assert
             .That(items[0].EnumerateObject().Select(p => p.Name))
-            .IsEquivalentTo(["id", "createdAt", "householdName", "acceptedAt"]);
+            .IsEquivalentTo(["id", "createdAt", "role", "householdName", "acceptedAt"]);
         await Assert
             .That(items[1].EnumerateObject().Select(p => p.Name))
-            .IsEquivalentTo(["id", "createdAt", "expiresAt"]);
+            .IsEquivalentTo(["id", "createdAt", "role", "expiresAt"]);
+        await Assert.That(items[0].GetProperty("role").GetString()).IsEqualTo("Editor");
+        await Assert.That(items[1].GetProperty("role").GetString()).IsEqualTo("Viewer");
     }
 
     [Test]
@@ -66,18 +82,27 @@ public class CookbookSharingOverTheApi
     {
         using var site = Site();
         site.Bus.WhenInvokedMessageOf<CreateCookbookShare>(c =>
-                c.Caller.HouseholdId == Household && c.CookbookId == CookbookId
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.Role == CookbookShareRole.Editor
             )
             .RespondWith(
                 Result.Ok(
                     new IssuedCookbookShare(
-                        new CookbookShare(ShareId, CookbookId, Sam, Day, Day.AddDays(7)),
+                        new CookbookShare(
+                            ShareId,
+                            CookbookId,
+                            Sam,
+                            Day,
+                            Day.AddDays(7),
+                            CookbookShareRole.Editor
+                        ),
                         "token"
                     )
                 )
             );
 
-        var response = await site.Client(Sam).PostAsync(Shares, null);
+        var response = await site.Client(Sam).PostAsJsonAsync(Shares, new { role = "Editor" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
         var created = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -160,6 +185,7 @@ public class CookbookSharingOverTheApi
                         "Weeknights",
                         null,
                         "Alex's",
+                        CookbookShareRole.Editor,
                         [
                             new RecipeListing(RecipeId, "Chili", Day),
                             new RecipeListing(beans, "Beans", Day),
@@ -173,6 +199,7 @@ public class CookbookSharingOverTheApi
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var read = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert.That(read.GetProperty("householdName").GetString()).IsEqualTo("Alex's");
+        await Assert.That(read.GetProperty("role").GetString()).IsEqualTo("Editor");
         await Assert
             .That(
                 read.GetProperty("recipes")
@@ -212,6 +239,117 @@ public class CookbookSharingOverTheApi
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var read = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert.That(read.GetProperty("title").GetString()).IsEqualTo("Chili");
+    }
+
+    [Test]
+    public async Task Changing_a_role_is_a_204()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<SetCookbookShareRole>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.ShareId == ShareId
+                && c.Role == CookbookShareRole.Viewer
+            )
+            .RespondWith(Result.Ok());
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync($"{Shares}/{ShareId}", new { role = "Viewer" });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+    }
+
+    [Test]
+    [Arguments("PUT", "{\"role\":\"Boss\"}")]
+    [Arguments("POST", "{\"role\":\"Boss\"}")]
+    [Arguments("PUT", "{}")]
+    [Arguments("POST", "{}")]
+    public async Task A_role_that_is_missing_or_not_one_of_the_two_is_a_400_and_asks_nothing_of_the_bus(
+        string method,
+        string body
+    )
+    {
+        using var site = Site();
+
+        var response = await site.Client(Sam)
+            .SendAsync(
+                new HttpRequestMessage(
+                    new HttpMethod(method),
+                    method == "PUT" ? $"{Shares}/{ShareId}" : Shares
+                )
+                {
+                    Content = new StringContent(
+                        body,
+                        System.Text.Encoding.UTF8,
+                        "application/json"
+                    ),
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Saving_a_shared_recipe_is_a_200_of_the_recipe()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<UpdateSharedRecipe>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.RecipeId == RecipeId
+                && c.Version == 1
+                && c.Title == "Chili"
+            )
+            .RespondWith(Result.Ok(new Recipe(RecipeId, "Chili", [], [], Day, Day, 2)));
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Shared}/{CookbookId}/recipes/{RecipeId}",
+                new { version = 1, title = "Chili" }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var saved = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(saved.GetProperty("version").GetInt32()).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Taking_a_recipe_out_of_a_shared_cookbook_is_a_204()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<TakeRecipeOutOfSharedCookbook>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.RecipeId == RecipeId
+            )
+            .RespondWith(Result.Ok());
+
+        var response = await site.Client(Sam)
+            .DeleteAsync($"{Shared}/{CookbookId}/recipes/{RecipeId}");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+    }
+
+    [Test]
+    public async Task Ordering_a_shared_cookbook_is_a_204()
+    {
+        using var site = Site();
+        var other = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<SetSharedCookbookOrder>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.RecipeIds.SequenceEqual(new[] { other, RecipeId })
+            )
+            .RespondWith(Result.Ok());
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Shared}/{CookbookId}/order",
+                new { recipeIds = new[] { other, RecipeId } }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
 
     [Test]
@@ -258,6 +396,32 @@ public class CookbookSharingOverTheApi
     [Arguments("LeaveSharedCookbook", "no-such-cookbook", 404, null)]
     [Arguments("GetSharedRecipe", "no-such-cookbook", 404, null)]
     [Arguments("GetSharedRecipe", "no-such-recipe", 404, null)]
+    [Arguments("SetCookbookShareRole", "no-such-cookbook-share", 404, null)]
+    [Arguments(
+        "UpdateSharedRecipe",
+        "cookbook-read-only",
+        403,
+        "Your household can read this cookbook, not change it."
+    )]
+    [Arguments("UpdateSharedRecipe", "no-such-cookbook", 404, null)]
+    [Arguments("UpdateSharedRecipe", "no-such-recipe", 404, null)]
+    [Arguments("UpdateSharedRecipe", "recipe-changed", 409, null)]
+    [Arguments("UpdateSharedRecipe", "recipe-invalid", 400, "The recipe's title is missing.")]
+    [Arguments(
+        "TakeRecipeOutOfSharedCookbook",
+        "cookbook-read-only",
+        403,
+        "Your household can read this cookbook, not change it."
+    )]
+    [Arguments("TakeRecipeOutOfSharedCookbook", "no-such-cookbook", 404, null)]
+    [Arguments(
+        "SetSharedCookbookOrder",
+        "cookbook-read-only",
+        403,
+        "Your household can read this cookbook, not change it."
+    )]
+    [Arguments("SetSharedCookbookOrder", "no-such-cookbook", 404, null)]
+    [Arguments("SetSharedCookbookOrder", "cookbook-order-mismatch", 409, null)]
     [Arguments("GetSharedRecipePhotoImage", "no-such-cookbook", 404, null)]
     [Arguments("GetSharedRecipePhotoImage", "no-such-recipe", 404, null)]
     [Arguments("GetSharedRecipePhotoImage", "no-such-recipe-photo", 404, null)]
@@ -271,6 +435,10 @@ public class CookbookSharingOverTheApi
         using var site = Site();
         IError refusal = slug switch
         {
+            "cookbook-read-only" => new CookbookReadOnly(),
+            "cookbook-order-mismatch" => new CookbookOrderMismatch(),
+            "recipe-changed" => new RecipeChanged(),
+            "recipe-invalid" => new RecipeInvalid("title", "is missing"),
             "no-such-cookbook" => new NoSuchCookbook(),
             "no-such-recipe" => new NoSuchRecipe(),
             "no-such-recipe-photo" => new KungFood.Application.RecipePhotos.NoSuchRecipePhoto(),
@@ -294,6 +462,22 @@ public class CookbookSharingOverTheApi
             case "AcceptCookbookShare":
                 site.Bus.WhenInvokedMessageOf<AcceptCookbookShare>()
                     .RespondWith(Result.Fail<SharedCookbookListing>(refusal));
+                break;
+            case "SetCookbookShareRole":
+                site.Bus.WhenInvokedMessageOf<SetCookbookShareRole>()
+                    .RespondWith(Result.Fail(refusal));
+                break;
+            case "UpdateSharedRecipe":
+                site.Bus.WhenInvokedMessageOf<UpdateSharedRecipe>()
+                    .RespondWith(Result.Fail<Recipe>(refusal));
+                break;
+            case "TakeRecipeOutOfSharedCookbook":
+                site.Bus.WhenInvokedMessageOf<TakeRecipeOutOfSharedCookbook>()
+                    .RespondWith(Result.Fail(refusal));
+                break;
+            case "SetSharedCookbookOrder":
+                site.Bus.WhenInvokedMessageOf<SetSharedCookbookOrder>()
+                    .RespondWith(Result.Fail(refusal));
                 break;
             case "GetSharedCookbook":
                 site.Bus.WhenInvokedMessageOf<GetSharedCookbook>()
@@ -325,6 +509,8 @@ public class CookbookSharingOverTheApi
             .IsEqualTo($"urn:kungfood:problem:{slug}");
         if (detail is not null)
             await Assert.That(problem.GetProperty("detail").GetString()).IsEqualTo(detail);
+        if (slug == "recipe-invalid")
+            await Assert.That(problem.GetProperty("field").GetString()).IsEqualTo("title");
     }
 
     [Test]
@@ -362,7 +548,11 @@ public class CookbookSharingOverTheApi
             "ListCookbookShares",
             "CreateCookbookShare",
             "EndCookbookShare",
+            "SetCookbookShareRole",
             "AcceptCookbookShare",
+            "UpdateSharedRecipe",
+            "TakeRecipeOutOfSharedCookbook",
+            "SetSharedCookbookOrder",
             "ListSharedCookbooks",
             "GetSharedCookbook",
             "LeaveSharedCookbook",
@@ -376,7 +566,27 @@ public class CookbookSharingOverTheApi
         var (method, path, body) = endpoint switch
         {
             "ListCookbookShares" => (HttpMethod.Get, Shares, null),
-            "CreateCookbookShare" => (HttpMethod.Post, Shares, null),
+            "CreateCookbookShare" => (HttpMethod.Post, Shares, (object?)new { role = "Viewer" }),
+            "SetCookbookShareRole" => (
+                HttpMethod.Put,
+                $"{Shares}/{ShareId}",
+                (object?)new { role = "Viewer" }
+            ),
+            "UpdateSharedRecipe" => (
+                HttpMethod.Put,
+                $"{read}/recipes/{RecipeId}",
+                (object?)new { version = 1, title = "x" }
+            ),
+            "TakeRecipeOutOfSharedCookbook" => (
+                HttpMethod.Delete,
+                $"{read}/recipes/{RecipeId}",
+                null
+            ),
+            "SetSharedCookbookOrder" => (
+                HttpMethod.Put,
+                $"{read}/order",
+                (object?)new { recipeIds = Array.Empty<Guid>() }
+            ),
             "EndCookbookShare" => (HttpMethod.Delete, $"{Shares}/{ShareId}", null),
             "AcceptCookbookShare" => (
                 HttpMethod.Post,

@@ -1,3 +1,4 @@
+using KungFood.Application.CookbookSharing;
 using KungFood.Contracts;
 
 namespace KungFood.Web.Mapping;
@@ -6,7 +7,42 @@ internal static class CookbookSharingMapping
 {
     public static CookbookShareItem ToItem(
         this Domain.CookbookSharing.CookbookShareListing share
-    ) => new(share.Id, share.CreatedAt, share.HouseholdName, share.AcceptedAt, share.ExpiresAt);
+    ) =>
+        new(
+            share.Id,
+            share.CreatedAt,
+            share.Role.ToContract(),
+            share.HouseholdName,
+            share.AcceptedAt,
+            share.ExpiresAt
+        );
+
+    public static CookbookShareRole ToContract(
+        this Domain.CookbookSharing.CookbookShareRole role
+    ) => Enum.Parse<CookbookShareRole>(role.ToString());
+
+    public static Domain.CookbookSharing.CookbookShareRole ToDomain(this CookbookShareRole role) =>
+        Enum.Parse<Domain.CookbookSharing.CookbookShareRole>(role.ToString());
+
+    public static UpdateSharedRecipe ToSharedCommand(
+        this UpdatedRecipe request,
+        Domain.Households.Caller caller,
+        Guid cookbookId,
+        Guid recipeId
+    )
+    {
+        var own = request.ToCommand(caller, recipeId);
+        return new UpdateSharedRecipe(
+            caller,
+            cookbookId,
+            recipeId,
+            own.Version,
+            own.Title,
+            own.IngredientGroups,
+            own.StepGroups,
+            own.Facts
+        );
+    }
 
     public static CookbookShareCreated ToCreated(
         this Domain.CookbookSharing.IssuedCookbookShare issued
@@ -30,6 +66,7 @@ internal static class CookbookSharingMapping
             contents.Id,
             contents.Name,
             contents.HouseholdName,
+            contents.Role.ToContract(),
             [.. contents.Recipes.Select(r => r.ToListItem())],
             contents.Description
         );

@@ -5,6 +5,7 @@ using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Cookbooks;
 using KungFood.Domain.CookbookSharing;
+using KungFood.Domain.Households;
 using KungFood.Domain.Recipes;
 using KungFood.Interactors.Cookbooks;
 using KungFood.Interactors.Eaters;
@@ -34,7 +35,8 @@ public static class CookbookSharingHandlers
             Guid.CreateVersion7(),
             command.CookbookId,
             command.Caller.AccountId,
-            clock.GetUtcNow()
+            clock.GetUtcNow(),
+            command.Role
         );
         await shares.AddAsync(
             householdId,
@@ -75,6 +77,7 @@ public static class CookbookSharingHandlers
                         new CookbookShareListing(
                             share.Id,
                             share.CreatedAt,
+                            share.Role,
                             reader.Name,
                             share.AcceptedAt,
                             null
@@ -83,7 +86,14 @@ public static class CookbookSharingHandlers
             }
             else
                 links.Add(
-                    new CookbookShareListing(share.Id, share.CreatedAt, null, null, share.ExpiresAt)
+                    new CookbookShareListing(
+                        share.Id,
+                        share.CreatedAt,
+                        share.Role,
+                        null,
+                        null,
+                        share.ExpiresAt
+                    )
                 );
 
         return Result.Ok<IReadOnlyList<CookbookShareListing>>([
@@ -104,6 +114,21 @@ public static class CookbookSharingHandlers
             command.Caller.HouseholdId,
             command.CookbookId,
             command.ShareId,
+            cancellationToken
+        )
+            ? Result.Ok()
+            : Result.Fail(new NoSuchCookbookShare());
+
+    public static async Task<Result> Handle(
+        SetCookbookShareRole command,
+        ICookbookShareRepository shares,
+        CancellationToken cancellationToken
+    ) =>
+        await shares.SetRoleAsync(
+            command.Caller.HouseholdId,
+            command.CookbookId,
+            command.ShareId,
+            command.Role,
             cancellationToken
         )
             ? Result.Ok()
@@ -135,7 +160,8 @@ public static class CookbookSharingHandlers
 
         return
             await ListingOfAsync(
-                new CookbookShareAccess(accepted.OwnerHouseholdId, accepted.CookbookId),
+                accepted.OwnerHouseholdId,
+                accepted.CookbookId,
                 cookbooks,
                 households,
                 cancellationToken
@@ -157,7 +183,16 @@ public static class CookbookSharingHandlers
         foreach (
             var access in await shares.ListReadAsync(query.Caller.HouseholdId, cancellationToken)
         )
-            if (await ListingOfAsync(access, cookbooks, households, cancellationToken) is { } one)
+            if (
+                await ListingOfAsync(
+                    access.OwnerHouseholdId,
+                    access.CookbookId,
+                    cookbooks,
+                    households,
+                    cancellationToken
+                ) is
+                { } one
+            )
                 listed.Add(one);
 
         return
@@ -205,6 +240,7 @@ public static class CookbookSharingHandlers
                 cookbook.Name,
                 cookbook.Description,
                 owner.Name,
+                access.Role,
                 [.. listed.Select(SharedRecipe.Listed)]
             )
         );
@@ -253,24 +289,137 @@ public static class CookbookSharingHandlers
         )
             return Result.Fail<Recipe>(new NoSuchRecipe());
 
-        var roster = await EaterRoster.ReadAsync(
-            query.Caller.HouseholdId,
-            households,
-            eaters,
-            cancellationToken
-        );
         return Result.Ok(
-            SharedRecipe.Of(
-                RecipeReading.Marked(found, await foods.GetAsync(cancellationToken), roster) with
-                {
-                    Photo = await photos.FindAsync(
-                        access.OwnerHouseholdId,
-                        query.RecipeId,
-                        cancellationToken
-                    ),
-                }
+            await ReadAsync(
+                found,
+                access.OwnerHouseholdId,
+                query.Caller.HouseholdId,
+                photos,
+                foods,
+                households,
+                eaters,
+                cancellationToken
             )
         );
+    }
+
+    public static async Task<Result<Recipe>> Handle(
+        UpdateSharedRecipe command,
+        ICookbookRepository cookbooks,
+        ICookbookShareRepository shares,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
+        IFoodCatalogue foods,
+        IHouseholdRepository households,
+        IEaterRepository eaters,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var editable = await EditableAsync(
+            command.Caller,
+            command.CookbookId,
+            command.RecipeId,
+            cookbooks,
+            shares,
+            cancellationToken
+        );
+        if (editable.IsFailed)
+            return editable.ToResult<Recipe>();
+
+        var ownerId = editable.Value.OwnerHouseholdId;
+        var saved = await RecipeSaving.UpdateAsync(
+            ownerId,
+            command.Caller.AccountId,
+            command.RecipeId,
+            command.Version,
+            new RecipeContent(
+                command.Title,
+                command.IngredientGroups,
+                command.StepGroups,
+                command.Facts
+            ),
+            keepTags: true,
+            recipes,
+            clock,
+            cancellationToken
+        );
+        return saved.IsFailed
+            ? saved
+            : Result.Ok(
+                await ReadAsync(
+                    saved.Value,
+                    ownerId,
+                    command.Caller.HouseholdId,
+                    photos,
+                    foods,
+                    households,
+                    eaters,
+                    cancellationToken
+                )
+            );
+    }
+
+    public static async Task<Result> Handle(
+        TakeRecipeOutOfSharedCookbook command,
+        ICookbookRepository cookbooks,
+        ICookbookShareRepository shares,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var editable = await EditableAsync(
+            command.Caller,
+            command.CookbookId,
+            null,
+            cookbooks,
+            shares,
+            cancellationToken
+        );
+        if (editable.IsFailed)
+            return editable.ToResult();
+        if (!editable.Value.Cookbook.RecipeIds.Contains(command.RecipeId))
+            return Result.Ok();
+
+        await cookbooks.RemoveRecipeAsync(
+            editable.Value.OwnerHouseholdId,
+            command.CookbookId,
+            command.RecipeId,
+            clock.GetUtcNow(),
+            cancellationToken
+        );
+        return Result.Ok();
+    }
+
+    public static async Task<Result> Handle(
+        SetSharedCookbookOrder command,
+        ICookbookRepository cookbooks,
+        ICookbookShareRepository shares,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var editable = await EditableAsync(
+            command.Caller,
+            command.CookbookId,
+            null,
+            cookbooks,
+            shares,
+            cancellationToken
+        );
+        if (editable.IsFailed)
+            return editable.ToResult();
+        if (!CookbookRules.IsReorderingOf(command.RecipeIds, editable.Value.Cookbook.RecipeIds))
+            return Result.Fail(new CookbookOrderMismatch());
+
+        await cookbooks.SetOrderAsync(
+            editable.Value.OwnerHouseholdId,
+            command.CookbookId,
+            command.RecipeIds,
+            clock.GetUtcNow(),
+            cancellationToken
+        );
+        return Result.Ok();
     }
 
     public static async Task<Result<Blob>> Handle(
@@ -310,15 +459,69 @@ public static class CookbookSharingHandlers
         );
     }
 
+    // The share is found by the caller's household, then the cookbook, then the recipe in it, and only then the role,
+    // so a household that has no right to know is told nothing more than "not found".
+    private static async Task<Result<(Guid OwnerHouseholdId, Cookbook Cookbook)>> EditableAsync(
+        Caller caller,
+        Guid cookbookId,
+        Guid? recipeId,
+        ICookbookRepository cookbooks,
+        ICookbookShareRepository shares,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            await shares.FindAsync(caller.HouseholdId, cookbookId, cancellationToken)
+                is not { } access
+            || await cookbooks.FindAsync(
+                access.OwnerHouseholdId,
+                access.CookbookId,
+                cancellationToken
+            )
+                is not { } cookbook
+        )
+            return Result.Fail<(Guid, Cookbook)>(new NoSuchCookbook());
+        if (recipeId is { } id && !cookbook.RecipeIds.Contains(id))
+            return Result.Fail<(Guid, Cookbook)>(new NoSuchRecipe());
+        return access.Role == CookbookShareRole.Editor
+            ? Result.Ok((access.OwnerHouseholdId, cookbook))
+            : Result.Fail<(Guid, Cookbook)>(new CookbookReadOnly());
+    }
+
+    private static async Task<Recipe> ReadAsync(
+        Recipe recipe,
+        Guid ownerHouseholdId,
+        Guid readerHouseholdId,
+        IRecipePhotoRepository photos,
+        IFoodCatalogue foods,
+        IHouseholdRepository households,
+        IEaterRepository eaters,
+        CancellationToken cancellationToken
+    )
+    {
+        var roster = await EaterRoster.ReadAsync(
+            readerHouseholdId,
+            households,
+            eaters,
+            cancellationToken
+        );
+        return SharedRecipe.Of(
+            RecipeReading.Marked(recipe, await foods.GetAsync(cancellationToken), roster) with
+            {
+                Photo = await photos.FindAsync(ownerHouseholdId, recipe.Id, cancellationToken),
+            }
+        );
+    }
+
     private static async Task<SharedCookbookListing?> ListingOfAsync(
-        CookbookShareAccess access,
+        Guid ownerHouseholdId,
+        Guid cookbookId,
         ICookbookRepository cookbooks,
         IHouseholdRepository households,
         CancellationToken cancellationToken
     ) =>
-        await cookbooks.FindAsync(access.OwnerHouseholdId, access.CookbookId, cancellationToken)
-            is { } cookbook
-        && await households.FindAsync(access.OwnerHouseholdId, cancellationToken) is { } owner
+        await cookbooks.FindAsync(ownerHouseholdId, cookbookId, cancellationToken) is { } cookbook
+        && await households.FindAsync(ownerHouseholdId, cancellationToken) is { } owner
             ? new SharedCookbookListing(
                 cookbook.Id,
                 cookbook.Name,

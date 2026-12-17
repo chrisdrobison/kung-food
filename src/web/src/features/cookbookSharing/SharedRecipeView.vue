@@ -7,10 +7,11 @@ import RecipeFoodConflicts from '@/features/recipe/RecipeFoodConflicts.vue'
 import RecipePanels from '@/features/recipe/RecipePanels.vue'
 import RecipeSourceLine from '@/features/recipe/RecipeSourceLine.vue'
 import { type Recipe, type UnitView, type WeightUnit, parseScale } from '@/features/recipe/recipeView'
+import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import SharedRecipePhoto from './SharedRecipePhoto.vue'
 
-defineProps<{ recipe: Recipe; cookbook: { id: string; name: string; householdName: string } }>()
+defineProps<{ recipe: Recipe; cookbook: { id: string; name: string; householdName: string; role: 'Viewer' | 'Editor' } }>()
 
 const household = useHouseholdStore()
 
@@ -41,6 +42,15 @@ const weightUnit = ref<WeightUnit>('g')
         :photo="recipe.photo"
       />
       <div class="col-span-2 min-w-0 sm:col-span-1 sm:row-start-2" data-recipe-rest>
+        <AppButton
+          v-if="cookbook.role === 'Editor'"
+          class="mt-3"
+          variant="secondary"
+          label="Edit"
+          icon="lucide:pencil"
+          :to="{ name: 'shared-recipe-edit', params: { cookbookId: cookbook.id, recipeId: recipe.id } }"
+          data-shared-recipe-edit
+        />
         <RecipeFoodConflicts class="mt-3" :conflicts="recipe.foodConflicts" :household-avoids-foods="recipe.householdAvoidsFoods" />
       </div>
     </header>

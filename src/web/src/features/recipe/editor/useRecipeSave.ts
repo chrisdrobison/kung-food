@@ -3,9 +3,10 @@ import type { Router } from 'vue-router'
 import { ApiProblem } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import type { HeldPhoto } from '../photo/useHeldPhoto'
-import { failureOf, loadRecipe, saveNewRecipe, saveRecipeChanges, sendRecipePhotoChange } from '../recipeSource'
+import { failureOf, saveNewRecipe, sendRecipePhotoChange } from '../recipeSource'
 import { aiConfirmMissing } from './aiReview'
 import type { FieldProblem, RecipeEditor } from './recipeEditor'
+import { type RecipeEditorTarget, ownRecipeTarget } from './recipeEditorTarget'
 
 export interface SaveAlert {
   title: string
@@ -29,7 +30,14 @@ const unreachable = (message: string): SaveAlert => ({
   message: `${message} What you typed is still here.`,
 })
 
-export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined, router: Router, root: () => HTMLElement | null, photo?: HeldPhoto) {
+export function useRecipeSave(
+  editor: RecipeEditor,
+  recipeId: string | undefined,
+  router: Router,
+  root: () => HTMLElement | null,
+  photo?: HeldPhoto,
+  target: RecipeEditorTarget = ownRecipeTarget,
+) {
   let savedId = recipeId
   const working = ref(false)
   const errors = ref<Record<string, string>>({})
@@ -106,7 +114,7 @@ export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined
       if (!photoOnly) {
         let saved
         try {
-          saved = savedId ? await saveRecipeChanges(savedId, editor.toUpdatedRecipe()) : await saveNewRecipe(editor.toNewRecipe())
+          saved = savedId ? await target.save(savedId, editor.toUpdatedRecipe()) : await saveNewRecipe(editor.toNewRecipe())
         } catch (error) {
           return refused(error)
         }
@@ -115,7 +123,7 @@ export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined
         else editor.markSaved()
       }
       if (!(await sendPhoto(savedId!))) return
-      await router.replace({ name: 'recipe', params: { recipeId: savedId! } })
+      await router.replace(target.back(savedId!))
     } finally {
       working.value = false
     }
@@ -125,7 +133,7 @@ export function useRecipeSave(editor: RecipeEditor, recipeId: string | undefined
     if (!savedId) return
     alert.value = null
     try {
-      const latest = await loadRecipe(savedId)
+      const latest = await target.loadLatest(savedId)
       if (latest.fromCache) {
         alert.value = unreachable('Could not reach Kung Food to load the latest version.')
         return

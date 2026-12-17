@@ -13,9 +13,14 @@ internal static class SharingScenes
     public static async Task<string> LinkAsync(
         this UseCaseSystem app,
         Caller owner,
-        Cookbook cookbook
+        Cookbook cookbook,
+        CookbookShareRole role = CookbookShareRole.Viewer
     ) =>
-        (await app.Send<Result<IssuedCookbookShare>>(new CreateCookbookShare(owner, cookbook.Id)))
+        (
+            await app.Send<Result<IssuedCookbookShare>>(
+                new CreateCookbookShare(owner, cookbook.Id, role)
+            )
+        )
             .Value
             .Token;
 

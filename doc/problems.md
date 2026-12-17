@@ -25,7 +25,8 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 | `urn:kungfood:problem:cookbook-full` | 409 | Adding a recipe to a cookbook that already holds 500 (`CookbookRules.MaxRecipes`). Nothing is changed. |
 | `urn:kungfood:problem:cookbook-name-invalid` | 400 | A cookbook's name is blank once trimmed (`reason` is `blank`) or over 80 characters once whitespace runs are made one space (`too-long`). Nothing is changed. |
 | `urn:kungfood:problem:cookbook-name-taken` | 409 | Another cookbook of the household has the same name, ignoring case and accents. Nothing is changed. |
-| `urn:kungfood:problem:cookbook-order-mismatch` | 409 | The order sent to `PUT .../cookbooks/{cookbookId}/order` is not exactly the recipes the cookbook holds now, each once: one is missing, extra, unknown or repeated. Nothing is changed; read the cookbook again. |
+| `urn:kungfood:problem:cookbook-order-mismatch` | 409 | The order sent to `PUT .../cookbooks/{cookbookId}/order`, or to `PUT .../shared-cookbooks/{cookbookId}/order`, is not exactly the recipes the cookbook holds now, each once: one is missing, extra, unknown or repeated. Nothing is changed; read the cookbook again. |
+| `urn:kungfood:problem:cookbook-read-only` | 403 | A household that may read a shared cookbook, and not edit it, tried to change a recipe in it, its order, or take a recipe out. Nothing changed. Raised only after the cookbook and recipe are found, so a household that has no right to them is told they do not exist. |
 | `urn:kungfood:problem:cookbook-share-not-usable` | 404 | The token of a cookbook link to accept is unknown, expired, already used or withdrawn, or is not shaped like a token. All of these give this one response. |
 | `urn:kungfood:problem:display-name-missing` | 400 | The display name is empty once trimmed. |
 | `urn:kungfood:problem:display-name-too-long` | 400 | The display name is over 100 characters. |
