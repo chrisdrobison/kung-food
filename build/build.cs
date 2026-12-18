@@ -172,6 +172,19 @@ Task("Generate-Problems")
         )
     );
 
+Task("Generate-Config")
+    .Description(
+        "Rewrites doc/site/docs/configuration/reference.md from the settings classes and the AppHost."
+    )
+    .Does(() =>
+        Test(
+            "KungFood.Web.Tests",
+            "config",
+            new Dictionary<string, string?>(withoutCloudCredentials) { ["UPDATE_CONFIG"] = "1" },
+            "--treenode-filter /*/*/ConfigurationDocument/*"
+        )
+    );
+
 // The API's Wolverine handler code, written as source for the Production start (ADR 0066). Not committed.
 Task("Generate-Code")
     .Description(

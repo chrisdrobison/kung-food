@@ -8,6 +8,7 @@ public sealed class ModelsOptions
 {
     public const string Section = "Models";
 
+    /// <summary>Which service answers model calls. <c>None</c> leaves model features off.</summary>
     public ModelProvider Provider { get; init; } = ModelProvider.None;
 
     /// <summary>What one household may spend a calendar month (UTC), in US dollars.</summary>

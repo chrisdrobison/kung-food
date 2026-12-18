@@ -11,7 +11,10 @@ internal sealed record DataProtectionSettings(byte[] SealingKey)
     public static DataProtectionSettings From(IConfiguration configuration)
     {
         if (
-            configuration["DataProtection:KeySecret"]
+            configuration
+                .GetSection(DataProtectionKeyOptions.Section)
+                .Get<DataProtectionKeyOptions>()
+                ?.KeySecret
             is not { Length: >= MinimumSecretLength } secret
         )
             throw new InvalidOperationException(

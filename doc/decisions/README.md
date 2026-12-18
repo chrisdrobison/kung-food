@@ -120,3 +120,4 @@ A test fails when a file has no row or a row has no file.
 | [0114](0114-docs-site-publishes-only-the-screenshots-it-uses.md) | The documentation site publishes only the screenshots its pages name, copied at build | docs, build | accepted |
 | [0115](0115-an-ingredient-line-links-to-a-recipe.md) | An ingredient line links to a recipe: the link is stored on the line, loops are refused at save, deleting the recipe unlinks, restoring drops what no longer holds | recipes, cookbooks, web app | accepted |
 | [0116](0116-food-warnings-carry-no-safety-caveat.md) | Food warnings carry no safety caveat, and householdAvoidsFoods is gone | recipes, planning, MCP, web app | accepted |
+| [0117](0117-configuration-reference-generated-from-settings-classes.md) | The configuration reference is generated from settings classes, which hold every key the API and migrator read | docs, build, auth | accepted |

@@ -2,6 +2,7 @@ using KungFood.DataSources.Postgres;
 using KungFood.DataSources.Postgres.Foods;
 using KungFood.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -25,7 +26,7 @@ await host.LoadFoodCatalogueAsync();
 await host.SetupMessageStoreAsync();
 await host.GrantMessageStoreAccessAsync();
 await host.EnableAppRoleLoginAsync(
-    builder.Configuration["AppRole:Password"]
+    builder.Configuration.GetSection(AppRoleOptions.Section).Get<AppRoleOptions>()?.Password
         ?? throw new InvalidOperationException("AppRole:Password is missing.")
 );
 logger.LogInformation("Database is up to date");

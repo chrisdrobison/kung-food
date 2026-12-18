@@ -11,6 +11,7 @@ public sealed class ClientMetadataOptions
     /// <summary>The hosts a client_id may name: Claude's, ChatGPT's and <see cref="ExtraHosts"/>.</summary>
     public IReadOnlyCollection<string> AllowedHosts => ["claude.ai", "chatgpt.com", .. ExtraHosts];
 
+    /// <summary>How long one fetch of a client metadata document may take.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>The longest a good document is kept, whatever its headers say.</summary>
