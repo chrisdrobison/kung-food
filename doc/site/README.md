@@ -7,7 +7,8 @@ The public site: the landing page and the docs, built with Docusaurus and served
 1. Write for a reader new to the project. Explain, then link to the detail in `doc/` on GitHub; do not copy it.
 2. Generated pages are never edited by hand.
 3. Screenshots come from `doc/screenshots`: name one as `/<issue>-<slug>/<file>.png` in a page and the build copies it ([ADR 0114](../decisions/0114-docs-site-publishes-only-the-screenshots-it-uses.md)). Do not copy them into `static/`. Restart `Docs-Serve` after naming a new one.
-4. Build and serve through `build.ps1`: `./build.ps1 Docs-Build`, `./build.ps1 Docs-Serve`.
+4. Diagrams are Mermaid, with no colours of their own: `custom.css` gives them the palette for both themes.
+5. Build and serve through `build.ps1`: `./build.ps1 Docs-Build`, `./build.ps1 Docs-Serve`.
 
 ## Layout
 
