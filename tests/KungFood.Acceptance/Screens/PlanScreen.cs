@@ -50,6 +50,9 @@ public sealed class PlanScreen(Device device)
         await Expect(Dialog.Locator("[data-plan-shop-done]")).ToBeVisibleAsync();
     }
 
+    public Task ShouldSayAfterAddingTheWeekAsync(string words) =>
+        Expect(Dialog.Locator("[data-plan-shop-left-out]")).ToHaveTextAsync(words);
+
     public async Task FollowTheShoppingListLinkAsync()
     {
         await Dialog.Locator("[data-plan-shop-link]").ClickAsync();

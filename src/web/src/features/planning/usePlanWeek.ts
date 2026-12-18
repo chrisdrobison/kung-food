@@ -60,10 +60,10 @@ export function usePlanWeek(monday: Ref<string>) {
   }
 
   // What adding the week to the shopping list did, or null when it did not go through (the reason is in `problem`).
-  async function shop(mealIds: string[]) {
+  async function shop(mealIds: string[], leaveOutPantry: boolean) {
     const done: { answer: WeekAddedToShoppingListDetail | null } = { answer: null }
     const kept = await change(async (asked) => {
-      done.answer = await source.addWeekToShopping(asked, mealIds)
+      done.answer = await source.addWeekToShopping(asked, mealIds, leaveOutPantry)
       return done.answer.week
     })
     return kept ? done.answer : null

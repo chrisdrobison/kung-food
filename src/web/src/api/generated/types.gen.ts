@@ -115,6 +115,10 @@ export type AddWeekToShoppingListRequest = {
      * The ids of the planned meals to add, at least one. Their recipes go on once each, at the sum of their scales.
      */
     mealIds: Array<string>;
+    /**
+     * True to keep off the list the lines the pantry covers: a food that is have or low in some location, and a spice, oil or fat or baking staple it does not list as out. Amounts are not compared. Absent means false.
+     */
+    leaveOutPantry?: boolean;
 };
 
 /**
@@ -1528,6 +1532,20 @@ export type KnownFoodDetail = {
      * The shop aisle the food is usually in, such as `Produce`.
      */
     aisle: string;
+};
+
+/**
+ * A food on hand that was kept off the shopping list.
+ */
+export type LeftOutFoodDetail = {
+    /**
+     * The food's name in the catalogue.
+     */
+    name: string;
+    /**
+     * True when no stock of it is have: every stock that is not out is low.
+     */
+    low: boolean;
 };
 
 /**
@@ -3695,6 +3713,10 @@ export type WeekAddedToShoppingListDetail = {
      * The week as it is now, with the time it was added.
      */
     week: WeekPlanDetail;
+    /**
+     * The foods on hand that were left out, each once, in the order the week first uses them. Staples are left out and not named. Empty when nothing was left out.
+     */
+    leftOut: Array<LeftOutFoodDetail>;
 };
 
 /**
@@ -9849,7 +9871,7 @@ export type SkipPlannedMealResponse = SkipPlannedMealResponses[keyof SkipPlanned
 
 export type AddWeekToShoppingListData = {
     /**
-     * The ids of the planned meals to add.
+     * The ids of the planned meals to add, and whether to leave out what the pantry has.
      */
     body: AddWeekToShoppingListRequest;
     path: {
@@ -9885,7 +9907,7 @@ export type AddWeekToShoppingListError = AddWeekToShoppingListErrors[keyof AddWe
 
 export type AddWeekToShoppingListResponses = {
     /**
-     * How many recipes went on, which replaced an earlier share, the list's new version and the week.
+     * How many recipes went on, which replaced an earlier share, the list's new version, the week and the foods left out.
      */
     200: WeekAddedToShoppingListDetail;
 };

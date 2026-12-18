@@ -218,12 +218,12 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <remarks>
     /// One change to the list, so its version rises by one and the household's devices get one notice. A recipe planned more than once
     /// goes on at the exact sum of those meals' scales and replaces any earlier share of it. Eating-out meals and meals whose recipe
-    /// was deleted are skipped. The week remembers when it was added.
+    /// was deleted are skipped. The week remembers when it was added. With `leaveOutPantry` the lines the pantry covers stay off the list (a food that is have or low in some location, and a staple it does not list as out; no substitute counts, no amount is compared) and `leftOut` names the foods on hand among them; the pantry is read only then, and a pantry with nothing on hand leaves nothing out.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
-    /// <param name="request">The ids of the planned meals to add.</param>
-    /// <response code="200">How many recipes went on, which replaced an earlier share, the list's new version and the week.</response>
+    /// <param name="request">The ids of the planned meals to add, and whether to leave out what the pantry has.</param>
+    /// <response code="200">How many recipes went on, which replaced an earlier share, the list's new version, the week and the foods left out.</response>
     /// <response code="400">The week is not a Monday (`week-invalid`), or no named meal is a recipe meal with a recipe (`no-recipe-meals-to-shop`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or a named meal is not in that week of its plan (`no-such-planned-meal`).</response>
@@ -240,7 +240,12 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     )
     {
         var added = await bus.InvokeAsync<Result<WeekAddedToShoppingList>>(
-            new AddWeekToShoppingList(HttpContext.Caller(), monday, request.MealIds),
+            new AddWeekToShoppingList(
+                HttpContext.Caller(),
+                monday,
+                request.MealIds,
+                request.LeaveOutPantry
+            ),
             cancellationToken
         );
         return added.IsSuccess ? Ok(added.Value.ToDetail()) : Refused(added.Errors[0]);

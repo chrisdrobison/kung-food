@@ -12,6 +12,7 @@ using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
 using KungFood.Domain.Foods;
 using KungFood.Domain.Images;
+using KungFood.Domain.Pantry;
 using KungFood.Domain.Planning;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Kitchen;
@@ -391,12 +392,12 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
-    public async Task Adding_a_week_to_the_shopping_list_sends_the_meal_ids_and_is_a_200_of_what_went_on_and_the_week()
+    public async Task Adding_a_week_to_the_shopping_list_sends_the_meal_ids_and_leaveOutPantry_and_is_a_200_of_what_went_on_the_week_and_the_foods_left_out()
     {
         using var site = Site();
         var replaced = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<AddWeekToShoppingList>(c =>
-                c.Monday == Monday && c.MealIds.SequenceEqual(new[] { MealId })
+                c.Monday == Monday && c.MealIds.SequenceEqual(new[] { MealId }) && c.LeaveOutPantry
             )
             .RespondWith(
                 Result.Ok(
@@ -415,13 +416,17 @@ public class WeekPlansOverTheApi
                                 0,
                                 TimeSpan.Zero
                             ),
-                        }
+                        },
+                        [new LeftOutFood("Rice", true)]
                     )
                 )
             );
 
         var response = await site.Client(Sam)
-            .PostAsJsonAsync($"{Root}/shopping-list", new { mealIds = new[] { MealId } });
+            .PostAsJsonAsync(
+                $"{Root}/shopping-list",
+                new { mealIds = new[] { MealId }, leaveOutPantry = true }
+            );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var added = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -434,6 +439,10 @@ public class WeekPlansOverTheApi
         await Assert
             .That(added.GetProperty("week").GetProperty("addedToShoppingAt").ValueKind)
             .IsEqualTo(JsonValueKind.String);
+        await Assert
+            .That(added.GetProperty("leftOut")[0].GetProperty("name").GetString())
+            .IsEqualTo("Rice");
+        await Assert.That(added.GetProperty("leftOut")[0].GetProperty("low").GetBoolean()).IsTrue();
     }
 
     [Test]

@@ -63,9 +63,9 @@ export async function skipMeal(monday: string, mealId: string, skipped: boolean,
   return (await skipPlannedMeal({ path: { householdId, monday, mealId }, body: { skipped, today } })).data
 }
 
-export async function addWeekToShopping(monday: string, mealIds: string[]): Promise<WeekAddedToShoppingListDetail> {
+export async function addWeekToShopping(monday: string, mealIds: string[], leaveOutPantry: boolean): Promise<WeekAddedToShoppingListDetail> {
   const householdId = await useHouseholdStore().resolve()
-  return (await addWeekToShoppingList({ path: { householdId, monday }, body: { mealIds } })).data
+  return (await addWeekToShoppingList({ path: { householdId, monday }, body: { mealIds, leaveOutPantry } })).data
 }
 
 export async function proposeMeals(

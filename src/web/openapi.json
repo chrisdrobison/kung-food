@@ -11046,7 +11046,7 @@
           "WeekPlans"
         ],
         "summary": "Puts the recipes of a week\u0027s meals on the shopping list.",
-        "description": "One change to the list, so its version rises by one and the household\u0027s devices get one notice. A recipe planned more than once\ngoes on at the exact sum of those meals\u0027 scales and replaces any earlier share of it. Eating-out meals and meals whose recipe\nwas deleted are skipped. The week remembers when it was added.",
+        "description": "One change to the list, so its version rises by one and the household\u0027s devices get one notice. A recipe planned more than once\ngoes on at the exact sum of those meals\u0027 scales and replaces any earlier share of it. Eating-out meals and meals whose recipe\nwas deleted are skipped. The week remembers when it was added. With \u0060leaveOutPantry\u0060 the lines the pantry covers stay off the list (a food that is have or low in some location, and a staple it does not list as out; no substitute counts, no amount is compared) and \u0060leftOut\u0060 names the foods on hand among them; the pantry is read only then, and a pantry with nothing on hand leaves nothing out.",
         "operationId": "AddWeekToShoppingList",
         "parameters": [
           {
@@ -11071,7 +11071,7 @@
           }
         ],
         "requestBody": {
-          "description": "The ids of the planned meals to add.",
+          "description": "The ids of the planned meals to add, and whether to leave out what the pantry has.",
           "content": {
             "application/json": {
               "schema": {
@@ -11093,7 +11093,7 @@
         },
         "responses": {
           "200": {
-            "description": "How many recipes went on, which replaced an earlier share, the list\u0027s new version and the week.",
+            "description": "How many recipes went on, which replaced an earlier share, the list\u0027s new version, the week and the foods left out.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11756,6 +11756,11 @@
               "format": "uuid"
             },
             "description": "The ids of the planned meals to add, at least one. Their recipes go on once each, at the sum of their scales."
+          },
+          "leaveOutPantry": {
+            "type": "boolean",
+            "description": "True to keep off the list the lines the pantry covers: a food that is have or low in some location, and a spice, oil or fat or baking staple it does not list as out. Amounts are not compared. Absent means false.",
+            "default": false
           }
         },
         "description": "The meals of a week to put on the shopping list."
@@ -14266,6 +14271,24 @@
           }
         },
         "description": "A food of the shared catalogue that an ingredient line is about."
+      },
+      "LeftOutFoodDetail": {
+        "required": [
+          "name",
+          "low"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The food\u0027s name in the catalogue."
+          },
+          "low": {
+            "type": "boolean",
+            "description": "True when no stock of it is have: every stock that is not out is low."
+          }
+        },
+        "description": "A food on hand that was kept off the shopping list."
       },
       "LineFit": {
         "enum": [
@@ -18468,7 +18491,8 @@
           "recipesAdded",
           "replacedRecipeIds",
           "shoppingListVersion",
-          "week"
+          "week",
+          "leftOut"
         ],
         "type": "object",
         "properties": {
@@ -18501,6 +18525,13 @@
           "week": {
             "description": "The week as it is now, with the time it was added.",
             "$ref": "#/components/schemas/WeekPlanDetail"
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeftOutFoodDetail"
+            },
+            "description": "The foods on hand that were left out, each once, in the order the week first uses them. Staples are left out and not named. Empty when nothing was left out."
           }
         },
         "description": "What adding a week to the shopping list did."

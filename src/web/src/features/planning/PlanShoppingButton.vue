@@ -10,7 +10,7 @@ const props = defineProps<{
   today: string
   online: boolean
   /** The answer, or null when the change was not kept. */
-  add: (mealIds: string[]) => Promise<WeekAddedToShoppingListDetail | null>
+  add: (mealIds: string[], leaveOutPantry: boolean) => Promise<WeekAddedToShoppingListDetail | null>
   problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })

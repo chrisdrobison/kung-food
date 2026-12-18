@@ -6,6 +6,8 @@ Date: 2026-12-11. Status: accepted.
 
 Issue 209, a slice of the shopping list ([plan 06](../plans/06-shopping-pantry-collaboration.md)) that joins it to the week plan ([ADR 0051](0051-week-plan-by-hand.md)): the recipes of a planned week go onto the list in one step. It is the hand-made form of "accepting a plan produces the shopping list". Out of scope: subtracting what the pantry holds, staples, leaving out single ingredient lines, taking a week's recipes off the list in one step, keeping the list in step when the plan changes later, and counting eaters. No AI is involved.
 
+Added later: see [ADR 0107](0107-leave-the-pantry-off-a-weeks-list.md): subtracting what the pantry holds, for a week.
+
 ## Decision
 
 1. **One command, one change.** `AddWeekToShoppingList(householdId, monday, mealIds)` is handled by `PlanningHandlers`: the week is the thing acted on, its answer carries the week, and it is the plan the member is looking at. It reads the week, takes the named meals that are recipe meals, reads their recipes and applies every recipe to the list in one `IShoppingListRepository.UpdateAsync`. The list's version rises by one and one live notice is sent ([ADR 0049](0049-live-shopping-list.md)), so other devices read the list once. The change is the existing `ShoppingListRules.ReplaceRecipe`, folded over the recipes by `ReplaceRecipes`; there is no second merge.

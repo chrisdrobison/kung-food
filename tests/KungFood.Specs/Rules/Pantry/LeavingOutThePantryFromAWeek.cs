@@ -1,0 +1,159 @@
+using KungFood.Domain.Foods;
+using KungFood.Domain.Pantry;
+using KungFood.Domain.Recipes;
+using TUnit.Assertions.Enums;
+
+namespace KungFood.Specs.Rules.Pantry;
+
+public class LeavingOutThePantryFromAWeek
+{
+    private static readonly FoodCatalogue Catalogue = new([
+        new Food("rice", "Rice", [], FoodCategory.Grain, FoodAisle.GrainsAndPasta),
+        new Food("leek", "Leek", [], FoodCategory.Vegetable, FoodAisle.Produce),
+        new Food("egg", "Egg", [], FoodCategory.Dairy, FoodAisle.DairyAndEggs),
+        new Food("buttermilk", "Buttermilk", [], FoodCategory.Dairy, FoodAisle.DairyAndEggs),
+        new Food("kefir", "Kefir", [], FoodCategory.Dairy, FoodAisle.DairyAndEggs),
+        new Food("salt", "Salt", [], FoodCategory.Spice, FoodAisle.SpicesAndSeasonings),
+    ]);
+
+    private static readonly Guid Risotto = Guid.NewGuid();
+    private static readonly Guid Omelette = Guid.NewGuid();
+
+    private static RecipeLineText Line(Guid recipe, string text) =>
+        new(recipe, Guid.NewGuid(), text, null);
+
+    private static HouseholdPantry Pantry(params (string Food, StockState State)[] stock) =>
+        new([
+            new PantryLocation(
+                Guid.NewGuid(),
+                "Cupboard",
+                [.. stock.Select(s => new PantryStock(Guid.NewGuid(), s.Food, s.State, null))]
+            ),
+        ]);
+
+    private static WeekLeftOut LeftOut(HouseholdPantry pantry, params RecipeLineText[] lines) =>
+        WeekPantry.LeftOut(lines, Catalogue, pantry);
+
+    private static IReadOnlySet<Guid> Of(WeekLeftOut left, Guid recipe) =>
+        left.LineIds.GetValueOrDefault(recipe) ?? new HashSet<Guid>();
+
+    [Test]
+    public async Task A_food_on_hand_is_left_out_and_named_and_the_rest_is_bought()
+    {
+        var rice = Line(Risotto, "1 cup rice");
+        var leek = Line(Risotto, "2 leeks");
+
+        var left = LeftOut(Pantry(("rice", StockState.Have)), rice, leek);
+
+        await Assert.That(Of(left, Risotto)).IsEquivalentTo([rice.LineId]);
+        await Assert.That(left.Foods).IsEquivalentTo([new LeftOutFood("Rice", false)]);
+    }
+
+    [Test]
+    public async Task A_food_that_is_low_in_every_location_is_left_out_and_flagged_low()
+    {
+        var rice = Line(Risotto, "1 cup rice");
+
+        var left = LeftOut(Pantry(("rice", StockState.Low), ("egg", StockState.Have)), rice);
+
+        await Assert.That(Of(left, Risotto)).IsEquivalentTo([rice.LineId]);
+        await Assert.That(left.Foods).IsEquivalentTo([new LeftOutFood("Rice", true)]);
+    }
+
+    [Test]
+    public async Task A_food_that_is_low_in_one_location_and_have_in_another_is_not_flagged_low()
+    {
+        var pantry = new HouseholdPantry([
+            new PantryLocation(
+                Guid.NewGuid(),
+                "Cupboard",
+                [new PantryStock(Guid.NewGuid(), "rice", StockState.Low, null)]
+            ),
+            new PantryLocation(
+                Guid.NewGuid(),
+                "Shelf",
+                [new PantryStock(Guid.NewGuid(), "rice", StockState.Have, null)]
+            ),
+        ]);
+
+        var left = LeftOut(pantry, Line(Risotto, "1 cup rice"));
+
+        await Assert.That(left.Foods).IsEquivalentTo([new LeftOutFood("Rice", false)]);
+    }
+
+    [Test]
+    public async Task A_food_that_is_out_everywhere_is_bought()
+    {
+        var left = LeftOut(
+            Pantry(("rice", StockState.Out), ("egg", StockState.Have)),
+            Line(Risotto, "1 cup rice")
+        );
+
+        await Assert.That(Of(left, Risotto)).IsEmpty();
+        await Assert.That(left.Foods).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_staple_is_left_out_without_being_named_unless_the_pantry_says_it_is_out()
+    {
+        var salt = Line(Risotto, "1 tsp salt");
+
+        var kept = LeftOut(Pantry(("rice", StockState.Have)), salt);
+        var out_ = LeftOut(Pantry(("rice", StockState.Have), ("salt", StockState.Out)), salt);
+
+        await Assert.That(Of(kept, Risotto)).IsEquivalentTo([salt.LineId]);
+        await Assert.That(kept.Foods).IsEmpty();
+        await Assert.That(Of(out_, Risotto)).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_line_only_a_substitute_covers_is_bought()
+    {
+        var left = LeftOut(Pantry(("kefir", StockState.Have)), Line(Risotto, "1 cup buttermilk"));
+
+        await Assert.That(Of(left, Risotto)).IsEmpty();
+        await Assert.That(left.Foods).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_food_two_recipes_share_is_left_out_of_both_and_named_once_in_the_order_the_week_uses_foods()
+    {
+        var egg = Line(Omelette, "3 eggs");
+        var rice1 = Line(Risotto, "1 cup rice");
+        var rice2 = Line(Omelette, "1 cup rice");
+        var pantry = Pantry(("rice", StockState.Have), ("egg", StockState.Have));
+
+        var left = LeftOut(pantry, rice1, egg, rice2);
+
+        await Assert.That(Of(left, Risotto)).IsEquivalentTo([rice1.LineId]);
+        await Assert.That(Of(left, Omelette)).IsEquivalentTo([egg.LineId, rice2.LineId]);
+        await Assert
+            .That(left.Foods)
+            .IsEquivalentTo(
+                [new LeftOutFood("Rice", false), new LeftOutFood("Egg", false)],
+                CollectionOrdering.Matching
+            );
+    }
+
+    [Test]
+    public async Task A_line_the_catalogue_does_not_know_is_bought()
+    {
+        var left = LeftOut(Pantry(("rice", StockState.Have)), Line(Risotto, "2 tbsp gochujang"));
+
+        await Assert.That(Of(left, Risotto)).IsEmpty();
+        await Assert.That(left.Foods).IsEmpty();
+    }
+
+    [Test]
+    public async Task With_nothing_on_hand_nothing_is_left_out_staples_included()
+    {
+        var left = LeftOut(
+            Pantry(("rice", StockState.Out)),
+            Line(Risotto, "1 cup rice"),
+            Line(Risotto, "1 tsp salt")
+        );
+
+        await Assert.That(Of(left, Risotto)).IsEmpty();
+        await Assert.That(left.Foods).IsEmpty();
+    }
+}

@@ -19,6 +19,10 @@ public sealed class PlanningTheWeekSteps(AppScreens screens)
     [When("I add the planned week to the shopping list")]
     public Task WhenIAddTheWeek() => screens.Plan.AddTheWeekToTheShoppingListAsync();
 
+    [Then("the shopping dialog says {string}")]
+    public Task ThenTheShoppingDialogSays(string words) =>
+        screens.Plan.ShouldSayAfterAddingTheWeekAsync(words);
+
     [When("I follow the link to the shopping list")]
     public Task WhenIFollowTheLink() => screens.Plan.FollowTheShoppingListLinkAsync();
 
