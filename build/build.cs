@@ -188,6 +188,60 @@ Task("Publish-Web")
         )
     );
 
+// The images a deploy runs: the API with its web app, and the migrator that runs before it (ADR 0107).
+(string Project, string Name, string Description)[] images =
+[
+    (api, "kung-food", "The Kung Food API with its web app."),
+    (
+        "src/KungFood.Migrator",
+        "kung-food-migrator",
+        "Brings the Kung Food database up to date. Runs to completion before the API starts."
+    ),
+];
+
+Task("Publish-Images")
+    .Description(
+        "Builds the API and migrator images, tagged <yyyy.MM.dd>.<build number>. --registry and --repository-prefix push them; without, they go to the local Docker."
+    )
+    .IsDependentOn("Generate-Code")
+    .Does(() =>
+    {
+        // The UTC date, then GitHub's run number for the workflow; 0 on a machine.
+        var buildNumber = Argument(
+            "build-number",
+            EnvironmentVariable("GITHUB_RUN_NUMBER") is { Length: > 0 } run ? run : "0"
+        );
+        var tag = $"{DateTime.UtcNow:yyyy.MM.dd}.{buildNumber}";
+        var registry = Argument("registry", "");
+        // Registries take lower-case repository names only; a GitHub owner may have capitals.
+        var prefix = Argument("repository-prefix", "").ToLowerInvariant();
+
+        var published = new List<string>();
+        foreach (var image in images)
+        {
+            var repository = prefix.Length > 0 ? $"{prefix}/{image.Name}" : image.Name;
+            var target = registry.Length > 0 ? $"-p:ContainerRegistry={registry} " : "";
+            // PublishRepositoryUrl labels the image with the repository and commit, which links a GitHub package to its repository.
+            Run(
+                "dotnet",
+                $"publish {image.Project} --configuration Release -t:PublishContainer -p:PregeneratedWolverine=true -p:PublishRepositoryUrl=true "
+                    + $"{target}-p:ContainerRepository={repository} -p:ContainerImageTag={tag} -p:ContainerVersion={tag} "
+                    + $"\"-p:ContainerTitle={image.Name}\" \"-p:ContainerDescription={image.Description}\""
+            );
+            published.Add(
+                registry.Length > 0 ? $"{registry}/{repository}:{tag}" : $"{repository}:{tag}"
+            );
+        }
+
+        foreach (var reference in published)
+            Information($"Published {reference}");
+        if (EnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } summary)
+            System.IO.File.AppendAllLines(
+                summary,
+                ["## Images", "", .. published.Select(reference => $"- `{reference}`"), ""]
+            );
+    });
+
 Task("Test-Integration")
     .Description("Real Postgres and blob store. Needs Docker and no running system.")
     .IsDependentOn("Web-Install")

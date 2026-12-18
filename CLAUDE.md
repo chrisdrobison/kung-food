@@ -66,6 +66,7 @@ From the repository root. Every check is a target in `build/build.cs`, run throu
 ./build.ps1 Generate-Api       # regenerate the API client after an API change
 ./build.ps1 Generate-Code      # write the Wolverine handler code Production starts from (src/KungFood.Web/Internal/Generated, not committed)
 ./build.ps1 Publish-Web        # Generate-Code, then publish the API with the web app to artifacts/web
+./build.ps1 Publish-Images     # Generate-Code, then the API and migrator images tagged yyyy.MM.dd.N; --registry and --repository-prefix push them
 ./build.ps1 Generate-Problems  # rewrite doc/problems.md from src/KungFood.Web/Problems/Problems.cs after a problem changes
 ./build.ps1 Test-Integration   # real Postgres and blob store; Docker, and no system running
 ./build.ps1 Install-Browser    # once: Chromium for the acceptance tier
