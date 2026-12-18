@@ -836,13 +836,17 @@ export type ExternalLoginSummary = {
 };
 
 /**
- * Which outside sign-in providers this server has been set up for.
+ * Which outside sign-in providers this server has been set up for, and whether it can email a password reset.
  */
 export type ExternalProviders = {
     /**
      * Whether the Google endpoints work. When false they answer with a not-configured problem.
      */
     google: boolean;
+    /**
+     * Whether the server can send email. When false the password reset request answers with a not-configured problem.
+     */
+    passwordReset: boolean;
 };
 
 /**
@@ -2338,6 +2342,30 @@ export type PasswordRegistration = {
      * 12 to 128 characters, counted as typed.
      */
     password: null | string;
+};
+
+/**
+ * Sets a new password with the token from an emailed link.
+ */
+export type PasswordResetChange = {
+    /**
+     * The token after the `#` of the link.
+     */
+    token: null | string;
+    /**
+     * 12 to 128 characters, counted as typed.
+     */
+    newPassword: null | string;
+};
+
+/**
+ * Asks for a link to set a new password to be emailed.
+ */
+export type PasswordResetRequest = {
+    /**
+     * The account's email, in any case.
+     */
+    email: null | string;
 };
 
 /**
@@ -4401,6 +4429,68 @@ export type SignInWithPasswordResponses = {
 };
 
 export type SignInWithPasswordResponse = SignInWithPasswordResponses[keyof SignInWithPasswordResponses];
+
+export type RequestPasswordResetData = {
+    /**
+     * The email address.
+     */
+    body: PasswordResetRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/password/reset/request';
+};
+
+export type RequestPasswordResetErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * This server sends no email.
+     */
+    404: ProblemDetails;
+};
+
+export type RequestPasswordResetError = RequestPasswordResetErrors[keyof RequestPasswordResetErrors];
+
+export type RequestPasswordResetResponses = {
+    /**
+     * Accepted. Mail is on its way if an account uses the address and has not asked too often.
+     */
+    202: unknown;
+};
+
+export type ResetPasswordData = {
+    /**
+     * The token and the new password.
+     */
+    body: PasswordResetChange;
+    path?: never;
+    query?: never;
+    url: '/api/auth/password/reset';
+};
+
+export type ResetPasswordErrors = {
+    /**
+     * The new password is not usable, which leaves the link unspent, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * The link is unknown, expired, used or replaced.
+     */
+    404: ProblemDetails;
+};
+
+export type ResetPasswordError = ResetPasswordErrors[keyof ResetPasswordErrors];
+
+export type ResetPasswordResponses = {
+    /**
+     * The password is set, and any lock on the account is cleared.
+     */
+    204: void;
+};
+
+export type ResetPasswordResponse = ResetPasswordResponses[keyof ResetPasswordResponses];
 
 export type RemovePasswordData = {
     body?: never;

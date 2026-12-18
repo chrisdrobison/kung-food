@@ -3,6 +3,18 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 export const routes: RouteRecordRaw[] = [
   { path: '/sign-in', name: 'sign-in', component: () => import('./pages/SignInPage.vue'), meta: { public: true } },
   { path: '/register', name: 'register', component: () => import('./pages/RegisterPage.vue'), meta: { public: true } },
+  {
+    path: '/forgot-password',
+    name: 'forgot-password',
+    component: () => import('./pages/ForgotPasswordPage.vue'),
+    meta: { public: true },
+  },
+  {
+    path: '/reset-password',
+    name: 'reset-password',
+    component: () => import('./pages/ResetPasswordPage.vue'),
+    meta: { public: true },
+  },
   { path: '/', redirect: '/recipes' },
   { path: '/recipes', name: 'recipes', component: () => import('./pages/RecipesPage.vue') },
   { path: '/recipes/new', name: 'recipe-new', component: () => import('./pages/RecipeNewPage.vue') },

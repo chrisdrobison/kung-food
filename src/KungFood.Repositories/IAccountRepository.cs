@@ -36,6 +36,9 @@ public interface IAccountRepository
     /// <summary>The account with this id, or null when there is none.</summary>
     Task<Account?> FindAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>The account that uses this email, whatever its case, or null when none does.</summary>
+    Task<Account?> FindByEmailAsync(string email, CancellationToken cancellationToken = default);
+
     /// <summary>The account that owns the passkey with this credential id, or null when none does.</summary>
     Task<Account?> FindByPasskeyAsync(
         byte[] credentialId,

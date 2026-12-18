@@ -771,6 +771,116 @@
         }
       }
     },
+    "/api/auth/password/reset/request": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Emails the account that uses an address a link to set a new password. It answers 202 whether or not an account does, so it does not say who has one.",
+        "operationId": "RequestPasswordReset",
+        "requestBody": {
+          "description": "The email address.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted. Mail is on its way if an account uses the address and has not asked too often."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This server sends no email.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/password/reset": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sets a new password with the token of an emailed link, and spends the link. It does not sign anyone in.",
+        "operationId": "ResetPassword",
+        "requestBody": {
+          "description": "The token and the new password.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetChange"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetChange"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The password is set, and any lock on the account is cleared."
+          },
+          "400": {
+            "description": "The new password is not usable, which leaves the link unspent, or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is unknown, expired, used or replaced.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/password": {
       "put": {
         "tags": [
@@ -13306,16 +13416,21 @@
       },
       "ExternalProviders": {
         "required": [
-          "google"
+          "google",
+          "passwordReset"
         ],
         "type": "object",
         "properties": {
           "google": {
             "type": "boolean",
             "description": "Whether the Google endpoints work. When false they answer with a not-configured problem."
+          },
+          "passwordReset": {
+            "type": "boolean",
+            "description": "Whether the server can send email. When false the password reset request answers with a not-configured problem."
           }
         },
-        "description": "Which outside sign-in providers this server has been set up for."
+        "description": "Which outside sign-in providers this server has been set up for, and whether it can email a password reset."
       },
       "FoodDueSoonDetail": {
         "required": [
@@ -16132,6 +16247,46 @@
           }
         },
         "description": "Who is registering with a password."
+      },
+      "PasswordResetChange": {
+        "required": [
+          "token",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The token after the \u0060#\u0060 of the link."
+          },
+          "newPassword": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "12 to 128 characters, counted as typed."
+          }
+        },
+        "description": "Sets a new password with the token from an emailed link."
+      },
+      "PasswordResetRequest": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The account\u0027s email, in any case."
+          }
+        },
+        "description": "Asks for a link to set a new password to be emailed."
       },
       "PhotoState": {
         "enum": [

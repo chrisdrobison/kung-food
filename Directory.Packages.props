@@ -24,6 +24,7 @@
     <PackageVersion Include="Anthropic" Version="13.18.0" />
     <PackageVersion Include="AWS.Bedrock.MEAI" Version="1.1.3" />
     <PackageVersion Include="FluentResults" Version="4.0.0" />
+    <PackageVersion Include="MailKit" Version="5.1.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />

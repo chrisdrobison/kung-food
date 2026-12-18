@@ -8,6 +8,10 @@ public sealed class AppScreens(Device device)
 
     public RegisterScreen Register { get; } = new(device);
 
+    public ForgotPasswordScreen ForgotPassword { get; } = new(device);
+
+    public ResetPasswordScreen ResetPassword { get; } = new(device);
+
     public HomeScreen Home { get; } = new(device);
 
     public RecipesScreen Recipes { get; } = new(device);

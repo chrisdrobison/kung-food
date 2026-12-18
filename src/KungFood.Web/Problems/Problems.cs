@@ -900,6 +900,20 @@ internal static class Problems
         "A password was removed from an account that has none."
     );
 
+    internal static readonly Problem EmailNotConfigured = new(
+        "urn:kungfood:problem:email-not-configured",
+        "This server sends no email",
+        StatusCodes.Status404NotFound,
+        "A password reset was asked for on a server with no `Smtp:Host`. `GET /api/auth/providers` says whether it can."
+    );
+
+    internal static readonly Problem PasswordResetNotUsable = new(
+        "urn:kungfood:problem:password-reset-not-usable",
+        "That reset link does not work",
+        StatusCodes.Status404NotFound,
+        "The link's token is unknown, expired after 30 minutes, already used, or replaced by a newer link. All four are the same answer. The password is unchanged."
+    );
+
     internal static readonly Problem ExternalSignInNotConfigured = new(
         "urn:kungfood:problem:external-sign-in-not-configured",
         "That sign-in method is not set up on this server",

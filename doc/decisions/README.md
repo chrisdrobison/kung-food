@@ -122,3 +122,4 @@ A test fails when a file has no row or a row has no file.
 | [0116](0116-food-warnings-carry-no-safety-caveat.md) | Food warnings carry no safety caveat, and householdAvoidsFoods is gone | recipes, planning, MCP, web app | accepted |
 | [0117](0117-configuration-reference-generated-from-settings-classes.md) | The configuration reference is generated from settings classes, which hold every key the API and migrator read | docs, build, auth | accepted |
 | [0118](0118-sign-in-with-a-password.md) | A password is a third way in, hashed in the transport and locked for 15 minutes after five wrong ones | auth | accepted |
+| [0120](0120-password-reset-by-emailed-link.md) | A forgotten password is reset by an emailed link, sent over SMTP with MailKit, and Mailpit catches mail in development | auth, build | accepted |

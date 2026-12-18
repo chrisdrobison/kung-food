@@ -44,6 +44,7 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 | `urn:kungfood:problem:eater-name-missing` | 400 | An eater's name is empty once trimmed. |
 | `urn:kungfood:problem:eater-name-too-long` | 400 | An eater's name is over 100 characters. |
 | `urn:kungfood:problem:email-invalid` | 400 | The email is not an address. |
+| `urn:kungfood:problem:email-not-configured` | 404 | A password reset was asked for on a server with no `Smtp:Host`. `GET /api/auth/providers` says whether it can. |
 | `urn:kungfood:problem:email-taken` | 409 | An account already uses the email, whatever its case. |
 | `urn:kungfood:problem:external-email-in-use` | 409 | A new visitor's verified Google email is already an account's email. Nothing is merged: the person signs in the way they did before and links Google from their account. |
 | `urn:kungfood:problem:external-email-unverified` | 400 | Google would not vouch for the email of a new visitor. No account is created and no existing account is matched. |
@@ -114,6 +115,7 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 | `urn:kungfood:problem:passkey-rejected` | 400 | The passkey could not be verified. A registration that is refused leaves no account or passkey behind. |
 | `urn:kungfood:problem:password-invalid` | 400 | A password has 12 to 128 characters, counted as typed. Nothing is stored. |
 | `urn:kungfood:problem:password-locked` | 429 | The account had 5 wrong passwords in a row, and password sign-in stays locked for 15 minutes, a right password included. Passkeys and Google still work. |
+| `urn:kungfood:problem:password-reset-not-usable` | 404 | The link's token is unknown, expired after 30 minutes, already used, or replaced by a newer link. All four are the same answer. The password is unchanged. |
 | `urn:kungfood:problem:plan-day-full` | 409 | The day already holds 12 meals (`WeekPlanRules.MaxMealsPerDay`), when adding a meal or moving one there from another day. Nothing is changed. |
 | `urn:kungfood:problem:plan-has-allergy-conflict` | 409 | Adding the recipes of a proposal (`POST .../proposal/accepted`) or committing a week plan over MCP named a recipe for a meal whose eaters include someone allergic to a food in its ingredient lines the catalogue recognises. `meals` lists every such pick with its `index` (from 0), `day`, `recipeId`, `title` and `conflicts` (`eaterId`, `eaterName`, `food`). Nothing is added. Adding or changing a meal by hand is not refused: the week shows the warning. Lines the catalogue does not recognise are not checked, so no answer promises a meal is safe. |
 | `urn:kungfood:problem:planned-meal-already-recorded` | 409 | A cook was recorded against a planned meal that already has a cook log entry, or a planned meal that has one was skipped. Nothing is changed; delete the entry first to record another. |

@@ -53,6 +53,14 @@ var storage = builder
     // Healthy once the bucket exists, not when the emulator first answers.
     .WithHttpHealthCheck($"/{blobBucket}", endpointName: "edge");
 
+// Catches every email the API sends; nothing leaves the machine. The inbox and its REST API are the http endpoint.
+var mail = builder
+    .AddContainer("mailpit", "axllent/mailpit", "v1.35.1")
+    .WithEndpoint(targetPort: 1025, scheme: "tcp", name: "smtp")
+    .WithHttpEndpoint(targetPort: 8025, name: "inbox")
+    .WithUrlForEndpoint("inbox", url => url.DisplayText = "Inbox")
+    .WithHttpHealthCheck("/readyz", endpointName: "inbox");
+
 var migrator = builder
     .AddDotnetProject("migrator", "../KungFood.Migrator/KungFood.Migrator.csproj")
     .WithReference(database)
@@ -67,6 +75,11 @@ var api = builder
     .WaitFor(database)
     .WaitForCompletion(migrator)
     .WaitFor(storage)
+    .WaitFor(mail)
+    .WithEnvironment("Smtp__Host", mail.GetEndpoint("smtp").Property(EndpointProperty.Host))
+    .WithEnvironment("Smtp__Port", mail.GetEndpoint("smtp").Property(EndpointProperty.Port))
+    .WithEnvironment("Smtp__From", "Kung Food <kungfood@example.test>")
+    .WithEnvironment("Smtp__RequireTls", "false")
     .WithEnvironment("AWS__ServiceURL", storage.GetEndpoint("edge"))
     // The signing region, which a client pointed at a ServiceURL cannot derive.
     .WithEnvironment("AWS__AuthenticationRegion", "us-east-1")

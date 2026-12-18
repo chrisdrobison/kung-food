@@ -5,11 +5,13 @@ using KungFood.DataSources.Postgres;
 using KungFood.DataSources.RecipePages;
 using KungFood.DataSources.S3;
 using KungFood.DataSources.SignalR;
+using KungFood.DataSources.Smtp;
 using KungFood.Domain.Households;
 using KungFood.Domain.Models;
 using KungFood.Integration.Tests.HouseholdsApart;
 using KungFood.Interactors;
 using KungFood.Repositories;
+using KungFood.StandIns;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
@@ -22,7 +24,8 @@ namespace KungFood.Integration.Tests.UseCases;
 /// The application without HTTP: the real handlers behind the real bus, over the Postgres and blob store the AppHost started,
 /// connected as the application's role. One for the whole run; each test makes its own households.
 /// What a test cannot run for real is scripted per test: <see cref="Pages"/> (no network), <see cref="Models"/> (no model call),
-/// the failures of <see cref="Blobs"/> and <see cref="Images"/>, which wrap the real store and processor, and the record in <see cref="Notices"/>.
+/// the failures of <see cref="Blobs"/>, <see cref="Images"/> and <see cref="Mail"/>, which wrap the real store, processor and sender, and the record in <see cref="Notices"/>.
+/// Email goes to the Mailpit the AppHost started, which <see cref="Inbox"/> reads.
 /// </summary>
 public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
 {
@@ -33,6 +36,8 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
     private ScriptedBlobs? _blobs;
     private ScriptedImages? _images;
     private ScriptedNotices? _notices;
+    private ScriptedMail? _mail;
+    private MailpitInbox? _inbox;
 
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]
     public required RunningSystem System { get; init; }
@@ -59,6 +64,10 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
     public ScriptedNotices Notices =>
         _notices ?? throw new InvalidOperationException("Not started.");
 
+    public ScriptedMail Mail => _mail ?? throw new InvalidOperationException("Not started.");
+
+    public MailpitInbox Inbox => _inbox ?? throw new InvalidOperationException("Not started.");
+
     public async Task InitializeAsync()
     {
         using (var setup = await Build(Databases.AdminResource))
@@ -70,6 +79,8 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         _blobs = _host.Services.GetRequiredService<ScriptedBlobs>();
         _images = _host.Services.GetRequiredService<ScriptedImages>();
         _notices = _host.Services.GetRequiredService<ScriptedNotices>();
+        _mail = _host.Services.GetRequiredService<ScriptedMail>();
+        _inbox = new MailpitInbox(System.App.GetEndpoint("mailpit", "inbox"));
         await _host.StartAsync();
     }
 
@@ -113,6 +124,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
             return;
         await _host.StopAsync();
         _host.Dispose();
+        _inbox?.Dispose();
     }
 
     // The real adapter stays behind the stand-in; the stand-in is also reachable as its own type.
@@ -158,6 +170,11 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         builder.Configuration["AWS:ServiceURL"] = System.App.GetEndpoint("s3", "edge").ToString();
         builder.Configuration["AWS:AuthenticationRegion"] = "us-east-1";
         builder.Configuration["ImageProcessing:AvifEffort"] = "0";
+        var smtp = System.App.GetEndpoint("mailpit", "smtp");
+        builder.Configuration["Smtp:Host"] = smtp.Host;
+        builder.Configuration["Smtp:Port"] = smtp.Port.ToString();
+        builder.Configuration["Smtp:From"] = "Kung Food <kungfood@example.test>";
+        builder.Configuration["Smtp:RequireTls"] = "false";
         builder.Services.AddSingleton<TimeProvider>(Clock);
         builder.AddKungFoodPostgres();
         builder.AddKungFoodS3();
@@ -165,11 +182,13 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         builder.AddKungFoodDocuments();
         builder.AddKungFoodImaging();
         builder.AddKungFoodSignalR();
+        builder.AddKungFoodSmtp();
         builder.Services.AddSingleton<IPageFetcher>(Pages);
         builder.Services.AddSingleton<IModelGateway>(Models);
         builder.Services.AddSingleton(new ModelBudget());
         Wrap<IBlobStore, ScriptedBlobs>(builder.Services, inner => new ScriptedBlobs(inner));
         Wrap<IImageProcessor, ScriptedImages>(builder.Services, inner => new ScriptedImages(inner));
+        Wrap<IEmailSender, ScriptedMail>(builder.Services, inner => new ScriptedMail(inner));
         Wrap<IHouseholdNotices, ScriptedNotices>(builder.Services, inner => new ScriptedNotices(
             inner
         ));

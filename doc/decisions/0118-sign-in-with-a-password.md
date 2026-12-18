@@ -4,7 +4,7 @@ Date: 2026-12-18. Status: accepted.
 
 ## Context
 
-Issue 415. Passkeys ([ADR 0006](0006-identity-stays-in-the-transport.md)) and Google ([ADR 0015](0015-google-sign-in.md)) are the ways in. A person on a device with no passkey support, or who does not want Google, has none. The app sends no email, so a password cannot be reset by mail. [ADR 0074](0074-unlinking-google.md) says an account always keeps one way in; a password must count.
+Issue 415. Passkeys ([ADR 0006](0006-identity-stays-in-the-transport.md)) and Google ([ADR 0015](0015-google-sign-in.md)) are the ways in. A person on a device with no passkey support, or who does not want Google, has none. A forgotten password is reset by an emailed link, which [ADR 0120](0120-password-reset-by-emailed-link.md) adds. [ADR 0074](0074-unlinking-google.md) says an account always keeps one way in; a password must count.
 
 ## Decision
 
@@ -20,7 +20,7 @@ Issue 415. Passkeys ([ADR 0006](0006-identity-stays-in-the-transport.md)) and Go
 ## Costs accepted
 
 1. A stranger who knows an email can lock password sign-in for that account for 15 minutes by sending five wrong passwords. The other ways in keep working. A stranger can also read that an email has a password from the 429.
-2. Someone who forgets a password has no reset, because the app sends no email. They use another way in, or are locked out, as with a lost passkey.
+2. Someone who forgets a password resets it by an emailed link ([ADR 0120](0120-password-reset-by-emailed-link.md)), so the email address is the way back in.
 3. The email is not verified, so anyone can register an address they do not own; this is already true of passkeys.
 4. A password is not checked against breached or common passwords, a changed password does not sign out other sessions, and old hashes are not re-hashed when the iteration count changes.
 

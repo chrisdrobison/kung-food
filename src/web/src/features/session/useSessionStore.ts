@@ -26,7 +26,7 @@ const signedInHint = 'kf-signed-in'
 
 const unreachable: Failure = { message: 'Could not reach Kung Food. Check your connection and try again.' }
 
-function failureOf(error: unknown): Failure {
+export function failureOf(error: unknown): Failure {
   if (error instanceof PasskeyError) return { message: error.message }
   if (!(error instanceof ApiProblem)) return unreachable
   const message = error.detail ?? 'Something went wrong. Try again.'

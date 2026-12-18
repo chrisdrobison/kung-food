@@ -4,6 +4,7 @@ using KungFood.Application.Accounts;
 using KungFood.Contracts;
 using KungFood.Domain.Accounts;
 using KungFood.Web.Auth;
+using KungFood.Web.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,7 @@ using Wolverine;
 
 namespace KungFood.Web.Controllers;
 
-/// <summary>Registers an account with a passkey or a password, signs it in and out, sets or removes its password, and says who is signed in.</summary>
+/// <summary>Registers an account with a passkey or a password, signs it in and out, sets, removes or resets its password, and says who is signed in.</summary>
 [ApiController]
 [Route("/api/auth")]
 public sealed class AuthController(
@@ -19,6 +20,7 @@ public sealed class AuthController(
     SignInManager<SessionAccount> signIn,
     ExternalProviders providers,
     PasswordSecrets passwords,
+    IConfiguration configuration,
     ILogger<AuthController> logger
 ) : ControllerBase
 {
@@ -238,6 +240,59 @@ public sealed class AuthController(
 
         await signIn.SignInAsync(read.Value.ToSession(), isPersistent: true);
         return Ok(Summarise(read.Value));
+    }
+
+    /// <summary>Emails the account that uses an address a link to set a new password. It answers 202 whether or not an account does, so it does not say who has one.</summary>
+    /// <param name="request">The email address.</param>
+    /// <response code="202">Accepted. Mail is on its way if an account uses the address and has not asked too often.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="404">This server sends no email.</response>
+    [HttpPost("password/reset/request", Name = "RequestPasswordReset")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> RequestPasswordReset(
+        PasswordResetRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!providers.PasswordReset)
+            return Refuse(Problems.EmailNotConfigured, "This server does not send email.");
+
+        await bus.InvokeAsync<Result>(
+            new RequestPasswordReset(
+                request.Email ?? "",
+                $"{PublicOrigin.From(configuration)}/reset-password"
+            ),
+            cancellationToken
+        );
+        return Accepted();
+    }
+
+    /// <summary>Sets a new password with the token of an emailed link, and spends the link. It does not sign anyone in.</summary>
+    /// <param name="request">The token and the new password.</param>
+    /// <response code="204">The password is set, and any lock on the account is cleared.</response>
+    /// <response code="400">The new password is not usable, which leaves the link unspent, or the request header is missing.</response>
+    /// <response code="404">The link is unknown, expired, used or replaced.</response>
+    [HttpPost("password/reset", Name = "ResetPassword")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> ResetPassword(
+        PasswordResetChange request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!PasswordRules.IsAcceptable(request.NewPassword ?? ""))
+            return PasswordInvalid();
+
+        var reset = await bus.InvokeAsync<Result>(
+            new ResetPassword(request.Token ?? "", passwords.Hash(request.NewPassword!)),
+            cancellationToken
+        );
+        return reset.IsSuccess ? NoContent() : Refused(reset);
     }
 
     /// <summary>Sets the signed-in account's password, or changes it. An account that has one must send the current one.</summary>
@@ -470,6 +525,10 @@ public sealed class AuthController(
                 "This is the only way to sign in, so it cannot be removed."
             ),
             NoPassword => Refuse(Problems.NoPassword, "This account has no password."),
+            PasswordResetNotUsable => Refuse(
+                Problems.PasswordResetNotUsable,
+                "That link no longer works. Ask for a new one."
+            ),
             PasswordLocked => Refuse(
                 Problems.PasswordLocked,
                 "Too many wrong passwords. Try again in 15 minutes, or sign in another way."

@@ -4,14 +4,17 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ContinueWithGoogle from '@/features/session/ContinueWithGoogle.vue'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import { googleProblemIn } from '@/features/session/googleSignIn'
+import { passwordResetNoticeIn } from '@/features/session/passwordResetNotice'
 import { passkeysSupported, unsupportedMessage } from '@/features/session/passkeys'
 import { returnTarget } from '@/features/session/sessionGuard'
+import { useProvidersStore } from '@/features/session/useProvidersStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 
 const session = useSessionStore()
+const providers = useProvidersStore()
 const route = useRoute()
 const router = useRouter()
 const form = ref<HTMLElement | null>(null)
@@ -26,8 +29,10 @@ const supported = passkeysSupported()
 const carried = computed(() => (typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {}))
 const notice = ref<HTMLElement | null>(null)
 const refused = computed(() => googleProblemIn(route))
+const changed = computed(() => passwordResetNoticeIn(route))
 
 onMounted(() => {
+  void providers.load()
   if (refused.value) void focusFirstError(notice.value)
 })
 
@@ -63,6 +68,8 @@ async function submitPassword() {
       <AppAlert :title="refused.title">{{ refused.message }}</AppAlert>
     </div>
 
+    <AppAlert v-if="changed" tone="good" :title="changed.title">{{ changed.message }}</AppAlert>
+
     <form ref="form" class="space-y-4" novalidate @submit.prevent="submit">
       <AppAlert v-if="!supported" tone="caution">{{ unsupportedMessage }}</AppAlert>
       <AppAlert v-else-if="session.status === 'unreachable'" tone="caution" title="You are offline">
@@ -90,6 +97,13 @@ async function submitPassword() {
         label="Sign in with a password"
         :loading="passwordWorking"
       />
+      <RouterLink
+        v-if="providers.passwordReset"
+        :to="{ name: 'forgot-password' }"
+        class="inline-flex min-h-(--kf-hit) items-center font-medium text-primary underline"
+      >
+        Forgot password?
+      </RouterLink>
     </form>
 
     <ContinueWithGoogle />

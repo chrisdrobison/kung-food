@@ -21,6 +21,7 @@ public class DependencyRules
         ["DataSources.PageFetcher"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.RecipePages"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.SignalR"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.Smtp"] = ["Domain", "Kitchen", "Repositories"],
         ["ServiceDefaults"] = [],
         ["Migrator"] = ["DataSources.Postgres", "ServiceDefaults"],
         ["Web"] =
@@ -40,6 +41,7 @@ public class DependencyRules
             "DataSources.Documents",
             "DataSources.Imaging",
             "DataSources.SignalR",
+            "DataSources.Smtp",
         ],
         ["AppHost"] = [],
     };

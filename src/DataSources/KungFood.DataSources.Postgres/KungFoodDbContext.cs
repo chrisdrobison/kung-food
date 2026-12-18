@@ -34,6 +34,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<AccountPassword> AccountPasswords => Set<AccountPassword>();
 
+    public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
+
     public DbSet<Passkey> Passkeys => Set<Passkey>();
 
     public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
@@ -154,6 +156,19 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<Account>()
                 .WithOne()
                 .HasForeignKey<AccountPassword>(p => p.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PasswordReset>(reset =>
+        {
+            reset.ToTable("PasswordResets");
+            reset.HasKey(r => r.Id);
+            reset.HasIndex(r => r.TokenHash).IsUnique();
+            reset.HasIndex(r => r.AccountId);
+            reset
+                .HasOne<Account>()
+                .WithMany()
+                .HasForeignKey(r => r.AccountId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

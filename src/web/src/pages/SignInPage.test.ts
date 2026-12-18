@@ -225,6 +225,48 @@ describe('sign-in page', () => {
     })
   })
 
+  describe('forgot password', () => {
+    const offers = (passwordReset: boolean) => ({
+      'GET /api/auth/providers': () => Response.json({ google: false, passwordReset }),
+    })
+    const forgot = (root: HTMLElement) => [...root.querySelectorAll('a')].find((a) => a.textContent?.includes('Forgot password?'))
+
+    it('links to the forgot password page when the server can send email', async () => {
+      const app = await mountRoutedApp('/sign-in', { ...ceremony, ...offers(true) })
+      expect(forgot(app.root)?.getAttribute('href')).toBe('/forgot-password')
+      const submit = app.button('Sign in with a password')
+      expect(submit.compareDocumentPosition(forgot(app.root)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      app.stop()
+    })
+
+    it('offers no link when the server cannot send email', async () => {
+      const app = await mountRoutedApp('/sign-in', { ...ceremony, ...offers(false) })
+      expect(forgot(app.root)).toBeUndefined()
+      app.stop()
+    })
+
+    it('offers no link when the providers cannot be asked', async () => {
+      const app = await mountRoutedApp('/sign-in', ceremony)
+      expect(forgot(app.root)).toBeUndefined()
+      app.stop()
+    })
+
+    it('says the password was changed after a reset', async () => {
+      const app = await mountRoutedApp('/sign-in?notice=password-changed', ceremony)
+      const status = app.root.querySelector('[role="status"]')!
+      expect(status.textContent).toContain('Password changed')
+      expect(status.textContent).toContain('Sign in with your new password.')
+      app.stop()
+    })
+
+    it('shows nothing for a notice it does not know, and never echoes the query', async () => {
+      const app = await mountRoutedApp('/sign-in?notice=%3Cb%3Eoops%3C%2Fb%3E', ceremony)
+      expect(app.root.querySelector('[role="status"]')).toBeNull()
+      expect(app.root.innerHTML).not.toContain('oops')
+      app.stop()
+    })
+  })
+
   it('links to registration and keeps where the visitor was going', async () => {
     const app = await mountRoutedApp('/pantry', ceremony)
     const link = [...app.root.querySelectorAll('a')].find((a) => a.textContent?.includes('Create an account'))!

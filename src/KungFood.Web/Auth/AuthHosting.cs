@@ -14,7 +14,10 @@ internal static class AuthHosting
     public const string RequestHeaderValue = "1";
     private const string ApiPrefix = "/api";
 
-    public static WebApplicationBuilder AddAuth(this WebApplicationBuilder builder)
+    public static WebApplicationBuilder AddAuth(
+        this WebApplicationBuilder builder,
+        bool passwordReset
+    )
     {
         var passkeys = builder
             .Configuration.GetSection(PasskeysOptions.Section)
@@ -93,7 +96,9 @@ internal static class AuthHosting
         );
 
         var google = GoogleSettings.From(builder.Configuration);
-        builder.Services.AddSingleton(new ExternalProviders(Google: google is not null));
+        builder.Services.AddSingleton(
+            new ExternalProviders(Google: google is not null, PasswordReset: passwordReset)
+        );
         if (google is not null)
             builder.Services.AddAuthentication().AddGoogleSignIn(google);
 

@@ -3,6 +3,7 @@ using KungFood.Application.Accounts;
 using KungFood.Domain.Accounts;
 using KungFood.Domain.Households;
 using KungFood.Repositories;
+using Microsoft.Extensions.Logging;
 using Wolverine.Attributes;
 
 namespace KungFood.Interactors.Accounts;
@@ -136,6 +137,68 @@ public static class AccountHandlers
         )
             ? Result.Ok()
             : Result.Fail(new NoSuchAccount());
+
+    public static async Task<Result> Handle(
+        RequestPasswordReset command,
+        IAccountRepository accounts,
+        IPasswordResetRepository resets,
+        IEmailSender mail,
+        TimeProvider time,
+        ILoggerFactory logs,
+        CancellationToken cancellationToken
+    )
+    {
+        var email = AccountRules.CleanEmail(command.Email);
+        if (
+            !AccountRules.IsEmail(email)
+            || await accounts.FindByEmailAsync(email, cancellationToken) is not { } account
+        )
+            return Result.Ok();
+
+        var now = time.GetUtcNow();
+        var issued = PasswordResetRules.Issue(Guid.CreateVersion7(), account.Id, now);
+        var kept = await resets.KeepAsync(
+            issued.Reset,
+            PasswordResetRules.HashOf(issued.Token)!,
+            now - PasswordResetRules.Window,
+            PasswordResetRules.MaxRequests,
+            cancellationToken
+        );
+        if (!kept)
+            return Result.Ok();
+
+        var link = PasswordResetRules.LinkTo(command.PageAddress, issued.Token);
+        try
+        {
+            await mail.SendAsync(
+                PasswordResetRules.MailFor(account.Email, link),
+                cancellationToken
+            );
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Only the kind of failure: the exception's own text could carry what was being sent.
+            logs.CreateLogger("KungFood.Interactors.Accounts.AccountHandlers")
+                .LogWarning(
+                    "A password reset email to account {AccountId} was not sent: {Failure}",
+                    account.Id,
+                    e.GetType().Name
+                );
+        }
+
+        return Result.Ok();
+    }
+
+    public static async Task<Result> Handle(
+        ResetPassword command,
+        IPasswordResetRepository resets,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        PasswordResetRules.HashOf(command.Token) is { } hash
+        && await resets.UseAsync(hash, command.PasswordHash, time.GetUtcNow(), cancellationToken)
+            ? Result.Ok()
+            : Result.Fail(new PasswordResetNotUsable());
 
     public static async Task<Result> Handle(
         RemovePassword command,

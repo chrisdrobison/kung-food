@@ -27,6 +27,8 @@ public static class InteractorServices
 
             // The adapter is internal to its data source, so generated code cannot construct it.
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAccountRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IPasswordResetRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IEmailSender>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IHouseholdRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IEaterRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IInvitationRepository>();

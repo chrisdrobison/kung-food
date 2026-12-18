@@ -118,6 +118,16 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             await db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, cancellationToken)
         )?.ToDomain();
 
+    public async Task<Domain.Accounts.Account?> FindByEmailAsync(
+        string email,
+        CancellationToken cancellationToken = default
+    ) =>
+        (
+            await db
+                .Accounts.AsNoTracking()
+                .FirstOrDefaultAsync(a => a.Email == email, cancellationToken)
+        )?.ToDomain();
+
     public async Task<Domain.Accounts.Account?> FindByPasskeyAsync(
         byte[] credentialId,
         CancellationToken cancellationToken = default
@@ -292,15 +302,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         if (!await db.Accounts.AnyAsync(a => a.Id == accountId, cancellationToken))
             return false;
 
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO "AccountPasswords" ("AccountId", "Hash", "SetAt", "WrongAttempts", "LockedUntil")
-            VALUES ({accountId}, {hash}, {setAt}, 0, NULL)
-            ON CONFLICT ("AccountId") DO UPDATE
-            SET "Hash" = EXCLUDED."Hash", "SetAt" = EXCLUDED."SetAt", "WrongAttempts" = 0, "LockedUntil" = NULL
-            """,
-            cancellationToken
-        );
+        await db.SetPasswordAsync(accountId, hash, setAt, cancellationToken);
         return true;
     }
 
