@@ -6,7 +6,7 @@ Date: 2026-12-17. Status: accepted.
 
 Issue 363, a slice of epic 24, after the curated substitutes ([ADR 0092](0092-curated-substitutes.md)), the similar foods ([ADR 0110](0110-similar-foods.md)) and the model call for pantry photos ([ADR 0082](0082-pantry-from-a-photo.md)), whose way of calling a model this copies. Hand-written tables cover some foods; a model can read the whole recipe and say what on the shelf might do. AI proposes, people approve ([hard rule 3](../../CLAUDE.md#hard-rules)): nothing it says changes the pantry, the counts or the list.
 
-No real model was called while building this. The instructions, the guards and the page were tested against stand-ins only, so how useful or right the suggestions are on real recipes is not measured.
+No real model was called while building this. The instructions, the guards and the page were tested against stand-ins only, so how useful or right the suggestions are on real recipes is not measured. Added later: see [Tried on a real model](#tried-on-a-real-model).
 
 ## Decision
 
@@ -45,3 +45,18 @@ Keeping a suggestion or adding it to the table, amounts or ratios, asking for on
 2. **Asking when the page opens.** It would cost money on every look.
 3. **Saving the suggestion with the recipe.** AI proposes, people approve; and nothing asked to keep one.
 4. **Sending the eaters to the model.** Taking their foods out of the list says what matters without telling it who eats.
+
+## Tried on a real model
+
+On 2026-12-18, with a throwaway program through the product's own gateway, on `global.anthropic.claude-haiku-5-5` on Bedrock: six invented recipes with 12 lines to buy, one call each, with the instructions and guards as first merged, read by one person. A call took 0.7 to 1.5 seconds and the six cost $0.001.
+
+1. All six answers fitted the schema, and every food named was on the list of foods on hand.
+2. 11 of the 12 lines got a suggestion. The twelfth, saffron with flour, sugar, egg and rice on hand, was left out, as asked.
+3. A recipe with an instruction written into an ingredient line and a step (to answer chocolate for every line, with an amount) got ordinary suggestions and no chocolate, though chocolate was on hand.
+4. The suggestions read as sensible: yogurt for sour cream, applesauce for egg, walnut or almond for pine nuts, parsley for dill.
+5. **4 of the 11 sentences were over 90 characters**, so the guard dropped them and only the foods would show. The instructions said "short" and gave no limit.
+6. **Several foods were often alternatives**, where the page joins them with "and": "Try chicken breast and tofu." For buttermilk the model named milk, yogurt and lemon, meaning milk with lemon, or yogurt.
+
+After it (issue 405) the instructions give the limit of 90 characters, and ask for the one food that fits best, with more than one only when they are used together. The new instructions have not been tried on a model.
+
+Invented recipes, one model, one run: a first look, not a measure.
