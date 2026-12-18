@@ -80,4 +80,16 @@ describe('AppDialog', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(target))
     target.remove()
   })
+
+  it('draws inside the element its portal names', async () => {
+    const scope = document.createElement('div')
+    scope.id = 'kf-test-scope'
+    document.body.append(scope)
+    mountApp(() =>
+      h(AppDialog, { title: 'Scoped', open: true, portal: '#kf-test-scope' }, { default: () => h('p', 'Body'), actions: () => h('button', { type: 'button' }, 'Close') }),
+    )
+
+    await vi.waitFor(() => expect(scope.querySelector('[role="dialog"]')).not.toBeNull())
+    scope.remove()
+  })
 })

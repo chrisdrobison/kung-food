@@ -15,6 +15,8 @@ Nothing: no project and no package. The allow-list in `DependencyRules` (`tests/
 
 4. `ServingsScale.Factor` gives the exact factor for wanted servings over a yield's amount and refuses a zero or negative amount; `Scale` scales a yield (a range by the same factor) and `Text` shows it as a count. Golden rows: `fixtures/kitchen/servings/` ([ADR 0035](../../doc/decisions/0035-yield-times-and-notes.md)).
 
+5. `AnchorScale.Factor(line, have, haveUnit)` gives the exact factor for an amount on hand over a line's amount (a range counts its low end), converted within one dimension, or nothing for to taste, a zero line, an amount on hand of zero or less or two dimensions; `Offer(factor)` gives the multiplier to offer (¼, ⅓, ½, ⅔, ¾ and every half from 1 to 10) when it is within a tenth of the factor and not the factor itself, the smaller of two equally near. Golden rows: `fixtures/kitchen/anchor/` ([ADR 0106](../../doc/decisions/0106-scale-from-an-ingredient.md)).
+
 ## Where things go
 
 A flat folder, one type per file: `Quantity.cs`, `Rational.cs`, `UsVolumeDisplay.cs`.

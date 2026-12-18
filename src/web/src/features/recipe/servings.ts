@@ -83,10 +83,16 @@ export function stepServings(servings: Ratio, direction: 1 | -1): Ratio | null {
   return down >= 1n ? ratio(down) : null
 }
 
-/** The factor in words: "1½×", or what it is closest to with the exact fraction when it is not a half step. */
+/** The factor in words: "1½×", or what it is closest to, with the exact fraction when both its numbers are under 100. */
 export function factorWords(factor: Ratio): string {
   const shown = asCount(factor)
   const text = renderDisplayed({ kind: 'exact', low: shown, high: null })
-  return shown.isExact ? `${text}×` : `about ${text}× (${ratioToString(factor)})`
+  if (shown.isExact) return `${text}×`
+  return factor.n < 100n && factor.d < 100n ? `about ${text}× (${ratioToString(factor)})` : `about ${text}×`
 }
 
+/** A multiplier as a number of times, with the fraction glyphs a recipe uses: "⅓×", "1½×". */
+export function multiplierWords(multiplier: Ratio): string {
+  const low = { form: 'measure', terms: [{ amount: multiplier }], isExact: true } as const
+  return `${renderDisplayed({ kind: 'exact', low, high: null })}×`
+}
