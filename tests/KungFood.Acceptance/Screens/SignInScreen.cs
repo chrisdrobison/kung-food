@@ -27,4 +27,22 @@ public sealed class SignInScreen(Device device)
         await device
             .Page.GetByRole(AriaRole.Button, new() { Name = "Sign in with a passkey" })
             .ClickAsync();
+
+    public async Task ChooseForgotPasswordAsync() =>
+        await device
+            .Page.GetByRole(AriaRole.Link, new() { Name = "Forgot password?" })
+            .ClickAsync();
+
+    public async Task ShouldSayPasswordChangedAsync() =>
+        await Expect(device.Page.GetByRole(AriaRole.Status).GetByText("Password changed"))
+            .ToBeVisibleAsync();
+
+    public async Task SignInWithPasswordAsync(string email, string password)
+    {
+        await device.Page.GetByLabel("Email").FillAsync(email);
+        await device.Page.GetByLabel("Password").FillAsync(password);
+        await device
+            .Page.GetByRole(AriaRole.Button, new() { Name = "Sign in with a password" })
+            .ClickAsync();
+    }
 }

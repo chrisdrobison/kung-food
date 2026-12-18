@@ -160,6 +160,19 @@ Where the site is served from, which the passkeys people sign in with are made f
 | `Passkeys:ServerDomain` | `Passkeys__ServerDomain` | string | required | The relying party ID passkeys are made for: the site's host name, such as `recipes.example.com`, with no scheme or port. |
 | `Passkeys:Origins:<n>` | `Passkeys__Origins__<n>` | list of strings | required | The origins the browser may make and use passkeys from, such as `https://recipes.example.com`. The first is the site's public origin, from which absolute addresses such as the OAuth issuer are made. |
 
+### `Smtp`
+
+Outgoing email over SMTP. Leave `Host` out and the site sends no email, so it offers no password reset.
+
+| Key | Environment variable | Type | Default | Summary |
+|---|---|---|---|---|
+| `Smtp:Host` | `Smtp__Host` | string | none | The SMTP server to send through. Leave it out to send no email. |
+| `Smtp:Port` | `Smtp__Port` | integer | `587` | The SMTP server's port. Port 465 starts TLS on connect; any other port starts it with STARTTLS. |
+| `Smtp:Username` | `Smtp__Username` | string | none | The user to sign in to the SMTP server as. Leave it out for a server that takes mail without signing in. |
+| `Smtp:Password` | `Smtp__Password` | string, secret | none | The password of `Username`. |
+| `Smtp:From` | `Smtp__From` | string | none | The address mail is sent from, for example `Kung Food <kungfood@example.com>`. Required when `Host` is set. |
+| `Smtp:RequireTls` | `Smtp__RequireTls` | true or false | `true` | Whether to refuse a server that does not offer TLS. Turn it off only for a local mail catcher: mail then crosses the network in the clear. |
+
 ## Local development: the AppHost
 
 :::note

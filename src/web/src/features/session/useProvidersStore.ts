@@ -4,9 +4,10 @@ import { getExternalProviders } from '@/api'
 
 const timeout = 5000
 
-// Google is offered only once the server has said so; until then, and when it cannot be asked, it is not.
+// Google and password reset are offered only once the server has said so; until then, and when it cannot be asked, it is not.
 export const useProvidersStore = defineStore('providers', () => {
   const google = ref(false)
+  const passwordReset = ref(false)
   let loading: Promise<void> | null = null
 
   function load() {
@@ -18,14 +19,17 @@ export const useProvidersStore = defineStore('providers', () => {
     const controller = new AbortController()
     const giveUp = setTimeout(() => controller.abort(), timeout)
     try {
-      google.value = (await getExternalProviders({ signal: controller.signal })).data.google
+      const { data } = await getExternalProviders({ signal: controller.signal })
+      google.value = data.google
+      passwordReset.value = data.passwordReset
     } catch {
       google.value = false
+      passwordReset.value = false
     } finally {
       clearTimeout(giveUp)
       loading = null
     }
   }
 
-  return { google, load }
+  return { google, passwordReset, load }
 })

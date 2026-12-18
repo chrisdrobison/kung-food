@@ -8,6 +8,8 @@ import {
   finishSignIn,
   getSignedInAccount,
   onUnauthorized,
+  registerWithPassword as registerWithPasswordApi,
+  signInWithPassword as signInWithPasswordApi,
   signOut as endSession,
   type AccountSummary,
   type JsonElement,
@@ -17,20 +19,21 @@ import { createPasskey, getPasskey, PasskeyError, requirePasskeys } from './pass
 
 export type SessionStatus = 'unknown' | 'signedIn' | 'signedOut' | 'unreachable'
 
-export type Failure = { message: string; field?: 'email' | 'displayName' }
+export type Failure = { message: string; field?: 'email' | 'displayName' | 'password' }
 
 const offlineTimeout = 5000
 const signedInHint = 'kf-signed-in'
 
 const unreachable: Failure = { message: 'Could not reach Kung Food. Check your connection and try again.' }
 
-function failureOf(error: unknown): Failure {
+export function failureOf(error: unknown): Failure {
   if (error instanceof PasskeyError) return { message: error.message }
   if (!(error instanceof ApiProblem)) return unreachable
   const message = error.detail ?? 'Something went wrong. Try again.'
   if (error.type === 'urn:kungfood:problem:email-taken' || error.type === 'urn:kungfood:problem:email-invalid')
     return { field: 'email', message }
   if (error.type?.startsWith('urn:kungfood:problem:display-name-')) return { field: 'displayName', message }
+  if (error.type === 'urn:kungfood:problem:password-invalid') return { field: 'password', message }
   return { message }
 }
 
@@ -129,6 +132,26 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
+  async function registerWithPassword(email: string, displayName: string, password: string): Promise<Failure | null> {
+    try {
+      const { data } = await registerWithPasswordApi({ body: { email, displayName, password } })
+      enter(data)
+      return null
+    } catch (error) {
+      return failureOf(error)
+    }
+  }
+
+  async function signInWithPassword(email: string, password: string): Promise<Failure | null> {
+    try {
+      const { data } = await signInWithPasswordApi({ body: { email, password } })
+      enter(data)
+      return null
+    } catch (error) {
+      return failureOf(error)
+    }
+  }
+
   async function signOut(): Promise<Failure | null> {
     try {
       await endSession()
@@ -141,5 +164,16 @@ export const useSessionStore = defineStore('session', () => {
     return null
   }
 
-  return { status, account, choseToLeave, mayWorkOffline, load, register, signIn, signOut }
+  return {
+    status,
+    account,
+    choseToLeave,
+    mayWorkOffline,
+    load,
+    register,
+    registerWithPassword,
+    signIn,
+    signInWithPassword,
+    signOut,
+  }
 })

@@ -869,7 +869,49 @@ internal static class Problems
         "urn:kungfood:problem:sign-in-failed",
         "Sign-in failed",
         StatusCodes.Status401Unauthorized,
-        "The passkey did not sign anyone in."
+        "No passkey or password signed anyone in. An unknown email, an account with no password and a wrong password are the same answer."
+    );
+
+    internal static readonly Problem PasswordInvalid = new(
+        "urn:kungfood:problem:password-invalid",
+        "The password is not usable",
+        StatusCodes.Status400BadRequest,
+        "A password has 12 to 128 characters, counted as typed. Nothing is stored."
+    );
+
+    internal static readonly Problem PasswordLocked = new(
+        "urn:kungfood:problem:password-locked",
+        "Password sign-in is locked",
+        StatusCodes.Status429TooManyRequests,
+        "The account had 5 wrong passwords in a row, and password sign-in stays locked for 15 minutes, a right password included. Passkeys and Google still work."
+    );
+
+    internal static readonly Problem CurrentPasswordWrong = new(
+        "urn:kungfood:problem:current-password-wrong",
+        "That is not the current password",
+        StatusCodes.Status403Forbidden,
+        "Changing a password needs the current one. A wrong one counts toward the lock."
+    );
+
+    internal static readonly Problem NoPassword = new(
+        "urn:kungfood:problem:no-password",
+        "The account has no password",
+        StatusCodes.Status404NotFound,
+        "A password was removed from an account that has none."
+    );
+
+    internal static readonly Problem EmailNotConfigured = new(
+        "urn:kungfood:problem:email-not-configured",
+        "This server sends no email",
+        StatusCodes.Status404NotFound,
+        "A password reset was asked for on a server with no `Smtp:Host`. `GET /api/auth/providers` says whether it can."
+    );
+
+    internal static readonly Problem PasswordResetNotUsable = new(
+        "urn:kungfood:problem:password-reset-not-usable",
+        "That reset link does not work",
+        StatusCodes.Status404NotFound,
+        "The link's token is unknown, expired after 30 minutes, already used, or replaced by a newer link. All four are the same answer. The password is unchanged."
     );
 
     internal static readonly Problem ExternalSignInNotConfigured = new(
@@ -918,7 +960,7 @@ internal static class Problems
         "urn:kungfood:problem:last-sign-in-method",
         "It is the only way to sign in",
         StatusCodes.Status409Conflict,
-        "The login is the account's only way to sign in, so it cannot be removed."
+        "The passkey, login or password is the account's only way to sign in, so it cannot be removed."
     );
 
     internal static readonly Problem MissingRequestHeader = new(

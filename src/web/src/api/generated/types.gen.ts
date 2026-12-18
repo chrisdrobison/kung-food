@@ -836,13 +836,17 @@ export type ExternalLoginSummary = {
 };
 
 /**
- * Which outside sign-in providers this server has been set up for.
+ * Which outside sign-in providers this server has been set up for, and whether it can email a password reset.
  */
 export type ExternalProviders = {
     /**
      * Whether the Google endpoints work. When false they answer with a not-configured problem.
      */
     google: boolean;
+    /**
+     * Whether the server can send email. When false the password reset request answers with a not-configured problem.
+     */
+    passwordReset: boolean;
 };
 
 /**
@@ -2295,6 +2299,76 @@ export type PantryUseRowDetail = {
 };
 
 /**
+ * Sets or changes the signed-in account's password.
+ */
+export type PasswordChange = {
+    /**
+     * The password it has now. Needed only when it has one.
+     */
+    currentPassword: null | string;
+    /**
+     * 12 to 128 characters, counted as typed.
+     */
+    newPassword: null | string;
+};
+
+/**
+ * An email and password to sign in with.
+ */
+export type PasswordCredentials = {
+    /**
+     * The account's email, in any case.
+     */
+    email: null | string;
+    /**
+     * The password as typed.
+     */
+    password: null | string;
+};
+
+/**
+ * Who is registering with a password.
+ */
+export type PasswordRegistration = {
+    /**
+     * The address to register under.
+     */
+    email: null | string;
+    /**
+     * What the household calls them.
+     */
+    displayName: null | string;
+    /**
+     * 12 to 128 characters, counted as typed.
+     */
+    password: null | string;
+};
+
+/**
+ * Sets a new password with the token from an emailed link.
+ */
+export type PasswordResetChange = {
+    /**
+     * The token after the `#` of the link.
+     */
+    token: null | string;
+    /**
+     * 12 to 128 characters, counted as typed.
+     */
+    newPassword: null | string;
+};
+
+/**
+ * Asks for a link to set a new password to be emailed.
+ */
+export type PasswordResetRequest = {
+    /**
+     * The account's email, in any case.
+     */
+    email: null | string;
+};
+
+/**
  * Where a recipe's photo stands.
  */
 export type PhotoState = 'Processing' | 'Ready' | 'Failed';
@@ -3450,6 +3524,10 @@ export type SignInMethods = {
      * The outside identities linked to it, oldest first.
      */
     externalLogins: Array<ExternalLoginSummary>;
+    /**
+     * Whether it has a password.
+     */
+    password: boolean;
 };
 
 /**
@@ -4284,6 +4362,209 @@ export type FinishSignInResponses = {
 
 export type FinishSignInResponse = FinishSignInResponses[keyof FinishSignInResponses];
 
+export type RegisterWithPasswordData = {
+    /**
+     * The email, display name and password.
+     */
+    body: PasswordRegistration;
+    path?: never;
+    query?: never;
+    url: '/api/auth/register/password';
+};
+
+export type RegisterWithPasswordErrors = {
+    /**
+     * The email, display name or password is not usable, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * An account already uses that email.
+     */
+    409: ProblemDetails;
+};
+
+export type RegisterWithPasswordError = RegisterWithPasswordErrors[keyof RegisterWithPasswordErrors];
+
+export type RegisterWithPasswordResponses = {
+    /**
+     * The account, now signed in.
+     */
+    200: AccountSummary;
+};
+
+export type RegisterWithPasswordResponse = RegisterWithPasswordResponses[keyof RegisterWithPasswordResponses];
+
+export type SignInWithPasswordData = {
+    /**
+     * The email and password.
+     */
+    body: PasswordCredentials;
+    path?: never;
+    query?: never;
+    url: '/api/auth/sign-in/password';
+};
+
+export type SignInWithPasswordErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * The email and password did not sign anyone in.
+     */
+    401: ProblemDetails;
+    /**
+     * Password sign-in is locked after 5 wrong passwords in a row.
+     */
+    429: ProblemDetails;
+};
+
+export type SignInWithPasswordError = SignInWithPasswordErrors[keyof SignInWithPasswordErrors];
+
+export type SignInWithPasswordResponses = {
+    /**
+     * The account, now signed in.
+     */
+    200: AccountSummary;
+};
+
+export type SignInWithPasswordResponse = SignInWithPasswordResponses[keyof SignInWithPasswordResponses];
+
+export type RequestPasswordResetData = {
+    /**
+     * The email address.
+     */
+    body: PasswordResetRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/password/reset/request';
+};
+
+export type RequestPasswordResetErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * This server sends no email.
+     */
+    404: ProblemDetails;
+};
+
+export type RequestPasswordResetError = RequestPasswordResetErrors[keyof RequestPasswordResetErrors];
+
+export type RequestPasswordResetResponses = {
+    /**
+     * Accepted. Mail is on its way if an account uses the address and has not asked too often.
+     */
+    202: unknown;
+};
+
+export type ResetPasswordData = {
+    /**
+     * The token and the new password.
+     */
+    body: PasswordResetChange;
+    path?: never;
+    query?: never;
+    url: '/api/auth/password/reset';
+};
+
+export type ResetPasswordErrors = {
+    /**
+     * The new password is not usable, which leaves the link unspent, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * The link is unknown, expired, used or replaced.
+     */
+    404: ProblemDetails;
+};
+
+export type ResetPasswordError = ResetPasswordErrors[keyof ResetPasswordErrors];
+
+export type ResetPasswordResponses = {
+    /**
+     * The password is set, and any lock on the account is cleared.
+     */
+    204: void;
+};
+
+export type ResetPasswordResponse = ResetPasswordResponses[keyof ResetPasswordResponses];
+
+export type RemovePasswordData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/password';
+};
+
+export type RemovePasswordErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The account has no password.
+     */
+    404: ProblemDetails;
+    /**
+     * It is the account's only way to sign in.
+     */
+    409: ProblemDetails;
+};
+
+export type RemovePasswordError = RemovePasswordErrors[keyof RemovePasswordErrors];
+
+export type RemovePasswordResponses = {
+    /**
+     * The password is removed.
+     */
+    204: void;
+};
+
+export type RemovePasswordResponse = RemovePasswordResponses[keyof RemovePasswordResponses];
+
+export type SetPasswordData = {
+    /**
+     * The current password, when there is one, and the new one.
+     */
+    body: PasswordChange;
+    path?: never;
+    query?: never;
+    url: '/api/auth/password';
+};
+
+export type SetPasswordErrors = {
+    /**
+     * The new password is not usable, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The current password is wrong. It counts toward the lock.
+     */
+    403: ProblemDetails;
+    /**
+     * Password sign-in is locked after 5 wrong passwords in a row.
+     */
+    429: ProblemDetails;
+};
+
+export type SetPasswordError = SetPasswordErrors[keyof SetPasswordErrors];
+
+export type SetPasswordResponses = {
+    /**
+     * The password is set.
+     */
+    204: void;
+};
+
+export type SetPasswordResponse = SetPasswordResponses[keyof SetPasswordResponses];
+
 export type SignOutData = {
     body?: never;
     path?: never;
@@ -4372,7 +4653,7 @@ export type GetSignInMethodsError = GetSignInMethodsErrors[keyof GetSignInMethod
 
 export type GetSignInMethodsResponses = {
     /**
-     * The passkey count and the linked outside logins.
+     * The passkey count, the linked outside logins and whether there is a password.
      */
     200: SignInMethods;
 };

@@ -30,6 +30,7 @@ flowchart TB
         RecipePages["DataSources.RecipePages"]
         Documents["DataSources.Documents"]
         SignalR["DataSources.SignalR"]
+        Smtp["DataSources.Smtp"]
     end
 
     Contracts["Contracts<br/>API request and response types"]
@@ -53,6 +54,7 @@ flowchart TB
     Web --> RecipePages
     Web --> Documents
     Web --> SignalR
+    Web --> Smtp
     Migrator --> Postgres
     Migrator --> Defaults
     Interactors --> Application
@@ -69,6 +71,9 @@ flowchart TB
     SignalR --> Domain
     SignalR --> Kitchen
     SignalR --> Repositories
+    Smtp --> Domain
+    Smtp --> Kitchen
+    Smtp --> Repositories
     S3 --> Domain
     S3 --> Kitchen
     S3 --> Repositories
@@ -98,12 +103,14 @@ flowchart TB
     Vue["Vue web app<br/>src/web"]
     PG[("PostgreSQL")]
     Blob[("Blob store<br/>S3 API")]
+    Mail[("Mail server<br/>SMTP")]
     Codecs["Image codecs<br/>managed, in process"]
     Sites["Public web pages<br/>HTTP, behind the address guards"]
 
     Vue -. "HTTP, generated client" .-> Web
     Postgres -. "EF Core, Npgsql" .-> PG
     S3 -. "S3 API" .-> Blob
+    Smtp -. "MailKit, SMTP" .-> Mail
     Imaging -. "Meziantou.Framework.Imaging" .-> Codecs
     PageFetcher -. "HTTP, public addresses only" .-> Sites
     ModelsBedrock -. "Bedrock Converse API" .-> Providers["Model providers<br/>Bedrock, Anthropic, OpenAI, OpenRouter, Ollama"]
@@ -116,11 +123,12 @@ flowchart TB
     AppHost -. "starts" .-> Vue
     AppHost -. "starts" .-> PG
     AppHost -. "starts" .-> Blob
+    AppHost -. "starts" .-> Mail
     Acceptance -. "drives in a browser" .-> Vue
 ```
 
 Solid arrows are project references. Dotted arrows are not: the web app calls the API over HTTP, a data source talks to its service at run time, and the AppHost starts things by path or image and references no project.
 
-`DataSources.Documents` takes the text out of an uploaded PDF (PdfPig, Apache-2.0) or Word `.docx` file (Open XML SDK, MIT) behind `IDocumentText` and is registered by the web host ([ADR 0030](../decisions/0030-importing-an-uploaded-file.md)) and reads the recipes of a Paprika export (`System.IO.Compression`, no package) behind `IPaprikaRecipes` ([ADR 0067](../decisions/0067-paprika-export-file.md)); its test project `KungFood.Documents.Tests` builds its files at run time and needs no Docker. `DataSources.Imaging` is registered by the web host; `DraftImport` calls the image processor to make the picture a vision model reads ([ADR 0031](../decisions/0031-reading-scans-and-photos-with-a-model.md)) and `RecipePhotosHandlers` calls it to make a recipe photo's sized copies and preview ([ADR 0033](../decisions/0033-recipe-photos.md)); `DataSources.Documents` also finds the pages and pictures of a file with no text behind `IDocumentPictures`. `DataSources.RecipePages` is registered by the web host; `DraftImport` calls the page reader ([ADR 0021](../decisions/0021-recipe-page-reader.md)). `DataSources.SignalR` holds the hub, the `IHouseholdNotices` adapter and `AddKungFoodSignalR`; the web host registers it and maps the hub at `/api/households/{householdId}/live` under the household member policy ([ADR 0049](../decisions/0049-live-shopping-list.md)). In development the blob store is the `floci` S3 emulator. The TypeScript port of Kitchen lives in `src/web/src/kitchen/`, so it is inside the Vue app box. Both engines read the golden tables in `src/fixtures/kitchen/`. `tools/food-weights` is a console script outside `src/` (so outside the dependency rules) that references Kitchen and writes `food-weights.json` from USDA files ([ADR 0046](../decisions/0046-food-weights.md)); its test project `KungFood.FoodWeights.Tests` needs no Docker. `DataSources.PageFetcher` fetches the page of an import and refuses any address that is not public ([ADR 0020](../decisions/0020-guarded-page-fetch.md)); its test project `KungFood.PageFetcher.Tests` serves pages from a local server and needs no Docker. `DataSources.Models` is the one `IModelGateway` over `IChatClient` and holds no vendor SDK; each provider library builds an `IChatClient` from its SDK and registers it, and cannot reference the gateway library, so the web host wires the one `Models:Provider` names ([ADR 0023](../decisions/0023-model-gateway.md)). Imports call it for page gaps, unsure lines and, with attachments, for scans and photos. Their tests, `KungFood.Models.Tests`, use a stand-in chat client and a local chat-completions server and need no Docker.
+`DataSources.Documents` takes the text out of an uploaded PDF (PdfPig, Apache-2.0) or Word `.docx` file (Open XML SDK, MIT) behind `IDocumentText` and is registered by the web host ([ADR 0030](../decisions/0030-importing-an-uploaded-file.md)) and reads the recipes of a Paprika export (`System.IO.Compression`, no package) behind `IPaprikaRecipes` ([ADR 0067](../decisions/0067-paprika-export-file.md)); its test project `KungFood.Documents.Tests` builds its files at run time and needs no Docker. `DataSources.Imaging` is registered by the web host; `DraftImport` calls the image processor to make the picture a vision model reads ([ADR 0031](../decisions/0031-reading-scans-and-photos-with-a-model.md)) and `RecipePhotosHandlers` calls it to make a recipe photo's sized copies and preview ([ADR 0033](../decisions/0033-recipe-photos.md)); `DataSources.Documents` also finds the pages and pictures of a file with no text behind `IDocumentPictures`. `DataSources.RecipePages` is registered by the web host; `DraftImport` calls the page reader ([ADR 0021](../decisions/0021-recipe-page-reader.md)). `DataSources.SignalR` holds the hub, the `IHouseholdNotices` adapter and `AddKungFoodSignalR`; the web host registers it and maps the hub at `/api/households/{householdId}/live` under the household member policy ([ADR 0049](../decisions/0049-live-shopping-list.md)). `DataSources.Smtp` sends the plain-text email of a password reset over SMTP with MailKit behind `IEmailSender` and is registered by the web host, which sends nothing when `Smtp:Host` is not set ([ADR 0120](../decisions/0120-password-reset-by-emailed-link.md)). In development the blob store is the `floci` S3 emulator and the mail server is Mailpit. The TypeScript port of Kitchen lives in `src/web/src/kitchen/`, so it is inside the Vue app box. Both engines read the golden tables in `src/fixtures/kitchen/`. `tools/food-weights` is a console script outside `src/` (so outside the dependency rules) that references Kitchen and writes `food-weights.json` from USDA files ([ADR 0046](../decisions/0046-food-weights.md)); its test project `KungFood.FoodWeights.Tests` needs no Docker. `DataSources.PageFetcher` fetches the page of an import and refuses any address that is not public ([ADR 0020](../decisions/0020-guarded-page-fetch.md)); its test project `KungFood.PageFetcher.Tests` serves pages from a local server and needs no Docker. `DataSources.Models` is the one `IModelGateway` over `IChatClient` and holds no vendor SDK; each provider library builds an `IChatClient` from its SDK and registers it, and cannot reference the gateway library, so the web host wires the one `Models:Provider` names ([ADR 0023](../decisions/0023-model-gateway.md)). Imports call it for page gaps, unsure lines and, with attachments, for scans and photos. Their tests, `KungFood.Models.Tests`, use a stand-in chat client and a local chat-completions server and need no Docker.
 
 Only the acceptance tests are drawn among the test projects: they reference the AppHost and nothing else of ours, plus `KungFood.StandIns`, a library of stand-ins for outside services (Google) that references nothing of ours, and they see the system only through the browser (`AcceptanceRules`). The other test projects are described in [tests/README.md](../../tests/README.md).

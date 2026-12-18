@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace KungFood.Web.Auth;
 
@@ -13,7 +14,10 @@ internal static class AuthHosting
     public const string RequestHeaderValue = "1";
     private const string ApiPrefix = "/api";
 
-    public static WebApplicationBuilder AddAuth(this WebApplicationBuilder builder)
+    public static WebApplicationBuilder AddAuth(
+        this WebApplicationBuilder builder,
+        bool passwordReset
+    )
     {
         var passkeys = builder
             .Configuration.GetSection(PasskeysOptions.Section)
@@ -40,6 +44,14 @@ internal static class AuthHosting
             .Services.AddIdentityCore<SessionAccount>()
             .AddUserStore<AccountStore>()
             .AddSignInManager();
+        builder.Services.Configure<PasswordHasherOptions>(options =>
+            options.IterationCount = 210_000
+        );
+        builder.Services.AddSingleton(provider => new PasswordSecrets(
+            new PasswordHasher<SessionAccount>(
+                provider.GetRequiredService<IOptions<PasswordHasherOptions>>()
+            )
+        ));
         // Our own rules for an account's details are the handlers', and Identity must not look names up in the store.
         builder.Services.RemoveAll<IUserValidator<SessionAccount>>();
 
@@ -84,7 +96,9 @@ internal static class AuthHosting
         );
 
         var google = GoogleSettings.From(builder.Configuration);
-        builder.Services.AddSingleton(new ExternalProviders(Google: google is not null));
+        builder.Services.AddSingleton(
+            new ExternalProviders(Google: google is not null, PasswordReset: passwordReset)
+        );
         if (google is not null)
             builder.Services.AddAuthentication().AddGoogleSignIn(google);
 

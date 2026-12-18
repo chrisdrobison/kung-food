@@ -16,6 +16,8 @@ internal sealed class SystemUnderTest : IAsyncDisposable
 
     public Uri WebAddress { get; private set; } = null!;
 
+    public Uri MailAddress { get; private set; } = null!;
+
     public async Task StartAsync()
     {
         using var cts = new CancellationTokenSource(StartupTimeout);
@@ -46,6 +48,7 @@ internal sealed class SystemUnderTest : IAsyncDisposable
             cts.Token
         );
         WebAddress = _app.GetEndpoint("web", "http");
+        MailAddress = _app.GetEndpoint("mailpit", "inbox");
     }
 
     public async ValueTask DisposeAsync()

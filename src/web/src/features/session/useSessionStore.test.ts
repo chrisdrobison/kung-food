@@ -237,6 +237,46 @@ describe('session store', () => {
     })
   })
 
+  describe('with a password', () => {
+    it('registers with a password, without a passkey prompt, and signs the account in', async () => {
+      route({ 'POST /api/auth/register/password': () => Response.json(cook) })
+      const session = useSessionStore()
+      expect(await session.registerWithPassword('cook@example.com', 'Cook', 'correct horse battery')).toBeNull()
+      expect(session.status).toBe('signedIn')
+      expect(session.account).toEqual(cook)
+      expect(browser.create).not.toHaveBeenCalled()
+    })
+
+    it('ties a refused length to the password and a taken email to the email', async () => {
+      const session = useSessionStore()
+      route({ 'POST /api/auth/register/password': () => problem(400, 'password-invalid', 'A password has 12 to 128 characters.') })
+      expect(await session.registerWithPassword('cook@example.com', 'Cook', 'short')).toEqual({
+        field: 'password',
+        message: 'A password has 12 to 128 characters.',
+      })
+      route({ 'POST /api/auth/register/password': () => problem(409, 'email-taken', 'An account already uses that email.') })
+      expect(await session.registerWithPassword('cook@example.com', 'Cook', 'correct horse battery')).toMatchObject({ field: 'email' })
+      expect(session.status).toBe('unknown')
+    })
+
+    it('signs in with an email and password and stays signed out on a refusal', async () => {
+      const session = useSessionStore()
+      route({ 'POST /api/auth/sign-in/password': () => problem(401, 'sign-in-failed', 'That email and password did not sign you in.') })
+      expect(await session.signInWithPassword('cook@example.com', 'wrong password!')).toEqual({
+        message: 'That email and password did not sign you in.',
+      })
+      expect(session.status).toBe('unknown')
+      route({ 'POST /api/auth/sign-in/password': () => Response.json(cook) })
+      expect(await session.signInWithPassword('cook@example.com', 'correct horse battery')).toBeNull()
+      expect(session.status).toBe('signedIn')
+    })
+
+    it('says the API cannot be reached, without raw error text', async () => {
+      fetchStub.mockRejectedValue(new TypeError('Failed to fetch'))
+      expect((await useSessionStore().signInWithPassword('cook@example.com', 'x'))?.message).toMatch(/reach Kung Food/)
+    })
+  })
+
   it('becomes signed out when the API later answers 401 to a signed-in person', async () => {
     route(ceremonies, { 'GET /api/households': () => problem(401, 'unauthorised', 'Sign in.') })
     const session = useSessionStore()

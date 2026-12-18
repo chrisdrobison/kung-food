@@ -15,6 +15,7 @@ internal static class RunHooks
         _system = new SystemUnderTest();
         await _system.StartAsync();
         AcceptanceRun.WebAddress = _system.WebAddress;
+        AcceptanceRun.MailAddress = _system.MailAddress;
 
         Assertions.SetDefaultExpectTimeout(Device.PatienceMs);
         _playwright = await Playwright.CreateAsync();

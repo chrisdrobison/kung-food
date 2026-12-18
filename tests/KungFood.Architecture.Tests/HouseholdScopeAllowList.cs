@@ -35,6 +35,18 @@ public static class HouseholdScopeAllowList
             [typeof(LinkExternalLogin)] = AccountBelongsToAPerson,
             [typeof(ListExternalLogins)] = AccountBelongsToAPerson,
             [typeof(UnlinkExternalLogin)] = AccountBelongsToAPerson,
+            [typeof(FindPasswordByEmail)] = AccountBelongsToAPerson,
+            [typeof(FindPasswordOfAccount)] = AccountBelongsToAPerson,
+            [typeof(RecordPasswordAttempt)] = AccountBelongsToAPerson,
+            [typeof(SetPassword)] = AccountBelongsToAPerson,
+            [typeof(RemovePassword)] = AccountBelongsToAPerson,
+            [typeof(RequestPasswordReset)] =
+                "Made by someone who cannot sign in; the email names an account, which belongs to a person, not to a household.",
+            [typeof(ResetPassword)] =
+                "Made by someone who cannot sign in; the token in the emailed link names the account and is the only credential.",
+            [typeof(HasPassword)] = AccountBelongsToAPerson,
+            [typeof(RegisterAccountWithPassword)] =
+                "The account exists before any household; registering it starts its first.",
             [typeof(RegisterAccount)] =
                 "The account exists before any household; registering it starts its first.",
             [typeof(ResolveCaller)] =
@@ -75,6 +87,16 @@ public static class HouseholdScopeAllowList
     public static IReadOnlyList<PortExemption> Ports { get; } =
     [
         new(typeof(IAccountRepository), null, "Accounts belong to people, not to households."),
+        new(
+            typeof(IPasswordResetRepository),
+            null,
+            "Keeps the reset links of accounts, which belong to people, not to households."
+        ),
+        new(
+            typeof(IEmailSender),
+            null,
+            "Sends the message it is handed and keeps nothing, so it has no household data to scope."
+        ),
         new(
             typeof(IFoodCatalogue),
             null,

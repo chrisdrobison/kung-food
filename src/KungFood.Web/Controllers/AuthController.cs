@@ -4,6 +4,7 @@ using KungFood.Application.Accounts;
 using KungFood.Contracts;
 using KungFood.Domain.Accounts;
 using KungFood.Web.Auth;
+using KungFood.Web.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -11,13 +12,15 @@ using Wolverine;
 
 namespace KungFood.Web.Controllers;
 
-/// <summary>Registers an account with a passkey, signs it in and out, and says who is signed in.</summary>
+/// <summary>Registers an account with a passkey or a password, signs it in and out, sets, removes or resets its password, and says who is signed in.</summary>
 [ApiController]
 [Route("/api/auth")]
 public sealed class AuthController(
     IMessageBus bus,
     SignInManager<SessionAccount> signIn,
     ExternalProviders providers,
+    PasswordSecrets passwords,
+    IConfiguration configuration,
     ILogger<AuthController> logger
 ) : ControllerBase
 {
@@ -144,6 +147,227 @@ public sealed class AuthController(
             : Refuse(Problems.SignInFailed, "That passkey did not sign you in.");
     }
 
+    /// <summary>Creates an account with an email and a password, with the household it owns, and signs it in.</summary>
+    /// <param name="request">The email, display name and password.</param>
+    /// <response code="200">The account, now signed in.</response>
+    /// <response code="400">The email, display name or password is not usable, or the request header is missing.</response>
+    /// <response code="409">An account already uses that email.</response>
+    [HttpPost("register/password", Name = "RegisterWithPassword")]
+    [AllowAnonymous]
+    [ProducesResponseType<AccountSummary>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<AccountSummary>> RegisterWithPassword(
+        PasswordRegistration request,
+        CancellationToken cancellationToken
+    )
+    {
+        var started = await bus.InvokeAsync<Result<Account>>(
+            new StartRegistration(request.Email ?? "", request.DisplayName ?? ""),
+            cancellationToken
+        );
+        if (started.IsFailed)
+            return Refused(started);
+
+        if (!PasswordRules.IsAcceptable(request.Password ?? ""))
+            return PasswordInvalid();
+
+        var account = started.Value;
+        var registered = await bus.InvokeAsync<Result>(
+            new RegisterAccountWithPassword(
+                account.Id,
+                account.Email,
+                account.DisplayName,
+                passwords.Hash(request.Password!)
+            ),
+            cancellationToken
+        );
+        if (registered.IsFailed)
+            return Refused(registered);
+
+        await signIn.SignInAsync(account.ToSession(), isPersistent: true);
+        return Ok(Summarise(account));
+    }
+
+    /// <summary>Signs in with an email and a password. An unknown email, an account with no password and a wrong password are the same 401.</summary>
+    /// <param name="request">The email and password.</param>
+    /// <response code="200">The account, now signed in.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">The email and password did not sign anyone in.</response>
+    /// <response code="429">Password sign-in is locked after 5 wrong passwords in a row.</response>
+    [HttpPost("sign-in/password", Name = "SignInWithPassword")]
+    [AllowAnonymous]
+    [ProducesResponseType<AccountSummary>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status429TooManyRequests,
+        Problems.ContentType
+    )]
+    public async Task<ActionResult<AccountSummary>> SignInWithPassword(
+        PasswordCredentials request,
+        CancellationToken cancellationToken
+    )
+    {
+        var password = request.Password ?? "";
+        var found = await bus.InvokeAsync<Result<PasswordToCheck>>(
+            new FindPasswordByEmail(request.Email ?? ""),
+            cancellationToken
+        );
+        if (found.IsFailed)
+        {
+            if (found.HasError<PasswordLocked>())
+                return Refused(found);
+
+            passwords.MatchNothing(password);
+            return PasswordNotAccepted();
+        }
+
+        var id = found.Value.AccountId;
+        var matches = passwords.Matches(found.Value.Hash, password);
+        var recorded = await bus.InvokeAsync<Result>(
+            new RecordPasswordAttempt(id, matches),
+            cancellationToken
+        );
+        if (recorded.IsFailed)
+            return Refused(recorded);
+        if (!matches)
+            return PasswordNotAccepted();
+
+        var read = await bus.InvokeAsync<Result<Account>>(new GetAccount(id), cancellationToken);
+        if (read.IsFailed)
+            return PasswordNotAccepted();
+
+        await signIn.SignInAsync(read.Value.ToSession(), isPersistent: true);
+        return Ok(Summarise(read.Value));
+    }
+
+    /// <summary>Emails the account that uses an address a link to set a new password. It answers 202 whether or not an account does, so it does not say who has one.</summary>
+    /// <param name="request">The email address.</param>
+    /// <response code="202">Accepted. Mail is on its way if an account uses the address and has not asked too often.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="404">This server sends no email.</response>
+    [HttpPost("password/reset/request", Name = "RequestPasswordReset")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> RequestPasswordReset(
+        PasswordResetRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!providers.PasswordReset)
+            return Refuse(Problems.EmailNotConfigured, "This server does not send email.");
+
+        await bus.InvokeAsync<Result>(
+            new RequestPasswordReset(
+                request.Email ?? "",
+                $"{PublicOrigin.From(configuration)}/reset-password"
+            ),
+            cancellationToken
+        );
+        return Accepted();
+    }
+
+    /// <summary>Sets a new password with the token of an emailed link, and spends the link. It does not sign anyone in.</summary>
+    /// <param name="request">The token and the new password.</param>
+    /// <response code="204">The password is set, and any lock on the account is cleared.</response>
+    /// <response code="400">The new password is not usable, which leaves the link unspent, or the request header is missing.</response>
+    /// <response code="404">The link is unknown, expired, used or replaced.</response>
+    [HttpPost("password/reset", Name = "ResetPassword")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> ResetPassword(
+        PasswordResetChange request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!PasswordRules.IsAcceptable(request.NewPassword ?? ""))
+            return PasswordInvalid();
+
+        var reset = await bus.InvokeAsync<Result>(
+            new ResetPassword(request.Token ?? "", passwords.Hash(request.NewPassword!)),
+            cancellationToken
+        );
+        return reset.IsSuccess ? NoContent() : Refused(reset);
+    }
+
+    /// <summary>Sets the signed-in account's password, or changes it. An account that has one must send the current one.</summary>
+    /// <param name="request">The current password, when there is one, and the new one.</param>
+    /// <response code="204">The password is set.</response>
+    /// <response code="400">The new password is not usable, or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="403">The current password is wrong. It counts toward the lock.</response>
+    /// <response code="429">Password sign-in is locked after 5 wrong passwords in a row.</response>
+    [HttpPut("password", Name = "SetPassword")]
+    [Authorize(Policy = SignedInPolicy.Name)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status429TooManyRequests,
+        Problems.ContentType
+    )]
+    public async Task<ActionResult> SetPassword(
+        PasswordChange request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!PasswordRules.IsAcceptable(request.NewPassword ?? ""))
+            return PasswordInvalid();
+
+        var id = User.AccountId();
+        var current = await bus.InvokeAsync<Result<PasswordToCheck>>(
+            new FindPasswordOfAccount(id),
+            cancellationToken
+        );
+        if (current.HasError<PasswordLocked>())
+            return Refused(current);
+
+        if (current.IsSuccess)
+        {
+            var matches = passwords.Matches(current.Value.Hash, request.CurrentPassword ?? "");
+            var recorded = await bus.InvokeAsync<Result>(
+                new RecordPasswordAttempt(id, matches),
+                cancellationToken
+            );
+            if (recorded.IsFailed)
+                return Refused(recorded);
+            if (!matches)
+                return Refuse(Problems.CurrentPasswordWrong, "That is not the current password.");
+        }
+
+        var set = await bus.InvokeAsync<Result>(
+            new SetPassword(id, passwords.Hash(request.NewPassword!)),
+            cancellationToken
+        );
+        return set.IsSuccess ? NoContent() : Refused(set);
+    }
+
+    /// <summary>Removes the signed-in account's password. An account keeps at least one way to sign in.</summary>
+    /// <response code="204">The password is removed.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">The account has no password.</response>
+    /// <response code="409">It is the account's only way to sign in.</response>
+    [HttpDelete("password", Name = "RemovePassword")]
+    [Authorize(Policy = SignedInPolicy.Name)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> RemovePassword(CancellationToken cancellationToken)
+    {
+        var removed = await bus.InvokeAsync<Result>(
+            new RemovePassword(User.AccountId()),
+            cancellationToken
+        );
+        return removed.IsSuccess ? NoContent() : Refused(removed);
+    }
+
     /// <summary>Ends the session.</summary>
     /// <response code="204">Signed out.</response>
     /// <response code="400">The request header is missing.</response>
@@ -183,7 +407,7 @@ public sealed class AuthController(
     public ActionResult<ExternalProviders> Providers() => Ok(providers);
 
     /// <summary>Lists the ways the signed-in account can sign in.</summary>
-    /// <response code="200">The passkey count and the linked outside logins.</response>
+    /// <response code="200">The passkey count, the linked outside logins and whether there is a password.</response>
     /// <response code="401">Nobody is signed in, or the account no longer exists.</response>
     [HttpGet("sign-in-methods", Name = "GetSignInMethods")]
     [Authorize(Policy = SignedInPolicy.Name)]
@@ -204,6 +428,7 @@ public sealed class AuthController(
             new ListExternalLogins(id),
             cancellationToken
         );
+        var password = await bus.InvokeAsync<Result<bool>>(new HasPassword(id), cancellationToken);
         return Ok(
             new SignInMethods(
                 passkeys.Value.Count,
@@ -213,7 +438,8 @@ public sealed class AuthController(
                         l.Subject,
                         l.LinkedAt
                     )),
-                ]
+                ],
+                password.Value
             )
         );
     }
@@ -265,6 +491,15 @@ public sealed class AuthController(
     private ObjectResult Refuse(Problem problem, string detail) =>
         StatusCode(problem.Status, problem.Refusing(detail));
 
+    private ObjectResult PasswordInvalid() =>
+        Refuse(
+            Problems.PasswordInvalid,
+            $"A password has {PasswordRules.MinLength} to {PasswordRules.MaxLength} characters."
+        );
+
+    private ObjectResult PasswordNotAccepted() =>
+        Refuse(Problems.SignInFailed, "That email and password did not sign you in.");
+
     private ObjectResult PasskeyRejected() =>
         Refuse(Problems.PasskeyRejected, "That passkey could not be verified. Try again.");
 
@@ -288,6 +523,15 @@ public sealed class AuthController(
             LastSignInMethod => Refuse(
                 Problems.LastSignInMethod,
                 "This is the only way to sign in, so it cannot be removed."
+            ),
+            NoPassword => Refuse(Problems.NoPassword, "This account has no password."),
+            PasswordResetNotUsable => Refuse(
+                Problems.PasswordResetNotUsable,
+                "That link no longer works. Ask for a new one."
+            ),
+            PasswordLocked => Refuse(
+                Problems.PasswordLocked,
+                "Too many wrong passwords. Try again in 15 minutes, or sign in another way."
             ),
             NoSuchAccount => Unauthorized(),
             _ => StatusCode(StatusCodes.Status500InternalServerError),

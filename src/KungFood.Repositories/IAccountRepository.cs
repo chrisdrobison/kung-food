@@ -3,7 +3,7 @@ using KungFood.Domain.Households;
 
 namespace KungFood.Repositories;
 
-/// <summary>Where accounts, their passkeys and their external logins are kept.</summary>
+/// <summary>Where accounts, their passkeys, their external logins and their passwords are kept.</summary>
 public interface IAccountRepository
 {
     /// <summary>Whether an account already uses this email, whatever its case.</summary>
@@ -25,8 +25,19 @@ public interface IAccountRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Keeps a new account, its password and the household it owns together. False, with nothing kept, when the email is already in use.</summary>
+    Task<bool> RegisterAsync(
+        Account account,
+        StoredPassword password,
+        Household household,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>The account with this id, or null when there is none.</summary>
     Task<Account?> FindAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>The account that uses this email, whatever its case, or null when none does.</summary>
+    Task<Account?> FindByEmailAsync(string email, CancellationToken cancellationToken = default);
 
     /// <summary>The account that owns the passkey with this credential id, or null when none does.</summary>
     Task<Account?> FindByPasskeyAsync(
@@ -86,6 +97,46 @@ public interface IAccountRepository
         Guid accountId,
         string provider,
         string subject,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>The account's password, or null when it has none.</summary>
+    Task<StoredPassword?> PasswordAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>The password of the account that uses this email, with the account's id, or null when no account has both.</summary>
+    Task<(Guid AccountId, StoredPassword Password)?> PasswordByEmailAsync(
+        string email,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Gives the account this password, replacing any it had and clearing the wrong-password count. False when the account does not exist.</summary>
+    Task<bool> SetPasswordAsync(
+        Guid accountId,
+        string hash,
+        DateTimeOffset setAt,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Adds one wrong password to the count and sets the lock when the count reaches the limit, in one statement, so attempts at the same moment are all counted. Returns the lock's end.</summary>
+    Task<DateTimeOffset?> RecordWrongPasswordAsync(
+        Guid accountId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Clears the wrong-password count unless the account is locked at <paramref name="now"/>. False when it is locked or has no password.</summary>
+    Task<bool> RecordRightPasswordAsync(
+        Guid accountId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Removes the password, unless it is the account's only way to sign in. Takes the same lock as the other removals.</summary>
+    Task<SignInMethodRemoval> RemovePasswordAsync(
+        Guid accountId,
         CancellationToken cancellationToken = default
     );
 }

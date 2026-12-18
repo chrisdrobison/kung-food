@@ -3,6 +3,7 @@ using KungFood.Application.Accounts;
 using KungFood.Domain.Accounts;
 using KungFood.Domain.Households;
 using KungFood.Repositories;
+using Microsoft.Extensions.Logging;
 using Wolverine.Attributes;
 
 namespace KungFood.Interactors.Accounts;
@@ -47,6 +48,172 @@ public static class AccountHandlers
             ? Result.Ok()
             : Result.Fail(new EmailTaken());
     }
+
+    public static async Task<Result> Handle(
+        RegisterAccountWithPassword command,
+        IAccountRepository accounts,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    )
+    {
+        var email = AccountRules.CleanEmail(command.Email);
+        var displayName = AccountRules.CleanDisplayName(command.DisplayName);
+
+        if (Refusal(email, displayName) is { } refusal)
+            return Result.Fail(refusal);
+
+        var account = new Account(command.Id, email, displayName);
+        var household = Household.StartedBy(account, Guid.CreateVersion7());
+        var password = new StoredPassword(command.PasswordHash, time.GetUtcNow(), 0, null);
+
+        return await accounts.RegisterAsync(account, password, household, cancellationToken)
+            ? Result.Ok()
+            : Result.Fail(new EmailTaken());
+    }
+
+    public static async Task<Result<PasswordToCheck>> Handle(
+        FindPasswordByEmail query,
+        IAccountRepository accounts,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        await accounts.PasswordByEmailAsync(AccountRules.CleanEmail(query.Email), cancellationToken)
+            is var (accountId, password)
+            ? ToCheck(accountId, password, time)
+            : Result.Fail<PasswordToCheck>(new NoPassword());
+
+    public static async Task<Result<PasswordToCheck>> Handle(
+        FindPasswordOfAccount query,
+        IAccountRepository accounts,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        await accounts.PasswordAsync(query.AccountId, cancellationToken) is { } password
+            ? ToCheck(query.AccountId, password, time)
+            : Result.Fail<PasswordToCheck>(new NoPassword());
+
+    public static async Task<Result> Handle(
+        RecordPasswordAttempt command,
+        IAccountRepository accounts,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = time.GetUtcNow();
+        if (await accounts.PasswordAsync(command.AccountId, cancellationToken) is not { } stored)
+            return Result.Fail(new NoPassword());
+
+        if (PasswordRules.IsLocked(stored.LockedUntil, now))
+            return Result.Fail(new PasswordLocked());
+
+        if (command.Correct)
+            return await accounts.RecordRightPasswordAsync(
+                command.AccountId,
+                now,
+                cancellationToken
+            )
+                ? Result.Ok()
+                : Result.Fail(new PasswordLocked());
+
+        var until = await accounts.RecordWrongPasswordAsync(
+            command.AccountId,
+            now,
+            cancellationToken
+        );
+        return PasswordRules.IsLocked(until, now) ? Result.Fail(new PasswordLocked()) : Result.Ok();
+    }
+
+    public static async Task<Result> Handle(
+        SetPassword command,
+        IAccountRepository accounts,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        await accounts.SetPasswordAsync(
+            command.AccountId,
+            command.PasswordHash,
+            time.GetUtcNow(),
+            cancellationToken
+        )
+            ? Result.Ok()
+            : Result.Fail(new NoSuchAccount());
+
+    public static async Task<Result> Handle(
+        RequestPasswordReset command,
+        IAccountRepository accounts,
+        IPasswordResetRepository resets,
+        IEmailSender mail,
+        TimeProvider time,
+        ILoggerFactory logs,
+        CancellationToken cancellationToken
+    )
+    {
+        var email = AccountRules.CleanEmail(command.Email);
+        if (
+            !AccountRules.IsEmail(email)
+            || await accounts.FindByEmailAsync(email, cancellationToken) is not { } account
+        )
+            return Result.Ok();
+
+        var now = time.GetUtcNow();
+        var issued = PasswordResetRules.Issue(Guid.CreateVersion7(), account.Id, now);
+        var kept = await resets.KeepAsync(
+            issued.Reset,
+            PasswordResetRules.HashOf(issued.Token)!,
+            now - PasswordResetRules.Window,
+            PasswordResetRules.MaxRequests,
+            cancellationToken
+        );
+        if (!kept)
+            return Result.Ok();
+
+        var link = PasswordResetRules.LinkTo(command.PageAddress, issued.Token);
+        try
+        {
+            await mail.SendAsync(
+                PasswordResetRules.MailFor(account.Email, link),
+                cancellationToken
+            );
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Only the kind of failure: the exception's own text could carry what was being sent.
+            logs.CreateLogger("KungFood.Interactors.Accounts.AccountHandlers")
+                .LogWarning(
+                    "A password reset email to account {AccountId} was not sent: {Failure}",
+                    account.Id,
+                    e.GetType().Name
+                );
+        }
+
+        return Result.Ok();
+    }
+
+    public static async Task<Result> Handle(
+        ResetPassword command,
+        IPasswordResetRepository resets,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        PasswordResetRules.HashOf(command.Token) is { } hash
+        && await resets.UseAsync(hash, command.PasswordHash, time.GetUtcNow(), cancellationToken)
+            ? Result.Ok()
+            : Result.Fail(new PasswordResetNotUsable());
+
+    public static async Task<Result> Handle(
+        RemovePassword command,
+        IAccountRepository accounts,
+        CancellationToken cancellationToken
+    ) =>
+        Refusal<NoPassword>(
+            await accounts.RemovePasswordAsync(command.AccountId, cancellationToken)
+        );
+
+    public static async Task<Result<bool>> Handle(
+        HasPassword query,
+        IAccountRepository accounts,
+        CancellationToken cancellationToken
+    ) => Result.Ok(await accounts.PasswordAsync(query.AccountId, cancellationToken) is not null);
 
     public static async Task<Result<Account>> Handle(
         GetAccount query,
@@ -207,6 +374,15 @@ public static class AccountHandlers
         IAccountRepository accounts,
         CancellationToken cancellationToken
     ) => Result.Ok(await accounts.ExternalLoginsAsync(query.AccountId, cancellationToken));
+
+    private static Result<PasswordToCheck> ToCheck(
+        Guid accountId,
+        StoredPassword password,
+        TimeProvider time
+    ) =>
+        PasswordRules.IsLocked(password.LockedUntil, time.GetUtcNow())
+            ? Result.Fail<PasswordToCheck>(new PasswordLocked())
+            : Result.Ok(new PasswordToCheck(accountId, password.Hash));
 
     private static Result Refusal<TMissing>(SignInMethodRemoval removal)
         where TMissing : Error, new() =>

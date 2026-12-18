@@ -18,13 +18,20 @@ internal sealed class EdgeOnlySite : IDisposable
     private readonly WebApplicationFactory<Program> _site;
     private readonly List<(Guid Account, Guid Household)> _members = [];
 
-    public EdgeOnlySite()
+    public EdgeOnlySite(bool sendsEmail = false)
     {
         Bus.WhenInvokedMessageOf<ResolveCaller>(asked =>
                 !_members.Contains((asked.AccountId, asked.HouseholdId))
             )
             .RespondWith(Result.Fail<Caller>(new NoSuchHousehold()));
         _site = new BuiltSite().WithWebHostBuilder(builder =>
+        {
+            if (sendsEmail)
+            {
+                builder.UseSetting("Smtp:Host", "mail.example.test");
+                builder.UseSetting("Smtp:From", "Kung Food <kungfood@example.test>");
+            }
+
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IMessageBus>();
@@ -42,8 +49,8 @@ internal sealed class EdgeOnlySite : IDisposable
                     options.DefaultAuthenticateScheme = TestAccountAuthentication.Name;
                     options.DefaultChallengeScheme = TestAccountAuthentication.Name;
                 });
-            })
-        );
+            });
+        });
     }
 
     public TestMessageContext Bus { get; } = new();

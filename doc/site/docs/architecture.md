@@ -83,7 +83,7 @@ It calls the API only through a client generated from the API's OpenAPI document
 
 ## Aspire runs everything
 
-The Aspire AppHost declares and starts the whole system: Postgres, a local S3 emulator, the migrator, the API and the web app. The integration and acceptance tests start the same AppHost, so tests run what developers run.
+The Aspire AppHost declares and starts the whole system: Postgres, a local S3 emulator, Mailpit to catch email, the migrator, the API and the web app. The integration and acceptance tests start the same AppHost, so tests run what developers run.
 
 ## Read more
 

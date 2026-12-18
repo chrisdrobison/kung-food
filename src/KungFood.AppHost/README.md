@@ -1,6 +1,6 @@
 # KungFood.AppHost
 
-The Aspire app host. It starts the whole system: Postgres (`pgvector/pgvector`, tag `pg18`), an S3 emulator (`floci/floci`), the Migrator, the API and the Vite dev server for the web app. Start the system through it, never by hand ([hard rule 7](../../CLAUDE.md#hard-rules)).
+The Aspire app host. It starts the whole system: Postgres (`pgvector/pgvector`, tag `pg18`), an S3 emulator (`floci/floci`), Mailpit (`axllent/mailpit`, which catches the email the API sends: its inbox is the `Inbox` link on the `mailpit` resource in the dashboard and its REST API is the same address under `/api/v1`), the Migrator, the API and the Vite dev server for the web app. Start the system through it, never by hand ([hard rule 7](../../CLAUDE.md#hard-rules)).
 
 ## References
 
@@ -9,7 +9,7 @@ No project reference (`DependencyRules`). It adds projects by path, for example 
 ## Rules
 
 1. Any new dependency of the system is declared here. Google sign-in's `google-client-id` and `google-client-secret` parameters are declared only when `Parameters:google-client-id` is set, so a system without them starts; see [Setting up Google sign-in](../KungFood.Web/README.md#setting-up-google-sign-in).
-2. The API starts only after the Migrator has finished and the bucket exists.
+2. The API starts only after the Migrator has finished, the bucket exists and Mailpit is ready.
 3. Tests that need infrastructure start this same host through `Aspire.Hosting.Testing` (`RunningSystem` in `KungFood.Integration.Tests`, `SystemUnderTest` in `KungFood.Acceptance`).
 
 ## Where things go

@@ -56,6 +56,7 @@ public static class PostgresServices
         builder.Services.AddScoped<IDataProtectionKeyStore, DataProtectionKeyStore>();
         builder.Services.AddScoped<IOAuthConnectionRepository, OAuthConnectionRepository>();
         builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+        builder.Services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         builder.Services.AddScoped<IHouseholdRepository, HouseholdRepository>();
         builder.Services.AddScoped<IEaterRepository, EaterRepository>();
         builder.Services.AddScoped<IInvitationRepository, InvitationRepository>();

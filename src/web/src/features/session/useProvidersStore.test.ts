@@ -41,6 +41,22 @@ describe('providers store', () => {
     expect(providers.google).toBe(false)
   })
 
+  it('offers a password reset only when the server says it can send email', async () => {
+    fetchStub.mockResolvedValue(Response.json({ google: false, passwordReset: true }))
+    const providers = useProvidersStore()
+    expect(providers.passwordReset).toBe(false)
+    await providers.load()
+    expect(providers.passwordReset).toBe(true)
+    expect(providers.google).toBe(false)
+  })
+
+  it('offers no password reset when the server cannot be asked', async () => {
+    fetchStub.mockRejectedValue(new TypeError('Failed to fetch'))
+    const providers = useProvidersStore()
+    await providers.load()
+    expect(providers.passwordReset).toBe(false)
+  })
+
   it('asks again after a failure', async () => {
     fetchStub.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     const providers = useProvidersStore()

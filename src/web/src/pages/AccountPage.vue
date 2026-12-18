@@ -15,6 +15,7 @@ import ConnectClaudeSection from '@/features/mcp/ConnectClaudeSection.vue'
 import OAuthConnectionsSection from '@/features/mcp/OAuthConnectionsSection.vue'
 import ModelUsageSection from '@/features/models/ModelUsageSection.vue'
 import GoogleSignInRows from '@/features/session/GoogleSignInRows.vue'
+import PasswordRow from '@/features/session/PasswordRow.vue'
 import { googleProblemIn } from '@/features/session/googleSignIn'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import { useSignInMethodsStore } from '@/features/session/useSignInMethodsStore'
@@ -95,6 +96,7 @@ onMounted(async () => {
         <AppAlert v-if="methods.failed" tone="caution">Could not load your sign-in methods. Check your connection and reload.</AppAlert>
         <AccountRows v-else-if="methods.methods">
           <AccountRow name="Passkeys">{{ passkeyWords }}</AccountRow>
+          <PasswordRow />
           <GoogleSignInRows />
         </AccountRows>
       </AccountSection>
