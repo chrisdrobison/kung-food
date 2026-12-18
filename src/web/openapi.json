@@ -14189,6 +14189,17 @@
                 "$ref": "#/components/schemas/IngredientWeightDetail"
               }
             ]
+          },
+          "subRecipe": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The recipe of the household the line uses, with its title now, or null. In the lines of a history comparison its title is empty.",
+                "$ref": "#/components/schemas/SubRecipeDetail"
+              }
+            ]
           }
         }
       },
@@ -14833,6 +14844,14 @@
               "string"
             ],
             "description": "A name for this line in this request, unique within it, so a step\u0027s link can point at the line by \u0060lineRef\u0060 before it has an id."
+          },
+          "subRecipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.",
+            "format": "uuid"
           }
         }
       },
@@ -16814,6 +16833,7 @@
           "IngredientLineMoved",
           "IngredientAmountChanged",
           "IngredientFoodChanged",
+          "IngredientSubRecipeChanged",
           "IngredientNoteChanged",
           "IngredientTextChanged",
           "StepGroupAdded",
@@ -18190,6 +18210,24 @@
         "type": "string",
         "description": "How much of a food the household has in a location."
       },
+      "SubRecipeDetail": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the recipe the line uses.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "That recipe\u0027s title now. Worked out when the recipe is read, never stored."
+          }
+        }
+      },
       "SubstituteSuggestionDetail": {
         "required": [
           "lineId",
@@ -18451,6 +18489,14 @@
               "string"
             ],
             "description": "A name for this line in this request, unique within it, so a step\u0027s link can point at the line by \u0060lineRef\u0060 before it has an id."
+          },
+          "subRecipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.",
+            "format": "uuid"
           }
         }
       },

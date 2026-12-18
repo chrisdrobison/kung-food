@@ -30,8 +30,15 @@ export interface LineDraft {
   corrected: boolean
   /** Editing the text just replaced the person's corrections. */
   replaced: boolean
+  /** The recipe of the household this line uses. */
+  subRecipe?: SubRecipe
   /** Set on a line read from an imported page: the text as the page gave it, and whether the parser was unsure of it. */
   imported?: { original: string; unsure: boolean; doubtful?: boolean; suggestedByAi?: boolean; pasted?: boolean; file?: boolean }
+}
+
+export interface SubRecipe {
+  id: string
+  title: string
 }
 
 export interface IngredientGroupDraft {
@@ -161,6 +168,7 @@ function draftOf(detail: RecipeDetail): RecipeDraft {
           chips,
           corrected: !read || !sameChips(chips, read),
           replaced: false,
+          ...(line.subRecipe ? { subRecipe: { id: line.subRecipe.id, title: line.subRecipe.title } } : {}),
         }
       }),
     })),
@@ -203,7 +211,8 @@ const optional = (text: string) => text.trim() || null
 
 function lineBody(line: LineDraft): NewIngredientLine {
   const none = { quantity: null, quantityTo: null, unit: null, food: null, note: null }
-  if (!line.readable) return { text: line.text, ...none }
+  const uses = line.subRecipe ? { subRecipeId: line.subRecipe.id } : {}
+  if (!line.readable) return { text: line.text, ...none, ...uses }
   const reading = readAmount(line.chips.quantity)
   const amount = reading.ok ? reading.amount : undefined
   return {
@@ -213,6 +222,7 @@ function lineBody(line: LineDraft): NewIngredientLine {
     unit: optional(line.chips.unit),
     food: optional(line.chips.food),
     note: optional(line.chips.note),
+    ...uses,
   }
 }
 
@@ -275,6 +285,12 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     if (line.imported && chip !== 'note') line.imported.doubtful = false
     line.corrected = true
     line.replaced = false
+  }
+
+  function setLineRecipe(line: LineDraft, subRecipe: SubRecipe | null) {
+    typedSincePaste()
+    if (subRecipe) line.subRecipe = { id: subRecipe.id, title: subRecipe.title }
+    else delete line.subRecipe
   }
 
   /** Drops the links to lines the recipe no longer has, so a step keeps its text and loses the link. */
@@ -563,6 +579,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     set,
     setLineText,
     setChip,
+    setLineRecipe,
     addLine,
     paste,
     undoPaste,

@@ -144,6 +144,7 @@ function addStepGroup() {
                 :group="group"
                 :index="index"
                 :errors="errors"
+                :linking="target.own && !imported ? { recipeId: recipe?.id } : undefined"
               />
             </AppSortable>
             <AppButton variant="secondary" label="Add a group" aria-label="Add a group to ingredients" @click="addIngredientGroup" />

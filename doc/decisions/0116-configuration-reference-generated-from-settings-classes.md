@@ -1,4 +1,4 @@
-# 0115: The configuration reference is generated from settings classes
+# 0116: The configuration reference is generated from settings classes
 
 Date: 2026-12-18. Status: accepted. Built by issue 414.
 

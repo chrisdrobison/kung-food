@@ -14,7 +14,7 @@ internal static class RecipeRefusals
         {
             case RecipeInvalid invalid:
                 var problem = Problems.RecipeInvalid.Refusing(
-                    $"The recipe's {invalid.Field} {invalid.Reason}."
+                    SubRecipeSentence(invalid) ?? $"The recipe's {invalid.Field} {invalid.Reason}."
                 );
                 problem.Extensions["field"] = invalid.Field;
                 return problem;
@@ -33,6 +33,17 @@ internal static class RecipeRefusals
                 return null;
         }
     }
+
+    private static string? SubRecipeSentence(RecipeInvalid invalid) =>
+        !invalid.Field.EndsWith(".subRecipeId", StringComparison.Ordinal)
+            ? null
+            : invalid.Reason switch
+            {
+                SubRecipes.NotInHousehold => "The linked recipe is not a recipe of this household.",
+                SubRecipes.Itself => "A recipe cannot use itself.",
+                SubRecipes.Loop => "That recipe already uses this one.",
+                _ => null,
+            };
 
     public static string TagReason(TagProblem problem) =>
         problem switch

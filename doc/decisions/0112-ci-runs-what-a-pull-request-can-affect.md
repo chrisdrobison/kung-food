@@ -13,7 +13,7 @@ Date: 2026-12-17. Status: accepted. Built by issue 399.
    2. `build`: a file in `build/`.
    3. `decisions`: a file in `doc/decisions/`, which the architecture tests check against the index.
    4. `problems`: `doc/problems.md`, which the web host tests compare with `Problems.cs`.
-   (Added later: see [ADR 0115](0115-configuration-reference-generated-from-settings-classes.md) for a fifth, `config`.)
+   (Added later: see [ADR 0116](0116-configuration-reference-generated-from-settings-classes.md) for a fifth, `config`.)
 2. **Every other job needs `changes`** and runs when `code` is true, or for these three when one more output is true: Build on `build`, Architecture tests on `decisions`, Web host tests on `problems`.
 3. **A change to `build/build.cs` runs only the Build job.** Every job compiles the build script, so a broken script fails whatever runs; an edit to one tier's target is not run until a pull request touches that tier, or `main`.
 4. **A push to `main` runs every job**, so what scoping skipped on a pull request is caught at the merge.
