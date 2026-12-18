@@ -27,8 +27,8 @@ const config: Config = {
     locales: ['en'],
   },
 
-  // Feature screenshots are used where the PRs that made them put them.
-  staticDirectories: ['static', '../screenshots'],
+  // The screenshots the pages name, copied from doc/screenshots by scripts/copy-screenshots.mjs.
+  staticDirectories: ['static', 'screenshots'],
 
   presets: [
     [
