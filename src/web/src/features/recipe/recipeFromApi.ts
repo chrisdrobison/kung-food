@@ -39,6 +39,7 @@ const ingredientOf = (line: IngredientLineDetail): Ingredient => {
     quantity,
     ...(weight ? { weight } : {}),
     knownFood: line.knownFood ? { id: line.knownFood.id, name: line.knownFood.name, aisle: line.knownFood.aisle } : null,
+    ...(line.subRecipe ? { subRecipe: { id: line.subRecipe.id, title: line.subRecipe.title } } : {}),
   }
 }
 
@@ -123,7 +124,6 @@ export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   ...(detail.photo ? { photo: detail.photo } : {}),
   ...(detail.cookLog ? { cookLog: detail.cookLog } : {}),
   ...(detail.foodConflicts ? { foodConflicts: detail.foodConflicts } : {}),
-  ...(detail.householdAvoidsFoods !== undefined && detail.householdAvoidsFoods !== null ? { householdAvoidsFoods: detail.householdAvoidsFoods } : {}),
   ...optionalFacts(detail),
   notes: detail.notes ?? [],
   tags: detail.tags ?? [],

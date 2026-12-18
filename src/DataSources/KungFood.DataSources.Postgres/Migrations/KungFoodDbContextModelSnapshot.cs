@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218133534_AddAccountPasswords";
+    public override string LastMigrationId => "20261218142036_AddAccountPasswords";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1529,6 +1529,9 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<BigInteger?>("QuantityToNumerator")
                     .HasColumnType("numeric");
 
+                b.Property<Guid?>("SubRecipeId")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("Text")
                     .IsRequired()
                     .HasMaxLength(1000)
@@ -1541,6 +1544,8 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("HouseholdId", "Id");
 
                 b.HasIndex("HouseholdId", "GroupId");
+
+                b.HasIndex("HouseholdId", "SubRecipeId");
 
                 b.ToTable("RecipeIngredientLines", t =>
                     {
@@ -2318,6 +2323,11 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("HouseholdId", "GroupId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("KungFood.DataSources.Postgres.Recipes.Recipe", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "SubRecipeId")
+                    .OnDelete(DeleteBehavior.SetNull);
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.Recipe", b =>

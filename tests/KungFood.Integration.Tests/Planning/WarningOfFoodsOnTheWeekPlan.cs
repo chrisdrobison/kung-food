@@ -51,7 +51,6 @@ public class WarningOfFoodsOnTheWeekPlan
         await Assert.That(meal.FoodConflicts[0].LineIds.Count).IsEqualTo(1);
         await Assert.That(Words(onlyRobin.Value.MealOn(Day(2), 0)).Single()).Contains("mushroom");
         await Assert.That(plain.Value.MealOn(Day(3), 0).FoodConflicts).IsEmpty();
-        await Assert.That((await App.Read(sam)).HouseholdAvoidsFoods).IsTrue();
     }
 
     [Test]
@@ -64,7 +63,6 @@ public class WarningOfFoodsOnTheWeekPlan
 
         var week = await App.Read(alex);
 
-        await Assert.That(week.HouseholdAvoidsFoods).IsFalse();
         await Assert.That(week.Meals.Single().FoodConflicts).IsEmpty();
         await Assert.That((await App.Read(sam)).MealOn(Day(1), 0).FoodConflicts.Count).IsEqualTo(2);
     }
@@ -105,7 +103,6 @@ public class WarningOfFoodsOnTheWeekPlan
 
         foreach (var (name, week) in answers)
         {
-            await Assert.That(week.HouseholdAvoidsFoods).IsTrue().Because(name);
             await Assert
                 .That(week.Meals.Any(m => m.RecipeId == satay.Id && m.FoodConflicts.Count > 0))
                 .IsTrue()

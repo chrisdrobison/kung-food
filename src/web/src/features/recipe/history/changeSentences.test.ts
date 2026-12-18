@@ -158,6 +158,34 @@ describe('describing a change in recipe terms', () => {
   })
 })
 
+describe('describing a change of the recipe a line uses', () => {
+  const dough = line('dough', { text: '1 batch pizza dough', food: 'pizza dough' })
+  const linked = (title: string, id = 'r1') => ({ ...dough, subRecipe: { id, title } })
+
+  it('says a line was linked to a recipe', () => {
+    expect(describeChange(change({ kind: 'IngredientSubRecipeChanged', previousLine: dough, line: linked('') }))).toBe('Linked Pizza dough to a recipe')
+  })
+
+  it('says the recipe a line uses was changed', () => {
+    expect(describeChange(change({ kind: 'IngredientSubRecipeChanged', previousLine: linked('', 'r1'), line: linked('', 'r2') }))).toBe(
+      'Changed the recipe Pizza dough links to',
+    )
+  })
+
+  it('says the link was removed', () => {
+    expect(describeChange(change({ kind: 'IngredientSubRecipeChanged', previousLine: linked(''), line: dough }))).toBe(
+      'Removed the recipe link from Pizza dough',
+    )
+  })
+
+  it('names a line with no food by its text', () => {
+    const plain = line('d', { text: '1 batch dough' })
+    expect(describeChange(change({ kind: 'IngredientSubRecipeChanged', previousLine: plain, line: { ...plain, subRecipe: { id: 'r1', title: '' } } }))).toBe(
+      'Linked 1 batch dough to a recipe',
+    )
+  })
+})
+
 describe('describing a list of changes', () => {
   it('leaves out a text change that goes with a change to the amount of the same line', () => {
     const sentences = describeChanges([

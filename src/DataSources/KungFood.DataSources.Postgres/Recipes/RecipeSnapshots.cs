@@ -148,7 +148,8 @@ internal static class RecipeSnapshots
             line.Quantity?.Hi?.Denominator.ToString(),
             line.Quantity?.Unit?.Code,
             line.Food,
-            line.Note
+            line.Note,
+            line.SubRecipeId
         );
     }
 
@@ -174,6 +175,9 @@ internal static class RecipeSnapshots
                     )
                     : Quantity.Exact(lo, unit);
         }
-        return new(line.Id, line.Text, quantity, line.Food, line.Note);
+        return new(line.Id, line.Text, quantity, line.Food, line.Note)
+        {
+            SubRecipeId = line.SubRecipeId,
+        };
     }
 }

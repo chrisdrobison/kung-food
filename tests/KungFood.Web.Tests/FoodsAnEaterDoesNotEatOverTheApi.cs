@@ -261,7 +261,6 @@ public class FoodsAnEaterDoesNotEatOverTheApi
         var plain = Guid.NewGuid();
         var satay = new Recipe(RecipeId, "Satay", [], [], McpRecipes.Day, McpRecipes.Day, 1)
         {
-            HouseholdAvoidsFoods = true,
             FoodConflicts =
             [
                 new RecipeFoodConflict(
@@ -286,7 +285,6 @@ public class FoodsAnEaterDoesNotEatOverTheApi
         var without = await site.Client(Sam)
             .GetAsync($"/api/households/{Household}/recipes/{plain}");
 
-        await Assert.That(read.GetProperty("householdAvoidsFoods").GetBoolean()).IsTrue();
         await Assert
             .That(read.GetProperty("foodConflicts").GetRawText())
             .IsEqualTo(
@@ -294,6 +292,5 @@ public class FoodsAnEaterDoesNotEatOverTheApi
             );
         var written = await without.Content.ReadAsStringAsync();
         await Assert.That(written).DoesNotContain("foodConflicts");
-        await Assert.That(written).DoesNotContain("householdAvoidsFoods");
     }
 }

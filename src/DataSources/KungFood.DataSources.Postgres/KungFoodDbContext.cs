@@ -312,6 +312,11 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             line.Property(l => l.Unit).HasMaxLength(20);
             line.Property(l => l.Food).HasMaxLength(Domain.Recipes.RecipeRules.FoodMaxLength);
             line.Property(l => l.Note).HasMaxLength(Domain.Recipes.RecipeRules.NoteMaxLength);
+            line.HasIndex(l => new { l.HouseholdId, l.SubRecipeId });
+            line.HasOne<Recipe>()
+                .WithMany()
+                .HasForeignKey(l => new { l.HouseholdId, l.SubRecipeId })
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<StepGroup>(group =>

@@ -17,6 +17,7 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 6. The committed OpenAPI document `src/web/openapi.json` matches what this project serves (`OpenApiContract`).
 7. Production starts from pre-generated Wolverine code. `Internal/Generated` is written by `./build.ps1 Generate-Code`, never committed, and compiled in only by `./build.ps1 Publish-Web` and `./build.ps1 Publish-Images` (`PregeneratedWolverine=true`); `Program.cs` sets `ApplicationAssembly` to this assembly and ends in `RunJasperFxCommands` ([ADR 0066](../../doc/decisions/0066-pre-generated-handler-code-in-production.md)). `ProductionStart` in the Integration tier proves it.
 8. The root holds `Program.cs` and `AssemblyInfo.cs` only. Every other file goes in a folder named for what it holds (`WebLayoutRules`, hard rule 17).
+9. Settings are read through a class with a `Section` constant, never by key. `doc/site/docs/configuration/reference.md` is generated from those classes (`ConfigurationDocument`, `./build.ps1 Generate-Config`).
 
 ## Where things go
 
@@ -89,7 +90,7 @@ dotnet user-secrets set "Parameters:google-client-secret" "<client secret>" --pr
 
 `EatersController` also serves `PUT .../eaters/{eaterId}/foods` (the foods an eater does not eat, problem `eater-foods-invalid`) and `FoodsController` `GET .../foods?q=` (catalogue search, at most 20) ([ADR 0057](../../doc/decisions/0057-foods-an-eater-does-not-eat.md)).
 
-The week read and every answer that carries a week give each `PlannedMealDetail` `foodConflicts` (the recipe's `RecipeFoodConflictDetail` type, for the meal's own eaters) and the `WeekPlanDetail` `householdAvoidsFoods` ([ADR 0059](../../doc/decisions/0059-food-warnings-on-the-week-plan.md)).
+The week read and every answer that carries a week give each `PlannedMealDetail` `foodConflicts` (the recipe's `RecipeFoodConflictDetail` type, for the meal's own eaters) ([ADR 0059](../../doc/decisions/0059-food-warnings-on-the-week-plan.md)).
 
 `ExportController` serves `GET .../recipes/{recipeId}/export` (`application/ld+json`, an attachment named from the title) and `GET .../export` (`application/zip`, `kung-food-<date>.zip`), both under the household member policy with `no-store` and `nosniff`; refusals are `no-such-recipe` and `no-such-household`. The controller passes `ExportHousehold` a writer, `Export/ZipArchiveResponse`, which the handler calls while its repositories are alive; it streams the lazy entries into a `ZipArchive` over the response body with asynchronous calls only (Kestrel refuses synchronous writes) and holds no logic of what is exported.
 

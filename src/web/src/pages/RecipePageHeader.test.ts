@@ -130,7 +130,7 @@ describe('the header of a recipe', () => {
   const conflict = { eaterId: 'e1', eaterName: 'Sam', food: 'peanut', foodName: 'Peanut', kind: 'Allergy' as const, lineIds: ['garlic'] }
 
   it('puts the warning about a food an eater must avoid above the buttons', async () => {
-    const app = await open({ ...soup, householdAvoidsFoods: true, foodConflicts: [conflict] } as RecipeDetail)
+    const app = await open({ ...soup, foodConflicts: [conflict] } as RecipeDetail)
 
     const warning = app.root.querySelector('[data-recipe-conflict]')!
     const cookLink = [...app.root.querySelectorAll('a')].find((a) => text(a) === 'Cook')!

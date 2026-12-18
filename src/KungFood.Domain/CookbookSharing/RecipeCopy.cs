@@ -26,7 +26,6 @@ public static class RecipeCopy
             Version = 1,
             Photo = null,
             FoodConflicts = null,
-            HouseholdAvoidsFoods = null,
             CopiedFrom = new CopiedFrom(
                 householdName,
                 cookbookId,
@@ -40,7 +39,17 @@ public static class RecipeCopy
                     g with
                     {
                         Id = Guid.CreateVersion7(),
-                        Lines = [.. g.Lines.Select(l => l with { Id = lineIds[l.Id] })],
+                        Lines =
+                        [
+                            .. g.Lines.Select(l =>
+                                l with
+                                {
+                                    Id = lineIds[l.Id],
+                                    SubRecipeId = null,
+                                    SubRecipeTitle = null,
+                                }
+                            ),
+                        ],
                     }
                 ),
             ],

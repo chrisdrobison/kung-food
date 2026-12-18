@@ -50,7 +50,6 @@ describe('the foods on a recipe that someone does not eat', () => {
   it('names each food above the ingredients, allergies first, with the eaters grouped', async () => {
     const app = await openRecipe({
       ...soup,
-      householdAvoidsFoods: true,
       foodConflicts: [
         conflict('Robin', 'Mushroom', 'Avoids'),
         conflict('Sam', 'Peanut', 'Allergy'),
@@ -71,7 +70,6 @@ describe('the foods on a recipe that someone does not eat', () => {
   it('shows an allergy as an alert with the warning icon and a food avoided as a quieter notice with another icon', async () => {
     const app = await openRecipe({
       ...soup,
-      householdAvoidsFoods: true,
       foodConflicts: [conflict('Sam', 'Peanut', 'Allergy'), conflict('Robin', 'Mushroom', 'Avoids')],
     })
 
@@ -84,25 +82,15 @@ describe('the foods on a recipe that someone does not eat', () => {
     expect(icon(allergy)).not.toBe(icon(avoided))
   })
 
-  it('says what a missing warning does not promise whenever the household keeps such foods', async () => {
-    const app = await openRecipe({ ...soup, householdAvoidsFoods: true, foodConflicts: [] })
+  it('shows nothing when no food on the recipe conflicts', async () => {
+    const app = await openRecipe({ ...soup, foodConflicts: [] })
 
     expect(app.root.querySelector('[data-recipe-conflicts]')).toBeNull()
-    expect(app.root.querySelector('[data-conflicts-limit]')!.textContent).toBe(
-      'No warning is not a promise of safety: only recognised ingredient lines are checked.',
-    )
-  })
-
-  it('shows nothing at all when nobody in the household avoids a food', async () => {
-    const app = await openRecipe({ ...soup, householdAvoidsFoods: false, foodConflicts: [] })
-
-    expect(app.root.querySelector('[data-recipe-conflicts-area]')).toBeNull()
-    expect(app.root.querySelector('[data-conflicts-limit]')).toBeNull()
   })
 
   it('shows nothing for a copy of the recipe from before the API sent them', async () => {
     const app = await openRecipe(soup)
 
-    expect(app.root.querySelector('[data-recipe-conflicts-area]')).toBeNull()
+    expect(app.root.querySelector('[data-recipe-conflicts]')).toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { soup } from '@/test/recipeFakes'
+import { doughId, pizzaWithDough, soup } from '@/test/recipeFakes'
 import { createRecipeEditor } from './recipeEditor'
 
 function typed(text: string) {
@@ -600,5 +600,66 @@ describe('removing a step group', () => {
     expect(editor.canRemoveStepGroup.value).toBe(false)
     expect(editor.removeStepGroup(s1!)).toBeNull()
     expect(editor.draft.stepGroups).toEqual([s1])
+  })
+})
+
+describe('a line that uses a recipe', () => {
+  const dough = { id: doughId, title: 'Pizza dough' }
+  const sent = (editor: ReturnType<typeof createRecipeEditor>) => editor.toUpdatedRecipe().ingredientGroups![0]!.lines!
+  const firstLine = (editor: ReturnType<typeof createRecipeEditor>) => editor.draft.ingredientGroups[0]!.lines[0]!
+
+  it('is linked from what the recipe says and sends the same id back unchanged', () => {
+    const editor = createRecipeEditor(pizzaWithDough)
+
+    expect(firstLine(editor).subRecipe).toEqual(dough)
+    expect(sent(editor)[0]).toMatchObject({ id: 'dough', text: '1 batch pizza dough', subRecipeId: doughId })
+    expect(sent(editor)[1]).not.toHaveProperty('subRecipeId')
+    expect(editor.dirty.value).toBe(false)
+  })
+
+  it('links a line, which makes the editor dirty and sends the id', () => {
+    const editor = createRecipeEditor(pizzaWithDough)
+    const cheese = editor.draft.ingredientGroups[0]!.lines[1]!
+
+    editor.setLineRecipe(cheese, dough)
+
+    expect(editor.dirty.value).toBe(true)
+    expect(sent(editor)[1]).toMatchObject({ text: '200 g mozzarella', subRecipeId: doughId })
+  })
+
+  it('changes the linked recipe', () => {
+    const editor = createRecipeEditor(pizzaWithDough)
+
+    editor.setLineRecipe(firstLine(editor), { id: 'other', title: 'Flatbread' })
+
+    expect(editor.dirty.value).toBe(true)
+    expect(sent(editor)[0]).toMatchObject({ subRecipeId: 'other' })
+  })
+
+  it('removes the link and keeps the line', () => {
+    const editor = createRecipeEditor(pizzaWithDough)
+
+    editor.setLineRecipe(firstLine(editor), null)
+
+    expect(editor.dirty.value).toBe(true)
+    expect(firstLine(editor).subRecipe).toBeUndefined()
+    expect(sent(editor)[0]).toMatchObject({ text: '1 batch pizza dough' })
+    expect(sent(editor)[0]).not.toHaveProperty('subRecipeId')
+  })
+
+  it('keeps the link while its text is edited', () => {
+    const editor = createRecipeEditor(pizzaWithDough)
+
+    editor.setLineText(firstLine(editor), '2 batches pizza dough')
+
+    expect(sent(editor)[0]).toMatchObject({ text: '2 batches pizza dough', subRecipeId: doughId })
+  })
+
+  it('sends the id of a new recipe\'s line when it is linked', () => {
+    const { editor, line } = typed('1 batch pizza dough')
+
+    editor.setLineRecipe(line, dough)
+
+    expect(first(editor)).toMatchObject({ text: '1 batch pizza dough', subRecipeId: doughId })
   })
 })

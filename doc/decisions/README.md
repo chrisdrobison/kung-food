@@ -118,4 +118,7 @@ A test fails when a file has no row or a row has no file.
 | [0112](0112-ci-runs-what-a-pull-request-can-affect.md) | CI runs only the jobs a pull request can affect; a push to main runs them all | build | accepted |
 | [0113](0113-a-models-substitute-suggestion.md) | A model's substitute suggestion: asked once when the member presses a button, for the to-buy lines only, answered by line and guarded by code, kept only while the page is open | pantry, recipes, models, web app | accepted |
 | [0114](0114-docs-site-publishes-only-the-screenshots-it-uses.md) | The documentation site publishes only the screenshots its pages name, copied at build | docs, build | accepted |
-| [0115](0115-sign-in-with-a-password.md) | A password is a third way in, hashed in the transport and locked for 15 minutes after five wrong ones | auth | accepted |
+| [0115](0115-an-ingredient-line-links-to-a-recipe.md) | An ingredient line links to a recipe: the link is stored on the line, loops are refused at save, deleting the recipe unlinks, restoring drops what no longer holds | recipes, cookbooks, web app | accepted |
+| [0116](0116-food-warnings-carry-no-safety-caveat.md) | Food warnings carry no safety caveat, and householdAvoidsFoods is gone | recipes, planning, MCP, web app | accepted |
+| [0117](0117-configuration-reference-generated-from-settings-classes.md) | The configuration reference is generated from settings classes, which hold every key the API and migrator read | docs, build, auth | accepted |
+| [0118](0118-sign-in-with-a-password.md) | A password is a third way in, hashed in the transport and locked for 15 minutes after five wrong ones | auth | accepted |

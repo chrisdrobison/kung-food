@@ -15,8 +15,8 @@ using NpgsqlTypes;
 namespace KungFood.DataSources.Postgres.Migrations;
 
 [DbContext(typeof(KungFoodDbContext))]
-[Migration("20261218133534_AddAccountPasswords")]
-partial class _20261218133534_AddAccountPasswords
+[Migration("20261218142036_AddAccountPasswords")]
+partial class _20261218142036_AddAccountPasswords
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1527,6 +1527,9 @@ partial class _20261218133534_AddAccountPasswords
                 b.Property<BigInteger?>("QuantityToNumerator")
                     .HasColumnType("numeric");
 
+                b.Property<Guid?>("SubRecipeId")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("Text")
                     .IsRequired()
                     .HasMaxLength(1000)
@@ -1539,6 +1542,8 @@ partial class _20261218133534_AddAccountPasswords
                 b.HasKey("HouseholdId", "Id");
 
                 b.HasIndex("HouseholdId", "GroupId");
+
+                b.HasIndex("HouseholdId", "SubRecipeId");
 
                 b.ToTable("RecipeIngredientLines", t =>
                     {
@@ -2316,6 +2321,11 @@ partial class _20261218133534_AddAccountPasswords
                     .HasForeignKey("HouseholdId", "GroupId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("KungFood.DataSources.Postgres.Recipes.Recipe", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "SubRecipeId")
+                    .OnDelete(DeleteBehavior.SetNull);
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Recipes.Recipe", b =>

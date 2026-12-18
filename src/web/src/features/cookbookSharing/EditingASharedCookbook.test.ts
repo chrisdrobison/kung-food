@@ -6,7 +6,7 @@ import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, menuButton, menuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { household, householdId, pizzaWithDough, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -269,5 +269,16 @@ describe('the shared recipe editor', () => {
     await save(app)
 
     expect(app.root.textContent).toContain("The recipe's title is missing.")
+  })
+})
+
+describe('a shared recipe whose line uses another recipe', () => {
+  it('shows Recipe: and its title as text after the line, with no link', async () => {
+    const app = await open(`/cookbooks/shared/${bakeId}/recipes/${soupId}`, { [`GET ${recipePath}`]: () => Response.json(pizzaWithDough) })
+    await vi.waitFor(() => expect(app.root.querySelector('[data-ingredient]')).not.toBeNull())
+
+    const shown = app.root.querySelector('[data-ingredient] [data-sub-recipe]')!
+    expect(text(shown)).toBe('Recipe: Pizza dough')
+    expect(shown.querySelector('a')).toBeNull()
   })
 })

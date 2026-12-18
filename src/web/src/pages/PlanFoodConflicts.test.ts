@@ -1,7 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlannedMealDetail, RecipeFoodConflictDetail, WeekPlanDetail } from '@/api'
-import { conflictsLimit } from '@/features/household/foodLimits'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
@@ -43,12 +42,11 @@ const meal = (over: Partial<PlannedMealDetail> = {}): PlannedMealDetail => ({
 })
 
 let current: WeekPlanDetail
-const plan = (meals: PlannedMealDetail[], householdAvoidsFoods = true, eaters = [sam, robin]): WeekPlanDetail => ({
+const plan = (meals: PlannedMealDetail[], eaters = [sam, robin]): WeekPlanDetail => ({
   week: '2026-12-14',
   eaters,
   meals,
   addedToShoppingAt: null,
-  householdAvoidsFoods,
 })
 
 async function open(extra: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
@@ -124,31 +122,17 @@ describe('food warnings on the plan', () => {
     expect(allergy!.querySelector('svg, [data-icon], span.iconify, i')?.outerHTML).not.toBe(avoids!.querySelector('svg, [data-icon], span.iconify, i')?.outerHTML)
   })
 
-  it('shows no list on a meal without warnings and no limits text when nobody keeps a food', async () => {
-    current = plan([meal(), meal({ id: 'm2', kind: 'EatingOut', recipeId: undefined, title: undefined })], false)
+  it('shows no list on a meal without warnings', async () => {
+    current = plan([meal(), meal({ id: 'm2', kind: 'EatingOut', recipeId: undefined, title: undefined })])
     const app = await open()
     await vi.waitFor(() => expect(row(app, 'm2')).not.toBeNull())
 
     expect(app.root.querySelector('[data-planned-conflicts]')).toBeNull()
-    expect(app.root.querySelector('[data-plan-conflicts-limit]')).toBeNull()
-  })
-
-  it('says what the warnings cannot promise once, even when no meal warns', async () => {
-    current = plan([
-      meal({ foodConflicts: [conflict(sam, 'Peanut', 'Allergy')] }),
-      meal({ id: 'm2', position: 1, foodConflicts: [conflict(robin, 'Mushroom', 'Avoids')] }),
-      meal({ id: 'm3', position: 2 }),
-    ])
-    const app = await open()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-conflicts-limit]')).not.toBeNull())
-
-    expect(app.root.querySelectorAll('[data-plan-conflicts-limit]')).toHaveLength(1)
-    expect(text(app.root.querySelector('[data-plan-conflicts-limit]'))).toBe(conflictsLimit)
   })
 
   it('wraps a long eater name inside the row', async () => {
     const long = { id: 'aaaaaaaa-0000-4000-8000-000000000003', name: longName }
-    current = plan([meal({ eaterIds: [long.id], everyone: false, foodConflicts: [conflict(long, 'Peanut', 'Allergy')] })], true, [sam, long])
+    current = plan([meal({ eaterIds: [long.id], everyone: false, foodConflicts: [conflict(long, 'Peanut', 'Allergy')] })], [sam, long])
     const app = await open()
     await vi.waitFor(() => expect(notices(row(app))).toHaveLength(1))
 

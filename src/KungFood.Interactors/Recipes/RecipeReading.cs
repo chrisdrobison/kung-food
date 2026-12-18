@@ -15,6 +15,5 @@ internal static class RecipeReading
         recipe.WithKnownFoods(catalogue) with
         {
             FoodConflicts = FoodConflicts.For(recipe.MatchedLines(catalogue), roster),
-            HouseholdAvoidsFoods = roster.Any(e => e.FoodExclusions.Count > 0),
         };
 }

@@ -4117,7 +4117,7 @@
           "Eaters"
         ],
         "summary": "Replaces the foods an eater does not eat.",
-        "description": "The list is checked whole and kept whole or not at all: an empty list clears it. A food is a catalogue food by its id (see the foods\nsearch) and covers exactly that food. The planner leaves out recipes with a line the catalogue matches to a listed food, and the recipe\npage names them. Only the catalogue\u0027s matches count, so no warning is not a promise that a recipe is safe.",
+        "description": "The list is checked whole and kept whole or not at all: an empty list clears it. A food is a catalogue food by its id (see the foods\nsearch) and covers exactly that food. The planner leaves out recipes with a line the catalogue matches to a listed food, and the recipe\npage names them.",
         "operationId": "SetEaterFoods",
         "parameters": [
           {
@@ -14440,6 +14440,17 @@
                 "$ref": "#/components/schemas/IngredientWeightDetail"
               }
             ]
+          },
+          "subRecipe": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The recipe of the household the line uses, with its title now, or null. In the lines of a history comparison its title is empty.",
+                "$ref": "#/components/schemas/SubRecipeDetail"
+              }
+            ]
           }
         }
       },
@@ -15084,6 +15095,14 @@
               "string"
             ],
             "description": "A name for this line in this request, unique within it, so a step\u0027s link can point at the line by \u0060lineRef\u0060 before it has an id."
+          },
+          "subRecipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.",
+            "format": "uuid"
           }
         }
       },
@@ -16276,7 +16295,7 @@
             "items": {
               "$ref": "#/components/schemas/RecipeFoodConflictDetail"
             },
-            "description": "Foods of the meal\u0027s recipe, or for leftovers of the recipe of the meal they are of, that the meal\u0027s own eaters do not eat: allergies first, then foods avoided, by food then eater name. Only the catalogue\u0027s matches count, so an empty list is not a promise that the meal is safe. Empty for eating out and when the recipe is gone."
+            "description": "Foods of the meal\u0027s recipe, or for leftovers of the recipe of the meal they are of, that the meal\u0027s own eaters do not eat: allergies first, then foods avoided, by food then eater name. Empty for eating out and when the recipe is gone."
           },
           "outcome": {
             "description": "How the meal went. None for eating out and leftovers, and for a recipe meal nobody answered.",
@@ -17145,6 +17164,7 @@
           "IngredientLineMoved",
           "IngredientAmountChanged",
           "IngredientFoodChanged",
+          "IngredientSubRecipeChanged",
           "IngredientNoteChanged",
           "IngredientTextChanged",
           "StepGroupAdded",
@@ -17446,14 +17466,7 @@
             "items": {
               "$ref": "#/components/schemas/RecipeFoodConflictDetail"
             },
-            "description": "Foods on the recipe\u0027s lines that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Only the catalogue\u0027s matches count, so an empty list is not a promise that the recipe is safe. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change."
-          },
-          "householdAvoidsFoods": {
-            "type": [
-              "null",
-              "boolean"
-            ],
-            "description": "Whether any eater of the household has a food they do not eat, so the page can say what its warnings cannot promise. Present with \u0060foodConflicts\u0060."
+            "description": "Foods on the recipe\u0027s lines that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change."
           },
           "copiedFrom": {
             "oneOf": [
@@ -18526,6 +18539,24 @@
         "type": "string",
         "description": "How much of a food the household has in a location."
       },
+      "SubRecipeDetail": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the recipe the line uses.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "That recipe\u0027s title now. Worked out when the recipe is read, never stored."
+          }
+        }
+      },
       "SubstituteSuggestionDetail": {
         "required": [
           "lineId",
@@ -18787,6 +18818,14 @@
               "string"
             ],
             "description": "A name for this line in this request, unique within it, so a step\u0027s link can point at the line by \u0060lineRef\u0060 before it has an id."
+          },
+          "subRecipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.",
+            "format": "uuid"
           }
         }
       },
@@ -19025,8 +19064,7 @@
           "week",
           "eaters",
           "meals",
-          "addedToShoppingAt",
-          "householdAvoidsFoods"
+          "addedToShoppingAt"
         ],
         "type": "object",
         "properties": {
@@ -19056,10 +19094,6 @@
             ],
             "description": "When the week was last put on the shopping list, or none.",
             "format": "date-time"
-          },
-          "householdAvoidsFoods": {
-            "type": "boolean",
-            "description": "Whether any eater of the household now has a food they do not eat, so the page can say what its warnings cannot promise."
           }
         },
         "description": "A household\u0027s plan for one week."

@@ -10,6 +10,8 @@ export interface Ingredient {
   /** The API's estimated weight for the stored amount; absent when it gave none. */
   weight?: EstimatedWeight
   knownFood?: { id: string; name: string; aisle: string } | null
+  /** The recipe of the household this line uses. */
+  subRecipe?: { id: string; title: string }
 }
 
 export const foodNote = (food: { name: string; aisle: string }) => `${food.name}, ${food.aisle.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ And /, ' and ').toLowerCase()}`
@@ -106,8 +108,6 @@ export interface Recipe {
   cookLog?: CookLogSummaryDetail
   /** Foods on the recipe's lines that an eater does not eat; absent for a copy kept before the API sent them. */
   foodConflicts?: RecipeFoodConflictDetail[]
-  /** Whether the household has any food someone does not eat, so the page can say what its warnings cannot promise. */
-  householdAvoidsFoods?: boolean
   yield?: RecipeYield
   prepMinutes?: number
   cookMinutes?: number

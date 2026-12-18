@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace KungFood.DataSources.Postgres.Migrations;
 
 /// <inheritdoc />
-public partial class _20261218133534_AddAccountPasswords : Migration
+public partial class _20261218142036_AddAccountPasswords : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

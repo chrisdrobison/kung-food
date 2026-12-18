@@ -31,7 +31,9 @@ public sealed record OAuthSettings(
     public static OAuthSettings From(IConfiguration configuration)
     {
         var origin = PublicOrigin.From(configuration);
-        if (configuration["OAuth:KeySecret"] is not { Length: >= MinimumSecretLength } secret)
+        var keys = configuration.GetSection(OAuthKeyOptions.Section).Get<OAuthKeyOptions>()
+            ?? new OAuthKeyOptions();
+        if (keys.KeySecret is not { Length: >= MinimumSecretLength } secret)
             throw new InvalidOperationException(
                 $"Configuration 'OAuth:KeySecret' is missing or shorter than {MinimumSecretLength} characters."
             );
@@ -52,9 +54,7 @@ public sealed record OAuthSettings(
                 32,
                 info: Encoding.ASCII.GetBytes("kungfood-oauth-key-protection")
             ),
-            configuration["OAuth:SigningKey"] is { Length: > 0 } key
-                ? Convert.FromBase64String(key)
-                : null
+            keys.SigningKey is { Length: > 0 } key ? Convert.FromBase64String(key) : null
         );
     }
 }

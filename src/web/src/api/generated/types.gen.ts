@@ -1416,6 +1416,7 @@ export type IngredientLineDetail = {
     quantityTo: null | Fraction;
     knownFood?: null | KnownFoodDetail;
     weight?: null | IngredientWeightDetail;
+    subRecipe?: null | SubRecipeDetail;
 };
 
 /**
@@ -1775,6 +1776,10 @@ export type NewIngredientLine = {
      * A name for this line in this request, unique within it, so a step's link can point at the line by `lineRef` before it has an id.
      */
     ref?: null | string;
+    /**
+     * The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.
+     */
+    subRecipeId?: null | string;
 };
 
 /**
@@ -2418,7 +2423,7 @@ export type PlannedMealDetail = {
      */
     everyone: boolean;
     /**
-     * Foods of the meal's recipe, or for leftovers of the recipe of the meal they are of, that the meal's own eaters do not eat: allergies first, then foods avoided, by food then eater name. Only the catalogue's matches count, so an empty list is not a promise that the meal is safe. Empty for eating out and when the recipe is gone.
+     * Foods of the meal's recipe, or for leftovers of the recipe of the meal they are of, that the meal's own eaters do not eat: allergies first, then foods avoided, by food then eater name. Empty for eating out and when the recipe is gone.
      */
     foodConflicts: Array<RecipeFoodConflictDetail>;
     /**
@@ -2815,7 +2820,7 @@ export type RecipeChangeDetail = {
 /**
  * What a change to a recipe did, in recipe terms. It says which members of the change are set.
  */
-export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'StepLinksChanged' | 'PartsReordered' | 'YieldChanged' | 'PrepTimeChanged' | 'CookTimeChanged' | 'TotalTimeChanged' | 'NoteAdded' | 'NoteRemoved' | 'NoteChanged' | 'TagAdded' | 'TagRemoved';
+export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientSubRecipeChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'StepLinksChanged' | 'PartsReordered' | 'YieldChanged' | 'PrepTimeChanged' | 'CookTimeChanged' | 'TotalTimeChanged' | 'NoteAdded' | 'NoteRemoved' | 'NoteChanged' | 'TagAdded' | 'TagRemoved';
 
 /**
  * One comment on a recipe in a cookbook.
@@ -2958,13 +2963,9 @@ export type RecipeDetail = {
     tags?: null | Array<string>;
     cookLog?: null | CookLogSummaryDetail;
     /**
-     * Foods on the recipe's lines that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Only the catalogue's matches count, so an empty list is not a promise that the recipe is safe. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change.
+     * Foods on the recipe's lines that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change.
      */
     foodConflicts?: null | Array<RecipeFoodConflictDetail>;
-    /**
-     * Whether any eater of the household has a food they do not eat, so the page can say what its warnings cannot promise. Present with `foodConflicts`.
-     */
-    householdAvoidsFoods?: null | boolean;
     copiedFrom?: null | RecipeCopyOriginDetail;
 };
 
@@ -3572,6 +3573,17 @@ export type StepLinkRequest = {
  */
 export type StockState = 'Have' | 'Low' | 'Out';
 
+export type SubRecipeDetail = {
+    /**
+     * The id of the recipe the line uses.
+     */
+    id: string;
+    /**
+     * That recipe's title now. Worked out when the recipe is read, never stored.
+     */
+    title: string;
+};
+
 /**
  * What a model suggested for one line of a recipe that is to buy, after the guards.
  */
@@ -3700,6 +3712,10 @@ export type UpdatedIngredientLine = {
      * A name for this line in this request, unique within it, so a step's link can point at the line by `lineRef` before it has an id.
      */
     ref?: null | string;
+    /**
+     * The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.
+     */
+    subRecipeId?: null | string;
 };
 
 /**
@@ -3821,10 +3837,6 @@ export type WeekPlanDetail = {
      * When the week was last put on the shopping list, or none.
      */
     addedToShoppingAt: null | string;
-    /**
-     * Whether any eater of the household now has a food they do not eat, so the page can say what its warnings cannot promise.
-     */
-    householdAvoidsFoods: boolean;
 };
 
 /**

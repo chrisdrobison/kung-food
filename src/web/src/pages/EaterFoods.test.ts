@@ -109,31 +109,15 @@ describe('the foods someone does not eat, on the account page', () => {
     app.stop()
   })
 
-  it('says once under the rows, and again in the dialog, that a missing warning is not a promise, and keeps the other two sentences behind the info button', async () => {
+  it('says what the foods do behind the info button', async () => {
     const app = await open()
-
-    const limits = app.root.querySelectorAll('[data-eaters] [data-conflicts-limit]')
-    expect(limits.length).toBe(1)
-    expect(text(limits[0])).toBe('No warning is not a promise of safety: only recognised ingredient lines are checked.')
 
     const about = app.root.querySelector<HTMLElement>('[data-eater-foods-about]')!
     expect(about.getAttribute('aria-label')).toBe('About foods someone does not eat')
     about.click()
     await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
     const more = text(document.body.querySelector('[data-info-content]'))
-    expect(more).toContain('Each food covers only itself: peanut does not cover peanut butter.')
     expect(more).toContain('left out when Kung Food suggests meals')
-    expect(more).not.toContain('is not promised to be safe')
-    app.unmount()
-    app.stop()
-  })
-
-  it('has the safety sentence in the dialog too', async () => {
-    const app = await open()
-
-    await openFoods(app, 'Robin')
-
-    expect(text(editor().querySelector('[data-conflicts-limit]'))).toBe('No warning is not a promise of safety: only recognised ingredient lines are checked.')
     app.unmount()
     app.stop()
   })

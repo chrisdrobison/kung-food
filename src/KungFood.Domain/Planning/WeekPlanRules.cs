@@ -263,8 +263,7 @@ public static class WeekPlanRules
                     );
                 }),
             ],
-            plan.AddedToShoppingAt,
-            roster.Any(e => e.FoodExclusions.Count > 0)
+            plan.AddedToShoppingAt
         );
 
     // By day, then position, with the positions of each day renumbered from 0.

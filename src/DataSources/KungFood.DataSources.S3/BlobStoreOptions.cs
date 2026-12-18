@@ -5,5 +5,6 @@ public sealed class BlobStoreOptions
 {
     public const string Section = "BlobStore";
 
+    /// <summary>The name of the bucket.</summary>
     public string Bucket { get; init; } = "blobs";
 }

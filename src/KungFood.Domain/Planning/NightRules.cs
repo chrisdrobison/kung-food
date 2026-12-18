@@ -6,7 +6,7 @@ namespace KungFood.Domain.Planning;
 
 /// <summary>
 /// The hard rules for one recipe on one night. The proposer never proposes a recipe with a fault; a check of meals someone else
-/// chose reports the same faults. Only the foods the catalogue matched are checked, so no answer promises a meal is safe.
+/// chose reports the same faults.
 /// </summary>
 public static class NightRules
 {

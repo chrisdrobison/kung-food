@@ -69,6 +69,11 @@ internal static class RecipeHistoryMapping
                 c.Before,
                 c.After
             ),
+            IngredientSubRecipeChanged c => Line(
+                RecipeChangeKind.IngredientSubRecipeChanged,
+                c.Before,
+                c.After
+            ),
             IngredientNoteChanged c => Line(
                 RecipeChangeKind.IngredientNoteChanged,
                 c.Before,

@@ -7,9 +7,6 @@ namespace KungFood.Web.Mcp;
 
 internal static class WeekProposalReply
 {
-    private const string Limits =
-        "Only the ingredient lines the catalogue recognises are checked against what each eater does not eat, so a pick is not promised safe.";
-
     public static CallToolResult From(DateOnly monday, WeekProposal proposal)
     {
         var output = new WeekProposalOutput(
@@ -34,8 +31,7 @@ internal static class WeekProposalReply
                 )),
             ],
             proposal.LeftOut,
-            [.. (proposal.Preferences ?? []).Select(Preference)],
-            Limits
+            [.. (proposal.Preferences ?? []).Select(Preference)]
         );
         return McpReply.Success(Text(output), output);
     }
@@ -109,7 +105,6 @@ internal static class WeekProposalReply
                     ? "1 recipe was left out because someone does not eat an ingredient."
                     : $"{proposal.LeftOut} recipes were left out because someone does not eat an ingredient."
             );
-        text.Append(proposal.Limits);
         return text.ToString();
     }
 

@@ -94,11 +94,10 @@ const nothing = ref(false)
 const noMore = ref(false)
 const announcement = ref('')
 const leftOut = ref(0)
-const leftOutLimit = 'only recognised ingredient lines are checked.'
 const leftOutWords = computed(() =>
   leftOut.value === 1
-    ? `1 recipe was left out for a food someone does not eat; ${leftOutLimit}`
-    : `${leftOut.value} recipes were left out for foods someone does not eat; ${leftOutLimit}`,
+    ? '1 recipe was left out for a food someone does not eat.'
+    : `${leftOut.value} recipes were left out for foods someone does not eat.`,
 )
 
 const kept = ref<Record<string, boolean>>({})

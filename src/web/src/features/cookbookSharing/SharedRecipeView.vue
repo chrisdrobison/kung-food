@@ -80,10 +80,10 @@ const weightUnit = ref<WeightUnit>('g')
           <AppInfo label="About saving a copy"><p>{{ saveCopyInfo }}</p></AppInfo>
         </div>
         <AppAlert v-if="problem" class="mt-3 sm:max-w-xl" data-shared-recipe-copy-problem>{{ problem }}</AppAlert>
-        <RecipeFoodConflicts class="mt-3" :conflicts="recipe.foodConflicts" :household-avoids-foods="recipe.householdAvoidsFoods" />
+        <RecipeFoodConflicts class="mt-3" :conflicts="recipe.foodConflicts" />
       </div>
     </header>
-    <RecipePanels v-model:scale="scale" v-model:units="units" v-model:weight-unit="weightUnit" :recipe="recipe" class="mt-6" />
+    <RecipePanels v-model:scale="scale" v-model:units="units" v-model:weight-unit="weightUnit" :recipe="recipe" :link-recipes="false" class="mt-6" />
     <SharedRecipeComments :cookbook-id="cookbook.id" :recipe-id="recipe.id" :can-comment="cookbook.role !== 'Viewer'" />
   </div>
 </template>

@@ -161,7 +161,6 @@ public class RecipeCopies
                 Then
             ),
             FoodConflicts = [],
-            HouseholdAvoidsFoods = true,
         };
 
         var copy = CopyOf(original);
@@ -170,7 +169,6 @@ public class RecipeCopies
         await Assert.That(copy.CookLog).IsNull();
         await Assert.That(copy.Photo).IsNull();
         await Assert.That(copy.FoodConflicts).IsNull();
-        await Assert.That(copy.HouseholdAvoidsFoods).IsNull();
     }
 
     [Test]
@@ -236,6 +234,36 @@ public class RecipeCopies
 
         await Assert.That(copy.CopiedFrom!.HouseholdName).IsEqualTo("Casey Cook's household");
         await Assert.That(copy.CopiedFrom.RecipeId).IsEqualTo(original.Id);
+    }
+
+    [Test]
+    public async Task A_copy_drops_the_recipe_links_of_its_lines()
+    {
+        var original = Pie();
+        var linked = original with
+        {
+            IngredientGroups =
+            [
+                original.IngredientGroups[0] with
+                {
+                    Lines =
+                    [
+                        original.IngredientGroups[0].Lines[0] with
+                        {
+                            SubRecipeId = Guid.NewGuid(),
+                            SubRecipeTitle = "Pie crust",
+                        },
+                        original.IngredientGroups[0].Lines[1],
+                    ],
+                },
+            ],
+        };
+
+        var lines = CopyOf(linked).IngredientGroups[0].Lines;
+
+        await Assert.That(lines.Any(l => l.SubRecipeId is not null)).IsFalse();
+        await Assert.That(lines.Any(l => l.SubRecipeTitle is not null)).IsFalse();
+        await Assert.That(lines[0].Text).IsEqualTo("1 1/2 cups flour");
     }
 
     [Test]

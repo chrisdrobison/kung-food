@@ -17,7 +17,6 @@ import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import EaterFoodsDialog from './EaterFoodsDialog.vue'
 import { nameRefusal, needsConnection } from './eaterNames'
 import { addPerson, removePerson, renamePerson } from './eatersSource'
-import { conflictsLimit, foodCoversOnlyItself } from './foodLimits'
 import { foodsSummary } from './foodsSummary'
 import type { Roster } from './useEaters'
 
@@ -176,7 +175,6 @@ function menuOfEater(eater: EaterSummary): MenuItem[] {
   >
     <template #info>
       <p>A recipe with one of these foods says so above its ingredients and is left out when Kung Food suggests meals.</p>
-      <p>{{ foodCoversOnlyItself }}</p>
     </template>
     <div ref="root">
       <p class="sr-only" role="status" aria-live="polite" data-eaters-announcement>{{ announcement }}</p>
@@ -239,7 +237,6 @@ function menuOfEater(eater: EaterSummary): MenuItem[] {
         <AppButton v-else variant="quiet" icon="lucide:plus" label="Add someone" :disabled="blocked()" data-eater-add-open @click="startAdd" />
 
         <p v-if="props.offline || !online" class="mt-2 text-sm text-ink-muted" data-eaters-offline>{{ needsConnection }}</p>
-        <p class="mt-2 text-sm text-ink-muted" data-conflicts-limit>{{ conflictsLimit }}</p>
       </template>
 
       <AppAlert v-if="problem" tone="caution" title="Could not change who eats here" class="mt-3" data-eaters-problem>{{ problem }}</AppAlert>

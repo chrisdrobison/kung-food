@@ -524,7 +524,7 @@ export const updateEater = <ThrowOnError extends boolean = true>(options: Option
  *
  * The list is checked whole and kept whole or not at all: an empty list clears it. A food is a catalogue food by its id (see the foods
  * search) and covers exactly that food. The planner leaves out recipes with a line the catalogue matches to a listed food, and the recipe
- * page names them. Only the catalogue's matches count, so no warning is not a promise that a recipe is safe.
+ * page names them.
  */
 export const setEaterFoods = <ThrowOnError extends boolean = true>(options: Options<SetEaterFoodsData, ThrowOnError>): RequestResult<SetEaterFoodsResponses, SetEaterFoodsErrors, ThrowOnError> => (options.client ?? client).put<SetEaterFoodsResponses, SetEaterFoodsErrors, ThrowOnError>({
     url: '/api/households/{householdId}/eaters/{eaterId}/foods',

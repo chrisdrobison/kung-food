@@ -42,7 +42,6 @@ const plan = (meals: PlannedMealDetail[], addedToShoppingAt: string | null = nul
   eaters: [sam],
   meals,
   addedToShoppingAt,
-  householdAvoidsFoods: false,
 })
 const listWith = (...recipeIds: string[]): ShoppingListDetail => ({
   version: 4,
