@@ -116,7 +116,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
               <RouterLink v-if="linkRecipes" :to="subRecipeTo(ingredient)" class="inline-flex min-h-(--kf-hit) items-center underline">Recipe: {{ ingredient.subRecipe.title }}{{ subRecipeTimes(ingredient) ? `, at ${factorWords(subRecipeTimes(ingredient)!)}` : '' }}</RouterLink>
               <template v-else>Recipe: {{ ingredient.subRecipe.title }}</template>
               <template v-if="linkRecipes && ingredient.quantity && !subRecipeTimes(ingredient)">
-                <span class="ml-1 inline-flex items-center gap-1 whitespace-nowrap">
+                {{ ' ' }}<span class="inline-flex items-center gap-1 whitespace-nowrap">
                   <span data-not-scaled>· Not scaled</span>
                   <AppInfo label="Why not scaled"
                     ><p>A linked recipe scales when the line and its yield are both weights or both volumes, when the line counts batches (1 batch), or when it counts what the yield counts (2 pie crusts).</p></AppInfo
