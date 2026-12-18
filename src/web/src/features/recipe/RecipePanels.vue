@@ -75,7 +75,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
 
 <template>
   <AppPanels :panels="panels" columns="20rem minmax(0, 1fr)">
-    <template #ingredients>
+    <template #ingredients="{ wide }">
       <div class="mb-5 grid gap-3">
         <RecipeScale v-model="scale" :recipe-yield="recipe.yield" :groups="recipe.groups" />
         <div class="flex items-center gap-1">
@@ -112,7 +112,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
           >
             <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" />
             <span data-name class="min-w-0 flex-1">{{ ingredientLabel(ingredient) }}</span>
-            <span v-if="ingredient.subRecipe" data-sub-recipe class="basis-full pl-31 text-sm text-ink-muted">
+            <span v-if="ingredient.subRecipe" data-sub-recipe class="basis-full text-sm text-ink-muted" :class="{ 'pl-31': !wide }">
               <RouterLink v-if="linkRecipes" :to="subRecipeTo(ingredient)" class="inline-flex min-h-(--kf-hit) items-center underline">Recipe: {{ ingredient.subRecipe.title }}{{ subRecipeTimes(ingredient) ? `, at ${factorWords(subRecipeTimes(ingredient)!)}` : '' }}</RouterLink>
               <template v-else>Recipe: {{ ingredient.subRecipe.title }}</template>
               <template v-if="linkRecipes && ingredient.quantity && !subRecipeTimes(ingredient)">
