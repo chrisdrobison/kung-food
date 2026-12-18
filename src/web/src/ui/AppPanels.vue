@@ -39,16 +39,16 @@ const template = computed(() => props.columns ?? `repeat(${columnPanels.value.le
           :class="panel.sticky ? 'sticky top-4 -mx-2 max-h-[calc(100dvh-2rem)] overflow-y-auto px-2' : ''"
         >
           <h2 :id="`${uid}-${panel.value}`" class="mb-3 text-lg font-semibold">{{ panel.columnLabel ?? panel.label }}</h2>
-          <slot :name="panel.value" :wide="true" />
+          <slot :name="panel.value" />
           <section v-for="inner in underOf(panel.value)" :key="inner.value" :aria-labelledby="`${uid}-${inner.value}`" class="mt-8">
             <h2 :id="`${uid}-${inner.value}`" class="mb-3 text-lg font-semibold">{{ inner.columnLabel ?? inner.label }}</h2>
-            <slot :name="inner.value" :wide="true" />
+            <slot :name="inner.value" />
           </section>
         </section>
       </div>
       <AppTabs v-else v-model="selected" :items="panels.map(({ value, label }) => ({ value, label }))">
         <template #default="{ item }">
-          <div class="pt-4"><slot :name="item.value" :wide="false" /></div>
+          <div class="pt-4"><slot :name="item.value" /></div>
         </template>
       </AppTabs>
     </template>

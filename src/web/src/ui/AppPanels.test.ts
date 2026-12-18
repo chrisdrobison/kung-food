@@ -55,23 +55,6 @@ describe('AppPanels', () => {
     )
   })
 
-  it('tells each panel whether it is shown side by side', async () => {
-    const mountTelling = (width: number) => {
-      stubContainerWidth(width)
-      return mountApp(() =>
-        h(AppPanels, { panels, minWidth: 900 }, { ingredients: ({ wide }: { wide: boolean }) => h('p', { 'data-wide': String(wide) }, 'Ingredients body') }),
-      )
-    }
-    const wide = mountTelling(1100)
-    await flushPromises()
-    expect(wide.root.querySelector('[data-wide]')?.getAttribute('data-wide')).toBe('true')
-    wide.unmount()
-
-    const narrow = mountTelling(390)
-    await flushPromises()
-    expect(narrow.root.querySelector('[data-wide]')?.getAttribute('data-wide')).toBe('false')
-  })
-
   it('follows its container as it is resized', async () => {
     const { wrapper, container } = mountPanels(390)
     await flushPromises()
