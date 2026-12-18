@@ -372,8 +372,17 @@ public static class RecipesHandlers
         );
         if (built.IsFailed)
             return (built, []);
+        var linked = await SubRecipeLinks.CheckAsync(
+            householdId,
+            built.Value,
+            isNew: true,
+            recipes,
+            cancellationToken
+        );
+        if (linked.IsFailed)
+            return (linked, []);
 
-        var recipe = built.Value with { Provenance = command.Provenance };
+        var recipe = linked.Value with { Provenance = command.Provenance };
         ImportImage? held = null;
         if (import is not null)
         {
@@ -772,7 +781,9 @@ public static class RecipesHandlers
         )
             return Result.Fail<Recipe>(new NoSuchRecipeVersion());
 
-        var restored = saved with
+        var restored = (
+            await SubRecipeLinks.RestoredAsync(householdId, saved, recipes, cancellationToken)
+        ) with
         {
             CreatedAt = current.CreatedAt,
             UpdatedAt = clock.GetUtcNow(),

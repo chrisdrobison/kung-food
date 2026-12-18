@@ -65,6 +65,29 @@ export const linkedSoup: RecipeDetail = {
   ],
 }
 
+export const pizzaId = '33333333-0000-4000-8000-000000000001'
+export const doughId = '33333333-0000-4000-8000-000000000002'
+
+/** Pizza Margherita, whose line "1 batch pizza dough" uses the recipe Pizza dough. */
+export const pizzaWithDough: RecipeDetail = {
+  id: pizzaId,
+  title: 'Pizza Margherita',
+  createdAt: '2026-12-01T10:00:00Z',
+  updatedAt: '2026-12-01T10:00:00Z',
+  version: 2,
+  ingredientGroups: [
+    {
+      id: 'pg1',
+      name: null,
+      lines: [
+        line('dough', { text: '1 batch pizza dough', food: 'pizza dough', subRecipe: { id: doughId, title: 'Pizza dough' } }),
+        line('cheese', { text: '200 g mozzarella', quantity: frac(200), unit: 'g', food: 'mozzarella' }),
+      ],
+    },
+  ],
+  stepGroups: [{ id: 'ps1', name: null, steps: [{ id: 'pa', text: 'Bake it.', links: [] }] }],
+}
+
 export const household = {
   id: householdId,
   name: 'Home',

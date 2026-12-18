@@ -77,7 +77,20 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>The recipe with its groups, lines and steps in order, or null when the household has none with that id.</summary>
+    /// <summary>The titles of the household's recipes among <paramref name="recipeIds"/>, by id. A recipe the household lacks is not in it.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ListTitlesAsync(
+        Guid householdId,
+        IReadOnlyCollection<Guid> recipeIds,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Every link from a recipe of the household to a recipe it uses, in no set order.</summary>
+    Task<IReadOnlyList<SubRecipeLink>> ListSubRecipeLinksAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>The recipe with its groups, lines and steps in order, and the title of each recipe a line uses, or null when the household has none with that id.</summary>
     Task<Recipe?> FindAsync(
         Guid householdId,
         Guid recipeId,

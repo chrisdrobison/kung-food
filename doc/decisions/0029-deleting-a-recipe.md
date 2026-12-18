@@ -30,3 +30,5 @@ Date: 2026-12-09. Status: accepted. Supersedes [0026](0026-undoing-an-import.md)
 2. **A server-side confirmation for an edited recipe.** The client already says what is lost; a second check made the API harder to call and changed no outcome a member could not see first.
 3. **Deleting the import row.** The import page, a link to it and the audit trail would turn into "not found".
 4. **A soft delete with a trash.** Possible later; not asked for, and the import's snapshot would need to be kept for as long.
+
+Added later: see [ADR 0115](0115-an-ingredient-line-links-to-a-recipe.md).

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { RecipePantryFitDetail } from '@/api'
 import { todayLocal } from '@/features/cookLog/cookLog'
 import { fitWords, similarWords, suggestionWords, useSoonWords } from '@/features/pantry/pantryFit'
@@ -13,7 +14,7 @@ import IngredientAmount from './IngredientAmount.vue'
 import RecipeScale from './RecipeScale.vue'
 import { foodNote, ingredientLabel, ingredientShown, parseScale, stepPieces, unitOptions, weightNote, weightUnitOptions, type Ingredient, type Recipe, type UnitView, type WeightUnit } from './recipeView'
 
-const props = defineProps<{ recipe: Recipe; fit?: RecipePantryFitDetail | null }>()
+const props = withDefaults(defineProps<{ recipe: Recipe; fit?: RecipePantryFitDetail | null; linkRecipes?: boolean }>(), { linkRecipes: true })
 const scale = defineModel<string>('scale', { required: true })
 const units = defineModel<UnitView>('units', { required: true })
 const weightUnit = defineModel<WeightUnit>('weightUnit', { required: true })
@@ -98,6 +99,10 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
           >
             <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" />
             <span data-name class="min-w-0 flex-1">{{ ingredientLabel(ingredient) }}</span>
+            <span v-if="ingredient.subRecipe" data-sub-recipe class="basis-full pl-31 text-sm text-ink-muted">
+              <RouterLink v-if="linkRecipes" :to="{ name: 'recipe', params: { recipeId: ingredient.subRecipe.id } }" class="inline-flex min-h-(--kf-hit) items-center underline">Recipe: {{ ingredient.subRecipe.title }}</RouterLink>
+              <template v-else>Recipe: {{ ingredient.subRecipe.title }}</template>
+            </span>
             <span v-if="markOf(ingredient.id)" data-fit-mark :data-fit="markOf(ingredient.id)" class="inline-flex h-6 shrink-0 items-center text-sm text-ink-muted">
               <template v-if="markOf(ingredient.id) === 'OnHand'"
                 ><AppIcon name="lucide:check" class="size-4" aria-hidden="true" /><span class="sr-only">In the pantry</span></template

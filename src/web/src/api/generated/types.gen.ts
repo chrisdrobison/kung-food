@@ -1416,6 +1416,7 @@ export type IngredientLineDetail = {
     quantityTo: null | Fraction;
     knownFood?: null | KnownFoodDetail;
     weight?: null | IngredientWeightDetail;
+    subRecipe?: null | SubRecipeDetail;
 };
 
 /**
@@ -1775,6 +1776,10 @@ export type NewIngredientLine = {
      * A name for this line in this request, unique within it, so a step's link can point at the line by `lineRef` before it has an id.
      */
     ref?: null | string;
+    /**
+     * The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.
+     */
+    subRecipeId?: null | string;
 };
 
 /**
@@ -2769,7 +2774,7 @@ export type RecipeChangeDetail = {
 /**
  * What a change to a recipe did, in recipe terms. It says which members of the change are set.
  */
-export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'StepLinksChanged' | 'PartsReordered' | 'YieldChanged' | 'PrepTimeChanged' | 'CookTimeChanged' | 'TotalTimeChanged' | 'NoteAdded' | 'NoteRemoved' | 'NoteChanged' | 'TagAdded' | 'TagRemoved';
+export type RecipeChangeKind = 'TitleChanged' | 'IngredientGroupAdded' | 'IngredientGroupRemoved' | 'IngredientGroupRenamed' | 'IngredientLineAdded' | 'IngredientLineRemoved' | 'IngredientLineMoved' | 'IngredientAmountChanged' | 'IngredientFoodChanged' | 'IngredientSubRecipeChanged' | 'IngredientNoteChanged' | 'IngredientTextChanged' | 'StepGroupAdded' | 'StepGroupRemoved' | 'StepGroupRenamed' | 'StepAdded' | 'StepRemoved' | 'StepMoved' | 'StepTextChanged' | 'StepLinksChanged' | 'PartsReordered' | 'YieldChanged' | 'PrepTimeChanged' | 'CookTimeChanged' | 'TotalTimeChanged' | 'NoteAdded' | 'NoteRemoved' | 'NoteChanged' | 'TagAdded' | 'TagRemoved';
 
 /**
  * One comment on a recipe in a cookbook.
@@ -3522,6 +3527,17 @@ export type StepLinkRequest = {
  */
 export type StockState = 'Have' | 'Low' | 'Out';
 
+export type SubRecipeDetail = {
+    /**
+     * The id of the recipe the line uses.
+     */
+    id: string;
+    /**
+     * That recipe's title now. Worked out when the recipe is read, never stored.
+     */
+    title: string;
+};
+
 /**
  * What a model suggested for one line of a recipe that is to buy, after the guards.
  */
@@ -3650,6 +3666,10 @@ export type UpdatedIngredientLine = {
      * A name for this line in this request, unique within it, so a step's link can point at the line by `lineRef` before it has an id.
      */
     ref?: null | string;
+    /**
+     * The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.
+     */
+    subRecipeId?: null | string;
 };
 
 /**

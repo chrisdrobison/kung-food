@@ -6,7 +6,7 @@ import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
+import { doughId, household, householdId, linkedSoup, pizzaWithDough, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
@@ -312,5 +312,17 @@ describe('a step that links ingredients', () => {
       'Add the lentils.',
       'Serve hot.',
     ])
+  })
+})
+
+describe('a line that uses another recipe', () => {
+  it('shows Recipe: and its title after the line, as a link to that recipe', async () => {
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(pizzaWithDough) })
+
+    const [dough, cheese] = [...app.root.querySelectorAll('[data-ingredient]')]
+    const link = dough!.querySelector<HTMLAnchorElement>('[data-sub-recipe] a')!
+    expect(link.textContent!.trim()).toBe('Recipe: Pizza dough')
+    expect(link.getAttribute('href')).toBe(`/recipes/${doughId}`)
+    expect(cheese!.querySelector('[data-sub-recipe]')).toBeNull()
   })
 })

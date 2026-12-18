@@ -92,6 +92,13 @@ function amountChange(change: RecipeChangeDetail, units: UnitSystem) {
   return `${labelOf(after)}: ${from ?? 'no amount'} → ${to ?? 'no amount'}`
 }
 
+function subRecipeChange(change: RecipeChangeDetail) {
+  const before = change.previousLine!.subRecipe
+  const line = change.line!
+  if (!line.subRecipe) return `Removed the recipe link from ${labelOf(line)}`
+  return before ? `Changed the recipe ${labelOf(line)} links to` : `Linked ${labelOf(line)} to a recipe`
+}
+
 /** One change as a sentence in recipe terms. Quantities come from the kitchen display code, never from raw numbers. */
 export function describeChange(change: RecipeChangeDetail, units: UnitSystem = 'us'): string {
   const line = change.line
@@ -115,6 +122,8 @@ export function describeChange(change: RecipeChangeDetail, units: UnitSystem = '
       return amountChange(change, units)
     case 'IngredientFoodChanged':
       return `Food changed from ${quote(change.previousLine!.food)} to ${quote(line!.food)}`
+    case 'IngredientSubRecipeChanged':
+      return subRecipeChange(change)
     case 'IngredientNoteChanged':
       return `${labelOf(line!)}: note ${quote(change.previousLine!.note)} → ${quote(line!.note)}`
     case 'IngredientTextChanged':
