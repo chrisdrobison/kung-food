@@ -24,6 +24,7 @@ const sidebars: SidebarsConfig = {
     'architecture',
     'contributing',
     'testing',
+    { type: 'link', label: 'API reference', href: '/api' },
   ],
 };
 

@@ -7,9 +7,9 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "prestart": "node scripts/copy-screenshots.mjs",
+    "prestart": "node scripts/copy-screenshots.mjs && node scripts/prepare-api-reference.mjs",
     "start": "docusaurus start",
-    "prebuild": "node scripts/copy-screenshots.mjs",
+    "prebuild": "node scripts/copy-screenshots.mjs && node scripts/prepare-api-reference.mjs",
     "build": "docusaurus build",
     "serve": "docusaurus serve",
     "clear": "docusaurus clear",
@@ -23,6 +23,8 @@
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@mdx-js/react": "^3.1.1",
+    "@scalar/api-reference": "1.89.0",
+    "@scalar/docusaurus": "0.8.73",
     "clsx": "^2.1.1",
     "prism-react-renderer": "^2.4.1",
     "react": "^19.3.1",

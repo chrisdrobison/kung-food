@@ -124,3 +124,4 @@ A test fails when a file has no row or a row has no file.
 | [0118](0118-a-compose-file-checked-on-every-change.md) | A compose file for self-hosters, with versitygw, started and checked on every change | deploy, build, docs | accepted |
 | [0119](0119-sign-in-with-a-password.md) | A password is a third way in, hashed in the transport and locked for 15 minutes after five wrong ones | auth | accepted |
 | [0120](0120-password-reset-by-emailed-link.md) | A forgotten password is reset by an emailed link, sent over SMTP with MailKit, and Mailpit catches mail in development | auth, build | accepted |
+| [0121](0121-api-reference-serves-scalar-and-the-document-itself.md) | The API reference serves Scalar's bundle and the OpenAPI document from the site, not a CDN or the page's script | docs | accepted |
