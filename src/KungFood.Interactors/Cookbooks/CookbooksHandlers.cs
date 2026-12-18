@@ -325,6 +325,41 @@ public static class CookbooksHandlers
             );
     }
 
+    public static async Task<Result<IReadOnlyList<SuggestedTag>>> Handle(
+        SuggestCookbookTags query,
+        ICookbookRepository cookbooks,
+        IRecipeRepository recipes,
+        ModelCaller models,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        if (
+            await cookbooks.FindAsync(householdId, query.CookbookId, cancellationToken)
+            is not { } cookbook
+        )
+            return Result.Fail<IReadOnlyList<SuggestedTag>>(new NoSuchCookbook());
+
+        var byId = (
+            await recipes.ListAsync(householdId, cancellationToken: cancellationToken)
+        ).ToDictionary(r => r.Id);
+        var listed = cookbook.RecipeIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+        if (listed.Count == 0)
+            return Result.Ok<IReadOnlyList<SuggestedTag>>([]);
+
+        var household = await recipes.ListTagsAsync(householdId, cancellationToken);
+        var asked = await models.AskAsync<TagSuggestionAnswer>(
+            query.Caller,
+            ModelCapability.SuggestCookbookTags,
+            TagSuggestionPrompt.Instructions,
+            TagSuggestionPrompt.Input(cookbook, listed, household),
+            cancellationToken
+        );
+        return asked.IsFailed
+            ? asked.ToResult<IReadOnlyList<SuggestedTag>>()
+            : Result.Ok(TagSuggestionReading.Read(listed, household, asked.Value.Value));
+    }
+
     public static async Task<Result<IReadOnlyList<CookbookSection>>> Handle(
         AddSuggestedCookbookSections command,
         ICookbookRepository cookbooks,

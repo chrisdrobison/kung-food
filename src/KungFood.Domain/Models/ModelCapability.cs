@@ -17,4 +17,7 @@ public enum ModelCapability
 
     /// <summary>Sorts the recipes a cookbook has in no section into its sections or new ones, for the member to accept.</summary>
     SuggestCookbookSections,
+
+    /// <summary>Suggests tags for the recipes of a cookbook, for the member to accept.</summary>
+    SuggestCookbookTags,
 }

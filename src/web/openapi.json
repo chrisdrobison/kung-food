@@ -2340,6 +2340,215 @@
         }
       }
     },
+    "/api/households/{householdId}/cookbooks/{cookbookId}/tag-suggestions": {
+      "post": {
+        "tags": [
+          "Cookbooks"
+        ],
+        "summary": "Suggests tags for the recipes of a cookbook.",
+        "description": "A model suggests tags and code guards the answer; nothing is saved. A cookbook with no recipe answers no tags, and no model is asked.\nTags are only added: none is removed or renamed.",
+        "operationId": "SuggestCookbookTags",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The suggested tags, those the household has first, each with its recipes in the cookbook\u0027s order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookbookTagSuggestions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such cookbook in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The household has spent its model budget for the month (\u0060model-budget-spent\u0060); the model was not asked.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model did not answer in the form asked for (\u0060model-answer-not-usable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/cookbooks/{cookbookId}/tags/accepted": {
+      "post": {
+        "tags": [
+          "Cookbooks"
+        ],
+        "summary": "Puts suggested tags on recipes of a cookbook.",
+        "description": "Each recipe that gains a tag is saved as its next version, by the caller, one at a time, as renaming a tag does; the new tags go after the recipe\u0027s own, in the order sent.\nA recipe that has a tag already is skipped, so asking again finishes a change that stopped part way. Everything is checked before the first save.",
+        "operationId": "AddSuggestedCookbookTags",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The tags to put on recipes, as \u0060tag-suggestions\u0060 answered them, in whole or in part.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptedCookbookTags"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptedCookbookTags"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptedCookbookTags"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "How many recipes gained a tag.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookbookTagsAdded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A label is blank, over 40 characters, or has a comma or a control character (\u0060tag-name-invalid\u0060), or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such cookbook in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The tags do not fit the cookbook as it is now (\u0060cookbook-tags-mismatch\u0060), or a recipe kept changing while it was saved (\u0060recipe-changed\u0060); ask again to finish.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/cookbooks/{cookbookId}/sections/{sectionId}": {
       "put": {
         "tags": [
@@ -11366,6 +11575,53 @@
         },
         "description": "The suggested sections a member accepted, whole or in part."
       },
+      "AcceptedCookbookTag": {
+        "required": [
+          "label",
+          "recipeIds"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tag; a new one may be renamed before it is sent."
+          },
+          "recipeIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The recipes, each in the cookbook and not twice."
+          }
+        },
+        "description": "A tag to put on recipes of a cookbook."
+      },
+      "AcceptedCookbookTags": {
+        "required": [
+          "tags"
+        ],
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AcceptedCookbookTag"
+            },
+            "description": "Each tag with the recipes to put it on. It goes after a recipe\u0027s own tags, in this order."
+          }
+        },
+        "description": "The suggested tags a member accepted, whole or in part."
+      },
       "AcceptWeekProposalRequest": {
         "required": [
           "picks"
@@ -12235,6 +12491,40 @@
           }
         },
         "description": "The token of a cookbook link to accept."
+      },
+      "CookbookTagsAdded": {
+        "required": [
+          "recipes"
+        ],
+        "type": "object",
+        "properties": {
+          "recipes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many recipes gained a tag; a recipe that had every tag already is not counted.",
+            "format": "int32"
+          }
+        },
+        "description": "What accepting suggested tags did."
+      },
+      "CookbookTagSuggestions": {
+        "required": [
+          "tags"
+        ],
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedCookbookTag"
+            },
+            "description": "The tags the household has first, most used first, then new ones in the order they are suggested; empty when there is nothing to suggest."
+          }
+        },
+        "description": "What a model suggests as tags for a cookbook\u0027s recipes. Nothing is saved."
       },
       "CookLogEntryChanges": {
         "required": [
@@ -17811,6 +18101,49 @@
           }
         },
         "description": "Recipes to put in one section of a cookbook."
+      },
+      "SuggestedCookbookTag": {
+        "required": [
+          "label",
+          "isNew",
+          "recipes"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "The tag, in the household\u0027s spelling when it has the tag."
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "Whether no recipe of the household has the tag."
+          },
+          "recipes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedTagRecipe"
+            },
+            "description": "The recipes it is suggested for, in the cookbook\u0027s order. None has it already."
+          }
+        },
+        "description": "A tag suggested for some recipes of a cookbook."
+      },
+      "SuggestedTagRecipe": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "description": "A recipe a tag is suggested for."
       },
       "TagRename": {
         "required": [

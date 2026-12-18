@@ -49,7 +49,7 @@ Invented titles, one model, one or two runs: a first look, not a measure.
 
 ## Not built
 
-Moving recipes that are in a section (misplaced recipes), suggested tags, likely duplicates (added later: see [0103](0103-likely-duplicates-in-a-cookbook.md)), suggesting recipes for another cookbook, moving a recipe from one suggested section to another before accepting, asking again with a wish in words, suggesting without being asked, suggestions for an editor of a shared cookbook, an MCP tool and undo in one step.
+Moving recipes that are in a section (misplaced recipes), suggested tags (added later: see [0105](0105-suggested-tags.md)), likely duplicates (added later: see [0103](0103-likely-duplicates-in-a-cookbook.md)), suggesting recipes for another cookbook, moving a recipe from one suggested section to another before accepting, asking again with a wish in words, suggesting without being asked, suggestions for an editor of a shared cookbook, an MCP tool and undo in one step.
 
 ## Not chosen
 

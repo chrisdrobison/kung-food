@@ -41,6 +41,7 @@ export const appIcons = [
   'lucide:shopping-cart',
   'lucide:sliders-horizontal',
   'lucide:sparkles',
+  'lucide:tags',
   'lucide:timer',
   'lucide:trash-2',
   'lucide:triangle-alert',

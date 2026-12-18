@@ -64,6 +64,18 @@ public static class RecipeTags
         ];
     }
 
+    /// <summary>
+    /// <paramref name="tags"/> with <paramref name="labels"/> after them, in order, leaving out a label a tag already has (by key) or an earlier label has.
+    /// Null when that would pass <see cref="Max"/> tags.
+    /// </summary>
+    public static IReadOnlyList<string>? Add(IReadOnlyList<string> tags, IEnumerable<string> labels)
+    {
+        var seen = tags.Select(TagKey.Of).ToHashSet();
+        var added = labels.Where(label => seen.Add(TagKey.Of(label)));
+        IReadOnlyList<string> all = [.. tags, .. added];
+        return all.Count > Max ? null : all;
+    }
+
     /// <summary>The keys of the labels, in order.</summary>
     public static IReadOnlyList<string> Keys(IEnumerable<string> labels) =>
         [.. labels.Select(TagKey.Of)];

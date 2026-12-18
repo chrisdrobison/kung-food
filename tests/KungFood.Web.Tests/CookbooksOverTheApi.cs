@@ -466,6 +466,84 @@ public class CookbooksOverTheApi
     }
 
     [Test]
+    public async Task Suggesting_tags_is_a_200_of_each_tag_with_whether_it_is_new_and_its_recipes_by_id_and_title()
+    {
+        using var site = Site();
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        site.Bus.WhenInvokedMessageOf<SuggestCookbookTags>(q =>
+                q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
+            )
+            .RespondWith(
+                Result.Ok<IReadOnlyList<SuggestedTag>>([
+                    new SuggestedTag("Soup", false, [new(first, "Lentil soup")]),
+                    new SuggestedTag(
+                        "Salad",
+                        true,
+                        [new(second, "Slaw"), new(first, "Lentil soup")]
+                    ),
+                ])
+            );
+
+        var response = await site.Client(Sam)
+            .PostAsync($"{Root}/cookbooks/{CookbookId}/tag-suggestions", null);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"tags":[{"label":"Soup","isNew":false,"recipes":[{"id":"{{first}}","title":"Lentil soup"}]},{"label":"Salad","isNew":true,"recipes":[{"id":"{{second}}","title":"Slaw"},{"id":"{{first}}","title":"Lentil soup"}]}]}"""
+            );
+    }
+
+    [Test]
+    public async Task Accepting_tags_sends_each_on_in_the_order_given_and_answers_how_many_recipes_changed()
+    {
+        using var site = Site();
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        site.Bus.WhenInvokedMessageOf<AddSuggestedTags>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.Tags.Count == 2
+                && c.Tags[0].Label == "Soup"
+                && c.Tags[0].RecipeIds.SequenceEqual([first, second])
+                && c.Tags[1].Label == "Quick"
+                && c.Tags[1].RecipeIds.SequenceEqual([second])
+            )
+            .RespondWith(Result.Ok(2));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/cookbooks/{CookbookId}/tags/accepted",
+                new
+                {
+                    tags = new object[]
+                    {
+                        new { label = "Soup", recipeIds = new[] { first, second } },
+                        new { label = "Quick", recipeIds = new[] { second } },
+                    },
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo("""{"recipes":2}""");
+    }
+
+    [Test]
+    public async Task A_body_without_tags_is_sent_on_as_none_for_the_rules_to_refuse()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AddSuggestedTags>(c => c.Tags.Count == 0)
+            .RespondWith(Result.Fail<int>(new CookbookTagsMismatch()));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync($"{Root}/cookbooks/{CookbookId}/tags/accepted", new { });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+    }
+
+    [Test]
     public async Task The_cookbooks_of_a_recipe_are_a_200_of_ids_and_names_in_the_order_given()
     {
         using var site = Site();
@@ -528,6 +606,14 @@ public class CookbooksOverTheApi
     [Arguments("AddSuggestedCookbookSections", "cookbook-section-name-invalid", 400, "too-long")]
     [Arguments("AddSuggestedCookbookSections", "cookbook-section-name-taken", 409, null)]
     [Arguments("AddSuggestedCookbookSections", "cookbook-sections-full", 409, null)]
+    [Arguments("SuggestCookbookTags", "no-such-cookbook", 404, null)]
+    [Arguments("SuggestCookbookTags", "model-budget-spent", 429, null)]
+    [Arguments("SuggestCookbookTags", "model-answer-not-usable", 502, null)]
+    [Arguments("SuggestCookbookTags", "model-unavailable", 503, null)]
+    [Arguments("AddSuggestedCookbookTags", "no-such-cookbook", 404, null)]
+    [Arguments("AddSuggestedCookbookTags", "cookbook-tags-mismatch", 409, null)]
+    [Arguments("AddSuggestedCookbookTags", "tag-name-invalid", 400, "blank")]
+    [Arguments("AddSuggestedCookbookTags", "recipe-changed", 409, null)]
     [Arguments("FindCookbookDuplicates", "no-such-cookbook", 404, null)]
     [Arguments("RemoveCookbookSection", "no-such-cookbook", 404, null)]
     [Arguments("RemoveCookbookSection", "no-such-cookbook-section", 404, null)]
@@ -603,6 +689,8 @@ public class CookbooksOverTheApi
             "RemoveCookbookSection",
             "SuggestCookbookSections",
             "AddSuggestedCookbookSections",
+            "SuggestCookbookTags",
+            "AddSuggestedCookbookTags",
             "FindCookbookDuplicates",
         ];
 
@@ -632,6 +720,12 @@ public class CookbooksOverTheApi
             "RemoveCookbookSection" => (HttpMethod.Delete, $"{book}/sections/{SoupsId}", null),
             "SuggestCookbookSections" => (HttpMethod.Post, $"{book}/section-suggestions", null),
             "FindCookbookDuplicates" => (HttpMethod.Get, $"{book}/duplicates", null),
+            "SuggestCookbookTags" => (HttpMethod.Post, $"{book}/tag-suggestions", null),
+            "AddSuggestedCookbookTags" => (
+                HttpMethod.Post,
+                $"{book}/tags/accepted",
+                new { tags = new[] { new { label = "Soup", recipeIds = new[] { RecipeId } } } }
+            ),
             "AddSuggestedCookbookSections" => (
                 HttpMethod.Post,
                 $"{book}/sections/accepted",
@@ -721,6 +815,14 @@ public class CookbooksOverTheApi
                 site.Bus.WhenInvokedMessageOf<SuggestCookbookSections>()
                     .RespondWith(Result.Fail<IReadOnlyList<SuggestedSection>>(refusal!));
                 break;
+            case "SuggestCookbookTags":
+                site.Bus.WhenInvokedMessageOf<SuggestCookbookTags>()
+                    .RespondWith(Result.Fail<IReadOnlyList<SuggestedTag>>(refusal!));
+                break;
+            case "AddSuggestedCookbookTags":
+                site.Bus.WhenInvokedMessageOf<AddSuggestedTags>()
+                    .RespondWith(Result.Fail<int>(refusal!));
+                break;
             case "FindCookbookDuplicates":
                 site.Bus.WhenInvokedMessageOf<FindCookbookDuplicates>()
                     .RespondWith(Result.Fail<IReadOnlyList<DuplicateGroup>>(refusal!));
@@ -759,6 +861,9 @@ public class CookbooksOverTheApi
             "cookbook-section-name-taken" => new CookbookSectionNameTaken(),
             "cookbook-sections-full" => new CookbookSectionsFull(CookbookRules.MaxSections),
             "cookbook-sections-mismatch" => new CookbookSectionsMismatch(),
+            "cookbook-tags-mismatch" => new CookbookTagsMismatch(),
+            "tag-name-invalid" => new TagNameInvalid(TagProblem.Blank),
+            "recipe-changed" => new RecipeChanged(),
             "model-budget-spent" => new ModelBudgetSpent(1.5m, 1m),
             "model-answer-not-usable" => new ModelAnswerNotUsable("not json"),
             "model-unavailable" => new ModelUnavailable("no model"),

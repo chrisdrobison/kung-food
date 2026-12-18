@@ -134,7 +134,7 @@ internal static class Problems
         "urn:kungfood:problem:tag-name-invalid",
         "The new tag name is not valid",
         StatusCodes.Status400BadRequest,
-        "The new name of a tag (`to` of `POST .../recipes/tags/rename`) is blank once trimmed (`reason` is `blank`), longer than 40 characters, or holds a comma or a control character (`too-long`, `has-comma`, `has-control-character`). Nothing is changed."
+        "The new name of a tag (`to` of `POST .../recipes/tags/rename`), or a label of `POST .../cookbooks/{cookbookId}/tags/accepted`, is blank once trimmed (`reason` is `blank`), longer than 40 characters, or holds a comma or a control character (`too-long`, `has-comma`, `has-control-character`). Nothing is changed."
     );
 
     internal static readonly Problem NoSuchTag = new(
@@ -247,6 +247,13 @@ internal static class Problems
         "Those sections no longer fit the cookbook",
         StatusCodes.Status409Conflict,
         "The sections sent to `POST .../cookbooks/{cookbookId}/sections/accepted` are none, hold no recipe, name a recipe that is not in the cookbook, is in a section now or is named twice, or name a section the cookbook does not have or one twice. Nothing is changed; read the cookbook again."
+    );
+
+    internal static readonly Problem CookbookTagsMismatch = new(
+        "urn:kungfood:problem:cookbook-tags-mismatch",
+        "Those tags no longer fit the cookbook",
+        StatusCodes.Status409Conflict,
+        "The tags sent to `POST .../cookbooks/{cookbookId}/tags/accepted` are none, hold no recipe, name a recipe that is not in the cookbook or name one twice in a tag, or a recipe would have over 20 tags. Nothing is changed before the check; if a recipe reaches 20 tags while the others are saved, the ones already saved stay and asking again finishes. Read the cookbook again."
     );
 
     internal static readonly Problem NoSuchCookbookSection = new(
@@ -631,7 +638,7 @@ internal static class Problems
         "urn:kungfood:problem:recipe-changed",
         "The recipe changed since it was opened",
         StatusCodes.Status409Conflict,
-        "An update to a recipe, or a restore of one of its versions, sent a `version` that is no longer the recipe's: someone else saved first. Nothing changed; read the recipe again and redo the edit."
+        "An update to a recipe, or a restore of one of its versions, sent a `version` that is no longer the recipe's: someone else saved first. Nothing changed; read the recipe again and redo the edit. A rename of a tag, or tags accepted for a cookbook's recipes, met a recipe that kept changing: the recipes saved before it stay; ask again to finish."
     );
 
     internal static readonly Problem ImportUrlInvalid = new(
