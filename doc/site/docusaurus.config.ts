@@ -16,6 +16,7 @@ const config: Config = {
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',
   markdown: {
+    mermaid: true,
     hooks: {
       onBrokenMarkdownLinks: 'throw',
       onBrokenMarkdownImages: 'throw',
@@ -47,6 +48,7 @@ const config: Config = {
   ],
 
   themes: [
+    '@docusaurus/theme-mermaid',
     [
       '@easyops-cn/docusaurus-search-local',
       {
@@ -76,7 +78,12 @@ const config: Config = {
       links: [
         {
           title: 'Docs',
-          items: [{ label: 'Introduction', to: '/docs/intro' }],
+          items: [
+            { label: 'Introduction', to: '/docs/intro' },
+            { label: 'Architecture', to: '/docs/architecture' },
+            { label: 'Contributing', to: '/docs/contributing' },
+            { label: 'Testing', to: '/docs/testing' },
+          ],
         },
         {
           title: 'Project',
@@ -89,10 +96,15 @@ const config: Config = {
       ],
       copyright: `Kung Food is free software under the GNU AGPL v3.0.`,
     },
+    // Colours come from custom.css, so diagrams follow the light and dark palettes.
+    mermaid: {
+      theme: { light: 'base', dark: 'base' },
+      options: { fontFamily: 'Inter Variable, system-ui, sans-serif' },
+    },
     prism: {
       theme: prismThemes.github,
       darkTheme: prismThemes.dracula,
-      additionalLanguages: ['csharp', 'bash', 'powershell', 'json', 'yaml'],
+      additionalLanguages: ['csharp', 'bash', 'powershell', 'json', 'yaml', 'gherkin'],
     },
   } satisfies Preset.ThemeConfig,
 };
