@@ -8,8 +8,7 @@ import Screenshot, { type ScreenshotCrop, type ScreenshotSources } from '../comp
 import styles from './index.module.css';
 
 const repository = 'https://github.com/chrisdrobison/kung-food';
-// Until the self-hosting guide exists.
-const runItYourself = '/docs/intro';
+const runItYourself = '/docs/self-hosting';
 
 type Item = { title: string; text: string };
 
@@ -100,9 +99,9 @@ const principles: Item[] = [
 ];
 
 const steps: string[] = [
-  'Get a Postgres database and an S3-compatible blob store.',
-  'Run the migrator, then the app.',
-  'Open it and sign in with a passkey.',
+  'Download the compose file and fill in its .env.',
+  'Start it with docker compose up -d.',
+  'Put it behind HTTPS and sign in with a passkey.',
 ];
 
 function Hero(): ReactNode {
@@ -203,7 +202,7 @@ function SelfHost(): ReactNode {
           <p className={styles.selfHostLede}>Free and open source under the AGPL. Your recipes stay on your server.</p>
           <div className={styles.buttons}>
             <Link className={`button button--lg ${styles.saffronButton}`} to={runItYourself}>
-              Read the docs
+              Read the guide
             </Link>
             <Link className={`button button--lg button--outline ${styles.lightOutlineButton}`} href={repository}>
               View the code

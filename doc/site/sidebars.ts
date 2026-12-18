@@ -3,15 +3,27 @@ import type { SidebarsConfig } from '@docusaurus/plugin-content-docs';
 const sidebars: SidebarsConfig = {
   docs: [
     'intro',
-    'architecture',
-    'contributing',
-    'testing',
+    {
+      type: 'category',
+      label: 'Self-hosting',
+      link: { type: 'doc', id: 'self-hosting/index' },
+      items: [
+        'self-hosting/compose',
+        'self-hosting/proxy',
+        'self-hosting/backups-and-upgrades',
+        'self-hosting/without-compose',
+      ],
+    },
     {
       type: 'category',
       label: 'Configuration',
       link: { type: 'doc', id: 'configuration/index' },
       items: ['configuration/reference'],
     },
+    'connect',
+    'architecture',
+    'contributing',
+    'testing',
   ],
 };
 

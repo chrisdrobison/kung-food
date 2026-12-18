@@ -17,6 +17,18 @@ public class ServingTheWebApp
     }
 
     [Test]
+    public async Task The_site_root_gets_the_apps_index_page()
+    {
+        using var site = new BuiltSite();
+        using var client = site.CreateClient();
+
+        var response = await client.GetAsync("/");
+
+        await Assert.That((int)response.StatusCode).IsEqualTo(200);
+        await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo(IndexHtml);
+    }
+
+    [Test]
     public async Task A_deep_link_containing_a_dot_gets_the_apps_index_page()
     {
         using var site = new BuiltSite();

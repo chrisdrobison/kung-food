@@ -126,6 +126,6 @@ One PR each, in order. Times are for the person or agent doing it.
 ## Open questions
 
 1. The custom domain's name.
-2. Does the self-hosting guide ship a `compose.yaml` that starts Postgres, a blob store, the migrator and the API, kept in the repository and tested? The guide is much shorter with one.
+2. Decided ([ADR 0118](../decisions/0118-a-compose-file-checked-on-every-change.md)): the guide ships `deploy/compose.yaml`, which `./build.ps1 Test-Compose` starts and checks in CI.
 3. Should the MCP tool list on the Connect page be generated from the MCP server, as the configuration reference is?
 4. A social preview image (Open Graph) for links shared in chat apps: made by hand once, or generated from the hero.
