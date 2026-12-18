@@ -27,6 +27,9 @@ export function fitWords({ missing, substituted, unrecognised: unknown }: FitFac
   return [buy, substitute, check].filter(Boolean).join(' · ')
 }
 
+/** The words naming the similar foods of a line to buy, in lower case; empty when there are none. */
+export const similarWords = (similar: readonly string[]): string => (similar.length === 0 ? '' : `Similar: ${similar.map(lower).join(' and ')}`)
+
 /** The words for the soonest food of a recipe that is due soon, on a line of their own; empty when none is. */
 export function useSoonWords({ useSoon }: Pick<FitFacts, 'useSoon'>, today: string): string {
   const [soonest] = useSoon

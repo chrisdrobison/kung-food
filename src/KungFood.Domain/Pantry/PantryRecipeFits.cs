@@ -33,6 +33,7 @@ public sealed record PantryRecipeFits(bool Stocked, IReadOnlyList<PantryRecipeFi
                             onHand,
                             outOfStock,
                             substitutes,
+                            SimilarFoods.None,
                             dueSoon
                         );
                         return new PantryRecipeFit(

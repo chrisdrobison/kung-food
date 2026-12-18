@@ -156,8 +156,8 @@ public class PantryOverTheApi
                         ["Buttermilk"],
                         0,
                         [
-                            new(line, LineFit.ToBuy, null),
-                            new(sub, LineFit.Substitute, "Use kefir."),
+                            new(line, LineFit.ToBuy, null, ["Trout", "Mackerel"]),
+                            new(sub, LineFit.Substitute, "Use kefir.", []),
                         ],
                         [new FoodDueSoon("Leek", Today)]
                     )
@@ -171,7 +171,7 @@ public class PantryOverTheApi
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""{"stocked":true,"missing":["Leek"],"substituted":["Buttermilk"],"unrecognised":0,"lines":[{"lineId":"{{line}}","fit":"ToBuy","substitute":null},{"lineId":"{{sub}}","fit":"Substitute","substitute":"Use kefir."}],"useSoon":[{"name":"Leek","useBy":"2026-12-16"}]}"""
+                $$"""{"stocked":true,"missing":["Leek"],"substituted":["Buttermilk"],"unrecognised":0,"lines":[{"lineId":"{{line}}","fit":"ToBuy","substitute":null,"similar":["Trout","Mackerel"]},{"lineId":"{{sub}}","fit":"Substitute","substitute":"Use kefir.","similar":[]}],"useSoon":[{"name":"Leek","useBy":"2026-12-16"}]}"""
             );
     }
 

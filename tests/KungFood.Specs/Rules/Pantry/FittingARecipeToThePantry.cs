@@ -35,6 +35,7 @@ public class FittingARecipeToThePantry
             PantryRules.OnHand(pantry),
             PantryRules.Out(pantry),
             Substitutes.None,
+            SimilarFoods.None,
             new Dictionary<string, DateOnly>()
         );
 

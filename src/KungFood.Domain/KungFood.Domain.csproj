@@ -6,5 +6,6 @@
     <EmbeddedResource Include="Foods/foods.json" />
     <EmbeddedResource Include="Foods/food-weights.json" />
     <EmbeddedResource Include="Pantry/substitutes.json" />
+    <EmbeddedResource Include="Pantry/similar-foods.json" />
   </ItemGroup>
 </Project>

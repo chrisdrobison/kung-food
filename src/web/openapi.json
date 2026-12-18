@@ -17091,7 +17091,8 @@
         "required": [
           "lineId",
           "fit",
-          "substitute"
+          "substitute",
+          "similar"
         ],
         "type": "object",
         "properties": {
@@ -17110,6 +17111,13 @@
               "string"
             ],
             "description": "The sentences saying how to use the substitute; null unless Fit is substitute."
+          },
+          "similar": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of at most two foods on hand that are like the food to buy; empty unless Fit is to buy. The line is still to buy."
           }
         },
         "description": "What the pantry says of one ingredient line."

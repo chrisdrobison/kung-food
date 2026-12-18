@@ -371,7 +371,7 @@ describe('adding a recipe to the shopping list', () => {
   })
 
   it('starts with only the lines to buy or to check ticked, not those with a substitute, when the pantry has said what it has, and says so', async () => {
-    const fit = (lineId: string, fit: string, substitute: string | null = null) => ({ lineId, fit, substitute })
+    const fit = (lineId: string, fit: string, substitute: string | null = null) => ({ lineId, fit, substitute, similar: [] })
     const app = await open(`/recipes/${soupId}`, {
       [`GET ${base}/pantry/recipes/${soupId}`]: () =>
         Response.json({
@@ -395,6 +395,29 @@ describe('adding a recipe to the shopping list', () => {
     const ticks = [...dialog()!.querySelectorAll<HTMLElement>('[data-add-to-shopping-tick] [role="checkbox"]')]
     expect(ticks.map((tick) => tick.getAttribute('aria-checked'))).toEqual(['false', 'true', 'true', 'false', 'true', 'false'])
     expect(text(dialog()!.querySelector('[data-add-to-shopping-fit]'))).toBe('What you have, what has a substitute, and staples are not ticked.')
+  })
+
+  it('names the similar foods on hand under a line still marked to buy', async () => {
+    const app = await open(`/recipes/${soupId}`, {
+      [`GET ${base}/pantry/recipes/${soupId}`]: () =>
+        Response.json({
+          stocked: true,
+          missing: ['Garlic', 'Flour'],
+          substituted: [],
+          unrecognised: 0,
+          useSoon: [],
+          lines: [
+            { lineId: 'flour', fit: 'ToBuy', substitute: null, similar: ['Trout', 'Mackerel'] },
+            { lineId: 'garlic', fit: 'ToBuy', substitute: null, similar: ['Trout'] },
+          ],
+        }),
+    })
+    await vi.waitFor(() => expect(app.root.querySelector('[data-fit-words]')).not.toBeNull())
+
+    const rows = [...app.root.querySelectorAll('[data-ingredient]')]
+    expect(rows.slice(0, 2).map((row) => text(row.querySelector('[data-fit-mark]')))).toEqual(['To buy', 'To buy'])
+    expect(rows.slice(0, 2).map((row) => text(row.querySelector('[data-fit-similar]')))).toEqual(['Similar: trout and mackerel', 'Similar: trout'])
+    expect(rows[2]?.querySelector('[data-fit-similar]')).toBeNull()
   })
 
   it('says on a line of its own, above the ingredients, which food is due soon', async () => {

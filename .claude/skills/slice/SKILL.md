@@ -44,16 +44,17 @@ Done when you would defend every line, and `git status` shows no backup file, te
 
 ## 5. Check
 
-Commit, merge `origin/main` in, then run these yourself:
+Commit, merge `origin/main` in, then run only the quick format and warnings check yourself:
 
 ```
 ./build.ps1 Build --configuration Release
-./build.ps1 All
 ```
 
 A Debug build reformats `build/build.cs`; restore it with `git checkout build/build.cs`.
 
-`All`, `Test-Integration`, `Test-Acceptance`, `Test-Docker` and `Run` use Docker, which every session shares. Take the lock first and release it when the run ends, pass or fail:
+CI runs every other check, on the open PR: it is faster than this machine. Do not run `./build.ps1 All` or the Docker tiers before pushing. Run them here only when GitHub cannot (a usage limit, an outage), and say so in the PR.
+
+For that case, and for a single tier you need while building: `All`, `Test-Integration`, `Test-Acceptance`, `Test-Docker` and `Run` use Docker, which every session shares. Take the lock first and release it when the run ends, pass or fail:
 
 ```
 LOCK="$(git rev-parse --path-format=absolute --git-common-dir)/docker.lock"
@@ -64,13 +65,13 @@ rmdir "$LOCK"
 
 Run it in the background. Release only a lock you took; if one seems abandoned, ask the user. `pgrep -f "KungFood.AppHost/bin"` finds a system the user is running, which makes these tiers fail: ask them to stop it.
 
-Done when both exit 0 on the commit you will push.
+Done when the Release build exits 0 on the commit you will push.
 
 ## 6. Pull request
 
-Push and open the PR against `main` without asking. The body starts with `Closes #<issue>`, then What it does, Screenshots, Worth a look, Tests, Checks (with counts), Not checked. Embed screenshots by raw GitHub URL pinned to the commit SHA. Say plainly which tests were never seen failing and what nobody has tried.
+Push and open the PR against `main` without asking. The body starts with `Closes #<issue>`, then What it does, Screenshots, Worth a look, Tests, Checks (what ran here, with counts; the rest is CI's), Not checked. Embed screenshots by raw GitHub URL pinned to the commit SHA. Say plainly which tests were never seen failing and what nobody has tried.
 
-Once the PR is open, CI does the checking: push updates without running `All` again. Take in `main` with a merge commit, never a rebase or force-push.
+CI does the checking: read its result with the PR tools, fix what fails and push again. Take in `main` with a merge commit, never a rebase or force-push.
 
 Done when the PR is open and the user knows what to try, what to doubt, and that merging is theirs.
 
