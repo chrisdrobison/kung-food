@@ -16,7 +16,7 @@ Deployment needs something a host can run. `Publish-Web` already makes one proce
 
 ## Consequences
 
-1. The images are `ghcr.io/<owner>/kung-food` and `ghcr.io/<owner>/kung-food-migrator`. A new GitHub package is private until it is made public in its settings, so a host needs a token with `read:packages` to pull one.
+1. The images are `ghcr.io/<owner>/kung-food` and `ghcr.io/<owner>/kung-food-migrator`. A new GitHub package is private until it is made public in its settings, so a host needs a token with `read:packages` to pull one. (Added later: both packages are now public; see [ADR 0118](0118-a-compose-file-checked-on-every-change.md).)
 2. The workflow does not run the tests; CI already ran them on the commit. Building from a branch that CI has not passed is the person's choice.
 3. A re-run of the same workflow run keeps its run number, so on the same day it pushes the same tag again over the first.
 4. The image has no Docker-only steps to keep in step with the project files. A base image or port change is an MSBuild property (`ContainerBaseImage`, `ContainerPort`) in the project.

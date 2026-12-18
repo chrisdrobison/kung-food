@@ -76,6 +76,7 @@ From the repository root. Every check is a target in `build/build.cs`, run throu
 ./build.ps1 Install-Browser    # once: Chromium for the acceptance tier
 ./build.ps1 Test-Acceptance    # Gherkin journeys in a browser; Docker, ACCEPTANCE_HEADED=1 shows it
 ./build.ps1 Test-Docker        # Integration, then Acceptance
+./build.ps1 Test-Compose       # build the images, start deploy/compose.yaml with them, check the API; Docker
 ./build.ps1 All                # everything CI runs
 dotnet ef migrations add <Name> --project src/DataSources/KungFood.DataSources.Postgres --startup-project src/KungFood.Migrator --output-dir Migrations
 dotnet run --project tools/food-weights -- <usda folder>  # rewrite food-weights.json from USDA SR Legacy files (not in the repo; see tools/food-weights/README.md)

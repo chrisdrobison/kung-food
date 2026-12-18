@@ -80,6 +80,8 @@ const config: Config = {
           title: 'Docs',
           items: [
             { label: 'Introduction', to: '/docs/intro' },
+            { label: 'Self-hosting', to: '/docs/self-hosting' },
+            { label: 'Connect Claude or ChatGPT', to: '/docs/connect' },
             { label: 'Architecture', to: '/docs/architecture' },
             { label: 'Contributing', to: '/docs/contributing' },
             { label: 'Testing', to: '/docs/testing' },
