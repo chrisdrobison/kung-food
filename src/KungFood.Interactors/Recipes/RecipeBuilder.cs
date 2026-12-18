@@ -104,7 +104,12 @@ internal static class RecipeBuilder
             return Result.Fail<IngredientLine>(badRef);
         if (reference is not null && identities.NameLine(reference, id.Value, at) is { } reused)
             return Result.Fail<IngredientLine>(reused);
-        return Result.Ok(new IngredientLine(id.Value, text, quantity.Value, food, note));
+        return Result.Ok(
+            new IngredientLine(id.Value, text, quantity.Value, food, note)
+            {
+                SubRecipeId = draft.SubRecipeId,
+            }
+        );
     }
 
     private static Result<Quantity?> QuantityOf(IngredientLineDraft draft, string at)

@@ -49,7 +49,17 @@ internal static class RecipeSaving
         if (built.IsFailed)
             return built;
 
-        var updated = built.Value with
+        var checkedLinks = await SubRecipeLinks.CheckAsync(
+            householdId,
+            built.Value,
+            isNew: false,
+            recipes,
+            cancellationToken
+        );
+        if (checkedLinks.IsFailed)
+            return checkedLinks;
+
+        var updated = checkedLinks.Value with
         {
             Provenance = current.Provenance,
             CopiedFrom = current.CopiedFrom,

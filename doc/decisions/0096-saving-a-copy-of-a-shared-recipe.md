@@ -37,3 +37,5 @@ Copying a whole cookbook, choosing a cookbook or tags while copying, saying that
 4. **Putting the attribution in the versions.** An edit or a restore would then change or lose it.
 5. **Reusing the original's ids.** Two recipes would share line ids, and a later proposal or shopping mark could not tell them apart.
 6. **A `Caller` for the other household.** As in 0094, a `Caller` is proof of membership.
+
+Added later: see [ADR 0115](0115-an-ingredient-line-links-to-a-recipe.md).

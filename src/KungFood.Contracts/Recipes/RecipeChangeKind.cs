@@ -33,6 +33,9 @@ public enum RecipeChangeKind
     /// <summary>A line's food changed: <c>line</c> as it is now and <c>previousLine</c>.</summary>
     IngredientFoodChanged,
 
+    /// <summary>A line's linked recipe was added, changed or removed: <c>line</c> as it is now and <c>previousLine</c>; the <c>subRecipe</c> of either may be absent.</summary>
+    IngredientSubRecipeChanged,
+
     /// <summary>A line's note changed: <c>line</c> as it is now and <c>previousLine</c>.</summary>
     IngredientNoteChanged,
 

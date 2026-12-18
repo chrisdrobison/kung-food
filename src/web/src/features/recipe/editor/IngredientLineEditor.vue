@@ -7,6 +7,7 @@ import AppIcon from '@/ui/AppIcon.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import { sortItem } from '@/ui/sortable'
+import LinkRecipeDialog from './LinkRecipeDialog.vue'
 import type { IngredientGroupDraft, LineDraft, RecipeEditor } from './recipeEditor'
 import { moveDelta, useEditorMoves } from './useEditorMoves'
 import { unitOptions } from './unitOptions'
@@ -20,6 +21,8 @@ const props = defineProps<{
   groupLabel: string
   placeholder: boolean
   errors: Record<string, string>
+  /** Present when the line may be linked to a recipe; names the recipe being edited, which cannot be chosen. */
+  linking?: { recipeId?: string }
 }>()
 
 const emit = defineEmits<{ enter: []; remove: [] }>()
@@ -40,10 +43,20 @@ const showing = computed(() => props.line.readable && parts.value)
 const partError = computed(() => ['quantity', 'unit', 'food', 'note'].some((part) => props.errors[`${props.path}.${part}`]))
 watch(partError, (failed) => failed && (parts.value = true), { immediate: true, flush: 'sync' })
 
+const picking = ref(false)
+
 const name = computed(() => `${props.label} of ${props.groupLabel}`)
 const items = computed<MenuItem[]>(() => [
   ...(props.line.readable
     ? [{ label: parts.value ? 'Hide the parts' : 'Show the parts', icon: parts.value ? 'lucide:chevron-up' : 'lucide:chevron-down', onSelect: () => (parts.value = !parts.value) } as MenuItem]
+    : []),
+  ...(props.linking
+    ? props.line.subRecipe
+      ? [
+          { label: 'Change the linked recipe', icon: 'lucide:link', onSelect: () => (picking.value = true) } as MenuItem,
+          { label: 'Remove the recipe link', icon: 'lucide:unlink', onSelect: () => props.editor.setLineRecipe(props.line, null) } as MenuItem,
+        ]
+      : [{ label: 'Link a recipe', icon: 'lucide:link', onSelect: () => (picking.value = true) } as MenuItem]
     : []),
   { label: 'Remove', icon: 'lucide:trash-2', danger: true, onSelect: () => emit('remove') },
 ])
@@ -128,6 +141,8 @@ function paste(event: ClipboardEvent) {
       </div>
     </div>
     <p v-else-if="!line.readable && line.text.trim()" class="ml-8 text-sm text-ink-muted" data-saved-as-typed>Saved as typed</p>
+    <p v-if="line.subRecipe" class="ml-8 text-sm text-ink-muted" data-sub-recipe>Uses the recipe {{ line.subRecipe.title }}</p>
+    <p v-if="errors[`${path}.subRecipeId`]" class="ml-8 text-sm text-error" role="alert" data-sub-recipe-error>{{ errors[`${path}.subRecipeId`] }}</p>
     <div v-if="line.imported" class="ml-8 space-y-1 text-sm" data-imported-line>
       <template v-if="line.imported.suggestedByAi">
         <p data-ai-line class="flex items-start gap-2 font-medium text-ink">
@@ -158,5 +173,6 @@ function paste(event: ClipboardEvent) {
     <AppAlert v-if="line.replaced" tone="caution" class="ml-8">
       The text changed, so its parts were read again.
     </AppAlert>
+    <LinkRecipeDialog v-if="linking" v-model:open="picking" :exclude-id="linking.recipeId" @choose="editor.setLineRecipe(line, $event)" />
   </li>
 </template>

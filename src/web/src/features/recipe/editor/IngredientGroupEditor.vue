@@ -16,6 +16,7 @@ const props = defineProps<{
   group: IngredientGroupDraft
   index: number
   errors: Record<string, string>
+  linking?: { recipeId?: string }
 }>()
 
 const { ingredients } = useEditorMoves()
@@ -86,6 +87,7 @@ function remove(line: LineDraft, at: number) {
         :group-label="label"
         :placeholder="editor.isPlaceholderLine(group, line)"
         :errors="errors"
+        :linking="linking"
         @enter="enter(at)"
         @remove="remove(line, at)"
       />

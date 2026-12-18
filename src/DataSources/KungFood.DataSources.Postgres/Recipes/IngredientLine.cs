@@ -27,4 +27,6 @@ public sealed class IngredientLine
     public string? Food { get; set; }
 
     public string? Note { get; set; }
+
+    public Guid? SubRecipeId { get; set; }
 }

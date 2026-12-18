@@ -49,7 +49,7 @@ describe('an ingredient line in the editor', () => {
     expect(partsOf(app)).toHaveLength(0)
     expect(app.root.querySelector('input[name$=".quantity"]')).toBeNull()
     await openMenu(lineMenu(app, 1))
-    expect(menuNames()).toEqual(['Show the parts', 'Remove'])
+    expect(menuNames()).toEqual(['Show the parts', 'Link a recipe', 'Remove'])
   })
 
   it('shows the parts of one line only, and hides them again', async () => {
@@ -60,7 +60,7 @@ describe('an ingredient line in the editor', () => {
     expect((app.root.querySelector('input[name$=".food"]') as HTMLInputElement).value).toBe('flour')
 
     await openMenu(lineMenu(app, 1))
-    expect(menuNames()).toEqual(['Hide the parts', 'Remove'])
+    expect(menuNames()).toEqual(['Hide the parts', 'Link a recipe', 'Remove'])
     entryNamed('Hide the parts')!.click()
     await vi.waitFor(() => expect(partsOf(app)).toHaveLength(0))
   })
@@ -70,7 +70,7 @@ describe('an ingredient line in the editor', () => {
 
     expect(app.root.querySelectorAll('[data-saved-as-typed]')).toHaveLength(1)
     await openMenu(lineMenu(app, 5))
-    expect(menuNames()).toEqual(['Remove'])
+    expect(menuNames()).toEqual(['Link a recipe', 'Remove'])
   })
 
   it('opens the parts and focuses the field when the server refuses a part', async () => {

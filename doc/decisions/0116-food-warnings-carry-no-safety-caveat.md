@@ -1,4 +1,4 @@
-# 0115: Food warnings carry no safety caveat
+# 0116: Food warnings carry no safety caveat
 
 Date: 2026-12-18. Status: accepted.
 

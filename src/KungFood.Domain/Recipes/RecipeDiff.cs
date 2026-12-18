@@ -102,6 +102,8 @@ public static class RecipeDiff
                 changes.Add(new IngredientAmountChanged(before.Line, line));
             if (!string.Equals(before.Line.Food, line.Food, StringComparison.Ordinal))
                 changes.Add(new IngredientFoodChanged(before.Line, line));
+            if (before.Line.SubRecipeId != line.SubRecipeId)
+                changes.Add(new IngredientSubRecipeChanged(before.Line, line));
             if (!string.Equals(before.Line.Note, line.Note, StringComparison.Ordinal))
                 changes.Add(new IngredientNoteChanged(before.Line, line));
             if (!string.Equals(before.Line.Text, line.Text, StringComparison.Ordinal))

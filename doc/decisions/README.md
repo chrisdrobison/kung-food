@@ -118,4 +118,5 @@ A test fails when a file has no row or a row has no file.
 | [0112](0112-ci-runs-what-a-pull-request-can-affect.md) | CI runs only the jobs a pull request can affect; a push to main runs them all | build | accepted |
 | [0113](0113-a-models-substitute-suggestion.md) | A model's substitute suggestion: asked once when the member presses a button, for the to-buy lines only, answered by line and guarded by code, kept only while the page is open | pantry, recipes, models, web app | accepted |
 | [0114](0114-docs-site-publishes-only-the-screenshots-it-uses.md) | The documentation site publishes only the screenshots its pages name, copied at build | docs, build | accepted |
-| [0115](0115-food-warnings-carry-no-safety-caveat.md) | Food warnings carry no safety caveat, and householdAvoidsFoods is gone | recipes, planning, MCP, web app | accepted |
+| [0115](0115-an-ingredient-line-links-to-a-recipe.md) | An ingredient line links to a recipe: the link is stored on the line, loops are refused at save, deleting the recipe unlinks, restoring drops what no longer holds | recipes, cookbooks, web app | accepted |
+| [0116](0116-food-warnings-carry-no-safety-caveat.md) | Food warnings carry no safety caveat, and householdAvoidsFoods is gone | recipes, planning, MCP, web app | accepted |
