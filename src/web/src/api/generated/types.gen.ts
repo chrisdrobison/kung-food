@@ -2372,7 +2372,7 @@ export type PlannedMealDetail = {
      */
     everyone: boolean;
     /**
-     * Foods of the meal's recipe, or for leftovers of the recipe of the meal they are of, that the meal's own eaters do not eat: allergies first, then foods avoided, by food then eater name. Only the catalogue's matches count, so an empty list is not a promise that the meal is safe. Empty for eating out and when the recipe is gone.
+     * Foods of the meal's recipe, or for leftovers of the recipe of the meal they are of, that the meal's own eaters do not eat: allergies first, then foods avoided, by food then eater name. Empty for eating out and when the recipe is gone.
      */
     foodConflicts: Array<RecipeFoodConflictDetail>;
     /**
@@ -2912,13 +2912,9 @@ export type RecipeDetail = {
     tags?: null | Array<string>;
     cookLog?: null | CookLogSummaryDetail;
     /**
-     * Foods on the recipe's lines that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Only the catalogue's matches count, so an empty list is not a promise that the recipe is safe. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change.
+     * Foods on the recipe's lines that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change.
      */
     foodConflicts?: null | Array<RecipeFoodConflictDetail>;
-    /**
-     * Whether any eater of the household has a food they do not eat, so the page can say what its warnings cannot promise. Present with `foodConflicts`.
-     */
-    householdAvoidsFoods?: null | boolean;
     copiedFrom?: null | RecipeCopyOriginDetail;
 };
 
@@ -3771,10 +3767,6 @@ export type WeekPlanDetail = {
      * When the week was last put on the shopping list, or none.
      */
     addedToShoppingAt: null | string;
-    /**
-     * Whether any eater of the household now has a food they do not eat, so the page can say what its warnings cannot promise.
-     */
-    householdAvoidsFoods: boolean;
 };
 
 /**

@@ -71,7 +71,6 @@ public class WarningOfFoodsAnEaterDoesNotEat
         await Assert.That(conflict.FoodName).IsEqualTo("Peanut");
         await Assert.That(conflict.Kind).IsEqualTo(FoodExclusionKind.Allergy);
         await Assert.That(conflict.LineIds).IsEquivalentTo([peanutLine]);
-        await Assert.That(read.HouseholdAvoidsFoods).IsTrue();
     }
 
     [Test]
@@ -163,7 +162,6 @@ public class WarningOfFoodsAnEaterDoesNotEat
         var read = await Read(sam, made.Id);
 
         await Assert.That(read.FoodConflicts!).IsEmpty();
-        await Assert.That(read.HouseholdAvoidsFoods).IsFalse();
     }
 
     [Test]

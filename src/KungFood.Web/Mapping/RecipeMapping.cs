@@ -49,7 +49,6 @@ internal static class RecipeMapping
             recipe.Tags.Count > 0 ? recipe.Tags : null,
             recipe.CookLog?.ToDetail(),
             recipe.FoodConflicts is { } conflicts ? [.. conflicts.Select(c => c.ToDetail())] : null,
-            recipe.HouseholdAvoidsFoods,
             recipe.CopiedFrom is { } copiedFrom
                 ? new RecipeCopyOriginDetail(
                     copiedFrom.HouseholdName,

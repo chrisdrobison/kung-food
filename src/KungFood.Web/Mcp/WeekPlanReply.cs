@@ -35,8 +35,7 @@ internal static class WeekPlanReply
             plan.Monday.ToString("yyyy-MM-dd"),
             [.. plan.Eaters.Select(e => e.Name)],
             [.. plan.Eaters.Select(e => new EaterRefOutput(e.Id, e.Name))],
-            days,
-            plan.HouseholdAvoidsFoods
+            days
         );
     }
 
@@ -93,10 +92,6 @@ internal static class WeekPlanReply
         }
         if (plan.Days.All(d => d.Meals.Count == 0))
             text.AppendLine("Nothing is planned this week.");
-        if (plan.HouseholdAvoidsFoods)
-            text.AppendLine(
-                "Food conflicts name only foods the catalogue recognises on a recipe's lines, so none listed is not a promise a meal is safe."
-            );
         return text.ToString().TrimEnd();
     }
 

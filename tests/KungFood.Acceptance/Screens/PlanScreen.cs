@@ -448,10 +448,6 @@ public sealed class PlanScreen(Device device)
         await Expect(MealOf(title).Locator("[data-planned-conflicts]")).ToHaveCountAsync(0);
     }
 
-    public async Task ShouldSayTheWarningsAreNoPromiseAsync() =>
-        await Expect(Page.Locator("[data-plan-conflicts-limit]"))
-            .ToContainTextAsync("not a promise of safety");
-
     public async Task TakeAnEaterOffAsync(string title, string eater)
     {
         await ChooseFromMenuAsync(MealOf(title), "planned-edit");

@@ -106,8 +106,6 @@ export interface Recipe {
   cookLog?: CookLogSummaryDetail
   /** Foods on the recipe's lines that an eater does not eat; absent for a copy kept before the API sent them. */
   foodConflicts?: RecipeFoodConflictDetail[]
-  /** Whether the household has any food someone does not eat, so the page can say what its warnings cannot promise. */
-  householdAvoidsFoods?: boolean
   yield?: RecipeYield
   prepMinutes?: number
   cookMinutes?: number

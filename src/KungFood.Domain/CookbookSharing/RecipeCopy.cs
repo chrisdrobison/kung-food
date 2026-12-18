@@ -26,7 +26,6 @@ public static class RecipeCopy
             Version = 1,
             Photo = null,
             FoodConflicts = null,
-            HouseholdAvoidsFoods = null,
             CopiedFrom = new CopiedFrom(
                 householdName,
                 cookbookId,

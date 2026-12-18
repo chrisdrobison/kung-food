@@ -161,7 +161,6 @@ public class RecipeCopies
                 Then
             ),
             FoodConflicts = [],
-            HouseholdAvoidsFoods = true,
         };
 
         var copy = CopyOf(original);
@@ -170,7 +169,6 @@ public class RecipeCopies
         await Assert.That(copy.CookLog).IsNull();
         await Assert.That(copy.Photo).IsNull();
         await Assert.That(copy.FoodConflicts).IsNull();
-        await Assert.That(copy.HouseholdAvoidsFoods).IsNull();
     }
 
     [Test]
