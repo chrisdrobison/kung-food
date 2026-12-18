@@ -6,7 +6,7 @@ The public site: the landing page and the docs, built with Docusaurus and served
 
 1. Write for a reader new to the project. Explain, then link to the detail in `doc/` on GitHub; do not copy it.
 2. Generated pages are never edited by hand.
-3. Screenshots come from `doc/screenshots`, served at `/<issue>-<slug>/<file>.png`. Do not copy them into `static/`.
+3. Screenshots come from `doc/screenshots`: name one as `/<issue>-<slug>/<file>.png` in a page and the build copies it ([ADR 0114](../decisions/0114-docs-site-publishes-only-the-screenshots-it-uses.md)). Do not copy them into `static/`. Restart `Docs-Serve` after naming a new one.
 4. Diagrams are Mermaid, with no colours of their own: `custom.css` gives them the palette for both themes.
 5. Build and serve through `build.ps1`: `./build.ps1 Docs-Build`, `./build.ps1 Docs-Serve`.
 
@@ -19,6 +19,7 @@ The public site: the landing page and the docs, built with Docusaurus and served
 | `src/components/` | Parts of the home page, such as `Screenshot`, which swaps in a screenshot's dark and phone versions |
 | `src/css/custom.css` | The palette and fonts, from `src/web/src/theme.css` |
 | `static/` | The logo and other files served as they are |
+| `scripts/copy-screenshots.mjs` | Copies the screenshots the pages name into `screenshots/` (generated, not committed) before a build or dev server |
 | `firebase.json`, `.firebaserc` | Firebase Hosting: what is served, its cache headers, the project |
 
 A pull request that touches this folder gets a preview URL; a merge to `main` publishes it (`.github/workflows/docs.yml`).
