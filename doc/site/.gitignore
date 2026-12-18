@@ -1,0 +1,5 @@
+build/
+.docusaurus/
+.cache-loader/
+.firebase/
+firebase-debug.log

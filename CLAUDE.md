@@ -17,6 +17,7 @@ Read only what the task needs.
 | A project's rules | the `README.md` in that project's folder (`tests/README.md` for the test tiers) |
 | Why a choice was made | `doc/decisions/README.md` (the index of decisions), then the one ADR; `doc/research/` for evidence |
 | What a term means | `doc/GLOSSARY.md` |
+| The public explanation of the project (pitch, guides) | `doc/site/README.md`, then the page in `doc/site/docs` |
 | Which project references which | `doc/architecture/projects.md` |
 
 `doc/research/` files are long. Search them; do not load them whole.
@@ -67,6 +68,8 @@ From the repository root. Every check is a target in `build/build.cs`, run throu
 ./build.ps1 Generate-Code      # write the Wolverine handler code Production starts from (src/KungFood.Web/Internal/Generated, not committed)
 ./build.ps1 Publish-Web        # Generate-Code, then publish the API with the web app to artifacts/web
 ./build.ps1 Publish-Images     # Generate-Code, then the API and migrator images tagged yyyy.MM.dd.N; --registry and --repository-prefix push them
+./build.ps1 Docs-Build         # typecheck and build the documentation site in doc/site; broken links fail it
+./build.ps1 Docs-Serve         # the documentation site's dev server
 ./build.ps1 Generate-Problems  # rewrite doc/problems.md from src/KungFood.Web/Problems/Problems.cs after a problem changes
 ./build.ps1 Test-Integration   # real Postgres and blob store; Docker, and no system running
 ./build.ps1 Install-Browser    # once: Chromium for the acceptance tier

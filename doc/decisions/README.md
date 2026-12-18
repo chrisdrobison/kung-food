@@ -114,3 +114,5 @@ A test fails when a file has no row or a row has no file.
 | [0108](0108-leave-the-pantry-off-a-weeks-list.md) | Leave the pantry off a week's list: the server leaves out the lines the pantry covers with the recipe line rule, and names the foods it left out | planning, pantry, shopping, web app | accepted |
 | [0109](0109-data-protection-keys-in-postgres.md) | Data protection keys in Postgres: sealed with a secret of their own, so cookies and tickets survive a redeploy | auth | accepted |
 | [0110](0110-similar-foods.md) | Similar foods: hand-written groups let a to-buy line name a like food the pantry has | pantry, recipes, web app | accepted |
+| [0111](0111-documentation-site.md) | Documentation site: Docusaurus in doc/site, its own copy for outsiders, Firebase Hosting with PR previews | docs, build | accepted |
+| [0112](0112-ci-runs-what-a-pull-request-can-affect.md) | CI runs only the jobs a pull request can affect; a push to main runs them all | build | accepted |
