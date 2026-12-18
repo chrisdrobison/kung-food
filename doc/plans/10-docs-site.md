@@ -18,7 +18,7 @@ A public site for Kung Food at `doc/site`, built with Docusaurus and served by F
    2. Facts that change with the code are generated, never hand-written: the configuration reference and the API reference.
    3. The site becomes the home of one new kind of fact: the public explanation of the project (pitch, guides). `CLAUDE.md`'s "Where to look" table gains a row for it.
 4. **No analytics, no cookies, no consent banner.**
-5. **A custom domain.** Firebase serves `kung-food-d68bb.web.app` until the domain is attached in the Firebase console; `url` in `docusaurus.config.ts` changes with it.
+5. **A custom domain, `kungfood.dev`.** Attached in the Firebase console; `url` in `docusaurus.config.ts` is `https://kungfood.dev`. Firebase still serves the site at `kung-food-d68bb.web.app`, with no redirect: `firebase.json` redirects cannot match on the host, and preview channels live under `web.app`. The canonical link and `og:url` Docusaurus writes from `url` name the domain.
 6. **Screenshots come from `doc/screenshots`, not copies.** `staticDirectories: ['static', '../screenshots']`, so a feature's PR screenshots can be used on the landing page as they are.
 7. **Brand from the app.** The app's `icon.svg`, its primary green `#173f30` (dark theme `#7fcba5`) and cook mode's amber `#ffb020` as the accent. Values read from `src/web/src/theme.css`.
 8. **Checks and builds are build targets (hard rule 18).**
@@ -125,7 +125,7 @@ One PR each, in order. Times are for the person or agent doing it.
 
 ## Open questions
 
-1. The custom domain's name.
+1. Decided (issue 425): the custom domain is `kungfood.dev`.
 2. Decided ([ADR 0118](../decisions/0118-a-compose-file-checked-on-every-change.md)): the guide ships `deploy/compose.yaml`, which `./build.ps1 Test-Compose` starts and checks in CI.
 3. Should the MCP tool list on the Connect page be generated from the MCP server, as the configuration reference is?
 4. A social preview image (Open Graph) for links shared in chat apps: made by hand once, or generated from the hero.

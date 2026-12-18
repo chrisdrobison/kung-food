@@ -10,7 +10,7 @@ const config: Config = {
   tagline: 'Every recipe you own, in one place that cooks with you.',
   favicon: 'img/logo.svg',
 
-  url: 'https://kung-food-d68bb.web.app',
+  url: 'https://kungfood.dev',
   baseUrl: '/',
   trailingSlash: false,
 
