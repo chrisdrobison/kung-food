@@ -137,7 +137,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Shopping list item | One entry on the shopping list: a food, quantity, unit, source recipes, store and aisle. |
 | Stock level | A pantry item's fuzzy state: have, low or out. Exact amounts are opt-in per item. |
 | Substitution | A row of a hand-written table: one food can be replaced by foods the pantry has, with the ratio and any caveat in a sentence. Used when a recipe line's food is to buy ([ADR 0092](decisions/0092-curated-substitutes.md)). |
-| Similar food | A food of a hand-written group that does much the same job as a recipe line's food and is on hand. Named on the line as a hint, not a substitute: the line is still to buy ([ADR 0109](decisions/0109-similar-foods.md)). |
+| Similar food | A food of a hand-written group that does much the same job as a recipe line's food and is on hand. Named on the line as a hint, not a substitute: the line is still to buy ([ADR 0110](decisions/0110-similar-foods.md)). |
 
 ## AI and proposals
 

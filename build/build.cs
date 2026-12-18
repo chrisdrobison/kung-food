@@ -154,13 +154,18 @@ Task("Generate-Problems")
 
 // The API's Wolverine handler code, written as source for the Production start (ADR 0066). Not committed.
 Task("Generate-Code")
-    .Description("Writes the pre-generated Wolverine handler code to src/KungFood.Web/Internal/Generated.")
+    .Description(
+        "Writes the pre-generated Wolverine handler code to src/KungFood.Web/Internal/Generated."
+    )
     .IsDependentOn("Restore")
     .Does(() =>
     {
         var generated = root.Combine(api).Combine("Internal");
         if (DirectoryExists(generated))
-            DeleteDirectory(generated, new DeleteDirectorySettings { Recursive = true, Force = true });
+            DeleteDirectory(
+                generated,
+                new DeleteDirectorySettings { Recursive = true, Force = true }
+            );
         Run("dotnet", $"build {api} --no-restore --configuration {configuration}");
         // The command builds the host and writes code; it starts no service and reaches no database.
         Run(
@@ -172,6 +177,7 @@ Task("Generate-Code")
                 ["Passkeys__ServerDomain"] = "localhost",
                 ["Passkeys__Origins__0"] = "http://localhost",
                 ["OAuth__KeySecret"] = "a placeholder that only the code generator sees",
+                ["DataProtection__KeySecret"] = "a placeholder that only the code generator sees",
             }
         );
     });
@@ -199,19 +205,36 @@ Task("Publish-Web")
     ),
 ];
 
+// The UTC date, then GitHub's run number for the workflow; 0 on a machine.
+string ImageTag()
+{
+    var buildNumber = Argument(
+        "build-number",
+        EnvironmentVariable("GITHUB_RUN_NUMBER") is { Length: > 0 } run ? run : "0"
+    );
+    return $"{DateTime.UtcNow:yyyy.MM.dd}.{buildNumber}";
+}
+
+Task("Image-Tag")
+    .Description(
+        "Prints the tag Publish-Images would give the images now; in a GitHub workflow, also sets the step output tag."
+    )
+    .Does(() =>
+    {
+        var tag = ImageTag();
+        Information(tag);
+        if (EnvironmentVariable("GITHUB_OUTPUT") is { Length: > 0 } output)
+            System.IO.File.AppendAllLines(output, [$"tag={tag}"]);
+    });
+
 Task("Publish-Images")
     .Description(
-        "Builds the API and migrator images, tagged <yyyy.MM.dd>.<build number>. --registry and --repository-prefix push them; without, they go to the local Docker."
+        "Builds the API and migrator images, tagged <yyyy.MM.dd>.<build number>, or --tag. --registry and --repository-prefix push them; without, they go to the local Docker."
     )
     .IsDependentOn("Generate-Code")
     .Does(() =>
     {
-        // The UTC date, then GitHub's run number for the workflow; 0 on a machine.
-        var buildNumber = Argument(
-            "build-number",
-            EnvironmentVariable("GITHUB_RUN_NUMBER") is { Length: > 0 } run ? run : "0"
-        );
-        var tag = $"{DateTime.UtcNow:yyyy.MM.dd}.{buildNumber}";
+        var tag = Argument("tag", "") is { Length: > 0 } given ? given : ImageTag();
         var registry = Argument("registry", "");
         // Registries take lower-case repository names only; a GitHub owner may have capitals.
         var prefix = Argument("repository-prefix", "").ToLowerInvariant();

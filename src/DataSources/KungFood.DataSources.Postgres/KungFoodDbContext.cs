@@ -6,6 +6,7 @@ using KungFood.DataSources.Postgres.CookbookActivity;
 using KungFood.DataSources.Postgres.Cookbooks;
 using KungFood.DataSources.Postgres.CookbookSharing;
 using KungFood.DataSources.Postgres.CookLog;
+using KungFood.DataSources.Postgres.DataProtection;
 using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Foods;
 using KungFood.DataSources.Postgres.Households;
@@ -92,6 +93,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
 
     public DbSet<OAuthSigningKey> OAuthSigningKeys => Set<OAuthSigningKey>();
+
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     public DbSet<AccessToken> AccessTokens => Set<AccessToken>();
 
@@ -988,6 +991,11 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
         {
             key.ToTable("OAuthSigningKeys");
             key.HasKey(k => k.Id);
+        });
+        modelBuilder.Entity<DataProtectionKey>(key =>
+        {
+            key.ToTable("DataProtectionKeys");
+            key.HasKey(k => k.Name);
         });
         modelBuilder.Entity<OAuthGrant>().ToTable("OAuthGrants");
         modelBuilder.Entity<OAuthScope>().ToTable("OAuthScopes");

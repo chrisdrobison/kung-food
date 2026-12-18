@@ -1,6 +1,7 @@
 using KungFood.Application.AccessTokens;
 using KungFood.Application.Accounts;
 using KungFood.Application.Calendar;
+using KungFood.Application.DataProtection;
 using KungFood.Application.Households;
 using KungFood.Application.Invitations;
 using KungFood.Application.OAuth;
@@ -67,6 +68,8 @@ public static class HouseholdScopeAllowList
                 "Ends the account's earlier consents of one client in the household just allowed, asked by the authorization endpoint while it signs the member's answer in.",
             [typeof(FindOAuthSigningKey)] = "The server's own key belongs to no household.",
             [typeof(KeepOAuthSigningKey)] = "The server's own key belongs to no household.",
+            [typeof(ListDataProtectionKeys)] = "The host's own keys belong to no household.",
+            [typeof(KeepDataProtectionKey)] = "The host's own keys belong to no household.",
         };
 
     public static IReadOnlyList<PortExemption> Ports { get; } =
@@ -101,6 +104,11 @@ public static class HouseholdScopeAllowList
             typeof(IOAuthKeyStore),
             null,
             "Keeps the authorization server's own signing key, which belongs to no household."
+        ),
+        new(
+            typeof(IDataProtectionKeyStore),
+            null,
+            "Keeps the host's own data protection keys, which belong to no household."
         ),
         new(
             typeof(IOAuthConnectionRepository),

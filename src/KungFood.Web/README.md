@@ -52,6 +52,10 @@ dotnet user-secrets set "Parameters:google-client-secret" "<client secret>" --pr
 
 `OAuth:KeySecret` (at least 32 characters) is required; the AppHost generates and keeps it as the parameter `oauth-key-secret`. Every key of the authorization server comes from it ([ADR 0080](../../doc/decisions/0080-oauth-authorization-server.md), decision 10), so keep it: changing it ends every connection an assistant has made, and the host refuses to start if the stored signing key cannot be opened with it. The issuer and the resource are the first of `Passkeys:Origins` and its `/mcp`. `ClientMetadata:ExtraHosts` adds hosts a `client_id` may name beside `claude.ai` and `chatgpt.com`. `OAuth/` holds the wiring; the endpoints are `OAuth*Controller` and are not in the OpenAPI document except the consent API.
 
+## Setting up data protection
+
+`DataProtection:KeySecret` (at least 32 characters) is required and is a secret of its own, not `OAuth:KeySecret`; the AppHost generates and keeps it as the parameter `data-protection-key-secret`, and Production sets it as a secret. It seals the keys of ASP.NET Core data protection that `DataProtection/` keeps in the database ([ADR 0109](../../doc/decisions/0109-data-protection-keys-in-postgres.md)): changing it signs everyone out. Keys are shared by the fixed application name `kung-food`.
+
 ## Live notices
 
 `/api/households/{householdId}/live` is a SignalR hub, mapped in `Program.cs` with the `HouseholdMember` policy (`KungFood.DataSources.SignalR`, [ADR 0049](../../doc/decisions/0049-live-shopping-list.md)). It is not in OpenAPI. WebSockets only, no negotiate step, and the session cookie authenticates the upgrade: a signed-out caller gets 401 and a non-member 404. A client receives the method `changed` with `{"entity": "shopping-list", "version": <number>}` and reads the list again when the version is higher than the one it holds.

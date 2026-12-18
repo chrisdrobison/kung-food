@@ -1,4 +1,5 @@
 name: Images
+run-name: "Images #${{ github.run_number }}"
 
 # Run by hand only: Actions, Images, Run workflow. Builds from the branch chosen there.
 on:
@@ -17,10 +18,26 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
-# The job runs a target of the Cake build (build/build.cs) through build.ps1, the same way a local run does (ADR 0107).
+# The jobs run targets of the Cake build (build/build.cs) through build.ps1, the same way a local run does (ADR 0107).
+# The version job settles the tag first, so the publish job can be named after it; a run's title is fixed when it starts.
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - id: tag
+        run: ./build.ps1 Image-Tag
+
   publish:
-    name: Publish images
+    name: Publish ${{ needs.version.outputs.tag }}
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -38,7 +55,7 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
           restore-keys: nuget-${{ runner.os }}-
-      - run: ./build.ps1 Publish-Images --registry ghcr.io --repository-prefix ${{ github.repository_owner }}
+      - run: ./build.ps1 Publish-Images --tag ${{ needs.version.outputs.tag }} --registry ghcr.io --repository-prefix ${{ github.repository_owner }}
         env:
           # The SDK pushes with these; the base image is still pulled without them.
           DOTNET_CONTAINER_PUSH_REGISTRY_UNAME: ${{ github.actor }}
