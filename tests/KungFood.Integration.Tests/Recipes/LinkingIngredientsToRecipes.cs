@@ -8,6 +8,7 @@ using KungFood.Domain.Recipes;
 using KungFood.Integration.Tests.Cookbooks;
 using KungFood.Integration.Tests.CookbookSharing;
 using KungFood.Integration.Tests.UseCases;
+using KungFood.Kitchen;
 
 namespace KungFood.Integration.Tests.Recipes;
 
@@ -210,5 +211,50 @@ public class LinkingIngredientsToRecipes
         await Assert.That(Line(saved.Value).SubRecipeId).IsEqualTo(dough.Id);
         await Assert.That(Line(saved.Value).SubRecipeTitle).IsEqualTo("Pizza dough");
         await Assert.That(Line(await ReadAsync(owner, pizza.Id)).SubRecipeId).IsEqualTo(dough.Id);
+    }
+
+    [Test]
+    public async Task A_line_carries_the_factor_from_the_linked_recipes_yield_on_a_read_and_on_a_save()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var dough = (
+            await App.Send<Result<Recipe>>(
+                new CreateRecipe(
+                    sam,
+                    "Pizza dough",
+                    Uses(null),
+                    Bake(),
+                    Facts: new RecipeFactsDraft(new YieldDraft(4, 1, null, null, "cups"))
+                )
+            )
+        ).Value;
+
+        var saved = await App.Send<Result<Recipe>>(
+            new CreateRecipe(
+                sam,
+                "Pizza Margherita",
+                [
+                    new IngredientGroupDraft(
+                        null,
+                        [
+                            new IngredientLineDraft(
+                                "2 cups pizza dough",
+                                2,
+                                1,
+                                "cup",
+                                "pizza dough",
+                                null,
+                                SubRecipeId: dough.Id
+                            ),
+                        ]
+                    ),
+                ],
+                Bake()
+            )
+        );
+        var read = await ReadAsync(sam, saved.Value.Id);
+
+        await Assert.That(Line(saved.Value).SubRecipeScale).IsEqualTo(new Rational(1, 2));
+        await Assert.That(Line(read).SubRecipeScale).IsEqualTo(new Rational(1, 2));
     }
 }

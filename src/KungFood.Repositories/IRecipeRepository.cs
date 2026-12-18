@@ -77,8 +77,8 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>The titles of the household's recipes among <paramref name="recipeIds"/>, by id. A recipe the household lacks is not in it.</summary>
-    Task<IReadOnlyDictionary<Guid, string>> ListTitlesAsync(
+    /// <summary>The titles and yields of the household's recipes among <paramref name="recipeIds"/>, by id. A recipe the household lacks is not in it.</summary>
+    Task<IReadOnlyDictionary<Guid, LinkedRecipe>> ListLinkedAsync(
         Guid householdId,
         IReadOnlyCollection<Guid> recipeIds,
         CancellationToken cancellationToken = default

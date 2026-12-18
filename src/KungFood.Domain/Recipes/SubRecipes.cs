@@ -73,6 +73,7 @@ public static class SubRecipes
                                     {
                                         SubRecipeId = null,
                                         SubRecipeTitle = null,
+                                        SubRecipeYield = null,
                                     }
                                     : l
                             ),
@@ -82,8 +83,11 @@ public static class SubRecipes
             ],
         };
 
-    /// <summary>The recipe with the title of each linked recipe on its lines; a line whose recipe has no title here loses the link.</summary>
-    public static Recipe WithTitles(Recipe recipe, IReadOnlyDictionary<Guid, string> titles) =>
+    /// <summary>The recipe with the title and yield of each linked recipe on its lines; a line whose recipe is not among <paramref name="linked"/> loses the link.</summary>
+    public static Recipe WithLinked(
+        Recipe recipe,
+        IReadOnlyDictionary<Guid, LinkedRecipe> linked
+    ) =>
         recipe with
         {
             IngredientGroups =
@@ -95,15 +99,17 @@ public static class SubRecipes
                         [
                             .. g.Lines.Select(l =>
                                 l.SubRecipeId is { } id
-                                    ? titles.TryGetValue(id, out var title)
+                                    ? linked.TryGetValue(id, out var found)
                                         ? l with
                                         {
-                                            SubRecipeTitle = title,
+                                            SubRecipeTitle = found.Title,
+                                            SubRecipeYield = found.Yield,
                                         }
                                         : l with
                                         {
                                             SubRecipeId = null,
                                             SubRecipeTitle = null,
+                                            SubRecipeYield = null,
                                         }
                                     : l
                             ),

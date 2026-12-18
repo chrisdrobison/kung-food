@@ -391,14 +391,15 @@ public class RecipesOverTheApi
                                 [
                                     new IngredientLine(
                                         Guid.NewGuid(),
-                                        "1 batch pizza dough",
-                                        null,
-                                        null,
+                                        "2 cups pizza dough",
+                                        Quantity.Exact(2, Unit.Cup),
+                                        "pizza dough",
                                         null
                                     )
                                     {
                                         SubRecipeId = dough,
                                         SubRecipeTitle = "Pizza dough",
+                                        SubRecipeYield = new RecipeYield(4, null, "cups"),
                                     },
                                     new IngredientLine(
                                         Guid.NewGuid(),
@@ -422,6 +423,12 @@ public class RecipesOverTheApi
         var linked = lines[0].GetProperty("subRecipe");
         await Assert.That(linked.GetProperty("id").GetGuid()).IsEqualTo(dough);
         await Assert.That(linked.GetProperty("title").GetString()).IsEqualTo("Pizza dough");
+        await Assert
+            .That(linked.GetProperty("scale").GetProperty("numerator").GetInt64())
+            .IsEqualTo(1);
+        await Assert
+            .That(linked.GetProperty("scale").GetProperty("denominator").GetInt64())
+            .IsEqualTo(2);
         await Assert
             .That(lines[1].GetProperty("subRecipe").ValueKind)
             .IsEqualTo(JsonValueKind.Null);

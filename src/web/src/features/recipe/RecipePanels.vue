@@ -12,7 +12,9 @@ import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import IngredientAmount from './IngredientAmount.vue'
 import RecipeScale from './RecipeScale.vue'
-import { foodNote, ingredientLabel, ingredientShown, parseScale, stepPieces, unitOptions, weightNote, weightUnitOptions, type Ingredient, type Recipe, type UnitView, type WeightUnit } from './recipeView'
+import { factorWords } from './servings'
+import { multiply, ratioToString } from '@/kitchen'
+import { foodNote, ingredientLabel, ingredientShown, isScale, parseScale, stepPieces, unitOptions, weightNote, weightUnitOptions, type Ingredient, type Recipe, type UnitView, type WeightUnit } from './recipeView'
 
 const props = withDefaults(defineProps<{ recipe: Recipe; fit?: RecipePantryFitDetail | null; linkRecipes?: boolean }>(), { linkRecipes: true })
 const scale = defineModel<string>('scale', { required: true })
@@ -20,6 +22,17 @@ const units = defineModel<UnitView>('units', { required: true })
 const weightUnit = defineModel<WeightUnit>('weightUnit', { required: true })
 
 const factor = computed(() => parseScale(scale.value))
+
+/** How much of the linked recipe the line asks for at this page's scale, or null when the line has no factor or it is not a scale the app can keep. */
+const subRecipeTimes = (ingredient: Ingredient) => {
+  const scaled = ingredient.subRecipe?.scale
+  const times = scaled ? multiply(scaled, factor.value) : null
+  return times && isScale(ratioToString(times)) ? times : null
+}
+const subRecipeTo = (ingredient: Ingredient) => {
+  const times = subRecipeTimes(ingredient)
+  return { name: 'recipe', params: { recipeId: ingredient.subRecipe!.id }, ...(times ? { query: { scale: ratioToString(times) } } : {}) }
+}
 
 const stepGroups = computed(() => {
   let before = 0
@@ -100,8 +113,16 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
             <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" />
             <span data-name class="min-w-0 flex-1">{{ ingredientLabel(ingredient) }}</span>
             <span v-if="ingredient.subRecipe" data-sub-recipe class="basis-full pl-31 text-sm text-ink-muted">
-              <RouterLink v-if="linkRecipes" :to="{ name: 'recipe', params: { recipeId: ingredient.subRecipe.id } }" class="inline-flex min-h-(--kf-hit) items-center underline">Recipe: {{ ingredient.subRecipe.title }}</RouterLink>
+              <RouterLink v-if="linkRecipes" :to="subRecipeTo(ingredient)" class="inline-flex min-h-(--kf-hit) items-center underline">Recipe: {{ ingredient.subRecipe.title }}{{ subRecipeTimes(ingredient) ? `, at ${factorWords(subRecipeTimes(ingredient)!)}` : '' }}</RouterLink>
               <template v-else>Recipe: {{ ingredient.subRecipe.title }}</template>
+              <template v-if="linkRecipes && ingredient.quantity && !subRecipeTimes(ingredient)">
+                <span class="ml-1 inline-flex items-center gap-1 whitespace-nowrap">
+                  <span data-not-scaled>· Not scaled</span>
+                  <AppInfo label="Why not scaled"
+                    ><p>A linked recipe scales when the line and its yield are both weights or both volumes, when the line counts batches (1 batch), or when it counts what the yield counts (2 pie crusts).</p></AppInfo
+                  >
+                </span>
+              </template>
             </span>
             <span v-if="markOf(ingredient.id)" data-fit-mark :data-fit="markOf(ingredient.id)" class="inline-flex h-6 shrink-0 items-center text-sm text-ink-muted">
               <template v-if="markOf(ingredient.id) === 'OnHand'"

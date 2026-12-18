@@ -3610,6 +3610,7 @@ export type SubRecipeDetail = {
      * That recipe's title now. Worked out when the recipe is read, never stored.
      */
     title: string;
+    scale?: null | Fraction;
 };
 
 /**

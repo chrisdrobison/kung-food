@@ -17,6 +17,8 @@ Nothing: no project and no package. The allow-list in `DependencyRules` (`tests/
 
 5. `AnchorScale.Factor(line, have, haveUnit)` gives the exact factor for an amount on hand over a line's amount (a range counts its low end), converted within one dimension, or nothing for to taste, a zero line, an amount on hand of zero or less or two dimensions; `Offer(factor)` gives the multiplier to offer (¼, ⅓, ½, ⅔, ¾ and every half from 1 to 10) when it is within a tenth of the factor and not the factor itself, the smaller of two equally near. Golden rows: `fixtures/kitchen/anchor/` ([ADR 0106](../../doc/decisions/0106-scale-from-an-ingredient.md)).
 
+6. `SubRecipeScale.Factor(line, lineFood, yieldAmount, yieldUnit)` gives the exact factor that makes a linked recipe produce what a line asks for, or nothing: a weight or a volume over a yield in the same dimension (the yield's unit words read with `IngredientLineParser.FindUnit`), else a count of batches (food starting `batch`, `batches`, `recipe` or `recipes`) is its own factor, else a count over the yield's amount when the yield's unit words are in a row in the food (each matching ignoring case and a final `s` or `es`). A range line counts its low end; the caller passes the yield's low end. There is no TypeScript port: the browser multiplies the server's factor. Golden rows: `fixtures/kitchen/sub-recipe/` ([ADR 0122](../../doc/decisions/0122-a-linked-recipe-scales-with-its-line.md)).
+
 ## Where things go
 
 A flat folder, one type per file: `Quantity.cs`, `Rational.cs`, `UsVolumeDisplay.cs`.

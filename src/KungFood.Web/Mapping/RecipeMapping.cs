@@ -216,7 +216,11 @@ internal static class RecipeMapping
                 : null,
             line.EstimatedWeight is { } weight ? ToWeightDetail(weight) : null,
             line.SubRecipeId is { } subRecipeId
-                ? new SubRecipeDetail(subRecipeId, line.SubRecipeTitle ?? "")
+                ? new SubRecipeDetail(
+                    subRecipeId,
+                    line.SubRecipeTitle ?? "",
+                    line.SubRecipeScale is { } scale ? TryFraction(scale) : null
+                )
                 : null
         );
 

@@ -29,7 +29,7 @@ Issue 411, the first slice of epic 29 (sub-recipes): "1 batch pizza dough" can n
 
 ## Not built
 
-Scaling the linked recipe with the line's amount, its ingredients on the shopping list, in pantry fit, in eater conflicts or in the week plan, opening it inside cook mode, "Used in" on its page, linking while importing, a model proposing links, links in the MCP tools and in the export and restore of an archive. A later slice that reads the links must walk them with a guard against loops, since the store can hold one (cost 1).
+Scaling the linked recipe with the line's amount (added later: see [ADR 0122](0122-a-linked-recipe-scales-with-its-line.md)), its ingredients on the shopping list, in pantry fit, in eater conflicts or in the week plan, opening it inside cook mode, "Used in" on its page, linking while importing, a model proposing links, links in the MCP tools and in the export and restore of an archive. A later slice that reads the links must walk them with a guard against loops, since the store can hold one (cost 1).
 
 ## Not chosen
 
