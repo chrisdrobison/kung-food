@@ -1,0 +1,33 @@
+# 0125: A Google Drive file is read by the server with the member's own token, then imported as an uploaded file
+
+Date: 2026-12-18. Status: accepted.
+
+## Context
+
+Issue 433, the first slice of the Drive importer of [plan 03](../plans/03-import.md). A member picks files from their Drive and each becomes an import, as if it had been uploaded ([ADR 0030](0030-importing-an-uploaded-file.md), [0031](0031-reading-scans-and-photos-with-a-model.md), [0032](0032-several-recipes-in-one-document.md), [0067](0067-paprika-export-file.md)). Plan 03 allows only the `drive.file` scope, so the app can read nothing the member did not pick. Two questions need a decision: who reads the file, and how a Picker made of Google's browser scripts fits an app whose tests never reach Google.
+
+## Decision
+
+1. **The server reads the file.** The browser asks Google for a `drive.file` token with Google Identity Services, opens Google's Picker, and sends each picked file's id with that token to `POST /api/households/{householdId}/imports/drive`, one request per file. The server reads the bytes from Drive and then runs exactly the path of `StartFileImport`, now one shared method in `ImportsHandlers`: type by content, the same limits, the same chain. The browser never holds the file, so a 50 MB Paprika export needs no second upload, and every rule an upload has applies to a Drive file once.
+2. **A port, an adapter.** `IDriveFiles` in `KungFood.Repositories` takes a token, a file id and a byte limit and returns a `DriveFile` (name, bytes) or a `DriveFailure`; it never throws for a file it cannot get. The adapter, `DriveFilesOverHttp` in `KungFood.DataSources.GoogleDrive`, is `internal sealed` and registered by `AddKungFoodGoogleDrive`. It reads metadata (`id,name,mimeType,size`, `supportsAllDrives=true`); a Google Doc is exported as `.docx` and its name gets `.docx`; any other Google type (a Sheet, Slides, a folder, a shortcut) is `NotSupported`; any other file is downloaded with `alt=media`.
+3. **Limits.** The byte limit is `PaprikaRules.FileMaxBytes`, the largest an upload may be. A declared size over it is `TooLarge` before any download; the body is counted while read and stops past the limit; Google's `exportSizeLimitExceeded` is `TooLarge`. 401 is `AccessExpired`, 403 and 404 are `NotFound`, anything else, a network failure or the 30-second limit is `Unavailable`. Redirects are not followed, so the token goes to the configured host only. A file id must match `^[A-Za-z0-9_-]{1,200}$` (`DriveFileIds`) before any call, so an id cannot change the path or the query.
+4. **The token is for one read.** It is carried by `StartDriveImport`, used in that request, and never stored or logged; the command's printed form leaves it out. The browser keeps it in the page's memory for that pick only, and asks for consent again for the next pick.
+5. **Provenance.** `Imports.DriveFileId` and `Recipes.ProvenanceDriveFileId` (varchar 200, null, migration `AddDriveFileIds`). A child import made from a Drive file copies its parent's id, as it copies the file name; saving stamps `RecipeProvenance.DriveFileId`. `ImportDetail` and `RecipeProvenanceDetail` gain `driveFileId`. The recipe page says "Imported from Google Drive: <name>" and links **Open in Drive** to `https://drive.google.com/open?id=<id>`.
+6. **Problems.** `drive-not-configured` (404), `drive-file-unavailable` (404), `drive-access-expired` (400, the run stops and the member picks again) and `drive-unavailable` (502). What the bytes turn out to be is the upload's own `import-file-invalid` (400) and `import-file-too-large` (413); `NotSupported` from Drive is `import-file-invalid` with the reason `NotSupported`.
+7. **Configuration.** The existing `Google:ClientId`, and `GoogleDrive:ApiKey` (the Picker's developer key, public, restricted by referrer in Google Cloud) and `GoogleDrive:AppId` (the Cloud project number, which the Picker needs so picked files are granted to the app under `drive.file`). Drive is available only when all three are set; a key without an app id, or the reverse, stops the host. `GoogleDrive:ApiBase` (default `https://www.googleapis.com`) exists so tests can point at a stand-in and must be https, except an http address on a loopback host, as `Google:Authority` ([ADR 0015](0015-google-sign-in.md)). The AppHost declares `google-drive-api-key` and `google-drive-app-id` only when `Parameters:google-drive-api-key` is set. `GET /api/import-sources/google-drive` (signed in) answers `{ clientId, apiKey, appId }` or 404 `drive-not-configured`, so the import page offers Drive only where it works.
+8. **One module holds Google's code.** The web app loads `accounts.google.com/gsi/client` and `apis.google.com/js/api.js` on first use, inside `features/import/googleDrive.ts`, behind a small interface the rest of the app and its tests use. The Picker shows a Docs view of the Google Doc, PDF, `.docx`, JPEG, PNG, HEIC and `.paprikarecipes` types, folders navigable but not selectable, multi-select, at most 20.
+9. **Several files are sent one at a time,** in the Picker's order, each named in a list with its state; a refusal does not stop the others, but `drive-access-expired` does, because the token is the same for every file. The queue of imports in progress is read again after each start.
+
+## Costs accepted
+
+1. The file crosses our server, so Drive's own quotas and a slow Drive hold the request, up to 30 seconds. One file per request keeps that to one file's time.
+2. A member who picks twenty files in the Picker keeps a token only for that run; if it expires half way, they choose the rest again.
+3. Never run against real Google. The Picker, the consent screen and Google's verification of the `drive.file` consent screen need the owner's Cloud project; the tests use a stand-in for Drive's API and stub the web module.
+4. The Picker's API key is in the page, as Google's design requires; only a referrer restriction in Google Cloud protects it.
+
+## Not chosen
+
+1. **The browser downloads the file and uploads it.** It would carry up to 50 MB through the member's connection twice and keep the Drive reading in the browser where it cannot be tested against real Postgres.
+2. **A broader scope, so a folder can be one item.** `drive.file` grants a picked folder, not reliably its files; a wider scope is a larger request for trust than recipes warrant. The member opens the folder in the Picker and selects its files.
+3. **Storing a refresh token to re-import on change.** It would be a stored secret and a background reader of the member's Drive. Not built.
+4. **A server-side Picker or a Drive SDK.** The Picker is a browser widget, and two GETs need no SDK.

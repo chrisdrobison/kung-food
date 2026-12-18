@@ -139,6 +139,7 @@ async function tryAgain() {
           :source-url="sourceUrl"
           :pasted-text="pasted ? (detail!.text ?? '') : undefined"
           :file-name="file ? fileName : undefined"
+          :drive-file-id="file ? detail!.driveFileId : undefined"
         />
       </template>
     </RecipeEditor>

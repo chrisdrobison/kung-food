@@ -65,7 +65,7 @@ const sourceOf = (detail: RecipeDetail): RecipeSource | null =>
     : detail.provenance?.kind === 'Text'
     ? { kind: 'pasted' }
     : detail.provenance?.kind === 'File'
-      ? { kind: 'file', fileName: detail.provenance.fileName ?? '' }
+      ? { kind: 'file', fileName: detail.provenance.fileName ?? '', ...(detail.provenance.driveFileId ? { driveFileId: detail.provenance.driveFileId } : {}) }
       : detail.provenance && linkable(detail.provenance.sourceUrl)
       ? { kind: 'page', url: detail.provenance.sourceUrl, host: hostOf(detail.provenance.sourceUrl) }
       : null

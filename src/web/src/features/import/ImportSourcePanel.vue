@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { ImportDraftDetail } from '@/api'
 import { aiMethodSentence, gapsOf, hostOf, linkable, pageFacts } from './sourceFacts'
 
-const props = defineProps<{ draft: ImportDraftDetail; sourceUrl: string; pastedText?: string | null; fileName?: string | null }>()
+const props = defineProps<{ draft: ImportDraftDetail; sourceUrl: string; pastedText?: string | null; fileName?: string | null; driveFileId?: string | null }>()
 
 const pasted = computed(() => props.pastedText !== undefined)
 const file = computed(() => pasted.value && props.fileName !== undefined)
@@ -18,6 +18,7 @@ const method = computed(() => aiMethodSentence(props.draft))
   <section v-if="pasted" aria-labelledby="import-source" class="space-y-3" data-source-panel>
     <h2 id="import-source" class="text-lg font-semibold">{{ scan ? 'The file' : file ? "The file's text" : 'The pasted text' }}</h2>
     <p v-if="file && fileName" class="break-all font-semibold" data-source-file>{{ fileName }}</p>
+    <p v-if="file && driveFileId" data-source-drive>From Google Drive</p>
     <p v-if="method" data-source-method>{{ method }}</p>
 
     <div v-if="gaps.length > 0" data-source-gaps>

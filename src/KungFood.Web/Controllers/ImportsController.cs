@@ -16,7 +16,7 @@ namespace KungFood.Web.Controllers;
 [ApiController]
 [Route("/api/households/{householdId:guid}/imports")]
 [Authorize(Policy = HouseholdMemberPolicy.Name)]
-public sealed class ImportsController(IMessageBus bus) : ControllerBase
+public sealed class ImportsController(IMessageBus bus, DriveSources drive) : ControllerBase
 {
     /// <summary>Starts an import of a web page or of pasted text. Either is read in the background.</summary>
     /// <remarks>
@@ -86,6 +86,57 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
                 HttpContext.Caller(),
                 file?.FileName,
                 await ReadAsync(file, cancellationToken)
+            ),
+            cancellationToken
+        );
+        return started.IsSuccess
+            ? AcceptedAtRoute(
+                "GetImport",
+                new { householdId, importId = started.Value.Id },
+                started.Value.ToDetail()
+            )
+            : Refused(started);
+    }
+
+    /// <summary>Starts an import of a file the member picked in Google Drive, read by the server as if it had been uploaded.</summary>
+    /// <remarks>
+    /// Send `fileId` and the `accessToken` Google gave the browser for the `drive.file` scope. The server reads the file from Drive (a Google Doc as a Word file; a Sheet, Slides file, folder or shortcut is refused), then goes on exactly as an upload does: same type detection by content, same limits, same chain. The token is used for this request only and never kept. The import records `driveFileId`. Read it from the `Location` address until its state is no longer queued or fetched.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="request">The file's Drive id and the access token.</param>
+    /// <response code="202">The import, queued. The text has not been read yet.</response>
+    /// <response code="400">Drive did not accept the token (`drive-access-expired`); or the file is a Google type that cannot be imported, empty, or not a supported kind (`import-file-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it; or Google Drive is not set up on this server; or the file is not the member's to open (`drive-file-unavailable`).</response>
+    /// <response code="413">The file is larger than 10 MB, or 50 MB for a Paprika export.</response>
+    /// <response code="502">Google Drive did not answer.</response>
+    [HttpPost("drive", Name = "StartDriveImport")]
+    [ProducesResponseType<ImportDetail>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status413PayloadTooLarge,
+        Problems.ContentType
+    )]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway, Problems.ContentType)]
+    public async Task<ActionResult<ImportDetail>> StartDrive(
+        Guid householdId,
+        NewDriveImport request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (drive.Picker is null)
+            return StatusCode(
+                Problems.DriveNotConfigured.Status,
+                Problems.DriveNotConfigured.Refusing("Google Drive is not set up on this server.")
+            );
+
+        var started = await bus.InvokeAsync<Result<Import>>(
+            new StartDriveImport(
+                HttpContext.Caller(),
+                request.AccessToken ?? "",
+                request.FileId ?? ""
             ),
             cancellationToken
         );
@@ -337,6 +388,24 @@ public sealed class ImportsController(IMessageBus bus) : ControllerBase
             ImportFileTooLarge => StatusCode(
                 Problems.ImportFileTooLarge.Status,
                 Problems.ImportFileTooLarge.Refusing(ImportFileSizeLimitAttribute.TooLargeDetail)
+            ),
+            DriveFileUnavailable => StatusCode(
+                Problems.DriveFileUnavailable.Status,
+                Problems.DriveFileUnavailable.Refusing(
+                    "This file is not in your Google Drive, or Kung Food was not allowed to open it. Pick it again."
+                )
+            ),
+            DriveAccessExpired => StatusCode(
+                Problems.DriveAccessExpired.Status,
+                Problems.DriveAccessExpired.Refusing(
+                    "Google Drive did not accept the permission. Choose the files again."
+                )
+            ),
+            DriveUnavailable => StatusCode(
+                Problems.DriveUnavailable.Status,
+                Problems.DriveUnavailable.Refusing(
+                    "Google Drive did not answer. Try again in a moment."
+                )
             ),
             ImportPageInvalid => StatusCode(
                 Problems.ImportPageInvalid.Status,

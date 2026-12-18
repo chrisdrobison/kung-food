@@ -64,7 +64,8 @@ internal static class ImportMapping
             import.Image?.ToDetail(import.Snapshot is { } held && IsPaprika(held)),
             import.Skipped is { } skipped
                 ? [.. skipped.Select(entry => new SkippedEntryDetail(entry.Name, entry.Reason))]
-                : null
+                : null,
+            import.DriveFileId
         );
 
     private static bool IsPaprika(PageSnapshot snapshot) =>

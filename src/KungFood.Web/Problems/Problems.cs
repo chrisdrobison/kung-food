@@ -666,7 +666,35 @@ internal static class Problems
         "urn:kungfood:problem:import-file-invalid",
         "That is not a file that can be imported",
         StatusCodes.Status400BadRequest,
-        "The file to import (`POST .../imports/files`, part `file`) is missing, empty, or is not a PDF, a Word `.docx` file, a JPEG, PNG or HEIC photo or a Paprika `.paprikarecipes` export, judged from its bytes and not its name or declared type. An old `.doc` file gets a detail that says to save it as `.docx` or PDF. Nothing is recorded or stored."
+        "The file to import (`POST .../imports/files`, part `file`, or a file read from Google Drive by `POST .../imports/drive`) is missing, empty, or is not a PDF, a Word `.docx` file, a JPEG, PNG or HEIC photo or a Paprika `.paprikarecipes` export, judged from its bytes and not its name or declared type. An old `.doc` file gets a detail that says to save it as `.docx` or PDF. Nothing is recorded or stored."
+    );
+
+    internal static readonly Problem DriveNotConfigured = new(
+        "urn:kungfood:problem:drive-not-configured",
+        "Google Drive is not set up on this server",
+        StatusCodes.Status404NotFound,
+        "A Google Drive endpoint was called on a server that lacks `Google:ClientId`, `GoogleDrive:ApiKey` or `GoogleDrive:AppId`. `GET /api/import-sources/google-drive` answers this when Drive is not available."
+    );
+
+    internal static readonly Problem DriveFileUnavailable = new(
+        "urn:kungfood:problem:drive-file-unavailable",
+        "That file cannot be read from Google Drive",
+        StatusCodes.Status404NotFound,
+        "Drive answered 403 or 404 for the file (`POST .../imports/drive`), or the file id is not made of letters, digits, `_` and `-` (at most 200), so no call was made. Kung Food can open only the files the member picked. Nothing is recorded or stored."
+    );
+
+    internal static readonly Problem DriveAccessExpired = new(
+        "urn:kungfood:problem:drive-access-expired",
+        "Google Drive did not accept the permission",
+        StatusCodes.Status400BadRequest,
+        "Drive answered 401 to the access token sent with the file: it expired or was revoked. Nothing is recorded or stored; the member chooses the files again to give a new token."
+    );
+
+    internal static readonly Problem DriveUnavailable = new(
+        "urn:kungfood:problem:drive-unavailable",
+        "Google Drive did not answer",
+        StatusCodes.Status502BadGateway,
+        "Drive answered an error other than 401, 403 or 404, did not answer within 30 seconds, or could not be reached. Nothing is recorded or stored; the same file can be tried again."
     );
 
     internal static readonly Problem RecipePhotoInvalid = new(
@@ -694,7 +722,7 @@ internal static class Problems
         "urn:kungfood:problem:import-file-too-large",
         "That file is too large to import",
         StatusCodes.Status413PayloadTooLarge,
-        "The file to import is larger than 10 MB (`ImportRules.FileMaxBytes`), or 50 MB for a Paprika export (`PaprikaRules.FileMaxBytes`), or the request body is larger than 50 MB plus a little for the multipart framing. Nothing is recorded or stored."
+        "The file to import is larger than 10 MB (`ImportRules.FileMaxBytes`), or 50 MB for a Paprika export (`PaprikaRules.FileMaxBytes`); for a Google Drive file, the file declares a size over 50 MB, sends more than that, or is a Google Doc Google refuses to export for its size. Or the request body is larger than 50 MB plus a little for the multipart framing. Nothing is recorded or stored."
     );
 
     internal static readonly Problem ImportPageInvalid = new(

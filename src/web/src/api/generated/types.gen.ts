@@ -736,6 +736,24 @@ export type CookLogVerdictRequest = {
 export type DietaryFlag = 'Vegetarian' | 'Vegan' | 'Pescatarian' | 'GlutenFree' | 'DairyFree' | 'EggFree' | 'NutFree' | 'PeanutFree' | 'SoyFree' | 'ShellfishFree' | 'Halal' | 'Kosher';
 
 /**
+ * What the browser needs to open Google's Picker. All three are public values.
+ */
+export type DrivePickerSettings = {
+    /**
+     * The Google OAuth client the browser asks a `drive.file` token with: the sign-in client.
+     */
+    clientId: string;
+    /**
+     * The Picker's developer key.
+     */
+    apiKey: string;
+    /**
+     * The Google Cloud project number.
+     */
+    appId: string;
+};
+
+/**
  * What an eater becomes: both fields replace what is there.
  */
 export type EaterChanges = {
@@ -1039,6 +1057,10 @@ export type ImportDetail = {
      * The entries of a Paprika file that could not be read, with the reason for each. Present only when the state is needs-choice and the import is of a Paprika file.
      */
     skipped?: null | Array<SkippedEntryDetail>;
+    /**
+     * The Google Drive file the import was read from. Absent unless the import came from Drive.
+     */
+    driveFileId?: null | string;
 };
 
 /**
@@ -1702,6 +1724,20 @@ export type NewCookLogEntry = {
      */
     verdicts: null | Array<CookLogVerdictRequest>;
     plannedMeal?: null | CookLogPlannedMeal;
+};
+
+/**
+ * A file the member picked in Google Drive, to import.
+ */
+export type NewDriveImport = {
+    /**
+     * The file's Drive id, as the Picker gave it.
+     */
+    fileId: null | string;
+    /**
+     * The token Google gave the browser for the `drive.file` scope. It is used for this one read and never kept.
+     */
+    accessToken: null | string;
 };
 
 /**
@@ -3266,6 +3302,10 @@ export type RecipeProvenanceDetail = {
      * For a recipe an assistant wrote: the name of the access token it used, as it was named then. Null otherwise.
      */
     assistantTokenName?: null | string;
+    /**
+     * The Google Drive file the recipe was read from. Null unless the recipe came from Drive.
+     */
+    driveFileId?: null | string;
 };
 
 /**
@@ -6973,6 +7013,55 @@ export type StartFileImportResponses = {
 
 export type StartFileImportResponse = StartFileImportResponses[keyof StartFileImportResponses];
 
+export type StartDriveImportData = {
+    /**
+     * The file's Drive id and the access token.
+     */
+    body: NewDriveImport;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/imports/drive';
+};
+
+export type StartDriveImportErrors = {
+    /**
+     * Drive did not accept the token (`drive-access-expired`); or the file is a Google type that cannot be imported, empty, or not a supported kind (`import-file-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it; or Google Drive is not set up on this server; or the file is not the member's to open (`drive-file-unavailable`).
+     */
+    404: ProblemDetails;
+    /**
+     * The file is larger than 10 MB, or 50 MB for a Paprika export.
+     */
+    413: ProblemDetails;
+    /**
+     * Google Drive did not answer.
+     */
+    502: ProblemDetails;
+};
+
+export type StartDriveImportError = StartDriveImportErrors[keyof StartDriveImportErrors];
+
+export type StartDriveImportResponses = {
+    /**
+     * The import, queued. The text has not been read yet.
+     */
+    202: ImportDetail;
+};
+
+export type StartDriveImportResponse = StartDriveImportResponses[keyof StartDriveImportResponses];
+
 export type StartPageImportData = {
     /**
      * The page's HTML.
@@ -7192,6 +7281,35 @@ export type ChooseImportRecipesResponses = {
 };
 
 export type ChooseImportRecipesResponse = ChooseImportRecipesResponses[keyof ChooseImportRecipesResponses];
+
+export type GetGoogleDriveSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/import-sources/google-drive';
+};
+
+export type GetGoogleDriveSettingsErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * Google Drive is not set up on this server.
+     */
+    404: ProblemDetails;
+};
+
+export type GetGoogleDriveSettingsError = GetGoogleDriveSettingsErrors[keyof GetGoogleDriveSettingsErrors];
+
+export type GetGoogleDriveSettingsResponses = {
+    /**
+     * The sign-in client, the Picker's developer key and the Cloud project number.
+     */
+    200: DrivePickerSettings;
+};
+
+export type GetGoogleDriveSettingsResponse = GetGoogleDriveSettingsResponses[keyof GetGoogleDriveSettingsResponses];
 
 export type AcceptInvitationData = {
     /**

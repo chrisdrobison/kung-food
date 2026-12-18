@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218150108_AddPasswordResets";
+    public override string LastMigrationId => "20261218231233_AddDriveFileIds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -790,6 +790,10 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Draft")
                     .HasColumnType("jsonb");
+
+                b.Property<string>("DriveFileId")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
                 b.Property<string>("Failure")
                     .HasMaxLength(30)
@@ -1634,6 +1638,10 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("ProvenanceAssistantTokenName")
                     .HasMaxLength(60)
                     .HasColumnType("character varying(60)");
+
+                b.Property<string>("ProvenanceDriveFileId")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
                 b.Property<string>("ProvenanceFileName")
                     .HasMaxLength(200)

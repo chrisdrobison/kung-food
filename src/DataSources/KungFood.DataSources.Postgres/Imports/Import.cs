@@ -15,6 +15,8 @@ public sealed class Import
 
     public string? FileName { get; set; }
 
+    public string? DriveFileId { get; set; }
+
     public ImportStatus Status { get; set; }
 
     public Guid StartedBy { get; set; }

@@ -6,6 +6,8 @@ import { useImportQueue } from './useImportQueue'
 
 const { entries, failure, refresh } = useImportQueue()
 
+defineExpose({ refresh })
+
 // A row that goes takes its menu button with it, so focus goes to the page heading.
 async function discarded() {
   await refresh()

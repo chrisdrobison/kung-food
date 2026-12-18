@@ -68,6 +68,22 @@ Google__ClientSecret=<client secret>
 
 Set both or neither: one without the other stops the API at start-up. With neither, the sign-in page shows no Google button.
 
+## Example: importing from Google Drive
+
+Members can pick files in Google Drive and import them. It needs the Google sign-in client above, and two more values from the same Google Cloud project:
+
+1. In **APIs & Services > Library**, enable the **Google Drive API** and the **Google Picker API**.
+2. In **APIs & Services > Credentials**, create an **API key**. Restrict it by **HTTP referrer** to `https://<your host>/*` and to the **Google Picker API** only. The key is public: the browser sends it to Google.
+3. Add `https://<your host>` to the OAuth client's **Authorized JavaScript origins**, and the `https://www.googleapis.com/auth/drive.file` scope to the consent screen. Kung Food asks for no other Drive scope, so it can read only the files a member picks.
+4. The **project number** is on the Cloud console's **Dashboard**, under Project info. It is a number, not the project's name or id.
+
+```bash
+GoogleDrive__ApiKey=<api key>
+GoogleDrive__AppId=<project number>
+```
+
+Set both or neither: one without the other stops the API at start-up. Without them, or without the Google client, the import page offers no Drive source. Google reviews the `drive.file` consent screen before people outside your own test users can use it.
+
 ## Example: email for password reset
 
 Email is optional and has one use: the "Forgot password?" link on the sign-in page, which emails a link to set a new password. Give the API an SMTP server and the address to send from:

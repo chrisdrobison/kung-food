@@ -397,7 +397,8 @@ public static class RecipesHandlers
                     import.Draft.AiModels.Count > 0
                         ? string.Join(", ", import.Draft.AiModels)
                         : null,
-                    import.FileName
+                    import.FileName,
+                    DriveFileId: import.DriveFileId
                 ),
             };
             if (!await imports.MarkSavedAsync(householdId, import.Id, recipe.Id, cancellationToken))

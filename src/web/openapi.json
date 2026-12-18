@@ -5319,6 +5319,111 @@
         }
       }
     },
+    "/api/households/{householdId}/imports/drive": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Starts an import of a file the member picked in Google Drive, read by the server as if it had been uploaded.",
+        "description": "Send \u0060fileId\u0060 and the \u0060accessToken\u0060 Google gave the browser for the \u0060drive.file\u0060 scope. The server reads the file from Drive (a Google Doc as a Word file; a Sheet, Slides file, folder or shortcut is refused), then goes on exactly as an upload does: same type detection by content, same limits, same chain. The token is used for this request only and never kept. The import records \u0060driveFileId\u0060. Read it from the \u0060Location\u0060 address until its state is no longer queued or fetched.",
+        "operationId": "StartDriveImport",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The file\u0027s Drive id and the access token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDriveImport"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDriveImport"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDriveImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The import, queued. The text has not been read yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Drive did not accept the token (\u0060drive-access-expired\u0060); or the file is a Google type that cannot be imported, empty, or not a supported kind (\u0060import-file-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it; or Google Drive is not set up on this server; or the file is not the member\u0027s to open (\u0060drive-file-unavailable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is larger than 10 MB, or 50 MB for a Paprika export.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Google Drive did not answer.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/imports/pages": {
       "post": {
         "tags": [
@@ -5711,6 +5816,48 @@
           },
           "409": {
             "description": "The import is not waiting for a choice.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/import-sources/google-drive": {
+      "get": {
+        "tags": [
+          "ImportSources"
+        ],
+        "summary": "Says what the browser needs to open Google\u0027s Picker for a Google Drive import.",
+        "description": "The values are public: the Picker sends them to Google. The answer is 404 when this server is not set up for Drive, so the import page knows not to offer it.",
+        "operationId": "GetGoogleDriveSettings",
+        "responses": {
+          "200": {
+            "description": "The sign-in client, the Picker\u0027s developer key and the Cloud project number.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrivePickerSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Google Drive is not set up on this server.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -13260,6 +13407,29 @@
         "type": "string",
         "description": "A diet or avoidance an eater keeps."
       },
+      "DrivePickerSettings": {
+        "required": [
+          "clientId",
+          "apiKey",
+          "appId"
+        ],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "description": "The Google OAuth client the browser asks a \u0060drive.file\u0060 token with: the sign-in client."
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "The Picker\u0027s developer key."
+          },
+          "appId": {
+            "type": "string",
+            "description": "The Google Cloud project number."
+          }
+        },
+        "description": "What the browser needs to open Google\u0027s Picker. All three are public values."
+      },
       "EaterChanges": {
         "required": [
           "name",
@@ -13800,6 +13970,13 @@
               "$ref": "#/components/schemas/SkippedEntryDetail"
             },
             "description": "The entries of a Paprika file that could not be read, with the reason for each. Present only when the state is needs-choice and the import is of a Paprika file."
+          },
+          "driveFileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The Google Drive file the import was read from. Absent unless the import came from Drive."
           }
         },
         "description": "An import of a web page, of pasted text or of an uploaded file into a household."
@@ -15040,6 +15217,30 @@
           }
         },
         "description": "A time the recipe was cooked."
+      },
+      "NewDriveImport": {
+        "required": [
+          "fileId",
+          "accessToken"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The file\u0027s Drive id, as the Picker gave it."
+          },
+          "accessToken": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The token Google gave the browser for the \u0060drive.file\u0060 scope. It is used for this one read and never kept."
+          }
+        },
+        "description": "A file the member picked in Google Drive, to import."
       },
       "NewEater": {
         "required": [
@@ -18113,6 +18314,13 @@
               "string"
             ],
             "description": "For a recipe an assistant wrote: the name of the access token it used, as it was named then. Null otherwise."
+          },
+          "driveFileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The Google Drive file the recipe was read from. Null unless the recipe came from Drive."
           }
         },
         "description": "Where a recipe saved from an import, or written by an assistant, came from and how it was read. Set when the recipe is saved; later edits never change it."
@@ -19592,6 +19800,9 @@
     },
     {
       "name": "Households"
+    },
+    {
+      "name": "ImportSources"
     },
     {
       "name": "Imports"

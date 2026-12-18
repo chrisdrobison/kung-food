@@ -23,6 +23,7 @@ namespace KungFood.Contracts;
 /// <param name="Children">The imports made from the recipes already chosen, by place in the document, leaving out any that were discarded or whose recipe was deleted. Present only when the state is needs-choice.</param>
 /// <param name="Image">The copy of the photo. Present only for an import from a web address whose draft names an image, or from a Paprika recipe with a photo, while it is being fetched, kept or failed; absent once the import is saved or discarded.</param>
 /// <param name="Skipped">The entries of a Paprika file that could not be read, with the reason for each. Present only when the state is needs-choice and the import is of a Paprika file.</param>
+/// <param name="DriveFileId">The Google Drive file the import was read from. Absent unless the import came from Drive.</param>
 public sealed record ImportDetail(
     Guid Id,
     string? Url,
@@ -47,5 +48,7 @@ public sealed record ImportDetail(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         ImportImageDetail? Image = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        IReadOnlyList<SkippedEntryDetail>? Skipped = null
+        IReadOnlyList<SkippedEntryDetail>? Skipped = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        string? DriveFileId = null
 );

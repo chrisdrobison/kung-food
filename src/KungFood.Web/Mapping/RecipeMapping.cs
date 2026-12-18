@@ -37,7 +37,8 @@ internal static class RecipeMapping
                     provenance.AiModel,
                     Enum.Parse<RecipeSourceKind>(provenance.Kind.ToString()),
                     provenance.FileName,
-                    provenance.AssistantTokenName
+                    provenance.AssistantTokenName,
+                    provenance.DriveFileId
                 )
                 : null,
             recipe.Photo?.ToDetail(),

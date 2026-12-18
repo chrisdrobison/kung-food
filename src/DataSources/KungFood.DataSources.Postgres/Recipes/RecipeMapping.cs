@@ -56,7 +56,8 @@ internal static class RecipeMapping
                     row.ProvenanceAiModel,
                     row.ProvenanceFileName,
                     row.ProvenanceAssistantTokenName,
-                    row.ProvenanceAssistantTokenId
+                    row.ProvenanceAssistantTokenId,
+                    row.ProvenanceDriveFileId
                 )
                 : null
         )
@@ -108,6 +109,7 @@ internal static class RecipeMapping
             ProvenanceFileName = recipe.Provenance?.FileName,
             ProvenanceAssistantTokenName = recipe.Provenance?.AssistantTokenName,
             ProvenanceAssistantTokenId = recipe.Provenance?.AssistantTokenId,
+            ProvenanceDriveFileId = recipe.Provenance?.DriveFileId,
             CopiedFromHouseholdName = recipe.CopiedFrom?.HouseholdName,
             CopiedFromCookbookId = recipe.CopiedFrom?.CookbookId,
             CopiedFromRecipeId = recipe.CopiedFrom?.RecipeId,

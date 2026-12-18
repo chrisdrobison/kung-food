@@ -18,7 +18,7 @@ internal sealed class EdgeOnlySite : IDisposable
     private readonly WebApplicationFactory<Program> _site;
     private readonly List<(Guid Account, Guid Household)> _members = [];
 
-    public EdgeOnlySite(bool sendsEmail = false)
+    public EdgeOnlySite(bool sendsEmail = false, bool importsFromDrive = false)
     {
         Bus.WhenInvokedMessageOf<ResolveCaller>(asked =>
                 !_members.Contains((asked.AccountId, asked.HouseholdId))
@@ -30,6 +30,14 @@ internal sealed class EdgeOnlySite : IDisposable
             {
                 builder.UseSetting("Smtp:Host", "mail.example.test");
                 builder.UseSetting("Smtp:From", "Kung Food <kungfood@example.test>");
+            }
+
+            if (importsFromDrive)
+            {
+                builder.UseSetting("Google:ClientId", "client.apps.example");
+                builder.UseSetting("Google:ClientSecret", "a-secret");
+                builder.UseSetting("GoogleDrive:ApiKey", "picker-key");
+                builder.UseSetting("GoogleDrive:AppId", "123456789012");
             }
 
             builder.ConfigureServices(services =>

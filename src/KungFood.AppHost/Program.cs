@@ -123,6 +123,17 @@ if (builder.Configuration["Parameters:google-client-id"] is { Length: > 0 })
         api.WithEnvironment("Google__Authority", authority);
 }
 
+// Declared only when set, so a system with no Drive key starts without asking for them. Drive also needs the Google client above.
+if (builder.Configuration["Parameters:google-drive-api-key"] is { Length: > 0 })
+{
+    api.WithEnvironment("GoogleDrive__ApiKey", builder.AddParameter("google-drive-api-key"))
+        .WithEnvironment("GoogleDrive__AppId", builder.AddParameter("google-drive-app-id"));
+
+    // Points the server at a stand-in for Drive's API; unset, it uses Google.
+    if (builder.Configuration["GoogleDrive:ApiBase"] is { Length: > 0 } driveBase)
+        api.WithEnvironment("GoogleDrive__ApiBase", driveBase);
+}
+
 // The dev system answers model calls through Bedrock with the machine's own AWS credentials; nothing is probed until a call is made.
 var modelProvider = builder.Configuration["Models:Provider"] is { Length: > 0 } named
     ? named
