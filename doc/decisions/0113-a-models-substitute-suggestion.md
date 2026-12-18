@@ -57,6 +57,16 @@ On 2026-12-18, with a throwaway program through the product's own gateway, on `g
 5. **4 of the 11 sentences were over 90 characters**, so the guard dropped them and only the foods would show. The instructions said "short" and gave no limit.
 6. **Several foods were often alternatives**, where the page joins them with "and": "Try chicken breast and tofu." For buttermilk the model named milk, yogurt and lemon, meaning milk with lemon, or yogurt.
 
-After it (issue 405) the instructions give the limit of 90 characters, and ask for the one food that fits best, with more than one only when they are used together. The new instructions have not been tried on a model.
+After it (issue 405) the instructions give the limit of 90 characters, and ask for the one food that fits best, with more than one only when they are used together.
 
-Invented recipes, one model, one run: a first look, not a measure.
+The same six recipes were then asked once more with the new instructions, for another $0.001:
+
+| | First run | Second run |
+|---|---|---|
+| Lines to buy with a suggestion | 11 of 12 | 11 of 12 |
+| Sentences dropped as over 90 characters | 4 of 11 | 1 of 11 |
+| Suggestions naming alternatives | 6 of 11 | 0 of 11 |
+
+The one sentence still dropped had 91 characters. The one suggestion with two foods was milk and lemon for buttermilk, used together. Saffron again got nothing and the written-in instruction was again not followed. With one food asked for, the second choice is lost: almond is named for pine nuts and walnut is not.
+
+Invented recipes, one model, one run of each, on the recipes the change was made for: an indication, not a measure.
