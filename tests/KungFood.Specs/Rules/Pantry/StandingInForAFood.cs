@@ -56,6 +56,7 @@ public class StandingInForAFood
             PantryRules.OnHand(pantry),
             PantryRules.Out(pantry),
             table,
+            SimilarFoods.None,
             new Dictionary<string, DateOnly>()
         );
 

@@ -43,7 +43,8 @@ internal static class PantryMapping
                 .. fit.Lines.Select(l => new RecipeLineFitDetail(
                     l.LineId,
                     Enum.Parse<Contracts.LineFit>(l.Fit.ToString()),
-                    l.Substitute
+                    l.Substitute,
+                    l.Similar
                 )),
             ],
             fit.UseSoon.ToDetail()

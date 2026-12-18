@@ -2968,6 +2968,10 @@ export type RecipeLineFitDetail = {
      * The sentences saying how to use the substitute; null unless Fit is substitute.
      */
     substitute: null | string;
+    /**
+     * The names of at most two foods on hand that are like the food to buy; empty unless Fit is to buy. The line is still to buy.
+     */
+    similar: Array<string>;
 };
 
 /**

@@ -51,7 +51,9 @@ public static class PantryHandlers
                 await foods.GetAsync(cancellationToken),
                 onHand,
                 PantryRules.Out(stocked),
-                await SubstitutesAsync(query.Caller.HouseholdId, eaters, cancellationToken),
+                Substitutes.Curated.Without(
+                    await ExcludedFoodsAsync(query.Caller.HouseholdId, eaters, cancellationToken)
+                ),
                 PantryRules.DueSoon(stocked, query.Today)
             )
         );
@@ -75,6 +77,13 @@ public static class PantryHandlers
         var onHand = PantryRules.OnHand(stocked);
         if (onHand.Count == 0)
             return Result.Ok(RecipePantryFit.NotStocked);
+        var excluded = await ExcludedFoodsAsync(
+            query.Caller.HouseholdId,
+            eaters,
+            cancellationToken
+        );
+        var substitutes = Substitutes.Curated.Without(excluded);
+        var similar = SimilarFoods.Curated.Without(excluded);
         return Result.Ok(
             RecipePantryFit.Of(
                 recipe
@@ -83,7 +92,8 @@ public static class PantryHandlers
                 await foods.GetAsync(cancellationToken),
                 onHand,
                 PantryRules.Out(stocked),
-                await SubstitutesAsync(query.Caller.HouseholdId, eaters, cancellationToken),
+                substitutes,
+                similar,
                 PantryRules.DueSoon(stocked, query.Today)
             )
         );
@@ -117,17 +127,15 @@ public static class PantryHandlers
         );
     }
 
-    private static async Task<Substitutes> SubstitutesAsync(
+    private static async Task<IReadOnlySet<string>> ExcludedFoodsAsync(
         Guid householdId,
         IEaterRepository eaters,
         CancellationToken cancellationToken
     ) =>
-        Substitutes.Curated.Without(
-            (await eaters.ListAsync(householdId, cancellationToken))
-                .SelectMany(e => e.FoodExclusions)
-                .Select(x => x.FoodId)
-                .ToHashSet()
-        );
+        (await eaters.ListAsync(householdId, cancellationToken))
+            .SelectMany(e => e.FoodExclusions)
+            .Select(x => x.FoodId)
+            .ToHashSet();
 
     public static async Task<Result<PantryPhotoProposal>> Handle(
         ProposePantryFoodsFromPhotos query,

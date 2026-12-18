@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { RecipePantryFitDetail } from '@/api'
 import { todayLocal } from '@/features/cookLog/cookLog'
-import { fitWords, useSoonWords } from '@/features/pantry/pantryFit'
+import { fitWords, similarWords, useSoonWords } from '@/features/pantry/pantryFit'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppPanels from '@/ui/AppPanels.vue'
@@ -47,6 +47,7 @@ const markOf = (lineId: string) => {
 }
 const markLabels: Record<string, string> = { ToBuy: 'To buy', Substitute: 'Substitute', Unrecognised: 'Check' }
 const substituteOf = (lineId: string) => fitOfLine.value.get(lineId)?.substitute ?? undefined
+const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.similar ?? [])
 </script>
 
 <template>
@@ -92,6 +93,7 @@ const substituteOf = (lineId: string) => fitOfLine.value.get(lineId)?.substitute
               <template v-else>{{ markLabels[markOf(ingredient.id)!] }}</template>
             </span>
             <span v-if="substituteOf(ingredient.id)" data-fit-substitute class="basis-full pl-31 text-sm text-ink-muted">{{ substituteOf(ingredient.id) }}</span>
+            <span v-if="similarOf(ingredient.id)" data-fit-similar class="basis-full pl-31 text-sm text-ink-muted">{{ similarOf(ingredient.id) }}</span>
             <span v-if="ingredient.knownFood" :id="`food-${ingredient.id}`" class="sr-only">{{ foodNote(ingredient.knownFood) }}</span>
           </li>
         </ul>

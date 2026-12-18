@@ -112,3 +112,4 @@ A test fails when a file has no row or a row has no file.
 | [0106](0106-scale-from-an-ingredient.md) | Scale from an ingredient: the factor is what you have over the line's amount, exact, with a rounding to a sensible multiplier offered | kitchen, recipes, web app | accepted |
 | [0107](0107-container-images.md) | Container images: the SDK builds the API and migrator images, tagged by date and run number, pushed to GitHub by hand | build | accepted |
 | [0108](0108-leave-the-pantry-off-a-weeks-list.md) | Leave the pantry off a week's list: the server leaves out the lines the pantry covers with the recipe line rule, and names the foods it left out | planning, pantry, shopping, web app | accepted |
+| [0109](0109-similar-foods.md) | Similar foods: hand-written groups let a to-buy line name a like food the pantry has | pantry, recipes, web app | accepted |
