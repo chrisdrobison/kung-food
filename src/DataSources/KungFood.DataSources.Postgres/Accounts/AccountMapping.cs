@@ -21,6 +21,9 @@ internal static class AccountMapping
             row.Name
         );
 
+    public static Domain.Accounts.StoredPassword ToDomain(this AccountPassword row) =>
+        new(row.Hash, row.SetAt, row.WrongAttempts, row.LockedUntil);
+
     public static Domain.Accounts.ExternalLogin ToDomain(this ExternalLogin row) =>
         new(row.Provider, row.Subject, row.LinkedAt);
 

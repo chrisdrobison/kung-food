@@ -126,13 +126,13 @@ describe('account page', () => {
     app.stop()
   })
 
-  it('names the passkeys and Google in rows, with the Google menu holding Remove', async () => {
+  it('names the passkeys, password and Google in rows, with the Google menu holding Remove', async () => {
     const app = await mountRoutedApp('/account', signedIn(withGoogle), true)
     const rows = [...app.root.querySelectorAll('[aria-labelledby="sign-in-methods"] li')].map((li) =>
       [...li.children].map((cell) => cell.textContent?.trim()).filter(Boolean).join(' '),
     )
 
-    expect(rows).toEqual(['Passkeys 1 passkey', 'Google Linked'])
+    expect(rows).toEqual(['Passkeys 1 passkey', 'Password Not set Set a password', 'Google Linked'])
     expect(app.root.querySelector('[aria-label="More for Google"]')).not.toBeNull()
     app.stop()
   })

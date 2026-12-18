@@ -105,6 +105,14 @@ describe('removing a Google sign-in', () => {
     app.stop()
   })
 
+  it('gives the only Google login a Remove when a password is the way left', async () => {
+    const app = await open(() => ({ passkeys: 0, externalLogins: [google('sub-1')], password: true }))
+
+    expect(menuButton(app.root, 'More for Google')).not.toBeNull()
+    expect(app.root.querySelector('[data-google-only]')).toBeNull()
+    app.stop()
+  })
+
   it('says what the server said when it refuses, and shows the list as it now is', async () => {
     const app = await open(() => ({ passkeys: 1, externalLogins: [google('sub-1')] }), {
       [unlinkPath('sub-1')]: () =>

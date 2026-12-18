@@ -39,4 +39,33 @@ describe('sign-in methods store', () => {
     expect(store.failed).toBe(true)
     expect(store.methods).toBeNull()
   })
+
+  it('knows whether the account has a password', async () => {
+    fetchStub.mockResolvedValue(Response.json({ passkeys: 1, externalLogins: [], password: true }))
+    const store = useSignInMethodsStore()
+    await store.load()
+    expect(store.hasPassword).toBe(true)
+  })
+
+  it('sends the current and new password, then reads the methods again', async () => {
+    fetchStub.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    fetchStub.mockResolvedValueOnce(Response.json({ passkeys: 1, externalLogins: [], password: true }))
+    const store = useSignInMethodsStore()
+
+    await store.setPassword('old password here', 'new password here')
+
+    const sent = fetchStub.mock.calls[0]![0] as Request
+    expect(sent.method).toBe('PUT')
+    expect(await sent.json()).toEqual({ currentPassword: 'old password here', newPassword: 'new password here' })
+    expect(store.hasPassword).toBe(true)
+  })
+
+  it('reads the methods again even when removing the password is refused', async () => {
+    fetchStub.mockResolvedValueOnce(problem(409, 'last-sign-in-method', 'This is the only way to sign in, so it cannot be removed.'))
+    fetchStub.mockResolvedValueOnce(Response.json({ passkeys: 0, externalLogins: [], password: true }))
+    const store = useSignInMethodsStore()
+
+    await expect(store.removePassword()).rejects.toMatchObject({ status: 409 })
+    expect(store.hasPassword).toBe(true)
+  })
 })

@@ -18,4 +18,18 @@ public sealed class RegisterScreen(Device device)
             .Page.GetByRole(AriaRole.Button, new() { Name = "Create account with a passkey" })
             .ClickAsync();
     }
+
+    public async Task CreateAccountWithPasswordAsync(string email, string name, string password)
+    {
+        await Expect(
+                device.Page.GetByRole(AriaRole.Heading, new() { Name = "Create your account" })
+            )
+            .ToBeVisibleAsync();
+        await device.Page.GetByLabel("Email").FillAsync(email);
+        await device.Page.GetByLabel("Your name").FillAsync(name);
+        await device.Page.GetByLabel("Password").FillAsync(password);
+        await device
+            .Page.GetByRole(AriaRole.Button, new() { Name = "Create account with a password" })
+            .ClickAsync();
+    }
 }

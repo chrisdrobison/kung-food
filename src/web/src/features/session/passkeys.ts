@@ -29,8 +29,7 @@ export async function getPasskey(options: unknown): Promise<unknown> {
   return serialise(credential)
 }
 
-export const unsupportedMessage =
-  'This browser cannot use passkeys. Open Kung Food in a recent Chrome, Safari, Edge or Firefox.'
+export const unsupportedMessage = 'This browser cannot use passkeys.'
 
 export function requirePasskeys() {
   if (!passkeysSupported()) throw new PasskeyError('unsupported', unsupportedMessage)

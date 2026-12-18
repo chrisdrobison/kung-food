@@ -9,6 +9,7 @@ import { returnTarget } from '@/features/session/sessionGuard'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import AppField from '@/ui/AppField.vue'
 
 const session = useSessionStore()
 const route = useRoute()
@@ -16,6 +17,11 @@ const router = useRouter()
 const form = ref<HTMLElement | null>(null)
 const failure = ref<string | null>(null)
 const working = ref(false)
+const passwordForm = ref<HTMLElement | null>(null)
+const email = ref('')
+const password = ref('')
+const passwordFailure = ref<string | null>(null)
+const passwordWorking = ref(false)
 const supported = passkeysSupported()
 const carried = computed(() => (typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {}))
 const notice = ref<HTMLElement | null>(null)
@@ -33,6 +39,16 @@ async function submit() {
   if (!result) return router.replace(returnTarget(route))
   failure.value = result.message
   await focusFirstError(form.value)
+}
+
+async function submitPassword() {
+  passwordWorking.value = true
+  passwordFailure.value = null
+  const result = await session.signInWithPassword(email.value.trim(), password.value)
+  passwordWorking.value = false
+  if (!result) return router.replace(returnTarget(route))
+  passwordFailure.value = result.message
+  await focusFirstError(passwordForm.value)
 }
 </script>
 
@@ -60,6 +76,19 @@ async function submit() {
         icon="lucide:key-round"
         :loading="working"
         :disabled="!supported"
+      />
+    </form>
+
+    <form ref="passwordForm" class="space-y-4" novalidate @submit.prevent="submitPassword">
+      <AppAlert v-if="passwordFailure" title="Could not sign you in">{{ passwordFailure }}</AppAlert>
+      <AppField v-model="email" label="Email" type="email" name="email" autocomplete="email" />
+      <AppField v-model="password" label="Password" type="password" name="password" autocomplete="current-password" />
+      <AppButton
+        class="w-full"
+        type="submit"
+        variant="secondary"
+        label="Sign in with a password"
+        :loading="passwordWorking"
       />
     </form>
 

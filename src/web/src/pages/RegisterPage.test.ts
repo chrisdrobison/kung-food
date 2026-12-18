@@ -157,4 +157,82 @@ describe('register page', () => {
     expect(link.getAttribute('href')).toBe('/sign-in?redirect=/pantry')
     app.stop()
   })
+
+  describe('with a password', () => {
+    const password = (answer: () => Response) => ({ ...ceremony, 'POST /api/auth/register/password': answer })
+
+    async function create(app: Awaited<ReturnType<typeof mountRoutedApp>>, typed = 'correct horse battery') {
+      app.type(app.input('Email'), 'cook@example.com')
+      app.type(app.input('Your name'), 'Cook')
+      app.type(app.input('Password'), typed)
+      app.button('Create account with a password').click()
+      await app.settle()
+    }
+
+    it('creates the account with a password and sends the new person where they were going', async () => {
+      const app = await mountRoutedApp('/register?redirect=/pantry', password(() => Response.json(cook)))
+      await create(app)
+
+      const request = app.requests.find((r) => r.url.endsWith('/register/password'))!
+      expect(await request.json()).toEqual({ email: 'cook@example.com', displayName: 'Cook', password: 'correct horse battery' })
+      expect(browser.create).not.toHaveBeenCalled()
+      await vi.waitFor(() => expect(app.where().fullPath).toBe('/pantry'))
+      app.stop()
+    })
+
+    it('hints the length, hides what is typed, and asks the password manager to save a new password', async () => {
+      const app = await mountRoutedApp('/register', ceremony)
+      const field = app.input('Password')
+      expect(field.type).toBe('password')
+      expect(field.getAttribute('autocomplete')).toBe('new-password')
+      expect(app.root.textContent).toContain('At least 12 characters.')
+      app.stop()
+    })
+
+    it('asks for the email and name before it sends anything', async () => {
+      const app = await mountRoutedApp('/register', password(() => Response.json(cook)))
+      app.type(app.input('Password'), 'correct horse battery')
+      app.button('Create account with a password').click()
+      await app.settle()
+
+      expect(app.input('Email').getAttribute('aria-invalid')).toBe('true')
+      expect(app.requests.some((r) => r.url.endsWith('/register/password'))).toBe(false)
+      app.stop()
+    })
+
+    it('ties the length refusal to the password field and focuses it', async () => {
+      const app = await mountRoutedApp(
+        '/register',
+        password(() => problem(400, 'password-invalid', 'A password has 12 to 128 characters.')),
+      )
+      await create(app, 'short')
+
+      const field = app.input('Password')
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      expect(describedBy(field)).toContain('A password has 12 to 128 characters.')
+      expect(document.activeElement).toBe(field)
+      app.stop()
+    })
+
+    it('ties a taken email to the email field', async () => {
+      const app = await mountRoutedApp(
+        '/register',
+        password(() => problem(409, 'email-taken', 'An account already uses that email.')),
+      )
+      await create(app)
+
+      expect(app.input('Email').getAttribute('aria-invalid')).toBe('true')
+      app.stop()
+    })
+
+    it('stays usable when the browser has no passkeys', async () => {
+      browser.restore()
+      const app = await mountRoutedApp('/register', password(() => Response.json(cook)))
+      expect(app.button('Create account with a password').disabled).toBe(false)
+      expect(app.root.textContent).not.toContain('Open Kung Food')
+      await create(app)
+      await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+      app.stop()
+    })
+  })
 })

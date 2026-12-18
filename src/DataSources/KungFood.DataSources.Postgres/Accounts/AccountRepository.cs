@@ -46,6 +46,29 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         );
     }
 
+    public Task<bool> RegisterAsync(
+        Domain.Accounts.Account account,
+        Domain.Accounts.StoredPassword password,
+        Domain.Households.Household household,
+        CancellationToken cancellationToken = default
+    )
+    {
+        db.AccountPasswords.Add(
+            new AccountPassword
+            {
+                AccountId = account.Id,
+                Hash = password.Hash,
+                SetAt = password.SetAt,
+            }
+        );
+        return SaveNewAccountAsync(
+            NewAccount(account),
+            household,
+            [AccountEntityNames.EmailIndex],
+            cancellationToken
+        );
+    }
+
     private static Account NewAccount(Domain.Accounts.Account account) =>
         new()
         {
@@ -235,8 +258,119 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             cancellationToken
         );
 
+    public async Task<Domain.Accounts.StoredPassword?> PasswordAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    ) =>
+        (
+            await db
+                .AccountPasswords.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.AccountId == accountId, cancellationToken)
+        )?.ToDomain();
+
+    public async Task<(
+        Guid AccountId,
+        Domain.Accounts.StoredPassword Password
+    )?> PasswordByEmailAsync(string email, CancellationToken cancellationToken = default)
+    {
+        var row = await db
+            .AccountPasswords.AsNoTracking()
+            .FirstOrDefaultAsync(
+                p => db.Accounts.Any(a => a.Id == p.AccountId && a.Email == email),
+                cancellationToken
+            );
+        return row is null ? null : (row.AccountId, row.ToDomain());
+    }
+
+    public async Task<bool> SetPasswordAsync(
+        Guid accountId,
+        string hash,
+        DateTimeOffset setAt,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!await db.Accounts.AnyAsync(a => a.Id == accountId, cancellationToken))
+            return false;
+
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO "AccountPasswords" ("AccountId", "Hash", "SetAt", "WrongAttempts", "LockedUntil")
+            VALUES ({accountId}, {hash}, {setAt}, 0, NULL)
+            ON CONFLICT ("AccountId") DO UPDATE
+            SET "Hash" = EXCLUDED."Hash", "SetAt" = EXCLUDED."SetAt", "WrongAttempts" = 0, "LockedUntil" = NULL
+            """,
+            cancellationToken
+        );
+        return true;
+    }
+
+    // The increment is one statement, and its row lock is held until the transaction ends, so attempts at the same moment are all counted.
+    public Task<DateTimeOffset?> RecordWrongPasswordAsync(
+        Guid accountId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InTransactionAsync(
+            async () =>
+            {
+                var rows = db.AccountPasswords.Where(p => p.AccountId == accountId);
+                // A lock that has ended starts the count again, so one slip afterwards does not lock.
+                await rows.ExecuteUpdateAsync(
+                    set =>
+                        set.SetProperty(
+                                p => p.WrongAttempts,
+                                p => p.LockedUntil <= now ? 1 : p.WrongAttempts + 1
+                            )
+                            .SetProperty(
+                                p => p.LockedUntil,
+                                p => p.LockedUntil <= now ? null : p.LockedUntil
+                            ),
+                    cancellationToken
+                );
+                var count = await rows.Select(p => (int?)p.WrongAttempts)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (count is not { } wrong)
+                    return null;
+
+                var until = Domain.Accounts.PasswordRules.LockedUntil(wrong, now);
+                if (until is not null)
+                    await rows.ExecuteUpdateAsync(
+                        set => set.SetProperty(p => p.LockedUntil, until),
+                        cancellationToken
+                    );
+                return until;
+            },
+            cancellationToken
+        );
+
+    public async Task<bool> RecordRightPasswordAsync(
+        Guid accountId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db
+            .AccountPasswords.Where(p =>
+                p.AccountId == accountId && (p.LockedUntil == null || p.LockedUntil <= now)
+            )
+            .ExecuteUpdateAsync(
+                set =>
+                    set.SetProperty(p => p.WrongAttempts, 0)
+                        .SetProperty(p => p.LockedUntil, (DateTimeOffset?)null),
+                cancellationToken
+            ) > 0;
+
+    public Task<Domain.Accounts.SignInMethodRemoval> RemovePasswordAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    ) =>
+        RemoveSignInMethodAsync(
+            accountId,
+            db.AccountPasswords.Where(p => p.AccountId == accountId),
+            cancellationToken
+        );
+
     // Every removal for an account takes this lock first, so the count and the delete are one step: two removals,
-    // or a passkey beside a login, cannot each see the other's way in and both go.
+    // or a passkey beside a login or a password, cannot each see the other's way in and both go.
     private Task<Domain.Accounts.SignInMethodRemoval> RemoveSignInMethodAsync<T>(
         Guid accountId,
         IQueryable<T> target,
@@ -258,6 +392,10 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                     await db.Passkeys.CountAsync(p => p.AccountId == accountId, cancellationToken)
                     + await db.ExternalLogins.CountAsync(
                         l => l.AccountId == accountId,
+                        cancellationToken
+                    )
+                    + await db.AccountPasswords.CountAsync(
+                        p => p.AccountId == accountId,
                         cancellationToken
                     );
                 if (ways <= 1)

@@ -35,6 +35,14 @@ public static class HouseholdScopeAllowList
             [typeof(LinkExternalLogin)] = AccountBelongsToAPerson,
             [typeof(ListExternalLogins)] = AccountBelongsToAPerson,
             [typeof(UnlinkExternalLogin)] = AccountBelongsToAPerson,
+            [typeof(FindPasswordByEmail)] = AccountBelongsToAPerson,
+            [typeof(FindPasswordOfAccount)] = AccountBelongsToAPerson,
+            [typeof(RecordPasswordAttempt)] = AccountBelongsToAPerson,
+            [typeof(SetPassword)] = AccountBelongsToAPerson,
+            [typeof(RemovePassword)] = AccountBelongsToAPerson,
+            [typeof(HasPassword)] = AccountBelongsToAPerson,
+            [typeof(RegisterAccountWithPassword)] =
+                "The account exists before any household; registering it starts its first.",
             [typeof(RegisterAccount)] =
                 "The account exists before any household; registering it starts its first.",
             [typeof(ResolveCaller)] =

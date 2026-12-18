@@ -20,7 +20,9 @@ const working = ref(false)
 const problem = ref<string | null>(null)
 
 const logins = computed(() => methods.methods?.externalLogins.filter((login) => login.provider === 'google') ?? [])
-const onlyWayIn = computed(() => Number(methods.methods?.passkeys ?? 0) === 0 && (methods.methods?.externalLogins.length ?? 0) === 1)
+const onlyWayIn = computed(
+  () => Number(methods.methods?.passkeys ?? 0) === 0 && (methods.methods?.externalLogins.length ?? 0) === 1 && !methods.hasPassword,
+)
 const open = computed({
   get: () => removing.value !== null,
   set: (value: boolean) => {

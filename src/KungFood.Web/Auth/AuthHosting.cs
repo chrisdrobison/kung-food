@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace KungFood.Web.Auth;
 
@@ -37,6 +38,14 @@ internal static class AuthHosting
             .Services.AddIdentityCore<SessionAccount>()
             .AddUserStore<AccountStore>()
             .AddSignInManager();
+        builder.Services.Configure<PasswordHasherOptions>(options =>
+            options.IterationCount = 210_000
+        );
+        builder.Services.AddSingleton(provider => new PasswordSecrets(
+            new PasswordHasher<SessionAccount>(
+                provider.GetRequiredService<IOptions<PasswordHasherOptions>>()
+            )
+        ));
         // Our own rules for an account's details are the handlers', and Identity must not look names up in the store.
         builder.Services.RemoveAll<IUserValidator<SessionAccount>>();
 

@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218034111_AddDataProtectionKeys";
+    public override string LastMigrationId => "20261218133534_AddAccountPasswords";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -104,6 +104,30 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("EmailIndex");
 
                 b.ToTable("Accounts");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.AccountPassword", b =>
+            {
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Hash")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
+
+                b.Property<DateTimeOffset?>("LockedUntil")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("SetAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("WrongAttempts")
+                    .HasColumnType("integer");
+
+                b.HasKey("AccountId");
+
+                b.ToTable("AccountPasswords");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.ExternalLogin", b =>
@@ -1950,6 +1974,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Accounts.AccountPassword", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", null)
+                    .WithOne()
+                    .HasForeignKey("KungFood.DataSources.Postgres.Accounts.AccountPassword", "AccountId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

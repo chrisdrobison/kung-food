@@ -151,6 +151,80 @@ describe('sign-in page', () => {
     })
   })
 
+  describe('with a password', () => {
+    const passwordSignIn = (answer: () => Response) => ({ ...ceremony, 'POST /api/auth/sign-in/password': answer })
+
+    async function signInWith(app: Awaited<ReturnType<typeof mountRoutedApp>>, email = 'cook@example.com', password = 'correct horse battery') {
+      app.type(app.input('Email'), email)
+      app.type(app.input('Password'), password)
+      app.button('Sign in with a password').click()
+      await app.settle()
+    }
+
+    it('signs in with the email and password and returns the visitor to where they were going', async () => {
+      const app = await mountRoutedApp('/pantry', passwordSignIn(() => Response.json(cook)))
+      await signInWith(app)
+
+      const request = app.requests.find((r) => r.url.endsWith('/sign-in/password'))!
+      expect(await request.json()).toEqual({ email: 'cook@example.com', password: 'correct horse battery' })
+      await vi.waitFor(() => expect(app.where().fullPath).toBe('/pantry'))
+      app.stop()
+    })
+
+    it('asks the browser to fill the email and password, and hides what is typed', async () => {
+      const app = await mountRoutedApp('/sign-in', ceremony)
+      expect(app.input('Email').getAttribute('autocomplete')).toBe('email')
+      expect(app.input('Password').getAttribute('autocomplete')).toBe('current-password')
+      expect(app.input('Password').type).toBe('password')
+      app.stop()
+    })
+
+    it('puts the passkey button first and the password form after it', async () => {
+      const app = await mountRoutedApp('/sign-in', ceremony)
+      const passkey = app.button('Sign in with a passkey')
+      const password = app.button('Sign in with a password')
+      expect(passkey.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      app.stop()
+    })
+
+    it('shows the one answer for a failed sign-in, announces it and moves focus to it', async () => {
+      const app = await mountRoutedApp(
+        '/sign-in',
+        passwordSignIn(() => problem(401, 'sign-in-failed', 'That email and password did not sign you in.')),
+      )
+      await signInWith(app)
+
+      const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
+      expect(alert.textContent).toContain('Could not sign you in')
+      expect(alert.textContent).toContain('That email and password did not sign you in.')
+      expect(document.activeElement).toBe(alert)
+      expect(app.where().name).toBe('sign-in')
+      app.stop()
+    })
+
+    it('says what the server said when password sign-in is locked', async () => {
+      const app = await mountRoutedApp(
+        '/sign-in',
+        passwordSignIn(() => problem(429, 'password-locked', 'Too many wrong passwords. Try again in 15 minutes, or sign in another way.')),
+      )
+      await signInWith(app)
+
+      expect(app.root.querySelector('[role="alert"]')?.textContent).toContain('Too many wrong passwords. Try again in 15 minutes, or sign in another way.')
+      app.stop()
+    })
+
+    it('stays usable when the browser has no passkeys, and its notice does not say a passkey is needed', async () => {
+      browser.restore()
+      const app = await mountRoutedApp('/sign-in', passwordSignIn(() => Response.json(cook)))
+      expect(app.root.textContent).toContain('This browser cannot use passkeys.')
+      expect(app.root.textContent).not.toContain('Open Kung Food')
+      expect(app.button('Sign in with a password').disabled).toBe(false)
+      await signInWith(app)
+      await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+      app.stop()
+    })
+  })
+
   it('links to registration and keeps where the visitor was going', async () => {
     const app = await mountRoutedApp('/pantry', ceremony)
     const link = [...app.root.querySelectorAll('a')].find((a) => a.textContent?.includes('Create an account'))!

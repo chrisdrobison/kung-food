@@ -27,4 +27,13 @@ public sealed class SignInScreen(Device device)
         await device
             .Page.GetByRole(AriaRole.Button, new() { Name = "Sign in with a passkey" })
             .ClickAsync();
+
+    public async Task SignInWithPasswordAsync(string email, string password)
+    {
+        await device.Page.GetByLabel("Email").FillAsync(email);
+        await device.Page.GetByLabel("Password").FillAsync(password);
+        await device
+            .Page.GetByRole(AriaRole.Button, new() { Name = "Sign in with a password" })
+            .ClickAsync();
+    }
 }
