@@ -1,0 +1,106 @@
+name: Docs
+
+on:
+  pull_request:
+    paths:
+      - doc/site/**
+      - doc/screenshots/**
+      - .github/workflows/docs.yml
+  push:
+    branches: [main]
+    paths:
+      - doc/site/**
+      - doc/screenshots/**
+      - .github/workflows/docs.yml
+  workflow_dispatch:
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+# The site is built by a target of the Cake build (build/build.cs) through build.ps1, the same way a local run does.
+# The deploy jobs publish that build to Firebase Hosting (ADR 0110).
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: doc/site/package-lock.json
+      - run: ./build.ps1 Docs-Build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: doc/site/build
+          retention-days: 7
+
+  preview:
+    name: Preview
+    if: github.event_name == 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    # Pull requests from forks get no secrets, so they build without a preview.
+    env:
+      HAS_FIREBASE_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KUNG_FOOD_D68BB != '' }}
+    steps:
+      - if: env.HAS_FIREBASE_SECRET != 'true'
+        run: 'echo "::notice::No preview: FIREBASE_SERVICE_ACCOUNT_KUNG_FOOD_D68BB is not available to this run."'
+      - if: env.HAS_FIREBASE_SECRET == 'true'
+        uses: actions/checkout@v7
+      - if: env.HAS_FIREBASE_SECRET == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: doc/site/build
+      - if: env.HAS_FIREBASE_SECRET == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KUNG_FOOD_D68BB }}
+          projectId: kung-food-d68bb
+          channelId: pr-${{ github.event.pull_request.number }}
+          expires: 7d
+          entryPoint: doc/site
+
+  deploy:
+    name: Deploy
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: docs-live
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: doc/site/build
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KUNG_FOOD_D68BB }}
+          projectId: kung-food-d68bb
+          channelId: live
+          entryPoint: doc/site

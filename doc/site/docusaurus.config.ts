@@ -1,0 +1,100 @@
+import type * as Preset from '@docusaurus/preset-classic';
+import type { Config } from '@docusaurus/types';
+import { themes as prismThemes } from 'prism-react-renderer';
+
+const repository = 'https://github.com/chrisdrobison/kung-food';
+
+const config: Config = {
+  title: 'Kung Food',
+  tagline: 'Every recipe you own, in one place that cooks with you.',
+  favicon: 'img/logo.svg',
+
+  url: 'https://kung-food-d68bb.web.app',
+  baseUrl: '/',
+  trailingSlash: false,
+
+  onBrokenLinks: 'throw',
+  onBrokenAnchors: 'throw',
+  markdown: {
+    hooks: {
+      onBrokenMarkdownLinks: 'throw',
+      onBrokenMarkdownImages: 'throw',
+    },
+  },
+
+  i18n: {
+    defaultLocale: 'en',
+    locales: ['en'],
+  },
+
+  // Feature screenshots are used where the PRs that made them put them.
+  staticDirectories: ['static', '../screenshots'],
+
+  presets: [
+    [
+      'classic',
+      {
+        docs: {
+          sidebarPath: './sidebars.ts',
+          editUrl: `${repository}/edit/main/doc/site/`,
+        },
+        blog: false,
+        theme: {
+          customCss: './src/css/custom.css',
+        },
+      } satisfies Preset.Options,
+    ],
+  ],
+
+  themes: [
+    [
+      '@easyops-cn/docusaurus-search-local',
+      {
+        hashed: true,
+        indexBlog: false,
+        docsRouteBasePath: '/docs',
+      },
+    ],
+  ],
+
+  themeConfig: {
+    colorMode: {
+      respectPrefersColorScheme: true,
+    },
+    navbar: {
+      title: 'Kung Food',
+      logo: {
+        alt: 'Kung Food',
+        src: 'img/logo.svg',
+      },
+      items: [
+        { type: 'docSidebar', sidebarId: 'docs', position: 'left', label: 'Docs' },
+        { href: repository, label: 'GitHub', position: 'right' },
+      ],
+    },
+    footer: {
+      links: [
+        {
+          title: 'Docs',
+          items: [{ label: 'Introduction', to: '/docs/intro' }],
+        },
+        {
+          title: 'Project',
+          items: [
+            { label: 'GitHub', href: repository },
+            { label: 'Issues', href: `${repository}/issues` },
+            { label: 'License (AGPL-3.0)', href: `${repository}/blob/main/LICENSE` },
+          ],
+        },
+      ],
+      copyright: `Kung Food is free software under the GNU AGPL v3.0.`,
+    },
+    prism: {
+      theme: prismThemes.github,
+      darkTheme: prismThemes.dracula,
+      additionalLanguages: ['csharp', 'bash', 'powershell', 'json', 'yaml'],
+    },
+  } satisfies Preset.ThemeConfig,
+};
+
+export default config;
