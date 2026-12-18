@@ -4,3 +4,4 @@ build/
 .firebase/
 firebase-debug.log
 screenshots/
+vendor/

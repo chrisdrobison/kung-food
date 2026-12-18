@@ -1,5 +1,6 @@
 import type * as Preset from '@docusaurus/preset-classic';
 import type { Config } from '@docusaurus/types';
+import type { ScalarOptions } from '@scalar/docusaurus';
 import { themes as prismThemes } from 'prism-react-renderer';
 
 const repository = 'https://github.com/chrisdrobison/kung-food';
@@ -28,8 +29,8 @@ const config: Config = {
     locales: ['en'],
   },
 
-  // The screenshots the pages name, copied from doc/screenshots by scripts/copy-screenshots.mjs.
-  staticDirectories: ['static', 'screenshots'],
+  // The screenshots the pages name, and the API document and Scalar bundle for /api, copied by the scripts in scripts/.
+  staticDirectories: ['static', 'screenshots', 'vendor'],
 
   presets: [
     [
@@ -44,6 +45,28 @@ const config: Config = {
           customCss: './src/css/custom.css',
         },
       } satisfies Preset.Options,
+    ],
+  ],
+
+  plugins: [
+    [
+      '@scalar/docusaurus',
+      {
+        label: 'API reference',
+        route: '/api',
+        cdn: '/scalar/standalone.js',
+        configuration: {
+          url: '/openapi.json',
+          hideTestRequestButton: true,
+          hideClientButton: true,
+          hideOpenInAiLinks: true,
+          showDeveloperTools: 'never',
+          telemetry: false,
+          withDefaultFonts: false,
+          agent: { disabled: true },
+          mcp: { disabled: true },
+        },
+      } satisfies ScalarOptions,
     ],
   ],
 
@@ -85,6 +108,7 @@ const config: Config = {
             { label: 'Architecture', to: '/docs/architecture' },
             { label: 'Contributing', to: '/docs/contributing' },
             { label: 'Testing', to: '/docs/testing' },
+            { label: 'API reference', to: '/api' },
           ],
         },
         {
