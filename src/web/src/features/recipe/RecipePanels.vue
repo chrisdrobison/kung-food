@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, toRef } from 'vue'
 import type { RecipePantryFitDetail } from '@/api'
 import { todayLocal } from '@/features/cookLog/cookLog'
-import { fitWords, similarWords, useSoonWords } from '@/features/pantry/pantryFit'
+import { fitWords, similarWords, suggestionWords, useSoonWords } from '@/features/pantry/pantryFit'
+import { useSubstituteSuggestions } from '@/features/pantry/useSubstituteSuggestions'
+import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppPanels from '@/ui/AppPanels.vue'
@@ -41,11 +43,18 @@ const panels = computed(() => [
 
 const useSoon = computed(() => (props.fit ? useSoonWords(props.fit, todayLocal()) : ''))
 const fitOfLine = computed(() => new Map(props.fit?.lines.map((line) => [line.lineId, line])))
+const { offered: canSuggest, asking, ask, suggestions, none: noSuggestion, refusal } = useSubstituteSuggestions(props.recipe.id, toRef(props, 'fit'))
+const suggested = (lineId: string) => (fitOfLine.value.get(lineId)?.fit === 'ToBuy' ? suggestions.value.get(lineId) : undefined)
 const markOf = (lineId: string) => {
+  if (suggested(lineId)) return 'Suggestion'
   const mark = fitOfLine.value.get(lineId)?.fit
   return mark === 'Staple' ? undefined : mark
 }
-const markLabels: Record<string, string> = { ToBuy: 'To buy', Substitute: 'Substitute', Unrecognised: 'Check' }
+const markLabels: Record<string, string> = { ToBuy: 'To buy', Substitute: 'Substitute', Unrecognised: 'Check', Suggestion: 'Suggestion' }
+const suggestionOf = (lineId: string) => {
+  const suggestion = suggested(lineId)
+  return suggestion ? suggestionWords(suggestion.foods, suggestion.sentence) : ''
+}
 const substituteOf = (lineId: string) => fitOfLine.value.get(lineId)?.substitute ?? undefined
 const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.similar ?? [])
 </script>
@@ -67,10 +76,13 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
         <div class="flex items-center gap-1">
           <p class="min-w-0 font-medium" data-fit-words>{{ fitWords(fit) }}</p>
           <AppInfo label="About the pantry marks"
-            ><p>Check means the food list does not know this line. Substitute means something in your pantry can stand in. It skips the foods your eaters do not eat, but not foods made from them. Spices, oils and baking staples are marked only when your pantry says they are out.</p></AppInfo
+            ><p>Check means the food list does not know this line. Substitute means something in your pantry can stand in. It skips the foods your eaters do not eat, but not foods made from them. Spices, oils and baking staples are marked only when your pantry says they are out. Suggestion means a model proposed it, so check it first.</p></AppInfo
           >
         </div>
         <p v-if="useSoon" class="text-sm text-ink-muted" data-use-soon>{{ useSoon }}</p>
+        <AppButton v-if="canSuggest" class="mt-2" variant="secondary" small label="Suggest substitutes" :loading="asking" :disabled="asking" data-suggest-substitutes @click="ask" />
+        <p v-if="noSuggestion" class="mt-2 text-sm text-ink-muted" role="status" data-suggest-none>No suggestion for these foods.</p>
+        <p v-if="refusal" class="mt-2 text-sm text-error" role="alert" data-suggest-refusal>{{ refusal }}</p>
       </div>
       <section v-for="group in recipe.groups" :key="group.id" :role="group.title ? 'group' : undefined" :aria-label="group.title || undefined" class="mb-5">
         <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>
@@ -93,7 +105,8 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
               <template v-else>{{ markLabels[markOf(ingredient.id)!] }}</template>
             </span>
             <span v-if="substituteOf(ingredient.id)" data-fit-substitute class="basis-full pl-31 text-sm text-ink-muted">{{ substituteOf(ingredient.id) }}</span>
-            <span v-if="similarOf(ingredient.id)" data-fit-similar class="basis-full pl-31 text-sm text-ink-muted">{{ similarOf(ingredient.id) }}</span>
+            <span v-if="suggestionOf(ingredient.id)" data-fit-suggestion class="basis-full pl-31 text-sm text-ink-muted">{{ suggestionOf(ingredient.id) }}</span>
+            <span v-else-if="similarOf(ingredient.id)" data-fit-similar class="basis-full pl-31 text-sm text-ink-muted">{{ similarOf(ingredient.id) }}</span>
             <span v-if="ingredient.knownFood" :id="`food-${ingredient.id}`" class="sr-only">{{ foodNote(ingredient.knownFood) }}</span>
           </li>
         </ul>

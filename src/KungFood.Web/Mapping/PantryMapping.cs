@@ -92,6 +92,17 @@ internal static class PantryMapping
             proposal.NotMatched
         );
 
+    public static SubstituteSuggestionsDetail ToDetail(
+        this IReadOnlyList<SubstituteSuggestion> suggestions
+    ) =>
+        new([
+            .. suggestions.Select(s => new SubstituteSuggestionDetail(
+                s.LineId,
+                s.Foods,
+                s.Sentence
+            )),
+        ]);
+
     public static StockPantryFood ToCommand(
         this NewPantryStock request,
         Domain.Households.Caller caller,

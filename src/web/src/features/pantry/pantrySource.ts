@@ -18,6 +18,7 @@ import {
   setPantryStocks,
   stockPantryFood,
   stockPantryFoods,
+  suggestRecipeSubstitutes,
   type Fraction,
   type KnownFoodDetail,
   type PantryAmount,
@@ -28,6 +29,7 @@ import {
   type RecipePantryFitDetail,
   type RecipePantryFitsDetail,
   type RecipePantryUseDetail,
+  type SubstituteSuggestionsDetail,
   type StockState,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
@@ -168,4 +170,10 @@ export async function loadRecipeFit(recipeId: string): Promise<RecipePantryFitDe
 export async function loadRecipeUse(recipeId: string, scale: Fraction): Promise<RecipePantryUseDetail> {
   const householdId = await householdOf()
   return (await getRecipePantryUse({ path: { householdId, recipeId }, query: { scaleNumerator: scale.numerator, scaleDenominator: scale.denominator } })).data
+}
+
+/** Asks a model, at the household's cost, what on hand could stand in for the recipe's foods to buy. The server keeps nothing. */
+export async function loadSubstituteSuggestions(recipeId: string): Promise<SubstituteSuggestionsDetail> {
+  const householdId = await householdOf()
+  return (await suggestRecipeSubstitutes({ path: { householdId, recipeId } })).data
 }
