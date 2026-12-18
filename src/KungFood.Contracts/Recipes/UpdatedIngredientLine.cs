@@ -8,6 +8,7 @@ namespace KungFood.Contracts;
 /// <param name="Food">The food as plain text, such as flour.</param>
 /// <param name="Note">A preparation note, such as sifted.</param>
 /// <param name="Ref">A name for this line in this request, unique within it, so a step's link can point at the line by <c>lineRef</c> before it has an id.</param>
+/// <param name="SubRecipeId">The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.</param>
 public sealed record UpdatedIngredientLine(
     Guid? Id,
     string? Text,
@@ -16,5 +17,6 @@ public sealed record UpdatedIngredientLine(
     string? Food,
     string? Note,
     Fraction? QuantityTo,
-    string? Ref = null
+    string? Ref = null,
+    Guid? SubRecipeId = null
 );

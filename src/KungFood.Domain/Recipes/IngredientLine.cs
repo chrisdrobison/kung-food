@@ -18,6 +18,12 @@ public sealed record IngredientLine(
     /// <summary>The catalogue food this line is about. Never stored: read handlers work it out (<see cref="RecipeFoods"/>), so a saved recipe has none.</summary>
     public Food? KnownFood { get; init; }
 
+    /// <summary>The recipe of the household this line uses, or null. Stored.</summary>
+    public Guid? SubRecipeId { get; init; }
+
+    /// <summary>The title of <see cref="SubRecipeId"/>'s recipe. Never stored: reads work it out, so a saved recipe has none.</summary>
+    public string? SubRecipeTitle { get; init; }
+
     /// <summary>
     /// What the line's amount weighs by the known food's USDA portions, or null when the food is unknown, a weight is already stated, or
     /// no portion fits. Worked out when read, never stored.

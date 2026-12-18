@@ -381,8 +381,9 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         Guid householdId,
         Guid recipeId,
         CancellationToken cancellationToken = default
-    ) =>
-        (
+    )
+    {
+        var recipe = (
             await db.InHouseholdAsync(
                 householdId,
                 () =>
@@ -401,6 +402,60 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                 cancellationToken
             )
         )?.ToDomain();
+        if (recipe is null)
+            return null;
+
+        var used = Domain.Recipes.SubRecipes.Used(recipe);
+        return used.Count == 0
+            ? recipe
+            : Domain.Recipes.SubRecipes.WithTitles(
+                recipe,
+                await ListTitlesAsync(householdId, used, cancellationToken)
+            );
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, string>> ListTitlesAsync(
+        Guid householdId,
+        IReadOnlyCollection<Guid> recipeIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (recipeIds.Count == 0)
+            return new Dictionary<Guid, string>();
+        var asked = recipeIds.ToArray();
+        return await db.InHouseholdAsync<IReadOnlyDictionary<Guid, string>>(
+            householdId,
+            async () =>
+                await db
+                    .Recipes.AsNoTracking()
+                    .Where(r => r.HouseholdId == householdId && asked.Contains(r.Id))
+                    .ToDictionaryAsync(r => r.Id, r => r.Title, cancellationToken),
+            cancellationToken
+        );
+    }
+
+    public async Task<IReadOnlyList<Domain.Recipes.SubRecipeLink>> ListSubRecipeLinksAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.InHouseholdAsync<IReadOnlyList<Domain.Recipes.SubRecipeLink>>(
+            householdId,
+            async () =>
+                await (
+                    from line in db.Set<IngredientLine>().AsNoTracking()
+                    join owner in db.Set<IngredientGroup>().AsNoTracking()
+                        on new { line.HouseholdId, Id = line.GroupId } equals new
+                        {
+                            owner.HouseholdId,
+                            owner.Id,
+                        }
+                    where line.HouseholdId == householdId && line.SubRecipeId != null
+                    select new Domain.Recipes.SubRecipeLink(owner.RecipeId, line.SubRecipeId!.Value)
+                )
+                    .Distinct()
+                    .ToListAsync(cancellationToken),
+            cancellationToken
+        );
 
     public async Task AddAsync(
         Guid householdId,

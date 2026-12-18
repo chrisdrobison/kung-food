@@ -374,6 +374,149 @@ public class RecipesOverTheApi
     }
 
     [Test]
+    public async Task A_line_that_uses_a_recipe_is_on_the_wire_as_its_id_and_title_and_one_that_does_not_has_null()
+    {
+        using var site = Site();
+        var dough = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<GetRecipe>()
+            .RespondWith(
+                Result.Ok(
+                    Bare() with
+                    {
+                        IngredientGroups =
+                        [
+                            new IngredientGroup(
+                                Guid.NewGuid(),
+                                null,
+                                [
+                                    new IngredientLine(
+                                        Guid.NewGuid(),
+                                        "1 batch pizza dough",
+                                        null,
+                                        null,
+                                        null
+                                    )
+                                    {
+                                        SubRecipeId = dough,
+                                        SubRecipeTitle = "Pizza dough",
+                                    },
+                                    new IngredientLine(
+                                        Guid.NewGuid(),
+                                        "1 tsp salt",
+                                        null,
+                                        null,
+                                        null
+                                    ),
+                                ]
+                            ),
+                        ],
+                    }
+                )
+            );
+
+        var response = await site.Client(Sam).GetAsync($"{Root}/{RecipeId}");
+
+        var lines = (await response.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("ingredientGroups")[0]
+            .GetProperty("lines");
+        var linked = lines[0].GetProperty("subRecipe");
+        await Assert.That(linked.GetProperty("id").GetGuid()).IsEqualTo(dough);
+        await Assert.That(linked.GetProperty("title").GetString()).IsEqualTo("Pizza dough");
+        await Assert
+            .That(lines[1].GetProperty("subRecipe").ValueKind)
+            .IsEqualTo(JsonValueKind.Null);
+    }
+
+    [Test]
+    public async Task The_recipe_a_line_uses_reaches_the_command_as_sent_when_creating_and_when_changing()
+    {
+        using var site = Site();
+        var dough = Guid.NewGuid();
+        var line = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<CreateRecipe>(c =>
+                c.IngredientGroups.Single().Lines.Single().SubRecipeId == dough
+            )
+            .RespondWith(Result.Ok(Bare()));
+        site.Bus.WhenInvokedMessageOf<UpdateRecipe>(c =>
+                c.IngredientGroups.Single().Lines.Single().Id == line
+                && c.IngredientGroups.Single().Lines.Single().SubRecipeId == dough
+            )
+            .RespondWith(Result.Ok(Bare()));
+
+        var created = await site.Client(Sam)
+            .PostAsJsonAsync(
+                Root,
+                new
+                {
+                    title = "Pizza",
+                    ingredientGroups = new[]
+                    {
+                        new
+                        {
+                            lines = new[]
+                            {
+                                new { text = "1 batch pizza dough", subRecipeId = dough },
+                            },
+                        },
+                    },
+                }
+            );
+        var changed = await site.Client(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/{RecipeId}",
+                new
+                {
+                    version = 1,
+                    title = "Pizza",
+                    ingredientGroups = new[]
+                    {
+                        new
+                        {
+                            lines = new[]
+                            {
+                                new
+                                {
+                                    id = line,
+                                    text = "1 batch pizza dough",
+                                    subRecipeId = dough,
+                                },
+                            },
+                        },
+                    },
+                }
+            );
+
+        await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        await Assert.That(changed.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    [Arguments(
+        "is not a recipe of this household",
+        "The linked recipe is not a recipe of this household."
+    )]
+    [Arguments("cannot be this recipe", "A recipe cannot use itself.")]
+    [Arguments("already uses this recipe", "That recipe already uses this one.")]
+    public async Task A_refused_recipe_link_is_a_400_that_says_so_at_the_line(
+        string reason,
+        string detail
+    )
+    {
+        using var site = Site();
+        const string field = "ingredientGroups[0].lines[1].subRecipeId";
+        site.Bus.WhenInvokedMessageOf<UpdateRecipe>()
+            .RespondWith(Result.Fail<Recipe>(new RecipeInvalid(field, reason)));
+
+        var response = await site.Client(Sam)
+            .PutAsJsonAsync($"{Root}/{RecipeId}", new { version = 1, title = "Pizza" });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(problem.GetProperty("field").GetString()).IsEqualTo(field);
+        await Assert.That(problem.GetProperty("detail").GetString()).IsEqualTo(detail);
+    }
+
+    [Test]
     public async Task The_versions_are_a_200_of_who_saved_each_and_when()
     {
         using var site = Site();

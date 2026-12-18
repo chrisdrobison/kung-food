@@ -220,7 +220,10 @@ internal static class RecipeMapping
                 : null,
             row.Food,
             row.Note
-        );
+        )
+        {
+            SubRecipeId = row.SubRecipeId,
+        };
 
     private static Quantity QuantityOf(IngredientLine row, Rational lo)
     {
@@ -254,6 +257,7 @@ internal static class RecipeMapping
             Unit = line.Quantity?.Unit?.Code,
             Food = line.Food,
             Note = line.Note,
+            SubRecipeId = line.SubRecipeId,
         };
     }
 }

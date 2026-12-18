@@ -215,7 +215,10 @@ internal static class RecipeMapping
                     known.Aisle.ToString()
                 )
                 : null,
-            line.EstimatedWeight is { } weight ? ToWeightDetail(weight) : null
+            line.EstimatedWeight is { } weight ? ToWeightDetail(weight) : null,
+            line.SubRecipeId is { } subRecipeId
+                ? new SubRecipeDetail(subRecipeId, line.SubRecipeTitle ?? "")
+                : null
         );
 
     private static IngredientWeightDetail? ToWeightDetail(FoodWeight weight) =>
@@ -244,7 +247,8 @@ internal static class RecipeMapping
             line.Note,
             line.QuantityTo?.Numerator,
             line.QuantityTo?.Denominator,
-            Ref: line.Ref
+            Ref: line.Ref,
+            SubRecipeId: line.SubRecipeId
         );
 
     private static IngredientLineDraft ToDraft(UpdatedIngredientLine line) =>
@@ -258,6 +262,7 @@ internal static class RecipeMapping
             line.QuantityTo?.Numerator,
             line.QuantityTo?.Denominator,
             line.Id,
-            line.Ref
+            line.Ref,
+            line.SubRecipeId
         );
 }
