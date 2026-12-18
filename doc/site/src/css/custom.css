@@ -70,3 +70,41 @@
 .footer {
   border-top: 1px solid var(--kf-line);
 }
+
+/* Mermaid draws with its own inline colours; these take the site's palette, so diagrams follow the theme. */
+.docusaurus-mermaid-container {
+  overflow-x: auto;
+}
+
+/* Below this width the diagram scrolls sideways rather than shrinking past reading size. */
+.docusaurus-mermaid-container svg {
+  min-width: 480px;
+}
+
+.docusaurus-mermaid-container :is(.node rect, .node polygon, .node circle, .node path) {
+  fill: var(--kf-accent-soft) !important;
+  stroke: var(--ifm-color-primary) !important;
+}
+
+.docusaurus-mermaid-container .cluster rect {
+  fill: var(--kf-sunken) !important;
+  stroke: var(--kf-line) !important;
+}
+
+.docusaurus-mermaid-container :is(.flowchart-link, .edgePath .path) {
+  stroke: var(--kf-muted) !important;
+}
+
+.docusaurus-mermaid-container :is(marker path, .marker) {
+  fill: var(--kf-muted) !important;
+  stroke: var(--kf-muted) !important;
+}
+
+.docusaurus-mermaid-container :is(.nodeLabel, .cluster-label, .label, text) {
+  color: var(--kf-ink) !important;
+  fill: var(--kf-ink) !important;
+}
+
+.markdown table code {
+  white-space: nowrap;
+}

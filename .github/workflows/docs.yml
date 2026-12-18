@@ -4,13 +4,11 @@ on:
   pull_request:
     paths:
       - doc/site/**
-      - doc/screenshots/**
       - .github/workflows/docs.yml
   push:
     branches: [main]
     paths:
       - doc/site/**
-      - doc/screenshots/**
       - .github/workflows/docs.yml
   workflow_dispatch:
 
