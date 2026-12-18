@@ -4,8 +4,10 @@ using KungFood.Application.Imports;
 using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
+using KungFood.Domain.Cookbooks;
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Eaters;
+using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
@@ -101,32 +103,16 @@ public static class RecipesHandlers
             var listed in await recipes.ListAsync(householdId, [fromKey], null, cancellationToken)
         )
         {
-            var renamed = false;
-            for (var attempt = 0; attempt < RenameAttempts && !renamed; attempt++)
-            {
-                if (
-                    await recipes.FindAsync(householdId, listed.Id, cancellationToken)
-                    is not { } current
-                )
-                    break;
-                var tags = RecipeTags.Rename(current.Tags, fromKey, to);
-                if (tags.SequenceEqual(current.Tags))
-                    break;
-                renamed = await recipes.ReplaceAsync(
-                    householdId,
-                    current with
-                    {
-                        Tags = tags,
-                        UpdatedAt = clock.GetUtcNow(),
-                        Version = current.Version + 1,
-                    },
-                    current.Version,
-                    new RecipeSavedBy(command.Caller.AccountId, TagsOnly: true),
-                    cancellationToken
-                );
-                if (!renamed && attempt == RenameAttempts - 1)
-                    return Result.Fail<RecipeTagCount>(new RecipeChanged());
-            }
+            var renamed = await SaveTagsAsync(
+                recipes,
+                clock,
+                command.Caller,
+                listed.Id,
+                tags => Result.Ok(RecipeTags.Rename(tags, fromKey, to)),
+                cancellationToken
+            );
+            if (renamed.IsFailed)
+                return renamed.ToResult<RecipeTagCount>();
         }
 
         return Result.Ok(
@@ -136,7 +122,117 @@ public static class RecipesHandlers
         );
     }
 
-    private const int RenameAttempts = 3;
+    public static async Task<Result<int>> Handle(
+        AddSuggestedTags command,
+        ICookbookRepository cookbooks,
+        IRecipeRepository recipes,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await cookbooks.FindAsync(householdId, command.CookbookId, cancellationToken)
+            is not { } cookbook
+        )
+            return Result.Fail<int>(new NoSuchCookbook());
+        if (!CookbookRules.IsTagSuggestionFor(command.Tags, cookbook))
+            return Result.Fail<int>(new CookbookTagsMismatch());
+        foreach (var tag in command.Tags)
+            if (RecipeTags.NameFault(tag.Label) is { } fault)
+                return Result.Fail<int>(new TagNameInvalid(fault));
+
+        var labelsFor = new Dictionary<Guid, List<string>>();
+        var sent = new Dictionary<string, string>();
+        foreach (var tag in command.Tags)
+        {
+            var label = RecipeTags.Clean(tag.Label)!;
+            label = sent.TryAdd(TagKey.Of(label), label) ? label : sent[TagKey.Of(label)];
+            foreach (var id in tag.RecipeIds)
+            {
+                var labels = labelsFor.TryGetValue(id, out var held) ? held : labelsFor[id] = [];
+                if (!labels.Contains(label))
+                    labels.Add(label);
+            }
+        }
+
+        var listings = (
+            await recipes.ListAsync(householdId, cancellationToken: cancellationToken)
+        ).ToDictionary(r => r.Id);
+        if (
+            labelsFor.Any(
+                (recipe) =>
+                    listings.TryGetValue(recipe.Key, out var listing)
+                    && RecipeTags.Add(listing.Tags ?? [], recipe.Value) is null
+            )
+        )
+            return Result.Fail<int>(new CookbookTagsMismatch());
+
+        var changed = 0;
+        foreach (var recipeId in cookbook.RecipeIds.Where(labelsFor.ContainsKey))
+        {
+            var labels = labelsFor[recipeId];
+            var saved = await SaveTagsAsync(
+                recipes,
+                clock,
+                command.Caller,
+                recipeId,
+                tags =>
+                    RecipeTags.Add(tags, labels) is { } added
+                        ? Result.Ok(added)
+                        : Result.Fail<IReadOnlyList<string>>(new CookbookTagsMismatch()),
+                cancellationToken
+            );
+            if (saved.IsFailed)
+                return saved.ToResult<int>();
+            if (saved.Value)
+                changed++;
+        }
+        return Result.Ok(changed);
+    }
+
+    /// <summary>Saves the recipe with the tags <paramref name="change"/> makes of its own, as its next version by the caller, read again up to three times. False when nothing changed.</summary>
+    private static async Task<Result<bool>> SaveTagsAsync(
+        IRecipeRepository recipes,
+        TimeProvider clock,
+        Caller caller,
+        Guid recipeId,
+        Func<IReadOnlyList<string>, Result<IReadOnlyList<string>>> change,
+        CancellationToken cancellationToken
+    )
+    {
+        for (var attempt = 0; attempt < TagSaveAttempts; attempt++)
+        {
+            if (
+                await recipes.FindAsync(caller.HouseholdId, recipeId, cancellationToken)
+                is not { } current
+            )
+                return Result.Ok(false);
+            var tags = change(current.Tags);
+            if (tags.IsFailed)
+                return tags.ToResult<bool>();
+            if (tags.Value.SequenceEqual(current.Tags))
+                return Result.Ok(false);
+            if (
+                await recipes.ReplaceAsync(
+                    caller.HouseholdId,
+                    current with
+                    {
+                        Tags = tags.Value,
+                        UpdatedAt = clock.GetUtcNow(),
+                        Version = current.Version + 1,
+                    },
+                    current.Version,
+                    new RecipeSavedBy(caller.AccountId, TagsOnly: true),
+                    cancellationToken
+                )
+            )
+                return Result.Ok(true);
+        }
+        return Result.Fail<bool>(new RecipeChanged());
+    }
+
+    private const int TagSaveAttempts = 3;
 
     public static async Task<Result<Recipe>> Handle(
         GetRecipe query,

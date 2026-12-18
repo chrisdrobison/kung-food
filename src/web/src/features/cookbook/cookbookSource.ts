@@ -1,6 +1,7 @@
 import {
   addCookbookSection,
   addSuggestedCookbookSections,
+  addSuggestedCookbookTags,
   addRecipeToCookbook,
   createCookbook,
   deleteCookbook,
@@ -13,12 +14,13 @@ import {
   renameCookbookSection,
   setCookbookOrder,
   suggestCookbookSections,
+  suggestCookbookTags,
   updateCookbook,
   type CookbookDuplicateReason,
   type RecipeListItem,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { type Failure } from '@/features/recipe/recipeSource'
+import { type Failure, refreshKeptRecipes } from '@/features/recipe/recipeSource'
 import { announceRecipesChanged } from '@/features/recipe/recipesChange'
 import type { SectionIds } from './cookbookLayout'
 
@@ -139,6 +141,36 @@ export async function addSuggestedSectionsTo(cookbookId: string, sections: Sugge
   const householdId = await useHouseholdStore().resolve()
   const { data } = await addSuggestedCookbookSections({ path: { householdId, cookbookId }, body: { sections } })
   return data.map((section) => ({ id: section.id, name: section.name, recipeIds: section.recipeIds }))
+}
+
+/** A tag to put on recipes of a cookbook. */
+export interface AcceptedTag {
+  label: string
+  recipeIds: string[]
+}
+
+/** A tag suggested for recipes of a cookbook; `isNew` when the household has no recipe with it. */
+export interface SuggestedTag {
+  label: string
+  isNew: boolean
+  recipes: { id: string; title: string }[]
+}
+
+export async function suggestTagsFor(cookbookId: string): Promise<SuggestedTag[]> {
+  const householdId = await useHouseholdStore().resolve()
+  const { data } = await suggestCookbookTags({ path: { householdId, cookbookId } })
+  return data.tags.map((tag) => ({ label: tag.label, isNew: tag.isNew, recipes: tag.recipes.map((recipe) => ({ id: recipe.id, title: recipe.title })) }))
+}
+
+/** Puts the tags on the recipes, then reads them again for the copies kept for offline use and for what counts tags. */
+export async function addSuggestedTagsTo(cookbookId: string, tags: AcceptedTag[]): Promise<void> {
+  const householdId = await useHouseholdStore().resolve()
+  await addSuggestedCookbookTags({ path: { householdId, cookbookId }, body: { tags } })
+  try {
+    await refreshKeptRecipes(tags.flatMap((tag) => tag.recipeIds))
+  } catch {
+    // The tags are saved; the copies are read again the next time they are loaded.
+  }
 }
 
 /** Recipes of the cookbook that look like the same dish, in the cookbook's order, with why. */

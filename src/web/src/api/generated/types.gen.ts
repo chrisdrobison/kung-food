@@ -15,6 +15,30 @@ export type AcceptedCookbookSections = {
 };
 
 /**
+ * A tag to put on recipes of a cookbook.
+ */
+export type AcceptedCookbookTag = {
+    /**
+     * The tag; a new one may be renamed before it is sent.
+     */
+    label: null | string;
+    /**
+     * The recipes, each in the cookbook and not twice.
+     */
+    recipeIds: null | Array<string>;
+};
+
+/**
+ * The suggested tags a member accepted, whole or in part.
+ */
+export type AcceptedCookbookTags = {
+    /**
+     * Each tag with the recipes to put it on. It goes after a recipe's own tags, in this order.
+     */
+    tags: null | Array<AcceptedCookbookTag>;
+};
+
+/**
  * The recipes to add to a week.
  */
 export type AcceptWeekProposalRequest = {
@@ -524,6 +548,26 @@ export type CookbookShareToken = {
      * The secret that came with the link, after the `#`.
      */
     token: null | string;
+};
+
+/**
+ * What accepting suggested tags did.
+ */
+export type CookbookTagsAdded = {
+    /**
+     * How many recipes gained a tag; a recipe that had every tag already is not counted.
+     */
+    recipes: number | string;
+};
+
+/**
+ * What a model suggests as tags for a cookbook's recipes. Nothing is saved.
+ */
+export type CookbookTagSuggestions = {
+    /**
+     * The tags the household has first, most used first, then new ones in the order they are suggested; empty when there is nothing to suggest.
+     */
+    tags: Array<SuggestedCookbookTag>;
 };
 
 /**
@@ -3475,6 +3519,32 @@ export type SuggestedCookbookSection = {
 };
 
 /**
+ * A tag suggested for some recipes of a cookbook.
+ */
+export type SuggestedCookbookTag = {
+    /**
+     * The tag, in the household's spelling when it has the tag.
+     */
+    label: string;
+    /**
+     * Whether no recipe of the household has the tag.
+     */
+    isNew: boolean;
+    /**
+     * The recipes it is suggested for, in the cookbook's order. None has it already.
+     */
+    recipes: Array<SuggestedTagRecipe>;
+};
+
+/**
+ * A recipe a tag is suggested for.
+ */
+export type SuggestedTagRecipe = {
+    id: string;
+    title: string;
+};
+
+/**
  * Which tag to rename and what it becomes.
  */
 export type TagRename = {
@@ -5130,6 +5200,109 @@ export type AddSuggestedCookbookSectionsResponses = {
 };
 
 export type AddSuggestedCookbookSectionsResponse = AddSuggestedCookbookSectionsResponses[keyof AddSuggestedCookbookSectionsResponses];
+
+export type SuggestCookbookTagsData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/tag-suggestions';
+};
+
+export type SuggestCookbookTagsErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     */
+    429: ProblemDetails;
+    /**
+     * The model did not answer in the form asked for (`model-answer-not-usable`).
+     */
+    502: ProblemDetails;
+    /**
+     * No model is available (`model-unavailable`).
+     */
+    503: ProblemDetails;
+};
+
+export type SuggestCookbookTagsError = SuggestCookbookTagsErrors[keyof SuggestCookbookTagsErrors];
+
+export type SuggestCookbookTagsResponses = {
+    /**
+     * The suggested tags, those the household has first, each with its recipes in the cookbook's order.
+     */
+    200: CookbookTagSuggestions;
+};
+
+export type SuggestCookbookTagsResponse = SuggestCookbookTagsResponses[keyof SuggestCookbookTagsResponses];
+
+export type AddSuggestedCookbookTagsData = {
+    /**
+     * The tags to put on recipes, as `tag-suggestions` answered them, in whole or in part.
+     */
+    body: AcceptedCookbookTags;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/tags/accepted';
+};
+
+export type AddSuggestedCookbookTagsErrors = {
+    /**
+     * A label is blank, over 40 characters, or has a comma or a control character (`tag-name-invalid`), or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The tags do not fit the cookbook as it is now (`cookbook-tags-mismatch`), or a recipe kept changing while it was saved (`recipe-changed`); ask again to finish.
+     */
+    409: ProblemDetails;
+};
+
+export type AddSuggestedCookbookTagsError = AddSuggestedCookbookTagsErrors[keyof AddSuggestedCookbookTagsErrors];
+
+export type AddSuggestedCookbookTagsResponses = {
+    /**
+     * How many recipes gained a tag.
+     */
+    200: CookbookTagsAdded;
+};
+
+export type AddSuggestedCookbookTagsResponse = AddSuggestedCookbookTagsResponses[keyof AddSuggestedCookbookTagsResponses];
 
 export type RemoveCookbookSectionData = {
     body?: never;

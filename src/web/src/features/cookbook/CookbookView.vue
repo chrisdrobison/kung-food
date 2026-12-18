@@ -22,6 +22,7 @@ import CookbookSections from './CookbookSections.vue'
 import FindDuplicatesSheet from './FindDuplicatesSheet.vue'
 import MoveToSectionDialog from './MoveToSectionDialog.vue'
 import SuggestSectionsSheet from './SuggestSectionsSheet.vue'
+import SuggestTagsSheet from './SuggestTagsSheet.vue'
 import { leaveCookbookNotice } from './cookbookNotice'
 import { type CookbookContents, deleteCookbookOf, failureMessage } from './cookbookSource'
 import CookbookActivityButton from '@/features/cookbookActivity/CookbookActivityButton.vue'
@@ -46,6 +47,7 @@ const {
   saveState,
   problem,
   announcement,
+  notice,
   drop,
   step,
   dropSection,
@@ -59,6 +61,8 @@ const {
   suggestSections,
   findDuplicates,
   acceptSections,
+  suggestTags,
+  acceptTags,
   sectionOf,
 } = useCookbookRecipes(props.cookbook.id, () => name.value, props.cookbook)
 
@@ -81,6 +85,7 @@ const removeProblem = ref<string | null>(null)
 const moving = ref<RecipeListItem | null>(null)
 const suggesting = ref(false)
 const finding = ref(false)
+const tagging = ref(false)
 const modelOffered = ref(false)
 
 void modelIsAvailable().then((offered) => (modelOffered.value = offered))
@@ -92,6 +97,8 @@ const menu = computed<MenuItem[]>(() => {
   items.push({ label: 'New section', icon: 'lucide:list-plus', data: { 'data-section-new': '' }, onSelect: () => (newSection.value = true) })
   if (modelOffered.value && layout.value.loose.length >= 2)
     items.push({ label: 'Suggest sections', icon: 'lucide:sparkles', data: { 'data-sections-suggest': '' }, onSelect: () => (suggesting.value = true) })
+  if (modelOffered.value && recipes.value.length >= 1)
+    items.push({ label: 'Suggest tags', icon: 'lucide:tags', data: { 'data-tags-suggest': '' }, onSelect: () => (tagging.value = true) })
   if (recipes.value.length >= 2)
     items.push({ label: 'Find duplicates', icon: 'lucide:copy', data: { 'data-duplicates-find': '' }, onSelect: () => (finding.value = true) })
   if (recipes.value.length > 1 || layout.value.sections.length > 0)
@@ -235,6 +242,7 @@ async function destroy() {
     <div class="mt-4 flex flex-col gap-3">
       <p role="status" class="text-sm text-ink-muted empty:sr-only" data-cookbook-saved>{{ saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : '' }}</p>
       <AppAlert v-if="problem" class="sm:max-w-xl" data-cookbook-problem>{{ problem }}</AppAlert>
+      <AppAlert v-if="notice" tone="good" class="sm:max-w-xl" data-cookbook-notice>{{ notice }}</AppAlert>
       <p class="sr-only" role="status" aria-live="polite" data-cookbook-announcement>{{ announcement }}</p>
 
       <CookbookOrderList
@@ -277,6 +285,7 @@ async function destroy() {
       :accept="acceptSections"
       :focus-after="(id) => root?.querySelector<HTMLElement>(`[data-section-id='${id}']`)"
     />
+    <SuggestTagsSheet v-model:open="tagging" :suggest="suggestTags" :accept="acceptTags" />
     <FindDuplicatesSheet v-model:open="finding" :find="findDuplicates" :remove="remove" :problem="problem" />
     <CookbookSectionDialog v-model:open="renameOpen" :section="renaming" :submit="(typed) => renameSection(renaming!.id, typed)" />
     <AppDialog :open="removingSection !== null" title="Remove this section?" @update:open="!$event && (removingSection = null)">

@@ -42,7 +42,7 @@ Issue 179. A household has no way to group its recipes ("weeknight", "vegetarian
 
 ## Left for later
 
-Renaming and merging tags (added later: see [0072](0072-renaming-and-merging-tags.md)), tag colours, tags on the shopping list or meal plan, "any of" filtering, and model-suggested tags (which would arrive as a Proposal the member accepts).
+Renaming and merging tags (added later: see [0072](0072-renaming-and-merging-tags.md)), tag colours, tags on the shopping list or meal plan, "any of" filtering, and model-suggested tags (which would arrive as a Proposal the member accepts; added later for a cookbook's recipes: see [0105](0105-suggested-tags.md)).
 
 ## Not chosen
 

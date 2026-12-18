@@ -59,4 +59,25 @@ internal static class CookbookMapping
                 [.. g.Reasons.Select(r => Enum.Parse<CookbookDuplicateReason>(r.ToString()))]
             )),
         ]);
+
+    public static CookbookTagSuggestions ToSuggestions(
+        this IReadOnlyList<Domain.Cookbooks.SuggestedTag> tags
+    ) =>
+        new([
+            .. tags.Select(x => new SuggestedCookbookTag(
+                x.Label,
+                x.IsNew,
+                [.. x.Recipes.Select(r => new SuggestedTagRecipe(r.Id, r.Title))]
+            )),
+        ]);
+
+    public static IReadOnlyList<Domain.Cookbooks.AcceptedTag> ToDomain(
+        this AcceptedCookbookTags accepted
+    ) =>
+        [
+            .. (accepted.Tags ?? []).Select(x => new Domain.Cookbooks.AcceptedTag(
+                x.Label ?? "",
+                x.RecipeIds ?? []
+            )),
+        ];
 }

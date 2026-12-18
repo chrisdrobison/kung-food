@@ -64,4 +64,19 @@ public static class CookbookRules
             && ids.Distinct().Count() == ids.Count
             && ids.All(id => current.Sections.Any(s => s.Id == id));
     }
+
+    /// <summary>
+    /// Whether the tags can be put on recipes of <paramref name="current"/>: at least one tag, each on a recipe, no recipe twice in a tag,
+    /// and every recipe in the cookbook.
+    /// </summary>
+    public static bool IsTagSuggestionFor(IReadOnlyList<AcceptedTag> tags, Cookbook current)
+    {
+        var held = current.RecipeIds.ToHashSet();
+        return tags.Count > 0
+            && tags.All(t =>
+                t.RecipeIds.Count > 0
+                && t.RecipeIds.Distinct().Count() == t.RecipeIds.Count
+                && t.RecipeIds.All(held.Contains)
+            );
+    }
 }

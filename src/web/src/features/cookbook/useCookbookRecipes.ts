@@ -16,10 +16,13 @@ import {
 } from './cookbookLayout'
 import {
   type DuplicateGroup,
+  type AcceptedTag,
   type SuggestedSection,
+  type SuggestedTag,
   addRecipeTo,
   addSectionTo,
   addSuggestedSectionsTo,
+  addSuggestedTagsTo,
   failureMessage,
   findDuplicatesIn,
   loadCookbook,
@@ -29,6 +32,7 @@ import {
   renameSectionOf,
   saveOrder,
   suggestSectionsFor,
+  suggestTagsFor,
 } from './cookbookSource'
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -51,10 +55,19 @@ export interface CookbookRecipeOperations {
   findDuplicates?: () => Promise<DuplicateGroup[]>
   /** Answers the cookbook's sections as they are after the change. */
   addSuggestedSections?: (sections: SuggestedSection[]) => Promise<SectionIds[]>
+  suggestTags?: () => Promise<SuggestedTag[]>
+  addSuggestedTags?: (tags: AcceptedTag[]) => Promise<void>
 }
 
 /** What came of accepting suggested sections: saved, with the first section touched, or the cookbook was loaded again. */
 export type AcceptedSections = { status: 'saved'; first: string } | { status: 'reloaded' }
+
+/** What came of accepting suggested tags: saved, or the cookbook was loaded again. */
+export type AcceptedTags = { status: 'saved' } | { status: 'reloaded' }
+
+export interface TagSuggestion {
+  tags: SuggestedTag[]
+}
 
 export interface DuplicatesFound {
   groups: DuplicateGroup[]
@@ -80,6 +93,8 @@ export const ownCookbookOperations = (cookbookId: string): CookbookRecipeOperati
   suggestSections: () => suggestSectionsFor(cookbookId),
   findDuplicates: () => findDuplicatesIn(cookbookId),
   addSuggestedSections: (sections) => addSuggestedSectionsTo(cookbookId, sections),
+  suggestTags: () => suggestTagsFor(cookbookId),
+  addSuggestedTags: (tags) => addSuggestedTagsTo(cookbookId, tags),
 })
 
 interface Place {
@@ -106,6 +121,7 @@ export function useCookbookRecipes(
   const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
   const problem = ref<string | null>(null)
   const announcement = ref('')
+  const notice = ref<string | null>(null)
 
   let confirmed = cloneLayout(initial)
   let chain: Promise<unknown> = Promise.resolve()
@@ -159,9 +175,9 @@ export function useCookbookRecipes(
     layout.value = cloneLayout(confirmed)
   }
 
-  async function reloaded() {
+  async function reloaded(text = 'Someone else changed this cookbook, so it was loaded again. Your change was not saved.') {
     await readAgain()
-    problem.value = 'Someone else changed this cookbook, so it was loaded again. Your change was not saved.'
+    problem.value = text
     announce(problem.value)
     saveState.value = 'idle'
   }
@@ -378,6 +394,40 @@ export function useCookbookRecipes(
     })
   }
 
+  /** What the model suggests as tags for the cookbook's recipes, once the changes already made are saved. Nothing is saved. */
+  function suggestTags(): Promise<TagSuggestion> {
+    notice.value = null
+    return chain.then(async () => {
+      const tags = await operations.suggestTags!()
+      if (tags.some((tag) => tag.recipes.some((recipe) => !ids.value.has(recipe.id)))) await readAgain()
+      return { tags }
+    })
+  }
+
+  /** Puts the chosen tags on recipes and reads the cookbook's recipes again. A refusal is thrown for the sheet to show, except that the cookbook changed. */
+  function acceptTags(chosen: AcceptedTag[]): Promise<AcceptedTags> {
+    return serial(async () => {
+      try {
+        await operations.addSuggestedTags!(chosen)
+      } catch (error) {
+        if (refusedAs(error, 'cookbook-tags-mismatch')) {
+          try {
+            await reloaded('The cookbook changed. Ask again.')
+            return { status: 'reloaded' }
+          } catch {
+            // Show the refusal in the sheet instead.
+          }
+        }
+        throw error
+      }
+      await readAgain()
+      problem.value = null
+      notice.value = 'Tags added.'
+      announce('Tags added.')
+      return { status: 'saved' }
+    })
+  }
+
   return {
     layout,
     recipes,
@@ -385,6 +435,7 @@ export function useCookbookRecipes(
     saveState,
     problem,
     announcement,
+    notice,
     drop,
     step,
     dropSection,
@@ -398,6 +449,8 @@ export function useCookbookRecipes(
     suggestSections,
     findDuplicates,
     acceptSections,
+    suggestTags,
+    acceptTags,
     announce,
     sectionOf: (recipeId: string) => sectionOf(layout.value, recipeId),
   }

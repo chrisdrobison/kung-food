@@ -20,6 +20,7 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
 {
     private const string SectionRoute = "cookbooks/{cookbookId:guid}/sections/{sectionId:guid}";
     private const string AcceptedSectionsRoute = "cookbooks/{cookbookId:guid}/sections/accepted";
+    private const string AcceptedTagsRoute = "cookbooks/{cookbookId:guid}/tags/accepted";
     private const string RecipeInCookbook = "cookbooks/{cookbookId:guid}/recipes/{recipeId:guid}";
 
     /// <summary>Lists the household's cookbooks.</summary>
@@ -385,6 +386,80 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
             : Refused(added);
     }
 
+    /// <summary>Suggests tags for the recipes of a cookbook.</summary>
+    /// <remarks>
+    /// A model suggests tags and code guards the answer; nothing is saved. A cookbook with no recipe answers no tags, and no model is asked.
+    /// Tags are only added: none is removed or renamed.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <response code="200">The suggested tags, those the household has first, each with its recipes in the cookbook's order.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.</response>
+    /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
+    /// <response code="503">No model is available (`model-unavailable`).</response>
+    [HttpPost("cookbooks/{cookbookId:guid}/tag-suggestions", Name = "SuggestCookbookTags")]
+    [ProducesResponseType<CookbookTagSuggestions>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status429TooManyRequests,
+        Problems.ContentType
+    )]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status503ServiceUnavailable,
+        Problems.ContentType
+    )]
+    public async Task<ActionResult<CookbookTagSuggestions>> SuggestTags(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken
+    )
+    {
+        var suggested = await bus.InvokeAsync<Result<IReadOnlyList<SuggestedTag>>>(
+            new SuggestCookbookTags(HttpContext.Caller(), cookbookId),
+            cancellationToken
+        );
+        return suggested.IsSuccess ? Ok(suggested.Value.ToSuggestions()) : Refused(suggested);
+    }
+
+    /// <summary>Puts suggested tags on recipes of a cookbook.</summary>
+    /// <remarks>
+    /// Each recipe that gains a tag is saved as its next version, by the caller, one at a time, as renaming a tag does; the new tags go after the recipe's own, in the order sent.
+    /// A recipe that has a tag already is skipped, so asking again finishes a change that stopped part way. Everything is checked before the first save.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="request">The tags to put on recipes, as `tag-suggestions` answered them, in whole or in part.</param>
+    /// <response code="200">How many recipes gained a tag.</response>
+    /// <response code="400">A label is blank, over 40 characters, or has a comma or a control character (`tag-name-invalid`), or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    /// <response code="409">The tags do not fit the cookbook as it is now (`cookbook-tags-mismatch`), or a recipe kept changing while it was saved (`recipe-changed`); ask again to finish.</response>
+    [HttpPost(AcceptedTagsRoute, Name = "AddSuggestedCookbookTags")]
+    [ProducesResponseType<CookbookTagsAdded>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<CookbookTagsAdded>> AddSuggestedTags(
+        Guid householdId,
+        Guid cookbookId,
+        AcceptedCookbookTags request,
+        CancellationToken cancellationToken
+    )
+    {
+        var added = await bus.InvokeAsync<Result<int>>(
+            new AddSuggestedTags(HttpContext.Caller(), cookbookId, request.ToDomain()),
+            cancellationToken
+        );
+        return added.IsSuccess ? Ok(new CookbookTagsAdded(added.Value)) : Refused(added);
+    }
+
     /// <summary>Renames a section.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="cookbookId">The cookbook's id.</param>
@@ -519,6 +594,22 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
                         "Those sections no longer fit the cookbook. Read it again."
                     )
                 );
+            case CookbookTagsMismatch:
+                return StatusCode(
+                    Problems.CookbookTagsMismatch.Status,
+                    Problems.CookbookTagsMismatch.Refusing(
+                        "Those tags no longer fit the cookbook. Read it again."
+                    )
+                );
+            case TagNameInvalid refusal:
+                var nameProblem = Problems.TagNameInvalid.Refusing(
+                    $"A tag name is not valid: {RecipeRefusals.TagWords(refusal.Problem)}."
+                );
+                nameProblem.Extensions["reason"] = RecipeRefusals.TagReason(refusal.Problem);
+                return StatusCode(Problems.TagNameInvalid.Status, nameProblem);
+            case RecipeChanged:
+                var changed = RecipeRefusals.ToProblem(result.Errors[0])!;
+                return StatusCode(changed.Status!.Value, changed);
             case NoSuchCookbookSection:
                 return StatusCode(
                     Problems.NoSuchCookbookSection.Status,

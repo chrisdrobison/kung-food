@@ -108,3 +108,4 @@ A test fails when a file has no row or a row has no file.
 | [0102](0102-suggested-sections.md) | Suggested sections: a model sorts the recipes in no section, code guards the answer, the member accepts | cookbooks, models, web app | accepted |
 | [0103](0103-likely-duplicates-in-a-cookbook.md) | Likely duplicates in a cookbook: code compares the recipes, the member removes the extra ones | cookbooks, imports, web app | accepted |
 | [0104](0104-what-is-left-after-cooking.md) | What is left after cooking: code works out the pantry's change, the member confirms it, one call can undo it | pantry, cook log, kitchen, web app | accepted |
+| [0105](0105-suggested-tags.md) | Suggested tags: a model suggests tags for a cookbook's recipes, code guards the answer, the member accepts | cookbooks, recipes, models, web app | accepted |

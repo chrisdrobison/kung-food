@@ -216,6 +216,14 @@ export async function sendRecipePhotoChange(recipeId: string, change: { file: Fi
   }
 }
 
+/** Reads the household's list and the kept copies of these recipes again from the server, after their tags were changed there. */
+export async function refreshKeptRecipes(recipeIds: readonly string[]) {
+  const householdId = await useHouseholdStore().resolve()
+  await loadRecipeList()
+  for (const id of new Set(recipeIds)) if ((await readOffline(`recipe:${householdId}:${id}`)) !== undefined) await refreshRecipe(id)
+  announceRecipesChanged()
+}
+
 /** Renames a tag of the household on the server, then in the copies kept for offline use. */
 export async function renameTag(from: string, to: string): Promise<TagCount> {
   const householdId = await useHouseholdStore().resolve()

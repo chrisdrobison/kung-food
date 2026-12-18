@@ -144,4 +144,30 @@ public class RecipeTagRules
         await Assert.That(RecipeTags.NameFault(new string('t', 40))).IsNull();
         await Assert.That(RecipeTags.NameFault(new string('t', 41))).IsEqualTo(TagProblem.TooLong);
     }
+
+    [Test]
+    public async Task Adding_tags_puts_them_after_the_recipes_own_and_leaves_out_one_it_has_by_key_or_an_earlier_one_has()
+    {
+        var added = RecipeTags.Add(
+            ["quick", "Dinner"],
+            ["DINNER", "Soup", "soup", "Crème", "creme"]
+        );
+
+        await Assert
+            .That(added)
+            .IsEquivalentTo(
+                ["quick", "Dinner", "Soup", "Crème"],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching
+            );
+    }
+
+    [Test]
+    public async Task Adding_what_a_recipe_has_changes_nothing_and_a_recipe_may_end_with_twenty_tags_but_not_more()
+    {
+        var nineteen = Enumerable.Range(0, 19).Select(i => $"tag {i}").ToList();
+
+        await Assert.That(RecipeTags.Add(nineteen, ["TAG 3"])).IsEquivalentTo(nineteen);
+        await Assert.That(RecipeTags.Add(nineteen, ["last"])!.Count).IsEqualTo(20);
+        await Assert.That(RecipeTags.Add(nineteen, ["one", "two"])).IsNull();
+    }
 }
