@@ -23,4 +23,4 @@ The public site: the landing page and the docs, built with Docusaurus and served
 | `scripts/prepare-api-reference.mjs` | Writes the API document and Scalar's bundle into `vendor/` (generated, not committed) for the API reference |
 | `firebase.json`, `.firebaserc` | Firebase Hosting: what is served, its cache headers, the project |
 
-A pull request that touches this folder or `src/web/openapi.json` gets a preview URL; a merge to `main` publishes it (`.github/workflows/docs.yml`).
+A pull request that touches this folder or `src/web/openapi.json` gets a preview URL; a merge to `main` publishes it at https://kungfood.dev (`.github/workflows/docs.yml`).

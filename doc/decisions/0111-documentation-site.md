@@ -23,4 +23,4 @@ Kung Food has no public face. Its docs in `doc/` are written for the people and 
 1. A page that copies a fact from `doc/` can drift from it. Pages link to the detail instead of repeating it, and the reference parts are generated.
 2. A change to the Docs targets in `build/build.cs` does not trigger the docs workflow; `All` still builds the site.
 3. Until the secret is set, pull requests build without a preview and a merge to `main` fails its deploy job.
-4. The site's address is `kung-food-d68bb.web.app` until a custom domain is attached; `url` in `docusaurus.config.ts` changes with it.
+4. The site's address is `kung-food-d68bb.web.app` until a custom domain is attached; `url` in `docusaurus.config.ts` changes with it. (Added later: `kungfood.dev` is attached, issue 425; see decision 5 of the [plan](../plans/10-docs-site.md).)
