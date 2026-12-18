@@ -68,6 +68,21 @@ Google__ClientSecret=<client secret>
 
 Set both or neither: one without the other stops the API at start-up. With neither, the sign-in page shows no Google button.
 
+## Example: email for password reset
+
+Email is optional and has one use: the "Forgot password?" link on the sign-in page, which emails a link to set a new password. Give the API an SMTP server and the address to send from:
+
+```bash
+Smtp__Host=smtp.example.com
+Smtp__Username=<user>
+Smtp__Password=<password>
+Smtp__From=Kung Food <kungfood@example.com>
+```
+
+With no `Smtp:Host` the API sends no email and the sign-in page shows no link. A host with no `Smtp:From` stops the API at start-up. The port is 587 with STARTTLS unless `Smtp:Port` says otherwise; 465 uses TLS from the start. This has been run against a local mail catcher only, not yet against a real mail server.
+
+The [compose file](../self-hosting/compose.md) sets these from `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_FROM` in `.env`.
+
 ## Running it on your own machine
 
 A developer starts everything with `./build.ps1 Run`, and the Aspire AppHost sets the API's and the migrator's settings for them. Its parameters, such as `google-client-id` or `models-anthropic-api-key`, are set with `dotnet user-secrets` on the AppHost project. They are listed at the end of the [reference](./reference.md#local-development-the-apphost); Production never reads them.

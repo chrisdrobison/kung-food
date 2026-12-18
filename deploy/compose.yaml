@@ -81,6 +81,12 @@ services:
       Passkeys__Origins__0: ${KUNG_FOOD_ORIGIN:-https://${KUNG_FOOD_HOST}}
       OAuth__KeySecret: ${OAUTH_KEY_SECRET:?Set OAUTH_KEY_SECRET in .env}
       DataProtection__KeySecret: ${DATA_PROTECTION_KEY_SECRET:?Set DATA_PROTECTION_KEY_SECRET in .env}
+      # Email, for "Forgot password?". With no SMTP_HOST the site sends none and hides the link.
+      Smtp__Host: ${SMTP_HOST:-}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__Username: ${SMTP_USERNAME:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__From: ${SMTP_FROM:-}
       # Trusts X-Forwarded-Proto from the reverse proxy, so Google sign-in builds https addresses.
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
 

@@ -24,6 +24,7 @@ Open `.env` and set:
 - `KUNG_FOOD_TAG` to the newest tag from the [package page](https://github.com/chrisdrobison/kung-food/pkgs/container/kung-food).
 - `KUNG_FOOD_HOST` to your domain, such as `recipes.example.com`.
 - Every secret, each made with `openssl rand -hex 32`.
+- Optionally the `SMTP_…` lines, so people can reset a forgotten password by email. See [Email for password reset](../configuration/index.md#example-email-for-password-reset).
 
 Choose the domain before anyone signs up. Passkeys are made for it, and a new domain means new passkeys for everyone.
 
