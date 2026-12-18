@@ -3,8 +3,10 @@ using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Households;
 using KungFood.Domain.Live;
+using KungFood.Domain.Pantry;
 using KungFood.Domain.Planning;
 using KungFood.Domain.Recipes;
+using KungFood.Integration.Tests.Pantry;
 using KungFood.Integration.Tests.Shopping;
 using KungFood.Integration.Tests.UseCases;
 using KungFood.Kitchen;
@@ -22,10 +24,11 @@ public class AddingAWeekToTheShoppingList
     private Task<Result<WeekAddedToShoppingList>> AddWeek(
         Caller who,
         IEnumerable<Guid> mealIds,
-        DateOnly? week = null
+        DateOnly? week = null,
+        bool leaveOutPantry = false
     ) =>
         App.Send<Result<WeekAddedToShoppingList>>(
-            new AddWeekToShoppingList(who, week ?? Week, [.. mealIds])
+            new AddWeekToShoppingList(who, week ?? Week, [.. mealIds], leaveOutPantry)
         );
 
     private async Task<Guid[]> MealIds(Caller who) =>
@@ -252,5 +255,67 @@ public class AddingAWeekToTheShoppingList
         await Assert.That(again.Value.ReplacedRecipeIds).IsEquivalentTo([bread.Id]);
         await Assert.That((await App.Read(sam)).AddedToShoppingAt).IsEqualTo(first.AddHours(3));
         await Assert.That((await App.Read(sam, NextWeek)).AddedToShoppingAt).IsNull();
+    }
+
+    [Test]
+    public async Task With_the_pantry_left_out_the_list_lacks_the_foods_on_hand_and_the_answer_names_them()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var risotto = await App.MakeRecipeWith(
+            sam,
+            "Risotto",
+            Shop.Line("1 cup rice", 1, "cup", "rice"),
+            Shop.Line("2 leeks", 2, null, "leek")
+        );
+        await App.Plan(sam, risotto, Day(1));
+        var cupboard = (await App.AddLocation(sam, "Cupboard")).Value.Locations.Single();
+        await App.Stock(sam, cupboard.Id, "rice");
+
+        var added = await AddWeek(sam, await MealIds(sam), leaveOutPantry: true);
+
+        await Assert.That((await Shop.Listed(App, sam)).FoodIds()).IsEquivalentTo(["leek"]);
+        await Assert.That(added.Value.RecipesAdded).IsEqualTo(1);
+        await Assert.That(added.Value.LeftOut).IsEquivalentTo([new LeftOutFood("Rice", false)]);
+    }
+
+    [Test]
+    public async Task Without_the_pantry_left_out_every_line_goes_on_and_nothing_is_named()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var risotto = await App.MakeRecipeWith(
+            sam,
+            "Risotto",
+            Shop.Line("1 cup rice", 1, "cup", "rice"),
+            Shop.Line("2 leeks", 2, null, "leek")
+        );
+        await App.Plan(sam, risotto, Day(1));
+        var cupboard = (await App.AddLocation(sam, "Cupboard")).Value.Locations.Single();
+        await App.Stock(sam, cupboard.Id, "rice");
+
+        var added = await AddWeek(sam, await MealIds(sam));
+
+        await Assert.That((await Shop.Listed(App, sam)).FoodIds()).IsEquivalentTo(["leek", "rice"]);
+        await Assert.That(added.Value.LeftOut).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_recipe_already_on_the_list_has_its_share_replaced_by_the_lines_the_pantry_does_not_cover()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var risotto = await App.MakeRecipeWith(
+            sam,
+            "Risotto",
+            Shop.Line("1 cup rice", 1, "cup", "rice"),
+            Shop.Line("2 leeks", 2, null, "leek")
+        );
+        await Shop.AddRecipe(App, sam, risotto);
+        await App.Plan(sam, risotto, Day(1));
+        var cupboard = (await App.AddLocation(sam, "Cupboard")).Value.Locations.Single();
+        await App.Stock(sam, cupboard.Id, "rice");
+
+        var added = await AddWeek(sam, await MealIds(sam), leaveOutPantry: true);
+
+        await Assert.That(added.Value.ReplacedRecipeIds).IsEquivalentTo([risotto.Id]);
+        await Assert.That((await Shop.Listed(App, sam)).FoodIds()).IsEquivalentTo(["leek"]);
     }
 }

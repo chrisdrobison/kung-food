@@ -22,7 +22,8 @@ internal static class WeekPlanMapping
             added.RecipesAdded,
             added.ReplacedRecipeIds,
             added.ShoppingListVersion,
-            added.Week.ToDetail()
+            added.Week.ToDetail(),
+            [.. added.LeftOut.Select(f => new LeftOutFoodDetail(f.Name, f.Low))]
         );
 
     public static WeekProposalDetail ToDetail(this WeekProposal proposal) =>

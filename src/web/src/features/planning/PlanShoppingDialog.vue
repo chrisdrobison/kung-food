@@ -4,18 +4,20 @@ import { RouterLink } from 'vue-router'
 import type { PlannedMealDetail, WeekAddedToShoppingListDetail, WeekPlanDetail } from '@/api'
 import { ratio, add as sum, ONE, type Ratio } from '@/kitchen/rational'
 import { factorWords } from '@/features/recipe/servings'
+import { loadPantry } from '@/features/pantry/pantrySource'
 import { loadShoppingList, failureMessage } from '@/features/shopping/shoppingSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import AppInfo from '@/ui/AppInfo.vue'
 import { dayInWords, weekDays } from './weekDates'
 
 const props = defineProps<{
   week: WeekPlanDetail
   today: string
   /** The answer, or null when the change was not kept. */
-  add: (mealIds: string[]) => Promise<WeekAddedToShoppingListDetail | null>
+  add: (mealIds: string[], leaveOutPantry: boolean) => Promise<WeekAddedToShoppingListDetail | null>
   problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -37,7 +39,22 @@ const none = computed(() => !meals.value.some((meal) => ticked.value[meal.id]))
 
 const onList = ref<Set<string> | null>(null)
 const checkFailed = ref<string | null>(null)
-onMounted(async () => {
+// Whether the pantry holds a food that is not out; null until it is read. A failed read counts as none.
+const pantryHasFood = ref<boolean | null>(null)
+const leaveOutPantry = ref(true)
+onMounted(() => {
+  void readShoppingList()
+  void readPantry()
+})
+async function readPantry() {
+  try {
+    const pantry = await loadPantry()
+    pantryHasFood.value = pantry.locations.some((location) => location.stock.some((stock) => stock.state !== 'Out'))
+  } catch {
+    pantryHasFood.value = false
+  }
+}
+async function readShoppingList() {
   try {
     const list = await loadShoppingList()
     onList.value = new Set(
@@ -46,7 +63,7 @@ onMounted(async () => {
   } catch (error) {
     checkFailed.value = failureMessage(error)
   }
-})
+}
 
 const scaleOf = (meal: PlannedMealDetail): Ratio => ratio(BigInt(meal.scale.numerator), BigInt(meal.scale.denominator))
 
@@ -74,26 +91,39 @@ const scaleWords = (meal: PlannedMealDetail) => {
 const working = ref(false)
 const done = ref<WeekAddedToShoppingListDetail | null>(null)
 async function confirm() {
-  if (working.value || none.value || !onList.value) return
+  if (working.value || none.value || !onList.value || pantryHasFood.value === null) return
   working.value = true
   try {
-    done.value = await props.add(meals.value.filter((meal) => ticked.value[meal.id]).map((meal) => meal.id))
+    done.value = await props.add(
+      meals.value.filter((meal) => ticked.value[meal.id]).map((meal) => meal.id),
+      pantryHasFood.value === true && leaveOutPantry.value,
+    )
   } finally {
     working.value = false
   }
 }
 const added = computed(() => Number(done.value?.recipesAdded ?? 0))
+
+const namedMost = 8
+const leftOutWords = computed(() => {
+  const foods = done.value?.leftOut ?? []
+  if (foods.length === 0) return ''
+  const named = foods.slice(0, namedMost).map((food) => `${food.name.toLowerCase()}${food.low ? ' (low)' : ''}`)
+  const more = foods.length - named.length
+  return more > 0 ? `Left out, in the pantry: ${named.join(', ')}, and ${more} more.` : `Left out, in the pantry: ${named.join(', ')}.`
+})
 </script>
 
 <template>
   <AppDialog v-model:open="open" title="Add the week to the shopping list">
     <div v-if="done" class="space-y-3" data-plan-shop-done>
       <p>{{ added === 1 ? 'Added 1 recipe to the shopping list.' : `Added ${added} recipes to the shopping list.` }}</p>
+      <p v-if="leftOutWords" data-plan-shop-left-out>{{ leftOutWords }}</p>
       <RouterLink to="/shopping" class="inline-flex min-h-(--kf-target) items-center underline" data-plan-shop-link @click="open = false"
         >Open the shopping list</RouterLink
       >
     </div>
-    <form v-else id="plan-shop-form" class="space-y-3" data-plan-shop-dialog @submit.prevent="confirm">
+    <form v-else id="plan-shop-form" class="space-y-3" data-plan-shop-dialog :data-pantry-read="pantryHasFood !== null" @submit.prevent="confirm">
       <section v-for="entry in days" :key="entry.day" class="space-y-1" data-plan-shop-day :data-date="entry.day">
         <h3 class="font-semibold">{{ dayInWords(entry.day) }}</h3>
         <ul class="divide-y divide-line">
@@ -107,6 +137,12 @@ const added = computed(() => Number(done.value?.recipesAdded ?? 0))
           </li>
         </ul>
       </section>
+      <div v-if="pantryHasFood" class="flex items-center gap-1" data-plan-shop-pantry>
+        <AppCheckbox v-model="leaveOutPantry" label="Leave out what the pantry has" />
+        <AppInfo label="About leaving out what the pantry has"
+          ><p>Foods the pantry has, and staples such as salt and oil, stay off the list. Amounts are not compared.</p></AppInfo
+        >
+      </div>
       <p v-if="onList === null && !checkFailed" class="text-ink-muted">Checking what is on the shopping list…</p>
       <AppAlert v-if="checkFailed" title="Could not read the shopping list">{{ checkFailed }}</AppAlert>
       <ul v-if="repeated.length > 0" class="space-y-1 text-sm">
@@ -129,7 +165,7 @@ const added = computed(() => Number(done.value?.recipesAdded ?? 0))
         form="plan-shop-form"
         label="Add to list"
         :loading="working"
-        :disabled="none || onList === null"
+        :disabled="none || onList === null || pantryHasFood === null"
         data-plan-shop-confirm
       />
     </template>

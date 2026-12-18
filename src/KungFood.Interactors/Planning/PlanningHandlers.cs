@@ -11,6 +11,7 @@ using KungFood.Domain.Planning;
 using KungFood.Domain.Recipes;
 using KungFood.Domain.Shopping;
 using KungFood.Interactors.Models;
+using KungFood.Kitchen;
 using KungFood.Repositories;
 using Wolverine.Attributes;
 
@@ -385,6 +386,7 @@ public static class PlanningHandlers
         AddWeekToShoppingList command,
         IWeekPlanRepository plans,
         IShoppingListRepository lists,
+        IPantryRepository pantry,
         IHouseholdNotices notices,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
@@ -405,25 +407,39 @@ public static class PlanningHandlers
             return Result.Fail<WeekAddedToShoppingList>(new NoSuchPlannedMeal());
 
         var catalogue = await foods.GetAsync(cancellationToken);
-        var shares = new List<(Guid RecipeId, IReadOnlyList<ShoppingEntry> Entries)>();
+        var found = new List<(Recipe Recipe, Rational Scale)>();
         foreach (var share in WeekShopping.Shares(plan, command.MealIds))
             if (
                 await recipes.FindAsync(householdId, share.RecipeId, cancellationToken) is
                 { } recipe
             )
-                shares.Add(
-                    (
-                        recipe.Id,
-                        ShoppingEntries.FromRecipe(
-                            recipe,
-                            share.Scale,
-                            new HashSet<Guid>(),
-                            catalogue
-                        )
-                    )
-                );
-        if (shares.Count == 0)
+                found.Add((recipe, share.Scale));
+        if (found.Count == 0)
             return Result.Fail<WeekAddedToShoppingList>(new NoRecipeMealsToShop());
+
+        var leftOut = command.LeaveOutPantry
+            ? WeekPantry.LeftOut(
+                found.SelectMany(f =>
+                    f.Recipe.IngredientGroups.SelectMany(g => g.Lines)
+                        .Select(l => new RecipeLineText(f.Recipe.Id, l.Id, l.Text, l.Food))
+                ),
+                catalogue,
+                await pantry.GetAsync(householdId, cancellationToken)
+            )
+            : WeekLeftOut.Nothing;
+        var shares = found
+            .Select(f =>
+                (
+                    RecipeId: f.Recipe.Id,
+                    Entries: ShoppingEntries.FromRecipe(
+                        f.Recipe,
+                        f.Scale,
+                        leftOut.LineIds.GetValueOrDefault(f.Recipe.Id) ?? new HashSet<Guid>(),
+                        catalogue
+                    )
+                )
+            )
+            .ToList();
 
         var now = clock.GetUtcNow();
         IReadOnlyList<Guid> replaced = [];
@@ -469,7 +485,8 @@ public static class PlanningHandlers
                     cookLog,
                     foods,
                     cancellationToken
-                )
+                ),
+                leftOut.Foods
             )
         );
     }
