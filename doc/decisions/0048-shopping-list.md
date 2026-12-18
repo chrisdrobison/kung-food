@@ -42,3 +42,5 @@ Stores, aisle order per store, real-time sync and the offline queue, pantry subt
 1. **Computing the sum in the browser.** The C# engine is the authority (hard rule 8), and weighing needs the food's portions, which the browser does not hold.
 2. **Matching the food on every read.** Merging and removal need a key that does not move when the catalogue is updated.
 3. **A foreign key from a contribution to its recipe.** Deleting a recipe would silently change what a member is about to buy.
+
+Added later: see [ADR 0123](0123-a-linked-recipes-ingredients-go-on-the-shopping-list.md).

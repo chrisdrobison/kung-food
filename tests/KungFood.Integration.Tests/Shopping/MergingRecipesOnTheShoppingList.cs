@@ -130,4 +130,21 @@ public class MergingRecipesOnTheShoppingList
         await Assert.That(added.HasError<NoSuchRecipe>()).IsTrue();
         await Assert.That(App.Notices.SentTo(sam.HouseholdId)).IsEmpty();
     }
+
+    [Test]
+    public async Task A_linked_recipes_ingredients_go_on_the_list_as_the_outer_recipes_share_and_the_link_itself_does_not()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var dough = await App.MakeDough(sam);
+        var pizza = await App.MakePizzaOn(sam, dough);
+
+        var added = await App.AddRecipe(sam, pizza);
+
+        var flour = added.Value.ItemFor("flour");
+        await Assert.That(added.Value.FoodIds()).IsEquivalentTo(["flour"]);
+        await Assert
+            .That(flour.Amount.Parts.Single())
+            .IsEqualTo(Quantity.Exact(new Rational(250), Unit.Gram));
+        await Assert.That(flour.RecipeTitles()).IsEquivalentTo(["Pizza Margherita"]);
+    }
 }

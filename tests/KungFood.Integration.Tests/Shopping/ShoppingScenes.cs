@@ -31,6 +31,50 @@ internal static class ShoppingScenes
             )
         ).Value;
 
+    public static async Task<Recipe> MakeDough(this UseCaseSystem app, Caller who) =>
+        (
+            await app.Send<Result<Recipe>>(
+                new CreateRecipe(
+                    who,
+                    "Pizza dough",
+                    [new IngredientGroupDraft(null, [Line("500 g flour", 500, "g", "flour")])],
+                    [],
+                    Facts: new RecipeFactsDraft(new YieldDraft(4, 1, null, null, "cups"))
+                )
+            )
+        ).Value;
+
+    public static async Task<Recipe> MakePizzaOn(
+        this UseCaseSystem app,
+        Caller who,
+        Recipe dough
+    ) =>
+        (
+            await app.Send<Result<Recipe>>(
+                new CreateRecipe(
+                    who,
+                    "Pizza Margherita",
+                    [
+                        new IngredientGroupDraft(
+                            null,
+                            [
+                                new IngredientLineDraft(
+                                    "2 cups pizza dough",
+                                    2,
+                                    1,
+                                    "cup",
+                                    "pizza dough",
+                                    null,
+                                    SubRecipeId: dough.Id
+                                ),
+                            ]
+                        ),
+                    ],
+                    []
+                )
+            )
+        ).Value;
+
     public static Task<Result<ShoppingListView>> AddRecipe(
         this UseCaseSystem app,
         Caller who,

@@ -18401,7 +18401,7 @@
             "description": "The ingredient line\u0027s original text."
           },
           "scale": {
-            "description": "The factor the recipe was scaled by when it was added, exact; 1 for an item added by hand.",
+            "description": "The factor the line\u0027s amount was multiplied by when it was added, exact (for a linked recipe\u0027s line, the recipe\u0027s scale times the link\u0027s factor); 1 for an item added by hand.",
             "$ref": "#/components/schemas/Fraction"
           },
           "recipeId": {

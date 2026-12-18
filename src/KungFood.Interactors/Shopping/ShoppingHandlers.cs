@@ -52,6 +52,7 @@ public static class ShoppingHandlers
             recipe,
             scale,
             command.LeftOut.ToHashSet(),
+            await LinkedRecipesToShop.ReadAsync(recipes, householdId, [recipe], cancellationToken),
             catalogue
         );
         var now = clock.GetUtcNow();
