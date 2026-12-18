@@ -7,7 +7,7 @@ import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { chooseFromMenu, entryNamed, menuButton, menuEntries, openMenu } from '@/test/menus'
-import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { doughId, household, householdId, pizzaId, pizzaWithDough, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -368,6 +368,34 @@ describe('adding a recipe to the shopping list', () => {
     expect(sent!.scale).toEqual({ numerator: 1, denominator: 1 })
     expect(sent!.leftOut).toEqual(['garlic'])
     expect(document.body.querySelector('[data-add-to-shopping-done]')!.getAttribute('href')).toBe('/shopping')
+  })
+
+  it('says under a linked line with a factor that it adds the linked recipe\'s ingredients, and nothing under one without', async () => {
+    const [dough, cheese] = pizzaWithDough.ingredientGroups[0]!.lines
+    const pizza = {
+      ...pizzaWithDough,
+      ingredientGroups: [
+        {
+          ...pizzaWithDough.ingredientGroups[0]!,
+          lines: [
+            { ...dough!, subRecipe: { id: doughId, title: 'Pizza dough', scale: frac(1, 2) } },
+            { ...dough!, id: 'plain', subRecipe: { id: doughId, title: 'Pizza dough' } },
+            cheese!,
+          ],
+        },
+      ],
+    }
+    const app = await open(`/recipes/${pizzaId}`, { [`GET ${base}/recipes/${pizzaId}`]: () => Response.json(pizza) })
+    await vi.waitFor(() => expect(app.root.querySelector('[data-add-to-shopping]')).not.toBeNull())
+
+    app.root.querySelector<HTMLButtonElement>('[data-add-to-shopping]')!.click()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+
+    const lines = [...dialog()!.querySelectorAll('[data-add-to-shopping-line]')]
+    expect(lines).toHaveLength(3)
+    expect(text(lines[0]!)).toContain("Adds Pizza dough's ingredients")
+    expect(text(lines[1]!)).not.toContain('Adds')
+    expect(text(lines[2]!)).not.toContain('Adds')
   })
 
   it('starts with only the lines to buy or to check ticked, not those with a substitute, when the pantry has said what it has, and says so', async () => {

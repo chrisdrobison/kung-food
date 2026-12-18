@@ -1,0 +1,158 @@
+using KungFood.Domain.Recipes;
+using KungFood.Domain.Shopping;
+using KungFood.Kitchen;
+using static KungFood.Specs.Rules.Shopping.ShoppingExamples;
+
+namespace KungFood.Specs.Rules.Shopping;
+
+public class ShoppingEntriesOfLinkedRecipes
+{
+    private static readonly Recipe Dough = WithYield(
+        RecipeOf(
+            "Pizza dough",
+            Line("500 g flour", 500, Unit.Gram, "flour"),
+            Line("1 tsp salt", 1, Unit.Teaspoon, "salt")
+        ),
+        4,
+        "cups"
+    );
+
+    private static Recipe PizzaUsing(IngredientLine link, params IngredientLine[] more) =>
+        RecipeOf("Pizza Margherita", [link, .. more]);
+
+    private static IngredientLine TwoCupsOfDough(Recipe dough) =>
+        Linking(Line("2 cups pizza dough", 2, Unit.Cup, "pizza dough"), dough);
+
+    [Test]
+    public async Task A_linked_line_with_a_factor_puts_its_recipes_lines_on_the_list_instead_of_itself()
+    {
+        var pizza = PizzaUsing(
+            TwoCupsOfDough(Dough),
+            Line("1 ball mozzarella", 1, null, "mozzarella")
+        );
+
+        var entries = Entries(pizza, [Dough]);
+
+        await Assert
+            .That(entries.Select(e => e.FoodId!))
+            .IsEquivalentTo(["flour", "salt", "mozzarella"]);
+        await Assert
+            .That(entries[0].Contribution.Quantity)
+            .IsEqualTo(Quantity.Exact(new Rational(250), Unit.Gram));
+        await Assert
+            .That(entries[1].Contribution.Quantity)
+            .IsEqualTo(Quantity.Exact(new Rational(1, 2), Unit.Teaspoon));
+    }
+
+    [Test]
+    public async Task The_contribution_belongs_to_the_outer_recipe_and_remembers_the_linked_line_and_the_factor()
+    {
+        var pizza = PizzaUsing(TwoCupsOfDough(Dough));
+
+        var flour = Entries(pizza, [Dough], new Rational(2)).First().Contribution;
+
+        await Assert.That(flour.RecipeId).IsEqualTo(pizza.Id);
+        await Assert.That(flour.RecipeTitle).IsEqualTo("Pizza Margherita");
+        await Assert.That(flour.LineText).IsEqualTo("500 g flour");
+        await Assert.That(flour.Scale).IsEqualTo(Rational.One);
+        await Assert.That(flour.Quantity).IsEqualTo(Quantity.Exact(new Rational(500), Unit.Gram));
+    }
+
+    [Test]
+    public async Task A_batch_of_a_recipe_with_no_yield_multiplies_by_the_count()
+    {
+        var plain = RecipeOf("Pizza dough", Line("500 g flour", 500, Unit.Gram, "flour"));
+        var pizza = PizzaUsing(
+            Linking(Line("1 batch pizza dough", 1, null, "batch pizza dough"), plain)
+        );
+
+        var flour = Entries(pizza, [plain]).Single().Contribution;
+
+        await Assert.That(flour.Quantity).IsEqualTo(Quantity.Exact(new Rational(500), Unit.Gram));
+    }
+
+    [Test]
+    public async Task A_linked_line_with_no_factor_goes_on_as_itself()
+    {
+        var servings = WithYield(Dough, 6, "servings");
+        var pizza = PizzaUsing(
+            Linking(Line("500 g pizza dough", 500, Unit.Gram, "pizza dough"), servings)
+        );
+
+        var entries = Entries(pizza, [servings]);
+
+        await Assert
+            .That(entries.Select(e => e.Contribution.LineText))
+            .IsEquivalentTo(["500 g pizza dough"]);
+    }
+
+    [Test]
+    public async Task A_linked_line_whose_recipe_is_not_among_the_linked_recipes_goes_on_as_itself()
+    {
+        var pizza = PizzaUsing(TwoCupsOfDough(Dough));
+
+        var entries = Entries(pizza, []);
+
+        await Assert
+            .That(entries.Select(e => e.Contribution.LineText))
+            .IsEquivalentTo(["2 cups pizza dough"]);
+    }
+
+    [Test]
+    public async Task Leaving_out_the_linked_line_leaves_out_all_of_its_recipes_lines()
+    {
+        var link = TwoCupsOfDough(Dough);
+        var pizza = PizzaUsing(link, Line("1 ball mozzarella", 1, null, "mozzarella"));
+
+        var entries = Entries(pizza, [Dough], Rational.One, link.Id);
+
+        await Assert
+            .That(entries.Select(e => e.Contribution.LineText))
+            .IsEquivalentTo(["1 ball mozzarella"]);
+    }
+
+    [Test]
+    public async Task A_linked_recipes_own_linked_lines_go_on_as_themselves_scaled_and_are_not_followed()
+    {
+        var starter = RecipeOf("Starter", Line("50 g rye", 50, Unit.Gram, "rye"));
+        var dough = WithYield(
+            RecipeOf(
+                "Pizza dough",
+                Line("500 g flour", 500, Unit.Gram, "flour"),
+                Linking(Line("1 batch starter", 1, null, "batch starter"), starter)
+            ),
+            4,
+            "cups"
+        );
+        var pizza = PizzaUsing(TwoCupsOfDough(dough));
+
+        var entries = Entries(pizza, [dough, starter]);
+
+        await Assert
+            .That(entries.Select(e => e.Contribution.LineText))
+            .IsEquivalentTo(["500 g flour", "1 batch starter"]);
+        await Assert
+            .That(entries[1].Contribution.Quantity)
+            .IsEqualTo(Quantity.Exact(new Rational(1, 2)));
+    }
+
+    [Test]
+    public async Task Two_lines_linking_to_the_same_recipe_each_add_their_share_and_the_list_merges_them()
+    {
+        var pizza = PizzaUsing(
+            TwoCupsOfDough(Dough),
+            Linking(Line("1 cups pizza dough", 1, Unit.Cup, "pizza dough"), Dough)
+        );
+
+        var list = WithRecipe(ShoppingList.Empty, pizza, [Dough]);
+
+        var flour = list.Items.Single(i => i.FoodId == "flour");
+        await Assert.That(flour.Contributions.Count).IsEqualTo(2);
+        await Assert
+            .That(flour.Contributions.Select(c => c.Quantity!))
+            .IsEquivalentTo([
+                Quantity.Exact(new Rational(250), Unit.Gram),
+                Quantity.Exact(new Rational(125), Unit.Gram),
+            ]);
+    }
+}

@@ -9,30 +9,36 @@ public static class ShoppingEntries
 {
     /// <summary>
     /// An entry for each ingredient line of the recipe that is not in <paramref name="leftOut"/>, its amount multiplied exactly by
-    /// <paramref name="scale"/>.
+    /// <paramref name="scale"/>. A line that links to one of the <paramref name="linked"/> recipes and has a factor puts that recipe's
+    /// ingredient lines on the list instead, each multiplied by the scale and the factor, and all still the outer recipe's. One level only.
     /// </summary>
     public static IReadOnlyList<ShoppingEntry> FromRecipe(
         Recipe recipe,
         Rational scale,
         IReadOnlySet<Guid> leftOut,
+        IReadOnlyDictionary<Guid, Recipe> linked,
         FoodCatalogue catalogue
     ) =>
         [
             .. recipe
                 .IngredientGroups.SelectMany(g => g.Lines)
                 .Where(line => !leftOut.Contains(line.Id))
-                .Select(line =>
-                    Entry(
-                        line.Text,
-                        line.Food,
-                        line.Quantity,
-                        recipe.Id,
-                        recipe.Title,
-                        scale,
-                        catalogue
-                    )
+                .SelectMany(line =>
+                    line is { SubRecipeId: { } id, SubRecipeScale: { } factor }
+                    && linked.TryGetValue(id, out var inner)
+                        ? inner
+                            .IngredientGroups.SelectMany(g => g.Lines)
+                            .Select(l => Own(l, recipe, scale * factor, catalogue))
+                        : [Own(line, recipe, scale, catalogue)]
                 ),
         ];
+
+    private static ShoppingEntry Own(
+        IngredientLine line,
+        Recipe recipe,
+        Rational scale,
+        FoodCatalogue catalogue
+    ) => Entry(line.Text, line.Food, line.Quantity, recipe.Id, recipe.Title, scale, catalogue);
 
     /// <summary>The entry for a line typed by hand, read by the ingredient line parser.</summary>
     public static ShoppingEntry FromText(string text, FoodCatalogue catalogue)

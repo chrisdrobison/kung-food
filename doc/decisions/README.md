@@ -126,3 +126,4 @@ A test fails when a file has no row or a row has no file.
 | [0120](0120-password-reset-by-emailed-link.md) | A forgotten password is reset by an emailed link, sent over SMTP with MailKit, and Mailpit catches mail in development | auth, build | accepted |
 | [0121](0121-api-reference-serves-scalar-and-the-document-itself.md) | The API reference serves Scalar's bundle and the OpenAPI document from the site, not a CDN or the page's script | docs | accepted |
 | [0122](0122-a-linked-recipe-scales-with-its-line.md) | A linked recipe scales with its line: the factor is exact, in the Kitchen engine, and the browser multiplies it | recipes, kitchen | accepted |
+| [0123](0123-a-linked-recipes-ingredients-go-on-the-shopping-list.md) | A linked recipe's ingredients go on the shopping list, multiplied exactly, as the outer recipe's share | shopping, recipes | accepted |

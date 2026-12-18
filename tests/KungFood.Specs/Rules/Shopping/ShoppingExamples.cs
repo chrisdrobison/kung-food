@@ -46,10 +46,51 @@ internal static class ShoppingExamples
         Recipe recipe,
         Rational? scale = null,
         params Guid[] leftOut
-    ) => ShoppingEntries.FromRecipe(recipe, scale ?? Rational.One, leftOut.ToHashSet(), Catalogue);
+    ) =>
+        ShoppingEntries.FromRecipe(
+            recipe,
+            scale ?? Rational.One,
+            leftOut.ToHashSet(),
+            new Dictionary<Guid, Recipe>(),
+            Catalogue
+        );
+
+    public static IReadOnlyList<ShoppingEntry> Entries(
+        Recipe recipe,
+        IEnumerable<Recipe> linked,
+        Rational? scale = null,
+        params Guid[] leftOut
+    ) =>
+        ShoppingEntries.FromRecipe(
+            recipe,
+            scale ?? Rational.One,
+            leftOut.ToHashSet(),
+            linked.ToDictionary(r => r.Id),
+            Catalogue
+        );
+
+    public static Recipe WithYield(Recipe recipe, long amount, string unit) =>
+        recipe with
+        {
+            Yield = new RecipeYield(new Rational(amount), null, unit),
+        };
+
+    public static IngredientLine Linking(IngredientLine line, Recipe recipe) =>
+        line with
+        {
+            SubRecipeId = recipe.Id,
+            SubRecipeTitle = recipe.Title,
+            SubRecipeYield = recipe.Yield,
+        };
 
     public static ShoppingList WithRecipe(ShoppingList list, Recipe recipe) =>
         ShoppingListRules.ReplaceRecipe(list, recipe.Id, Entries(recipe), Noon);
+
+    public static ShoppingList WithRecipe(
+        ShoppingList list,
+        Recipe recipe,
+        IEnumerable<Recipe> linked
+    ) => ShoppingListRules.ReplaceRecipe(list, recipe.Id, Entries(recipe, linked), Noon);
 
     public static string[] FoodIds(ShoppingList list) =>
         [.. list.Items.Select(i => i.FoodId ?? "none").Order()];

@@ -24,7 +24,8 @@ const lines = computed(() =>
   props.recipe.groups.flatMap((group) =>
     group.ingredients.map((ingredient) => {
       const amount = ingredientShown(ingredient, parseScale(props.scale), props.units, props.weightUnit).text
-      return { id: ingredient.id, label: [amount, ingredientLabel(ingredient)].filter(Boolean).join(' ') }
+      const adds = ingredient.subRecipe?.scale ? `Adds ${ingredient.subRecipe.title}'s ingredients` : null
+      return { id: ingredient.id, label: [amount, ingredientLabel(ingredient)].filter(Boolean).join(' '), adds }
     }),
   ),
 )
@@ -71,6 +72,7 @@ async function add() {
       <ul class="divide-y divide-line">
         <li v-for="line in lines" :key="line.id" data-add-to-shopping-line>
           <AppCheckbox v-model="ticked[line.id]" :label="line.label" data-add-to-shopping-tick />
+          <p v-if="line.adds" class="ml-8 pb-2 text-sm text-ink-muted">{{ line.adds }}</p>
         </li>
       </ul>
       <AppAlert v-if="problem">{{ problem }}</AppAlert>

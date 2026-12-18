@@ -11,6 +11,7 @@ using KungFood.Domain.Planning;
 using KungFood.Domain.Recipes;
 using KungFood.Domain.Shopping;
 using KungFood.Interactors.Models;
+using KungFood.Interactors.Shopping;
 using KungFood.Kitchen;
 using KungFood.Repositories;
 using Wolverine.Attributes;
@@ -427,6 +428,12 @@ public static class PlanningHandlers
                 await pantry.GetAsync(householdId, cancellationToken)
             )
             : WeekLeftOut.Nothing;
+        var linked = await LinkedRecipesToShop.ReadAsync(
+            recipes,
+            householdId,
+            found.Select(f => f.Recipe),
+            cancellationToken
+        );
         var shares = found
             .Select(f =>
                 (
@@ -435,6 +442,7 @@ public static class PlanningHandlers
                         f.Recipe,
                         f.Scale,
                         leftOut.LineIds.GetValueOrDefault(f.Recipe.Id) ?? new HashSet<Guid>(),
+                        linked,
                         catalogue
                     )
                 )

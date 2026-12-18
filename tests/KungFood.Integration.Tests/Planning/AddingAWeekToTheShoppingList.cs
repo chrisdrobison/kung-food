@@ -318,4 +318,21 @@ public class AddingAWeekToTheShoppingList
         await Assert.That(added.Value.ReplacedRecipeIds).IsEquivalentTo([risotto.Id]);
         await Assert.That((await Shop.Listed(App, sam)).FoodIds()).IsEquivalentTo(["leek"]);
     }
+
+    [Test]
+    public async Task A_planned_recipes_linked_recipe_puts_its_ingredients_on_the_list()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var pizza = await Shop.MakePizzaOn(App, sam, await Shop.MakeDough(App, sam));
+        await App.Plan(sam, pizza, Day(1));
+
+        var added = await AddWeek(sam, await MealIds(sam));
+
+        var list = await Shop.Listed(App, sam);
+        await Assert.That(added.IsSuccess).IsTrue();
+        await Assert.That(list.FoodIds()).IsEquivalentTo(["flour"]);
+        await Assert
+            .That(list.ItemFor("flour").RecipeTitles())
+            .IsEquivalentTo(["Pizza Margherita"]);
+    }
 }

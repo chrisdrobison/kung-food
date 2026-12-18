@@ -3439,7 +3439,7 @@ export type ShoppingContributionDetail = {
      */
     lineText: string;
     /**
-     * The factor the recipe was scaled by when it was added, exact; 1 for an item added by hand.
+     * The factor the line's amount was multiplied by when it was added, exact (for a linked recipe's line, the recipe's scale times the link's factor); 1 for an item added by hand.
      */
     scale: Fraction;
     /**
