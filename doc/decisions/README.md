@@ -114,3 +114,4 @@ A test fails when a file has no row or a row has no file.
 | [0108](0108-leave-the-pantry-off-a-weeks-list.md) | Leave the pantry off a week's list: the server leaves out the lines the pantry covers with the recipe line rule, and names the foods it left out | planning, pantry, shopping, web app | accepted |
 | [0109](0109-data-protection-keys-in-postgres.md) | Data protection keys in Postgres: sealed with a secret of their own, so cookies and tickets survive a redeploy | auth | accepted |
 | [0110](0110-similar-foods.md) | Similar foods: hand-written groups let a to-buy line name a like food the pantry has | pantry, recipes, web app | accepted |
+| [0111](0111-a-models-substitute-suggestion.md) | A model's substitute suggestion: asked once when the member presses a button, for the to-buy lines only, answered by line and guarded by code, kept only while the page is open | pantry, recipes, models, web app | accepted |

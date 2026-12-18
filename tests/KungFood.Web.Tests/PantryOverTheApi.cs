@@ -380,6 +380,32 @@ public class PantryOverTheApi
     }
 
     [Test]
+    public async Task Asking_for_substitutes_is_a_post_of_the_recipe_and_the_answer_is_a_200_of_suggestions_by_line()
+    {
+        using var site = Site();
+        var lineId = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<SuggestRecipeSubstitutes>(c =>
+                c.Caller.HouseholdId == Household && c.RecipeId == RecipeId
+            )
+            .RespondWith(
+                Result.Ok<IReadOnlyList<SubstituteSuggestion>>([
+                    new(lineId, ["Yogurt", "Milk"], "The sauce will be sharper."),
+                    new(Guid.Empty, ["Rice"], null),
+                ])
+            );
+
+        var response = await site.Client(Sam)
+            .PostAsync($"{Root}/recipes/{RecipeId}/suggestions", null);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"suggestions":[{"lineId":"{{lineId}}","foods":["Yogurt","Milk"],"sentence":"The sauce will be sharper."},{"lineId":"00000000-0000-0000-0000-000000000000","foods":["Rice"],"sentence":null}]}"""
+            );
+    }
+
+    [Test]
     public async Task A_request_declaring_a_body_over_the_limit_is_a_413_before_it_is_read()
     {
         using var site = Site();
@@ -658,6 +684,10 @@ public class PantryOverTheApi
     [Arguments("Photos", "model-budget-spent", 429, null)]
     [Arguments("Photos", "model-answer-not-usable", 502, null)]
     [Arguments("Photos", "model-unavailable", 503, null)]
+    [Arguments("Suggestions", "no-such-recipe", 404, null)]
+    [Arguments("Suggestions", "model-budget-spent", 429, null)]
+    [Arguments("Suggestions", "model-answer-not-usable", 502, null)]
+    [Arguments("Suggestions", "model-unavailable", 503, null)]
     public async Task Each_refusal_is_its_problem_with_its_status(
         string endpoint,
         string slug,
@@ -729,6 +759,7 @@ public class PantryOverTheApi
             "MoveStock",
             "RemoveStock",
             "Photos",
+            "Suggestions",
             "RecipeFits",
             "RecipeFit",
             "RecipeUse",
@@ -743,6 +774,7 @@ public class PantryOverTheApi
             "RecipeFits" => (HttpMethod.Get, $"{Root}/recipes", null),
             "RecipeFit" => (HttpMethod.Get, $"{Root}/recipes/{RecipeId}", null),
             "RecipeUse" => (HttpMethod.Get, $"{Root}/recipes/{RecipeId}/use", null),
+            "Suggestions" => (HttpMethod.Post, $"{Root}/recipes/{RecipeId}/suggestions", null),
             "SetStocks" => (
                 HttpMethod.Put,
                 $"{Root}/stock",
@@ -825,6 +857,14 @@ public class PantryOverTheApi
                         refusal is null
                             ? Result.Ok(Proposed)
                             : Result.Fail<PantryPhotoProposal>(refusal)
+                    );
+                break;
+            case "Suggestions":
+                site.Bus.WhenInvokedMessageOf<SuggestRecipeSubstitutes>()
+                    .RespondWith(
+                        refusal is null
+                            ? Result.Ok<IReadOnlyList<SubstituteSuggestion>>([])
+                            : Result.Fail<IReadOnlyList<SubstituteSuggestion>>(refusal)
                     );
                 break;
             case "RecipeUse":

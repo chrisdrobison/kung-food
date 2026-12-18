@@ -3523,6 +3523,34 @@ export type StepLinkRequest = {
 export type StockState = 'Have' | 'Low' | 'Out';
 
 /**
+ * What a model suggested for one line of a recipe that is to buy, after the guards.
+ */
+export type SubstituteSuggestionDetail = {
+    /**
+     * The ingredient line's id.
+     */
+    lineId: string;
+    /**
+     * The names of 1 to 3 catalogue foods on hand to try, each once.
+     */
+    foods: Array<string>;
+    /**
+     * One short sentence on how the dish changes, or null when it did not pass the guards.
+     */
+    sentence: null | string;
+};
+
+/**
+ * What a model suggested for a recipe's lines to buy. Nothing is kept: the line stays to buy.
+ */
+export type SubstituteSuggestionsDetail = {
+    /**
+     * One for each line that has one, in recipe order. Empty when nothing fits or nothing was asked.
+     */
+    suggestions: Array<SubstituteSuggestionDetail>;
+};
+
+/**
  * Recipes to put in one section of a cookbook.
  */
 export type SuggestedCookbookSection = {
@@ -7205,6 +7233,56 @@ export type GetRecipePantryFitResponses = {
 };
 
 export type GetRecipePantryFitResponse = GetRecipePantryFitResponses[keyof GetRecipePantryFitResponses];
+
+export type SuggestRecipeSubstitutesData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/recipes/{recipeId}/suggestions';
+};
+
+export type SuggestRecipeSubstitutesErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it (`no-such-recipe`).
+     */
+    404: ProblemDetails;
+    /**
+     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     */
+    429: ProblemDetails;
+    /**
+     * The model did not answer in the form asked for (`model-answer-not-usable`).
+     */
+    502: ProblemDetails;
+    /**
+     * No model is available (`model-unavailable`).
+     */
+    503: ProblemDetails;
+};
+
+export type SuggestRecipeSubstitutesError = SuggestRecipeSubstitutesErrors[keyof SuggestRecipeSubstitutesErrors];
+
+export type SuggestRecipeSubstitutesResponses = {
+    /**
+     * The suggestions that passed, one for each line that has one.
+     */
+    200: SubstituteSuggestionsDetail;
+};
+
+export type SuggestRecipeSubstitutesResponse = SuggestRecipeSubstitutesResponses[keyof SuggestRecipeSubstitutesResponses];
 
 export type GetRecipePantryUseData = {
     body?: never;

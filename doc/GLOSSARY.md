@@ -138,6 +138,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Stock level | A pantry item's fuzzy state: have, low or out. Exact amounts are opt-in per item. |
 | Substitution | A row of a hand-written table: one food can be replaced by foods the pantry has, with the ratio and any caveat in a sentence. Used when a recipe line's food is to buy ([ADR 0092](decisions/0092-curated-substitutes.md)). |
 | Similar food | A food of a hand-written group that does much the same job as a recipe line's food and is on hand. Named on the line as a hint, not a substitute: the line is still to buy ([ADR 0110](decisions/0110-similar-foods.md)). |
+| Suggestion | What a model proposed on a recipe line that is to buy: up to three foods on hand and a short sentence. Read by the member and kept only while the page is open: the line is still to buy ([ADR 0111](decisions/0111-a-models-substitute-suggestion.md)). |
 
 ## AI and proposals
 

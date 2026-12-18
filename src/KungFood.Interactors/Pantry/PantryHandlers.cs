@@ -3,6 +3,7 @@ using KungFood.Application.CookLog;
 using KungFood.Application.Pantry;
 using KungFood.Application.Recipes;
 using KungFood.Domain.CookLog;
+using KungFood.Domain.Foods;
 using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
 using KungFood.Domain.Live;
@@ -186,6 +187,68 @@ public static class PantryHandlers
                 await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken)
             )
         );
+    }
+
+    public static async Task<Result<IReadOnlyList<SubstituteSuggestion>>> Handle(
+        SuggestRecipeSubstitutes query,
+        IPantryRepository pantry,
+        IRecipeRepository recipes,
+        IEaterRepository eaters,
+        IFoodCatalogue foods,
+        ModelCaller models,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            await recipes.FindAsync(query.Caller.HouseholdId, query.RecipeId, cancellationToken)
+            is not { } recipe
+        )
+            return Result.Fail<IReadOnlyList<SubstituteSuggestion>>(new NoSuchRecipe());
+
+        var stocked = await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken);
+        var excluded = await ExcludedFoodsAsync(
+            query.Caller.HouseholdId,
+            eaters,
+            cancellationToken
+        );
+        var catalogue = await foods.GetAsync(cancellationToken);
+        var onHand = PantryRules.OnHand(stocked);
+        var lines = recipe
+            .IngredientGroups.SelectMany(g => g.Lines)
+            .Select(l => new RecipeLineText(recipe.Id, l.Id, l.Text, l.Food))
+            .ToList();
+        var fit = RecipePantryFit.Of(
+            lines,
+            catalogue,
+            onHand,
+            PantryRules.Out(stocked),
+            Substitutes.Curated.Without(excluded),
+            SimilarFoods.None,
+            new Dictionary<string, DateOnly>()
+        );
+        var toBuy = SubstituteSuggestions.ToBuy(lines, fit, catalogue);
+        var usable = onHand.Where(id => !excluded.Contains(id)).ToHashSet();
+        List<string> names =
+        [
+            .. usable
+                .Select(catalogue.Find)
+                .OfType<Food>()
+                .Select(f => f.Name)
+                .Order(StringComparer.Ordinal),
+        ];
+        if (toBuy.Count == 0 || names.Count == 0)
+            return Result.Ok<IReadOnlyList<SubstituteSuggestion>>([]);
+
+        var asked = await models.AskAsync<SubstituteSuggestionAnswer>(
+            query.Caller,
+            ModelCapability.SuggestSubstitutes,
+            SubstitutePrompt.Instructions,
+            SubstitutePrompt.Input(recipe, toBuy, names),
+            cancellationToken
+        );
+        return asked.IsFailed
+            ? asked.ToResult<IReadOnlyList<SubstituteSuggestion>>()
+            : Result.Ok(SubstituteSuggestions.Read(asked.Value.Value, toBuy, usable, catalogue));
     }
 
     public static Task<Result<PantryView>> Handle(

@@ -20,4 +20,7 @@ public enum ModelCapability
 
     /// <summary>Suggests tags for the recipes of a cookbook, for the member to accept.</summary>
     SuggestCookbookTags,
+
+    /// <summary>Suggests foods on hand that could stand in for the foods a recipe has to buy, for the member to read.</summary>
+    SuggestSubstitutes,
 }

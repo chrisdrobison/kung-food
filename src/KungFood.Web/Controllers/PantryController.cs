@@ -97,6 +97,44 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         return result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
     }
 
+    /// <summary>Asks a model what on hand could stand in for the foods a recipe has to buy.</summary>
+    /// <remarks>
+    /// A POST because it costs money: it changes nothing but the household's recorded model usage, and keeps nothing. The model is asked once, only for the lines whose fit is to buy (not a line with a substitute, a staple, on hand or unrecognised), and is given only foods that are have or low and that every eater eats; it names no id and no amount. Each food it names is matched to one catalogue food by code and must be one of those given, 1 to 3 of them. A suggestion that fails is left out whole; a sentence that is empty, over 90 characters, holds a digit or does not end in a full stop is left out and the foods are kept. When no line is to buy or no food is left to suggest, the model is not asked and the answer is empty. The recipe's fit does not change.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="recipeId">The recipe's id.</param>
+    /// <response code="200">The suggestions that passed, one for each line that has one.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such recipe in it (`no-such-recipe`).</response>
+    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.</response>
+    /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
+    /// <response code="503">No model is available (`model-unavailable`).</response>
+    [HttpPost("recipes/{recipeId:guid}/suggestions", Name = "SuggestRecipeSubstitutes")]
+    [ProducesResponseType<SubstituteSuggestionsDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status429TooManyRequests,
+        Problems.ContentType
+    )]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status503ServiceUnavailable,
+        Problems.ContentType
+    )]
+    public async Task<ActionResult<SubstituteSuggestionsDetail>> SuggestSubstitutes(
+        Guid householdId,
+        Guid recipeId,
+        CancellationToken cancellationToken
+    )
+    {
+        var suggested = await bus.InvokeAsync<Result<IReadOnlyList<SubstituteSuggestion>>>(
+            new SuggestRecipeSubstitutes(HttpContext.Caller(), recipeId),
+            cancellationToken
+        );
+        return suggested.IsSuccess ? Ok(suggested.Value.ToDetail()) : Refused(suggested.Errors[0]);
+    }
+
     /// <summary>Reads what the pantry might hold after a recipe is cooked, for the member to confirm.</summary>
     /// <remarks>
     /// One row for each catalogue food of the recipe's lines that is have or low somewhere, once, with the one stock it would be taken from: the earliest use-by date, then the first location in the household's order. A stock with an exact amount is proposed with what is left after the recipe's lines at the scale are taken off (zero is out, with no amount); a fraction with a denominator above 1000 is rounded to the nearest thousandth. When that cannot be worked out the stock is proposed unchanged. A stock with no amount of a vegetable, fruit, meat, poultry or seafood goes one step down; any other food stays. Rows with a proposed change come first. Nothing is changed: put the answer in with `PUT .../pantry/stock`.

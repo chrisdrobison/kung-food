@@ -5922,6 +5922,100 @@
         }
       }
     },
+    "/api/households/{householdId}/pantry/recipes/{recipeId}/suggestions": {
+      "post": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Asks a model what on hand could stand in for the foods a recipe has to buy.",
+        "description": "A POST because it costs money: it changes nothing but the household\u0027s recorded model usage, and keeps nothing. The model is asked once, only for the lines whose fit is to buy (not a line with a substitute, a staple, on hand or unrecognised), and is given only foods that are have or low and that every eater eats; it names no id and no amount. Each food it names is matched to one catalogue food by code and must be one of those given, 1 to 3 of them. A suggestion that fails is left out whole; a sentence that is empty, over 90 characters, holds a digit or does not end in a full stop is left out and the foods are kept. When no line is to buy or no food is left to suggest, the model is not asked and the answer is empty. The recipe\u0027s fit does not change.",
+        "operationId": "SuggestRecipeSubstitutes",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The suggestions that passed, one for each line that has one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubstituteSuggestionsDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it (\u0060no-such-recipe\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The household has spent its model budget for the month (\u0060model-budget-spent\u0060); the model was not asked.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model did not answer in the form asked for (\u0060model-answer-not-usable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/pantry/recipes/{recipeId}/use": {
       "get": {
         "tags": [
@@ -18095,6 +18189,52 @@
         ],
         "type": "string",
         "description": "How much of a food the household has in a location."
+      },
+      "SubstituteSuggestionDetail": {
+        "required": [
+          "lineId",
+          "foods",
+          "sentence"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "The ingredient line\u0027s id.",
+            "format": "uuid"
+          },
+          "foods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of 1 to 3 catalogue foods on hand to try, each once."
+          },
+          "sentence": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One short sentence on how the dish changes, or null when it did not pass the guards."
+          }
+        },
+        "description": "What a model suggested for one line of a recipe that is to buy, after the guards."
+      },
+      "SubstituteSuggestionsDetail": {
+        "required": [
+          "suggestions"
+        ],
+        "type": "object",
+        "properties": {
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubstituteSuggestionDetail"
+            },
+            "description": "One for each line that has one, in recipe order. Empty when nothing fits or nothing was asked."
+          }
+        },
+        "description": "What a model suggested for a recipe\u0027s lines to buy. Nothing is kept: the line stays to buy."
       },
       "SuggestedCookbookSection": {
         "required": [

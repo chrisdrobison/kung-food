@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fewestToBuy, fitStatus, fitWords, soonestFirst, similarWords, startsTicked, useSoonStatus, useSoonWords } from './pantryFit'
+import { fewestToBuy, fitStatus, fitWords, soonestFirst, similarWords, startsTicked, suggestionWords, useSoonStatus, useSoonWords } from './pantryFit'
 
 const fit = (missing: string[], unrecognised = 0, substituted: string[] = [], useSoon: { name: string; useBy: string }[] = []) => ({
   missing,
@@ -163,5 +163,14 @@ describe('similarWords', () => {
 
   it('says nothing when there is none', () => {
     expect(similarWords([])).toBe('')
+  })
+})
+
+describe('suggestionWords', () => {
+  it('says "Try" with the foods in lower case, then the sentence when there is one', () => {
+    expect(suggestionWords(['Yogurt'], 'The sauce will be sharper.')).toBe('Try yogurt. The sauce will be sharper.')
+    expect(suggestionWords(['Yogurt'], null)).toBe('Try yogurt.')
+    expect(suggestionWords(['Milk', 'Lemon juice'], null)).toBe('Try milk and lemon juice.')
+    expect(suggestionWords(['Milk', 'Lemon juice', 'Butter'], 'It will be richer.')).toBe('Try milk, lemon juice and butter. It will be richer.')
   })
 })
