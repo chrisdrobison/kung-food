@@ -17,9 +17,9 @@ Done when the user has named or agreed the work.
 
 ## 2. Issue
 
-Read the epic, its plan and the ADRs it builds on, then settle the design yourself: the rules, the numbers, the words on screen, what is left out. Open an issue labelled `slice` (or `bug`, `platform`) with What, Given/When/Then scenarios and Not in this slice. Add it to the project and set it In Progress (commands in [CLEANUP.md](CLEANUP.md#project-commands)).
+Read the epic, its plan and the ADRs it builds on, then settle the design yourself: the rules, the numbers, the words on screen, what is left out. Open an issue labelled `slice` (or `bug`, `platform`) with What, Given/When/Then scenarios and Not in this slice. Add it to the project and set it In Progress (commands in [CLEANUP.md](CLEANUP.md#project-commands)). Rename the session for the slice with `set_session_title` (session `self`): a few words and the issue number, e.g. "Share target slice #431".
 
-Done when every scenario is checkable and an implementer would have no design question left.
+Done when every scenario is checkable, an implementer would have no design question left, and the session's title names the slice.
 
 ## 3. Build
 

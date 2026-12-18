@@ -39,6 +39,14 @@ function inspect(dir) {
   if (manifest.theme_color?.toLowerCase() !== tokens.theme) fail(`manifest theme_color ${manifest.theme_color} is not the primary token ${tokens.theme}`)
   if (manifest.background_color?.toLowerCase() !== tokens.background) fail(`manifest background_color ${manifest.background_color} is not the ground token ${tokens.background}`)
 
+  const share = manifest.share_target
+  const params = share?.params
+  if (!share) fail('manifest has no share_target')
+  else if (share.action !== '/recipes/import') fail(`manifest share_target action "${share.action}" is not /recipes/import`)
+  else if (String(share.method).toUpperCase() !== 'GET') fail(`manifest share_target method "${share.method}" is not GET`)
+  else if (params?.title !== 'title' || params?.text !== 'text' || params?.url !== 'url' || Object.keys(params).length !== 3)
+    fail('manifest share_target params are not title, text and url')
+
   const icons = manifest.icons ?? []
   const iconFile = (i) => join(dir, String(i.src).replace(/^\//, ''))
   for (const size of ['192x192', '512x512']) {
@@ -95,6 +103,10 @@ const editManifest = (change) => (dir) => {
   change(m)
   writeFileSync(file, JSON.stringify(m))
 }
+broken('no share target', editManifest((m) => delete m.share_target), /no share_target/)
+broken('POST share target', editManifest((m) => (m.share_target.method = 'POST')), /share_target method/)
+broken('share target to another page', editManifest((m) => (m.share_target.action = '/')), /share_target action/)
+broken('share target with other params', editManifest((m) => (m.share_target.params = { text: 'text' })), /share_target params/)
 broken('no manifest', (d) => rmSync(join(d, 'manifest.webmanifest')), /manifest.webmanifest is missing/)
 broken('no 512 icon', editManifest((m) => (m.icons = m.icons.filter((i) => i.sizes !== '512x512'))), /512x512/)
 broken('browser display mode', editManifest((m) => (m.display = 'browser')), /display/)

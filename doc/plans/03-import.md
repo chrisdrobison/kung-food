@@ -121,7 +121,7 @@ flowchart TD
 
 - Paprika: the format is answered, a zip of gzipped JSON recipes (Tandoor and Mealie read it so, [ADR 0067](../decisions/0067-paprika-export-file.md)). Still open: run it on a real export, and Paprika's menu path to one.
 - Mediavine Create's ingredient-group markup is unverified: no sampled page used it (2026-12-08), so it is not read. King Arthur, 101 Cookbooks and Delish publish their ingredients in their own theme markup, not a plugin; King Arthur has three groups there.
-- Web Share Target support on iOS is believed absent; verify, and decide whether iOS gets an Apple Shortcut or manual paste.
+- Web Share Target support on iOS is believed absent; verify, and decide whether iOS gets an Apple Shortcut or manual paste. The share target built for Chromium ([ADR 0124](../decisions/0124-sharing-to-the-installed-app.md)) does not reach iOS.
 - Meziantou.Framework.Imaging passed the Phase 0 check on 2026-12-07: HEIC decode, orientation, AVIF and WebP encode and limits, on photos that are not real iPhone captures ([ADR 0002](../decisions/0002-managed-image-processing.md)). Still open: re-check with a real iPhone photo, and which blurhash package fits. NetVips is the fallback.
 - Google Docs markdown export (added 2024) and the 10 MB export limit are unverified.
 - How strict is Google's consent-screen verification for `drive.file` with a self-hosted or small app?
