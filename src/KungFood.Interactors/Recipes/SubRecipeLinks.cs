@@ -8,7 +8,7 @@ namespace KungFood.Interactors.Recipes;
 /// <summary>Asks the store what <see cref="SubRecipes"/> needs to judge the links of a recipe the household is saving.</summary>
 internal static class SubRecipeLinks
 {
-    /// <summary>The recipe with its linked recipes' titles, or a <see cref="RecipeInvalid"/> at the first line whose link is refused. <paramref name="isNew"/>: it cannot be in a loop yet.</summary>
+    /// <summary>The recipe with its linked recipes' titles and yields, or a <see cref="RecipeInvalid"/> at the first line whose link is refused. <paramref name="isNew"/>: it cannot be in a loop yet.</summary>
     public static async Task<Result<Recipe>> CheckAsync(
         Guid householdId,
         Recipe recipe,
@@ -21,8 +21,8 @@ internal static class SubRecipeLinks
         if (used.Count == 0)
             return Result.Ok(recipe);
 
-        var titles = await recipes.ListTitlesAsync(householdId, used, cancellationToken);
-        var known = titles.Keys.ToHashSet();
+        var linked = await recipes.ListLinkedAsync(householdId, used, cancellationToken);
+        var known = linked.Keys.ToHashSet();
         IReadOnlyList<SubRecipeLink> links = isNew
             ? []
             : await recipes.ListSubRecipeLinksAsync(householdId, cancellationToken);
@@ -35,10 +35,10 @@ internal static class SubRecipeLinks
                 return Result.Fail<Recipe>(
                     new RecipeInvalid($"ingredientGroups[{g}].lines[{l}].subRecipeId", reason)
                 );
-        return Result.Ok(SubRecipes.WithTitles(recipe, titles));
+        return Result.Ok(SubRecipes.WithLinked(recipe, linked));
     }
 
-    /// <summary>The recipe as it is to be restored: the links that no longer hold are dropped, and the others carry their titles.</summary>
+    /// <summary>The recipe as it is to be restored: the links that no longer hold are dropped, and the others carry their titles and yields.</summary>
     public static async Task<Recipe> RestoredAsync(
         Guid householdId,
         Recipe recipe,
@@ -50,11 +50,11 @@ internal static class SubRecipeLinks
         if (used.Count == 0)
             return recipe;
 
-        var titles = await recipes.ListTitlesAsync(householdId, used, cancellationToken);
+        var linked = await recipes.ListLinkedAsync(householdId, used, cancellationToken);
         var links = await recipes.ListSubRecipeLinksAsync(householdId, cancellationToken);
-        return SubRecipes.WithTitles(
-            SubRecipes.WithoutRefusedLinks(recipe, titles.Keys.ToHashSet(), links),
-            titles
+        return SubRecipes.WithLinked(
+            SubRecipes.WithoutRefusedLinks(recipe, linked.Keys.ToHashSet(), links),
+            linked
         );
     }
 }

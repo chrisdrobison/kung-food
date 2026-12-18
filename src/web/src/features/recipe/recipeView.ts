@@ -10,8 +10,8 @@ export interface Ingredient {
   /** The API's estimated weight for the stored amount; absent when it gave none. */
   weight?: EstimatedWeight
   knownFood?: { id: string; name: string; aisle: string } | null
-  /** The recipe of the household this line uses. */
-  subRecipe?: { id: string; title: string }
+  /** The recipe of the household this line uses; `scale` is what the API gives for how much of it the line asks for. */
+  subRecipe?: { id: string; title: string; scale?: Ratio }
 }
 
 export const foodNote = (food: { name: string; aisle: string }) => `${food.name}, ${food.aisle.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ And /, ' and ').toLowerCase()}`

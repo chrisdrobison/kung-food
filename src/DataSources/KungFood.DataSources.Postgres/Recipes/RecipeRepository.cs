@@ -408,28 +408,43 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         var used = Domain.Recipes.SubRecipes.Used(recipe);
         return used.Count == 0
             ? recipe
-            : Domain.Recipes.SubRecipes.WithTitles(
+            : Domain.Recipes.SubRecipes.WithLinked(
                 recipe,
-                await ListTitlesAsync(householdId, used, cancellationToken)
+                await ListLinkedAsync(householdId, used, cancellationToken)
             );
     }
 
-    public async Task<IReadOnlyDictionary<Guid, string>> ListTitlesAsync(
+    public async Task<IReadOnlyDictionary<Guid, Domain.Recipes.LinkedRecipe>> ListLinkedAsync(
         Guid householdId,
         IReadOnlyCollection<Guid> recipeIds,
         CancellationToken cancellationToken = default
     )
     {
         if (recipeIds.Count == 0)
-            return new Dictionary<Guid, string>();
+            return new Dictionary<Guid, Domain.Recipes.LinkedRecipe>();
         var asked = recipeIds.ToArray();
-        return await db.InHouseholdAsync<IReadOnlyDictionary<Guid, string>>(
+        return await db.InHouseholdAsync<IReadOnlyDictionary<Guid, Domain.Recipes.LinkedRecipe>>(
             householdId,
             async () =>
-                await db
-                    .Recipes.AsNoTracking()
-                    .Where(r => r.HouseholdId == householdId && asked.Contains(r.Id))
-                    .ToDictionaryAsync(r => r.Id, r => r.Title, cancellationToken),
+                (
+                    await db
+                        .Recipes.AsNoTracking()
+                        .Where(r => r.HouseholdId == householdId && asked.Contains(r.Id))
+                        .Select(r => new Recipe
+                        {
+                            Id = r.Id,
+                            Title = r.Title,
+                            YieldNumerator = r.YieldNumerator,
+                            YieldDenominator = r.YieldDenominator,
+                            YieldNumeratorTo = r.YieldNumeratorTo,
+                            YieldDenominatorTo = r.YieldDenominatorTo,
+                            YieldUnit = r.YieldUnit,
+                        })
+                        .ToListAsync(cancellationToken)
+                ).ToDictionary(
+                    r => r.Id,
+                    r => new Domain.Recipes.LinkedRecipe(r.Title, r.ToYield())
+                ),
             cancellationToken
         );
     }

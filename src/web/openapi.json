@@ -18709,6 +18709,17 @@
           "title": {
             "type": "string",
             "description": "That recipe\u0027s title now. Worked out when the recipe is read, never stored."
+          },
+          "scale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The exact factor that makes that recipe produce what the line asks for, from the line\u0027s amount and the recipe\u0027s yield. Omitted when there is none. Worked out when the recipe is read, never stored.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
           }
         }
       },

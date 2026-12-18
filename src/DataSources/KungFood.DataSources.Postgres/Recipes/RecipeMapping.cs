@@ -61,13 +61,7 @@ internal static class RecipeMapping
                 : null
         )
         {
-            Yield = row is { YieldNumerator: not null } or { YieldUnit: not null }
-                ? new Domain.Recipes.RecipeYield(
-                    Fraction(row.YieldNumerator, row.YieldDenominator),
-                    Fraction(row.YieldNumeratorTo, row.YieldDenominatorTo),
-                    row.YieldUnit
-                )
-                : null,
+            Yield = row.ToYield(),
             PrepMinutes = row.PrepMinutes,
             CookMinutes = row.CookMinutes,
             TotalMinutes = row.TotalMinutes,
@@ -83,6 +77,15 @@ internal static class RecipeMapping
                 )
                 : null,
         };
+
+    public static Domain.Recipes.RecipeYield? ToYield(this Recipe row) =>
+        row is { YieldNumerator: not null } or { YieldUnit: not null }
+            ? new Domain.Recipes.RecipeYield(
+                Fraction(row.YieldNumerator, row.YieldDenominator),
+                Fraction(row.YieldNumeratorTo, row.YieldDenominatorTo),
+                row.YieldUnit
+            )
+            : null;
 
     private static Rational? Fraction(BigInteger? numerator, BigInteger? denominator) =>
         numerator is { } n && denominator is { } d ? new Rational(n, d) : null;

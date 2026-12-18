@@ -39,7 +39,7 @@ const ingredientOf = (line: IngredientLineDetail): Ingredient => {
     quantity,
     ...(weight ? { weight } : {}),
     knownFood: line.knownFood ? { id: line.knownFood.id, name: line.knownFood.name, aisle: line.knownFood.aisle } : null,
-    ...(line.subRecipe ? { subRecipe: { id: line.subRecipe.id, title: line.subRecipe.title } } : {}),
+    ...(line.subRecipe ? { subRecipe: { id: line.subRecipe.id, title: line.subRecipe.title, ...(line.subRecipe.scale ? { scale: fraction(line.subRecipe.scale) } : {}) } } : {}),
   }
 }
 

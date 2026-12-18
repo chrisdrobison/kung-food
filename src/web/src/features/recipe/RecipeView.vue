@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { useOnline } from '@/features/export/useOnline'
 import { useRecipeFit } from '@/features/pantry/useRecipeFit'
@@ -24,13 +24,21 @@ import RecipeTags from './RecipeTags.vue'
 import RecipeCopiedFromLine from './RecipeCopiedFromLine.vue'
 import RecipeSourceLine from './RecipeSourceLine.vue'
 import RecipePanels from './RecipePanels.vue'
-import { parseScale, type Recipe } from './recipeView'
+import { isScale, parseScale, type Recipe } from './recipeView'
 import { useRecipeView } from './useRecipeView'
 import { useWakeLock } from './useWakeLock'
 
 const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
 
 const { scale, units, weightUnit } = useRecipeView(props.recipe.id)
+
+const route = useRoute()
+const router = useRouter()
+if (route.query.scale !== undefined) {
+  if (isScale(route.query.scale)) scale.value = route.query.scale
+  void router.replace({ query: { ...route.query, scale: undefined } })
+}
+
 useWakeLock()
 useCookLog(props.recipe.id, props.recipe.cookLog ?? null)
 const timerRunning = hasRunningTimer(props.recipe.id, props.recipe.edits)

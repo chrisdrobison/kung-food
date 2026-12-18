@@ -47,6 +47,7 @@ public static class RecipeCopy
                                     Id = lineIds[l.Id],
                                     SubRecipeId = null,
                                     SubRecipeTitle = null,
+                                    SubRecipeYield = null,
                                 }
                             ),
                         ],
