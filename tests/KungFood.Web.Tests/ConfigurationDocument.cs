@@ -116,7 +116,7 @@ public class ConfigurationDocument
                 $"{type.FullName} has no <summary>; every settings class needs one."
             );
 
-        text.Append($"### {section}\n\n{summary}\n\n");
+        text.Append($"### `{section}`\n\n{summary}\n\n");
         text.Append(
             "| Key | Environment variable | Type | Default | Summary |\n|---|---|---|---|---|\n"
         );

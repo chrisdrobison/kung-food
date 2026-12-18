@@ -11,7 +11,7 @@ Every setting the API and the migrator read, generated from the settings classes
 
 ## Settings
 
-### AppRole
+### `AppRole`
 
 The application's database role, which the migrator creates and the API connects as.
 
@@ -19,7 +19,7 @@ The application's database role, which the migrator creates and the API connects
 |---|---|---|---|---|
 | `AppRole:Password` | `AppRole__Password` | string, secret | required | The migrator alone reads it and sets it as the `kungfood_app` role's password. The API's connection string must use it. |
 
-### BlobStore
+### `BlobStore`
 
 The bucket household blobs go in, bound from the `BlobStore` section.
 
@@ -27,7 +27,7 @@ The bucket household blobs go in, bound from the `BlobStore` section.
 |---|---|---|---|---|
 | `BlobStore:Bucket` | `BlobStore__Bucket` | string | `blobs` | The name of the bucket. |
 
-### ClientMetadata
+### `ClientMetadata`
 
 How client metadata documents are fetched, bound from the `ClientMetadata` section.
 
@@ -39,7 +39,7 @@ How client metadata documents are fetched, bound from the `ClientMetadata` secti
 | `ClientMetadata:DefaultCache` | `ClientMetadata__DefaultCache` | duration (hh:mm:ss) | `00:05:00` | How long a good document is kept when its headers say nothing. |
 | `ClientMetadata:LoopbackOriginForTests` | `ClientMetadata__LoopbackOriginForTests` | string | none | For tests only, and only with `PageFetcher:AllowLoopbackForTests`: the origin of a local server that answers for every allowed host, after the client_id has passed every check. Never set it for a running system. |
 
-### ConnectionStrings
+### `ConnectionStrings`
 
 The connection to the database. Aspire's Npgsql integration reads the same key.
 
@@ -47,7 +47,7 @@ The connection to the database. Aspire's Npgsql integration reads the same key.
 |---|---|---|---|---|
 | `ConnectionStrings:kungfood` | `ConnectionStrings__kungfood` | string, secret | required | The Npgsql connection string of the database. The API connects as the application role `kungfood_app`, the migrator as the database's owner, which creates that role. |
 
-### DataProtection
+### `DataProtection`
 
 The secret that protects the keys sessions and other protected values are made with.
 
@@ -55,7 +55,7 @@ The secret that protects the keys sessions and other protected values are made w
 |---|---|---|---|---|
 | `DataProtection:KeySecret` | `DataProtection__KeySecret` | string, secret, at least 32 characters | required | Seals the data protection keys kept in the database. Changing it signs everyone out. |
 
-### Google
+### `Google`
 
 Sign-in with Google. Leave the whole section out and the site has no Google button.
 
@@ -65,7 +65,7 @@ Sign-in with Google. Leave the whole section out and the site has no Google butt
 | `Google:ClientSecret` | `Google__ClientSecret` | string, secret | none | The client secret of the OAuth client created in Google Cloud. Set together with `ClientId`, or not at all. |
 | `Google:Authority` | `Google__Authority` | string | `https://accounts.google.com` | The identity provider to sign in with. Only for pointing sign-in at a stand-in provider; leave it out to use Google. |
 
-### ImageProcessing
+### `ImageProcessing`
 
 The limits and effort of image processing, bound from the `ImageProcessing` section.
 
@@ -79,7 +79,7 @@ The limits and effort of image processing, bound from the `ImageProcessing` sect
 | `ImageProcessing:MaxDegreeOfParallelism` | `ImageProcessing__MaxDegreeOfParallelism` | integer | `1` | The threads one call may use for resizing and encoding. One keeps a background worker from taking the whole machine. |
 | `ImageProcessing:WebPEffort` | `ImageProcessing__WebPEffort` | integer | `4` | WebP encoder effort, 0 (fastest, largest) to 9 (slowest, smallest). |
 
-### Models
+### `Models`
 
 The `Models` section: which provider answers, the monthly cap, and the routing table.
 
@@ -94,7 +94,7 @@ The `Models` section: which provider answers, the monthly cap, and the routing t
 | `Models:Routing:<key>:<key>:InputPerMillionUsd` | `Models__Routing__<key>__<key>__InputPerMillionUsd` | number | none | The price of a million input tokens, in US dollars. Without it the route is not used. |
 | `Models:Routing:<key>:<key>:OutputPerMillionUsd` | `Models__Routing__<key>__<key>__OutputPerMillionUsd` | number | none | The price of a million output tokens, in US dollars. Without it the route is not used. |
 
-### Models:Anthropic
+### `Models:Anthropic`
 
 The `Models:Anthropic` section.
 
@@ -102,7 +102,7 @@ The `Models:Anthropic` section.
 |---|---|---|---|---|
 | `Models:Anthropic:ApiKey` | `Models__Anthropic__ApiKey` | string, secret | none | The Anthropic API key. With none, the provider counts as not set up. |
 
-### Models:Bedrock
+### `Models:Bedrock`
 
 The `Models:Bedrock` section. Credentials come from the default AWS chain unless a profile is named.
 
@@ -111,7 +111,7 @@ The `Models:Bedrock` section. Credentials come from the default AWS chain unless
 | `Models:Bedrock:Region` | `Models__Bedrock__Region` | string | none | The AWS region of the Bedrock endpoint, such as `us-east-1`. With none, the provider counts as not set up. |
 | `Models:Bedrock:Profile` | `Models__Bedrock__Profile` | string | none | A named profile in the shared AWS config to take credentials from, instead of the default chain. |
 
-### Models:OpenAI
+### `Models:OpenAI`
 
 The `Models:OpenAI` section.
 
@@ -119,7 +119,7 @@ The `Models:OpenAI` section.
 |---|---|---|---|---|
 | `Models:OpenAI:ApiKey` | `Models__OpenAI__ApiKey` | string, secret | none | The OpenAI API key. With none, the provider counts as not set up. |
 
-### Models:OpenAICompatible
+### `Models:OpenAICompatible`
 
 The `Models:OpenAICompatible` section: any service that speaks the chat completions API, such as OpenRouter or Ollama.
 
@@ -128,7 +128,7 @@ The `Models:OpenAICompatible` section: any service that speaks the chat completi
 | `Models:OpenAICompatible:BaseAddress` | `Models__OpenAICompatible__BaseAddress` | string | none | The API root, such as `https://openrouter.ai/api/v1` or `http://localhost:11434/v1`. With none, the provider counts as not set up. |
 | `Models:OpenAICompatible:ApiKey` | `Models__OpenAICompatible__ApiKey` | string, secret | none | The key to send. A service that needs none, such as a local Ollama, can leave it out. |
 
-### OAuth
+### `OAuth`
 
 The keys of the OAuth server that lets an assistant connect to the MCP server.
 
@@ -137,7 +137,7 @@ The keys of the OAuth server that lets an assistant connect to the MCP server.
 | `OAuth:KeySecret` | `OAuth__KeySecret` | string, secret, at least 32 characters | required | What the OAuth server derives its keys from. Changing it ends every connection an assistant has made. |
 | `OAuth:SigningKey` | `OAuth__SigningKey` | string, secret | none | The RSA signing key, PKCS#8 in base64. With none the server makes one on first start and keeps it in the database, sealed with `OAuth:KeySecret`. |
 
-### PageFetcher
+### `PageFetcher`
 
 The limits of a page fetch, bound from the `PageFetcher` section. The defaults are the safe ones.
 
@@ -151,7 +151,7 @@ The limits of a page fetch, bound from the `PageFetcher` section. The defaults a
 | `PageFetcher:UserAgent` | `PageFetcher__UserAgent` | string | `KungFoodImporter/1.0` | Sent as the User-Agent. Its product token, before the slash, is the name robots.txt rules are matched against. |
 | `PageFetcher:AllowLoopbackForTests` | `PageFetcher__AllowLoopbackForTests` | true or false | `false` | For tests only: lets a loopback address be fetched, on any port, so a test can serve a page from a local server. Never set it for a running system; with it on, the fetcher can reach services on its own machine. |
 
-### Passkeys
+### `Passkeys`
 
 Where the site is served from, which the passkeys people sign in with are made for.
 
