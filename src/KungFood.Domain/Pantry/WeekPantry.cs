@@ -3,7 +3,7 @@ using KungFood.Domain.Recipes;
 
 namespace KungFood.Domain.Pantry;
 
-/// <summary>How the pantry takes lines off a week's shopping list ([ADR 0107](../../../doc/decisions/0107-leave-the-pantry-off-a-weeks-list.md)).</summary>
+/// <summary>How the pantry takes lines off a week's shopping list ([ADR 0108](../../../doc/decisions/0108-leave-the-pantry-off-a-weeks-list.md)).</summary>
 public static class WeekPantry
 {
     /// <summary>

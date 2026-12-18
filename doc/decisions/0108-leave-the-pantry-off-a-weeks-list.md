@@ -1,4 +1,4 @@
-# 0107: Leave the pantry off a week's list: the server leaves out the lines the pantry covers with the recipe line rule, and names the foods it left out
+# 0108: Leave the pantry off a week's list: the server leaves out the lines the pantry covers with the recipe line rule, and names the foods it left out
 
 Date: 2026-12-17. Status: accepted.
 

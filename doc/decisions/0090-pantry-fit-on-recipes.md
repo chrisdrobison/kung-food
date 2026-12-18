@@ -34,7 +34,7 @@ One rule in one place means the planner and the recipe page never disagree about
 
 Substitutes of any kind, exact amounts covering the recipe, use-by dates and "expiring soon", an MCP tool, live updates of the marks while a page is open, choosing the staples, taking the pantry off a week's shopping list, and marks in cook mode.
 
-Added later: see [ADR 0107](0107-leave-the-pantry-off-a-weeks-list.md): the pantry taken off a week's shopping list.
+Added later: see [ADR 0108](0108-leave-the-pantry-off-a-weeks-list.md): the pantry taken off a week's shopping list.
 
 ## Not chosen
 

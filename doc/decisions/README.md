@@ -110,4 +110,5 @@ A test fails when a file has no row or a row has no file.
 | [0104](0104-what-is-left-after-cooking.md) | What is left after cooking: code works out the pantry's change, the member confirms it, one call can undo it | pantry, cook log, kitchen, web app | accepted |
 | [0105](0105-suggested-tags.md) | Suggested tags: a model suggests tags for a cookbook's recipes, code guards the answer, the member accepts | cookbooks, recipes, models, web app | accepted |
 | [0106](0106-scale-from-an-ingredient.md) | Scale from an ingredient: the factor is what you have over the line's amount, exact, with a rounding to a sensible multiplier offered | kitchen, recipes, web app | accepted |
-| [0107](0107-leave-the-pantry-off-a-weeks-list.md) | Leave the pantry off a week's list: the server leaves out the lines the pantry covers with the recipe line rule, and names the foods it left out | planning, pantry, shopping, web app | accepted |
+| [0107](0107-container-images.md) | Container images: the SDK builds the API and migrator images, tagged by date and run number, pushed to GitHub by hand | build | accepted |
+| [0108](0108-leave-the-pantry-off-a-weeks-list.md) | Leave the pantry off a week's list: the server leaves out the lines the pantry covers with the recipe line rule, and names the foods it left out | planning, pantry, shopping, web app | accepted |
