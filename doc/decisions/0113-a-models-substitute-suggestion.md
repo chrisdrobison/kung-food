@@ -65,7 +65,7 @@ The same six recipes were then asked once more with the new instructions, for an
 |---|---|---|
 | Lines to buy with a suggestion | 11 of 12 | 11 of 12 |
 | Sentences dropped as over 90 characters | 4 of 11 | 1 of 11 |
-| Suggestions naming alternatives | 6 of 11 | 0 of 11 |
+| Suggestions with more than one food | 7 of 11 | 1 of 11 |
 
 The one sentence still dropped had 91 characters. The one suggestion with two foods was milk and lemon for buttermilk, used together. Saffron again got nothing and the written-in instruction was again not followed. With one food asked for, the second choice is lost: almond is named for pine nuts and walnut is not.
 
