@@ -4,4 +4,10 @@ namespace KungFood.Contracts;
 /// <param name="LineId">The ingredient line's id.</param>
 /// <param name="Fit">On hand, to buy, substitute, staple or unrecognised.</param>
 /// <param name="Substitute">The sentences saying how to use the substitute; null unless <paramref name="Fit"/> is substitute.</param>
-public sealed record RecipeLineFitDetail(Guid LineId, LineFit Fit, string? Substitute);
+/// <param name="Similar">The names of at most two foods on hand that are like the food to buy; empty unless <paramref name="Fit"/> is to buy. The line is still to buy.</param>
+public sealed record RecipeLineFitDetail(
+    Guid LineId,
+    LineFit Fit,
+    string? Substitute,
+    IReadOnlyList<string> Similar
+);

@@ -145,6 +145,33 @@ public class ReadingWhatRecipesNeedFromThePantry
     }
 
     [Test]
+    public async Task Trout_on_hand_is_named_as_similar_to_salmon_until_an_eater_does_not_eat_trout()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var recipe = await App.Recipe(sam, "Poached salmon", "1 lb salmon");
+        var shelf = (await App.AddLocation(sam, "Shelf")).Value.Location("Shelf");
+        await App.Stock(sam, shelf.Id, "trout");
+
+        var one = (
+            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id, Today))
+        ).Value;
+        var robin = (await App.Send<Result<Eater>>(new AddEater(sam, "Robin", []))).Value;
+        await App.Send<Result<Eater>>(
+            new SetEaterFoods(sam, robin.Id, [new("trout", FoodExclusionKind.Allergy)])
+        );
+        var oneAfter = (
+            await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id, Today))
+        ).Value;
+
+        await Assert.That(one.Lines[0].Fit).IsEqualTo(LineFit.ToBuy);
+        await Assert
+            .That(one.Lines[0].Similar)
+            .IsEquivalentTo(["Trout"], CollectionOrdering.Matching);
+        await Assert.That(one.Missing).IsEquivalentTo(["Salmon"], CollectionOrdering.Matching);
+        await Assert.That(oneAfter.Lines[0].Similar).IsEmpty();
+    }
+
+    [Test]
     public async Task A_date_set_in_the_pantry_says_in_both_answers_which_food_is_due_soon()
     {
         var sam = await App.NewHouseholdAsync();

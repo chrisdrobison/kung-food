@@ -1,6 +1,6 @@
 # Documentation site
 
-The public site: the landing page and the docs, built with Docusaurus and served by Firebase Hosting ([ADR 0110](../decisions/0110-documentation-site.md), [plan](../plans/10-docs-site.md)).
+The public site: the landing page and the docs, built with Docusaurus and served by Firebase Hosting ([ADR 0111](../decisions/0111-documentation-site.md), [plan](../plans/10-docs-site.md)).
 
 ## Rules
 

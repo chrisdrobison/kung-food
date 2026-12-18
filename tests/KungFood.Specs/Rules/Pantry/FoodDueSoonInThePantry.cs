@@ -46,6 +46,7 @@ public class FoodDueSoonInThePantry
             PantryRules.OnHand(pantry),
             PantryRules.Out(pantry),
             Substitutes.None,
+            SimilarFoods.None,
             PantryRules.DueSoon(pantry, Today)
         );
 
@@ -174,6 +175,7 @@ public class FoodDueSoonInThePantry
             PantryRules.OnHand(pantry),
             PantryRules.Out(pantry),
             table,
+            SimilarFoods.None,
             PantryRules.DueSoon(pantry, Today)
         );
 

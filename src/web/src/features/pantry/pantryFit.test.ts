@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fewestToBuy, fitStatus, fitWords, soonestFirst, startsTicked, useSoonStatus, useSoonWords } from './pantryFit'
+import { fewestToBuy, fitStatus, fitWords, soonestFirst, similarWords, startsTicked, useSoonStatus, useSoonWords } from './pantryFit'
 
 const fit = (missing: string[], unrecognised = 0, substituted: string[] = [], useSoon: { name: string; useBy: string }[] = []) => ({
   missing,
@@ -152,5 +152,16 @@ describe('the status sentence for food due soon', () => {
   it('says nothing when no recipe has a fit', () => {
     expect(useSoonStatus([undefined])).toBe('')
     expect(useSoonStatus([])).toBe('')
+  })
+})
+
+describe('similarWords', () => {
+  it('names one or two similar foods in lower case after "Similar:"', () => {
+    expect(similarWords(['Trout'])).toBe('Similar: trout')
+    expect(similarWords(['Trout', 'Mackerel'])).toBe('Similar: trout and mackerel')
+  })
+
+  it('says nothing when there is none', () => {
+    expect(similarWords([])).toBe('')
   })
 })

@@ -1,4 +1,4 @@
-# 0110: A documentation site, built with Docusaurus and served by Firebase Hosting
+# 0111: A documentation site, built with Docusaurus and served by Firebase Hosting
 
 Date: 2026-12-17. Status: accepted. Built by issue 399.
 

@@ -27,7 +27,7 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 # The site is built by a target of the Cake build (build/build.cs) through build.ps1, the same way a local run does.
-# The deploy jobs publish that build to Firebase Hosting (ADR 0110).
+# The deploy jobs publish that build to Firebase Hosting (ADR 0111).
 jobs:
   build:
     name: Build
