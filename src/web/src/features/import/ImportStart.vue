@@ -13,8 +13,10 @@ import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import ImportBookmark from './ImportBookmark.vue'
 import ImportQueue from './ImportQueue.vue'
+import { sharedImportOf } from './sharedImport'
 import { fileRefusal, startFileImportOf, startImportOf, startTextImportOf, textMaxLength } from './importSource'
 
+const one = (value: unknown) => (typeof value === 'string' ? value : undefined)
 const router = useRouter()
 const route = useRoute()
 const form = ref<HTMLElement | null>(null)
@@ -25,6 +27,14 @@ const file = ref<File | null>(null)
 const error = ref<string>()
 const alert = ref<string>()
 const working = ref(false)
+
+const shared = sharedImportOf({ title: one(route.query.title), text: one(route.query.text), url: one(route.query.url) })
+if (shared) {
+  source.value = shared.source
+  if (shared.source === 'url') url.value = shared.url
+  text.value = shared.text
+}
+if (['title', 'text', 'url'].some((key) => key in route.query)) void router.replace({ name: 'import-start', query: {} })
 
 watch(
   [file, source],
