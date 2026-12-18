@@ -4,7 +4,7 @@ Date: 2026-12-18. Status: accepted.
 
 ## Context
 
-Issue 421, built with issue 415 ([ADR 0118](0118-sign-in-with-a-password.md)). A person who forgets a password has no way back in. The fix is a link by email, and the app has never sent email. It needs a way to send one, a way to run and test that without sending real mail, and a token that follows [ADR 0014](0014-invitations.md).
+Issue 421, built with issue 415 ([ADR 0119](0119-sign-in-with-a-password.md)). A person who forgets a password has no way back in. The fix is a link by email, and the app has never sent email. It needs a way to send one, a way to run and test that without sending real mail, and a token that follows [ADR 0014](0014-invitations.md).
 
 ## Decision
 
@@ -18,7 +18,7 @@ Issue 421, built with issue 415 ([ADR 0118](0118-sign-in-with-a-password.md)). A
 8. **One answer for a known and an unknown email.** The request endpoint answers 202 whichever it is, and for a refused request and a failed send. A failed send is logged as a warning with the account and the kind of exception, never the address, link, token or the exception's own text, and is not retried.
 9. **The token is in the URL fragment.** The link is `<public origin>/reset-password#<token>`. The transport builds the page address from `PublicOrigin` and the handler adds the fragment, so the token is never sent to a server or written to an access log. The page reads it, keeps it in memory and removes it from the address bar.
 10. **Any account may reset,** with or without a password, so this is also the way back in after a lost passkey. A reset does not sign anyone in and does not touch passkeys or Google links.
-11. **The length rule is the transport's** as in ADR 0118: `POST password/reset` checks `PasswordRules.IsAcceptable` first (400 `password-invalid`, the link unspent), hashes with `PasswordSecrets` and sends `ResetPassword(Token, PasswordHash)`.
+11. **The length rule is the transport's** as in ADR 0119: `POST password/reset` checks `PasswordRules.IsAcceptable` first (400 `password-invalid`, the link unspent), hashes with `PasswordSecrets` and sends `ResetPassword(Token, PasswordHash)`.
 
 ## Costs accepted
 

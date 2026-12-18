@@ -1,4 +1,4 @@
-# 0118: A password is a third way in, hashed in the transport and locked after five wrong ones
+# 0119: A password is a third way in, hashed in the transport and locked after five wrong ones
 
 Date: 2026-12-18. Status: accepted.
 

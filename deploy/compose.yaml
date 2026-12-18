@@ -1,0 +1,89 @@
+# Kung Food on one machine. Copy .env.example to .env, fill it in, then: docker compose up -d
+# The guide: https://kungfood.dev/docs/self-hosting
+# ./build.ps1 Test-Compose starts this file with images built from the commit, so keep it in step with the code.
+name: kung-food
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kungfood
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kungfood"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  blobstore:
+    image: versity/versitygw:v1.12.0
+    restart: unless-stopped
+    command: ["posix", "/data"]
+    environment:
+      ROOT_ACCESS_KEY_ID: ${BLOB_ACCESS_KEY:?Set BLOB_ACCESS_KEY in .env}
+      ROOT_SECRET_ACCESS_KEY: ${BLOB_SECRET_KEY:?Set BLOB_SECRET_KEY in .env}
+    volumes:
+      - blobs:/data
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "7070"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Makes the private bucket once; the API never creates one.
+  blob-bucket:
+    image: amazon/aws-cli:2.44.3
+    depends_on:
+      blobstore:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${BLOB_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${BLOB_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        aws --endpoint-url http://blobstore:7070 s3api head-bucket --bucket blobs 2>/dev/null
+        || aws --endpoint-url http://blobstore:7070 s3api create-bucket --bucket blobs
+
+  migrator:
+    image: ghcr.io/chrisdrobison/kung-food-migrator:${KUNG_FOOD_TAG:?Set KUNG_FOOD_TAG in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__kungfood: Host=postgres;Database=kungfood;Username=postgres;Password=${POSTGRES_PASSWORD}
+      AppRole__Password: ${KUNGFOOD_APP_PASSWORD:?Set KUNGFOOD_APP_PASSWORD in .env}
+
+  api:
+    image: ghcr.io/chrisdrobison/kung-food:${KUNG_FOOD_TAG}
+    restart: unless-stopped
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      blob-bucket:
+        condition: service_completed_successfully
+    ports:
+      - ${KUNG_FOOD_PORT:-127.0.0.1:8080}:8080
+    env_file:
+      - path: api.env
+        required: false
+    environment:
+      ConnectionStrings__kungfood: Host=postgres;Database=kungfood;Username=kungfood_app;Password=${KUNGFOOD_APP_PASSWORD}
+      AWS__ServiceURL: http://blobstore:7070
+      AWS__AuthenticationRegion: us-east-1
+      AWS_ACCESS_KEY_ID: ${BLOB_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${BLOB_SECRET_KEY}
+      Passkeys__ServerDomain: ${KUNG_FOOD_HOST:?Set KUNG_FOOD_HOST in .env}
+      Passkeys__Origins__0: ${KUNG_FOOD_ORIGIN:-https://${KUNG_FOOD_HOST}}
+      OAuth__KeySecret: ${OAUTH_KEY_SECRET:?Set OAUTH_KEY_SECRET in .env}
+      DataProtection__KeySecret: ${DATA_PROTECTION_KEY_SECRET:?Set DATA_PROTECTION_KEY_SECRET in .env}
+      # Trusts X-Forwarded-Proto from the reverse proxy, so Google sign-in builds https addresses.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+
+volumes:
+  postgres:
+  blobs:

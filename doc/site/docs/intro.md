@@ -47,6 +47,8 @@ The [glossary](https://github.com/chrisdrobison/kung-food/blob/main/doc/GLOSSARY
 
 ## Where next
 
+- [Self-hosting](self-hosting/index.md): run it on your own server.
+- [Connect Claude or ChatGPT](connect.md): use it from your own assistant.
 - [Architecture](architecture.md): how the system is put together.
 - [Contributing](contributing.md): set up, build and send a change.
 - [Testing](testing.md): which tests go where.

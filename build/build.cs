@@ -260,6 +260,28 @@ Task("Image-Tag")
             System.IO.File.AppendAllLines(output, [$"tag={tag}"]);
     });
 
+// Publishes both images and returns their references; without a registry they go to the local Docker.
+List<string> PublishImages(string tag, string registry, string prefix)
+{
+    var published = new List<string>();
+    foreach (var image in images)
+    {
+        var repository = prefix.Length > 0 ? $"{prefix}/{image.Name}" : image.Name;
+        var target = registry.Length > 0 ? $"-p:ContainerRegistry={registry} " : "";
+        // PublishRepositoryUrl labels the image with the repository and commit, which links a GitHub package to its repository.
+        Run(
+            "dotnet",
+            $"publish {image.Project} --configuration Release -t:PublishContainer -p:PregeneratedWolverine=true -p:PublishRepositoryUrl=true "
+                + $"{target}-p:ContainerRepository={repository} -p:ContainerImageTag={tag} -p:ContainerVersion={tag} "
+                + $"\"-p:ContainerTitle={image.Name}\" \"-p:ContainerDescription={image.Description}\""
+        );
+        published.Add(
+            registry.Length > 0 ? $"{registry}/{repository}:{tag}" : $"{repository}:{tag}"
+        );
+    }
+    return published;
+}
+
 Task("Publish-Images")
     .Description(
         "Builds the API and migrator images, tagged <yyyy.MM.dd>.<build number>, or --tag. --registry and --repository-prefix push them; without, they go to the local Docker."
@@ -272,22 +294,7 @@ Task("Publish-Images")
         // Registries take lower-case repository names only; a GitHub owner may have capitals.
         var prefix = Argument("repository-prefix", "").ToLowerInvariant();
 
-        var published = new List<string>();
-        foreach (var image in images)
-        {
-            var repository = prefix.Length > 0 ? $"{prefix}/{image.Name}" : image.Name;
-            var target = registry.Length > 0 ? $"-p:ContainerRegistry={registry} " : "";
-            // PublishRepositoryUrl labels the image with the repository and commit, which links a GitHub package to its repository.
-            Run(
-                "dotnet",
-                $"publish {image.Project} --configuration Release -t:PublishContainer -p:PregeneratedWolverine=true -p:PublishRepositoryUrl=true "
-                    + $"{target}-p:ContainerRepository={repository} -p:ContainerImageTag={tag} -p:ContainerVersion={tag} "
-                    + $"\"-p:ContainerTitle={image.Name}\" \"-p:ContainerDescription={image.Description}\""
-            );
-            published.Add(
-                registry.Length > 0 ? $"{registry}/{repository}:{tag}" : $"{repository}:{tag}"
-            );
-        }
+        var published = PublishImages(tag, registry, prefix);
 
         foreach (var reference in published)
             Information($"Published {reference}");
@@ -296,6 +303,112 @@ Task("Publish-Images")
                 summary,
                 ["## Images", "", .. published.Select(reference => $"- `{reference}`"), ""]
             );
+    });
+
+// deploy/compose.yaml run with images of this commit, so the self-hosting guide cannot drift from the code (ADR 0118).
+Task("Test-Compose")
+    .Description(
+        "Builds the images, starts deploy/compose.yaml with them, checks the API answers, then removes it all. Needs Docker."
+    )
+    .IsDependentOn("Generate-Code")
+    .Does(async () =>
+    {
+        const string tag = "compose-check";
+        const string origin = "http://localhost:18080";
+        foreach (var reference in PublishImages(tag, "", ""))
+            Run("docker", $"tag {reference} ghcr.io/chrisdrobison/{reference}");
+
+        string Secret() =>
+            Convert
+                .ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
+                .ToLowerInvariant();
+        var folder = root.Combine("artifacts/compose-check");
+        EnsureDirectoryExists(folder);
+        var envFile = folder.CombineWithFilePath(".env");
+        System.IO.File.WriteAllLines(
+            envFile.FullPath,
+            [
+                $"KUNG_FOOD_TAG={tag}",
+                "KUNG_FOOD_HOST=localhost",
+                $"KUNG_FOOD_ORIGIN={origin}",
+                "KUNG_FOOD_PORT=127.0.0.1:18080",
+                $"POSTGRES_PASSWORD={Secret()}",
+                $"KUNGFOOD_APP_PASSWORD={Secret()}",
+                $"BLOB_ACCESS_KEY={Secret()[..20]}",
+                $"BLOB_SECRET_KEY={Secret()}",
+                $"OAUTH_KEY_SECRET={Secret()}",
+                $"DATA_PROTECTION_KEY_SECRET={Secret()}",
+            ]
+        );
+        var compose =
+            $"compose --project-name kung-food-check --file deploy/compose.yaml --env-file {envFile.FullPath}";
+
+        try
+        {
+            // Returns once the migrator and the bucket job have succeeded and the API has started.
+            Run("docker", $"{compose} up --detach");
+
+            using var http = new HttpClient { BaseAddress = new Uri(origin) };
+            var deadline = DateTime.UtcNow.AddMinutes(2);
+            while (true)
+            {
+                try
+                {
+                    // Healthy means the database and the bucket answer.
+                    if ((await http.GetAsync("/health")).IsSuccessStatusCode)
+                        break;
+                }
+                catch (HttpRequestException) { }
+                if (DateTime.UtcNow > deadline)
+                    throw new CakeException(
+                        "The API's /health did not answer 200 within 2 minutes."
+                    );
+                await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(2));
+            }
+
+            var page = await http.GetAsync("/");
+            if (
+                !page.IsSuccessStatusCode
+                || page.Content.Headers.ContentType?.MediaType != "text/html"
+            )
+                throw new CakeException(
+                    $"/ answered {(int)page.StatusCode} {page.Content.Headers.ContentType}, not the web app."
+                );
+
+            using var metadata = System.Text.Json.JsonDocument.Parse(
+                await http.GetStringAsync("/.well-known/oauth-authorization-server")
+            );
+            var issuer = metadata.RootElement.GetProperty("issuer").GetString()?.TrimEnd('/');
+            if (issuer != origin)
+                throw new CakeException($"The OAuth issuer is {issuer}, not {origin}.");
+
+            Information(
+                "The compose file starts Kung Food: /health, / and the OAuth issuer are right."
+            );
+        }
+        catch
+        {
+            StartProcess(
+                "docker",
+                new ProcessSettings
+                {
+                    Arguments = $"{compose} logs --no-color",
+                    WorkingDirectory = root,
+                }
+            );
+            throw;
+        }
+        finally
+        {
+            StartProcess(
+                "docker",
+                new ProcessSettings
+                {
+                    Arguments = $"{compose} down --volumes --remove-orphans",
+                    WorkingDirectory = root,
+                }
+            );
+        }
     });
 
 Task("Test-Integration")

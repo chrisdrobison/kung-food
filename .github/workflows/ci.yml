@@ -345,6 +345,29 @@ jobs:
           path: TestResults/
           if-no-files-found: ignore
 
+  compose:
+    name: Compose
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj', 'build/build.cs') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: ./build.ps1 Test-Compose --configuration Release
+
   web-checks:
     name: Web checks
     needs: changes
