@@ -337,7 +337,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
         "Checks meals you chose against the app's hard rules, saving nothing; call it before commit_week_plan. Give 1 to 21 meals as commit_week_plan takes them (day, recipeId, optional eaterIds), and optionally a time limit for some days. "
             + "For each meal it answers every fault with its kind, whether it is blocking or a warning, the eater and food or the minutes: "
             + "an allergy (blocking: commit_week_plan refuses the whole plan), a food an eater avoids, a recipe over that day's time limit, or a recipe an eater refused at their last two verdicts (warnings). "
-            + "Only the ingredient lines the catalogue recognises are checked, so an answer with no fault does not mean a meal is safe. Read-only."
+            + "Read-only."
     )]
     public async Task<CallToolResult> ValidatePlan(
         [Description("The meals to check, 1 to 21, as commit_week_plan takes them.")]

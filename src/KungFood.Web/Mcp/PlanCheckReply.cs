@@ -7,9 +7,6 @@ namespace KungFood.Web.Mcp;
 
 internal static class PlanCheckReply
 {
-    private const string Limits =
-        "Only the ingredient lines the catalogue recognises are checked against what each eater does not eat, so a plan with no fault is not promised safe.";
-
     public static CallToolResult From(IReadOnlyList<CheckedMeal> meals)
     {
         var output = new PlanCheckOutput(
@@ -22,8 +19,7 @@ internal static class PlanCheckReply
                     m.Title,
                     [.. m.Faults.Select(Fault)]
                 )),
-            ],
-            Limits
+            ]
         );
         return McpReply.Success(Text(output), output);
     }
@@ -64,7 +60,7 @@ internal static class PlanCheckReply
                 ? "commit_week_plan would refuse this plan: a meal has an allergy conflict."
             : check.Meals.Any(m => m.Faults.Count > 0)
                 ? "commit_week_plan would accept this plan; the warnings are for the person to weigh."
-            : "No fault was found in the ingredient lines the catalogue recognises."
+            : "No fault was found."
         );
         foreach (var meal in check.Meals)
         {
@@ -74,7 +70,6 @@ internal static class PlanCheckReply
                     $"     {(fault.Blocking ? "blocking" : "warning")}: {fault.Message}"
                 );
         }
-        text.Append(check.Limits);
         return text.ToString();
     }
 }

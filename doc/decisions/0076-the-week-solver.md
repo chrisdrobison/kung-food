@@ -27,7 +27,7 @@ What a recipe gives the planner today: its total time when it has one, its tags,
    | The recipe's total time is over the night's budget | `OverTime` | never proposed | warning |
    | An eater of that night refused it at both of their two latest verdicts on it | `RefusedTwice` | never proposed | warning |
 
-   A recipe with no total time passes a budget and loses 2 points on that night. One refusal is not a rule; it stays -8 points. The limits of ADR 0057 stand: only lines the catalogue recognises are checked, and no wording promises that a meal is safe.
+   A recipe with no total time passes a budget and loses 2 points on that night. One refusal is not a rule; it stays -8 points. Only lines the catalogue recognises are checked (ADR 0057).
 
 4. **The plan check** (issue 310). `PlanCheck.Check(meals, facts)` answers, per meal, its faults with the eater and the food or the minutes. Only `Allergy` is blocking. `commit_week_plan` ([ADR 0063](0063-mcp-week-plan-tools.md)) and accepting a proposal refuse a plan with a blocking fault, all or nothing, naming each. A read-only MCP tool `validate_plan` gives the same answer and saves nothing. Adding or changing a meal by hand in the app is not refused: the person sees the warning of [ADR 0059](0059-food-warnings-on-the-week-plan.md) and decides. An assistant's plan is checked harder than a person's because a person approved nothing in it yet (hard rule 3).
 

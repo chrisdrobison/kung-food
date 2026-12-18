@@ -44,7 +44,7 @@ public class McpPlanningOverTheApi
         );
 
     private static WeekPlanView Week(params PlannedMealView[] meals) =>
-        new(Monday, [], meals, null, false);
+        new(Monday, [], meals, null);
 
     private static Task<McpAnswer> Commit(
         McpSite site,
@@ -129,10 +129,7 @@ public class McpPlanningOverTheApi
         await Assert.That(days[0].GetProperty("budgetMinutes").GetInt32()).IsEqualTo(30);
         await Assert.That(answer.Text).Contains(Robin.ToString()).And.Contains("up to 30 minutes");
         await Assert.That(answer.Structured.GetProperty("leftOut").GetInt32()).IsEqualTo(2);
-        await Assert
-            .That(answer.Structured.GetProperty("limits").GetString())
-            .Contains("recognises");
-        await Assert.That(answer.Text).Contains("Dal").And.Contains("recognises");
+        await Assert.That(answer.Text).Contains("Dal");
         await Assert.That(answer.Text).Contains("nothing has been planned");
     }
 
@@ -857,7 +854,7 @@ public class McpPlanningOverTheApi
     }
 
     [Test]
-    public async Task Validate_with_no_fault_says_none_was_found_in_the_lines_it_recognises_and_never_that_the_plan_is_safe()
+    public async Task Validate_with_no_fault_says_none_was_found()
     {
         using var site = new McpSite();
         var token = site.Token(AccessTokenPermissions.ReadOnly);
@@ -875,11 +872,7 @@ public class McpPlanningOverTheApi
         );
 
         await Assert.That(answer.Structured.GetProperty("wouldBeRefused").GetBoolean()).IsFalse();
-        await Assert
-            .That(answer.Text)
-            .Contains("No fault was found in the ingredient lines the catalogue recognises")
-            .And.Contains("not promised safe");
-        await Assert.That(answer.Text.ToLowerInvariant()).DoesNotContain("is safe");
+        await Assert.That(answer.Text).Contains("No fault was found.");
     }
 
     [Test]

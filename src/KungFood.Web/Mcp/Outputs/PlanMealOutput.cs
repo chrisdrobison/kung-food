@@ -6,7 +6,7 @@ namespace KungFood.Web.Mcp.Outputs;
 /// <param name="Eaters">Who eats it, by name.</param>
 /// <param name="Outcome">none, cooked or not-cooked.</param>
 /// <param name="Verdicts">For a cooked meal, each eater's verdict such as "Sam: loved".</param>
-/// <param name="FoodConflicts">Foods in the recipe that one of the meal's eaters does not eat, such as "Sam: peanuts (allergy)". Only foods the catalogue recognises are checked, so none is not a promise of safety.</param>
+/// <param name="FoodConflicts">Foods in the recipe that one of the meal's eaters does not eat, such as "Sam: peanuts (allergy)".</param>
 /// <param name="RecipeDeleted">True when the recipe was deleted since it was planned; the title is the one kept.</param>
 internal sealed record PlanMealOutput(
     Guid Id,

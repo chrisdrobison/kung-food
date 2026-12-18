@@ -42,7 +42,4 @@ public sealed record Recipe(
 
     /// <summary>Foods on its lines that an eater does not eat, worked out when a handler reads the recipe. Null when it was not worked out; never stored.</summary>
     public IReadOnlyList<Eaters.RecipeFoodConflict>? FoodConflicts { get; init; }
-
-    /// <summary>Whether any current eater of the household has a food they do not eat; worked out with <see cref="FoodConflicts"/>.</summary>
-    public bool? HouseholdAvoidsFoods { get; init; }
 }

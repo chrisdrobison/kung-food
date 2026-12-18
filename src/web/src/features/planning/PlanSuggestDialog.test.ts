@@ -12,7 +12,7 @@ import PlanSuggestDialog from './PlanSuggestDialog.vue'
 vi.mock('@/features/live/liveHub', async () => await import('@/test/liveHubFake'))
 vi.mock('@/features/pantry/pantrySource', () => ({ loadPantry: vi.fn(), failureMessage: () => 'Could not read the pantry.', isGone: () => false }))
 
-const week = { week: '2026-12-14', eaters: [{ id: 'e1', name: 'Sam' }], meals: [], addedToShoppingAt: null, householdAvoidsFoods: false } as unknown as WeekPlanDetail
+const week = { week: '2026-12-14', eaters: [{ id: 'e1', name: 'Sam' }], meals: [], addedToShoppingAt: null } as unknown as WeekPlanDetail
 const stocked = (state: 'Have' | 'Low' | 'Out'): PantryDetail =>
   ({ version: 1, locations: [{ id: 'l1', name: 'Shelf', stock: [{ id: 's1', foodId: 'rice', name: 'Rice', state, amount: null }] }] }) as unknown as PantryDetail
 const proposal = {

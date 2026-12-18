@@ -394,9 +394,7 @@ public class McpOverTheApi
         );
         var pizza = Meal(Wednesday.AddDays(1), PlannedMealKind.EatingOut, null, "Pizza night");
         site.Answer<GetWeekPlan>(
-            Result.Ok(
-                new WeekPlanView(new DateOnly(2026, 12, 7), [], [pancakes, pizza], null, false)
-            )
+            Result.Ok(new WeekPlanView(new DateOnly(2026, 12, 7), [], [pancakes, pizza], null))
         );
 
         var answer = await site.CallAsync(token, "get_week_plan", new { date = "2026-12-10" });
@@ -429,7 +427,7 @@ public class McpOverTheApi
         using var site = new McpSite();
         var token = site.Token();
         site.Answer<GetWeekPlan>(
-            Result.Ok(new WeekPlanView(new DateOnly(2026, 12, 7), [], [], null, false))
+            Result.Ok(new WeekPlanView(new DateOnly(2026, 12, 7), [], [], null))
         );
 
         var answer = await site.CallAsync(token, "get_week_plan");
@@ -536,7 +534,7 @@ public class McpOverTheApi
         site.Answer<ListRecipes>(Result.Ok(Listings()));
         site.Answer<GetScaledRecipe>(Result.Fail<ScaledRecipe>(new NoSuchRecipe()));
         site.Answer<GetWeekPlan>(
-            Result.Ok(new WeekPlanView(new DateOnly(2026, 12, 7), [], [], null, false))
+            Result.Ok(new WeekPlanView(new DateOnly(2026, 12, 7), [], [], null))
         );
         site.Answer<ProposeWeek>(Result.Ok(new WeekProposal([])));
         site.Answer<GetShoppingList>(Result.Ok(new ShoppingListView([], 0)));

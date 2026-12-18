@@ -79,8 +79,7 @@ internal static class WeekPlanCommitReply
                     conflict
                         .Meal.Faults.Where(f => f.Blocking)
                         .Select(f => PlanCheckReply.Describe(f.Fault))
-                )
-                    + $" ({conflict.Meal.Title}); change who eats it or choose another recipe. Only ingredient lines the catalogue recognises are checked.",
+                ) + $" ({conflict.Meal.Title}); change who eats it or choose another recipe.",
                 NoSuchPlannedMeal =>
                     "leftovers are of a recipe meal the week holds, and it holds none of that recipe; add the meal in the same call or an earlier one.",
                 LeftoversBeforeSource =>

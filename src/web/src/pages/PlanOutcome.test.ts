@@ -48,7 +48,6 @@ const plan = (meals: PlannedMealDetail[], date = monday): WeekPlanDetail => ({
   ],
   meals,
   addedToShoppingAt: null,
-  householdAvoidsFoods: false,
 })
 
 let current: WeekPlanDetail
