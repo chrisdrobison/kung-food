@@ -141,7 +141,7 @@ export const weightUnitOptions: { label: string; value: WeightUnit }[] = [
 ]
 
 /** A factor kept as text: a whole number or a fraction, above zero. */
-export const isScale = (value: unknown): value is string => typeof value === 'string' && /^[1-9]\d{0,8}(\/[1-9]\d{0,8})?$/.test(value)
+export const isScale = (value: unknown): value is string => typeof value === 'string' && /^[1-9]\d{0,29}(\/[1-9]\d{0,29})?$/.test(value)
 
 export function parseScale(value: string) {
   const [numerator, denominator = '1'] = value.split('/')

@@ -109,3 +109,4 @@ A test fails when a file has no row or a row has no file.
 | [0103](0103-likely-duplicates-in-a-cookbook.md) | Likely duplicates in a cookbook: code compares the recipes, the member removes the extra ones | cookbooks, imports, web app | accepted |
 | [0104](0104-what-is-left-after-cooking.md) | What is left after cooking: code works out the pantry's change, the member confirms it, one call can undo it | pantry, cook log, kitchen, web app | accepted |
 | [0105](0105-suggested-tags.md) | Suggested tags: a model suggests tags for a cookbook's recipes, code guards the answer, the member accepts | cookbooks, recipes, models, web app | accepted |
+| [0106](0106-scale-from-an-ingredient.md) | Scale from an ingredient: the factor is what you have over the line's amount, exact, with a rounding to a sensible multiplier offered | kitchen, recipes, web app | accepted |

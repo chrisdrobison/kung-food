@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import { equals, ratioToString, servingsFactor, type Ratio } from '@/kitchen'
+import AppButton from '@/ui/AppButton.vue'
+import ScaleFromIngredientDialog from './ScaleFromIngredientDialog.vue'
 import ServingsStepper from './ServingsStepper.vue'
-import { parseScale, scaleOptions, type RecipeYield } from './recipeView'
+import { parseScale, scaleOptions, type IngredientGroup, type RecipeYield } from './recipeView'
+import { anchorLines } from './scaleFromIngredient'
 import { factorWords, servingsAt, servingsBase, servingsLabel } from './servings'
 
-const props = defineProps<{ recipeYield?: RecipeYield; large?: boolean }>()
+const props = defineProps<{ recipeYield?: RecipeYield; groups?: IngredientGroup[]; large?: boolean; portal?: string }>()
 const scale = defineModel<string>({ required: true })
+
+const fromOpen = ref(false)
+const lines = computed(() => anchorLines(props.groups ?? []))
 
 const factor = computed(() => parseScale(scale.value))
 const base = computed(() => servingsBase(props.recipeYield))
@@ -33,5 +39,9 @@ function setServings(wanted: Ratio) {
     <ServingsStepper v-if="recipeYield && servings" :label="servingsLabel(recipeYield)" :servings="servings" @set="setServings" />
     <AppSegmentedControl v-model="choice" label="Scale" :options="scaleOptions" :large="large" />
     <p v-if="words" class="text-sm text-ink-muted" data-scale-words>Scaled by {{ words }}</p>
+    <div v-if="lines.length">
+      <AppButton variant="quiet" label="Scale from what you have" data-scale-from @click="fromOpen = true" />
+      <ScaleFromIngredientDialog v-model:open="fromOpen" :lines="lines" :portal="portal" @scale="(value) => (scale = ratioToString(value))" />
+    </div>
   </div>
 </template>

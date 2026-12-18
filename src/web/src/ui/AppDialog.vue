@@ -7,6 +7,8 @@ const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{
   title: string
   description?: string
+  /** A selector for where the dialog is drawn instead of the page body, such as cook mode's night scope. */
+  portal?: string
   /** Where focus goes when the dialog closes, instead of back to what opened it; return nothing to use the default. */
   focusAfterClose?: () => HTMLElement | null | undefined
 }>()
@@ -22,7 +24,7 @@ const content = computed(() => ({
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="title" :description="description" :close="false" :content="content" :ui="{ content: 'max-w-md' }">
+  <UModal v-model:open="open" :title="title" :description="description" :close="false" :portal="portal ?? true" :content="content" :ui="{ content: 'max-w-md' }">
     <template #body>
       <slot />
     </template>
