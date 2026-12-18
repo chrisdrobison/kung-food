@@ -32,6 +32,7 @@ jobs:
       build: ${{ steps.filter.outputs.build }}
       decisions: ${{ steps.filter.outputs.decisions }}
       problems: ${{ steps.filter.outputs.problems }}
+      config: ${{ steps.filter.outputs.config }}
     steps:
       - id: filter
         if: github.event_name == 'pull_request'
@@ -54,6 +55,8 @@ jobs:
               - 'doc/decisions/**'
             problems:
               - 'doc/problems.md'
+            config:
+              - 'doc/site/docs/configuration/reference.md'
 
   build:
     name: Build
@@ -292,7 +295,7 @@ jobs:
   web-host-tests:
     name: Web host tests
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true' || needs.changes.outputs.problems == 'true'
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true' || needs.changes.outputs.problems == 'true' || needs.changes.outputs.config == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

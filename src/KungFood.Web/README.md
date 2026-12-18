@@ -17,6 +17,7 @@ The API host and the composition root. It serves the HTTP API, the OpenAPI docum
 6. The committed OpenAPI document `src/web/openapi.json` matches what this project serves (`OpenApiContract`).
 7. Production starts from pre-generated Wolverine code. `Internal/Generated` is written by `./build.ps1 Generate-Code`, never committed, and compiled in only by `./build.ps1 Publish-Web` and `./build.ps1 Publish-Images` (`PregeneratedWolverine=true`); `Program.cs` sets `ApplicationAssembly` to this assembly and ends in `RunJasperFxCommands` ([ADR 0066](../../doc/decisions/0066-pre-generated-handler-code-in-production.md)). `ProductionStart` in the Integration tier proves it.
 8. The root holds `Program.cs` and `AssemblyInfo.cs` only. Every other file goes in a folder named for what it holds (`WebLayoutRules`, hard rule 17).
+9. Settings are read through a class with a `Section` constant, never by key. `doc/site/docs/configuration/reference.md` is generated from those classes (`ConfigurationDocument`, `./build.ps1 Generate-Config`).
 
 ## Where things go
 

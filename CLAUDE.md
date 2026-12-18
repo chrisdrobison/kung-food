@@ -71,6 +71,7 @@ From the repository root. Every check is a target in `build/build.cs`, run throu
 ./build.ps1 Docs-Build         # typecheck and build the documentation site in doc/site; broken links fail it
 ./build.ps1 Docs-Serve         # the documentation site's dev server
 ./build.ps1 Generate-Problems  # rewrite doc/problems.md from src/KungFood.Web/Problems/Problems.cs after a problem changes
+./build.ps1 Generate-Config    # rewrite doc/site/docs/configuration/reference.md from the settings classes and the AppHost after a setting changes
 ./build.ps1 Test-Integration   # real Postgres and blob store; Docker, and no system running
 ./build.ps1 Install-Browser    # once: Chromium for the acceptance tier
 ./build.ps1 Test-Acceptance    # Gherkin journeys in a browser; Docker, ACCEPTANCE_HEADED=1 shows it

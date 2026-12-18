@@ -15,12 +15,15 @@ internal static class AuthHosting
 
     public static WebApplicationBuilder AddAuth(this WebApplicationBuilder builder)
     {
-        var serverDomain = builder.Configuration["Passkeys:ServerDomain"]
+        var passkeys = builder
+            .Configuration.GetSection(PasskeysOptions.Section)
+            .Get<PasskeysOptions>()
+            ?? new PasskeysOptions();
+        var serverDomain = passkeys.ServerDomain
             ?? throw new InvalidOperationException(
                 "Configuration 'Passkeys:ServerDomain' is missing."
             );
-        var origins = builder.Configuration.GetSection("Passkeys:Origins").Get<string[]>()
-            is { Length: > 0 } configured
+        var origins = passkeys.Origins is { Length: > 0 } configured
             ? new HashSet<string>(configured, StringComparer.OrdinalIgnoreCase)
             : throw new InvalidOperationException("Configuration 'Passkeys:Origins' is missing.");
 

@@ -20,7 +20,10 @@ public static class PostgresMessageStore
         string schema = DefaultSchema
     )
     {
-        var connectionString = configuration.GetConnectionString(PostgresServices.DatabaseName)
+        var connectionString = configuration
+            .GetSection(PostgresConnectionOptions.Section)
+            .Get<PostgresConnectionOptions>()
+            ?.KungFood
             ?? throw new InvalidOperationException(
                 $"Connection string '{PostgresServices.DatabaseName}' is missing."
             );

@@ -118,3 +118,4 @@ A test fails when a file has no row or a row has no file.
 | [0112](0112-ci-runs-what-a-pull-request-can-affect.md) | CI runs only the jobs a pull request can affect; a push to main runs them all | build | accepted |
 | [0113](0113-a-models-substitute-suggestion.md) | A model's substitute suggestion: asked once when the member presses a button, for the to-buy lines only, answered by line and guarded by code, kept only while the page is open | pantry, recipes, models, web app | accepted |
 | [0114](0114-docs-site-publishes-only-the-screenshots-it-uses.md) | The documentation site publishes only the screenshots its pages name, copied at build | docs, build | accepted |
+| [0115](0115-configuration-reference-generated-from-settings-classes.md) | The configuration reference is generated from settings classes, which hold every key the API and migrator read | docs, build, auth | accepted |
