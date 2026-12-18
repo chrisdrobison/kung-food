@@ -194,7 +194,6 @@ public class SharingACookbook
 
         await Assert.That(read.FoodConflicts!.Select(c => c.FoodId)).IsEquivalentTo(["peanut"]);
         await Assert.That(read.FoodConflicts!.Select(c => c.EaterName)).IsEquivalentTo(["Robin"]);
-        await Assert.That(read.HouseholdAvoidsFoods).IsTrue();
     }
 
     [Test]

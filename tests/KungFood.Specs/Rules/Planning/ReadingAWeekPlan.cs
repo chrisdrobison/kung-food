@@ -278,17 +278,10 @@ public class ReadingAWeekPlan
     }
 
     [Test]
-    public async Task The_week_says_when_it_was_added_to_the_shopping_list_and_whether_anyone_keeps_a_food()
+    public async Task The_week_says_when_it_was_added_to_the_shopping_list()
     {
         var plan = WeekPlanRules.AddedToShopping(Planned(EatingOut(Day(1))), Noon);
-        var avoiding = Sam with
-        {
-            FoodExclusions = [new EaterFoodExclusion("peanut", FoodExclusionKind.Allergy)],
-        };
 
         await Assert.That(Read(plan).AddedToShoppingAt).IsEqualTo(Noon);
-        await Assert.That(Read(plan).HouseholdAvoidsFoods).IsFalse();
-        await Assert.That(Read(plan, null, null, avoiding, Robin).HouseholdAvoidsFoods).IsTrue();
-        await Assert.That(Read(Empty, null, null, avoiding).HouseholdAvoidsFoods).IsTrue();
     }
 }

@@ -80,7 +80,7 @@ public class WeekPlansOverTheApi
         );
 
     private static WeekPlanView Week(params PlannedMealView[] meals) =>
-        new(Monday, Eaters, meals, null, false);
+        new(Monday, Eaters, meals, null);
 
     private static EdgeOnlySite Site()
     {
@@ -116,7 +116,6 @@ public class WeekPlansOverTheApi
         await Assert
             .That(week.GetProperty("addedToShoppingAt").ValueKind)
             .IsEqualTo(JsonValueKind.Null);
-        await Assert.That(week.GetProperty("householdAvoidsFoods").GetBoolean()).IsFalse();
         await Assert
             .That(week.GetProperty("eaters").GetRawText())
             .IsEqualTo($$"""[{"id":"{{Sam}}","name":"Sam"},{"id":"{{Robin}}","name":"Robin"}]""");

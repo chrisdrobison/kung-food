@@ -4,7 +4,6 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { NewPlannedMeal, PlannedMealDetail, WeekPlanDetail } from '@/api'
 import CalendarFeedDialog from '@/features/calendar/CalendarFeedDialog.vue'
 import { useOnline } from '@/features/export/useOnline'
-import { conflictsLimit } from '@/features/household/foodLimits'
 import PlanAddDialog from '@/features/planning/PlanAddDialog.vue'
 import PlanLeftoversDialog from '@/features/planning/PlanLeftoversDialog.vue'
 import PlannedMealRow from '@/features/planning/PlannedMealRow.vue'
@@ -242,7 +241,6 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
             />
           </li>
         </ol>
-        <p v-if="week.householdAvoidsFoods" class="text-sm text-ink-muted" data-plan-conflicts-limit>{{ conflictsLimit }}</p>
       </div>
     </template>
 

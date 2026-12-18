@@ -132,7 +132,7 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     /// <remarks>
     /// The list is checked whole and kept whole or not at all: an empty list clears it. A food is a catalogue food by its id (see the foods
     /// search) and covers exactly that food. The planner leaves out recipes with a line the catalogue matches to a listed food, and the recipe
-    /// page names them. Only the catalogue's matches count, so no warning is not a promise that a recipe is safe.
+    /// page names them.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="eaterId">The eater's id. A member's is their account id.</param>

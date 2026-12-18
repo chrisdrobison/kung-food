@@ -33,9 +33,9 @@ async function open(extra: Record<string, Answer> = {}) {
     'GET /api/households': () => Response.json([household]),
     [`GET ${base}/recipes`]: () => Response.json([]),
     [`GET ${weekPath}`]: () =>
-      Response.json({ week: '2026-12-14', eaters: [], meals: [], addedToShoppingAt: null, householdAvoidsFoods: false }),
+      Response.json({ week: '2026-12-14', eaters: [], meals: [], addedToShoppingAt: null }),
     [`GET ${base}/week-plans/2026-12-07`]: () =>
-      Response.json({ week: '2026-12-07', eaters: [], meals: [], addedToShoppingAt: null, householdAvoidsFoods: false }),
+      Response.json({ week: '2026-12-07', eaters: [], meals: [], addedToShoppingAt: null }),
     [`GET ${feedPath}`]: () => Response.json(feed),
     [`POST ${feedPath}`]: () => {
       sent.push('POST')

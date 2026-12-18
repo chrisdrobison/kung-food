@@ -81,7 +81,7 @@ const menu = computed<MenuItem[]>(() => {
       </div>
       <RecipePhotoArea mode="view" :recipe-id="recipe.id" :title="recipe.title" :photo="recipe.photo" :offline="offline" class="ml-4 sm:col-start-2 sm:row-span-2 sm:row-start-1" />
       <div class="col-span-2 min-w-0 sm:col-span-1 sm:row-start-2" data-recipe-rest>
-        <RecipeFoodConflicts class="mt-3" :conflicts="recipe.foodConflicts" :household-avoids-foods="recipe.householdAvoidsFoods" />
+        <RecipeFoodConflicts class="mt-3" :conflicts="recipe.foodConflicts" />
         <div class="mt-3 flex flex-wrap items-center gap-2">
           <AppButton v-if="recipe.stepGroups.some((group) => group.steps.length > 0)" class="max-sm:order-1 max-sm:flex-1" label="Cook" :to="`/recipes/${recipe.id}/cook`" />
           <div class="flex flex-wrap items-center gap-2 max-sm:order-3 max-sm:basis-full sm:contents">

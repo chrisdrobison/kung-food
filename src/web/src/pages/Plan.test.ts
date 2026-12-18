@@ -54,7 +54,6 @@ const plan = (meals: PlannedMealDetail[], date = monday, addedToShoppingAt: stri
   eaters: [sam, robin],
   meals,
   addedToShoppingAt,
-  householdAvoidsFoods: false,
 })
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>

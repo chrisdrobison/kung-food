@@ -9,7 +9,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Account | The sign-in identity of one person: a unique email, a display name and one or more ways to sign in. |
 | Dietary flag | A diet or avoidance an eater keeps, such as vegetarian or halal. A fixed list in `DietaryFlag`. |
 | External login | An identity at an outside sign-in provider, such as Google, that belongs to an account ([ADR 0015](decisions/0015-google-sign-in.md)). |
-| Food an eater does not eat | A catalogue food kept on an eater as an allergy or as avoided ([ADR 0057](decisions/0057-foods-an-eater-does-not-eat.md)). Not a promise of safety. |
+| Food an eater does not eat | A catalogue food kept on an eater as an allergy or as avoided ([ADR 0057](decisions/0057-foods-an-eater-does-not-eat.md)). |
 | Eater | Someone who eats but may not log in, such as a child. Every member is also an eater ([ADR 0058](decisions/0058-eaters-in-the-web-app.md)). |
 | Caller | Who is asking and the household they act in: an account id and a household id ([ADR 0007](decisions/0007-household-scoping.md)). |
 | Household | The tenant. Owns recipes, plans and the shopping list. A new account starts one and owns it. |

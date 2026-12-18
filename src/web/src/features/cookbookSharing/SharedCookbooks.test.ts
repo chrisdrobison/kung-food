@@ -39,7 +39,6 @@ const imported: RecipeDetail = {
   photo,
   provenance: { sourceUrl: 'https://www.recipes.example/lentil-soup', method: 'JsonLd', importId: null, importedAt: '2026-12-08T10:00:01Z', parserVersion: 1, kind: 'Url' },
   foodConflicts: [{ eaterId: 'e1', eaterName: 'Sam', food: 'peanut', foodName: 'Peanut', kind: 'Allergy', lineIds: ['flour'] }],
-  householdAvoidsFoods: true,
   notes: ['Keeps three days.'],
 }
 

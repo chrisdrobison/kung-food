@@ -10,6 +10,5 @@ Feature: Warning of foods on the plan
     And I open my plan
     And I plan "Peanut satay" for today
     Then the meal "Peanut satay" warns "Contains peanut: Casey Cook is allergic."
-    And the plan says its food warnings are not a promise of safety
     When I edit the meal "Peanut satay" so that "Casey Cook" no longer eats it
     Then the meal "Peanut satay" has no food warnings

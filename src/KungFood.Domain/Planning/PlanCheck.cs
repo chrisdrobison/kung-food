@@ -1,8 +1,7 @@
 namespace KungFood.Domain.Planning;
 
 /// <summary>
-/// <see cref="NightRules"/> applied to meals someone else chose. The faults are the night rules' own; only an allergy blocks. Only the
-/// foods the catalogue matched are checked, so a plan with no fault is not promised safe.
+/// <see cref="NightRules"/> applied to meals someone else chose. The faults are the night rules' own; only an allergy blocks.
 /// </summary>
 public static class PlanCheck
 {

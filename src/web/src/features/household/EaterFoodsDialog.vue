@@ -9,7 +9,7 @@ import AppIconButton from '@/ui/AppIconButton.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import { findFoods, needsConnection, saveEaterFoods } from './eaterFoodsSource'
-import { conflictsLimit, maxFoodsPerEater } from './foodLimits'
+import { maxFoodsPerEater } from './foodLimits'
 
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ eater: EaterSummary | null; offline: boolean }>()
@@ -191,7 +191,6 @@ const remove = (food: string, name: string) =>
         </ul>
       </template>
 
-      <p class="text-sm text-ink-muted" data-conflicts-limit>{{ conflictsLimit }}</p>
       <AppAlert v-if="problem" tone="caution" title="Could not change the foods" data-eater-foods-problem>{{ problem }}</AppAlert>
     </div>
     <template #actions>

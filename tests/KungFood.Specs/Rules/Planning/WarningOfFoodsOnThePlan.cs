@@ -145,13 +145,12 @@ public class WarningOfFoodsOnThePlan
     }
 
     [Test]
-    public async Task Nobody_keeping_a_food_means_no_warning_and_no_flag()
+    public async Task Nobody_keeping_a_food_means_no_warning()
     {
         var sam = new Eater(Sam.Id, "Sam", Sam.AccountId, []);
 
         var view = Read(Planned(Satay(Day(1), sam)), sam);
 
-        await Assert.That(view.HouseholdAvoidsFoods).IsFalse();
         await Assert.That(view.Meals.Single().FoodConflicts).IsEmpty();
     }
 }
