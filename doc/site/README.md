@@ -15,6 +15,7 @@ The public site: the landing page and the docs, built with Docusaurus and served
 |---|---|
 | `docs/` | The docs pages; `sidebars.ts` orders them |
 | `src/pages/` | The home page |
+| `src/components/` | Parts of the home page, such as `Screenshot`, which swaps in a screenshot's dark and phone versions |
 | `src/css/custom.css` | The palette and fonts, from `src/web/src/theme.css` |
 | `static/` | The logo and other files served as they are |
 | `firebase.json`, `.firebaserc` | Firebase Hosting: what is served, its cache headers, the project |

@@ -1,22 +1,24 @@
+/* Hero */
+
 .hero {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  min-height: calc(100vh - var(--ifm-navbar-height) - 12rem);
-  padding: 4rem 1.5rem;
-  text-align: center;
+  gap: 3rem;
+  padding: 4.5rem 1.5rem 0;
+  overflow: hidden;
   background:
-    radial-gradient(ellipse at top, var(--kf-accent-soft) 0%, transparent 60%),
+    radial-gradient(ellipse at top, var(--kf-accent-soft) 0%, transparent 65%),
     var(--kf-ground);
 }
 
-.logo {
-  width: 6rem;
-  height: 6rem;
-  border-radius: 1.5rem;
-  box-shadow: 0 12px 32px rgba(16, 44, 34, 0.18);
+.heroText {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  max-width: 46rem;
+  text-align: center;
 }
 
 .badge {
@@ -29,17 +31,34 @@
   font-size: 0.875rem;
 }
 
-.title {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
   margin: 0;
-  font-size: clamp(2.5rem, 8vw, 4.5rem);
-  letter-spacing: -0.02em;
+  font-family: var(--ifm-heading-font-family);
+  font-size: 1.375rem;
+  font-weight: 600;
 }
 
-.tagline {
-  max-width: 32rem;
+.brand img {
+  border-radius: 0.625rem;
+}
+
+.promise {
+  margin: 0;
+  font-size: clamp(2.25rem, 5.5vw, 3.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.lede {
+  max-width: 34rem;
   margin: 0;
   color: var(--kf-muted);
-  font-size: clamp(1.125rem, 3vw, 1.375rem);
+  font-size: 1.25rem;
+  text-wrap: balance;
 }
 
 .buttons {
@@ -47,5 +66,307 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.75rem;
-  margin-top: 1rem;
+  margin-top: 0.75rem;
+}
+
+.heroShot {
+  width: 100%;
+  max-width: 68rem;
+  margin-bottom: -1px;
+  border-bottom: 0;
+  border-radius: 1rem 1rem 0 0;
+}
+
+/* Sections */
+
+.section {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 5rem 1.5rem;
+}
+
+.heading {
+  margin-bottom: 2.5rem;
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+.reasons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+}
+
+.reason {
+  padding: 1.5rem;
+  border: 1px solid var(--kf-line);
+  border-top: 4px solid var(--kf-saffron);
+  border-radius: 0.75rem;
+  background: var(--kf-sunken);
+}
+
+.reason h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.25rem;
+}
+
+.reason p {
+  margin: 0;
+  color: var(--kf-muted);
+}
+
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: 5rem;
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  align-items: center;
+  gap: 3.5rem;
+}
+
+.feature:nth-child(even) {
+  grid-template-columns: 2fr 3fr;
+}
+
+.feature:nth-child(even) .featureShot {
+  order: 2;
+}
+
+.featureText h3 {
+  margin-bottom: 0.75rem;
+  font-size: 1.625rem;
+  letter-spacing: -0.01em;
+}
+
+.featureText p {
+  margin: 0;
+  color: var(--kf-muted);
+  font-size: 1.125rem;
+}
+
+.principlesBand {
+  border-block: 1px solid var(--kf-line);
+  background: var(--kf-accent-soft);
+}
+
+.principles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.principles h3 {
+  margin-bottom: 0.5rem;
+  color: var(--kf-accent-soft-ink);
+  font-size: 1.125rem;
+}
+
+.principles p {
+  margin: 0;
+}
+
+/* Self-host */
+
+.selfHost {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 3rem;
+  padding: 3.5rem;
+  border-radius: 1.25rem;
+  background: #173f30;
+  color: #eef2ef;
+}
+
+.selfHost .heading {
+  margin-bottom: 1rem;
+  color: inherit;
+  text-align: left;
+}
+
+.selfHostLede {
+  margin-bottom: 0.5rem;
+  color: #c8dcd1;
+  font-size: 1.25rem;
+}
+
+.selfHost .buttons {
+  justify-content: flex-start;
+}
+
+.saffronButton {
+  border-color: var(--kf-saffron);
+  background: var(--kf-saffron);
+  color: #141d18;
+}
+
+.saffronButton:hover {
+  border-color: #f5c55a;
+  background: #f5c55a;
+  color: #141d18;
+}
+
+.lightOutlineButton {
+  border-color: #c8dcd1;
+  color: #eef2ef;
+}
+
+.lightOutlineButton:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 1.125rem;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--kf-saffron);
+  color: #141d18;
+  font-family: var(--ifm-heading-font-family);
+  font-weight: 600;
+}
+
+[data-theme='dark'] .selfHost {
+  border: 1px solid var(--kf-line);
+  background: var(--kf-sunken);
+}
+
+/* Tablet */
+
+@media (max-width: 996px) {
+  .principles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .feature,
+  .feature:nth-child(even) {
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+  }
+
+  .selfHost {
+    grid-template-columns: 1fr;
+    padding: 2.5rem;
+  }
+}
+
+/* Phone */
+
+@media (max-width: 700px) {
+  .hero {
+    align-items: stretch;
+    gap: 2.5rem;
+    padding: 2.5rem 1rem 0;
+  }
+
+  .heroText {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .lede {
+    font-size: 1.125rem;
+  }
+
+  .buttons {
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  .heroShot {
+    --shot-ratio-phone: 9 / 13;
+    align-self: center;
+    max-width: 20rem;
+    border-radius: 1.75rem 1.75rem 0 0;
+  }
+
+  .section {
+    padding: 3.5rem 1rem;
+  }
+
+  .heading {
+    margin-bottom: 1.5rem;
+    text-align: left;
+  }
+
+  .reasons,
+  .principles {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .principles {
+    gap: 1.5rem;
+  }
+
+  .features {
+    gap: 3rem;
+  }
+
+  .feature,
+  .feature:nth-child(even) {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  .feature:nth-child(even) .featureShot {
+    order: 0;
+  }
+
+  .featureShot {
+    justify-self: center;
+    width: 100%;
+    max-width: 20rem;
+  }
+
+  .featureText h3 {
+    font-size: 1.375rem;
+  }
+
+  .featureText p {
+    font-size: 1rem;
+  }
+
+  .selfHost {
+    gap: 2rem;
+    padding: 2rem 1.25rem;
+  }
+
+  .selfHostLede {
+    font-size: 1.125rem;
+  }
+
+  .selfHost .buttons {
+    align-items: stretch;
+  }
 }

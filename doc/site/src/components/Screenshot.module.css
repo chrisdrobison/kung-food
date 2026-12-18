@@ -1,0 +1,44 @@
+.frame {
+  aspect-ratio: var(--shot-ratio, 16 / 10);
+  overflow: hidden;
+  border: 1px solid var(--kf-line);
+  border-radius: 0.75rem;
+  background: var(--kf-sunken);
+  box-shadow: 0 16px 40px rgba(16, 44, 34, 0.12);
+}
+
+.frame picture {
+  display: block;
+  height: 100%;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  transform: scale(var(--shot-zoom));
+  transform-origin: var(--shot-origin);
+}
+
+:global([data-theme='dark']) .lightOnly,
+:global([data-theme='light']) .darkOnly {
+  display: none !important;
+}
+
+:global([data-theme='dark']) .frame {
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+}
+
+@media (max-width: 700px) {
+  .frame {
+    aspect-ratio: var(--shot-ratio-phone, 3 / 4);
+    border-radius: 1.25rem;
+  }
+
+  .image {
+    object-position: var(--shot-phone-position);
+    transform: none;
+  }
+}
