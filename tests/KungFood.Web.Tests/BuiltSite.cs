@@ -1,5 +1,6 @@
 using KungFood.Repositories;
 using KungFood.Testing;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,13 +11,19 @@ using Wolverine;
 namespace KungFood.Web.Tests;
 
 // The API host with a stand-in for the web app's build output as its web root.
-internal sealed class BuiltSite(string environment = "Development") : WebApplicationFactory<Program>
+internal sealed class BuiltSite(
+    string environment = "Development",
+    bool storedKeys = false,
+    string dataProtectionKeySecret = BuiltSite.DataProtectionKeySecret
+) : WebApplicationFactory<Program>
 {
     public const string IndexHtml =
         "<!doctype html><html><body><div id=\"app\"></div></body></html>";
     public const string ServerDomain = "kitchen.test";
     public const string Origin = "https://kitchen.test";
     public const string KeySecret = "a secret of the web tests that is long enough";
+    public const string DataProtectionKeySecret =
+        "a data protection secret of the web tests, long enough";
 
     // The tests have no database to keep the key in.
     private static readonly string SigningKey = Convert.ToBase64String(
@@ -33,11 +40,18 @@ internal sealed class BuiltSite(string environment = "Development") : WebApplica
         builder.UseSetting("Passkeys:ServerDomain", ServerDomain);
         builder.UseSetting("Passkeys:Origins:0", Origin);
         builder.UseSetting("OAuth:KeySecret", KeySecret);
+        builder.UseSetting("DataProtection:KeySecret", dataProtectionKeySecret);
         builder.UseSetting("OAuth:SigningKey", SigningKey);
         builder.ConfigureServices(services =>
         {
             services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear());
             services.DisableAllWolverineMessagePersistence();
+            // The tests have no database to keep data protection's keys in, unless the test is about keeping them.
+            if (!storedKeys)
+                services.Configure<KeyManagementOptions>(options =>
+                {
+                    options.XmlRepository = new InMemoryXmlRepository();
+                });
         });
     }
 

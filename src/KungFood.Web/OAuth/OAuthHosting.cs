@@ -24,7 +24,6 @@ internal static class OAuthHosting
             IConfigureOptions<OpenIddictServerOptions>,
             OAuthSigningKeyOptions
         >();
-        builder.Services.AddDataProtection();
         builder.Services.AddSingleton<OAuthConsentTickets>();
         builder.Services.AddHostedService<OAuthPruning>();
 

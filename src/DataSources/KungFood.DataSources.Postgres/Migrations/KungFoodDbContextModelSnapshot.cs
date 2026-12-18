@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217155504_AddCookbookSections";
+    public override string LastMigrationId => "20261218034111_AddDataProtectionKeys";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -518,6 +518,23 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_CookbookSections_Position", "\"Position\" >= 0");
                     });
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.DataProtection.DataProtectionKey", b =>
+            {
+                b.Property<string>("Name")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Xml")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Name");
+
+                b.ToTable("DataProtectionKeys");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Eaters.Eater", b =>
