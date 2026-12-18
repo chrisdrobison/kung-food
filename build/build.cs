@@ -17,6 +17,7 @@ Context.Environment.WorkingDirectory = root;
 
 var solution = "KungFood.slnx";
 var web = root.Combine("src/web");
+var site = root.Combine("doc/site");
 var api = "src/KungFood.Web";
 
 // name of the target, test project, results folder
@@ -76,7 +77,8 @@ void Test(
         environment: environment
     );
 
-void Npm(string arguments) => Run(IsRunningOnWindows() ? "npm.cmd" : "npm", arguments, web);
+void Npm(string arguments, DirectoryPath? directory = null) =>
+    Run(IsRunningOnWindows() ? "npm.cmd" : "npm", arguments, directory ?? web);
 
 // The Integration and Acceptance tiers start the system themselves and fail beside one that is already running.
 void RefuseBesideARunningSystem()
@@ -140,6 +142,24 @@ Task("Generate-Api")
     .Description("Regenerates the web app's API client from src/web/openapi.json.")
     .IsDependentOn("Web-Install")
     .Does(() => Npm("run generate:api"));
+
+Task("Docs-Install").Description("npm ci in doc/site.").Does(() => Npm("ci", site));
+
+Task("Docs-Build")
+    .Description(
+        "Typechecks and builds the documentation site to doc/site/build. Broken links fail it."
+    )
+    .IsDependentOn("Docs-Install")
+    .Does(() =>
+    {
+        Npm("run typecheck", site);
+        Npm("run build", site);
+    });
+
+Task("Docs-Serve")
+    .Description("Starts the documentation site's dev server.")
+    .IsDependentOn("Docs-Install")
+    .Does(() => Npm("start", site));
 
 Task("Generate-Problems")
     .Description("Rewrites doc/problems.md from src/KungFood.Web/Problems/Problems.cs.")
@@ -325,6 +345,7 @@ Task("Default")
 Task("All")
     .Description("Everything CI runs.")
     .IsDependentOn("Default")
+    .IsDependentOn("Docs-Build")
     .IsDependentOn("Test-Docker");
 
 Task("Run")

@@ -1,4 +1,4 @@
-# 0111: A model's substitute suggestion: asked once when the member presses a button, for the to-buy lines only, answered by line and guarded by code, kept only while the page is open
+# 0113: A model's substitute suggestion: asked once when the member presses a button, for the to-buy lines only, answered by line and guarded by code, kept only while the page is open
 
 Date: 2026-12-17. Status: accepted.
 

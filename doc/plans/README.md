@@ -13,6 +13,7 @@ Planning documents for Kung Food. They state intent; what is built and not built
 | 06 | [Shopping, pantry and collaboration](06-shopping-pantry-collaboration.md) | List and voice assistants, pantry capture and fit, sharing model |
 | 07 | [UX and visual design](07-ux-design.md) | Layout principles, three visual directions |
 | 08 | [Roadmap](08-roadmap.md) | Phases, exit criteria, decisions needed |
+| 10 | [Documentation site](10-docs-site.md) | Landing page, docs sections, generated configuration reference, Firebase deploy workflow |
 
 ## Conventions
 

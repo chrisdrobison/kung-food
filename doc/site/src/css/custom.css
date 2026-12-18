@@ -1,0 +1,72 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+
+/* The app's palette, from src/web/src/theme.css. */
+:root {
+  --kf-ground: #fbfcfa;
+  --kf-sunken: #eff2ed;
+  --kf-line: #dfe5df;
+  --kf-ink: #141d18;
+  --kf-muted: #56635b;
+  --kf-accent-soft: #e3efe8;
+  --kf-accent-soft-ink: #173f30;
+  --kf-saffron: #f2b632;
+
+  --ifm-color-primary: #173f30;
+  --ifm-color-primary-dark: #15392b;
+  --ifm-color-primary-darker: #143629;
+  --ifm-color-primary-darkest: #102c22;
+  --ifm-color-primary-light: #1d4f3c;
+  --ifm-color-primary-lighter: #205642;
+  --ifm-color-primary-lightest: #286e53;
+
+  --ifm-background-color: var(--kf-ground);
+  --ifm-font-color-base: var(--kf-ink);
+  --ifm-color-emphasis-300: var(--kf-line);
+  --ifm-toc-border-color: var(--kf-line);
+  --ifm-hr-border-color: var(--kf-line);
+  --ifm-footer-background-color: #f5f7f3;
+
+  --ifm-font-family-base: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ifm-heading-font-family: 'Space Grotesk Variable', var(--ifm-font-family-base);
+  --ifm-heading-font-weight: 600;
+  --ifm-code-font-size: 92%;
+  --ifm-global-radius: 0.5rem;
+  --docusaurus-highlighted-code-line-bg: rgba(23, 63, 48, 0.08);
+}
+
+[data-theme='dark'] {
+  --kf-ground: #101412;
+  --kf-sunken: #1f2622;
+  --kf-line: #2a332e;
+  --kf-ink: #eef2ef;
+  --kf-muted: #a3afa8;
+  --kf-accent-soft: #1d3a2c;
+  --kf-accent-soft-ink: #b8e8d0;
+
+  --ifm-color-primary: #7fcba5;
+  --ifm-color-primary-dark: #68c194;
+  --ifm-color-primary-darker: #5cbd8c;
+  --ifm-color-primary-darkest: #43a474;
+  --ifm-color-primary-light: #85ceaa;
+  --ifm-color-primary-lighter: #89cfac;
+  --ifm-color-primary-lightest: #92d3b2;
+
+  --ifm-navbar-background-color: #171c19;
+  --ifm-footer-background-color: #0c100e;
+  --docusaurus-highlighted-code-line-bg: rgba(127, 203, 165, 0.12);
+}
+
+.navbar {
+  box-shadow: none;
+  border-bottom: 1px solid var(--kf-line);
+}
+
+.navbar__title {
+  font-family: var(--ifm-heading-font-family);
+  font-weight: 600;
+}
+
+.footer {
+  border-top: 1px solid var(--kf-line);
+}

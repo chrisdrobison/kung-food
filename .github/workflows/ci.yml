@@ -19,8 +19,46 @@ env:
 
 # Every job runs a target of the Cake build (build/build.cs) through build.ps1, the same way a local run does.
 jobs:
+  # A pull request runs only the jobs its files can affect; a push to main runs them all (ADR 0112).
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      build: ${{ steps.filter.outputs.build }}
+      decisions: ${{ steps.filter.outputs.decisions }}
+      problems: ${{ steps.filter.outputs.problems }}
+    steps:
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v4
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '**'
+              - '!doc/**'
+              - '!build/**'
+              - '!**/*.md'
+              - '!.claude/**'
+              - '!LICENSE'
+              - '!.github/workflows/docs.yml'
+              - '!.github/workflows/images.yml'
+            build:
+              - 'build/**'
+            decisions:
+              - 'doc/decisions/**'
+            problems:
+              - 'doc/problems.md'
+
   build:
     name: Build
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true' || needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -37,6 +75,8 @@ jobs:
 
   architecture-tests:
     name: Architecture tests
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true' || needs.changes.outputs.decisions == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -59,6 +99,8 @@ jobs:
 
   kitchen-tests:
     name: Kitchen tests
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -81,6 +123,8 @@ jobs:
 
   food-weights-tests:
     name: Food weights tests
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -103,6 +147,8 @@ jobs:
 
   specs:
     name: Specs
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -125,6 +171,8 @@ jobs:
 
   imaging-tests:
     name: Imaging tests
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -147,6 +195,8 @@ jobs:
 
   recipe-pages-tests:
     name: Recipe page tests
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -169,6 +219,8 @@ jobs:
 
   documents-tests:
     name: Document tests
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -191,6 +243,8 @@ jobs:
 
   page-fetcher-tests:
     name: Page fetcher tests
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -213,6 +267,8 @@ jobs:
 
   models-tests:
     name: Models tests
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -235,6 +291,8 @@ jobs:
 
   web-host-tests:
     name: Web host tests
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true' || needs.changes.outputs.problems == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -257,6 +315,8 @@ jobs:
 
   integration-tests:
     name: Integration tests
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -284,6 +344,8 @@ jobs:
 
   web-checks:
     name: Web checks
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -321,6 +383,8 @@ jobs:
 
   acceptance:
     name: Acceptance journey
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

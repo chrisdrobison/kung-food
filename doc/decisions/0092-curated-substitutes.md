@@ -30,7 +30,7 @@ A table in the Domain is read by a pure function, so the rule is tested without 
 
 ## Not built
 
-Similar foods by embedding, a model's suggestion, the amount worked out for the recipe's own amount or scale, metric ratios, substitutes in the planner, cook mode, MCP or the shopping list, a household's own substitutes, and sorting by "expiring soon". Similar foods were added later: see ADR 0110. A model's suggestion was added later: see ADR 0111.
+Similar foods by embedding, a model's suggestion, the amount worked out for the recipe's own amount or scale, metric ratios, substitutes in the planner, cook mode, MCP or the shopping list, a household's own substitutes, and sorting by "expiring soon". Similar foods were added later: see ADR 0110. A model's suggestion was added later: see ADR 0113.
 
 ## Not chosen
 
