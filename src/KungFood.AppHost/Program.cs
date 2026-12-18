@@ -29,6 +29,14 @@ var oauthKeySecret = builder.AddParameter(
     persist: true
 );
 
+// The secret the data protection keys are sealed with. Changing it signs everyone out.
+var dataProtectionKeySecret = builder.AddParameter(
+    "data-protection-key-secret",
+    new GenerateParameterDefault { MinLength = 48, Special = false },
+    secret: true,
+    persist: true
+);
+
 var storage = builder
     .AddContainer("s3", "floci/floci", "2.6.0-compat")
     .WithHttpEndpoint(targetPort: 4566, name: "edge")
@@ -66,6 +74,7 @@ var api = builder
     .WithEnvironment("AWS_SECRET_ACCESS_KEY", "test")
     .WithEnvironment("BlobStore__Bucket", blobBucket)
     .WithEnvironment("OAuth__KeySecret", oauthKeySecret)
+    .WithEnvironment("DataProtection__KeySecret", dataProtectionKeySecret)
     .WithHttpHealthCheck("/health")
     .WithUrls(context =>
         context.Urls.Add(

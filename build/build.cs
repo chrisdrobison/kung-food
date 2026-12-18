@@ -177,6 +177,7 @@ Task("Generate-Code")
                 ["Passkeys__ServerDomain"] = "localhost",
                 ["Passkeys__Origins__0"] = "http://localhost",
                 ["OAuth__KeySecret"] = "a placeholder that only the code generator sees",
+                ["DataProtection__KeySecret"] = "a placeholder that only the code generator sees",
             }
         );
     });

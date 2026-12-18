@@ -6,6 +6,7 @@ using KungFood.DataSources.Postgres.CookbookActivity;
 using KungFood.DataSources.Postgres.Cookbooks;
 using KungFood.DataSources.Postgres.CookbookSharing;
 using KungFood.DataSources.Postgres.CookLog;
+using KungFood.DataSources.Postgres.DataProtection;
 using KungFood.DataSources.Postgres.Eaters;
 using KungFood.DataSources.Postgres.Foods;
 using KungFood.DataSources.Postgres.Households;
@@ -52,6 +53,7 @@ public static class PostgresServices
 
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddScoped<IOAuthKeyStore, OAuthKeyStore>();
+        builder.Services.AddScoped<IDataProtectionKeyStore, DataProtectionKeyStore>();
         builder.Services.AddScoped<IOAuthConnectionRepository, OAuthConnectionRepository>();
         builder.Services.AddScoped<IAccountRepository, AccountRepository>();
         builder.Services.AddScoped<IHouseholdRepository, HouseholdRepository>();
