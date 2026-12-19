@@ -11,6 +11,7 @@ import { formKey, useOpenForm } from '@/features/account/openForm'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import HouseholdMembers from './HouseholdMembers.vue'
 import { householdNameRefusal, needsConnectionToRename } from './householdNames'
 import { renameCurrentHousehold } from './householdSource'
 import type { HouseholdView } from './useHousehold'
@@ -138,6 +139,7 @@ async function save() {
           </AccountRow>
         </AccountRows>
         <p v-if="isOwner && blocked" class="mt-2 text-sm text-ink-muted" data-household-offline>{{ needsConnectionToRename }}</p>
+        <HouseholdMembers :view="view" :offline="offline" />
       </template>
 
       <AppAlert v-if="problem" tone="caution" title="Could not rename the household" class="mt-3" data-household-problem>{{ problem }}</AppAlert>

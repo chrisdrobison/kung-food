@@ -73,6 +73,7 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 | `urn:kungfood:problem:import-text-invalid` | 400 | The pasted text to import is blank once trimmed or over 100,000 characters (`ImportRules.TextMaxLength`). Nothing is recorded or stored. |
 | `urn:kungfood:problem:import-url-invalid` | 400 | The address to import is missing, over 2048 characters, not absolute, not `http` or `https`, or carries a user name or password. Nothing is recorded. An address that is well formed but points somewhere the fetcher may not go is not refused here: the import is recorded and fails with the code `blockedAddress`. |
 | `urn:kungfood:problem:invitation-not-usable` | 404 | The token of an invitation to accept is unknown, expired, already used or revoked, or is not shaped like a token. All of these give this one response. |
+| `urn:kungfood:problem:last-owner` | 409 | The only owner of the household tried to step down, or two owners stepped down at once and this one came second. |
 | `urn:kungfood:problem:last-sign-in-method` | 409 | The passkey, login or password is the account's only way to sign in, so it cannot be removed. |
 | `urn:kungfood:problem:leftovers-before-source` | 409 | Adding or moving leftovers would put them on an earlier day than the meal they are of, or earlier in the same day (`reason` is `leftovers-before-source`), or moving a meal would put it after one of its leftovers (`source-after-leftovers`). Nothing is changed. |
 | `urn:kungfood:problem:leftovers-source-invalid` | 400 | Leftovers were asked for of a meal that is eating out or leftovers themselves. Nothing is added. A source that is not in that week of the household is `no-such-planned-meal` instead. |
@@ -98,6 +99,7 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 | `urn:kungfood:problem:no-such-import` | 404 | The household has no import with that id, whether reading it, choosing recipes from it, discarding it or saving a recipe from it (`importId` of a new recipe). Another household's import is the same response. |
 | `urn:kungfood:problem:no-such-import-image` | 404 | The import has no kept picture to show: the page gave none, it is still being copied, it could not be copied, or the recipe was saved or the import discarded. Another household's import is the same response. |
 | `urn:kungfood:problem:no-such-invitation` | 404 | The household has no open invitation with that id: it does not exist, was used, revoked or expired, or belongs to another household. |
+| `urn:kungfood:problem:no-such-member` | 404 | The account to make an owner is not a member of the household. |
 | `urn:kungfood:problem:no-such-oauth-connection` | 404 | A member ended a connection that does not exist, was ended already, or is another member's. |
 | `urn:kungfood:problem:no-such-pantry-location` | 404 | The household's pantry has no location with that id. A location of another household is the same response. |
 | `urn:kungfood:problem:no-such-pantry-stock` | 404 | The household's pantry has no stock with that id. A stock of another household is the same response. |
@@ -108,7 +110,7 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 | `urn:kungfood:problem:no-such-shopping-item` | 404 | The household's shopping list has no item with that id, when checking or deleting one. An item of another household is the same response. |
 | `urn:kungfood:problem:no-such-tag` | 404 | No recipe of the household has the tag to rename (`from` of `POST .../recipes/tags/rename`), ignoring case and accents. Another household's tag is the same response. |
 | `urn:kungfood:problem:oauth-client-not-accepted` | 400 | The app's `clientId` is not the address of a client metadata document on a host the server allows, the document could not be had or is not acceptable, the `redirectUri` is not one the document lists, or the answer's `query` is not an authorization request. Nothing is allowed. |
-| `urn:kungfood:problem:owner-only` | 403 | A member who is not an owner of the household tried to rename the household or to create, list or revoke its invitations. |
+| `urn:kungfood:problem:owner-only` | 403 | A member who is not an owner of the household tried to rename the household, to change who is an owner, or to create, list or revoke its invitations. |
 | `urn:kungfood:problem:pantry-amount-invalid` | 400 | The amount of a stock is not an exact fraction above 0 with a numerator and a denominator of at most 1,000,000,000, only one part was given, or its unit is not one we know. Nothing is changed. |
 | `urn:kungfood:problem:pantry-entries-invalid` | 400 | The entries of a request to put foods in the pantry are fewer than 1 or more than 100, or name a food more than once for the same location. Nothing is changed. |
 | `urn:kungfood:problem:pantry-food-already-stocked` | 409 | The location already holds stock of that food; change its state or amount instead. Nothing is added. |

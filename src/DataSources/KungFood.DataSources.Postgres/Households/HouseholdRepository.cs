@@ -74,4 +74,61 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
                     ),
             cancellationToken
         );
+
+    public Task MakeOwnerAsync(
+        Guid householdId,
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .HouseholdMembers.Where(m =>
+                        m.HouseholdId == householdId && m.AccountId == accountId
+                    )
+                    .ExecuteUpdateAsync(
+                        set => set.SetProperty(m => m.Role, Domain.Households.HouseholdRole.Owner),
+                        cancellationToken
+                    ),
+            cancellationToken
+        );
+
+    public Task<bool> StepDownAsync(
+        Guid householdId,
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdTransactionAsync(
+            householdId,
+            async () =>
+            {
+                await db.Database.ExecuteSqlAsync(
+                    $"""SELECT "AccountId" FROM "HouseholdMembers" WHERE "HouseholdId" = {householdId} ORDER BY "AccountId" FOR UPDATE""",
+                    cancellationToken
+                );
+                var otherOwners = await db.HouseholdMembers.CountAsync(
+                    m =>
+                        m.HouseholdId == householdId
+                        && m.AccountId != accountId
+                        && m.Role == Domain.Households.HouseholdRole.Owner,
+                    cancellationToken
+                );
+                if (otherOwners == 0)
+                    return false;
+
+                var changed = await db
+                    .HouseholdMembers.Where(m =>
+                        m.HouseholdId == householdId
+                        && m.AccountId == accountId
+                        && m.Role == Domain.Households.HouseholdRole.Owner
+                    )
+                    .ExecuteUpdateAsync(
+                        set => set.SetProperty(m => m.Role, Domain.Households.HouseholdRole.Member),
+                        cancellationToken
+                    );
+                return changed > 0;
+            },
+            cancellationToken
+        );
 }

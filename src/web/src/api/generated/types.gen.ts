@@ -7058,6 +7058,90 @@ export type RenameHouseholdResponses = {
 
 export type RenameHouseholdResponse = RenameHouseholdResponses[keyof RenameHouseholdResponses];
 
+export type MakeOwnerData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The member's account id.
+         */
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/owners/{accountId}';
+};
+
+export type MakeOwnerErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The signed-in account is a member but not an owner.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, the signed-in account is not a member of it, or the account to make an owner is not.
+     */
+    404: ProblemDetails;
+};
+
+export type MakeOwnerError = MakeOwnerErrors[keyof MakeOwnerErrors];
+
+export type MakeOwnerResponses = {
+    /**
+     * The household with its members' roles as changed.
+     */
+    200: HouseholdSummary;
+};
+
+export type MakeOwnerResponse = MakeOwnerResponses[keyof MakeOwnerResponses];
+
+export type StepDownData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/owners/me';
+};
+
+export type StepDownErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The signed-in account is a member but not an owner.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+    /**
+     * The signed-in account is the last owner.
+     */
+    409: ProblemDetails;
+};
+
+export type StepDownError = StepDownErrors[keyof StepDownErrors];
+
+export type StepDownResponses = {
+    /**
+     * The household with its members' roles as changed.
+     */
+    200: HouseholdSummary;
+};
+
+export type StepDownResponse = StepDownResponses[keyof StepDownResponses];
+
 export type ListImportsData = {
     body?: never;
     path: {
