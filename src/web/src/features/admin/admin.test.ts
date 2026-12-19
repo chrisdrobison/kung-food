@@ -91,7 +91,7 @@ describe('the admin route', () => {
     expect(app.root.textContent).toContain('Instance admins: 1')
     const back = [...app.root.querySelectorAll('a')].find((a) => a.textContent?.includes('Back to Kung Food'))
     expect(back?.getAttribute('href')).toBe('/recipes')
-    expect([...app.root.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual(['Overview', 'Accounts'])
+    expect([...app.root.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual(['Overview', 'Accounts', 'Activity'])
     expect(app.root.textContent).not.toContain('Cookbooks')
   })
 

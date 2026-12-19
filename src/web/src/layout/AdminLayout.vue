@@ -12,6 +12,7 @@ import AppNavItem from '@/ui/AppNavItem.vue'
     <nav aria-label="Admin" class="flex gap-1 border-b border-line px-4 py-1 md:px-6">
       <AppNavItem to="/admin" label="Overview" exact />
       <AppNavItem to="/admin/accounts" label="Accounts" />
+      <AppNavItem to="/admin/activity" label="Activity" />
     </nav>
     <div class="max-w-[55rem] p-4 md:p-6">
       <RouterView />

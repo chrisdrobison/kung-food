@@ -39,6 +39,15 @@ internal static class GoogleHosting
             options.CorrelationCookie.Name = "kf.google.correlation";
             options.NonceCookie.Name = "kf.google.nonce";
 
+            options.Events.OnRedirectToIdentityProvider = context =>
+            {
+                if (context.Properties.Items.TryGetValue(GoogleSignIn.LoginHintItem, out var hint))
+                {
+                    context.ProtocolMessage.Prompt = "select_account";
+                    context.ProtocolMessage.LoginHint = hint;
+                }
+                return Task.CompletedTask;
+            };
             options.Events.OnRemoteFailure = async context =>
             {
                 context

@@ -36,3 +36,9 @@ An admin sees an **Admin** link at the bottom of the side bar on a wide screen, 
 ![The admin Overview page](/451-instance-admin/overview-desktop.png)
 
 Nobody else is told it exists: `/admin` and `/api/admin` answer "not found" to everyone who is not an admin. The Overview has the count of admins; [Accounts](accounts.md) lists everyone who has signed up.
+
+## Activity
+
+**Activity** lists what admins did, newest first: when, which admin, what, and to whom. Today that is **Granted admin** and **Revoked admin**. The emails are kept as they were, so an entry still reads right after an account is gone. Click an admin's email or a target's name to filter by it; the filters show as chips you can remove. Fifty entries fit on a page.
+
+![The admin Activity page](/453-audit-log-grant-admin/activity-desktop.png)

@@ -69,6 +69,7 @@ export const routes: RouteRecordRaw[] = [
     children: [
       { path: '', name: 'admin-overview', component: () => import('./pages/AdminOverviewPage.vue') },
       { path: 'accounts', name: 'admin-accounts', component: () => import('./pages/AdminAccountsPage.vue') },
+      { path: 'activity', name: 'admin-activity', component: () => import('./pages/AdminActivityPage.vue') },
     ],
   },
   ...(import.meta.env.DEV

@@ -204,6 +204,75 @@ export type AdminAccountList = {
 };
 
 /**
+ * One line of the admin activity log.
+ */
+export type AdminActionEntry = {
+    /**
+     * The entry's id.
+     */
+    id: string;
+    /**
+     * The admin who did it.
+     */
+    adminAccountId: string;
+    /**
+     * The admin's email as it was then.
+     */
+    adminEmail: string;
+    /**
+     * What was done.
+     */
+    action: AdminActionKind;
+    /**
+     * What kind of thing it was done to.
+     */
+    targetKind: AdminTargetKind;
+    /**
+     * The target's id.
+     */
+    targetId: string;
+    /**
+     * The target's name as it was then: an account's email.
+     */
+    targetName: string;
+    /**
+     * More about the action; null when there is none.
+     */
+    details: null | string;
+    /**
+     * When it was done.
+     */
+    at: string;
+};
+
+/**
+ * What an instance admin did.
+ */
+export type AdminActionKind = 'admin-granted' | 'admin-revoked';
+
+/**
+ * One page of the admin activity log.
+ */
+export type AdminActionList = {
+    /**
+     * The entries on this page, newest first.
+     */
+    entries: Array<AdminActionEntry>;
+    /**
+     * How many entries match the filters, across every page.
+     */
+    total: number | string;
+    /**
+     * This page, from 1.
+     */
+    page: number | string;
+    /**
+     * How many entries a page holds at most.
+     */
+    pageSize: number | string;
+};
+
+/**
  * What the admin Overview page counts.
  */
 export type AdminOverview = {
@@ -217,6 +286,11 @@ export type AdminOverview = {
  * A way an account can sign in.
  */
 export type AdminSignInMethod = 'passkey' | 'password' | 'google';
+
+/**
+ * What kind of thing an admin action was done to.
+ */
+export type AdminTargetKind = 'account';
 
 /**
  * An archive being brought into a household.
@@ -4390,6 +4464,116 @@ export type ListAdminAccountsResponses = {
 
 export type ListAdminAccountsResponse = ListAdminAccountsResponses[keyof ListAdminAccountsResponses];
 
+export type ListAdminActionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only the actions of this admin. Leave out for any.
+         */
+        admin?: string;
+        /**
+         * Only the actions done to this target. Leave out for any. Given with `admin`, both must match.
+         */
+        target?: string;
+        /**
+         * The page, from 1. A page past the end is empty.
+         */
+        page?: number | string;
+    };
+    url: '/api/admin/activity';
+};
+
+export type ListAdminActionsErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in. The cases are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type ListAdminActionsError = ListAdminActionsErrors[keyof ListAdminActionsErrors];
+
+export type ListAdminActionsResponses = {
+    /**
+     * The page, and how many entries match in all.
+     */
+    200: AdminActionList;
+};
+
+export type ListAdminActionsResponse = ListAdminActionsResponses[keyof ListAdminActionsResponses];
+
+export type RevokeAdminData = {
+    body?: never;
+    path: {
+        /**
+         * The account's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/accounts/{id}/admin';
+};
+
+export type RevokeAdminErrors = {
+    /**
+     * The session's sign-in is older than 5 minutes or of unknown time: sign in again and repeat.
+     */
+    403: ProblemDetails;
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is the only admin.
+     */
+    409: ProblemDetails;
+};
+
+export type RevokeAdminError = RevokeAdminErrors[keyof RevokeAdminErrors];
+
+export type RevokeAdminResponses = {
+    /**
+     * The account is not an admin now, or already was not.
+     */
+    204: void;
+};
+
+export type RevokeAdminResponse = RevokeAdminResponses[keyof RevokeAdminResponses];
+
+export type GrantAdminData = {
+    body?: never;
+    path: {
+        /**
+         * The account's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/accounts/{id}/admin';
+};
+
+export type GrantAdminErrors = {
+    /**
+     * The session's sign-in is older than 5 minutes or of unknown time: sign in again and repeat.
+     */
+    403: ProblemDetails;
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.
+     */
+    404: ProblemDetails;
+};
+
+export type GrantAdminError = GrantAdminErrors[keyof GrantAdminErrors];
+
+export type GrantAdminResponses = {
+    /**
+     * The account is an admin now, or already was.
+     */
+    204: void;
+};
+
+export type GrantAdminResponse = GrantAdminResponses[keyof GrantAdminResponses];
+
 export type ListArchiveRestoresData = {
     body?: never;
     path: {
@@ -6884,6 +7068,10 @@ export type BeginGoogleSignInData = {
          * A path on this site to land on afterwards. Anything else is ignored and the site root is used.
          */
         returnUrl?: string;
+        /**
+         * Signing in again: Google is asked for its account chooser with the signed-in account's email as the hint. Ignored when nobody is signed in.
+         */
+        reauthenticate?: boolean;
     };
     url: '/api/auth/google/sign-in';
 };

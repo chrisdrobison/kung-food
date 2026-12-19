@@ -1,0 +1,12 @@
+using System.Text.Json.Serialization;
+
+namespace KungFood.Contracts;
+
+/// <summary>What kind of thing an admin action was done to.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum AdminTargetKind
+{
+    /// <summary>An account.</summary>
+    [JsonStringEnumMemberName("account")]
+    Account,
+}

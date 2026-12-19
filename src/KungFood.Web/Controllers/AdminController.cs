@@ -1,4 +1,5 @@
 using FluentResults;
+using KungFood.Application.Accounts;
 using KungFood.Application.Admin;
 using KungFood.Contracts;
 using KungFood.Web.Auth;
@@ -52,4 +53,84 @@ public sealed class AdminController(IMessageBus bus) : ControllerBase
                 )
             ).Value.ToList()
         );
+
+    /// <summary>Lists what instance admins did, newest first, 50 to a page.</summary>
+    /// <param name="admin">Only the actions of this admin. Leave out for any.</param>
+    /// <param name="target">Only the actions done to this target. Leave out for any. Given with <c>admin</c>, both must match.</param>
+    /// <param name="page">The page, from 1. A page past the end is empty.</param>
+    /// <response code="200">The page, and how many entries match in all.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
+    [HttpGet("activity", Name = "ListAdminActions")]
+    [ProducesResponseType<AdminActionList>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<AdminActionList>> Activity(
+        [FromQuery] Guid? admin,
+        [FromQuery] Guid? target,
+        [FromQuery] int page = 1,
+        CancellationToken cancellationToken = default
+    ) =>
+        Ok(
+            (
+                await bus.InvokeAsync<Result<Domain.Admin.AdminActionPage>>(
+                    new ListAdminActions(admin, target, page),
+                    cancellationToken
+                )
+            ).Value.ToList()
+        );
+
+    /// <summary>Makes an account an instance admin. Needs a sign-in of the last 5 minutes.</summary>
+    /// <param name="id">The account's id.</param>
+    /// <response code="204">The account is an admin now, or already was.</response>
+    /// <response code="403">The session's sign-in is older than 5 minutes or of unknown time: sign in again and repeat.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.</response>
+    [HttpPost("accounts/{id:guid}/admin", Name = "GrantAdmin")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> Grant(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new GrantAdmin(User.AccountId(), id, await HttpContext.SignedInAtAsync()),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
+
+    /// <summary>Takes instance admin from an account, the caller's own included. Needs a sign-in of the last 5 minutes.</summary>
+    /// <param name="id">The account's id.</param>
+    /// <response code="204">The account is not an admin now, or already was not.</response>
+    /// <response code="403">The session's sign-in is older than 5 minutes or of unknown time: sign in again and repeat.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.</response>
+    /// <response code="409">The account is the only admin.</response>
+    [HttpDelete("accounts/{id:guid}/admin", Name = "RevokeAdmin")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> Revoke(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new RevokeAdmin(User.AccountId(), id, await HttpContext.SignedInAtAsync()),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
+
+    private ActionResult Refused(ResultBase result) =>
+        result.Errors[0] switch
+        {
+            SignInAgain => StatusCode(
+                Problems.SignInAgain.Status,
+                Problems.SignInAgain.Refusing("Sign in again to continue.")
+            ),
+            LastAdmin => StatusCode(
+                Problems.LastAdmin.Status,
+                Problems.LastAdmin.Refusing("The server needs at least one admin.")
+            ),
+            NoSuchAccount => StatusCode(
+                Problems.NoSuchAccount.Status,
+                Problems.NoSuchAccount.Refusing("There is no account with that id.")
+            ),
+            _ => StatusCode(StatusCodes.Status500InternalServerError),
+        };
 }

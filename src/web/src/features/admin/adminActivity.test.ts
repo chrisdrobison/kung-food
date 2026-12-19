@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { AdminActionEntry, AdminActionList } from '@/api'
+import { cook } from '@/test/authFakes'
+import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { stubViewport } from '@/test/viewport'
+
+const apps: { unmount(): void }[] = []
+
+const ana = 'aaaaaaaa-0000-4000-8000-000000000001'
+const cy = 'aaaaaaaa-0000-4000-8000-000000000003'
+const ben = 'bbbbbbbb-0000-4000-8000-000000000002'
+
+const entry = (id: string, admin: string, email: string, action: AdminActionEntry['action'], target: string, name: string, at: string): AdminActionEntry => ({
+  id,
+  adminAccountId: admin,
+  adminEmail: email,
+  action,
+  targetKind: 'account',
+  targetId: target,
+  targetName: name,
+  details: null,
+  at,
+})
+
+const byAna = entry('e1', ana, 'ana@example.test', 'admin-revoked', ben, 'ben@example.test', '2026-12-19T12:05:00Z')
+const byCy = entry('e2', cy, 'cy@example.test', 'admin-granted', ben, 'ben@example.test', '2026-12-19T12:00:00Z')
+
+const list = (entries: AdminActionEntry[]): AdminActionList => ({ entries, total: entries.length, page: 1, pageSize: 50 })
+
+const open = async (path: string, activity: (request: Request) => Response) => {
+  const app = await mountRoutedApp(
+    path,
+    {
+      'GET /api/auth/me': () => Response.json({ ...cook, isInstanceAdmin: true }),
+      'GET /api/auth/providers': () => Response.json({ google: false }),
+      'GET /api/admin/activity': activity,
+    },
+    true,
+  )
+  apps.push(app)
+  return app
+}
+
+const asked = (app: Awaited<ReturnType<typeof open>>) =>
+  app.requests.filter((r) => new URL(r.url).pathname === '/api/admin/activity').map((r) => new URL(r.url).searchParams.toString())
+
+const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim()
+const filtering = (request: Request) => {
+  const query = new URL(request.url).searchParams
+  return Response.json(list([byAna, byCy].filter((e) => (!query.get('admin') || e.adminAccountId === query.get('admin')) && (!query.get('target') || e.targetId === query.get('target')))))
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  stubViewport(1280)
+})
+afterEach(() => apps.splice(0).forEach((app) => app.unmount()))
+
+describe('the Activity page', () => {
+  it('is in the admin navigation after Accounts and lists When, Admin, Action and Target', async () => {
+    const app = await open('/admin/activity', filtering)
+
+    const links = [...app.root.querySelectorAll('nav[aria-label="Admin"] a')].map((a) => text(a))
+    expect(links).toEqual(['Overview', 'Accounts', 'Activity'])
+    expect([...app.root.querySelectorAll('th')].map((th) => text(th))).toEqual(['When', 'Admin', 'Action', 'Target'])
+    const rows = [...app.root.querySelectorAll('tbody tr')]
+    expect(rows.map((row) => [...row.querySelectorAll('td')].slice(1).map((td) => text(td)))).toEqual([
+      ['ana@example.test', 'Revoked admin', 'ben@example.test'],
+      ['cy@example.test', 'Granted admin', 'ben@example.test'],
+    ])
+  })
+
+  it('filters by an admin when their email is clicked, shows a chip, and removing the chip lists everyone again', async () => {
+    const app = await open('/admin/activity', filtering)
+
+    app.root.querySelector<HTMLElement>('tbody tr a')!.click()
+    await app.settle()
+
+    expect(app.where().query).toEqual({ admin: ana })
+    expect(asked(app).at(-1)).toBe(`admin=${ana}&page=1`)
+    expect(app.root.querySelectorAll('tbody tr')).toHaveLength(1)
+    const chips = app.root.querySelector('ul[aria-label="Filters"]')!
+    expect(text(chips)).toBe('Admin: ana@example.test')
+
+    chips.querySelector<HTMLElement>('[aria-label="Remove admin filter"]')!.click()
+    await app.settle()
+
+    expect(app.where().query).toEqual({})
+    expect(app.root.querySelectorAll('tbody tr')).toHaveLength(2)
+    expect(app.root.querySelector('ul[aria-label="Filters"]')).toBeNull()
+  })
+
+  it('filters by a target when its name is clicked and keeps both filters together', async () => {
+    const app = await open(`/admin/activity?admin=${cy}`, filtering)
+
+    app.root.querySelector<HTMLElement>('tbody td:last-child a')!.click()
+    await app.settle()
+
+    expect(app.where().query).toEqual({ admin: cy, target: ben })
+    const chips = text(app.root.querySelector('ul[aria-label="Filters"]'))
+    expect(chips).toContain('Admin: cy@example.test')
+    expect(chips).toContain('Target: ben@example.test')
+  })
+
+  it('says there are no admin actions yet, and that none match when filtered', async () => {
+    const empty = await open('/admin/activity', () => Response.json(list([])))
+    expect(text(empty.root)).toContain('No admin actions yet.')
+    const filtered = await open(`/admin/activity?target=${ana}`, () => Response.json(list([])))
+    expect(text(filtered.root)).toContain('No admin actions match.')
+  })
+})

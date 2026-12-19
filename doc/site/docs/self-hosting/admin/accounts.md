@@ -25,3 +25,15 @@ Fifty accounts fit on a page. **Previous** and **Next** move between pages, and 
 ## "Not recorded"
 
 Accounts made before the server kept these times read **Not recorded** under **Joined** and **Last sign-in**. Nothing fills in the join date later. The last sign-in appears the next time the person signs in.
+
+## Granting and revoking admin
+
+Each row has a menu with **Make admin** or **Remove admin**. Both ask you to confirm, and both are recorded in [Activity](index.md#activity). Making someone an admin that already is one, or removing one that is not, changes nothing and records nothing.
+
+You may remove your own admin while another admin remains. Then you leave the admin pages. The server always keeps one admin: removing the last one is refused with "The server needs at least one admin."
+
+## Signing in again
+
+Granting and removing admin need a sign-in from the last 5 minutes. Otherwise the dialog asks you to **Sign in again** with a passkey, your password or Google, whichever your account has. After a passkey or password the action goes through by itself. After Google you land back on the page and repeat it. Google is asked to show its account chooser; it cannot be made to ask for a password.
+
+![Signing in again before making an admin](/453-audit-log-grant-admin/sign-in-again-desktop.png)

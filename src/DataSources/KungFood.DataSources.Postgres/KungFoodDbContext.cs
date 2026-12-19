@@ -39,6 +39,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<InstanceAdmin> InstanceAdmins => Set<InstanceAdmin>();
 
+    public DbSet<AdminAction> AdminActions => Set<AdminAction>();
+
     public DbSet<Passkey> Passkeys => Set<Passkey>();
 
     public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
@@ -191,6 +193,15 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(a => a.GrantedBy)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<AdminAction>(action =>
+        {
+            action.ToTable("AdminActions");
+            action.HasKey(a => a.Id);
+            action.HasIndex(a => a.At);
+            action.HasIndex(a => a.AdminAccountId);
+            action.HasIndex(a => a.TargetId);
         });
 
         modelBuilder.Entity<Passkey>(passkey =>

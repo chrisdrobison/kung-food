@@ -5,6 +5,8 @@ import type { AdminAccountList } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
+import AppMenu from '@/ui/AppMenu.vue'
+import AdminRoleDialog from '@/features/admin/AdminRoleDialog.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import { loadAdminAccounts } from '@/features/admin/adminAccountsSource'
 import {
@@ -79,6 +81,27 @@ watch(
   { immediate: true },
 )
 
+const changing = ref<{ mode: 'grant' | 'revoke'; id: string; email: string } | null>(null)
+const changingOpen = computed({
+  get: () => changing.value !== null,
+  set: (value: boolean) => {
+    if (!value) changing.value = null
+  },
+})
+const roleItems = (account: AdminAccountList['accounts'][number]) => [
+  account.isInstanceAdmin
+    ? { label: 'Remove admin', onSelect: () => (changing.value = { mode: 'revoke' as const, id: account.id, email: account.email }) }
+    : { label: 'Make admin', onSelect: () => (changing.value = { mode: 'grant' as const, id: account.id, email: account.email }) },
+]
+
+async function reload() {
+  try {
+    list.value = await loadAdminAccounts(searchInAddress(), pageInAddress(route.query.page))
+  } catch {
+    failed.value = true
+  }
+}
+
 const pages = computed(() => (list.value ? pageCount(list.value) : 1))
 const page = computed(() => Number(list.value?.page ?? 1))
 const shownSearch = computed(() => searchInAddress())
@@ -95,10 +118,13 @@ const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefi
       <p v-else class="mt-3">{{ accountCountText(list.total) }}</p>
       <ul class="mt-3 grid gap-3">
         <li v-for="account in list.accounts" :key="account.id" class="rounded-lg border border-line p-4">
-          <p class="flex flex-wrap items-center gap-2">
-            <strong>{{ account.displayName }}</strong>
-            <AppChip v-if="account.isInstanceAdmin" label="Admin" />
-          </p>
+          <div class="flex items-start justify-between gap-2">
+            <p class="flex flex-wrap items-center gap-2">
+              <strong>{{ account.displayName }}</strong>
+              <AppChip v-if="account.isInstanceAdmin" label="Admin" />
+            </p>
+            <AppMenu :label="`Actions for ${account.email}`" :items="roleItems(account)" />
+          </div>
           <p class="break-words text-ink-muted">{{ account.email }}</p>
           <dl class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
             <div>
@@ -126,5 +152,13 @@ const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefi
         <AppButton label="Next" variant="secondary" :disabled="page >= pages" :to="page < pages ? pageLink(page + 1) : undefined" />
       </nav>
     </template>
+    <AdminRoleDialog
+      v-if="changing"
+      v-model:open="changingOpen"
+      :mode="changing.mode"
+      :account-id="changing.id"
+      :email="changing.email"
+      @changed="reload"
+    />
   </div>
 </template>
