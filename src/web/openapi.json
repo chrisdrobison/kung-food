@@ -472,6 +472,86 @@
         }
       }
     },
+    "/api/admin/accounts/{id}/disabled": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Disables an account: it cannot sign in, its open sessions end and its access tokens and OAuth connections are refused until it is enabled. Nothing is deleted.",
+        "operationId": "DisableAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The account\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The account is disabled now, or already was."
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account is the caller\u0027s own, or the only enabled admin.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Enables a disabled account: it signs in again and its access tokens and OAuth connections work again.",
+        "operationId": "EnableAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The account\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The account is enabled now, or already was."
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/archive-restores": {
       "post": {
         "tags": [
@@ -884,6 +964,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "An admin has disabled the account.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1001,6 +1091,16 @@
           },
           "401": {
             "description": "The email and password did not sign anyone in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The password is right and an admin has disabled the account.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -4991,6 +5091,16 @@
           },
           "400": {
             "description": "Google\u0027s answer was missing or not complete, or Google did not vouch for the email.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An admin has disabled the account.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -13014,7 +13124,8 @@
           "lastSignInAt",
           "signInMethods",
           "households",
-          "isInstanceAdmin"
+          "isInstanceAdmin",
+          "isDisabled"
         ],
         "type": "object",
         "properties": {
@@ -13064,6 +13175,10 @@
           "isInstanceAdmin": {
             "type": "boolean",
             "description": "Whether the account has authority over the whole server."
+          },
+          "isDisabled": {
+            "type": "boolean",
+            "description": "Whether an admin has disabled the account: it cannot sign in and its access tokens are refused."
           }
         },
         "description": "An account in the admin Accounts list."
@@ -13201,7 +13316,9 @@
       "AdminActionKind": {
         "enum": [
           "admin-granted",
-          "admin-revoked"
+          "admin-revoked",
+          "account-disabled",
+          "account-enabled"
         ],
         "type": "string",
         "description": "What an instance admin did."

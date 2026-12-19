@@ -1065,13 +1065,27 @@ internal static class Problems
         "urn:kungfood:problem:last-admin",
         "The server needs at least one admin",
         StatusCodes.Status409Conflict,
-        "The only instance admin tried to revoke their own admin, or two admins revoked each other at once and this one came second. Nothing changed."
+        "The only enabled instance admin tried to revoke their own admin, or two admins revoked or disabled each other at once and this one came second, or the only other admin is disabled. Nothing changed."
     );
 
     internal static readonly Problem NoSuchAccount = new(
         "urn:kungfood:problem:no-such-account",
         "No such account",
         StatusCodes.Status404NotFound,
-        "An instance admin tried to grant or revoke admin on an id no account has."
+        "An instance admin tried to grant or revoke admin, or to disable or enable an account, on an id no account has."
+    );
+
+    internal static readonly Problem AccountDisabled = new(
+        "urn:kungfood:problem:account-disabled",
+        "This account is disabled by the server's admin.",
+        StatusCodes.Status403Forbidden,
+        "An instance admin has disabled the account, and a passkey, a right password or a Google sign-in for it was refused. A wrong password for a disabled account is the ordinary sign-in failure. Nothing is signed in. Enabling the account lets it sign in again."
+    );
+
+    internal static readonly Problem DisableOwnAccount = new(
+        "urn:kungfood:problem:disable-own-account",
+        "You can't disable your own account",
+        StatusCodes.Status409Conflict,
+        "An instance admin tried to disable their own account. Nothing changed and nothing was recorded."
     );
 }

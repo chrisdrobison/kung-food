@@ -1,6 +1,6 @@
 namespace KungFood.Domain.Admin;
 
-/// <summary>What granting or revoking an account's admin did.</summary>
+/// <summary>What granting or revoking an account's admin, or disabling or enabling the account, did.</summary>
 public enum AdminChange
 {
     /// <summary>The account's admin changed and the action was recorded.</summary>
@@ -11,6 +11,9 @@ public enum AdminChange
 
     NoSuchAccount,
 
-    /// <summary>The account is the only admin left, so its admin was kept.</summary>
+    /// <summary>The account is the only enabled admin left, so its admin was kept or it was not disabled.</summary>
     LastAdmin,
+
+    /// <summary>An admin asked to disable their own account, so nothing changed.</summary>
+    OwnAccount,
 }

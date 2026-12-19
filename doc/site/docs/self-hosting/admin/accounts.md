@@ -37,3 +37,24 @@ You may remove your own admin while another admin remains. Then you leave the ad
 Granting and removing admin need a sign-in from the last 5 minutes. Otherwise the dialog asks you to **Sign in again** with a passkey, your password or Google, whichever your account has. After a passkey or password the action goes through by itself. After Google you land back on the page and repeat it. Google is asked to show its account chooser; it cannot be made to ask for a password.
 
 ![Signing in again before making an admin](/453-audit-log-grant-admin/sign-in-again-desktop.png)
+
+## Disabling an account
+
+An account's menu also has **Disable account**, or **Enable account** once it is disabled. A disabled account shows a **Disabled** mark beside its name. Disabling asks you to confirm; enabling acts at once. Both are recorded in [Activity](index.md#activity), and doing either to an account already that way changes and records nothing.
+
+![The Accounts page with a disabled account and its menu open](/454-disable-account/accounts-desktop.png)
+
+What stops while an account is disabled:
+
+- It cannot sign in, by passkey, password or Google. The sign-in page says "This account is disabled by the server's admin." A wrong password is still just a wrong password.
+- Its open sessions end on their next request.
+- Its access tokens and OAuth connections, such as Claude's, are refused.
+
+Nothing is deleted. The account's households, tokens and connections are kept, and enabling the account makes all of them work again. The household itself carries on: its other members keep working in it, even when the disabled account was its only owner.
+
+You cannot disable your own account, and the server keeps at least one enabled admin: disabling the last one is refused. For the same reason, removing your own admin is refused while the only other admin is disabled.
+
+A page that is already open on a disabled person's screen, with live updates running, keeps receiving them until it reconnects.
+
+![The confirmation before disabling an account](/454-disable-account/disable-dialog-desktop.png)
+

@@ -1,4 +1,4 @@
-# 0138: Google Cloud Storage as a second blob store
+# 0139: Google Cloud Storage as a second blob store
 
 Date: 2026-12-19. Status: accepted.
 

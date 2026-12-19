@@ -550,9 +550,9 @@ describe('yield, times and notes', () => {
 
     const noteMenu = (n: number) => menuButton(app.root, `More for note ${n}`)!
     await chooseFromMenu(noteMenu(3), 'Move up')
-    expect(notes()).toEqual(['A', 'C', 'B'])
+    await vi.waitFor(() => expect(notes()).toEqual(['A', 'C', 'B']))
     await chooseFromMenu(noteMenu(1), 'Move down')
-    expect(notes()).toEqual(['C', 'A', 'B'])
+    await vi.waitFor(() => expect(notes()).toEqual(['C', 'A', 'B']))
     await openMenu(noteMenu(1))
     expect(entryNamed('Move up')!.hasAttribute('data-disabled')).toBe(true)
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

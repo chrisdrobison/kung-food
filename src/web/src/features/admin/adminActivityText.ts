@@ -1,6 +1,11 @@
 import type { AdminActionKind } from '@/api'
 
-const actionNames: Record<AdminActionKind, string> = { 'admin-granted': 'Granted admin', 'admin-revoked': 'Revoked admin' }
+const actionNames: Record<AdminActionKind, string> = {
+  'admin-granted': 'Granted admin',
+  'admin-revoked': 'Revoked admin',
+  'account-disabled': 'Disabled account',
+  'account-enabled': 'Enabled account',
+}
 
 export const actionText = (action: AdminActionKind) => actionNames[action]
 

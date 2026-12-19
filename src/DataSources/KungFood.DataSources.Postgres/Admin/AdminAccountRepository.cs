@@ -43,6 +43,7 @@ internal sealed class AdminAccountRepository(KungFoodDbContext db) : IAdminAccou
                 HasPassword = db.AccountPasswords.Any(p => p.AccountId == a.Id),
                 HasGoogle = a.ExternalLogins.Any(l => l.Provider == GoogleProvider),
                 IsInstanceAdmin = db.InstanceAdmins.Any(i => i.AccountId == a.Id),
+                IsDisabled = a.DisabledAt != null,
             })
             .ToListAsync(cancellationToken);
 
@@ -83,7 +84,8 @@ internal sealed class AdminAccountRepository(KungFoodDbContext db) : IAdminAccou
                     a.LastSignInAt,
                     MethodsOf(a.HasPasskey, a.HasPassword, a.HasGoogle),
                     households.GetValueOrDefault(a.Id, []),
-                    a.IsInstanceAdmin
+                    a.IsInstanceAdmin,
+                    a.IsDisabled
                 )),
             ],
             total,

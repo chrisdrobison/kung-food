@@ -8,7 +8,7 @@ The blob store adapter over a Google Cloud Storage bucket, which a Firebase Stor
 
 ## Rules
 
-1. `GoogleCloudStorageBlobStore` implements `IBlobStore` with the same rules as the S3 adapter: every call takes `Guid householdId`, the adapter issues the `BlobId` and composes the key, and another household's blob reads as absent ([ADR 0008](../../../doc/decisions/0008-s3-emulator-and-blob-keys.md), [ADR 0138](../../../doc/decisions/0138-google-cloud-storage-blob-store.md)).
+1. `GoogleCloudStorageBlobStore` implements `IBlobStore` with the same rules as the S3 adapter: every call takes `Guid householdId`, the adapter issues the `BlobId` and composes the key, and another household's blob reads as absent ([ADR 0008](../../../doc/decisions/0008-s3-emulator-and-blob-keys.md), [ADR 0139](../../../doc/decisions/0139-google-cloud-storage-blob-store.md)).
 2. The adapter is `internal sealed`. It registers itself with `AddKungFoodGoogleCloudStorage`, which also adds a `blob-store` health check that lists one object and never creates the bucket.
 3. Credentials are Application Default Credentials. Only `GoogleCloudStorage:ServiceUrl` is a setting here; when it is set the client sends no credentials.
 4. `GoogleCloudStorageBlobInventory` implements `IBlobInventory` as the S3 one does ([ADR 0137](../../../doc/decisions/0137-storage-ledger.md)).

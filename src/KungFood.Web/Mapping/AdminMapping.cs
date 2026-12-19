@@ -25,6 +25,8 @@ internal static class AdminMapping
             {
                 Domain.Admin.AdminActionKind.AdminGranted => AdminActionKind.AdminGranted,
                 Domain.Admin.AdminActionKind.AdminRevoked => AdminActionKind.AdminRevoked,
+                Domain.Admin.AdminActionKind.AccountDisabled => AdminActionKind.AccountDisabled,
+                Domain.Admin.AdminActionKind.AccountEnabled => AdminActionKind.AccountEnabled,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetKind switch
@@ -53,7 +55,8 @@ internal static class AdminMapping
                     h.Role.ToContract()
                 )),
             ],
-            account.IsInstanceAdmin
+            account.IsInstanceAdmin,
+            account.IsDisabled
         );
 
     private static AdminSignInMethod ToContract(this Domain.Admin.SignInMethod method) =>

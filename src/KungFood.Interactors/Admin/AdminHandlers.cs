@@ -92,12 +92,43 @@ public static class AdminHandlers
             : Result.Fail(new SignInAgain());
     }
 
+    public static async Task<Result> Handle(
+        DisableAccount command,
+        IInstanceAdminRepository admins,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        Outcome(
+            await admins.DisableAsync(
+                command.AdminId,
+                command.AccountId,
+                time.GetUtcNow(),
+                cancellationToken
+            )
+        );
+
+    public static async Task<Result> Handle(
+        EnableAccount command,
+        IInstanceAdminRepository admins,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        Outcome(
+            await admins.EnableAsync(
+                command.AdminId,
+                command.AccountId,
+                time.GetUtcNow(),
+                cancellationToken
+            )
+        );
+
     private static Result Outcome(AdminChange change) =>
         change switch
         {
             AdminChange.Changed or AdminChange.Unchanged => Result.Ok(),
             AdminChange.NoSuchAccount => Result.Fail(new NoSuchAccount()),
             AdminChange.LastAdmin => Result.Fail(new LastAdmin()),
+            AdminChange.OwnAccount => Result.Fail(new DisableOwnAccount()),
             _ => throw new ArgumentOutOfRangeException(nameof(change)),
         };
 }

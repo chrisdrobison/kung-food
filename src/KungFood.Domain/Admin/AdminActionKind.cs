@@ -5,4 +5,6 @@ public enum AdminActionKind
 {
     AdminGranted,
     AdminRevoked,
+    AccountDisabled,
+    AccountEnabled,
 }

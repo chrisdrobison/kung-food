@@ -161,6 +161,10 @@ export type AdminAccount = {
      * Whether the account has authority over the whole server.
      */
     isInstanceAdmin: boolean;
+    /**
+     * Whether an admin has disabled the account: it cannot sign in and its access tokens are refused.
+     */
+    isDisabled: boolean;
 };
 
 /**
@@ -248,7 +252,7 @@ export type AdminActionEntry = {
 /**
  * What an instance admin did.
  */
-export type AdminActionKind = 'admin-granted' | 'admin-revoked';
+export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled';
 
 /**
  * One page of the admin activity log.
@@ -4584,6 +4588,70 @@ export type GrantAdminResponses = {
 
 export type GrantAdminResponse = GrantAdminResponses[keyof GrantAdminResponses];
 
+export type EnableAccountData = {
+    body?: never;
+    path: {
+        /**
+         * The account's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/accounts/{id}/disabled';
+};
+
+export type EnableAccountErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.
+     */
+    404: ProblemDetails;
+};
+
+export type EnableAccountError = EnableAccountErrors[keyof EnableAccountErrors];
+
+export type EnableAccountResponses = {
+    /**
+     * The account is enabled now, or already was.
+     */
+    204: void;
+};
+
+export type EnableAccountResponse = EnableAccountResponses[keyof EnableAccountResponses];
+
+export type DisableAccountData = {
+    body?: never;
+    path: {
+        /**
+         * The account's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/accounts/{id}/disabled';
+};
+
+export type DisableAccountErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is the caller's own, or the only enabled admin.
+     */
+    409: ProblemDetails;
+};
+
+export type DisableAccountError = DisableAccountErrors[keyof DisableAccountErrors];
+
+export type DisableAccountResponses = {
+    /**
+     * The account is disabled now, or already was.
+     */
+    204: void;
+};
+
+export type DisableAccountResponse = DisableAccountResponses[keyof DisableAccountResponses];
+
 export type ListArchiveRestoresData = {
     body?: never;
     path: {
@@ -4811,6 +4879,10 @@ export type FinishSignInErrors = {
      * The passkey was not accepted.
      */
     401: ProblemDetails;
+    /**
+     * An admin has disabled the account.
+     */
+    403: ProblemDetails;
 };
 
 export type FinishSignInError = FinishSignInErrors[keyof FinishSignInErrors];
@@ -4875,6 +4947,10 @@ export type SignInWithPasswordErrors = {
      * The email and password did not sign anyone in.
      */
     401: ProblemDetails;
+    /**
+     * The password is right and an admin has disabled the account.
+     */
+    403: ProblemDetails;
     /**
      * Password sign-in is locked after 5 wrong passwords in a row.
      */
@@ -7112,6 +7188,10 @@ export type FinishGoogleSignInErrors = {
      * Google's answer was missing or not complete, or Google did not vouch for the email.
      */
     400: ProblemDetails;
+    /**
+     * An admin has disabled the account.
+     */
+    403: ProblemDetails;
     /**
      * Google sign-in is not set up on this server.
      */

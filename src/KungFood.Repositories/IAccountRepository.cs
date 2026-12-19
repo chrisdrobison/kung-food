@@ -46,6 +46,9 @@ public interface IAccountRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Whether the account may sign in: it does not exist, is enabled, or an admin has disabled it. One read by primary key.</summary>
+    Task<AccountStatus> StatusAsync(Guid accountId, CancellationToken cancellationToken = default);
+
     /// <summary>The account with this id, or null when there is none.</summary>
     Task<Account?> FindAsync(Guid id, CancellationToken cancellationToken = default);
 
