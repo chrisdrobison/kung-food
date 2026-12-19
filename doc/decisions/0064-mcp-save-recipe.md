@@ -34,3 +34,5 @@ For quantities the tool sends text and the server reads the amount with the Kitc
 5. A token with `ChangeRecipes` can make recipes without limit (the household's own limits aside) and change any recipe of the household; the changes are versions and can be restored, and recipes can be deleted on the recipe page.
 6. A `sourceUrl` is a claim the assistant makes; nothing checks that the page exists or holds that recipe.
 7. A restore into another household keeps the token's name as text but not its id.
+
+Added later: see [0126](0126-mcp-import-recipe.md).

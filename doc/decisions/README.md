@@ -129,3 +129,4 @@ A test fails when a file has no row or a row has no file.
 | [0123](0123-a-linked-recipes-ingredients-go-on-the-shopping-list.md) | A linked recipe's ingredients go on the shopping list, multiplied exactly, as the outer recipe's share | shopping, recipes | accepted |
 | [0124](0124-sharing-to-the-installed-app.md) | The installed app is a share target: a GET to the import page that fills it in, and the press is the consent | import, webapp | accepted |
 | [0125](0125-google-drive-import.md) | A Google Drive file is read by the server with the member's own `drive.file` token, then imported as an uploaded file | import, auth | accepted |
+| [0126](0126-mcp-import-recipe.md) | `import_recipe`: an assistant sends a page or text to the app's import and the member reviews the draft in the app | mcp, import | accepted |

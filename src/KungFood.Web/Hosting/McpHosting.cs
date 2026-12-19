@@ -71,12 +71,14 @@ internal static class McpHosting
                     + "update_shopping_list, listed only for a token made to change the shopping list, adds, checks off and removes items; it removes only when the person has agreed. "
                     + "commit_week_plan, listed only for a token made to change the meal plan, adds meals to a week and never moves or removes one, and refuses a meal with an allergy conflict, so check a plan with validate_plan first; add only what the person has agreed to. "
                     + "save_recipe, listed only for a token made to add and change recipes, makes a recipe from ingredient lines as a cook would write them, which the server reads, or replaces a whole recipe you read with get_recipe; every change is kept as a version the person can restore, and it never deletes a recipe or touches its photo. "
+                    + "import_recipe, listed only for a token made to add and change recipes, sends a web address or recipe text to the app's import and waits briefly for the draft; it saves no recipe, because the member reviews and saves the draft in the app. "
                     + "log_cook, listed only for a token made to change the cook log, records one cook of a recipe with a date, an exact scale, a note and a verdict per eater (ids from get_week_plan); it adds an entry and never changes or deletes one. "
                     + "Save only what the person has agreed to, and tell them to check any line the answer says it was unsure of. "
                     + "Amounts come already worked out for the scale and units asked for: use them as given.";
             })
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<Mcp.RecipeTools>()
+            .WithTools<Mcp.ImportTools>()
             .WithTools<Mcp.PlanTools>()
             .WithTools<Mcp.ShoppingTools>()
             .WithTools<Mcp.CookLogTools>()
