@@ -14,6 +14,7 @@ Planning documents for Kung Food. They state intent; what is built and not built
 | 07 | [UX and visual design](07-ux-design.md) | Layout principles, three visual directions |
 | 08 | [Roadmap](08-roadmap.md) | Phases, exit criteria, decisions needed |
 | 10 | [Documentation site](10-docs-site.md) | Landing page, docs sections, generated configuration reference, Firebase deploy workflow |
+| 11 | [Instance admin](11-instance-admin.md) | The back office: first admin, sign-up mode and invites, disabling accounts, suspending and deleting households, model budgets, storage used and quotas, audit log |
 
 ## Conventions
 
