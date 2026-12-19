@@ -252,6 +252,61 @@
         }
       }
     },
+    "/api/admin/accounts": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Lists the server\u0027s accounts, newest first, 50 to a page.",
+        "operationId": "ListAdminAccounts",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Part of an email or display name, ignoring case. Empty lists everyone.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "The page, from 1. A page past the end is empty.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page, and how many accounts match in all.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAccountList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in. The cases are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/archive-restores": {
       "post": {
         "tags": [
@@ -12723,6 +12778,139 @@
         },
         "description": "The meals of a week to put on the shopping list."
       },
+      "AdminAccount": {
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "createdAt",
+          "lastSignInAt",
+          "signInMethods",
+          "households",
+          "isInstanceAdmin"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The account\u0027s id.",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "description": "Lower-cased."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "What the household calls them."
+          },
+          "createdAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the account was made; null when that was not kept, for an account made before it was.",
+            "format": "date-time"
+          },
+          "lastSignInAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the account last signed in; null when it has not since the time was kept.",
+            "format": "date-time"
+          },
+          "signInMethods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminSignInMethod"
+            },
+            "description": "How the account can sign in, in the order passkey, password, google."
+          },
+          "households": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAccountHousehold"
+            },
+            "description": "The households the account belongs to."
+          },
+          "isInstanceAdmin": {
+            "type": "boolean",
+            "description": "Whether the account has authority over the whole server."
+          }
+        },
+        "description": "An account in the admin Accounts list."
+      },
+      "AdminAccountHousehold": {
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The household\u0027s id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The household\u0027s name."
+          },
+          "role": {
+            "description": "The account\u0027s role in it.",
+            "$ref": "#/components/schemas/HouseholdRole"
+          }
+        },
+        "description": "A household an account belongs to, as an instance admin sees it."
+      },
+      "AdminAccountList": {
+        "required": [
+          "accounts",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAccount"
+            },
+            "description": "The accounts on this page, newest first."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many accounts match the search, across every page.",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "This page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many accounts a page holds at most.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of the admin Accounts list."
+      },
       "AdminOverview": {
         "required": [
           "instanceAdmins"
@@ -12740,6 +12928,15 @@
           }
         },
         "description": "What the admin Overview page counts."
+      },
+      "AdminSignInMethod": {
+        "enum": [
+          "passkey",
+          "password",
+          "google"
+        ],
+        "type": "string",
+        "description": "A way an account can sign in."
       },
       "ArchiveRestoreDetail": {
         "required": [

@@ -17,11 +17,12 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         Domain.Accounts.Account account,
         Domain.Accounts.Passkey passkey,
         Domain.Households.Household household,
+        DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     )
     {
-        var row = NewAccount(account);
+        var row = NewAccount(account, createdAt);
         row.Passkeys.Add(passkey.ToRow(account.Id));
         return SaveNewAccountAsync(
             row,
@@ -36,11 +37,12 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         Domain.Accounts.Account account,
         Domain.Accounts.ExternalLogin login,
         Domain.Households.Household household,
+        DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     )
     {
-        var row = NewAccount(account);
+        var row = NewAccount(account, createdAt);
         row.ExternalLogins.Add(login.ToRow(account.Id));
         return SaveNewAccountAsync(
             row,
@@ -55,6 +57,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         Domain.Accounts.Account account,
         Domain.Accounts.StoredPassword password,
         Domain.Households.Household household,
+        DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     )
@@ -68,7 +71,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             }
         );
         return SaveNewAccountAsync(
-            NewAccount(account),
+            NewAccount(account, createdAt),
             household,
             mayBeFirstAdmin,
             [AccountEntityNames.EmailIndex],
@@ -76,12 +79,13 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         );
     }
 
-    private static Account NewAccount(Domain.Accounts.Account account) =>
+    private static Account NewAccount(Domain.Accounts.Account account, DateTimeOffset createdAt) =>
         new()
         {
             Id = account.Id,
             Email = account.Email,
             DisplayName = account.DisplayName,
+            CreatedAt = createdAt,
         };
 
     private async Task<bool> SaveNewAccountAsync(
@@ -127,6 +131,15 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             return false;
         }
     }
+
+    public Task RecordSignInAsync(
+        Guid accountId,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    ) =>
+        db
+            .Accounts.Where(a => a.Id == accountId)
+            .ExecuteUpdateAsync(a => a.SetProperty(x => x.LastSignInAt, at), cancellationToken);
 
     public async Task<Domain.Accounts.Account?> FindAsync(
         Guid id,

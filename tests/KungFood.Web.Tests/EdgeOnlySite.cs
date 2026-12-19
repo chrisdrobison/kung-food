@@ -28,6 +28,7 @@ internal sealed class EdgeOnlySite : IDisposable
             .RespondWith(Result.Fail<Caller>(new NoSuchHousehold()));
         Bus.WhenInvokedMessageOf<IsInstanceAdmin>(asked => !_admins.Contains(asked.AccountId))
             .RespondWith(Result.Ok(false));
+        Bus.WhenInvokedMessageOf<RecordSignIn>().RespondWith(Result.Ok());
         _site = new BuiltSite().WithWebHostBuilder(builder =>
         {
             if (sendsEmail)

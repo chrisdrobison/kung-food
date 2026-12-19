@@ -34,6 +34,7 @@ public static class AccountHandlers
         RegisterAccount command,
         IAccountRepository accounts,
         FirstAdminRule firstAdmin,
+        TimeProvider time,
         CancellationToken cancellationToken
     )
     {
@@ -50,6 +51,7 @@ public static class AccountHandlers
             account,
             command.Passkey,
             household,
+            time.GetUtcNow(),
             firstAdmin.Allows(email),
             cancellationToken
         )
@@ -79,6 +81,7 @@ public static class AccountHandlers
             account,
             password,
             household,
+            time.GetUtcNow(),
             firstAdmin.Allows(email),
             cancellationToken
         )
@@ -337,13 +340,15 @@ public static class AccountHandlers
             AccountRules.DisplayNameFor(command.DisplayName, email)
         );
         var household = Household.StartedBy(account, Guid.CreateVersion7());
-        var login = new ExternalLogin(command.Provider, command.Subject, time.GetUtcNow());
+        var now = time.GetUtcNow();
+        var login = new ExternalLogin(command.Provider, command.Subject, now);
 
         if (
             await accounts.RegisterAsync(
                 account,
                 login,
                 household,
+                now,
                 firstAdmin.Allows(email),
                 cancellationToken
             )
@@ -387,7 +392,8 @@ public static class AccountHandlers
                 ? Result.Ok()
                 : Result.Fail(new ExternalLoginTaken());
 
-        var login = new ExternalLogin(command.Provider, command.Subject, time.GetUtcNow());
+        var now = time.GetUtcNow();
+        var login = new ExternalLogin(command.Provider, command.Subject, now);
         return await accounts.AddExternalLoginAsync(command.AccountId, login, cancellationToken)
             ? Result.Ok()
             : Result.Fail(new ExternalLoginTaken());

@@ -3,6 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Admin;
+using KungFood.Domain.Admin;
+using KungFood.Domain.Households;
+using TUnit.Assertions.Enums;
+using Wolverine;
 
 namespace KungFood.Web.Tests;
 
@@ -28,6 +32,105 @@ public class AdminOverTheApi
             .That(body.EnumerateObject().Select(p => p.Name))
             .IsEquivalentTo(["instanceAdmins"]);
         await Assert.That(body.GetProperty("instanceAdmins").GetInt32()).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task An_instance_admin_lists_accounts_by_search_and_page_in_the_wire_shape()
+    {
+        using var site = new EdgeOnlySite();
+        site.InstanceAdmin(Ana);
+        var household = new AdminAccountHousehold(
+            Guid.NewGuid(),
+            "Hill house",
+            HouseholdRole.Member
+        );
+        var created = new DateTimeOffset(2026, 12, 1, 10, 30, 0, TimeSpan.Zero);
+        site.Bus.WhenInvokedMessageOf<ListAdminAccounts>()
+            .RespondWith(
+                Result.Ok(
+                    new AdminAccountPage(
+                        [
+                            new AdminAccount(
+                                Ben,
+                                "ben@example.test",
+                                "Ben",
+                                created,
+                                null,
+                                [SignInMethod.Passkey, SignInMethod.Google],
+                                [household],
+                                false
+                            ),
+                        ],
+                        51,
+                        2,
+                        50
+                    )
+                )
+            );
+
+        var response = await site.Client(Ana).GetAsync("/api/admin/accounts?search=ben&page=2");
+        await site.Client(Ana).GetAsync("/api/admin/accounts");
+
+        var asked = site
+            .Bus.Invoked.OfType<Envelope>()
+            .Select(e => e.Message)
+            .OfType<ListAdminAccounts>()
+            .ToList();
+        await Assert
+            .That(asked)
+            .IsEquivalentTo([new ListAdminAccounts("ben", 2), new ListAdminAccounts(null, 1)]);
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(body.EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo(["accounts", "total", "page", "pageSize"]);
+        await Assert.That(body.GetProperty("total").GetInt32()).IsEqualTo(51);
+        await Assert.That(body.GetProperty("page").GetInt32()).IsEqualTo(2);
+        await Assert.That(body.GetProperty("pageSize").GetInt32()).IsEqualTo(50);
+        var account = body.GetProperty("accounts").EnumerateArray().Single();
+        await Assert
+            .That(account.EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo([
+                "id",
+                "email",
+                "displayName",
+                "createdAt",
+                "lastSignInAt",
+                "signInMethods",
+                "households",
+                "isInstanceAdmin",
+            ]);
+        await Assert.That(account.GetProperty("createdAt").GetDateTimeOffset()).IsEqualTo(created);
+        await Assert
+            .That(account.GetProperty("lastSignInAt").ValueKind)
+            .IsEqualTo(JsonValueKind.Null);
+        await Assert
+            .That(account.GetProperty("signInMethods").EnumerateArray().Select(m => m.GetString()!))
+            .IsEquivalentTo(["passkey", "google"], CollectionOrdering.Matching);
+        var listed = account.GetProperty("households").EnumerateArray().Single();
+        await Assert.That(listed.GetProperty("id").GetGuid()).IsEqualTo(household.Id);
+        await Assert.That(listed.GetProperty("name").GetString()).IsEqualTo("Hill house");
+        await Assert.That(listed.GetProperty("role").GetString()).IsEqualTo("Member");
+    }
+
+    [Test]
+    public async Task A_signed_in_account_that_is_not_an_admin_cannot_list_accounts_and_nothing_is_read()
+    {
+        using var site = new EdgeOnlySite();
+
+        var response = await site.Client(Ben).GetAsync("/api/admin/accounts");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        await Assert
+            .That(response.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        await Assert
+            .That(
+                site.Bus.Invoked.OfType<Envelope>()
+                    .Select(e => e.Message)
+                    .OfType<ListAdminAccounts>()
+            )
+            .IsEmpty();
     }
 
     [Test]

@@ -87,6 +87,10 @@ public static class HouseholdScopeAllowList
                 "Asks whether an account has authority over the whole server, which is above every household.",
             [typeof(GetAdminOverview)] =
                 "Counts what the whole server holds for an instance admin, who works above every household and reads no household's content.",
+            [typeof(ListAdminAccounts)] =
+                "Lists the accounts of the whole server for an instance admin, who works above every household; it reads each account's household names and roles and nothing inside a household.",
+            [typeof(RecordSignIn)] =
+                "Made when a person signs in, whatever the method; the account belongs to a person, not to a household.",
         };
 
     public static IReadOnlyList<PortExemption> Ports { get; } =
@@ -96,6 +100,11 @@ public static class HouseholdScopeAllowList
             typeof(IInstanceAdminRepository),
             null,
             "Keeps which accounts have authority over the whole server, which is above every household."
+        ),
+        new(
+            typeof(IAdminAccountRepository),
+            null,
+            "Reads the accounts of the whole server with their household names and roles, for an instance admin, who is above every household."
         ),
         new(
             typeof(IPasswordResetRepository),

@@ -12,6 +12,8 @@ const props = withDefaults(
     accessibleName?: string
     layout?: 'stacked' | 'inline'
     alsoUnder?: string[]
+    /** Current only at this path, not below it. */
+    exact?: boolean
     /** A count shown on the item: nothing at 0 and "99+" above 99. Give `accessibleName` with it, since the badge itself is hidden from assistive technology. */
     badge?: number
   }>(),
@@ -23,7 +25,9 @@ const badgeText = computed(() => ((props.badge ?? 0) <= 0 ? '' : (props.badge as
 const route = useRoute()
 const router = useRouter()
 const current = computed(() =>
-  [router.resolve(props.to).path, ...(props.alsoUnder ?? [])].some((base) => route.path === base || route.path.startsWith(`${base}/`)),
+  [router.resolve(props.to).path, ...(props.alsoUnder ?? [])].some(
+    (base) => route.path === base || (!props.exact && route.path.startsWith(`${base}/`)),
+  ),
 )
 </script>
 
