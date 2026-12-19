@@ -116,6 +116,40 @@ public sealed class AdminController(IMessageBus bus) : ControllerBase
         return result.IsSuccess ? NoContent() : Refused(result);
     }
 
+    /// <summary>Disables an account: it cannot sign in, its open sessions end and its access tokens and OAuth connections are refused until it is enabled. Nothing is deleted.</summary>
+    /// <param name="id">The account's id.</param>
+    /// <response code="204">The account is disabled now, or already was.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.</response>
+    /// <response code="409">The account is the caller's own, or the only enabled admin.</response>
+    [HttpPost("accounts/{id:guid}/disabled", Name = "DisableAccount")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> Disable(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new DisableAccount(User.AccountId(), id),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
+
+    /// <summary>Enables a disabled account: it signs in again and its access tokens and OAuth connections work again.</summary>
+    /// <param name="id">The account's id.</param>
+    /// <response code="204">The account is enabled now, or already was.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.</response>
+    [HttpDelete("accounts/{id:guid}/disabled", Name = "EnableAccount")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> Enable(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new EnableAccount(User.AccountId(), id),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
+
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
         {
@@ -126,6 +160,10 @@ public sealed class AdminController(IMessageBus bus) : ControllerBase
             LastAdmin => StatusCode(
                 Problems.LastAdmin.Status,
                 Problems.LastAdmin.Refusing("The server needs at least one admin.")
+            ),
+            DisableOwnAccount => StatusCode(
+                Problems.DisableOwnAccount.Status,
+                Problems.DisableOwnAccount.Refusing("You can't disable your own account.")
             ),
             NoSuchAccount => StatusCode(
                 Problems.NoSuchAccount.Status,

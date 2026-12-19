@@ -18,6 +18,7 @@ const account = (id: string, email: string, isInstanceAdmin: boolean): AdminAcco
   signInMethods: ['passkey'],
   households: [],
   isInstanceAdmin,
+  isDisabled: false,
 })
 const anaAccount = account(ana.id, ana.email, true)
 const ben = account('11111111-0000-4000-8000-000000000002', 'ben@example.test', false)

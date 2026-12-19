@@ -31,7 +31,10 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
             householdId,
             () =>
                 db.HouseholdMembers.AnyAsync(
-                    m => m.HouseholdId == householdId && m.AccountId == accountId,
+                    m =>
+                        m.HouseholdId == householdId
+                        && m.AccountId == accountId
+                        && m.Account.DisabledAt == null,
                     cancellationToken
                 ),
             cancellationToken

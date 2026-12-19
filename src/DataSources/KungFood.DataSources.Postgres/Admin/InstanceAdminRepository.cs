@@ -71,7 +71,15 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
                 );
                 if (row is null)
                     return AdminChange.Unchanged;
-                if (await db.InstanceAdmins.CountAsync(cancellationToken) <= 1)
+                if (
+                    await IsEnabledAsync(accountId, cancellationToken)
+                    && !await db.InstanceAdmins.AnyAsync(
+                        a =>
+                            a.AccountId != accountId
+                            && db.Accounts.Any(e => e.Id == a.AccountId && e.DisabledAt == null),
+                        cancellationToken
+                    )
+                )
                     return AdminChange.LastAdmin;
 
                 db.InstanceAdmins.Remove(row);
@@ -87,6 +95,90 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
             },
             cancellationToken
         );
+
+    public Task<AdminChange> DisableAsync(
+        Guid adminId,
+        Guid accountId,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InTransactionAsync(
+            async () =>
+            {
+                await db.LockInstanceAdminsAsync(cancellationToken);
+                var account = await db.Accounts.FirstOrDefaultAsync(
+                    a => a.Id == accountId,
+                    cancellationToken
+                );
+                if (account is null)
+                    return AdminChange.NoSuchAccount;
+                if (accountId == adminId)
+                    return AdminChange.OwnAccount;
+                if (account.DisabledAt is not null)
+                    return AdminChange.Unchanged;
+                if (
+                    await db.InstanceAdmins.AnyAsync(
+                        a => a.AccountId == accountId,
+                        cancellationToken
+                    )
+                    && !await db.InstanceAdmins.AnyAsync(
+                        a =>
+                            a.AccountId != accountId
+                            && db.Accounts.Any(e => e.Id == a.AccountId && e.DisabledAt == null),
+                        cancellationToken
+                    )
+                )
+                    return AdminChange.LastAdmin;
+
+                account.DisabledAt = at;
+                await RecordAsync(
+                    adminId,
+                    accountId,
+                    account.Email,
+                    AdminActionNames.Disabled,
+                    at,
+                    cancellationToken
+                );
+                return AdminChange.Changed;
+            },
+            cancellationToken
+        );
+
+    public Task<AdminChange> EnableAsync(
+        Guid adminId,
+        Guid accountId,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InTransactionAsync(
+            async () =>
+            {
+                await db.LockInstanceAdminsAsync(cancellationToken);
+                var account = await db.Accounts.FirstOrDefaultAsync(
+                    a => a.Id == accountId,
+                    cancellationToken
+                );
+                if (account is null)
+                    return AdminChange.NoSuchAccount;
+                if (account.DisabledAt is null)
+                    return AdminChange.Unchanged;
+
+                account.DisabledAt = null;
+                await RecordAsync(
+                    adminId,
+                    accountId,
+                    account.Email,
+                    AdminActionNames.Enabled,
+                    at,
+                    cancellationToken
+                );
+                return AdminChange.Changed;
+            },
+            cancellationToken
+        );
+
+    private Task<bool> IsEnabledAsync(Guid accountId, CancellationToken cancellationToken) =>
+        db.Accounts.AnyAsync(a => a.Id == accountId && a.DisabledAt == null, cancellationToken);
 
     private Task<string?> EmailOfAsync(Guid accountId, CancellationToken cancellationToken) =>
         db

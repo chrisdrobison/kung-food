@@ -95,6 +95,12 @@ public static class HouseholdScopeAllowList
                 "Makes an account an instance admin, which is above every household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(RevokeAdmin)] =
                 "Takes instance admin from an account, which is above every household; the admin who does it is the account that signed in, not a member of a household.",
+            [typeof(DisableAccount)] =
+                "Disables an account, which belongs to a person and not to a household; the admin who does it is the account that signed in, not a member of a household.",
+            [typeof(EnableAccount)] =
+                "Enables a disabled account, which belongs to a person and not to a household; the admin who does it is the account that signed in, not a member of a household.",
+            [typeof(CheckSignIn)] =
+                "Asked when a person signs in and on every request of their session; the account belongs to a person, not to a household.",
             [typeof(RecordSignIn)] =
                 "Made when a person signs in, whatever the method; the account belongs to a person, not to a household.",
         };

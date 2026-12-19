@@ -1,7 +1,9 @@
 using FluentResults;
+using KungFood.Application.Accounts;
 using KungFood.Application.Admin;
 using KungFood.Contracts;
 using KungFood.Domain.Admin;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
@@ -47,7 +49,7 @@ internal static class AuthHosting
         builder
             .Services.AddIdentityCore<SessionAccount>()
             .AddUserStore<AccountStore>()
-            .AddSignInManager();
+            .AddSignInManager<SessionSignInManager>();
         builder.Services.Configure<PasswordHasherOptions>(options =>
             options.IterationCount = 210_000
         );
@@ -85,6 +87,7 @@ internal static class AuthHosting
                 return Task.CompletedTask;
             };
             options.Events.OnSignedIn = SendRecordSignIn;
+            options.Events.OnValidatePrincipal = EndSessionOfDisabledAccount;
         });
 
         builder.Services.Configure<CookieAuthenticationOptions>(
@@ -200,6 +203,22 @@ internal static class AuthHosting
                     new RecordSignIn(accountId),
                     context.HttpContext.RequestAborted
                 );
+    }
+
+    // One primary-key read per cookie request, in place of Identity's security stamp checked on an interval (ADR 0137).
+    private static async Task EndSessionOfDisabledAccount(CookieValidatePrincipalContext context)
+    {
+        if (context.Principal?.FindAccountId() is not { } accountId)
+            return;
+
+        var checkedSignIn = await context
+            .HttpContext.RequestServices.GetRequiredService<IMessageBus>()
+            .InvokeAsync<Result>(new CheckSignIn(accountId), context.HttpContext.RequestAborted);
+        if (checkedSignIn.IsSuccess)
+            return;
+
+        context.RejectPrincipal();
+        await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
     }
 
     private static Task Respond(HttpResponse response, int statusCode)

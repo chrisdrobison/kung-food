@@ -126,12 +126,14 @@ public sealed class AuthController(
     /// <response code="200">The account, now signed in.</response>
     /// <response code="400">The request header is missing.</response>
     /// <response code="401">The passkey was not accepted.</response>
+    /// <response code="403">An admin has disabled the account.</response>
     [HttpPost("sign-in/finish", Name = "FinishSignIn")]
     [AllowAnonymous]
     [Consumes(Json)]
     [ProducesResponseType<AccountSummary>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
     public async Task<ActionResult<AccountSummary>> FinishSignIn(
         [FromBody] JsonElement credential,
         CancellationToken cancellationToken
@@ -139,6 +141,8 @@ public sealed class AuthController(
     {
         var json = credential.GetRawText();
         var result = await Ceremony(() => signIn.PasskeySignInAsync(json));
+        if (result is { IsNotAllowed: true })
+            return AccountDisabledRefusal();
         if (result is not { Succeeded: true } || User.FindAccountId() is not { } id)
             return Refuse(Problems.SignInFailed, "That passkey did not sign you in.");
 
@@ -195,12 +199,14 @@ public sealed class AuthController(
     /// <response code="200">The account, now signed in.</response>
     /// <response code="400">The request header is missing.</response>
     /// <response code="401">The email and password did not sign anyone in.</response>
+    /// <response code="403">The password is right and an admin has disabled the account.</response>
     /// <response code="429">Password sign-in is locked after 5 wrong passwords in a row.</response>
     [HttpPost("sign-in/password", Name = "SignInWithPassword")]
     [AllowAnonymous]
     [ProducesResponseType<AccountSummary>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(
         StatusCodes.Status429TooManyRequests,
         Problems.ContentType
@@ -239,7 +245,11 @@ public sealed class AuthController(
         if (read.IsFailed)
             return PasswordNotAccepted();
 
-        await signIn.SignInAsync(read.Value.ToSession(), isPersistent: true);
+        var session = read.Value.ToSession();
+        if (!await signIn.CanSignInAsync(session))
+            return AccountDisabledRefusal();
+
+        await signIn.SignInAsync(session, isPersistent: true);
         return Ok(await SummariseAsync(read.Value, cancellationToken));
     }
 
@@ -511,6 +521,9 @@ public sealed class AuthController(
 
     private ObjectResult PasswordNotAccepted() =>
         Refuse(Problems.SignInFailed, "That email and password did not sign you in.");
+
+    private ObjectResult AccountDisabledRefusal() =>
+        Refuse(Problems.AccountDisabled, Problems.AccountDisabled.Title);
 
     private ObjectResult PasskeyRejected() =>
         Refuse(Problems.PasskeyRejected, "That passkey could not be verified. Try again.");

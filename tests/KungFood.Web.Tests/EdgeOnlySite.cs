@@ -1,4 +1,5 @@
 using FluentResults;
+using KungFood.Application.Accounts;
 using KungFood.Application.Admin;
 using KungFood.Application.Households;
 using KungFood.Domain.Households;
@@ -23,6 +24,7 @@ internal sealed class EdgeOnlySite : IDisposable
     private readonly WebApplicationFactory<Program> _site;
     private readonly List<(Guid Account, Guid Household)> _members = [];
     private readonly List<Guid> _admins = [];
+    private readonly List<Guid> _disabled = [];
 
     public EdgeOnlySite(
         bool sendsEmail = false,
@@ -38,6 +40,8 @@ internal sealed class EdgeOnlySite : IDisposable
             .RespondWith(Result.Fail<Caller>(new NoSuchHousehold()));
         Bus.WhenInvokedMessageOf<IsInstanceAdmin>(asked => !_admins.Contains(asked.AccountId))
             .RespondWith(Result.Ok(false));
+        Bus.WhenInvokedMessageOf<CheckSignIn>(asked => !_disabled.Contains(asked.AccountId))
+            .RespondWith(Result.Ok());
         Bus.WhenInvokedMessageOf<RecordSignIn>().RespondWith(Result.Ok());
         _site = new BuiltSite().WithWebHostBuilder(builder =>
         {
@@ -109,6 +113,13 @@ internal sealed class EdgeOnlySite : IDisposable
                 asked.AccountId == account && asked.HouseholdId == household
             )
             .RespondWith(Result.Ok(new Caller(account, household)));
+    }
+
+    public void Disabled(Guid account)
+    {
+        _disabled.Add(account);
+        Bus.WhenInvokedMessageOf<CheckSignIn>(asked => asked.AccountId == account)
+            .RespondWith(Result.Fail(new AccountDisabled()));
     }
 
     public void InstanceAdmin(Guid account)
