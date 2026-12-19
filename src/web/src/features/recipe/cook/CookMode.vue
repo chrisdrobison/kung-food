@@ -52,7 +52,8 @@ const ingredients = computed(
 const amountOf = (ingredient: Ingredient) => ingredientAmount(ingredient, factor.value, units.value, weightUnit.value)
 
 const adjusts = (ingredient: Ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).tasteAdjust
-const needsRichLabel = (ingredient: Ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).estimate || adjusts(ingredient)
+const fixed = (ingredient: Ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).notScaled
+const needsRichLabel = (ingredient: Ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).estimate || adjusts(ingredient) || fixed(ingredient)
 
 const hasEstimate = (list: Ingredient[]) => list.some((ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).estimate)
 const allIngredients = computed(() => props.recipe.groups.flatMap((group) => group.ingredients))
@@ -232,7 +233,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
           <template v-for="(piece, at) in cut.segments" :key="at">
             <template v-if="piece.lineId && ingredients.has(piece.lineId)">
               <span data-step-link class="rounded-sm bg-sunken px-1 font-medium ring-1 ring-line">{{ piece.text }}</span>
-              <span v-if="amountOf(ingredients.get(piece.lineId)!)" data-inline-amount class="text-ink-muted"> (<IngredientAmount :ingredient="ingredients.get(piece.lineId)!" :factor="factor" :units="units" :weight-unit="weightUnit" /><span v-if="adjusts(ingredients.get(piece.lineId)!)" data-taste-adjust>, taste and adjust</span>)</span>
+              <span v-if="amountOf(ingredients.get(piece.lineId)!)" data-inline-amount class="text-ink-muted"> (<IngredientAmount :ingredient="ingredients.get(piece.lineId)!" :factor="factor" :units="units" :weight-unit="weightUnit" /><span v-if="adjusts(ingredients.get(piece.lineId)!)" data-taste-adjust>, taste and adjust</span><span v-if="fixed(ingredients.get(piece.lineId)!)" data-not-scaled>, not scaled</span>)</span>
             </template>
             <button
               v-else-if="piece.time"
@@ -270,6 +271,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
               <div>
                 <span data-name>{{ ingredientLabel(ingredient) }}</span>
                 <span v-if="adjusts(ingredient)" data-taste-adjust class="block text-sm text-ink-muted">taste and adjust</span>
+                <span v-if="fixed(ingredient)" data-not-scaled class="block text-sm text-ink-muted">not scaled</span>
               </div>
             </li>
           </ul>
@@ -336,7 +338,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
               @update:model-value="toggle(ingredient.id, $event === true)"
             >
               <template v-if="needsRichLabel(ingredient)" #label
-                ><IngredientAmount :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" /> {{ ingredientLabel(ingredient) }}<span v-if="adjusts(ingredient)" data-taste-adjust class="text-sm text-ink-muted">, taste and adjust</span></template
+                ><IngredientAmount :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" /> {{ ingredientLabel(ingredient) }}<span v-if="adjusts(ingredient)" data-taste-adjust class="text-sm text-ink-muted">, taste and adjust</span><span v-if="fixed(ingredient)" data-not-scaled class="text-sm text-ink-muted">, not scaled</span></template
               >
             </AppCheckbox>
           </li>

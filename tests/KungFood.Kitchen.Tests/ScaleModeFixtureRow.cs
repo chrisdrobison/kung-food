@@ -10,7 +10,8 @@ public sealed record ScaleModeFixtureRow(
     CountNames? Names,
     FoodWeight? Weight,
     string ExpectedText,
-    bool ExpectedTasteAndAdjust
+    bool ExpectedTasteAndAdjust,
+    bool ExpectedNotScaled
 )
 {
     public override string ToString() => Id;

@@ -15165,7 +15165,9 @@
         "enum": [
           "linear",
           "discrete",
-          "sublinear"
+          "sublinear",
+          "fixed",
+          "toTaste"
         ],
         "type": "string",
         "description": "How a food\u0027s amount behaves when a recipe is scaled."

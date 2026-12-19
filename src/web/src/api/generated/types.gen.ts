@@ -1612,7 +1612,7 @@ export type KnownFoodDetail = {
 /**
  * How a food's amount behaves when a recipe is scaled.
  */
-export type KnownFoodScaleMode = 'linear' | 'discrete' | 'sublinear';
+export type KnownFoodScaleMode = 'linear' | 'discrete' | 'sublinear' | 'fixed' | 'toTaste';
 
 /**
  * A food on hand that was kept off the shopping list.

@@ -1,5 +1,5 @@
 import type { CookLogSummaryDetail, RecipeFoodConflictDetail, RecipePhotoDetail } from '@/api'
-import { type EstimatedWeight, type Quantity, type Ratio, type ScaleMode, type UnitSystem, DEFAULT_TOLERANCE, displayScaled, ratio, renderDisplayed, tasteAndAdjust, weightViewAmount } from '@/kitchen'
+import { type EstimatedWeight, type Quantity, type Ratio, type ScaleMode, type UnitSystem, DEFAULT_TOLERANCE, displayScaled, lineScaleMode, notScaled, ratio, renderDisplayed, tasteAndAdjust, weightViewAmount } from '@/kitchen'
 
 /** The portion a line's weight was worked out from, for one of its measure, as the API gives it. */
 export interface WeightBasis {
@@ -162,17 +162,18 @@ export function parseScale(value: string) {
 /**
  * The amount at this scale and units, whether it is an estimate (its text then begins with "~"), whether it is the line's weight
  * (an estimate or the household's own) and whether to tell the cook
- * to taste and adjust. Empty for a line with no quantity.
+ * to taste and adjust or that the amount is not scaled. Empty for a line with no quantity.
  */
 export function ingredientShown(ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView, weightUnit: WeightUnit = 'g') {
-  if (!ingredient.quantity) return { text: '', estimate: false, weighed: false, tasteAdjust: false }
-  const mode = ingredient.knownFood?.scaleMode ?? 'linear'
+  if (!ingredient.quantity) return { text: '', estimate: false, weighed: false, tasteAdjust: false, notScaled: false }
+  const mode = lineScaleMode(ingredient.knownFood?.scaleMode ?? 'linear', ingredient.note)
   const tasteAdjust = tasteAndAdjust(ingredient.quantity, factor, mode)
+  const fixed = notScaled(ingredient.quantity, factor, mode)
   if (view === 'weight') {
     const { text, isEstimate, weighed } = weightViewAmount(ingredient.quantity, ingredient.weight, factor, weightUnit === 'oz' ? 'us' : 'metric', DEFAULT_TOLERANCE, mode)
-    return { text, estimate: isEstimate, weighed, tasteAdjust }
+    return { text, estimate: isEstimate, weighed, tasteAdjust, notScaled: fixed }
   }
-  return { text: renderDisplayed(displayScaled(ingredient.quantity, factor, mode, view, DEFAULT_TOLERANCE)), estimate: false, weighed: false, tasteAdjust }
+  return { text: renderDisplayed(displayScaled(ingredient.quantity, factor, mode, view, DEFAULT_TOLERANCE)), estimate: false, weighed: false, tasteAdjust, notScaled: fixed }
 }
 
 /** The amount at this scale and units, or an empty string for a line with no quantity. */

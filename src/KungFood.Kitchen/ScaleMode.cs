@@ -11,4 +11,10 @@ public enum ScaleMode
 
     /// <summary>Seasoning: the amount scales in proportion and is shown in full, with a note to taste and adjust when scaled up.</summary>
     Sublinear,
+
+    /// <summary>A line that does not grow with the recipe (butter for greasing the pan): shown as written, with a note that it is not scaled.</summary>
+    Fixed,
+
+    /// <summary>A line left to the cook (parsley for garnish): shown as to taste whenever the recipe is scaled.</summary>
+    ToTaste,
 }

@@ -30,7 +30,7 @@ public static class WeightViewDisplay
         Rational tolerance
     ) => Display(quantity, estimate, scale, units, tolerance, ScaleMode.Linear);
 
-    /// <summary>A count line with no weight to show is shown by its <paramref name="mode"/>.</summary>
+    /// <summary>A count line with no weight to show is shown by its <paramref name="mode"/>. A fixed line is weighed as written; a to-taste one reads to taste.</summary>
     public static WeightViewAmount Display(
         Quantity quantity,
         FoodWeight? estimate,
@@ -41,6 +41,17 @@ public static class WeightViewDisplay
     )
     {
         ArgumentNullException.ThrowIfNull(quantity);
+        if (mode == ScaleMode.ToTaste && scale != Rational.One)
+        {
+            return new WeightViewAmount(
+                ScaleModeDisplay.Display(quantity, scale, mode, units, tolerance),
+                IsEstimate: false
+            );
+        }
+        if (mode == ScaleMode.Fixed)
+        {
+            scale = Rational.One;
+        }
         var scaled = quantity.Scale(scale);
         if (
             estimate is not null

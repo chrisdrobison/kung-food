@@ -5,7 +5,7 @@ import { DEFAULT_TOLERANCE } from './quantityDisplay'
 import type { ScaleMode } from './scaleMode'
 import { displayScaled } from './scaleModeDisplay'
 import { renderDisplayed } from './displayText'
-import { type Ratio, compare, divide, multiply } from './rational'
+import { type Ratio, ONE, compare, divide, equals, multiply } from './rational'
 import { Milliliter, Ounce, Tablespoon, type UnitSystem } from './units'
 import { usWeightAmount } from './usWeightDisplay'
 
@@ -45,16 +45,21 @@ function weightShown(estimate: EstimatedWeight, factor: Ratio, units: UnitSystem
  * Shows an ingredient line by weight, in grams (`metric`) or ounces and pounds (`us`). A stated weight is shown as
  * that unit system's view shows it. A volume under one US tablespoon after scaling stays a volume. Otherwise an
  * estimated weight, linear in the amount, is scaled and shown as a weight in those units and marked as an estimate unless it is the household's own.
- * A line with no weight shows as the unit system's view shows it, a count by its scale mode.
+ * A line with no weight shows as the unit system's view shows it, a count by its scale mode. A fixed line is weighed as written; a to-taste one reads to taste.
  */
 export function weightViewAmount(
   quantity: Quantity,
   estimate: EstimatedWeight | undefined,
-  factor: Ratio,
+  scale: Ratio,
   units: UnitSystem = 'metric',
   tolerance: Ratio = DEFAULT_TOLERANCE,
   mode: ScaleMode = 'linear',
 ): WeightViewAmount {
+  const factor = mode === 'fixed' ? ONE : scale
+  if (mode === 'toTaste' && !equals(scale, ONE)) {
+    const shown = displayScaled(quantity, scale, mode, units, tolerance)
+    return { shown, isEstimate: false, weighed: false, text: renderDisplayed(shown) }
+  }
   const scaled = scaleQuantity(quantity, factor)
   if (estimate && scaled.kind !== 'toTaste' && scaled.unit?.dimension !== 'mass' && !underATablespoon(scaled)) {
     const shown = weightShown(estimate, factor, units)
@@ -63,6 +68,6 @@ export function weightViewAmount(
       return { shown, isEstimate, weighed: true, text: `${isEstimate ? '~' : ''}${renderDisplayed(shown)}` }
     }
   }
-  const shown = displayScaled(quantity, factor, mode, units, tolerance)
+  const shown = displayScaled(quantity, scale, mode, units, tolerance)
   return { shown, isEstimate: false, weighed: false, text: renderDisplayed(shown) }
 }

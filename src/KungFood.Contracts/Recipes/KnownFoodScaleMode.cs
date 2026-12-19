@@ -17,4 +17,12 @@ public enum KnownFoodScaleMode
     /// <summary>Seasoning: shown in full, with a note to taste and adjust when scaled up.</summary>
     [JsonStringEnumMemberName("sublinear")]
     Sublinear,
+
+    /// <summary>A line that does not grow with the recipe: shown as written, with a note that it is not scaled.</summary>
+    [JsonStringEnumMemberName("fixed")]
+    Fixed,
+
+    /// <summary>A line left to the cook: shown as to taste whenever the recipe is scaled.</summary>
+    [JsonStringEnumMemberName("toTaste")]
+    ToTaste,
 }

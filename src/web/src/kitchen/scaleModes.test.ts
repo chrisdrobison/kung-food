@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -8,6 +8,8 @@ import {
   displayScaled,
   exact,
   findUnit,
+  lineScaleMode,
+  notScaled,
   range,
   ratio,
   renderDisplayed,
@@ -29,15 +31,23 @@ interface Row {
   view?: 'us' | 'metric' | 'weight'
   names?: { singular: string; plural: string }
   weight?: { grams: Fraction }
-  expect: { text: string; tasteAndAdjust: boolean }
+  expect: { text: string; tasteAndAdjust: boolean; notScaled?: boolean }
 }
 
 const fixtureDirectory = resolve(import.meta.dirname, '../../../fixtures/kitchen/scale-modes')
 
-const rows: Row[] = readdirSync(fixtureDirectory)
-  .filter((name) => name.endsWith('.json'))
-  .sort()
-  .flatMap((name) => (JSON.parse(readFileSync(join(fixtureDirectory, name), 'utf8')) as { rows: Row[] }).rows)
+const readRows = <T>(name: string) => (JSON.parse(readFileSync(join(fixtureDirectory, name), 'utf8')) as { rows: T[] }).rows
+
+const rows = readRows<Row>('scale-modes.json')
+
+interface LineRow {
+  id: string
+  foodMode: ScaleMode
+  lineNote: string | null
+  expect: ScaleMode
+}
+
+const lineRows = readRows<LineRow>('line-modes.json')
 
 const fraction = (value: Fraction) => ratio(BigInt(value.n), BigInt(value.d))
 
@@ -69,5 +79,16 @@ describe('Scale mode golden fixtures', () => {
 
     expect(text).toBe(row.expect.text)
     expect(tasteAndAdjust(quantity, factor, row.mode)).toBe(row.expect.tasteAndAdjust)
+    expect(notScaled(quantity, factor, row.mode)).toBe(row.expect.notScaled ?? false)
+  })
+})
+
+describe('Line scale mode golden fixtures', () => {
+  it('reads the shared fixture file', () => {
+    expect(lineRows.length).toBeGreaterThanOrEqual(40)
+  })
+
+  it.each(lineRows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
+    expect(lineScaleMode(row.foodMode, row.lineNote)).toBe(row.expect)
   })
 })

@@ -9,43 +9,42 @@ public static class ScaleModeFixtures
 
     private static List<ScaleModeFixtureRow> Load()
     {
-        var directory = Path.Combine(AppContext.BaseDirectory, "fixtures", "scale-modes");
+        var path = Path.Combine(
+            AppContext.BaseDirectory,
+            "fixtures",
+            "scale-modes",
+            "scale-modes.json"
+        );
         var rows = new List<ScaleModeFixtureRow>();
-        foreach (
-            var path in Directory
-                .GetFiles(directory, "*.json")
-                .OrderBy(p => p, StringComparer.Ordinal)
-        )
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        foreach (var row in document.RootElement.GetProperty("rows").EnumerateArray())
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(path));
-            foreach (var row in document.RootElement.GetProperty("rows").EnumerateArray())
-            {
-                var expect = row.GetProperty("expect");
-                rows.Add(
-                    new ScaleModeFixtureRow(
-                        row.GetProperty("id").GetString()!,
-                        ParseQuantity(row.GetProperty("input")),
-                        Fraction(row.GetProperty("scale")),
-                        Enum.Parse<ScaleMode>(row.GetProperty("mode").GetString()!, true),
-                        row.TryGetProperty("view", out var view) ? view.GetString()! : "us",
-                        row.TryGetProperty("names", out var names)
-                            ? new CountNames(
-                                names.GetProperty("singular").GetString()!,
-                                names.GetProperty("plural").GetString()!
-                            )
-                            : null,
-                        row.TryGetProperty("weight", out var weight)
-                            ? new FoodWeight(
-                                Fraction(weight.GetProperty("grams")),
-                                null,
-                                Estimated: true
-                            )
-                            : null,
-                        expect.GetProperty("text").GetString()!,
-                        expect.GetProperty("tasteAndAdjust").GetBoolean()
-                    )
-                );
-            }
+            var expect = row.GetProperty("expect");
+            rows.Add(
+                new ScaleModeFixtureRow(
+                    row.GetProperty("id").GetString()!,
+                    ParseQuantity(row.GetProperty("input")),
+                    Fraction(row.GetProperty("scale")),
+                    Enum.Parse<ScaleMode>(row.GetProperty("mode").GetString()!, true),
+                    row.TryGetProperty("view", out var view) ? view.GetString()! : "us",
+                    row.TryGetProperty("names", out var names)
+                        ? new CountNames(
+                            names.GetProperty("singular").GetString()!,
+                            names.GetProperty("plural").GetString()!
+                        )
+                        : null,
+                    row.TryGetProperty("weight", out var weight)
+                        ? new FoodWeight(
+                            Fraction(weight.GetProperty("grams")),
+                            null,
+                            Estimated: true
+                        )
+                        : null,
+                    expect.GetProperty("text").GetString()!,
+                    expect.GetProperty("tasteAndAdjust").GetBoolean(),
+                    expect.TryGetProperty("notScaled", out var notScaled) && notScaled.GetBoolean()
+                )
+            );
         }
         return rows;
     }
