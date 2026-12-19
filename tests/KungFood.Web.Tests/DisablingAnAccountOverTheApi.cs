@@ -62,7 +62,7 @@ public class DisablingAnAccountOverTheApi
         typeof(DisableOwnAccount),
         409,
         "disable-own-account",
-        "You can't disable your own account"
+        "You can't disable your own account."
     )]
     [Arguments(
         "disable",
