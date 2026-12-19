@@ -1,5 +1,5 @@
 import type { Fraction, IngredientLineDetail, RecipeDetail, StepDetail, YieldDetail } from '@/api'
-import { type EstimatedWeight, type Quantity, exact, findUnit, range, ratio } from '@/kitchen'
+import { type EstimatedWeight, type Quantity, type ScaleMode, exact, findUnit, range, ratio } from '@/kitchen'
 import { hostOf, linkable } from '@/features/import/sourceFacts'
 import type { Ingredient, Recipe, RecipeImport, RecipeSource, RecipeYield, Step } from './recipeView'
 
@@ -28,6 +28,9 @@ function weightOf(line: IngredientLineDetail): EstimatedWeight | undefined {
   }
 }
 
+// A recipe cached before scale modes existed has no scaleMode member.
+const scaleModeOf = (mode: string | undefined): ScaleMode => (mode === 'discrete' || mode === 'sublinear' ? mode : 'linear')
+
 const ingredientOf = (line: IngredientLineDetail): Ingredient => {
   const quantity = quantityOf(line)
   const weight = quantity ? weightOf(line) : undefined
@@ -38,7 +41,7 @@ const ingredientOf = (line: IngredientLineDetail): Ingredient => {
     note: line.note,
     quantity,
     ...(weight ? { weight } : {}),
-    knownFood: line.knownFood ? { id: line.knownFood.id, name: line.knownFood.name, aisle: line.knownFood.aisle } : null,
+    knownFood: line.knownFood ? { id: line.knownFood.id, name: line.knownFood.name, aisle: line.knownFood.aisle, scaleMode: scaleModeOf(line.knownFood.scaleMode) } : null,
     ...(line.subRecipe ? { subRecipe: { id: line.subRecipe.id, title: line.subRecipe.title, ...(line.subRecipe.scale ? { scale: fraction(line.subRecipe.scale) } : {}) } } : {}),
   }
 }

@@ -1,3 +1,5 @@
+using KungFood.Kitchen;
+
 namespace KungFood.Domain.Foods;
 
 /// <summary>
@@ -23,6 +25,9 @@ public sealed record Food(
     /// otherwise. A portion of the food has this measure.
     /// </summary>
     public string? Unsized { get; init; }
+
+    /// <summary>How the food's amount behaves when a recipe is scaled.</summary>
+    public ScaleMode ScaleMode { get; init; } = ScaleMode.Linear;
 
     /// <summary>The name, then the other names.</summary>
     public IEnumerable<string> AllNames => OtherNames.Prepend(Name);

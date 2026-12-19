@@ -111,7 +111,10 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
             class="flex flex-wrap gap-x-3 py-2"
           >
             <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" />
-            <span data-name class="min-w-0 flex-1">{{ ingredientLabel(ingredient) }}</span>
+            <div class="min-w-0 flex-1">
+              <span data-name>{{ ingredientLabel(ingredient) }}</span>
+              <span v-if="ingredientShown(ingredient, factor, units, weightUnit).tasteAdjust" data-taste-adjust class="block text-sm text-ink-muted">taste and adjust</span>
+            </div>
             <span v-if="ingredient.subRecipe" data-sub-recipe class="basis-full text-sm text-ink-muted">
               <RouterLink v-if="linkRecipes" :to="subRecipeTo(ingredient)" class="inline-flex min-h-(--kf-hit) items-center underline">Recipe: {{ ingredient.subRecipe.title }}{{ subRecipeTimes(ingredient) ? `, at ${factorWords(subRecipeTimes(ingredient)!)}` : '' }}</RouterLink>
               <template v-else>Recipe: {{ ingredient.subRecipe.title }}</template>

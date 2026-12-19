@@ -207,14 +207,7 @@ internal static class RecipeMapping
             line.Quantity is { Kind: QuantityKind.Range, Hi: { } hi }
                 ? new Fraction((long)hi.Numerator, (long)hi.Denominator)
                 : null,
-            line.KnownFood is { } known
-                ? new KnownFoodDetail(
-                    known.Id,
-                    known.Name,
-                    known.Category.ToString(),
-                    known.Aisle.ToString()
-                )
-                : null,
+            line.KnownFood?.ToDetail(),
             line.EstimatedWeight is { } weight ? ToWeightDetail(weight) : null,
             line.SubRecipeId is { } subRecipeId
                 ? new SubRecipeDetail(

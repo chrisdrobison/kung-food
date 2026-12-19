@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218231233_AddDriveFileIds";
+    public override string LastMigrationId => "20261219033904_FoodScaleMode";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -663,6 +663,11 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
+
+                b.Property<string>("ScaleMode")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
 
                 b.Property<string>("Unsized")
                     .HasMaxLength(20)

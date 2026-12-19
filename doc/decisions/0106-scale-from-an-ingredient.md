@@ -23,3 +23,5 @@ A weight for a line written as a count or in cups needs the food's weights (the 
 ## Not built
 
 A weight for a count or cup line, scale modes (discrete, sublinear, fixed, to taste), pan size, correcting a weight per household, remembering which ingredient set the scale, showing "scaled to 2.3 lb chicken" on the page, taking the amount from the pantry, anchor scaling in the shared recipe view, the planner, the shopping list and MCP, and tuning the tenth or the multiplier list with real use.
+
+Added later: scale modes (discrete and sublinear) are built, see [0129](0129-scale-modes-discrete-and-sublinear.md).

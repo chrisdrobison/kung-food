@@ -49,6 +49,8 @@ public static class FoodSeed
                 text.Append("\nfdc:").Append(fdcId);
             if (food.Unsized is { } unsized)
                 text.Append("\nunsized:").Append(unsized);
+            if (food.ScaleMode != ScaleMode.Linear)
+                text.Append("\nscale:").Append(food.ScaleMode);
             foreach (var p in food.Portions)
                 text.Append("\nportion:")
                     .Append(p.Measure)
@@ -97,6 +99,12 @@ public static class FoodSeed
                         Portions = [.. w.Portions.Select(p => ToPortion(f.Id, p))],
                     }
                     : food;
+                food = f.ScaleMode is null
+                    ? food
+                    : food with
+                    {
+                        ScaleMode = Enum.Parse<ScaleMode>(f.ScaleMode),
+                    };
                 return f.Unsized is null
                     ? food
                     : food with
@@ -161,7 +169,8 @@ public static class FoodSeed
         List<string>? OtherNames,
         string Category,
         string Aisle,
-        string? Unsized
+        string? Unsized,
+        string? ScaleMode
     );
 
     private sealed record WeightsFile(List<SeedWeights> Foods);

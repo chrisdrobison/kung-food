@@ -5,4 +5,11 @@ namespace KungFood.Contracts;
 /// <param name="Name">The food's name.</param>
 /// <param name="Category">The food's category, such as `Vegetable`.</param>
 /// <param name="Aisle">The shop aisle the food is usually in, such as `Produce`.</param>
-public sealed record KnownFoodDetail(string Id, string Name, string Category, string Aisle);
+/// <param name="ScaleMode">How the food's amount behaves when the recipe is scaled.</param>
+public sealed record KnownFoodDetail(
+    string Id,
+    string Name,
+    string Category,
+    string Aisle,
+    KnownFoodScaleMode ScaleMode
+);

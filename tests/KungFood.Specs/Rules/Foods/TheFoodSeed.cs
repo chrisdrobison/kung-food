@@ -35,6 +35,29 @@ public partial class TheFoodSeed
     }
 
     [Test]
+    public async Task Seasonings_scale_sublinearly_things_you_cannot_split_in_whole_numbers_and_the_rest_linearly()
+    {
+        var foods = FoodSeed.Foods;
+        ScaleMode Mode(string id) => foods.Single(f => f.Id == id).ScaleMode;
+
+        await Assert.That(foods.Where(f => !Enum.IsDefined(f.ScaleMode))).IsEmpty();
+        await Assert.That(Mode("salt")).IsEqualTo(ScaleMode.Sublinear);
+        await Assert.That(Mode("cayenne-pepper")).IsEqualTo(ScaleMode.Sublinear);
+        await Assert.That(Mode("hot-sauce")).IsEqualTo(ScaleMode.Sublinear);
+        await Assert.That(Mode("egg")).IsEqualTo(ScaleMode.Discrete);
+        await Assert.That(Mode("bay-leaf")).IsEqualTo(ScaleMode.Discrete);
+        await Assert.That(Mode("cinnamon-stick")).IsEqualTo(ScaleMode.Discrete);
+        await Assert.That(Mode("onion")).IsEqualTo(ScaleMode.Linear);
+        await Assert
+            .That(
+                foods.Where(f =>
+                    f.Category == FoodCategory.Spice && f.ScaleMode == ScaleMode.Linear
+                )
+            )
+            .IsEmpty();
+    }
+
+    [Test]
     public async Task No_two_foods_share_a_name_so_a_name_is_never_ambiguous()
     {
         await Assert.That(() => FoodSeed.Catalogue()).ThrowsNothing();

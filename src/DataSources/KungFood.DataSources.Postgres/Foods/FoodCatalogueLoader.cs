@@ -93,6 +93,7 @@ public static class FoodCatalogueLoader
                         Aisle = food.Aisle,
                         FdcId = food.FdcId,
                         Unsized = food.Unsized,
+                        ScaleMode = food.ScaleMode,
                         Names = [.. food.OtherNames.Select(Name)],
                         Portions = Portions(food),
                     }
@@ -105,6 +106,7 @@ public static class FoodCatalogueLoader
             row.Aisle = food.Aisle;
             row.FdcId = food.FdcId;
             row.Unsized = food.Unsized;
+            row.ScaleMode = food.ScaleMode;
             var kept = row.Names.OrderBy(n => n.Position).Select(n => n.Name);
             if (!kept.SequenceEqual(food.OtherNames))
             {

@@ -1,4 +1,5 @@
 using KungFood.Domain.Foods;
+using KungFood.Kitchen;
 
 namespace KungFood.DataSources.Postgres.Foods;
 
@@ -15,6 +16,8 @@ public sealed class Food
 
     public int? FdcId { get; set; }
     public string? Unsized { get; set; }
+
+    public ScaleMode ScaleMode { get; set; }
 
     public List<FoodName> Names { get; set; } = [];
 

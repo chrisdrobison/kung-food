@@ -45,7 +45,13 @@ internal static class EaterMapping
         );
 
     public static KnownFoodDetail ToDetail(this Domain.Foods.Food food) =>
-        new(food.Id, food.Name, food.Category.ToString(), food.Aisle.ToString());
+        new(
+            food.Id,
+            food.Name,
+            food.Category.ToString(),
+            food.Aisle.ToString(),
+            Enum.Parse<KnownFoodScaleMode>(food.ScaleMode.ToString())
+        );
 
     public static IReadOnlyList<Domain.Eaters.DietaryFlag> ToDomain(
         this IReadOnlyList<DietaryFlag>? flags

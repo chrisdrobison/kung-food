@@ -28,6 +28,16 @@ public static class WeightViewDisplay
         Rational scale,
         UnitSystem units,
         Rational tolerance
+    ) => Display(quantity, estimate, scale, units, tolerance, ScaleMode.Linear);
+
+    /// <summary>A count line with no weight to show is shown by its <paramref name="mode"/>.</summary>
+    public static WeightViewAmount Display(
+        Quantity quantity,
+        FoodWeight? estimate,
+        Rational scale,
+        UnitSystem units,
+        Rational tolerance,
+        ScaleMode mode
     )
     {
         ArgumentNullException.ThrowIfNull(quantity);
@@ -43,7 +53,7 @@ public static class WeightViewDisplay
             return new WeightViewAmount(weight, IsEstimate: true);
         }
         return new WeightViewAmount(
-            QuantityDisplay.Display(scaled, units, tolerance),
+            ScaleModeDisplay.Display(quantity, scale, mode, units, tolerance),
             IsEstimate: false
         );
     }
