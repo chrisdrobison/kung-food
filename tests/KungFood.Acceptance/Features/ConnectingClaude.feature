@@ -6,7 +6,7 @@ Feature: Connecting Claude
     When I open my account
     And I make an access token named "Claude Code on my laptop"
     Then the token is shown once with the server address and the Claude Code command
-    And asking the MCP server for its tools with the token lists 8 tools
+    And asking the MCP server for its tools with the token lists 9 tools
     And asking the MCP server for its tools without a token is refused
     When I revoke the access token "Claude Code on my laptop"
     Then asking the MCP server for its tools with the token is refused
@@ -15,7 +15,7 @@ Feature: Connecting Claude
     Given "Casey Cook" has created an account and is signed in
     When I open my account
     And I make an access token named "Shopping helper" that can change the shopping list
-    Then asking the MCP server for its tools with the token lists 9 tools
+    Then asking the MCP server for its tools with the token lists 10 tools
     When I ask the MCP server with the token to add "oat milk" to the shopping list
     And I open my shopping list
     Then the shopping list shows "oat milk"
@@ -25,7 +25,7 @@ Feature: Connecting Claude
     And my household has a recipe "Lentil soup" with the ingredient "lentils" and the step "Simmer."
     When I open my account
     And I make an access token named "Planning helper" that can change the meal plan
-    Then asking the MCP server for its tools with the token lists 9 tools
+    Then asking the MCP server for its tools with the token lists 10 tools
     When I ask the MCP server with the token to plan "Lentil soup" on a Wednesday of next week
     And I open my plan
     And I go to the next week of my plan
@@ -35,7 +35,7 @@ Feature: Connecting Claude
     Given "Casey Cook" has created an account and is signed in
     When I open my account
     And I make an access token named "Recipe helper" that can add and change recipes
-    Then asking the MCP server for its tools with the token lists 10 tools
+    Then asking the MCP server for its tools with the token lists 11 tools
     When I ask the MCP server with the token to save the recipe "Smoky lentil stew" with the ingredient "2 cups brown lentils, rinsed" and the step "Simmer for 25 minutes."
     And I open my recipes
     Then I see 1 recipe titled "Smoky lentil stew"
@@ -48,7 +48,7 @@ Feature: Connecting Claude
     And my household has a recipe "Lentil soup" with the ingredient "lentils" and the step "Simmer."
     When I open my account
     And I make an access token named "Cook helper" that can log what I cook
-    Then asking the MCP server for its tools with the token lists 9 tools
+    Then asking the MCP server for its tools with the token lists 10 tools
     When I ask the MCP server with the token to log that I cooked "Lentil soup" today with "Casey Cook" loving it
     And I open my recipes
     And I open the recipe "Lentil soup"

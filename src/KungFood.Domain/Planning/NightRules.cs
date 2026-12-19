@@ -38,12 +38,7 @@ public static class NightRules
             );
         faults.AddRange(
             eaters
-                .Where(e =>
-                    verdicts.Any(v =>
-                        v.EaterId == e.Id
-                        && v is { Verdict: Verdict.Refused, Previous: Verdict.Refused }
-                    )
-                )
+                .Where(e => verdicts.Any(v => v.EaterId == e.Id && v.RefusedTwice))
                 .OrderBy(e => e.Name, StringComparer.InvariantCultureIgnoreCase)
                 .ThenBy(e => e.Id)
                 .Select(e => new NightFault(NightFaultKind.RefusedTwice, e.Id, e.Name))

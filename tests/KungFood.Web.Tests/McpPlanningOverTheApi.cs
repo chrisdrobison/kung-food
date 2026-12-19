@@ -3,8 +3,11 @@ using FluentResults;
 using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
 using KungFood.Domain.AccessTokens;
+using KungFood.Domain.CookLog;
+using KungFood.Domain.Eaters;
 using KungFood.Domain.Foods;
 using KungFood.Domain.Planning;
+using KungFood.Domain.Recipes;
 using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
@@ -55,6 +58,139 @@ public class McpPlanningOverTheApi
 
     private static Task<McpAnswer> Propose(McpSite site, string token, object? arguments = null) =>
         site.CallAsync(token, "propose_week_plan", arguments);
+
+    [Test]
+    public async Task Planning_context_is_listed_for_a_read_only_token_with_read_only_hints()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+
+        var listed = await site.ListToolsAsync(token);
+
+        var tool = listed
+            .Result.GetProperty("tools")
+            .EnumerateArray()
+            .Single(t => t.GetProperty("name").GetString() == "get_planning_context");
+        var hints = tool.GetProperty("annotations");
+        await Assert
+            .That(tool.GetProperty("title").GetString())
+            .IsEqualTo("Read what a week's plan should weigh");
+        await Assert.That(hints.GetProperty("readOnlyHint").GetBoolean()).IsTrue();
+        await Assert.That(hints.GetProperty("destructiveHint").GetBoolean()).IsFalse();
+        await Assert.That(hints.GetProperty("idempotentHint").GetBoolean()).IsTrue();
+        await Assert.That(hints.GetProperty("openWorldHint").GetBoolean()).IsFalse();
+        await Assert.That(tool.TryGetProperty("outputSchema", out _)).IsTrue();
+    }
+
+    [Test]
+    public async Task Planning_context_asks_for_the_week_of_the_date_and_answers_what_the_planner_weighs()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+        var dal = Guid.NewGuid();
+        var peanut = new EaterFoodExclusion("peanut", FoodExclusionKind.Allergy)
+        {
+            FoodName = "Peanut",
+        };
+        site.Answer<GetPlanningContext>(
+            Result.Ok(
+                new PlanningContext(
+                    Monday,
+                    Monday.AddDays(2),
+                    [Monday.AddDays(2), Monday.AddDays(4)],
+                    [
+                        new Eater(Robin, "Robin", Robin, [DietaryFlag.GlutenFree]),
+                        new Eater(Guid.NewGuid(), "Sam", null, []) { FoodExclusions = [peanut] },
+                    ],
+                    [
+                        new PlanningRecipe(
+                            dal,
+                            "Dal",
+                            Monday.AddDays(-3),
+                            [new PlanningVerdict(Robin, Verdict.Refused, Monday.AddDays(-3))],
+                            [Robin]
+                        ),
+                    ],
+                    5,
+                    [new PlanningFood("spinach", "Spinach", true, Monday.AddDays(3))],
+                    2,
+                    [new RecipeTagCount("soup", 4)]
+                )
+            )
+        );
+
+        var answer = await site.CallAsync(token, "get_planning_context", new { date = Day(3) });
+
+        var asked = site.Sent<GetPlanningContext>().Single();
+        await Assert.That(asked.Monday).IsEqualTo(Monday);
+        await Assert.That(asked.Caller.HouseholdId).IsEqualTo(site.Household);
+        await Assert.That(answer.IsToolError).IsFalse().Because(answer.Body);
+        var week = answer.Structured.GetProperty("week");
+        await Assert.That(week.GetProperty("monday").GetString()).IsEqualTo(Day(0));
+        await Assert.That(week.GetProperty("sunday").GetString()).IsEqualTo(Day(6));
+        await Assert.That(week.GetProperty("openDays").GetArrayLength()).IsEqualTo(2);
+        var eaters = answer.Structured.GetProperty("eaters").EnumerateArray().ToList();
+        await Assert.That(eaters[0].GetProperty("member").GetBoolean()).IsTrue();
+        await Assert
+            .That(eaters[0].GetProperty("dietaryFlags")[0].GetString())
+            .IsEqualTo("gluten-free");
+        await Assert
+            .That(eaters[1].GetProperty("foods")[0].GetProperty("kind").GetString())
+            .IsEqualTo("allergy");
+        var recipe = answer.Structured.GetProperty("recipes")[0];
+        await Assert.That(recipe.GetProperty("lastCookedOn").GetString()).IsEqualTo(Day(-3));
+        await Assert
+            .That(recipe.GetProperty("verdicts")[0].GetProperty("verdict").GetString())
+            .IsEqualTo("refused");
+        await Assert.That(recipe.GetProperty("refusedTwiceBy")[0].GetGuid()).IsEqualTo(Robin);
+        await Assert.That(answer.Structured.GetProperty("moreCooked").GetInt32()).IsEqualTo(5);
+        var food = answer.Structured.GetProperty("pantry")[0];
+        await Assert.That(food.GetProperty("low").GetBoolean()).IsTrue();
+        await Assert.That(food.GetProperty("useBy").GetString()).IsEqualTo(Day(3));
+        await Assert.That(answer.Structured.GetProperty("morePantry").GetInt32()).IsEqualTo(2);
+        await Assert
+            .That(answer.Structured.GetProperty("tags")[0].GetProperty("recipes").GetInt32())
+            .IsEqualTo(4);
+        await Assert.That(answer.Text).Contains("REFUSED TWICE BY Robin");
+    }
+
+    [Test]
+    public async Task Planning_context_refuses_a_date_that_is_not_a_calendar_date_and_asks_for_nothing()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+
+        var answer = await site.CallAsync(
+            token,
+            "get_planning_context",
+            new { date = "14/12/2026" }
+        );
+
+        await Assert.That(answer.IsToolError).IsTrue();
+        await Assert
+            .That(answer.Text)
+            .Contains("date must be a calendar date written yyyy-MM-dd, such as 2026-12-14.");
+        await Assert.That(site.Sent<GetPlanningContext>()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Planning_context_names_the_years_a_plan_can_hold_for_a_week_outside_them()
+    {
+        using var site = new McpSite();
+        var token = site.Token(AccessTokenPermissions.ReadOnly);
+        site.Answer<GetPlanningContext>(
+            Result.Fail<PlanningContext>(new WeekInvalid(WeekProblem.OutOfRange))
+        );
+
+        var answer = await site.CallAsync(
+            token,
+            "get_planning_context",
+            new { date = "1800-01-01" }
+        );
+
+        await Assert.That(answer.IsToolError).IsTrue();
+        await Assert.That(answer.Text).Contains("1900 to 2999");
+    }
 
     [Test]
     public async Task Propose_is_listed_for_a_read_only_token_with_read_only_hints()

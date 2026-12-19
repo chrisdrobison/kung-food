@@ -60,6 +60,46 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
     }
 
     [McpServerTool(
+        Name = "get_planning_context",
+        Title = "Read what a week's plan should weigh",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false,
+        OutputSchemaType = typeof(Outputs.PlanningContextOutput),
+        UseStructuredContent = true
+    )]
+    [Description(
+        "Reads, for one week, what the app's planner weighs: the days from today on that have no meal; each eater with their id, diets and the foods they are allergic to or avoid; "
+            + "the recipes cooked most recently (up to 40), each with when it was last cooked, each eater's newest verdict and who refused it twice (it is never proposed on a night they eat); "
+            + "the foods on hand in the pantry with their use-by dates (up to 100); and the household's recipe tags (up to 50). "
+            + "Call it before propose_week_plan or validate_plan: eater ids go in nights and eaterIds, tags and food ids in preferences. Read-only."
+    )]
+    public async Task<CallToolResult> GetPlanningContext(
+        [Description(
+            "Any date in the week, as yyyy-MM-dd. Omit for the current week (by the server's UTC date)."
+        )]
+            string? date = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        DateOnly day;
+        if (date is null)
+            day = today;
+        else if (!DateOnly.TryParseExact(date.Trim(), "yyyy-MM-dd", out day))
+            return McpReply.Error(
+                "date must be a calendar date written yyyy-MM-dd, such as 2026-12-14."
+            );
+
+        var read = await bus.InvokeAsync<Result<PlanningContext>>(
+            new GetPlanningContext(http.HttpContext!.Caller(), WeekPlanRules.MondayOf(day), today),
+            cancellationToken
+        );
+        return read.IsFailed ? McpReply.Error(OutsideWeeks) : PlanningContextReply.From(read.Value);
+    }
+
+    [McpServerTool(
         Name = "propose_week_plan",
         Title = "Propose meals for a week",
         ReadOnly = true,

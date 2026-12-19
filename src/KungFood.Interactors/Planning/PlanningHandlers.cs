@@ -542,6 +542,39 @@ public static class PlanningHandlers
         );
     }
 
+    public static async Task<Result<PlanningContext>> Handle(
+        GetPlanningContext query,
+        IWeekPlanRepository plans,
+        IHouseholdRepository households,
+        IEaterRepository eaters,
+        IRecipeRepository recipes,
+        ICookLogRepository cookLog,
+        IPantryRepository pantry,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        if (WeekPlanRules.ProblemWithWeek(query.Monday) is { } problem)
+            return Result.Fail<PlanningContext>(new WeekInvalid(problem));
+
+        var householdId = query.Caller.HouseholdId;
+        return Result.Ok(
+            PlanningContextRules.From(
+                new PlanningContextFacts(
+                    await plans.GetAsync(householdId, query.Monday, cancellationToken),
+                    query.Today,
+                    await RosterAsync(householdId, households, eaters, cancellationToken),
+                    await recipes.ListAsync(householdId, cancellationToken: cancellationToken),
+                    await cookLog.ListLastCookedAsync(householdId, cancellationToken),
+                    await cookLog.ListRecentVerdictsAsync(householdId, cancellationToken),
+                    await pantry.GetAsync(householdId, cancellationToken),
+                    await foods.GetAsync(cancellationToken),
+                    await recipes.ListTagsAsync(householdId, cancellationToken)
+                )
+            )
+        );
+    }
+
     public static async Task<Result<WeekProposal>> Handle(
         ProposeWeek query,
         IWeekPlanRepository plans,
