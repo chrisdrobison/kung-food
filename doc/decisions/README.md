@@ -131,3 +131,4 @@ A test fails when a file has no row or a row has no file.
 | [0125](0125-google-drive-import.md) | A Google Drive file is read by the server with the member's own `drive.file` token, then imported as an uploaded file | import, auth | accepted |
 | [0126](0126-mcp-import-recipe.md) | `import_recipe`: an assistant sends a page or text to the app's import and the member reviews the draft in the app | mcp, import | accepted |
 | [0127](0127-mcp-planning-context.md) | `get_planning_context`: one read-only answer with the eaters, recent verdicts, pantry, tags and open days an assistant plans a week with | mcp, planning | accepted |
+| [0128](0128-crop-and-rotate-in-the-browser.md) | Take, crop and rotate a photo in the browser on a canvas and send the JPEG, with no server change | photos, import, web app | accepted |

@@ -6,6 +6,8 @@ const model = defineModel<File | null>({ default: null })
 defineProps<{
   label: string
   accept?: string
+  /** Opens the camera on a phone: which one to use. */
+  capture?: 'environment' | 'user'
   hint?: string
   error?: string
   name?: string
@@ -44,6 +46,7 @@ watch(model, (file) => {
       type="file"
       :name="name"
       :accept="accept"
+      :capture="capture"
       :disabled="disabled"
       class="peer sr-only"
       @change="changed"
@@ -70,6 +73,7 @@ watch(model, (file) => {
       type="file"
       :name="name"
       :accept="accept"
+      :capture="capture"
       :disabled="disabled"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="[hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined"

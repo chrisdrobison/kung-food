@@ -31,6 +31,45 @@ public sealed class RecipePhotoScreen(Device device)
                 }
             );
 
+    public Task ChooseSidewaysAsync(string name) =>
+        Area.GetByLabel("Add a photo")
+            .SetInputFilesAsync(
+                new FilePayload
+                {
+                    Name = name,
+                    MimeType = "image/jpeg",
+                    Buffer = File.ReadAllBytes(
+                        Path.Combine(
+                            AppContext.BaseDirectory,
+                            "fixtures",
+                            "images",
+                            "orientation-6.jpg"
+                        )
+                    ),
+                }
+            );
+
+    public async Task RotateLeftAndUseAsync()
+    {
+        await Area.GetByRole(AriaRole.Button, new() { Name = "Crop and rotate" }).ClickAsync();
+        var sheet = device.Page.GetByRole(AriaRole.Dialog, new() { Name = "Crop and rotate" });
+        await Expect(sheet.GetByRole(AriaRole.Button, new() { Name = "Top left corner" }))
+            .ToBeVisibleAsync();
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Rotate left" }).ClickAsync();
+        await sheet.GetByRole(AriaRole.Button, new() { Name = "Use photo" }).ClickAsync();
+        await Expect(sheet).ToHaveCountAsync(0);
+    }
+
+    public async Task ShouldReportASizeAsync(string title, int width, int height)
+    {
+        await Expect(Area.GetByText("Preparing the photo"))
+            .ToHaveCountAsync(0, new() { Timeout = 90_000 });
+        var photo = Main.GetByRole(AriaRole.Img, new() { Name = $"Photo of {title}" });
+        await Expect(photo).ToBeVisibleAsync(Slow);
+        await Expect(photo).ToHaveAttributeAsync("width", width.ToString());
+        await Expect(photo).ToHaveAttributeAsync("height", height.ToString());
+    }
+
     public async Task ShouldShowItsPhotoAsync()
     {
         await Expect(Area.GetByText("Preparing the photo"))

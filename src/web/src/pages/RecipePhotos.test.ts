@@ -6,7 +6,14 @@ import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { decodePhoto, encodeCrop } from '@/features/photo-edit/photoCanvas'
 import { stubViewport } from '@/test/viewport'
+
+vi.mock('@/features/photo-edit/photoCanvas', () => ({
+  decodePhoto: vi.fn(async () => ({ width: 1000, height: 800, close() {} })),
+  drawPreview: vi.fn(),
+  encodeCrop: vi.fn(async () => new File(['cropped'], 'cropped.jpg', { type: 'image/jpeg' })),
+}))
 
 const recipePath = `/api/households/${householdId}/recipes/${soupId}`
 const photoPath = `${recipePath}/photo`
@@ -55,8 +62,16 @@ async function openRecipe(extra: Record<string, () => Response> = {}) {
   return app
 }
 
-async function openEditor(extra: Record<string, () => Response> = {}) {
+function stubPointer(coarse: boolean) {
+  const base = window.matchMedia
+  vi.stubGlobal('matchMedia', (query: string) =>
+    query.includes('pointer: coarse') ? { matches: coarse, media: query, addEventListener() {}, removeEventListener() {} } : base(query),
+  )
+}
+
+async function openEditor(extra: Record<string, () => Response> = {}, coarse = false) {
   stubViewport(1360)
+  stubPointer(coarse)
   const app = await mountRoutedApp(`/recipes/${soupId}/edit`, answers(extra), true)
   mounted.push(app)
   await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-photo]')).not.toBeNull())
@@ -498,5 +513,136 @@ describe('photos in the recipe list', () => {
     expect(rows[2]!.querySelector('img')).toBeNull()
     expect(rows[3]!.querySelector('[data-recipe-thumbnail-empty]')).not.toBeNull()
     expect(rows.map((r) => r.textContent?.trim())).toEqual(['Lentil soup', 'Apple pie', 'Toast', 'Stew'])
+  })
+})
+
+describe('taking, cropping and rotating a photo in the editor', () => {
+  const created = URL.createObjectURL
+  const jpeg = () => new File(['x'], 'soup.jpg', { type: 'image/jpeg' })
+  const camera = (app: App) => app.root.querySelector<HTMLInputElement>('input[name="camera"]')
+  const sheet = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+  const press = (label: string) =>
+    [...sheet()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement | undefined
+  const crop = (app: App) => app.button('Crop and rotate')
+  const words = (app: App) => area(app).querySelector('[data-photo-pending-words]')!.textContent
+
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:held-photo')
+    URL.revokeObjectURL = vi.fn()
+    vi.mocked(decodePhoto).mockClear()
+    vi.mocked(encodeCrop).mockClear()
+  })
+  afterEach(() => {
+    URL.createObjectURL = created
+  })
+
+  async function openSheet(app: App) {
+    choosePhoto(app, jpeg())
+    await app.settle()
+    crop(app).click()
+    await vi.waitFor(() => expect(sheet()!.querySelector('[data-crop-frame]')).not.toBeNull())
+  }
+
+  it('offers Take a photo to the rear camera only where the main pointer is coarse', async () => {
+    const computer = await openEditor()
+    expect(camera(computer)).toBeNull()
+
+    const phone = await openEditor({}, true)
+    expect(camera(phone)!.getAttribute('capture')).toBe('environment')
+    expect(phone.root.textContent).toContain('Take a photo')
+  })
+
+  it('holds the photo taken like a chosen one', async () => {
+    const app = await openEditor({}, true)
+    const input = camera(app)!
+    Object.defineProperty(input, 'files', { value: [jpeg()], configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await app.settle()
+
+    expect(words(app)).toContain('New photo, saved when you save the recipe')
+  })
+
+  it('offers Crop and rotate for a held photo it can show, and not before or for a HEIC file', async () => {
+    const app = await openEditor()
+    expect(crop(app)).toBeUndefined()
+
+    choosePhoto(app, new File(['x'], 'soup.heic', { type: 'image/heic' }))
+    await app.settle()
+    expect(crop(app)).toBeUndefined()
+
+    choosePhoto(app, jpeg())
+    await app.settle()
+    expect(crop(app)).toBeDefined()
+  })
+
+  it('leaves the held photo as it was on Cancel', async () => {
+    const app = await openEditor()
+    await openSheet(app)
+
+    press('Cancel')!.click()
+    await vi.waitFor(() => expect(sheet()).toBeNull())
+
+    expect(encodeCrop).not.toHaveBeenCalled()
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+    expect(area(app).querySelector('img')!.getAttribute('src')).toBe('blob:held-photo')
+  })
+
+  it('replaces the held photo with the cropped one on Use photo, and saves it', async () => {
+    const app = await openEditor({ [`PUT ${photoPath}`]: () => Response.json(processing, { status: 202 }) })
+    await openSheet(app)
+
+    press('Use photo')!.click()
+    await vi.waitFor(() => expect(sheet()).toBeNull())
+    expect(encodeCrop).toHaveBeenCalledOnce()
+    expect(vi.mocked(URL.createObjectURL).mock.calls.at(-1)![0]).toMatchObject({ name: 'cropped.jpg' })
+
+    app.button('Save recipe').click()
+    await vi.waitFor(() => expect(requests(app, 'PUT')).toHaveLength(1))
+  })
+
+  it('crops to what the focused corner handle was moved to: Shift+Right moves the left edge in by a tenth', async () => {
+    const app = await openEditor()
+    await openSheet(app)
+
+    const handle = sheet()!.querySelector<HTMLButtonElement>('[aria-label="Top left corner"]')!
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true }))
+    press('Use photo')!.click()
+    await vi.waitFor(() => expect(encodeCrop).toHaveBeenCalled())
+
+    const [, turns, frame] = vi.mocked(encodeCrop).mock.calls[0]!
+    expect(turns).toBe(0)
+    expect(frame.left).toBeCloseTo(0.1)
+  })
+
+  it('turns a quarter turn on Rotate left and puts it back on Reset', async () => {
+    const app = await openEditor()
+    await openSheet(app)
+
+    press('Rotate left')!.click()
+    press('Use photo')!.click()
+    await vi.waitFor(() => expect(encodeCrop).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(encodeCrop).mock.calls[0]![1]).toBe(3)
+    await vi.waitFor(() => expect(sheet()).toBeNull())
+
+    crop(app).click()
+    await vi.waitFor(() => expect(sheet()!.querySelector('[data-crop-frame]')).not.toBeNull())
+    press('Rotate right')!.click()
+    press('Reset')!.click()
+    press('Use photo')!.click()
+    await vi.waitFor(() => expect(encodeCrop).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(encodeCrop).mock.calls[1]![1]).toBe(0)
+  })
+
+  it('says it cannot open a photo it cannot decode, sends it as it is and offers only Cancel', async () => {
+    const app = await openEditor()
+    choosePhoto(app, jpeg())
+    await app.settle()
+    vi.mocked(decodePhoto).mockRejectedValueOnce(new Error('no'))
+
+    crop(app).click()
+    await vi.waitFor(() => expect(sheet()!.textContent).toContain('This browser cannot open that photo to crop it. It will be sent as it is.'))
+
+    expect(press('Use photo')).toBeUndefined()
+    expect(press('Cancel')).toBeDefined()
   })
 })

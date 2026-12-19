@@ -42,6 +42,9 @@ export function fileRefusal(file: File | null): string | undefined {
   return file.size > fileMaxBytes ? 'This file is larger than 10 MB. Choose a smaller one.' : undefined
 }
 
+/** A photo the browser can be expected to show: not HEIC, which only some browsers read. */
+export const isShowableImage = (file: File) => /\.(jpe?g|png)$/i.test(file.name) || /^image\/(jpeg|png|webp)$/.test(file.type)
+
 export async function startFileImportOf(file: File): Promise<ImportDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await startFileImport({ path: { householdId }, body: { file } })).data
