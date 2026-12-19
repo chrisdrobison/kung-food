@@ -91,6 +91,16 @@ The person who uses it is an **instance admin**: an account with authority over 
 3. **Overview:** counts of accounts and households, sign-up mode, open sign-up invites, total storage, model spend this month across the server, reconcile drift.
 4. **Activity:** the audit log, newest first, filterable by admin and by target.
 
+### Documentation
+
+1. **The documentation site gains an Admin section** under Self-hosting ([10](10-docs-site.md)), written for someone running a server for other households:
+   1. `self-hosting/admin/index.md`: what an instance admin is, how the first one is made, `Admin:FirstAdminEmail`, the `grant-admin` command, the Overview and Activity pages.
+   2. `self-hosting/admin/sign-ups.md`: open or invite only, sign-up invites, household invitations when closed.
+   3. `self-hosting/admin/accounts.md`: the list, granting and revoking admin, signing in again, disabling.
+   4. `self-hosting/admin/households.md`: the list, model budgets and $0, suspending, deleting.
+   5. `self-hosting/admin/storage.md`: storage used, what members see on `/account`, quotas, the backfill and the reconcile.
+2. **Every slice documents what it adds**, in the same pull request: its page in that section, with screenshots from `doc/screenshots`, and the configuration reference regenerated (`Generate-Config`) when it adds a setting. `Docs-Build` passes.
+
 ## Scenarios
 
 ### Bootstrap
@@ -145,7 +155,7 @@ The person who uses it is an **instance admin**: an account with authority over 
 
 ## Slices
 
-Each slice is one pull request with its own ADR where it makes a choice.
+Each slice is one pull request with its own ADR where it makes a choice, and documents what it adds on the documentation site (see Documentation above).
 
 1. **Instance admin and the shell**: `InstanceAdmins`, first-account bootstrap with `Admin:FirstAdminEmail`, `grant-admin` command, `InstanceAdmin` policy, empty `/admin` layout, account menu link.
 2. **Accounts list**: `CreatedAt`, `LastSignInAt`, the read-only list and search.
