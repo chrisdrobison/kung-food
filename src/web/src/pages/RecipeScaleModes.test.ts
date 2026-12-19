@@ -33,6 +33,21 @@ const recipe = (scaleMode: { salt?: KnownFood['scaleMode']; eggs?: KnownFood['sc
   stepGroups: [{ id: 's1', name: null, steps: [{ id: 'a', text: 'Whisk the eggs with salt.', links: [{ lineId: 'salt', start: 20, length: 4 }] }] }],
 })
 
+const byPurpose = (): RecipeDetail => ({
+  ...recipe(),
+  ingredientGroups: [
+    {
+      id: 'g1',
+      name: null,
+      lines: [
+        line('butter', { text: '2 tbsp butter, for greasing', quantity: frac(2), unit: 'tbsp', food: 'butter', note: 'for greasing', knownFood: known('butter', 'Butter', 'linear') }),
+        line('parsley', { text: '1 tbsp parsley, chopped, for garnish', quantity: frac(1), unit: 'tbsp', food: 'parsley', note: 'chopped, for garnish', knownFood: known('parsley', 'Parsley', 'linear') }),
+      ],
+    },
+  ],
+  stepGroups: [{ id: 's1', name: null, steps: [{ id: 'a', text: 'Grease the tin with butter.', links: [{ lineId: 'butter', start: 20, length: 6 }] }] }],
+})
+
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
 const answers = (detail: RecipeDetail) => ({
   'GET /api/auth/me': () => Response.json(cook),
@@ -95,6 +110,21 @@ describe('scale modes on the recipe page', () => {
     expect(lines(app).some((l) => l.flagged)).toBe(false)
   })
 
+  it('shows a fixed line as written with not scaled, and a garnish as to taste', async () => {
+    setScale('2')
+    const app = await open(`/recipes/${soupId}`, byPurpose())
+
+    const rows = [...app.root.querySelectorAll('[data-ingredient]')].map((li) => ({
+      amount: li.querySelector('[data-amount]')!.textContent!.replace(/\s+/g, ' ').trim(),
+      notScaled: li.querySelector('[data-not-scaled]')?.textContent,
+      flagged: li.querySelector('[data-taste-adjust]') !== null,
+    }))
+    expect(rows).toEqual([
+      { amount: '2 tbsp', notScaled: 'not scaled', flagged: false },
+      { amount: 'to taste', notScaled: undefined, flagged: false },
+    ])
+  })
+
   it('reads a recipe kept before scale modes as linear', async () => {
     setScale('1/2')
     const app = await open(`/recipes/${soupId}`, recipe({}))
@@ -140,5 +170,19 @@ describe('scale modes in cook mode', () => {
       '½ cup flour',
       '1 to 2 eggs',
     ])
+  })
+
+  it('says not scaled for a fixed line in the ingredient sheet and inside the step', async () => {
+    setScale('2')
+    const app = await open(`/recipes/${soupId}/cook`, byPurpose(), 390)
+
+    expect(app.root.querySelector('[data-inline-amount]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('(2 tbsp, not scaled)')
+
+    app.button('Ingredients').focus()
+    app.button('Ingredients').click()
+    await vi.waitFor(() => expect(sheet()).not.toBeNull())
+    await flushPromises()
+    const rows = [...sheet()!.querySelectorAll('[data-cook-ingredient]')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim())
+    expect(rows).toEqual(['2 tbsp butter, for greasing, not scaled', 'to taste parsley, chopped, for garnish'])
   })
 })

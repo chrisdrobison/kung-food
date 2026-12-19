@@ -112,13 +112,13 @@ describe('the estimated weight of a line', () => {
 
   it('makes the weight view show it, scaled exactly', () => {
     const ingredient = only({ ...flour, weight: weight(250) })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'metric')).toEqual({ text: '700 mL', estimate: false, weighed: false, tasteAdjust: false })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'us')).toEqual({ text: '3 cups', estimate: false, weighed: false, tasteAdjust: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'metric')).toEqual({ text: '700 mL', estimate: false, weighed: false, tasteAdjust: false, notScaled: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'us')).toEqual({ text: '3 cups', estimate: false, weighed: false, tasteAdjust: false, notScaled: false })
   })
 
   it('gives a line with no quantity no amount in the weight view', () => {
-    expect(ingredientShown(only({ text: 'salt', food: 'salt' }), parseScale('1'), 'weight')).toEqual({ text: '', estimate: false, weighed: false, tasteAdjust: false })
+    expect(ingredientShown(only({ text: 'salt', food: 'salt' }), parseScale('1'), 'weight')).toEqual({ text: '', estimate: false, weighed: false, tasteAdjust: false, notScaled: false })
   })
 
   it('says an estimate in words', () => {
@@ -135,8 +135,8 @@ describe('the estimated weight of a line', () => {
 
   it('shows the weight view in ounces for the chosen unit', () => {
     const ingredient = only({ ...flour, weight: weight(250) })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'oz')).toEqual({ text: '~13 oz', estimate: true, weighed: true, tasteAdjust: false })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'g')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'oz')).toEqual({ text: '~13 oz', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'g')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
   })
 })
 

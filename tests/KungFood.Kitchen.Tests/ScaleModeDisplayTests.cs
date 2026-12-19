@@ -32,5 +32,9 @@ public class ScaleModeDisplayTests
             .That(ScaleModeDisplay.TasteAndAdjust(row.Input, row.Scale, row.Mode))
             .IsEqualTo(row.ExpectedTasteAndAdjust)
             .Because($"row '{row.Id}' flag");
+        await Assert
+            .That(ScaleModeDisplay.NotScaled(row.Input, row.Scale, row.Mode))
+            .IsEqualTo(row.ExpectedNotScaled)
+            .Because($"row '{row.Id}' not-scaled flag");
     }
 }

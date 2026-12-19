@@ -35,7 +35,7 @@ function weightOf(line: IngredientLineDetail): IngredientWeight | undefined {
 }
 
 // A recipe cached before scale modes existed has no scaleMode member.
-const scaleModeOf = (mode: string | undefined): ScaleMode => (mode === 'discrete' || mode === 'sublinear' ? mode : 'linear')
+const scaleModeOf = (mode: string | undefined): ScaleMode => (mode === 'discrete' || mode === 'sublinear' || mode === 'fixed' || mode === 'toTaste' ? mode : 'linear')
 
 const ingredientOf = (line: IngredientLineDetail): Ingredient => {
   const quantity = quantityOf(line)

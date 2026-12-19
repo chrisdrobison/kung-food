@@ -123,6 +123,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
             <div class="min-w-0 flex-1">
               <span data-name>{{ ingredientLabel(ingredient) }}</span>
               <span v-if="ingredientShown(ingredient, factor, units, weightUnit).tasteAdjust" data-taste-adjust class="block text-sm text-ink-muted">taste and adjust</span>
+              <span v-if="ingredientShown(ingredient, factor, units, weightUnit).notScaled" data-not-scaled class="block text-sm text-ink-muted">not scaled</span>
             </div>
             <span v-if="ingredient.subRecipe" data-sub-recipe class="basis-full text-sm text-ink-muted">
               <RouterLink v-if="linkRecipes" :to="subRecipeTo(ingredient)" class="inline-flex min-h-(--kf-hit) items-center underline">Recipe: {{ ingredient.subRecipe.title }}{{ subRecipeTimes(ingredient) ? `, at ${factorWords(subRecipeTimes(ingredient)!)}` : '' }}</RouterLink>

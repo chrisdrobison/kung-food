@@ -1,9 +1,10 @@
 namespace KungFood.Kitchen;
 
 /// <summary>
-/// Shows a scaled line by its food's <see cref="ScaleMode"/>. Factor 1 changes nothing. A discrete count that scales to
-/// a fraction shows the whole numbers around it (at least 1 below), as a range. A sublinear amount shows as a linear one;
-/// <see cref="TasteAndAdjust"/> says whether to tell the cook to taste and adjust.
+/// Shows a scaled line by its <see cref="ScaleMode"/> (see <see cref="LineScaleMode"/>). Factor 1 changes nothing. A discrete count
+/// that scales to a fraction shows the whole numbers around it (at least 1 below), as a range. A sublinear amount shows as a
+/// linear one; <see cref="TasteAndAdjust"/> says whether to tell the cook to taste and adjust. A fixed amount is shown as written
+/// and <see cref="NotScaled"/> says so; a to-taste line reads "to taste" when scaled.
 /// </summary>
 public static class ScaleModeDisplay
 {
@@ -23,6 +24,17 @@ public static class ScaleModeDisplay
     )
     {
         ArgumentNullException.ThrowIfNull(quantity);
+        if (factor != Rational.One)
+        {
+            if (mode == ScaleMode.ToTaste)
+            {
+                return new DisplayedQuantity(QuantityKind.ToTaste, null, null);
+            }
+            if (mode == ScaleMode.Fixed)
+            {
+                return QuantityDisplay.Display(quantity, view, tolerance);
+            }
+        }
         var scaled = quantity.Scale(factor);
         return Discrete(scaled, factor, mode) ?? QuantityDisplay.Display(scaled, view, tolerance);
     }
@@ -32,6 +44,15 @@ public static class ScaleModeDisplay
         ArgumentNullException.ThrowIfNull(quantity);
         return mode == ScaleMode.Sublinear
             && factor > Rational.One
+            && quantity.Kind != QuantityKind.ToTaste
+            && (quantity.Hi ?? quantity.Lo).Sign > 0;
+    }
+
+    public static bool NotScaled(Quantity quantity, Rational factor, ScaleMode mode)
+    {
+        ArgumentNullException.ThrowIfNull(quantity);
+        return mode == ScaleMode.Fixed
+            && factor != Rational.One
             && quantity.Kind != QuantityKind.ToTaste
             && (quantity.Hi ?? quantity.Lo).Sign > 0;
     }

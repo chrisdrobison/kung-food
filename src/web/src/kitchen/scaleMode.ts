@@ -1,1 +1,1 @@
-export type ScaleMode = 'linear' | 'discrete' | 'sublinear'
+export type ScaleMode = 'linear' | 'discrete' | 'sublinear' | 'fixed' | 'toTaste'

@@ -27,7 +27,7 @@ export function discreteShown(scaled: Quantity, factor: Ratio, mode: ScaleMode):
     : { kind: 'range', low: whole(low), high: whole(high) }
 }
 
-/** Shows a scaled line by its food's scale mode. A sublinear amount shows as a linear one. */
+/** Shows a scaled line by its scale mode. A sublinear amount shows as a linear one, a fixed one as written and a to-taste one as to taste. */
 export function displayScaled(
   quantity: Quantity,
   factor: Ratio,
@@ -35,6 +35,10 @@ export function displayScaled(
   view: UnitSystem,
   tolerance: Ratio = DEFAULT_TOLERANCE,
 ): DisplayedQuantity {
+  if (!equals(factor, ONE)) {
+    if (mode === 'toTaste') return { kind: 'toTaste', low: null, high: null }
+    if (mode === 'fixed') return displayQuantity(quantity, view, tolerance)
+  }
   const scaled = scaleQuantity(quantity, factor)
   return discreteShown(scaled, factor, mode) ?? displayQuantity(scaled, view, tolerance)
 }
@@ -42,3 +46,7 @@ export function displayScaled(
 /** True for a sublinear line with an amount above zero that is scaled up. */
 export const tasteAndAdjust = (quantity: Quantity, factor: Ratio, mode: ScaleMode): boolean =>
   mode === 'sublinear' && compare(factor, ONE) > 0 && quantity.kind !== 'toTaste' && sign(quantity.hi ?? quantity.lo) > 0
+
+/** True for a fixed line with an amount above zero that is scaled: it is shown as written. */
+export const notScaled = (quantity: Quantity, factor: Ratio, mode: ScaleMode): boolean =>
+  mode === 'fixed' && !equals(factor, ONE) && quantity.kind !== 'toTaste' && sign(quantity.hi ?? quantity.lo) > 0
