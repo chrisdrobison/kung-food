@@ -19,6 +19,7 @@ import PasswordRow from '@/features/session/PasswordRow.vue'
 import { googleProblemIn } from '@/features/session/googleSignIn'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import { useSignInMethodsStore } from '@/features/session/useSignInMethodsStore'
+import StorageSection from '@/features/storage/StorageSection.vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppThemeToggle from '@/ui/AppThemeToggle.vue'
@@ -114,6 +115,8 @@ onMounted(async () => {
       </AccountSection>
 
       <ModelUsageSection :key="switches" />
+
+      <StorageSection :key="switches" />
 
       <DownloadEverything :key="switches" :offline="methods.failed" />
     </div>

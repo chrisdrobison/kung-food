@@ -30,6 +30,7 @@ public static class S3Services
         builder.Services.AddSingleton<IBlobStore>(services =>
             services.GetRequiredService<S3BlobStore>()
         );
+        builder.Services.AddSingleton<IBlobInventory, S3BlobInventory>();
 
         builder.Services.AddHealthChecks().AddCheck<BlobStoreHealthCheck>("blob-store");
     }

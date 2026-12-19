@@ -205,7 +205,7 @@ internal static class AuthHosting
                 );
     }
 
-    // One primary-key read per cookie request, in place of Identity's security stamp checked on an interval (ADR 0137).
+    // One primary-key read per cookie request, in place of Identity's security stamp checked on an interval (ADR 0138).
     private static async Task EndSessionOfDisabledAccount(CookieValidatePrincipalContext context)
     {
         if (context.Principal?.FindAccountId() is not { } accountId)

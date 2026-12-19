@@ -3869,6 +3869,16 @@ export type StepLinkRequest = {
  */
 export type StockState = 'Have' | 'Low' | 'Out';
 
+/**
+ * What the household has stored: photos, imported files and uploaded archives.
+ */
+export type StorageUsedDetail = {
+    /**
+     * The exact total, in bytes. Rounding is for display.
+     */
+    bytes: number | string;
+};
+
 export type SubRecipeDetail = {
     /**
      * The id of the recipe the line uses.
@@ -10745,6 +10755,40 @@ export type ClearCheckedShoppingItemsResponses = {
 };
 
 export type ClearCheckedShoppingItemsResponse = ClearCheckedShoppingItemsResponses[keyof ClearCheckedShoppingItemsResponses];
+
+export type GetStorageUsedData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/storage';
+};
+
+export type GetStorageUsedErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetStorageUsedError = GetStorageUsedErrors[keyof GetStorageUsedErrors];
+
+export type GetStorageUsedResponses = {
+    /**
+     * The bytes the household's photos, files and archives take.
+     */
+    200: StorageUsedDetail;
+};
+
+export type GetStorageUsedResponse = GetStorageUsedResponses[keyof GetStorageUsedResponses];
 
 export type GetWeekPlanData = {
     body?: never;

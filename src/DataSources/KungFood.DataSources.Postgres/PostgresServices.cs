@@ -22,6 +22,7 @@ using KungFood.DataSources.Postgres.RecipeComments;
 using KungFood.DataSources.Postgres.RecipePhotos;
 using KungFood.DataSources.Postgres.Recipes;
 using KungFood.DataSources.Postgres.Shopping;
+using KungFood.DataSources.Postgres.Storage;
 using KungFood.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -81,6 +82,8 @@ public static class PostgresServices
         builder.Services.AddScoped<IImportRepository, ImportRepository>();
         builder.Services.AddScoped<IArchiveRestoreRepository, ArchiveRestoreRepository>();
         builder.Services.AddScoped<IModelUsageRepository, ModelUsageRepository>();
+        builder.Services.AddScoped<IStoredBlobRepository, StoredBlobRepository>();
+        builder.Services.AddScoped<IStorageCheckRepository, StorageCheckRepository>();
         builder.Services.AddSingleton<IFoodCatalogue, PostgresFoodCatalogue>();
     }
 }

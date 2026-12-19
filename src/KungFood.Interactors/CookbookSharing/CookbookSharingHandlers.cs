@@ -10,10 +10,12 @@ using KungFood.Domain.Households;
 using KungFood.Domain.Images;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
+using KungFood.Domain.Storage;
 using KungFood.Interactors.Cookbooks;
 using KungFood.Interactors.Eaters;
 using KungFood.Interactors.RecipePhotos;
 using KungFood.Interactors.Recipes;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 using Wolverine;
 using Wolverine.Attributes;
@@ -314,7 +316,7 @@ public static class CookbookSharingHandlers
         IRecipePhotoRepository photos,
         IFoodCatalogue foods,
         IHouseholdRepository households,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -362,6 +364,7 @@ public static class CookbookSharingHandlers
             stored = await blobs.StoreAsync(
                 householdId,
                 new Blob(image.Content, RecipePhotoRules.ContentTypeOf(ImageFormat.WebP)),
+                BlobKind.Photo,
                 cancellationToken
             );
             photo = new RecipePhoto(
@@ -525,7 +528,7 @@ public static class CookbookSharingHandlers
         ICookbookRepository cookbooks,
         ICookbookShareRepository shares,
         IRecipePhotoRepository photos,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         CancellationToken cancellationToken
     )
     {

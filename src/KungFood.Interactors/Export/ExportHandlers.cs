@@ -2,6 +2,7 @@ using FluentResults;
 using KungFood.Application.Export;
 using KungFood.Application.Households;
 using KungFood.Application.Recipes;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 using Wolverine.Attributes;
 
@@ -34,7 +35,7 @@ public static class ExportHandlers
         ICookbookRepository cookbooks,
         ICookLogRepository cookLog,
         IAccountRepository accounts,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )

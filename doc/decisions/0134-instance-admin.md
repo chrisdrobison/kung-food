@@ -23,4 +23,4 @@ Granting and revoking admin from the back office, the audit log and every list a
 
 Making the first admin, the email setting, two at once and `grant-admin`: Integration tier on real Postgres. The 404 and the `me` field: Web tier. The Admin link and the not-found page at `/admin`: Vitest.
 
-Added later: see [0136](0136-signing-in-again.md) for signing in again, and issue 453 for granting and revoking admin; see [0137](0137-session-checked-every-request.md) for how a disabled account's sessions end.
+Added later: see [0136](0136-signing-in-again.md) for signing in again, and issue 453 for granting and revoking admin; see [0138](0138-session-checked-every-request.md) for how a disabled account's sessions end.

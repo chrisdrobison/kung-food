@@ -15,8 +15,8 @@ using NpgsqlTypes;
 namespace KungFood.DataSources.Postgres.Migrations;
 
 [DbContext(typeof(KungFoodDbContext))]
-[Migration("20261219195941_AccountDisabledAt")]
-partial class _20261219195941_AccountDisabledAt
+[Migration("20261219194614_AddStoredBlobs")]
+partial class _20261219194614_AddStoredBlobs
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -86,9 +86,6 @@ partial class _20261219195941_AccountDisabledAt
                     .HasColumnType("uuid");
 
                 b.Property<DateTimeOffset?>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<DateTimeOffset?>("DisabledAt")
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("DisplayName")
@@ -2127,6 +2124,69 @@ partial class _20261219195941_AccountDisabledAt
                 b.ToTable("ShoppingLists");
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Storage.StorageCheck", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<long>("MissingBytes")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("MissingCount")
+                    .HasColumnType("integer");
+
+                b.Property<int>("ObjectsListed")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("RanAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("RowsAdded")
+                    .HasColumnType("integer");
+
+                b.Property<long>("UnrecordedBytes")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("UnrecordedCount")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Kind", "RanAt");
+
+                b.ToTable("StorageChecks");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Storage.StoredBlob", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("BlobId")
+                    .HasColumnType("uuid");
+
+                b.Property<long>("Bytes")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTimeOffset>("StoredAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("HouseholdId", "BlobId");
+
+                b.ToTable("StoredBlobs");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.AccessTokens.AccessToken", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", null)
@@ -2600,6 +2660,15 @@ partial class _20261219195941_AccountDisabledAt
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Shopping.ShoppingList", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Storage.StoredBlob", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
                     .WithMany()
