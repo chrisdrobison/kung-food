@@ -13,10 +13,7 @@ internal static class FirstInstanceAdmin
         CancellationToken cancellationToken
     )
     {
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT pg_advisory_xact_lock({Lock})",
-            cancellationToken
-        );
+        await db.LockInstanceAdminsAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO "InstanceAdmins" ("AccountId", "GrantedBy", "GrantedAt")
@@ -26,4 +23,10 @@ internal static class FirstInstanceAdmin
             cancellationToken
         );
     }
+
+    // Held until the transaction ends: whoever changes who the admins are takes turns, and counts only after the lock.
+    public static Task LockInstanceAdminsAsync(
+        this KungFoodDbContext db,
+        CancellationToken cancellationToken
+    ) => db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({Lock})", cancellationToken);
 }

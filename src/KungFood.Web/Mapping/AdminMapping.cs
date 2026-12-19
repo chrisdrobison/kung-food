@@ -11,6 +11,33 @@ internal static class AdminMapping
     public static AdminAccountList ToList(this Domain.Admin.AdminAccountPage page) =>
         new([.. page.Accounts.Select(ToContract)], page.Total, page.Page, page.PageSize);
 
+    public static AdminActionList ToList(this Domain.Admin.AdminActionPage page) =>
+        new([.. page.Entries.Select(ToContract)], page.Total, page.Page, page.PageSize);
+
+    private static Contracts.AdminActionEntry ToContract(
+        this Domain.Admin.AdminActionEntry entry
+    ) =>
+        new(
+            entry.Id,
+            entry.AdminAccountId,
+            entry.AdminEmail,
+            entry.Action switch
+            {
+                Domain.Admin.AdminActionKind.AdminGranted => AdminActionKind.AdminGranted,
+                Domain.Admin.AdminActionKind.AdminRevoked => AdminActionKind.AdminRevoked,
+                _ => throw new ArgumentOutOfRangeException(nameof(entry)),
+            },
+            entry.TargetKind switch
+            {
+                Domain.Admin.AdminTargetKind.Account => AdminTargetKind.Account,
+                _ => throw new ArgumentOutOfRangeException(nameof(entry)),
+            },
+            entry.TargetId,
+            entry.TargetName,
+            entry.Details,
+            entry.At
+        );
+
     private static Contracts.AdminAccount ToContract(this Domain.Admin.AdminAccount account) =>
         new(
             account.Id,

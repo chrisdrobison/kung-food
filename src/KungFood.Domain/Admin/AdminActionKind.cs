@@ -1,0 +1,8 @@
+namespace KungFood.Domain.Admin;
+
+/// <summary>What an instance admin did, as the audit log names it.</summary>
+public enum AdminActionKind
+{
+    AdminGranted,
+    AdminRevoked,
+}

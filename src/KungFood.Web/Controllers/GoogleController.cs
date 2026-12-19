@@ -28,13 +28,18 @@ public sealed class GoogleController(
 {
     /// <summary>Sends the browser to Google to sign in. A first sign-in creates an account.</summary>
     /// <param name="returnUrl">A path on this site to land on afterwards. Anything else is ignored and the site root is used.</param>
+    /// <param name="reauthenticate">Signing in again: Google is asked for its account chooser with the signed-in account's email as the hint. Ignored when nobody is signed in.</param>
     /// <response code="302">To Google's sign-in page.</response>
     /// <response code="404">Google sign-in is not set up on this server.</response>
     [HttpGet("sign-in", Name = "BeginGoogleSignIn")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public ActionResult BeginSignIn(string? returnUrl)
+    public async Task<ActionResult> BeginSignIn(
+        string? returnUrl,
+        bool reauthenticate,
+        CancellationToken cancellationToken
+    )
     {
         if (!providers.Google)
             return NotConfigured(linking: false);
@@ -43,6 +48,14 @@ public sealed class GoogleController(
             GoogleSignIn.Scheme,
             Url.RouteUrl("FinishGoogleSignIn", new { returnUrl = Local(returnUrl) })
         );
+        if (
+            reauthenticate
+            && User.FindAccountId() is { } accountId
+            && await bus.InvokeAsync<Result<Account>>(new GetAccount(accountId), cancellationToken)
+                is { IsSuccess: true } read
+        )
+            properties.Items[GoogleSignIn.LoginHintItem] = read.Value.Email;
+
         return Challenge(properties, GoogleSignIn.Scheme);
     }
 
