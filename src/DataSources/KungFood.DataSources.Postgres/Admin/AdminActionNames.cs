@@ -7,6 +7,8 @@ internal static class AdminActionNames
 {
     public const string Granted = "admin-granted";
     public const string Revoked = "admin-revoked";
+    public const string Disabled = "account-disabled";
+    public const string Enabled = "account-enabled";
     public const string Account = "account";
 
     public static AdminActionKind KindOf(string action) =>
@@ -14,6 +16,8 @@ internal static class AdminActionNames
         {
             Granted => AdminActionKind.AdminGranted,
             Revoked => AdminActionKind.AdminRevoked,
+            Disabled => AdminActionKind.AccountDisabled,
+            Enabled => AdminActionKind.AccountEnabled,
             _ => throw new InvalidOperationException($"Unknown admin action '{action}'."),
         };
 

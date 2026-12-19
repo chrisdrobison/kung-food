@@ -6,8 +6,12 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppMenu from '@/ui/AppMenu.vue'
+import AdminDisableDialog from '@/features/admin/AdminDisableDialog.vue'
 import AdminRoleDialog from '@/features/admin/AdminRoleDialog.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
+import { enable } from '@/features/admin/adminDisableSource'
+import { disableLabel, enableLabel } from '@/features/admin/adminDisableText'
+import { failureOf, useSessionStore } from '@/features/session/useSessionStore'
 import { loadAdminAccounts } from '@/features/admin/adminAccountsSource'
 import {
   accountCountText,
@@ -24,6 +28,7 @@ import {
 const searchPause = 250
 
 const route = useRoute()
+const session = useSessionStore()
 const router = useRouter()
 const searchInAddress = () => (typeof route.query.search === 'string' ? route.query.search.trim() : '')
 
@@ -88,10 +93,35 @@ const changingOpen = computed({
     if (!value) changing.value = null
   },
 })
-const roleItems = (account: AdminAccountList['accounts'][number]) => [
+const disabling = ref<{ id: string; email: string } | null>(null)
+const disablingOpen = computed({
+  get: () => disabling.value !== null,
+  set: (value: boolean) => {
+    if (!value) disabling.value = null
+  },
+})
+const enableFailure = ref<string | null>(null)
+
+async function enableAccount(account: AdminAccountList['accounts'][number]) {
+  enableFailure.value = null
+  try {
+    await enable(account.id)
+  } catch (error) {
+    enableFailure.value = failureOf(error).message
+    return
+  }
+  await reload()
+}
+
+const items = (account: AdminAccountList['accounts'][number]) => [
   account.isInstanceAdmin
     ? { label: 'Remove admin', onSelect: () => (changing.value = { mode: 'revoke' as const, id: account.id, email: account.email }) }
     : { label: 'Make admin', onSelect: () => (changing.value = { mode: 'grant' as const, id: account.id, email: account.email }) },
+  ...(account.isDisabled
+    ? [{ label: enableLabel, onSelect: () => void enableAccount(account) }]
+    : account.id === session.account?.id
+      ? []
+      : [{ label: disableLabel, onSelect: () => (disabling.value = { id: account.id, email: account.email }) }]),
 ]
 
 async function reload() {
@@ -114,6 +144,7 @@ const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefi
     <AppSearchField v-model="draft" class="mt-3" label="Search by email or name" @clear="clear" @submit="commit" />
     <AppAlert v-if="failed" class="mt-3" tone="caution">Could not load the accounts. Check your connection and reload.</AppAlert>
     <template v-else-if="list">
+      <AppAlert v-if="enableFailure" class="mt-3">{{ enableFailure }}</AppAlert>
       <p v-if="Number(list.total) === 0 && shownSearch" class="mt-3">{{ noAccountsMatchText(shownSearch) }}</p>
       <p v-else class="mt-3">{{ accountCountText(list.total) }}</p>
       <ul class="mt-3 grid gap-3">
@@ -122,8 +153,9 @@ const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefi
             <p class="flex flex-wrap items-center gap-2">
               <strong>{{ account.displayName }}</strong>
               <AppChip v-if="account.isInstanceAdmin" label="Admin" />
+              <AppChip v-if="account.isDisabled" label="Disabled" tone="caution" />
             </p>
-            <AppMenu :label="`Actions for ${account.email}`" :items="roleItems(account)" />
+            <AppMenu :label="`Actions for ${account.email}`" :items="items(account)" />
           </div>
           <p class="break-words text-ink-muted">{{ account.email }}</p>
           <dl class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
@@ -152,6 +184,13 @@ const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefi
         <AppButton label="Next" variant="secondary" :disabled="page >= pages" :to="page < pages ? pageLink(page + 1) : undefined" />
       </nav>
     </template>
+    <AdminDisableDialog
+      v-if="disabling"
+      v-model:open="disablingOpen"
+      :account-id="disabling.id"
+      :email="disabling.email"
+      @changed="reload"
+    />
     <AdminRoleDialog
       v-if="changing"
       v-model:open="changingOpen"

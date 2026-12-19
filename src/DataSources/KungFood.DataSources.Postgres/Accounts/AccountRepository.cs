@@ -141,6 +141,24 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             .Accounts.Where(a => a.Id == accountId)
             .ExecuteUpdateAsync(a => a.SetProperty(x => x.LastSignInAt, at), cancellationToken);
 
+    public async Task<Domain.Accounts.AccountStatus> StatusAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var found = await db
+            .Accounts.AsNoTracking()
+            .Where(a => a.Id == accountId)
+            .Select(a => new { Disabled = a.DisabledAt != null })
+            .FirstOrDefaultAsync(cancellationToken);
+        return found switch
+        {
+            null => Domain.Accounts.AccountStatus.NoSuchAccount,
+            { Disabled: true } => Domain.Accounts.AccountStatus.Disabled,
+            _ => Domain.Accounts.AccountStatus.Enabled,
+        };
+    }
+
     public async Task<Domain.Accounts.Account?> FindAsync(
         Guid id,
         CancellationToken cancellationToken = default

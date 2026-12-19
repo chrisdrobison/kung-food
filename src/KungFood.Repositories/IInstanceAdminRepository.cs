@@ -19,8 +19,24 @@ public interface IInstanceAdminRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Takes admin from the account and records it in the same transaction, under the lock the first admin's grant takes, so two admins revoking each other leave one. Refuses when the account is the last admin; records nothing when it is not one or does not exist.</summary>
+    /// <summary>Takes admin from the account and records it in the same transaction, under the lock the first admin's grant takes, so two admins revoking each other leave one. Refuses when the account is the last enabled admin; records nothing when it is not an admin or does not exist.</summary>
     Task<AdminChange> RevokeAsync(
+        Guid adminId,
+        Guid accountId,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Disables the account and records it in the same transaction, under the lock the first admin's grant takes. Refuses an unknown account, the admin's own account, and an enabled admin when no other enabled admin remains; records nothing when the account is already disabled.</summary>
+    Task<AdminChange> DisableAsync(
+        Guid adminId,
+        Guid accountId,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Enables the account and records it in the same transaction. Refuses an unknown account; records nothing when the account is already enabled.</summary>
+    Task<AdminChange> EnableAsync(
         Guid adminId,
         Guid accountId,
         DateTimeOffset at,

@@ -11,7 +11,7 @@ public interface IHouseholdRepository
     /// <summary>The household with this id and its members, or null when there is none.</summary>
     Task<Household?> FindAsync(Guid householdId, CancellationToken cancellationToken = default);
 
-    /// <summary>Whether the account is a member of the household.</summary>
+    /// <summary>Whether the account is a member of the household. False for an account an admin has disabled, so every access check built on it refuses that account.</summary>
     Task<bool> IsMemberAsync(
         Guid householdId,
         Guid accountId,

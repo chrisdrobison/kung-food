@@ -9,6 +9,7 @@ namespace KungFood.Contracts;
 /// <param name="SignInMethods">How the account can sign in, in the order passkey, password, google.</param>
 /// <param name="Households">The households the account belongs to.</param>
 /// <param name="IsInstanceAdmin">Whether the account has authority over the whole server.</param>
+/// <param name="IsDisabled">Whether an admin has disabled the account: it cannot sign in and its access tokens are refused.</param>
 public sealed record AdminAccount(
     Guid Id,
     string Email,
@@ -17,5 +18,6 @@ public sealed record AdminAccount(
     DateTimeOffset? LastSignInAt,
     IReadOnlyList<AdminSignInMethod> SignInMethods,
     IReadOnlyList<AdminAccountHousehold> Households,
-    bool IsInstanceAdmin
+    bool IsInstanceAdmin,
+    bool IsDisabled
 );

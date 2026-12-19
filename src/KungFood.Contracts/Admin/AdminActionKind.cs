@@ -13,4 +13,12 @@ public enum AdminActionKind
     /// <summary>Took admin from an account.</summary>
     [JsonStringEnumMemberName("admin-revoked")]
     AdminRevoked,
+
+    /// <summary>Disabled an account.</summary>
+    [JsonStringEnumMemberName("account-disabled")]
+    AccountDisabled,
+
+    /// <summary>Enabled a disabled account.</summary>
+    [JsonStringEnumMemberName("account-enabled")]
+    AccountEnabled,
 }

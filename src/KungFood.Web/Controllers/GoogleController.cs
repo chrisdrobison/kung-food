@@ -63,12 +63,14 @@ public sealed class GoogleController(
     /// <param name="returnUrl">The path chosen when the sign-in began.</param>
     /// <response code="302">To <c>returnUrl</c>, with the session cookie set.</response>
     /// <response code="400">Google's answer was missing or not complete, or Google did not vouch for the email.</response>
+    /// <response code="403">An admin has disabled the account.</response>
     /// <response code="404">Google sign-in is not set up on this server.</response>
     /// <response code="409">An account already uses Google's email. Sign in another way and link Google from there.</response>
     [HttpGet("sign-in/complete", Name = "FinishGoogleSignIn")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult> FinishSignIn(
@@ -104,7 +106,11 @@ public sealed class GoogleController(
         if (signedIn.IsFailed)
             return Refused(signedIn, linking: false);
 
-        await signIn.SignInAsync(signedIn.Value.ToSession(), isPersistent: true);
+        var session = signedIn.Value.ToSession();
+        if (!await signIn.CanSignInAsync(session))
+            return Refuse(Problems.AccountDisabled, Problems.AccountDisabled.Title, linking: false);
+
+        await signIn.SignInAsync(session, isPersistent: true);
         return LocalRedirect(Local(returnUrl));
     }
 

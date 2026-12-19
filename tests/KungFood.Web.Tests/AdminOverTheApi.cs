@@ -58,7 +58,8 @@ public class AdminOverTheApi
                                 null,
                                 [SignInMethod.Passkey, SignInMethod.Google],
                                 [household],
-                                false
+                                false,
+                                true
                             ),
                         ],
                         51,
@@ -99,7 +100,9 @@ public class AdminOverTheApi
                 "signInMethods",
                 "households",
                 "isInstanceAdmin",
+                "isDisabled",
             ]);
+        await Assert.That(account.GetProperty("isDisabled").GetBoolean()).IsTrue();
         await Assert.That(account.GetProperty("createdAt").GetDateTimeOffset()).IsEqualTo(created);
         await Assert
             .That(account.GetProperty("lastSignInAt").ValueKind)

@@ -127,6 +127,7 @@ describe('sign-in page', () => {
       ['external-email-in-use', /sign in the way you did before.*link Google from your account/i],
       ['external-login-taken', /already linked to another/],
       ['external-sign-in-not-configured', /does not offer Google/],
+      ['account-disabled', /This account is disabled by the server's admin\./],
     ])('says what went wrong when Google was refused: %s', async (slug, message) => {
       const app = await mountRoutedApp(`/sign-in?problem=${slug}`, { ...ceremony, ...google(true) })
       const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
@@ -199,6 +200,17 @@ describe('sign-in page', () => {
       expect(alert.textContent).toContain('That email and password did not sign you in.')
       expect(document.activeElement).toBe(alert)
       expect(app.where().name).toBe('sign-in')
+      app.stop()
+    })
+
+    it('says the account is disabled when the server refuses it so', async () => {
+      const app = await mountRoutedApp(
+        '/sign-in',
+        passwordSignIn(() => problem(403, 'account-disabled', "This account is disabled by the server's admin.")),
+      )
+      await signInWith(app)
+
+      expect(app.root.querySelector('[role="alert"]')?.textContent).toContain("This account is disabled by the server's admin.")
       app.stop()
     })
 

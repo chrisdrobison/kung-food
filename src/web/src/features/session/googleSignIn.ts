@@ -22,6 +22,10 @@ export const googleProblems = {
     title: 'That Google account is linked elsewhere',
     message: 'That Google account is already linked to another Kung Food account.',
   },
+  'account-disabled': {
+    title: "This account is disabled by the server's admin.",
+    message: "Ask the server's admin to enable it.",
+  },
   'external-sign-in-not-configured': {
     title: 'Google sign-in is not set up',
     message: 'This Kung Food server does not offer Google sign-in. Use your passkey.',

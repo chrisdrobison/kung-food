@@ -9,6 +9,7 @@ The tenant every other slice belongs to, and who may change it. Members join by 
 3. `IHouseholdRepository.RenameAsync` changes the name and nothing else, in the household the caller works in.
 4. Several owners ([ADR 0135](../../../doc/decisions/0135-household-owners.md)). `MakeOwner` makes a member an owner and succeeds unchanged for an owner; `StepDown` makes the caller a member. Both check in order: the household exists (`NoSuchHousehold`), the caller is an owner (`NotAnOwner`), then `MakeOwner` that the account is a member (`NoSuchMember`) and `StepDown` that another owner remains (`LastOwner`). Nobody changes another owner's role.
 5. `IHouseholdRepository.StepDownAsync` holds the last-owner rule under concurrency: one transaction locks the household's member rows, counts the other owners and only then changes the role. Do not replace it with a single `UPDATE`.
+6. `IHouseholdRepository.IsMemberAsync` answers false for an account an admin has disabled, so every access check built on it (`ResolveCaller`, `ResolveAccessToken`, `CheckOAuthGrant`, the OAuth consent decision) refuses it, and enabling the account restores them. The household and its other members are unaffected.
 
 ## Where things are
 

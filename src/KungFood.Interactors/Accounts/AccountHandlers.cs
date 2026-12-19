@@ -233,6 +233,18 @@ public static class AccountHandlers
         CancellationToken cancellationToken
     ) => Result.Ok(await accounts.PasswordAsync(query.AccountId, cancellationToken) is not null);
 
+    public static async Task<Result> Handle(
+        CheckSignIn query,
+        IAccountRepository accounts,
+        CancellationToken cancellationToken
+    ) =>
+        await accounts.StatusAsync(query.AccountId, cancellationToken) switch
+        {
+            AccountStatus.Enabled => Result.Ok(),
+            AccountStatus.Disabled => Result.Fail(new AccountDisabled()),
+            _ => Result.Fail(new NoSuchAccount()),
+        };
+
     public static async Task<Result<Account>> Handle(
         GetAccount query,
         IAccountRepository accounts,

@@ -16,6 +16,7 @@ const ana: AdminAccount = {
   signInMethods: ['passkey'],
   households: [{ id: 'a0000000-0000-4000-8000-000000000001', name: 'Hill house', role: 'Owner' }],
   isInstanceAdmin: true,
+  isDisabled: false,
 }
 const ben: AdminAccount = {
   id: '11111111-0000-4000-8000-000000000002',
@@ -29,6 +30,7 @@ const ben: AdminAccount = {
     { id: 'a0000000-0000-4000-8000-000000000001', name: 'Hill house', role: 'Member' },
   ],
   isInstanceAdmin: false,
+  isDisabled: false,
 }
 const cy: AdminAccount = {
   id: '11111111-0000-4000-8000-000000000003',
@@ -39,6 +41,7 @@ const cy: AdminAccount = {
   signInMethods: ['password'],
   households: [],
   isInstanceAdmin: false,
+  isDisabled: false,
 }
 
 const page = (accounts: AdminAccount[], total = accounts.length, number = 1): AdminAccountList => ({ accounts, total, page: number, pageSize: 50 })
