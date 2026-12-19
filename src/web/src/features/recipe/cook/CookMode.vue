@@ -318,7 +318,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
     </footer>
 
     <AppSheet v-model:open="scaleOpen" title="Scale" portal="#kf-night">
-      <RecipeScale v-model="scale" :recipe-yield="recipe.yield" :groups="recipe.groups" portal="#kf-night" large />
+      <RecipeScale v-model="scale" :recipe-yield="recipe.yield" :groups="recipe.groups" :step-groups="recipe.stepGroups" portal="#kf-night" large />
     </AppSheet>
 
     <AppSheet v-model:open="panelOpen" title="Ingredients" portal="#kf-night">

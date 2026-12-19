@@ -8,6 +8,9 @@ const weightUnits = ['oz', 'lb', 'g', 'kg']
 const volumeUnits = ['tsp', 'tbsp', 'cup', 'floz', 'ml', 'l']
 const labels: Record<string, string> = { '': 'count', floz: 'fl oz', ml: 'mL', l: 'L', pt: 'pt', qt: 'qt', gal: 'gal', 'cup-us-legal': 'US legal cup', 'cup-metric': 'metric cup' }
 
+/** Whether a factor is within 100 times and a hundredth of the recipe. */
+export const withinLimits = (factor: Ratio) => compare(factor, MOST) <= 0 && compare(factor, LEAST) >= 0
+
 /** The lines that can set the scale: those with an amount above zero, in recipe order. */
 export const anchorLines = (groups: IngredientGroup[]): Ingredient[] =>
   groups.flatMap((group) => group.ingredients).filter(({ quantity }) => quantity && quantity.kind !== 'toTaste' && quantity.lo.n > 0n)
@@ -74,6 +77,6 @@ export function anchorResult(line: Ingredient, amountText: string, unitCode: str
     factor = anchorFactorByEach(quantity, have, each)
   }
   if (!factor) return { kind: 'invalid' }
-  if (compare(factor, MOST) > 0 || compare(factor, LEAST) < 0) return { kind: 'outOfRange' }
+  if (!withinLimits(factor)) return { kind: 'outOfRange' }
   return { kind: 'ready', factor, offer: anchorOffer(factor) }
 }

@@ -1,0 +1,32 @@
+namespace KungFood.Kitchen;
+
+/// <summary>Scaling a recipe to another pan: the exact factor is the area of your pan over the area of the recipe's.</summary>
+public static class PanScale
+{
+    // Off by under one part in ten million, and a round pan against a round pan cancels it exactly.
+    private static readonly Rational Pi = new(355, 113);
+
+    private static readonly Rational CentimetresPerInch = new(254, 100);
+
+    /// <summary>Nothing when either pan has a size of zero or less.</summary>
+    public static Rational? Factor(Pan recipe, Pan yours)
+    {
+        if (recipe.Width.Sign <= 0 || recipe.Length.Sign <= 0)
+        {
+            return null;
+        }
+        if (yours.Width.Sign <= 0 || yours.Length.Sign <= 0)
+        {
+            return null;
+        }
+        return Area(yours) / Area(recipe);
+    }
+
+    private static Rational Area(Pan pan)
+    {
+        var across =
+            pan.Shape == PanShape.Round ? Pi * pan.Width * pan.Width / 4 : pan.Width * pan.Length;
+        var length = pan.Unit == PanUnit.Inch ? CentimetresPerInch : Rational.One;
+        return across * length * length;
+    }
+}

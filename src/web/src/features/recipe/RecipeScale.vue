@@ -4,15 +4,22 @@ import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import { equals, ratioToString, servingsFactor, type Ratio } from '@/kitchen'
 import AppButton from '@/ui/AppButton.vue'
 import ScaleFromIngredientDialog from './ScaleFromIngredientDialog.vue'
+import ScaleToPanDialog from './ScaleToPanDialog.vue'
 import ServingsStepper from './ServingsStepper.vue'
-import { parseScale, scaleOptions, type IngredientGroup, type RecipeYield } from './recipeView'
+import { panInSteps, panText } from './panReader'
+import { parseScale, scaleOptions, type IngredientGroup, type RecipeYield, type StepGroup } from './recipeView'
 import { anchorLines } from './scaleFromIngredient'
 import { factorWords, servingsAt, servingsBase, servingsLabel } from './servings'
 
-const props = defineProps<{ recipeYield?: RecipeYield; groups?: IngredientGroup[]; large?: boolean; portal?: string }>()
+const props = defineProps<{ recipeYield?: RecipeYield; groups?: IngredientGroup[]; stepGroups?: StepGroup[]; large?: boolean; portal?: string }>()
 const scale = defineModel<string>({ required: true })
 
 const fromOpen = ref(false)
+const panOpen = ref(false)
+const recipePan = computed(() => {
+  const pan = panInSteps((props.stepGroups ?? []).flatMap((group) => group.steps.map((step) => step.text)))
+  return pan ? panText(pan) : null
+})
 const lines = computed(() => anchorLines(props.groups ?? []))
 
 const factor = computed(() => parseScale(scale.value))
@@ -39,9 +46,15 @@ function setServings(wanted: Ratio) {
     <ServingsStepper v-if="recipeYield && servings" :label="servingsLabel(recipeYield)" :servings="servings" @set="setServings" />
     <AppSegmentedControl v-model="choice" label="Scale" :options="scaleOptions" :large="large" />
     <p v-if="words" class="text-sm text-ink-muted" data-scale-words>Scaled by {{ words }}</p>
-    <div v-if="lines.length">
-      <AppButton variant="quiet" label="Scale from what you have" data-scale-from @click="fromOpen = true" />
-      <ScaleFromIngredientDialog v-model:open="fromOpen" :lines="lines" :portal="portal" @scale="(value) => (scale = ratioToString(value))" />
+    <div v-if="lines.length || recipePan" class="flex flex-wrap gap-x-3">
+      <template v-if="lines.length">
+        <AppButton variant="quiet" label="Scale from what you have" data-scale-from @click="fromOpen = true" />
+        <ScaleFromIngredientDialog v-model:open="fromOpen" :lines="lines" :portal="portal" @scale="(value) => (scale = ratioToString(value))" />
+      </template>
+      <template v-if="recipePan">
+        <AppButton variant="quiet" label="Scale to your pan" data-scale-to-pan @click="panOpen = true" />
+        <ScaleToPanDialog v-model:open="panOpen" :recipe-pan="recipePan" :portal="portal" @scale="(value) => (scale = ratioToString(value))" />
+      </template>
     </div>
   </div>
 </template>
