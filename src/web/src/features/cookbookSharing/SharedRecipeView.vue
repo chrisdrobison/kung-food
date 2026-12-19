@@ -55,7 +55,7 @@ const weightUnit = ref<WeightUnit>('g')
       <div class="min-w-0 space-y-2 sm:row-start-1">
         <h1 tabindex="-1" class="text-2xl font-semibold break-words outline-none">{{ recipe.title }}</h1>
         <p class="text-ink-muted break-words" data-shared-from>From {{ cookbook.householdName }}</p>
-        <RecipeSourceLine :source="recipe.source" />
+        <RecipeSourceLine :source="recipe.source?.kind === 'file' ? { kind: 'file', fileName: recipe.source.fileName } : recipe.source" />
         <RecipeFactsRow :recipe="recipe" :factor="parseScale(scale)" />
       </div>
       <SharedRecipePhoto

@@ -65,6 +65,16 @@ Sign-in with Google. Leave the whole section out and the site has no Google butt
 | `Google:ClientSecret` | `Google__ClientSecret` | string, secret | none | The client secret of the OAuth client created in Google Cloud. Set together with `ClientId`, or not at all. |
 | `Google:Authority` | `Google__Authority` | string | `https://accounts.google.com` | The identity provider to sign in with. Only for pointing sign-in at a stand-in provider; leave it out to use Google. |
 
+### `GoogleDrive`
+
+Importing files from Google Drive. Leave `ApiKey` and `AppId` out and the site offers no Drive source.
+
+| Key | Environment variable | Type | Default | Summary |
+|---|---|---|---|---|
+| `GoogleDrive:ApiKey` | `GoogleDrive__ApiKey` | string | none | The Picker's developer key, created in the same Google Cloud project as the sign-in client and restricted there by HTTP referrer and to the Picker API. It is public: the browser sends it to Google. Set together with `AppId`, or not at all. |
+| `GoogleDrive:AppId` | `GoogleDrive__AppId` | string | none | The Google Cloud project number. The Picker needs it so the files a member picks are granted to this app under the `drive.file` scope. Set together with `ApiKey`, or not at all. |
+| `GoogleDrive:ApiBase` | `GoogleDrive__ApiBase` | string | `https://www.googleapis.com` | Where Drive's API is. Only for pointing the server at a stand-in; leave it out to use Google. It must be https, except an http address on a loopback host. |
+
 ### `ImageProcessing`
 
 The limits and effort of image processing, bound from the `ImageProcessing` section.
@@ -188,6 +198,8 @@ The AppHost runs the system on a developer's machine; Production does not read t
 | `data-protection-key-secret` | yes | generated, 48 characters | `DataProtection__KeySecret` |
 | `google-client-id` | no | none | `Google__ClientId` |
 | `google-client-secret` | yes | none | `Google__ClientSecret` |
+| `google-drive-api-key` | no | none | `GoogleDrive__ApiKey` |
+| `google-drive-app-id` | no | none | `GoogleDrive__AppId` |
 | `models-anthropic-api-key` | yes | none | `Models__Anthropic__ApiKey` |
 | `models-openai-api-key` | yes | none | `Models__OpenAI__ApiKey` |
 | `models-openai-compatible-api-key` | yes | none | `Models__OpenAICompatible__ApiKey` |
@@ -199,6 +211,7 @@ The AppHost reads these from its own configuration and passes each to the API un
 | Key | Passed to the API as |
 |---|---|
 | `Google:Authority` | `Google__Authority` |
+| `GoogleDrive:ApiBase` | `GoogleDrive__ApiBase` |
 | `Models:Provider` | `Models__Provider` |
 | `Models:MonthlyCapUsd` | `Models__MonthlyCapUsd` |
 | `Models:Bedrock:Region` | `Models__Bedrock__Region` |

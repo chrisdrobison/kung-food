@@ -103,6 +103,11 @@ public static class HouseholdScopeAllowList
             "The food catalogue is reference data shared by every household and holds no household data."
         ),
         new(
+            typeof(IDriveFiles),
+            null,
+            "Reads a file from the member's Google Drive with the token it is handed and keeps nothing, so it has no household data to scope."
+        ),
+        new(
             typeof(IImageProcessor),
             null,
             "Works on the bytes it is handed and keeps nothing, so it has no household data to scope."

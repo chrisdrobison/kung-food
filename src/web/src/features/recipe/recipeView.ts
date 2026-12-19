@@ -64,7 +64,7 @@ export interface StepGroup {
 export type RecipeSource =
   | { kind: 'page'; url: string; host: string }
   | { kind: 'pasted' }
-  | { kind: 'file'; fileName: string }
+  | { kind: 'file'; fileName: string; driveFileId?: string }
   | { kind: 'assistant'; tokenName: string; link?: { url: string; host: string } }
 
 /** Whose recipe this one was copied from. The shared recipe it names may no longer be there. */

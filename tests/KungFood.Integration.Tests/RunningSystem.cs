@@ -24,6 +24,9 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
     // Stands in for Google, so sign-in is tested without calling it.
     public StandInGoogle Google { get; private set; } = null!;
 
+    // Stands in for Drive's API, so importing from Drive is tested without calling Google.
+    public StandInGoogleDrive Drive { get; private set; } = null!;
+
     // Stands in for the model provider: the API reaches it as an OpenAI-compatible provider, so no real model is called.
     public StandInModel Model { get; private set; } = null!;
 
@@ -39,6 +42,7 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
         var clock = System.Diagnostics.Stopwatch.StartNew();
         using var cts = new CancellationTokenSource(StartupTimeout);
         Google = await StandInGoogle.StartAsync();
+        Drive = await StandInGoogleDrive.StartAsync();
         Model = await StandInModel.StartAsync();
         Clients = await StandInClientSite.StartAsync();
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(
@@ -46,6 +50,9 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
                 $"--Parameters:google-client-id={StandInGoogle.ClientId}",
                 $"--Parameters:google-client-secret={StandInGoogle.ClientSecret}",
                 $"--Google:Authority={Google.Authority}",
+                $"--Parameters:google-drive-api-key={StandInGoogleDrive.ApiKey}",
+                $"--Parameters:google-drive-app-id={StandInGoogleDrive.AppId}",
+                $"--GoogleDrive:ApiBase={Drive.ApiBase}",
                 "--Models:Provider=OpenAICompatible",
                 $"--Models:OpenAICompatible:BaseAddress={Model.BaseAddress}",
             ],
@@ -120,6 +127,8 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
             await _app.DisposeAsync();
         if (Google is not null)
             await Google.DisposeAsync();
+        if (Drive is not null)
+            await Drive.DisposeAsync();
         if (Model is not null)
             await Model.DisposeAsync();
         if (Clients is not null)

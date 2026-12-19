@@ -1,11 +1,14 @@
 import {
   chooseImportRecipes,
   discardImport,
+  getGoogleDriveSettings,
   getImport,
   listImports,
+  startDriveImport,
   startFileImport,
   startPageImport,
   startImport,
+  type DrivePickerSettings,
   type ImportDetail,
   type ImportListItem,
 } from '@/api'
@@ -73,4 +76,18 @@ export async function chooseWholeOf(importId: string): Promise<ImportDetail[]> {
 export async function discardImportOf(importId: string): Promise<void> {
   const householdId = await useHouseholdStore().resolve()
   await discardImport({ path: { householdId, importId } })
+}
+
+/** What the Picker needs, or null when this server does not offer Google Drive (or cannot be asked). */
+export async function loadDriveSettings(): Promise<DrivePickerSettings | null> {
+  try {
+    return (await getGoogleDriveSettings()).data
+  } catch {
+    return null
+  }
+}
+
+export async function startDriveImportOf(fileId: string, accessToken: string): Promise<ImportDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await startDriveImport({ path: { householdId }, body: { fileId, accessToken } })).data
 }

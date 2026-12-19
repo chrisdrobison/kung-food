@@ -276,6 +276,9 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .Property(r => r.ProvenanceFileName)
                 .HasMaxLength(Domain.Imports.ImportRules.FileNameMaxLength);
             recipe
+                .Property(r => r.ProvenanceDriveFileId)
+                .HasMaxLength(Domain.Imports.DriveFileIds.MaxLength);
+            recipe
                 .Property(r => r.ProvenanceAssistantTokenName)
                 .HasMaxLength(Domain.AccessTokens.AccessTokenRules.NameMaxLength);
             recipe
@@ -969,6 +972,7 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             import
                 .Property(i => i.FileName)
                 .HasMaxLength(Domain.Imports.ImportRules.FileNameMaxLength);
+            import.Property(i => i.DriveFileId).HasMaxLength(Domain.Imports.DriveFileIds.MaxLength);
             import
                 .Property(i => i.PartTitle)
                 .HasMaxLength(Domain.Recipes.RecipeRules.TitleMaxLength);

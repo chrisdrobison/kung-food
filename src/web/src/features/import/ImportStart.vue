@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiProblem } from '@/api'
+import { ApiProblem, type DrivePickerSettings } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -12,15 +12,20 @@ import AppInfo from '@/ui/AppInfo.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import ImportBookmark from './ImportBookmark.vue'
+import ImportFromDrive from './ImportFromDrive.vue'
 import ImportQueue from './ImportQueue.vue'
 import { sharedImportOf } from './sharedImport'
-import { fileRefusal, startFileImportOf, startImportOf, startTextImportOf, textMaxLength } from './importSource'
+import { fileRefusal, loadDriveSettings, startFileImportOf, startImportOf, startTextImportOf, textMaxLength } from './importSource'
 
 const one = (value: unknown) => (typeof value === 'string' ? value : undefined)
 const router = useRouter()
 const route = useRoute()
 const form = ref<HTMLElement | null>(null)
-const source = ref(route.query.source === 'text' ? 'text' : route.query.source === 'file' ? 'file' : 'url')
+const source = ref(
+  route.query.source === 'text' ? 'text' : route.query.source === 'file' ? 'file' : route.query.source === 'drive' ? 'drive' : 'url',
+)
+const drive = ref<DrivePickerSettings | null>(null)
+const queue = ref<{ refresh: () => Promise<void> } | null>(null)
 const url = ref('')
 const text = ref('')
 const file = ref<File | null>(null)
@@ -44,11 +49,19 @@ watch(
   { flush: 'sync' },
 )
 
-const sources = [
+const sources = computed(() => [
   { label: 'Web address', value: 'url' },
   { label: 'Pasted text', value: 'text' },
   { label: 'File', value: 'file' },
-]
+  ...(drive.value ? [{ label: 'Google Drive', value: 'drive' }] : []),
+])
+
+onMounted(async () => {
+  drive.value = await loadDriveSettings()
+  if (!drive.value && source.value === 'drive') source.value = 'url'
+})
+
+const driveStarted = (importId: string) => router.push({ name: 'import', params: { importId } })
 
 function refusal() {
   if (source.value === 'url') return url.value.trim() === '' ? 'Paste the address of a recipe page.' : undefined
@@ -109,7 +122,8 @@ async function submit() {
     <form ref="form" class="mt-4 max-w-3xl space-y-4" novalidate @submit.prevent="submit">
       <AppAlert v-if="alert" title="The import was not started">{{ alert }}</AppAlert>
       <AppSegmentedControl v-model="source" class="max-w-sm" label="What to import from" :options="sources" />
-      <div v-if="source !== 'text'" class="flex flex-col items-start gap-3 sm:flex-row">
+      <ImportFromDrive v-if="source === 'drive' && drive" :settings="drive" @started="driveStarted" @after-start="queue?.refresh()" />
+      <div v-else-if="source === 'url' || source === 'file'" class="flex flex-col items-start gap-3 sm:flex-row">
         <AppField
           v-if="source === 'url'"
           v-model="url"
@@ -132,13 +146,13 @@ async function submit() {
         />
         <AppButton :class="source === 'file' ? 'sm:mt-6.5' : 'sm:mt-6'" type="submit" :label="source === 'file' ? 'Import file' : 'Import recipe'" :loading="working" />
       </div>
-      <template v-else>
+      <template v-else-if="source === 'text'">
         <AppTextarea v-model="text" label="Recipe text" name="text" :rows="12" :error="error" />
         <AppButton type="submit" label="Import recipe" :loading="working" />
       </template>
       <p v-if="source === 'file'" class="text-sm text-ink-muted" data-import-scan-note>A scan or photo is sent to an AI model.</p>
     </form>
-    <ImportQueue />
+    <ImportQueue ref="queue" />
     <ImportBookmark />
   </div>
 </template>

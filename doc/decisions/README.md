@@ -128,3 +128,4 @@ A test fails when a file has no row or a row has no file.
 | [0122](0122-a-linked-recipe-scales-with-its-line.md) | A linked recipe scales with its line: the factor is exact, in the Kitchen engine, and the browser multiplies it | recipes, kitchen | accepted |
 | [0123](0123-a-linked-recipes-ingredients-go-on-the-shopping-list.md) | A linked recipe's ingredients go on the shopping list, multiplied exactly, as the outer recipe's share | shopping, recipes | accepted |
 | [0124](0124-sharing-to-the-installed-app.md) | The installed app is a share target: a GET to the import page that fills it in, and the press is the consent | import, webapp | accepted |
+| [0125](0125-google-drive-import.md) | A Google Drive file is read by the server with the member's own `drive.file` token, then imported as an uploaded file | import, auth | accepted |

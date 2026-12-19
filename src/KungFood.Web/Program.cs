@@ -1,5 +1,7 @@
 using JasperFx;
+using KungFood.Contracts;
 using KungFood.DataSources.Documents;
+using KungFood.DataSources.GoogleDrive;
 using KungFood.DataSources.Imaging;
 using KungFood.DataSources.Models;
 using KungFood.DataSources.Models.Anthropic;
@@ -17,6 +19,7 @@ using KungFood.Web;
 using KungFood.Web.Auth;
 using KungFood.Web.DataProtection;
 using KungFood.Web.Hosting;
+using KungFood.Web.Imports;
 using KungFood.Web.OAuth;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,6 +33,12 @@ builder.AddKungFoodPageFetcher();
 builder.AddKungFoodRecipePages();
 builder.AddKungFoodDocuments();
 builder.AddKungFoodImaging();
+var drive = builder.AddKungFoodGoogleDrive();
+builder.Services.AddSingleton(
+    new DriveSources(
+        drive is null ? null : new DrivePickerSettings(drive.ClientId, drive.ApiKey, drive.AppId)
+    )
+);
 builder.AddKungFoodModels();
 switch (ModelsOptions.From(builder.Configuration).Provider)
 {

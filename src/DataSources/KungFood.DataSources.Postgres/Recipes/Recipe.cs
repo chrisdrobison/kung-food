@@ -31,6 +31,8 @@ public sealed class Recipe
 
     public string? ProvenanceFileName { get; set; }
 
+    public string? ProvenanceDriveFileId { get; set; }
+
     public string? ProvenanceAssistantTokenName { get; set; }
 
     public Guid? ProvenanceAssistantTokenId { get; set; }

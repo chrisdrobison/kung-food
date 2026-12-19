@@ -108,29 +108,91 @@ public static class ImportsHandlers
         );
     }
 
-    public static async Task<(Result<Import>, OutgoingMessages)> Handle(
+    public static Task<(Result<Import>, OutgoingMessages)> Handle(
         StartFileImport command,
+        IImportRepository imports,
+        IBlobStore blobs,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    ) =>
+        StartFileAsync(
+            command.Caller,
+            command.FileName,
+            command.Content,
+            null,
+            imports,
+            blobs,
+            clock,
+            cancellationToken
+        );
+
+    public static async Task<(Result<Import>, OutgoingMessages)> Handle(
+        StartDriveImport command,
+        IDriveFiles drive,
         IImportRepository imports,
         IBlobStore blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
     {
-        if (command.Content.Length == 0)
+        var read = await drive.ReadAsync(
+            command.AccessToken,
+            command.FileId,
+            PaprikaRules.FileMaxBytes,
+            cancellationToken
+        );
+        if (read.IsFailed)
+            return (
+                Result.Fail<Import>(
+                    read.Failure switch
+                    {
+                        DriveFailure.AccessExpired => new DriveAccessExpired(),
+                        DriveFailure.NotFound => new DriveFileUnavailable(),
+                        DriveFailure.NotSupported => new ImportFileInvalid(
+                            ImportFileReason.NotSupported
+                        ),
+                        DriveFailure.TooLarge => new ImportFileTooLarge(),
+                        _ => new DriveUnavailable(),
+                    }
+                ),
+                []
+            );
+
+        return await StartFileAsync(
+            command.Caller,
+            read.File.Name,
+            read.File.Content,
+            command.FileId,
+            imports,
+            blobs,
+            clock,
+            cancellationToken
+        );
+    }
+
+    private static async Task<(Result<Import>, OutgoingMessages)> StartFileAsync(
+        Caller caller,
+        string? fileName,
+        byte[] content,
+        string? driveFileId,
+        IImportRepository imports,
+        IBlobStore blobs,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        if (content.Length == 0)
             return (Result.Fail<Import>(new ImportFileInvalid(ImportFileReason.Empty)), []);
-        if (command.Content.LongLength > PaprikaRules.FileMaxBytes)
+        if (content.LongLength > PaprikaRules.FileMaxBytes)
             return (Result.Fail<Import>(new ImportFileTooLarge()), []);
-        var detected = ImportFileTypes.Detect(command.Content);
-        if (
-            command.Content.LongLength > ImportRules.FileMaxBytes
-            && detected != ImportFileKind.Paprika
-        )
+        var detected = ImportFileTypes.Detect(content);
+        if (content.LongLength > ImportRules.FileMaxBytes && detected != ImportFileKind.Paprika)
             return (Result.Fail<Import>(new ImportFileTooLarge()), []);
         if (detected is not { } kind)
             return (
                 Result.Fail<Import>(
                     new ImportFileInvalid(
-                        ImportFileTypes.IsLegacyOffice(command.Content)
+                        ImportFileTypes.IsLegacyOffice(content)
                             ? ImportFileReason.LegacyWord
                             : ImportFileReason.NotSupported
                     )
@@ -138,31 +200,32 @@ public static class ImportsHandlers
                 []
             );
 
-        var householdId = command.Caller.HouseholdId;
+        var householdId = caller.HouseholdId;
         var now = clock.GetUtcNow();
         var contentType = ImportFileTypes.ContentTypeOf(kind);
         var blob = await blobs.StoreAsync(
             householdId,
-            new Blob(command.Content, contentType),
+            new Blob(content, contentType),
             cancellationToken
         );
         var import = new Import(
             Guid.CreateVersion7(),
             null,
             ImportStatus.Queued,
-            command.Caller.AccountId,
+            caller.AccountId,
             now,
             null,
             new PageSnapshot(
                 blob,
                 null,
                 now,
-                Convert.ToHexStringLower(SHA256.HashData(command.Content)),
+                Convert.ToHexStringLower(SHA256.HashData(content)),
                 contentType,
-                command.Content.LongLength
+                content.LongLength
             ),
             Kind: ImportSourceKind.File,
-            FileName: ImportFileTypes.CleanName(command.FileName, kind)
+            FileName: ImportFileTypes.CleanName(fileName, kind),
+            DriveFileId: driveFileId
         );
         try
         {
@@ -173,7 +236,7 @@ public static class ImportsHandlers
             await blobs.RemoveAsync(householdId, blob, CancellationToken.None);
             throw;
         }
-        return (Result.Ok(import), [new FetchImport(command.Caller, import.Id)]);
+        return (Result.Ok(import), [new FetchImport(caller, import.Id)]);
     }
 
     public static async Task<(Result<Import>, OutgoingMessages)> Handle(
@@ -1114,6 +1177,7 @@ public static class ImportsHandlers
             ),
             Kind: parent.Kind,
             FileName: parent.FileName,
+            DriveFileId: parent.DriveFileId,
             ParentId: parent.Id,
             PartIndex: recipe.Index,
             PartTitle: recipe.Title
