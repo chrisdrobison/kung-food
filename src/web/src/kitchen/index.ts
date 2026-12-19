@@ -21,3 +21,4 @@ export { type EstimatedWeight, type WeightViewAmount, weightViewAmount } from '.
 export { type ScaledYield, scaleYield, servingsFactor, yieldText } from './servings'
 export { type ParsedIngredientLine, parseIngredientLine } from './ingredientLine'
 export { anchorFactor, anchorFactorByEach, anchorFactorByWeight, anchorOffer } from './anchor'
+export { type Pan, type PanUnit, panFactor } from './pan'

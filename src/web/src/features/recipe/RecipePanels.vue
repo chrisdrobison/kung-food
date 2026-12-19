@@ -86,7 +86,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
   <AppPanels :panels="panels" columns="20rem minmax(0, 1fr)">
     <template #ingredients>
       <div class="mb-5 grid gap-3">
-        <RecipeScale v-model="scale" :recipe-yield="recipe.yield" :groups="recipe.groups" />
+        <RecipeScale v-model="scale" :recipe-yield="recipe.yield" :groups="recipe.groups" :step-groups="recipe.stepGroups" />
         <div class="flex items-center gap-1">
           <AppSegmentedControl v-model="units" class="min-w-0 flex-1" label="Units" :options="unitOptions" />
           <AppInfo v-if="hasEstimate" label="About estimated weights"
