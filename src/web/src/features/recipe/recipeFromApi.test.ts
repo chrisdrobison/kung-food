@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { IngredientLineDetail } from '@/api'
 import { frac, line, linkedSoup, soup } from '@/test/recipeFakes'
 import { fixtureRowFor } from '@/test/kitchenFixtures'
 import type { UnitSystem } from '@/kitchen'
@@ -95,13 +96,13 @@ describe('the estimated weight of a line', () => {
 
   it('makes the weight view show it, scaled exactly', () => {
     const ingredient = only({ ...flour, weight: weight(250) })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight')).toEqual({ text: '~380 g', estimate: true })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'metric')).toEqual({ text: '700 mL', estimate: false })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'us')).toEqual({ text: '3 cups', estimate: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight')).toEqual({ text: '~380 g', estimate: true, tasteAdjust: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'metric')).toEqual({ text: '700 mL', estimate: false, tasteAdjust: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'us')).toEqual({ text: '3 cups', estimate: false, tasteAdjust: false })
   })
 
   it('gives a line with no quantity no amount in the weight view', () => {
-    expect(ingredientShown(only({ text: 'salt', food: 'salt' }), parseScale('1'), 'weight')).toEqual({ text: '', estimate: false })
+    expect(ingredientShown(only({ text: 'salt', food: 'salt' }), parseScale('1'), 'weight')).toEqual({ text: '', estimate: false, tasteAdjust: false })
   })
 
   it('says an estimate in words', () => {
@@ -118,8 +119,8 @@ describe('the estimated weight of a line', () => {
 
   it('shows the weight view in ounces for the chosen unit', () => {
     const ingredient = only({ ...flour, weight: weight(250) })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'oz')).toEqual({ text: '~13 oz', estimate: true })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'g')).toEqual({ text: '~380 g', estimate: true })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'oz')).toEqual({ text: '~13 oz', estimate: true, tasteAdjust: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'g')).toEqual({ text: '~380 g', estimate: true, tasteAdjust: false })
   })
 })
 
@@ -242,11 +243,17 @@ describe('a recipe an assistant saved', () => {
 
 describe('a line the catalogue knows', () => {
   it('keeps the food it was matched to and reads a line with none as having none', () => {
-    const known = only({ knownFood: { id: 'green-onion', name: 'Green onion', category: 'Vegetable', aisle: 'Produce' } })
+    const known = only({ knownFood: { id: 'green-onion', name: 'Green onion', category: 'Vegetable', aisle: 'Produce', scaleMode: 'sublinear' } })
 
-    expect(known.knownFood).toEqual({ id: 'green-onion', name: 'Green onion', aisle: 'Produce' })
+    expect(known.knownFood).toEqual({ id: 'green-onion', name: 'Green onion', aisle: 'Produce', scaleMode: 'sublinear' })
     expect(foodNote(known.knownFood!)).toBe('Green onion, produce')
     expect(foodNote({ name: 'Butter', aisle: 'DairyAndEggs' })).toBe('Butter, dairy and eggs')
     expect(only({}).knownFood).toBeNull()
+  })
+
+  it('reads a food kept before scale modes as linear', () => {
+    const old = { id: 'salt', name: 'Salt', category: 'Spice', aisle: 'SpicesAndSeasonings' } as IngredientLineDetail['knownFood']
+
+    expect(only({ knownFood: old }).knownFood!.scaleMode).toBe('linear')
   })
 })

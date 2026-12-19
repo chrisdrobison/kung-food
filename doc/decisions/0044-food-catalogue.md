@@ -39,3 +39,5 @@ Issue 192, the first slice of epic 14 (the food master, [plan 04](../plans/04-me
 - Specs and Web.Tests: a recipe read names foods, and the contract carries `knownFood`.
 - Integration (needs Docker): the seed loads once and a rerun changes nothing; the app role cannot write the tables; "scallions" finds a recipe saved with "green onions"; a recipe whose food columns are cleared and whose stored hash is stale is found again after the migrator runs.
 - Acceptance: a member searches "scallions" and finds the recipe with green onions.
+
+Added later: each food has a scale mode in the seed, see [0129](0129-scale-modes-discrete-and-sublinear.md).

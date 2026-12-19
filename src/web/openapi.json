@@ -14897,7 +14897,8 @@
           "id",
           "name",
           "category",
-          "aisle"
+          "aisle",
+          "scaleMode"
         ],
         "type": "object",
         "properties": {
@@ -14916,9 +14917,22 @@
           "aisle": {
             "type": "string",
             "description": "The shop aisle the food is usually in, such as \u0060Produce\u0060."
+          },
+          "scaleMode": {
+            "description": "How the food\u0027s amount behaves when the recipe is scaled.",
+            "$ref": "#/components/schemas/KnownFoodScaleMode"
           }
         },
         "description": "A food of the shared catalogue that an ingredient line is about."
+      },
+      "KnownFoodScaleMode": {
+        "enum": [
+          "linear",
+          "discrete",
+          "sublinear"
+        ],
+        "type": "string",
+        "description": "How a food\u0027s amount behaves when a recipe is scaled."
       },
       "LeftOutFoodDetail": {
         "required": [

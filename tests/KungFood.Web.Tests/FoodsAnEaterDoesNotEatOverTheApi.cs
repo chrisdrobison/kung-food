@@ -239,7 +239,7 @@ public class FoodsAnEaterDoesNotEatOverTheApi
         await Assert
             .That(await found.Content.ReadAsStringAsync())
             .IsEqualTo(
-                """[{"id":"green-onion","name":"Green onion","category":"Vegetable","aisle":"Produce"}]"""
+                """[{"id":"green-onion","name":"Green onion","category":"Vegetable","aisle":"Produce","scaleMode":"linear"}]"""
             );
         await Assert.That(await blank.Content.ReadAsStringAsync()).IsEqualTo("[]");
         await Assert.That(await absent.Content.ReadAsStringAsync()).IsEqualTo("[]");

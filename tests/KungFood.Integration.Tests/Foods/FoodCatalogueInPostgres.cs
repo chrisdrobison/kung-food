@@ -3,6 +3,7 @@ using Aspire.Hosting.ApplicationModel;
 using KungFood.Domain.Foods;
 using KungFood.Domain.Recipes;
 using KungFood.Integration.Tests.HouseholdsApart;
+using KungFood.Kitchen;
 using KungFood.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -119,6 +120,10 @@ public class FoodCatalogueInPostgres
         await Assert.That(flour.FdcId).IsEqualTo(seeded.FdcId).And.IsNotNull();
         await Assert.That(flour.Portions).IsEquivalentTo(seeded.Portions);
         await Assert.That(catalogue.Find("egg")!.Unsized).IsEqualTo("large");
+        await Assert.That(catalogue.Find("salt")!.ScaleMode).IsEqualTo(ScaleMode.Sublinear);
+        await Assert
+            .That(catalogue.Foods.Select(f => (f.Id, f.ScaleMode)))
+            .IsEquivalentTo(FoodSeed.Foods.Select(f => (f.Id, f.ScaleMode)));
         await Assert
             .That(catalogue.Foods.Where(f => f.Unsized is not null).Select(f => (f.Id, f.Unsized)))
             .IsEquivalentTo(

@@ -10,7 +10,7 @@ const base = `/api/households/${householdId}`
 const sam = '7d6b0b1e-0000-4000-8000-000000000001'
 const robin = '7d6b0b1e-0000-4000-8000-000000000002'
 
-const food = (id: string, name: string): KnownFoodDetail => ({ id, name, category: 'Vegetable', aisle: 'Produce' })
+const food = (id: string, name: string): KnownFoodDetail => ({ id, name, category: 'Vegetable', aisle: 'Produce', scaleMode: 'linear' })
 const kept = (id: string, name: string, kind: 'Allergy' | 'Avoids'): EaterFoodDetail => ({ food: id, name, kind })
 const eater = (id: string, name: string, foods: EaterFoodDetail[] = []): EaterSummary => ({ id, name, hasLogin: id === sam, dietaryFlags: [], foods })
 

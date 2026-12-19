@@ -1559,7 +1559,16 @@ export type KnownFoodDetail = {
      * The shop aisle the food is usually in, such as `Produce`.
      */
     aisle: string;
+    /**
+     * How the food's amount behaves when the recipe is scaled.
+     */
+    scaleMode: KnownFoodScaleMode;
 };
+
+/**
+ * How a food's amount behaves when a recipe is scaled.
+ */
+export type KnownFoodScaleMode = 'linear' | 'discrete' | 'sublinear';
 
 /**
  * A food on hand that was kept off the shopping list.

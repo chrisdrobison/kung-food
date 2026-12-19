@@ -172,6 +172,13 @@ public class RecipesOverTheApi
                                 "dragon scales",
                                 null
                             ),
+                            new IngredientLine(
+                                Guid.NewGuid(),
+                                "1 tsp salt",
+                                Quantity.Exact(new Rational(1), Unit.Teaspoon),
+                                "salt",
+                                null
+                            ),
                         ]
                     ),
                 ],
@@ -227,8 +234,11 @@ public class RecipesOverTheApi
         await Assert
             .That(lines[1].GetProperty("knownFood").GetRawText())
             .IsEqualTo(
-                """{"id":"green-onion","name":"Green onion","category":"Vegetable","aisle":"Produce"}"""
+                """{"id":"green-onion","name":"Green onion","category":"Vegetable","aisle":"Produce","scaleMode":"linear"}"""
             );
+        await Assert
+            .That(lines[3].GetProperty("knownFood").GetProperty("scaleMode").GetString())
+            .IsEqualTo("sublinear");
         await Assert
             .That(lines[2].GetProperty("knownFood").ValueKind)
             .IsEqualTo(JsonValueKind.Null);
