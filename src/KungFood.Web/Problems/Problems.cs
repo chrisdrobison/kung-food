@@ -1053,4 +1053,25 @@ internal static class Problems
         StatusCodes.Status502BadGateway,
         "The model answered but not in the shape the feature asked for. Nothing was kept; the call still counts against the budget."
     );
+
+    internal static readonly Problem SignInAgain = new(
+        "urn:kungfood:problem:sign-in-again",
+        "Sign in again to continue",
+        StatusCodes.Status403Forbidden,
+        "An instance admin tried to grant or revoke admin on a session whose sign-in is older than 5 minutes, or whose sign-in time is unknown (made before it was kept, or not by a sign-in). Nothing changed and nothing was recorded. Signing in again with any method makes a session that works."
+    );
+
+    internal static readonly Problem LastAdmin = new(
+        "urn:kungfood:problem:last-admin",
+        "The server needs at least one admin",
+        StatusCodes.Status409Conflict,
+        "The only instance admin tried to revoke their own admin, or two admins revoked each other at once and this one came second. Nothing changed."
+    );
+
+    internal static readonly Problem NoSuchAccount = new(
+        "urn:kungfood:problem:no-such-account",
+        "No such account",
+        StatusCodes.Status404NotFound,
+        "An instance admin tried to grant or revoke admin on an id no account has."
+    );
 }

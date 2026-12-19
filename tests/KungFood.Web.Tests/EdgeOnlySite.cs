@@ -4,6 +4,7 @@ using KungFood.Application.Households;
 using KungFood.Domain.Households;
 using KungFood.Web.OAuth;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,11 +17,20 @@ namespace KungFood.Web.Tests;
 // so a request runs the route, the access policy, the binding and the mapping to HTTP, and no handler or repository.
 internal sealed class EdgeOnlySite : IDisposable
 {
+    // Identity's name for the session cookie's scheme, spelled out because Identity stays in the web project.
+    public const string ApplicationCookieScheme = "Identity.Application";
+
     private readonly WebApplicationFactory<Program> _site;
     private readonly List<(Guid Account, Guid Household)> _members = [];
     private readonly List<Guid> _admins = [];
 
-    public EdgeOnlySite(bool sendsEmail = false, bool importsFromDrive = false)
+    public EdgeOnlySite(
+        bool sendsEmail = false,
+        bool importsFromDrive = false,
+        bool cookieSessions = false,
+        TimeProvider? clock = null,
+        string? googleAuthority = null
+    )
     {
         Bus.WhenInvokedMessageOf<ResolveCaller>(asked =>
                 !_members.Contains((asked.AccountId, asked.HouseholdId))
@@ -45,12 +55,32 @@ internal sealed class EdgeOnlySite : IDisposable
                 builder.UseSetting("GoogleDrive:AppId", "123456789012");
             }
 
+            if (googleAuthority is not null)
+            {
+                builder.UseSetting("Google:ClientId", "client.apps.example");
+                builder.UseSetting("Google:ClientSecret", "a-secret");
+                builder.UseSetting("Google:Authority", googleAuthority);
+            }
+
             builder.ConfigureServices(services =>
             {
+                if (clock is not null)
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton(clock);
+                    services.PostConfigure<CookieAuthenticationOptions>(
+                        ApplicationCookieScheme,
+                        options => options.TimeProvider = clock
+                    );
+                }
+
                 services.RemoveAll<IMessageBus>();
                 services.RemoveAll<IOAuthAccessTokens>();
                 services.AddSingleton<IOAuthAccessTokens, NoOAuthAccessTokens>();
                 services.AddSingleton<IMessageBus>(Bus);
+                if (cookieSessions)
+                    return;
+
                 services
                     .AddAuthentication()
                     .AddScheme<AuthenticationSchemeOptions, TestAccountAuthentication>(
@@ -88,12 +118,21 @@ internal sealed class EdgeOnlySite : IDisposable
             .RespondWith(Result.Ok(true));
     }
 
-    public HttpClient Client(Guid? account = null)
+    public HttpClient Client(
+        Guid? account = null,
+        DateTimeOffset? signedInAt = null,
+        bool followRedirects = true
+    )
     {
-        var client = _site.CreateClient();
+        var client = _site.CreateClient(new() { AllowAutoRedirect = followRedirects });
         client.DefaultRequestHeaders.Add("X-KF-Request", "1");
         if (account is { } id)
             client.DefaultRequestHeaders.Add(TestAccountAuthentication.Header, id.ToString());
+        if (signedInAt is { } at)
+            client.DefaultRequestHeaders.Add(
+                TestAccountAuthentication.SignedInAtHeader,
+                at.ToString("O")
+            );
         return client;
     }
 

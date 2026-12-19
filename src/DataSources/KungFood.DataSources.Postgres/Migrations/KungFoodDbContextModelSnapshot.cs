@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219180417_AddStoredBlobs";
+    public override string LastMigrationId => "20261219194614_AddStoredBlobs";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -242,6 +242,51 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("PasswordResets");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Admin.AdminAction", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("AdminAccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AdminEmail")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Details")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("TargetId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("TargetKind")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("TargetName")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AdminAccountId");
+
+                b.HasIndex("At");
+
+                b.HasIndex("TargetId");
+
+                b.ToTable("AdminActions");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Admin.InstanceAdmin", b =>

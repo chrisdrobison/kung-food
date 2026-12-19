@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace KungFood.DataSources.Postgres.Migrations;
 
 /// <inheritdoc />
-public partial class _20261219180417_AddStoredBlobs : Migration
+public partial class _20261219194614_AddStoredBlobs : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

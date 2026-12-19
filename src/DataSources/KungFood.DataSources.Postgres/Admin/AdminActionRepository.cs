@@ -1,0 +1,50 @@
+using KungFood.Domain.Admin;
+using KungFood.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace KungFood.DataSources.Postgres.Admin;
+
+internal sealed class AdminActionRepository(KungFoodDbContext db) : IAdminActions
+{
+    public async Task<AdminActionPage> ListAsync(
+        Guid? admin,
+        Guid? target,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var matching = db.AdminActions.AsNoTracking();
+        if (admin is { } adminId)
+            matching = matching.Where(a => a.AdminAccountId == adminId);
+        if (target is { } targetId)
+            matching = matching.Where(a => a.TargetId == targetId);
+
+        var total = await matching.CountAsync(cancellationToken);
+        var rows = await matching
+            .OrderByDescending(a => a.At)
+            .ThenByDescending(a => a.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new AdminActionPage(
+            [
+                .. rows.Select(a => new AdminActionEntry(
+                    a.Id,
+                    a.AdminAccountId,
+                    a.AdminEmail,
+                    AdminActionNames.KindOf(a.Action),
+                    AdminActionNames.TargetKindOf(a.TargetKind),
+                    a.TargetId,
+                    a.TargetName,
+                    a.Details,
+                    a.At
+                )),
+            ],
+            total,
+            page,
+            pageSize
+        );
+    }
+}

@@ -307,6 +307,171 @@
         }
       }
     },
+    "/api/admin/activity": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Lists what instance admins did, newest first, 50 to a page.",
+        "operationId": "ListAdminActions",
+        "parameters": [
+          {
+            "name": "admin",
+            "in": "query",
+            "description": "Only the actions of this admin. Leave out for any.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "description": "Only the actions done to this target. Leave out for any. Given with \u0060admin\u0060, both must match.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "The page, from 1. A page past the end is empty.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page, and how many entries match in all.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminActionList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in. The cases are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/accounts/{id}/admin": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Makes an account an instance admin. Needs a sign-in of the last 5 minutes.",
+        "operationId": "GrantAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The account\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The account is an admin now, or already was."
+          },
+          "403": {
+            "description": "The session\u0027s sign-in is older than 5 minutes or of unknown time: sign in again and repeat.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Takes instance admin from an account, the caller\u0027s own included. Needs a sign-in of the last 5 minutes.",
+        "operationId": "RevokeAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The account\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The account is not an admin now, or already was not."
+          },
+          "403": {
+            "description": "The session\u0027s sign-in is older than 5 minutes or of unknown time: sign in again and repeat.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account is the only admin.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/archive-restores": {
       "post": {
         "tags": [
@@ -4775,6 +4940,14 @@
             "description": "A path on this site to land on afterwards. Anything else is ignored and the site root is used.",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "reauthenticate",
+            "in": "query",
+            "description": "Signing in again: Google is asked for its account chooser with the signed-in account\u0027s email as the hint. Ignored when nobody is signed in.",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -12965,6 +13138,120 @@
         },
         "description": "One page of the admin Accounts list."
       },
+      "AdminActionEntry": {
+        "required": [
+          "id",
+          "adminAccountId",
+          "adminEmail",
+          "action",
+          "targetKind",
+          "targetId",
+          "targetName",
+          "details",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The entry\u0027s id.",
+            "format": "uuid"
+          },
+          "adminAccountId": {
+            "type": "string",
+            "description": "The admin who did it.",
+            "format": "uuid"
+          },
+          "adminEmail": {
+            "type": "string",
+            "description": "The admin\u0027s email as it was then."
+          },
+          "action": {
+            "description": "What was done.",
+            "$ref": "#/components/schemas/AdminActionKind"
+          },
+          "targetKind": {
+            "description": "What kind of thing it was done to.",
+            "$ref": "#/components/schemas/AdminTargetKind"
+          },
+          "targetId": {
+            "type": "string",
+            "description": "The target\u0027s id.",
+            "format": "uuid"
+          },
+          "targetName": {
+            "type": "string",
+            "description": "The target\u0027s name as it was then: an account\u0027s email."
+          },
+          "details": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "More about the action; null when there is none."
+          },
+          "at": {
+            "type": "string",
+            "description": "When it was done.",
+            "format": "date-time"
+          }
+        },
+        "description": "One line of the admin activity log."
+      },
+      "AdminActionKind": {
+        "enum": [
+          "admin-granted",
+          "admin-revoked"
+        ],
+        "type": "string",
+        "description": "What an instance admin did."
+      },
+      "AdminActionList": {
+        "required": [
+          "entries",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminActionEntry"
+            },
+            "description": "The entries on this page, newest first."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many entries match the filters, across every page.",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "This page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many entries a page holds at most.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of the admin activity log."
+      },
       "AdminOverview": {
         "required": [
           "instanceAdmins"
@@ -12991,6 +13278,13 @@
         ],
         "type": "string",
         "description": "A way an account can sign in."
+      },
+      "AdminTargetKind": {
+        "enum": [
+          "account"
+        ],
+        "type": "string",
+        "description": "What kind of thing an admin action was done to."
       },
       "ArchiveRestoreDetail": {
         "required": [

@@ -1,6 +1,6 @@
 # Storage
 
-What a household has stored, and the checks that keep that count true. Decision: [ADR 0136](../../../doc/decisions/0136-storage-ledger.md).
+What a household has stored, and the checks that keep that count true. Decision: [ADR 0137](../../../doc/decisions/0137-storage-ledger.md).
 
 ## Rules
 

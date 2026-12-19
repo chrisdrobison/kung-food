@@ -20,4 +20,4 @@ The plan chose MinIO as the local S3-compatible store. On this date MinIO's comm
 1. The emulator is a young project. If it fails a contract test after an upgrade, the contract in `KungFood.Testing` shows what behaviour broke.
 2. Each upload sets `UseChunkEncoding = false`, because R2 refuses chunked signing and the emulator does not, so only production would fail.
 3. Another household's id reads as missing and removes as false, not as forbidden, so the store does not reveal that an id exists elsewhere (ADR 0007, item 3).
-4. Added later: an interactor reaches the store only through `HouseholdFiles`, which also keeps each blob's size in a ledger; see [0136](0136-storage-ledger.md).
+4. Added later: an interactor reaches the store only through `HouseholdFiles`, which also keeps each blob's size in a ledger; see [0137](0137-storage-ledger.md).

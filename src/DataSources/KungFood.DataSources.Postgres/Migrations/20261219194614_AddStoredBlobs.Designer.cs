@@ -15,8 +15,8 @@ using NpgsqlTypes;
 namespace KungFood.DataSources.Postgres.Migrations;
 
 [DbContext(typeof(KungFoodDbContext))]
-[Migration("20261219180417_AddStoredBlobs")]
-partial class _20261219180417_AddStoredBlobs
+[Migration("20261219194614_AddStoredBlobs")]
+partial class _20261219194614_AddStoredBlobs
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -240,6 +240,51 @@ partial class _20261219180417_AddStoredBlobs
                     .IsUnique();
 
                 b.ToTable("PasswordResets");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Admin.AdminAction", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("AdminAccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AdminEmail")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Details")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("TargetId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("TargetKind")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("TargetName")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AdminAccountId");
+
+                b.HasIndex("At");
+
+                b.HasIndex("TargetId");
+
+                b.ToTable("AdminActions");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Admin.InstanceAdmin", b =>

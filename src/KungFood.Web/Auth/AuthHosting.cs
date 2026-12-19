@@ -74,6 +74,16 @@ internal static class AuthHosting
                 Respond(context.Response, StatusCodes.Status401Unauthorized);
             options.Events.OnRedirectToAccessDenied = context =>
                 Respond(context.Response, StatusCodes.Status403Forbidden);
+            options.Events.OnSigningIn = context =>
+            {
+                SessionSignIn.Stamp(
+                    context.Properties,
+                    context
+                        .HttpContext.RequestServices.GetRequiredService<TimeProvider>()
+                        .GetUtcNow()
+                );
+                return Task.CompletedTask;
+            };
             options.Events.OnSignedIn = SendRecordSignIn;
         });
 

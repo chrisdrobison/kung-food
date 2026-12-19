@@ -93,6 +93,12 @@ public static class HouseholdScopeAllowList
                 "Counts what the whole server holds for an instance admin, who works above every household and reads no household's content.",
             [typeof(ListAdminAccounts)] =
                 "Lists the accounts of the whole server for an instance admin, who works above every household; it reads each account's household names and roles and nothing inside a household.",
+            [typeof(ListAdminActions)] =
+                "Reads the audit log of the whole server for an instance admin, who works above every household; it holds who did what to which account and nothing inside a household.",
+            [typeof(GrantAdmin)] =
+                "Makes an account an instance admin, which is above every household; the admin who does it is the account that signed in, not a member of a household.",
+            [typeof(RevokeAdmin)] =
+                "Takes instance admin from an account, which is above every household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(RecordSignIn)] =
                 "Made when a person signs in, whatever the method; the account belongs to a person, not to a household.",
             [typeof(BackfillStoredBlobs)] = RunByTheServerAboveEveryHousehold,
@@ -112,6 +118,11 @@ public static class HouseholdScopeAllowList
             typeof(IAdminAccountRepository),
             null,
             "Reads the accounts of the whole server with their household names and roles, for an instance admin, who is above every household."
+        ),
+        new(
+            typeof(IAdminActions),
+            null,
+            "Reads the audit log of what instance admins did to accounts, which is above every household."
         ),
         new(
             typeof(IPasswordResetRepository),

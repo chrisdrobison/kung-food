@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using KungFood.Web.Auth;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.Options;
 namespace KungFood.Web.Tests;
 
 // Signs a request in as the account its X-Test-Account header names; no header is a signed-out request.
+// The X-Test-Signed-In-At header is the time of the sign-in the session was made by, as a cookie's ticket would carry it.
 internal sealed class TestAccountAuthentication(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
@@ -15,6 +17,7 @@ internal sealed class TestAccountAuthentication(
 {
     public const string Name = "TestAccount";
     public const string Header = "X-Test-Account";
+    public const string SignedInAtHeader = "X-Test-Signed-In-At";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync() =>
         Task.FromResult(
@@ -27,9 +30,18 @@ internal sealed class TestAccountAuthentication(
                                 Name
                             )
                         ),
+                        SignedIn(),
                         Name
                     )
                 )
                 : AuthenticateResult.NoResult()
         );
+
+    private AuthenticationProperties SignedIn()
+    {
+        var properties = new AuthenticationProperties();
+        if (Request.Headers[SignedInAtHeader].ToString() is { Length: > 0 } at)
+            properties.Items[SessionSignIn.Key] = at;
+        return properties;
+    }
 }
