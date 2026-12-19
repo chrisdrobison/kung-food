@@ -15,7 +15,7 @@ const sidebars: SidebarsConfig = {
           type: 'category',
           label: 'Admin',
           link: { type: 'doc', id: 'self-hosting/admin/index' },
-          items: [],
+          items: ['self-hosting/admin/accounts'],
         },
         'self-hosting/without-compose',
       ],

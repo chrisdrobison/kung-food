@@ -30,4 +30,26 @@ public sealed class AdminController(IMessageBus bus) : ControllerBase
                 )
             ).Value.ToDetail()
         );
+
+    /// <summary>Lists the server's accounts, newest first, 50 to a page.</summary>
+    /// <param name="search">Part of an email or display name, ignoring case. Empty lists everyone.</param>
+    /// <param name="page">The page, from 1. A page past the end is empty.</param>
+    /// <response code="200">The page, and how many accounts match in all.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
+    [HttpGet("accounts", Name = "ListAdminAccounts")]
+    [ProducesResponseType<AdminAccountList>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<AdminAccountList>> Accounts(
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        CancellationToken cancellationToken = default
+    ) =>
+        Ok(
+            (
+                await bus.InvokeAsync<Result<Domain.Admin.AdminAccountPage>>(
+                    new ListAdminAccounts(search, page),
+                    cancellationToken
+                )
+            ).Value.ToList()
+        );
 }

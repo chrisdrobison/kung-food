@@ -35,4 +35,4 @@ An admin sees an **Admin** link at the bottom of the side bar on a wide screen, 
 
 ![The admin Overview page](/451-instance-admin/overview-desktop.png)
 
-Nobody else is told it exists: `/admin` and `/api/admin` answer "not found" to everyone who is not an admin. The Overview is the only page so far.
+Nobody else is told it exists: `/admin` and `/api/admin` answer "not found" to everyone who is not an admin. The Overview has the count of admins; [Accounts](accounts.md) lists everyone who has signed up.

@@ -24,10 +24,14 @@ internal static class AccountScenes
             SamplePasskey.With(credentialId ?? SamplePasskey.NewCredentialId())
         );
 
-    public static async Task<Guid> Registered(this UseCaseSystem app, string email)
+    public static async Task<Guid> Registered(
+        this UseCaseSystem app,
+        string email,
+        string displayName = "Sam"
+    )
     {
         var id = Guid.NewGuid();
-        await app.Send<Result>(Register(id, email));
+        await app.Send<Result>(Register(id, email, displayName));
         return id;
     }
 }
