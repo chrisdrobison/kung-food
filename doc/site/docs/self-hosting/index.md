@@ -20,7 +20,7 @@ Kung Food is in active development. The compose file below is started and checke
 | **API** | Serves the web app, the HTTP API and the MCP server, from one address. |
 | **Migrator** | Brings the database up to date, then exits. It runs before every start of the API. |
 | **Postgres** | Holds everything except files. |
-| **A blob store** | Holds photos and uploads. Any S3-compatible store works. |
+| **A blob store** | Holds photos and uploads. An S3-compatible store, or a Google Cloud Storage or Firebase Storage bucket. |
 | **A reverse proxy** | Gives the site HTTPS. You bring this one. |
 
 ## What you need

@@ -37,6 +37,16 @@ The API reaches the store with the AWS SDK, which reads:
 
 Requests always use path-style addresses. Only versitygw, in the compose file, has been run against the images; Amazon S3, Cloudflare R2 and Backblaze B2 have not been tried.
 
+### Google Cloud Storage or Firebase Storage
+
+A Firebase Storage bucket is a Cloud Storage bucket; a Firebase project's default is `<project-id>.firebasestorage.app`. Make a private bucket, then:
+
+1. Make a service account with Storage Object Admin on that bucket, and download a JSON key for it.
+2. Mount the key read-only into the API container and point `GOOGLE_APPLICATION_CREDENTIALS` at it. On Google Cloud, the metadata server's account is used when the variable is unset.
+3. Set `BlobStore__Provider=GoogleCloudStorage` and `BlobStore__Bucket` to the bucket's name. The `AWS…` settings are then ignored.
+
+The API never makes the bucket, and `/health` fails while it is missing or the account cannot list it. This has run only against an emulator, never against Google.
+
 ## The migrator
 
 Run `kung-food-migrator` to completion before each start of the API, with the same tag. It needs:

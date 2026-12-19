@@ -1,0 +1,12 @@
+# KungFood.DataSources.Blobs
+
+What the blob store libraries share: the object key scheme, the `BlobStore` settings and the provider switch. It has no store of its own.
+
+## References
+
+`Domain`, `Kitchen` and `Repositories` only (`DependencyRules`). `KungFood.DataSources.S3` and `KungFood.DataSources.GoogleCloudStorage` reference it.
+
+## Rules
+
+1. `BlobKeys` is the one place an object key is composed from a household and a blob id, and read back, so both stores keep the same keys ([ADR 0008](../../../doc/decisions/0008-s3-emulator-and-blob-keys.md)).
+2. `BlobStoreOptions` binds the `BlobStore` section (`Provider`, `Bucket`). `AddKungFoodBlobs` registers it; the host reads `BlobStoreOptions.From` to choose which store library to register ([ADR 0138](../../../doc/decisions/0138-google-cloud-storage-blob-store.md)).

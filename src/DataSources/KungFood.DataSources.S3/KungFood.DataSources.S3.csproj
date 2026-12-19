@@ -10,6 +10,7 @@
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../KungFood.DataSources.Blobs/KungFood.DataSources.Blobs.csproj" />
     <ProjectReference Include="../../KungFood.Domain/KungFood.Domain.csproj" />
     <ProjectReference Include="../../KungFood.Kitchen/KungFood.Kitchen.csproj" />
     <ProjectReference Include="../../KungFood.Repositories/KungFood.Repositories.csproj" />

@@ -1,4 +1,5 @@
 using Aspire.Hosting.Testing;
+using KungFood.DataSources.Blobs;
 using KungFood.DataSources.S3;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +25,7 @@ internal static class RunningBlobStore
                 ["BlobStore:Bucket"] = bucket,
             }
         );
+        builder.AddKungFoodBlobs();
         builder.AddKungFoodS3();
 
         return builder.Build();

@@ -1,4 +1,5 @@
 using Aspire.Hosting.Testing;
+using KungFood.DataSources.Blobs;
 using KungFood.DataSources.Postgres;
 using KungFood.DataSources.S3;
 using KungFood.Interactors;
@@ -91,6 +92,7 @@ public sealed class MessagingHost : IAsyncDisposable
                 .App.GetEndpoint("s3", "edge")
                 .ToString();
             builder.Configuration["AWS:AuthenticationRegion"] = "us-east-1";
+            builder.AddKungFoodBlobs();
             builder.AddKungFoodS3();
         }
         builder.AddKungFoodInteractors(options =>

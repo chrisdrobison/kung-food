@@ -1,6 +1,8 @@
 using JasperFx;
 using KungFood.Contracts;
+using KungFood.DataSources.Blobs;
 using KungFood.DataSources.Documents;
+using KungFood.DataSources.GoogleCloudStorage;
 using KungFood.DataSources.GoogleDrive;
 using KungFood.DataSources.Imaging;
 using KungFood.DataSources.Models;
@@ -26,7 +28,16 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.AddKungFoodPostgres();
-builder.AddKungFoodS3();
+builder.AddKungFoodBlobs();
+switch (BlobStoreOptions.From(builder.Configuration).Provider)
+{
+    case BlobStoreProvider.S3:
+        builder.AddKungFoodS3();
+        break;
+    case BlobStoreProvider.GoogleCloudStorage:
+        builder.AddKungFoodGoogleCloudStorage();
+        break;
+}
 builder.AddKungFoodSignalR();
 var canSendEmail = builder.AddKungFoodSmtp();
 builder.AddKungFoodPageFetcher();

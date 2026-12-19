@@ -1,4 +1,5 @@
 using Aspire.Hosting.Testing;
+using KungFood.DataSources.Blobs;
 using KungFood.DataSources.Documents;
 using KungFood.DataSources.Imaging;
 using KungFood.DataSources.Postgres;
@@ -181,6 +182,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         builder.Configuration["Smtp:RequireTls"] = "false";
         builder.Services.AddSingleton<TimeProvider>(Clock);
         builder.AddKungFoodPostgres();
+        builder.AddKungFoodBlobs();
         builder.AddKungFoodS3();
         builder.AddKungFoodRecipePages();
         builder.AddKungFoodDocuments();

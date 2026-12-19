@@ -81,3 +81,12 @@ The compose file uses [versitygw](https://github.com/versity/versitygw), which k
 3. Replace the API's `AWS…` lines with your store's settings, which [The parts, one by one](./without-compose.md#a-blob-store) lists.
 
 The API's own lines win over `api.env`, so these go in `compose.yaml`.
+
+### Google Cloud Storage or Firebase Storage
+
+Make the bucket, the service account and its key as [The parts, one by one](./without-compose.md#google-cloud-storage-or-firebase-storage) describes, then:
+
+1. Remove the `blobstore` and `blob-bucket` services and the API's `depends_on` entry for `blob-bucket`, and the API's `AWS…` lines.
+2. Mount the key into the API container read-only, and put `GOOGLE_APPLICATION_CREDENTIALS` (the key's path in the container), `BlobStore__Provider=GoogleCloudStorage` and `BlobStore__Bucket=<your bucket>` in `api.env`.
+
+This has not been run against Google.

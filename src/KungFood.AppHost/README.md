@@ -1,6 +1,6 @@
 # KungFood.AppHost
 
-The Aspire app host. It starts the whole system: Postgres (`pgvector/pgvector`, tag `pg18`), an S3 emulator (`floci/floci`), Mailpit (`axllent/mailpit`, which catches the email the API sends: its inbox is the `Inbox` link on the `mailpit` resource in the dashboard and its REST API is the same address under `/api/v1`), the Migrator, the API and the Vite dev server for the web app. Start the system through it, never by hand ([hard rule 7](../../CLAUDE.md#hard-rules)).
+The Aspire app host. It starts the whole system: Postgres (`pgvector/pgvector`, tag `pg18`), an S3 emulator (`floci/floci`), a Cloud Storage emulator (`fsouza/fake-gcs-server`, only for the integration tier's blob contracts; the API stays on S3), Mailpit (`axllent/mailpit`, which catches the email the API sends: its inbox is the `Inbox` link on the `mailpit` resource in the dashboard and its REST API is the same address under `/api/v1`), the Migrator, the API and the Vite dev server for the web app. Start the system through it, never by hand ([hard rule 7](../../CLAUDE.md#hard-rules)).
 
 ## References
 
@@ -14,7 +14,7 @@ No project reference (`DependencyRules`). It adds projects by path, for example 
 
 ## Where things go
 
-`Program.cs` declares the resources. `s3/create-buckets.sh` creates the `blobs` bucket in the emulator.
+`Program.cs` declares the resources. `s3/create-buckets.sh` creates the `blobs` bucket in the emulator; the folder `gcs/seed/blobs` makes it in the Cloud Storage emulator.
 
 ## Run and test
 
