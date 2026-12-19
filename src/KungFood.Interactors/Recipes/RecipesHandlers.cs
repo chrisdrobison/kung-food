@@ -12,6 +12,7 @@ using KungFood.Domain.Imports;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
 using KungFood.Interactors.Eaters;
+using KungFood.Interactors.Storage;
 using KungFood.Kitchen;
 using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
@@ -674,7 +675,7 @@ public static class RecipesHandlers
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         ILoggerFactory logs,
         CancellationToken cancellationToken

@@ -1,0 +1,44 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using KungFood.Application.Storage;
+
+namespace KungFood.Web.Tests;
+
+// The storage endpoint and nothing behind it (EdgeOnlySite). The totals are tested in KungFood.Integration.Tests/Storage.
+public class StorageOverTheApi
+{
+    private static readonly Guid Household = Guid.NewGuid();
+    private static readonly Guid Sam = Guid.NewGuid();
+    private static readonly string Url = $"/api/households/{Household}/storage";
+
+    [Test]
+    public async Task A_member_reads_the_exact_bytes_the_household_has_stored()
+    {
+        using var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+        site.Bus.WhenInvokedMessageOf<GetStorageUsed>(q =>
+                q.Caller.AccountId == Sam && q.Caller.HouseholdId == Household
+            )
+            .RespondWith(new StorageUsedSummary(5_000_000_000));
+
+        var response = await site.Client(Sam).GetAsync(Url);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(body.EnumerateObject().Select(p => p.Name)).IsEquivalentTo(["bytes"]);
+        await Assert.That(body.GetProperty("bytes").GetInt64()).IsEqualTo(5_000_000_000);
+    }
+
+    [Test]
+    public async Task An_account_that_is_not_a_member_gets_a_404_before_the_bus()
+    {
+        using var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+
+        var response = await site.Client(Guid.NewGuid()).GetAsync(Url);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        await Assert.That(site.Bus.Invoked.OfType<GetStorageUsed>()).IsEmpty();
+    }
+}

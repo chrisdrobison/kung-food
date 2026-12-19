@@ -1,5 +1,6 @@
 using KungFood.Domain.Images;
 using KungFood.Domain.RecipePhotos;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 
 namespace KungFood.Interactors.Export;
@@ -12,7 +13,7 @@ internal sealed record ArchivedPhoto(byte[] Content, string Extension)
     /// is not ready or no copy can be read.
     /// </summary>
     public static async Task<ArchivedPhoto?> ReadAsync(
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         Guid householdId,
         RecipePhoto photo,
         CancellationToken cancellationToken

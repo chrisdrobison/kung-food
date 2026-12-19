@@ -2,6 +2,8 @@ using FluentResults;
 using KungFood.Application.Archives;
 using KungFood.Domain.Archives;
 using KungFood.Domain.Blobs;
+using KungFood.Domain.Storage;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
 using Wolverine;
@@ -15,7 +17,7 @@ public static class ArchivesHandlers
     public static async Task<(Result<ArchiveRestore>, OutgoingMessages)> Handle(
         StartArchiveRestore command,
         IArchiveRestoreRepository restores,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -36,6 +38,7 @@ public static class ArchivesHandlers
         var blob = await blobs.StoreAsync(
             householdId,
             new Blob(command.Content, "application/zip"),
+            BlobKind.Archive,
             cancellationToken
         );
         var restore = new ArchiveRestore(
@@ -69,7 +72,7 @@ public static class ArchivesHandlers
         IHouseholdRepository households,
         IEaterRepository eaters,
         IImageProcessor images,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         ILoggerFactory logs,
         CancellationToken cancellationToken

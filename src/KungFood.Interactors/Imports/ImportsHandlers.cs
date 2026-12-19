@@ -8,7 +8,9 @@ using KungFood.Domain.Households;
 using KungFood.Domain.Images;
 using KungFood.Domain.Imports;
 using KungFood.Domain.RecipePhotos;
+using KungFood.Domain.Storage;
 using KungFood.Interactors.Models;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
 using Wolverine;
@@ -22,7 +24,7 @@ public static class ImportsHandlers
     public static async Task<(Result<Import>, OutgoingMessages)> Handle(
         StartImport command,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -49,7 +51,7 @@ public static class ImportsHandlers
     private static async Task<(Result<Import>, OutgoingMessages)> StartTextAsync(
         StartImport command,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -65,6 +67,7 @@ public static class ImportsHandlers
         var blob = await blobs.StoreAsync(
             householdId,
             new Blob(bytes, "text/plain; charset=utf-8"),
+            BlobKind.Import,
             cancellationToken
         );
         var several = RecipeSplitter.FindSeveral(text).Count;
@@ -111,7 +114,7 @@ public static class ImportsHandlers
     public static Task<(Result<Import>, OutgoingMessages)> Handle(
         StartFileImport command,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     ) =>
@@ -130,7 +133,7 @@ public static class ImportsHandlers
         StartDriveImport command,
         IDriveFiles drive,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -176,7 +179,7 @@ public static class ImportsHandlers
         byte[] content,
         string? driveFileId,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -206,6 +209,7 @@ public static class ImportsHandlers
         var blob = await blobs.StoreAsync(
             householdId,
             new Blob(content, contentType),
+            BlobKind.Import,
             cancellationToken
         );
         var import = new Import(
@@ -242,7 +246,7 @@ public static class ImportsHandlers
     public static async Task<(Result<Import>, OutgoingMessages)> Handle(
         StartPageImport command,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -259,6 +263,7 @@ public static class ImportsHandlers
         var blob = await blobs.StoreAsync(
             householdId,
             new Blob(command.Html, "text/html; charset=utf-8"),
+            BlobKind.Import,
             cancellationToken
         );
         var now = clock.GetUtcNow();
@@ -299,7 +304,7 @@ public static class ImportsHandlers
         IDocumentText documents,
         IDocumentPictures pictures,
         IPaprikaRecipes paprika,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -352,6 +357,7 @@ public static class ImportsHandlers
         var blob = await blobs.StoreAsync(
             householdId,
             new Blob(page.Content, page.ContentType),
+            BlobKind.Import,
             cancellationToken
         );
         var snapshot = new PageSnapshot(
@@ -380,7 +386,7 @@ public static class ImportsHandlers
         PageSnapshot snapshot,
         IImportRepository imports,
         IPaprikaRecipes paprika,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         CancellationToken cancellationToken
     )
     {
@@ -437,7 +443,7 @@ public static class ImportsHandlers
         IImportRepository imports,
         IDocumentText documents,
         IDocumentPictures pictures,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         CancellationToken cancellationToken
     )
     {
@@ -520,7 +526,7 @@ public static class ImportsHandlers
         DraftImport command,
         IImportRepository imports,
         IRecipeRepository recipes,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         IRecipePageReader reader,
         IReadableText readable,
         IDocumentText documents,
@@ -686,7 +692,7 @@ public static class ImportsHandlers
         IPageFetcher fetcher,
         IPaprikaRecipes paprika,
         IImageProcessor images,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         ILoggerFactory logs,
         CancellationToken cancellationToken
     )
@@ -793,7 +799,7 @@ public static class ImportsHandlers
         Uri pageUrl,
         IPageFetcher fetcher,
         IImageProcessor images,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         Guid householdId,
         List<BlobId> made,
         CancellationToken cancellationToken
@@ -824,7 +830,7 @@ public static class ImportsHandlers
         IPaprikaRecipes paprika,
         PageSnapshot snapshot,
         IImageProcessor images,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         Guid householdId,
         List<BlobId> made,
         CancellationToken cancellationToken
@@ -846,7 +852,7 @@ public static class ImportsHandlers
         byte[] content,
         int minEdge,
         IImageProcessor images,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         Guid householdId,
         List<BlobId> made,
         CancellationToken cancellationToken
@@ -879,12 +885,14 @@ public static class ImportsHandlers
         var original = await blobs.StoreAsync(
             householdId,
             new Blob(content, RecipePhotoRules.ContentTypeOf(facts.Format)),
+            BlobKind.Import,
             cancellationToken
         );
         made.Add(original);
         var small = await blobs.StoreAsync(
             householdId,
             new Blob(preview.ToArray(), ImportImageRules.PreviewContentType),
+            BlobKind.Import,
             cancellationToken
         );
         made.Add(small);
@@ -911,7 +919,7 @@ public static class ImportsHandlers
     public static async Task<Result<Blob>> Handle(
         GetImportImage query,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         CancellationToken cancellationToken
     )
     {
@@ -932,7 +940,7 @@ public static class ImportsHandlers
     public static async Task<Result<Import>> Handle(
         GetImport query,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         IDocumentText documents,
         IPaprikaRecipes paprika,
         CancellationToken cancellationToken
@@ -1016,7 +1024,7 @@ public static class ImportsHandlers
     public static async Task<Result<Import>> Handle(
         AwaitImport query,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         IDocumentText documents,
         IPaprikaRecipes paprika,
         TimeProvider clock,
@@ -1051,7 +1059,7 @@ public static class ImportsHandlers
     )> FoundAsync(
         Guid householdId,
         PageSnapshot snapshot,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         IDocumentText documents,
         IPaprikaRecipes paprika,
         bool withPhotos,
@@ -1076,7 +1084,7 @@ public static class ImportsHandlers
     public static async Task<(Result<IReadOnlyList<Import>>, OutgoingMessages)> Handle(
         ChooseRecipes command,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         IDocumentText documents,
         IPaprikaRecipes paprika,
         TimeProvider clock,
@@ -1153,7 +1161,7 @@ public static class ImportsHandlers
         Import parent,
         Guid householdId,
         PageSnapshot snapshot,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         IDocumentText documents,
         CancellationToken cancellationToken
     )
@@ -1173,7 +1181,7 @@ public static class ImportsHandlers
         Import parent,
         FoundRecipe recipe,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -1186,6 +1194,7 @@ public static class ImportsHandlers
         var blob = await blobs.StoreAsync(
             householdId,
             new Blob(bytes, $"{contentType}; charset=utf-8"),
+            BlobKind.Import,
             cancellationToken
         );
         var child = new Import(
@@ -1239,7 +1248,7 @@ public static class ImportsHandlers
     public static async Task<(Result, OutgoingMessages)> Handle(
         DiscardImport command,
         IImportRepository imports,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         ILoggerFactory logs,
         CancellationToken cancellationToken
     )

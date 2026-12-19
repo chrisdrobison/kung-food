@@ -21,7 +21,7 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
             new PutObjectRequest
             {
                 BucketName = options.Bucket,
-                Key = KeyFor(householdId, id),
+                Key = BlobKeys.For(householdId, id),
                 InputStream = new MemoryStream(blob.Content),
                 ContentType = blob.ContentType,
                 // Cloudflare R2 refuses an upload signed in chunks.
@@ -43,7 +43,7 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
         {
             using var response = await s3.GetObjectAsync(
                 options.Bucket,
-                KeyFor(householdId, id),
+                BlobKeys.For(householdId, id),
                 cancellationToken
             );
             using var buffer = new MemoryStream();
@@ -63,7 +63,7 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
         CancellationToken cancellationToken = default
     )
     {
-        var key = KeyFor(householdId, id);
+        var key = BlobKeys.For(householdId, id);
 
         try
         {
@@ -81,7 +81,4 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
     /// <summary>Throws unless the bucket exists and these credentials can see it. Never creates it.</summary>
     public Task EnsureReachableAsync(CancellationToken cancellationToken) =>
         s3.GetBucketLocationAsync(options.Bucket, cancellationToken);
-
-    private static string KeyFor(Guid householdId, BlobId id) =>
-        $"households/{householdId:N}/blobs/{id.Value:N}";
 }

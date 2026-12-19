@@ -11625,6 +11625,60 @@
         }
       }
     },
+    "/api/households/{householdId}/storage": {
+      "get": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "Reads the household\u0027s storage used.",
+        "description": "Any member may read it. The total is exact, in bytes.",
+        "operationId": "GetStorageUsed",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bytes the household\u0027s photos, files and archives take.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageUsedDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/week-plans/{monday}": {
       "get": {
         "tags": [
@@ -19845,6 +19899,24 @@
         "type": "string",
         "description": "How much of a food the household has in a location."
       },
+      "StorageUsedDetail": {
+        "required": [
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The exact total, in bytes. Rounding is for display.",
+            "format": "int64"
+          }
+        },
+        "description": "What the household has stored: photos, imported files and uploaded archives."
+      },
       "SubRecipeDetail": {
         "required": [
           "id",
@@ -20814,6 +20886,9 @@
     },
     {
       "name": "Shopping"
+    },
+    {
+      "name": "Storage"
     },
     {
       "name": "WeekPlans"

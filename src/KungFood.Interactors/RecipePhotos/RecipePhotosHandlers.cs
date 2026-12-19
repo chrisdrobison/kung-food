@@ -4,6 +4,8 @@ using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Images;
 using KungFood.Domain.RecipePhotos;
+using KungFood.Domain.Storage;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
 using Wolverine;
@@ -35,7 +37,7 @@ public static class RecipePhotosHandlers
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
         IImageProcessor images,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -65,6 +67,7 @@ public static class RecipePhotosHandlers
         var original = await blobs.StoreAsync(
             householdId,
             new Blob(command.Content, RecipePhotoRules.ContentTypeOf(facts.Format)),
+            BlobKind.Photo,
             cancellationToken
         );
         var photo = new RecipePhoto(
@@ -121,7 +124,7 @@ public static class RecipePhotosHandlers
         GetRecipePhotoImage query,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         CancellationToken cancellationToken
     )
     {
@@ -142,7 +145,7 @@ public static class RecipePhotosHandlers
         MakePhotoVariants command,
         IRecipePhotoRepository photos,
         IImageProcessor images,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         ILoggerFactory logs,
         TimeProvider clock,
         CancellationToken cancellationToken
@@ -202,6 +205,7 @@ public static class RecipePhotosHandlers
                 var id = await blobs.StoreAsync(
                     householdId,
                     new Blob(bytes, PhotoVariantName.ContentTypeOf(format)),
+                    BlobKind.Photo,
                     allowed.Token
                 );
                 made.Add(id);
@@ -286,7 +290,11 @@ public static class RecipePhotosHandlers
         }
     }
 
-    public static async Task Handle(RemovePhotoBlobs command, IBlobStore blobs, ILoggerFactory logs)
+    public static async Task Handle(
+        RemovePhotoBlobs command,
+        HouseholdFiles blobs,
+        ILoggerFactory logs
+    )
     {
         Exception? failed = null;
         foreach (var id in command.Blobs)

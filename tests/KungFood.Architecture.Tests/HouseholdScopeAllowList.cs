@@ -7,6 +7,7 @@ using KungFood.Application.Households;
 using KungFood.Application.Invitations;
 using KungFood.Application.OAuth;
 using KungFood.Application.PublicCookbooks;
+using KungFood.Application.Storage;
 using KungFood.Repositories;
 
 namespace KungFood.Architecture.Tests;
@@ -20,6 +21,9 @@ public static class HouseholdScopeAllowList
 
     private const string PublicLinkNamesTheHousehold =
         "Made by a reader who is not signed in; the token in the address names the household and cookbook and is the only credential.";
+
+    private const string RunByTheServerAboveEveryHousehold =
+        "Run by the server itself above every household, never by a member; it reads blob ids and sizes and never their content.";
 
     public static IReadOnlyDictionary<Type, string> Messages { get; } =
         new Dictionary<Type, string>
@@ -97,6 +101,9 @@ public static class HouseholdScopeAllowList
                 "Takes instance admin from an account, which is above every household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(RecordSignIn)] =
                 "Made when a person signs in, whatever the method; the account belongs to a person, not to a household.",
+            [typeof(BackfillStoredBlobs)] = RunByTheServerAboveEveryHousehold,
+            [typeof(ReconcileStoredBlobs)] = RunByTheServerAboveEveryHousehold,
+            [typeof(RunStorageChecks)] = RunByTheServerAboveEveryHousehold,
         };
 
     public static IReadOnlyList<PortExemption> Ports { get; } =
@@ -196,6 +203,26 @@ public static class HouseholdScopeAllowList
             typeof(IRecipePageReader),
             null,
             "Reads the HTML it is handed and keeps nothing, so it has no household data to scope."
+        ),
+        new(
+            typeof(IBlobInventory),
+            null,
+            "Lists every household's blobs by id and size, for the checks the server runs above every household; it reads no content."
+        ),
+        new(
+            typeof(IStorageCheckRepository),
+            null,
+            "Keeps what each storage check found, which the server runs above every household."
+        ),
+        new(
+            typeof(IStoredBlobRepository),
+            nameof(IStoredBlobRepository.ListStoredBeforeAsync),
+            "Lists the ledger rows of every household, for the reconcile the server runs above them."
+        ),
+        new(
+            typeof(IStoredBlobRepository),
+            nameof(IStoredBlobRepository.AddMissingAsync),
+            "Adds the rows the backfill found for every household's blobs, for the check the server runs above them."
         ),
         new(
             typeof(IHouseholdRepository),

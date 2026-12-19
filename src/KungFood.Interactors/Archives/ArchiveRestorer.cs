@@ -5,6 +5,7 @@ using KungFood.Domain.Eaters;
 using KungFood.Domain.Households;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Interactors.RecipePhotos;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
 using Wolverine;
@@ -26,7 +27,7 @@ internal sealed class ArchiveRestorer(
     IEaterRepository eaters,
     IArchiveRestoreRepository restores,
     IImageProcessor images,
-    IBlobStore blobs,
+    HouseholdFiles blobs,
     TimeProvider clock,
     ILogger log
 )
