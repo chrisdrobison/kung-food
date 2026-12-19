@@ -1,3 +1,4 @@
+using KungFood.DataSources.Postgres.Admin;
 using KungFood.DataSources.Postgres.Households;
 using KungFood.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         Domain.Accounts.Account account,
         Domain.Accounts.Passkey passkey,
         Domain.Households.Household household,
+        bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     )
     {
@@ -24,6 +26,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         return SaveNewAccountAsync(
             row,
             household,
+            mayBeFirstAdmin,
             [AccountEntityNames.EmailIndex],
             cancellationToken
         );
@@ -33,6 +36,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         Domain.Accounts.Account account,
         Domain.Accounts.ExternalLogin login,
         Domain.Households.Household household,
+        bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     )
     {
@@ -41,6 +45,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         return SaveNewAccountAsync(
             row,
             household,
+            mayBeFirstAdmin,
             [AccountEntityNames.EmailIndex, AccountEntityNames.ExternalLoginKey],
             cancellationToken
         );
@@ -50,6 +55,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         Domain.Accounts.Account account,
         Domain.Accounts.StoredPassword password,
         Domain.Households.Household household,
+        bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     )
     {
@@ -64,6 +70,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         return SaveNewAccountAsync(
             NewAccount(account),
             household,
+            mayBeFirstAdmin,
             [AccountEntityNames.EmailIndex],
             cancellationToken
         );
@@ -80,6 +87,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
     private async Task<bool> SaveNewAccountAsync(
         Account row,
         Domain.Households.Household household,
+        bool mayBeFirstAdmin,
         string[] refusedConstraints,
         CancellationToken cancellationToken
     )
@@ -91,7 +99,17 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         {
             await db.InHouseholdAsync(
                 household.Id,
-                () => db.SaveChangesAsync(cancellationToken),
+                () =>
+                    db.InTransactionAsync(
+                        async () =>
+                        {
+                            await db.SaveChangesAsync(cancellationToken);
+                            if (mayBeFirstAdmin)
+                                await db.GrantFirstInstanceAdminAsync(row.Id, cancellationToken);
+                            return true;
+                        },
+                        cancellationToken
+                    ),
                 cancellationToken
             );
             return true;

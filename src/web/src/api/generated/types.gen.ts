@@ -94,6 +94,10 @@ export type AccountSummary = {
      * What the household calls them.
      */
     displayName: string;
+    /**
+     * Whether the account has authority over the whole server.
+     */
+    isInstanceAdmin: boolean;
 };
 
 /**
@@ -119,6 +123,16 @@ export type AddWeekToShoppingListRequest = {
      * True to keep off the list the lines the pantry covers: a food that is have or low in some location, and a spice, oil or fat or baking staple it does not list as out. Amounts are not compared. Absent means false.
      */
     leaveOutPantry?: boolean;
+};
+
+/**
+ * What the admin Overview page counts.
+ */
+export type AdminOverview = {
+    /**
+     * How many accounts are instance admins.
+     */
+    instanceAdmins: number | string;
 };
 
 /**
@@ -4233,6 +4247,31 @@ export type RevokeAccessTokenResponses = {
 };
 
 export type RevokeAccessTokenResponse = RevokeAccessTokenResponses[keyof RevokeAccessTokenResponses];
+
+export type GetAdminOverviewData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/admin/overview';
+};
+
+export type GetAdminOverviewErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in. The cases are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type GetAdminOverviewError = GetAdminOverviewErrors[keyof GetAdminOverviewErrors];
+
+export type GetAdminOverviewResponses = {
+    /**
+     * The counts.
+     */
+    200: AdminOverview;
+};
+
+export type GetAdminOverviewResponse = GetAdminOverviewResponses[keyof GetAdminOverviewResponses];
 
 export type ListArchiveRestoresData = {
     body?: never;

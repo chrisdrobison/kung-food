@@ -134,6 +134,9 @@ if (builder.Configuration["Parameters:google-drive-api-key"] is { Length: > 0 })
         api.WithEnvironment("GoogleDrive__ApiBase", driveBase);
 }
 
+if (builder.Configuration["Admin:FirstAdminEmail"] is { Length: > 0 } firstAdmin)
+    api.WithEnvironment("Admin__FirstAdminEmail", firstAdmin);
+
 // The dev system answers model calls through Bedrock with the machine's own AWS credentials; nothing is probed until a call is made.
 var modelProvider = builder.Configuration["Models:Provider"] is { Length: > 0 } named
     ? named

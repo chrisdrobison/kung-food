@@ -51,6 +51,23 @@ public class AccountsOverTheApi
     }
 
     [Test]
+    public async Task Me_says_whether_the_signed_in_account_is_an_instance_admin()
+    {
+        using var site = new EdgeOnlySite();
+        site.Bus.WhenInvokedMessageOf<GetAccount>(c => c.Id == Sam)
+            .RespondWith(
+                Result.Ok(new KungFood.Domain.Accounts.Account(Sam, "sam@example.com", "Sam"))
+            );
+        site.InstanceAdmin(Sam);
+
+        var response = await site.Client(Sam).GetAsync("/api/auth/me");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(body.GetProperty("isInstanceAdmin").GetBoolean()).IsTrue();
+    }
+
+    [Test]
     public async Task Unlinking_a_login_sends_the_signed_in_accounts_own_id_and_answers_204()
     {
         using var site = new EdgeOnlySite();

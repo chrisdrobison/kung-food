@@ -13,6 +13,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Eater | Someone who eats but may not log in, such as a child. Every member is also an eater ([ADR 0058](decisions/0058-eaters-in-the-web-app.md)). |
 | Caller | Who is asking and the household they act in: an account id and a household id ([ADR 0007](decisions/0007-household-scoping.md)). |
 | Household | The tenant. Owns recipes, plans and the shopping list. A new account starts one and owns it. |
+| Instance admin | An account with authority over the whole server, above every household. Never sees a household's content. The first account made on a server is one; later ones are granted ([ADR 0134](decisions/0134-instance-admin.md)). Not a household Owner. |
 | Invitation | An owner's offer to join their household, carried by a secret single-use token ([ADR 0014](decisions/0014-invitations.md)). |
 | Member | A person with a login and a role in the household. May belong to several households. |
 | Refusal | One way a use case says no, such as an email already taken. The HTTP transport turns it into a problem whose `type` is listed in `doc/problems.md`. |

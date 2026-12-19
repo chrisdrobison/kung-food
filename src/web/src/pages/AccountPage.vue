@@ -73,12 +73,15 @@ onMounted(async () => {
 
 <template>
   <div class="max-w-[55rem] p-4 md:p-6">
-    <header class="flex items-start justify-between gap-3">
-      <div class="min-w-0">
+    <header class="flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-0 flex-1 basis-56">
         <h1 class="text-2xl font-semibold">Your account</h1>
         <p v-if="session.account" class="text-ink-muted break-words">{{ session.account.displayName }}, {{ session.account.email }}</p>
       </div>
-      <AppButton class="shrink-0" variant="secondary" label="Sign out" icon="lucide:log-out" :loading="signingOut" @click="signOut" />
+      <div class="flex shrink-0 gap-2">
+        <AppButton v-if="session.isInstanceAdmin" variant="secondary" label="Admin" icon="lucide:shield" to="/admin" />
+        <AppButton variant="secondary" label="Sign out" icon="lucide:log-out" :loading="signingOut" @click="signOut" />
+      </div>
     </header>
     <AppAlert v-if="signOutFailure" class="mt-3" data-sign-out-failed>{{ signOutFailure }}</AppAlert>
 

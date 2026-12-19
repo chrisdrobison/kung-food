@@ -6,6 +6,7 @@ using KungFood.DataSources.RecipePages;
 using KungFood.DataSources.S3;
 using KungFood.DataSources.SignalR;
 using KungFood.DataSources.Smtp;
+using KungFood.Domain.Admin;
 using KungFood.Domain.Households;
 using KungFood.Domain.Models;
 using KungFood.Integration.Tests.HouseholdsApart;
@@ -50,6 +51,9 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         Clock = clock;
         _messageSchema = messageSchema;
     }
+
+    /// <summary>The host's first admin email: nobody has it, so the accounts other tests make never take the empty InstanceAdmins table from the tests of it.</summary>
+    public const string NobodyBecomesAdmin = "nobody@admin.example.test";
 
     public AmbientClock Clock { get; }
 
@@ -186,6 +190,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         builder.Services.AddSingleton<IPageFetcher>(Pages);
         builder.Services.AddSingleton<IModelGateway>(Models);
         builder.Services.AddSingleton(new ModelBudget());
+        builder.Services.AddSingleton(new FirstAdminRule(NobodyBecomesAdmin));
         Wrap<IBlobStore, ScriptedBlobs>(builder.Services, inner => new ScriptedBlobs(inner));
         Wrap<IImageProcessor, ScriptedImages>(builder.Services, inner => new ScriptedImages(inner));
         Wrap<IEmailSender, ScriptedMail>(builder.Services, inner => new ScriptedMail(inner));
