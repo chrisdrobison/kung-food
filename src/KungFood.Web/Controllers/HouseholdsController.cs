@@ -92,6 +92,60 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
         return renamed.IsSuccess ? Ok(renamed.Value.ToSummary(caller.AccountId)) : Refused(renamed);
     }
 
+    /// <summary>Makes a member an owner of the household. Only an owner may. Making an owner an owner changes nothing.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="accountId">The member's account id.</param>
+    /// <response code="200">The household with its members' roles as changed.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="403">The signed-in account is a member but not an owner.</response>
+    /// <response code="404">There is no such household, the signed-in account is not a member of it, or the account to make an owner is not.</response>
+    [HttpPut("{householdId:guid}/owners/{accountId:guid}", Name = "MakeOwner")]
+    [Authorize(Policy = HouseholdMemberPolicy.Name)]
+    [ProducesResponseType<HouseholdSummary>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<HouseholdSummary>> MakeOwner(
+        Guid householdId,
+        Guid accountId,
+        CancellationToken cancellationToken
+    )
+    {
+        var caller = HttpContext.Caller();
+        var made = await bus.InvokeAsync<Result<Household>>(
+            new MakeOwner(caller, accountId),
+            cancellationToken
+        );
+        return made.IsSuccess ? Ok(made.Value.ToSummary(caller.AccountId)) : Refused(made);
+    }
+
+    /// <summary>The signed-in owner becomes a member, unless they are the last owner.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <response code="200">The household with its members' roles as changed.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="403">The signed-in account is a member but not an owner.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    /// <response code="409">The signed-in account is the last owner.</response>
+    [HttpDelete("{householdId:guid}/owners/me", Name = "StepDown")]
+    [Authorize(Policy = HouseholdMemberPolicy.Name)]
+    [ProducesResponseType<HouseholdSummary>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<HouseholdSummary>> StepDown(
+        Guid householdId,
+        CancellationToken cancellationToken
+    )
+    {
+        var caller = HttpContext.Caller();
+        var stepped = await bus.InvokeAsync<Result<Household>>(
+            new StepDown(caller),
+            cancellationToken
+        );
+        return stepped.IsSuccess ? Ok(stepped.Value.ToSummary(caller.AccountId)) : Refused(stepped);
+    }
+
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
         {
@@ -107,7 +161,19 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
             ),
             NotAnOwner => StatusCode(
                 Problems.OwnerOnly.Status,
-                Problems.OwnerOnly.Refusing("Only an owner of the household may rename it.")
+                Problems.OwnerOnly.Refusing(
+                    "Only an owner of the household may rename it or change who is an owner."
+                )
+            ),
+            LastOwner => StatusCode(
+                Problems.LastOwner.Status,
+                Problems.LastOwner.Refusing(
+                    "A household needs an owner. Make another member an owner first."
+                )
+            ),
+            NoSuchMember => StatusCode(
+                Problems.NoSuchMember.Status,
+                Problems.NoSuchMember.Refusing("That account is not a member of the household.")
             ),
             NoSuchHousehold => StatusCode(
                 Problems.NoSuchHousehold.Status,

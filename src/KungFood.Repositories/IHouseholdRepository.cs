@@ -26,4 +26,21 @@ public interface IHouseholdRepository
 
     /// <summary>Keeps a new name for the household. Does nothing when there is no such household.</summary>
     Task RenameAsync(Guid householdId, string name, CancellationToken cancellationToken = default);
+
+    /// <summary>Makes a member of the household an owner. Does nothing for an account that is not a member.</summary>
+    Task MakeOwnerAsync(
+        Guid householdId,
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Makes an owner a member, unless no other owner would remain, which is checked with the household locked.
+    /// Answers whether the owner stepped down.
+    /// </summary>
+    Task<bool> StepDownAsync(
+        Guid householdId,
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    );
 }
