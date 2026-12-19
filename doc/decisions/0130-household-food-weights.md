@@ -26,3 +26,5 @@ The merge, basis and display rows are in the Kitchen golden fixtures (C# `FoodWe
 ## Not built
 
 A list of the household's weights on `/account` to review or remove them away from a recipe; a weight for a food or measure that has none (the count bridge) or for a food with no USDA portions; correcting from cook mode, the editor, or the US and Metric views; household weights in the shopping list sums, the pantry's "What is left?", the planner and the shared recipe view; sharing corrections between households; ounces in the correction field; a household weight in the export archive.
+
+Added later: "Scale from what you have" uses a household weight for a count or volume line, and asks what one weighs when there is none without keeping it, see [0132](0132-count-bridge.md).

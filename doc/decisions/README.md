@@ -135,3 +135,4 @@ A test fails when a file has no row or a row has no file.
 | [0129](0129-scale-modes-discrete-and-sublinear.md) | Scale modes: seasoning says taste and adjust, eggs and other things you cannot split scale to whole numbers | kitchen, recipes, foods, web app | accepted |
 | [0130](0130-household-food-weights.md) | A household corrects the weight of a food (a cup of flour is 120 g here), it replaces USDA's in all its recipes and shows with no `~` | kitchen, foods, recipes, web app | accepted |
 | [0131](0131-fixed-and-to-taste-scale-modes.md) | A line's note sets its scale mode: butter for greasing is fixed (not scaled), parsley for garnish is to taste | kitchen, recipes, web app | accepted |
+| [0132](0132-count-bridge.md) | Scale from a weight for a line written as a count or in cups: the line's weight on file is used, else the dialog asks what one weighs | kitchen, recipes, web app | accepted |
