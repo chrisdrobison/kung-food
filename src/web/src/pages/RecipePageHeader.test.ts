@@ -260,7 +260,7 @@ describe('what the mark on an estimated weight means', () => {
       {
         id: 'g1',
         name: null,
-        lines: [line('flour', { text: '2 cups flour', quantity: frac(2), unit: 'cup', food: 'flour', weight: { grams: frac(250), gramsTo: null, source: 'usda', estimate: true } })],
+        lines: [line('flour', { text: '2 cups flour', quantity: frac(2), unit: 'cup', food: 'flour', weight: { grams: frac(250), gramsTo: null, source: 'usda', estimate: true, basis: { measure: 'cup', preparation: null, grams: frac(125) } } })],
       },
     ],
   } as RecipeDetail

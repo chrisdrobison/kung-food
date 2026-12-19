@@ -1,7 +1,7 @@
-import type { Fraction, IngredientLineDetail, RecipeDetail, StepDetail, YieldDetail } from '@/api'
-import { type EstimatedWeight, type Quantity, type ScaleMode, exact, findUnit, range, ratio } from '@/kitchen'
+import type { Fraction, IngredientLineDetail, IngredientWeightDetail, RecipeDetail, StepDetail, YieldDetail } from '@/api'
+import { type Quantity, type ScaleMode, exact, findUnit, range, ratio } from '@/kitchen'
 import { hostOf, linkable } from '@/features/import/sourceFacts'
-import type { Ingredient, Recipe, RecipeImport, RecipeSource, RecipeYield, Step } from './recipeView'
+import type { Ingredient, IngredientWeight, Recipe, RecipeImport, RecipeSource, RecipeYield, Step } from './recipeView'
 
 const fraction = (value: Fraction) => ratio(BigInt(value.numerator), BigInt(value.denominator))
 
@@ -18,11 +18,17 @@ function quantityOf(line: IngredientLineDetail): Quantity | null {
 }
 
 // A recipe cached before weights existed has no weight member.
-function weightOf(line: IngredientLineDetail): EstimatedWeight | undefined {
+// A copy kept before household weights has no source or basis member, and its weight is USDA's.
+function weightOf(line: IngredientLineDetail): IngredientWeight | undefined {
   if (!line.weight) return undefined
   try {
-    const grams = fraction(line.weight.grams)
-    return line.weight.gramsTo ? { grams, gramsTo: fraction(line.weight.gramsTo) } : { grams }
+    const basis = line.weight.basis as IngredientWeightDetail['basis'] | undefined
+    return {
+      grams: fraction(line.weight.grams),
+      ...(line.weight.gramsTo ? { gramsTo: fraction(line.weight.gramsTo) } : {}),
+      source: line.weight.source === 'household' ? 'household' : 'usda',
+      ...(basis ? { basis: { measure: basis.measure, preparation: basis.preparation ?? null, grams: fraction(basis.grams) } } : {}),
+    }
   } catch {
     return undefined
   }

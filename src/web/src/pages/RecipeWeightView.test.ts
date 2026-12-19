@@ -14,6 +14,7 @@ const estimate = (grams: number, gramsTo: number | null = null): IngredientLineD
   gramsTo: gramsTo === null ? null : frac(gramsTo),
   source: 'usda',
   estimate: true,
+  basis: { measure: 'cup', preparation: null, grams: frac(grams) },
 })
 
 const bakes: RecipeDetail = {

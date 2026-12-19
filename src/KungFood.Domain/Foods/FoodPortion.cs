@@ -16,5 +16,21 @@ public sealed record FoodPortion(
     PortionSource Source
 )
 {
-    public WeightPortion ToWeightPortion() => new(Measure, Preparation, Amount, Grams);
+    public WeightPortion ToWeightPortion() =>
+        new(
+            Measure,
+            Preparation,
+            Amount,
+            Grams,
+            Source == PortionSource.Household ? WeightSource.Household : WeightSource.Usda
+        );
+
+    public static FoodPortion From(WeightPortion portion) =>
+        new(
+            portion.Measure,
+            portion.Preparation,
+            portion.Amount,
+            portion.Grams,
+            portion.Source == WeightSource.Household ? PortionSource.Household : PortionSource.Usda
+        );
 }

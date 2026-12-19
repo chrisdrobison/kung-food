@@ -1,14 +1,24 @@
 import type { CookLogSummaryDetail, RecipeFoodConflictDetail, RecipePhotoDetail } from '@/api'
 import { type EstimatedWeight, type Quantity, type Ratio, type ScaleMode, type UnitSystem, DEFAULT_TOLERANCE, displayScaled, ratio, renderDisplayed, tasteAndAdjust, weightViewAmount } from '@/kitchen'
 
+/** The portion a line's weight was worked out from, for one of its measure, as the API gives it. */
+export interface WeightBasis {
+  measure: string
+  preparation: string | null
+  grams: Ratio
+}
+
+/** The API's weight for the stored amount. `basis` is absent in a copy kept before the API sent it. */
+export type IngredientWeight = EstimatedWeight & { basis?: WeightBasis }
+
 export interface Ingredient {
   id: string
   text: string
   food: string | null
   note: string | null
   quantity: Quantity | null
-  /** The API's estimated weight for the stored amount; absent when it gave none. */
-  weight?: EstimatedWeight
+  /** The API's weight for the stored amount, USDA's estimate or the household's own; absent when it gave none. */
+  weight?: IngredientWeight
   /** `scaleMode` is absent for a copy kept before the API sent it, and then reads as linear. */
   knownFood?: { id: string; name: string; aisle: string; scaleMode?: ScaleMode } | null
   /** The recipe of the household this line uses; `scale` is what the API gives for how much of it the line asks for. */
@@ -150,18 +160,19 @@ export function parseScale(value: string) {
 }
 
 /**
- * The amount at this scale and units, whether it is an estimate (its text then begins with "~") and whether to tell the cook
+ * The amount at this scale and units, whether it is an estimate (its text then begins with "~"), whether it is the line's weight
+ * (an estimate or the household's own) and whether to tell the cook
  * to taste and adjust. Empty for a line with no quantity.
  */
 export function ingredientShown(ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView, weightUnit: WeightUnit = 'g') {
-  if (!ingredient.quantity) return { text: '', estimate: false, tasteAdjust: false }
+  if (!ingredient.quantity) return { text: '', estimate: false, weighed: false, tasteAdjust: false }
   const mode = ingredient.knownFood?.scaleMode ?? 'linear'
   const tasteAdjust = tasteAndAdjust(ingredient.quantity, factor, mode)
   if (view === 'weight') {
-    const { text, isEstimate } = weightViewAmount(ingredient.quantity, ingredient.weight, factor, weightUnit === 'oz' ? 'us' : 'metric', DEFAULT_TOLERANCE, mode)
-    return { text, estimate: isEstimate, tasteAdjust }
+    const { text, isEstimate, weighed } = weightViewAmount(ingredient.quantity, ingredient.weight, factor, weightUnit === 'oz' ? 'us' : 'metric', DEFAULT_TOLERANCE, mode)
+    return { text, estimate: isEstimate, weighed, tasteAdjust }
   }
-  return { text: renderDisplayed(displayScaled(ingredient.quantity, factor, mode, view, DEFAULT_TOLERANCE)), estimate: false, tasteAdjust }
+  return { text: renderDisplayed(displayScaled(ingredient.quantity, factor, mode, view, DEFAULT_TOLERANCE)), estimate: false, weighed: false, tasteAdjust }
 }
 
 /** The amount at this scale and units, or an empty string for a line with no quantity. */

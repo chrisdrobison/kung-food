@@ -937,6 +937,46 @@ export type HouseholdChanges = {
 };
 
 /**
+ * What one measure of a food weighs in the household's kitchen.
+ */
+export type HouseholdFoodWeightChange = {
+    /**
+     * A volume (`cup`, `tbsp`, `tsp`, `floz`), a size (`small`, `medium`, `large`, `extra-large`) or a piece (`clove`, `slice`, `each` and the rest of the portion measures).
+     */
+    measure: string;
+    /**
+     * How the food is prepared (`chopped`, `sifted`), or null for none.
+     */
+    preparation: null | string;
+    /**
+     * The grams for one of the measure, a plain decimal with at most one decimal place such as `120` or `7.5`. A volume weight is 0.1 to 2.0 g per mL; a count weight is above 0 and at most 5000 g.
+     */
+    grams: string;
+};
+
+/**
+ * A weight the household keeps for one measure of a food.
+ */
+export type HouseholdFoodWeightDetail = {
+    /**
+     * The catalogue food's id.
+     */
+    foodId: string;
+    /**
+     * The measure.
+     */
+    measure: string;
+    /**
+     * The preparation, or null.
+     */
+    preparation: null | string;
+    /**
+     * The grams for one of the measure, as a plain decimal.
+     */
+    grams: string;
+};
+
+/**
  * A person with a login in a household.
  */
 export type HouseholdMember = {
@@ -1464,7 +1504,7 @@ export type IngredientLinkDetail = {
 };
 
 /**
- * What an ingredient line's amount weighs, worked out from average weights of the line's known food.
+ * What an ingredient line's amount weighs, worked out from the weights of the line's known food: the household's own where it set one, otherwise USDA's averages.
  */
 export type IngredientWeightDetail = {
     /**
@@ -1473,13 +1513,17 @@ export type IngredientWeightDetail = {
     grams: Fraction;
     gramsTo: null | Fraction;
     /**
-     * Where the weights come from: `usda`, USDA FoodData Central.
+     * Where the weight comes from: `usda`, USDA FoodData Central, or `household`, the household's own weight of the food.
      */
     source: string;
     /**
-     * True: an average for the food, not a measurement of this one.
+     * True for `usda`: an average for the food, not a measurement of this one. False for `household`.
      */
     estimate: boolean;
+    /**
+     * The portion the weight came from, for one of its measure.
+     */
+    basis: WeightBasisDetail;
 };
 
 /**
@@ -4004,6 +4048,24 @@ export type WeekWishesRequest = {
      * What the member would like, 1 to 500 characters.
      */
     text: string;
+};
+
+/**
+ * The portion a line's weight was worked out from, for one of its measure.
+ */
+export type WeightBasisDetail = {
+    /**
+     * The portion's measure: `cup`, `large`, `clove`.
+     */
+    measure: string;
+    /**
+     * The portion's preparation, or null.
+     */
+    preparation: null | string;
+    /**
+     * What one of the measure weighs, exact. A USDA half cup chopped at 80 g is 160 g for one cup.
+     */
+    grams: Fraction;
 };
 
 /**
@@ -6561,6 +6623,102 @@ export type SearchFoodsResponses = {
 };
 
 export type SearchFoodsResponse = SearchFoodsResponses[keyof SearchFoodsResponses];
+
+export type RemoveHouseholdFoodWeightData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The catalogue food's id.
+         */
+        foodId: string;
+    };
+    query?: {
+        /**
+         * The measure.
+         */
+        measure?: string;
+        /**
+         * The preparation, or none.
+         */
+        preparation?: string;
+    };
+    url: '/api/households/{householdId}/foods/{foodId}/weights';
+};
+
+export type RemoveHouseholdFoodWeightErrors = {
+    /**
+     * The measure or preparation is not one we know (`household-weight-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type RemoveHouseholdFoodWeightError = RemoveHouseholdFoodWeightErrors[keyof RemoveHouseholdFoodWeightErrors];
+
+export type RemoveHouseholdFoodWeightResponses = {
+    /**
+     * The weight is gone, or there was none.
+     */
+    204: void;
+};
+
+export type RemoveHouseholdFoodWeightResponse = RemoveHouseholdFoodWeightResponses[keyof RemoveHouseholdFoodWeightResponses];
+
+export type SetHouseholdFoodWeightData = {
+    /**
+     * The measure, the preparation and the grams for one of the measure.
+     */
+    body: HouseholdFoodWeightChange;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The catalogue food's id.
+         */
+        foodId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/foods/{foodId}/weights';
+};
+
+export type SetHouseholdFoodWeightErrors = {
+    /**
+     * The measure or preparation is not one we know, or the grams are not a decimal with at most one decimal place (`household-weight-invalid`), or the grams are not plausible: a volume weight is 0.1 to 2.0 g per mL, a count weight is above 0 and at most 5000 g (`household-weight-out-of-range`). Nothing is changed. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or the catalogue has no such food (`no-such-food`).
+     */
+    404: ProblemDetails;
+};
+
+export type SetHouseholdFoodWeightError = SetHouseholdFoodWeightErrors[keyof SetHouseholdFoodWeightErrors];
+
+export type SetHouseholdFoodWeightResponses = {
+    /**
+     * The weight as kept.
+     */
+    200: HouseholdFoodWeightDetail;
+};
+
+export type SetHouseholdFoodWeightResponse = SetHouseholdFoodWeightResponses[keyof SetHouseholdFoodWeightResponses];
 
 export type BeginGoogleSignInData = {
     body?: never;

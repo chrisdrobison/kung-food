@@ -4501,6 +4501,180 @@
         }
       }
     },
+    "/api/households/{householdId}/foods/{foodId}/weights": {
+      "put": {
+        "tags": [
+          "Foods"
+        ],
+        "summary": "Sets what one measure of a food weighs in the household\u0027s kitchen.",
+        "description": "The weight replaces USDA\u0027s in every recipe of the household and in no other household\u0027s. A volume weight (\u0060cup\u0060, \u0060tbsp\u0060, \u0060tsp\u0060, \u0060floz\u0060) is a density and replaces every USDA volume weight of the food with the same preparation, and the household\u0027s own volume weight for that preparation, whatever volume measure it was set in. A count weight replaces only the weight with the same measure and preparation. A weight USDA has nothing like is added.",
+        "operationId": "SetHouseholdFoodWeight",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "foodId",
+            "in": "path",
+            "description": "The catalogue food\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The measure, the preparation and the grams for one of the measure.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdFoodWeightChange"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdFoodWeightChange"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdFoodWeightChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The weight as kept.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdFoodWeightDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The measure or preparation is not one we know, or the grams are not a decimal with at most one decimal place (\u0060household-weight-invalid\u0060), or the grams are not plausible: a volume weight is 0.1 to 2.0 g per mL, a count weight is above 0 and at most 5000 g (\u0060household-weight-out-of-range\u0060). Nothing is changed. Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the catalogue has no such food (\u0060no-such-food\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Foods"
+        ],
+        "summary": "Takes back the household\u0027s weight of a food, so USDA\u0027s applies again.",
+        "description": "For a volume measure it removes the household\u0027s volume weight of the food and preparation, whatever volume measure it was set in. Removing a weight the household has not set is not an error.",
+        "operationId": "RemoveHouseholdFoodWeight",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "foodId",
+            "in": "path",
+            "description": "The catalogue food\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "measure",
+            "in": "query",
+            "description": "The measure.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "preparation",
+            "in": "query",
+            "description": "The preparation, or none.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The weight is gone, or there was none."
+          },
+          "400": {
+            "description": "The measure or preparation is not one we know (\u0060household-weight-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/google/sign-in": {
       "get": {
         "tags": [
@@ -13724,6 +13898,63 @@
         },
         "description": "What a household becomes."
       },
+      "HouseholdFoodWeightChange": {
+        "required": [
+          "measure",
+          "preparation",
+          "grams"
+        ],
+        "type": "object",
+        "properties": {
+          "measure": {
+            "type": "string",
+            "description": "A volume (\u0060cup\u0060, \u0060tbsp\u0060, \u0060tsp\u0060, \u0060floz\u0060), a size (\u0060small\u0060, \u0060medium\u0060, \u0060large\u0060, \u0060extra-large\u0060) or a piece (\u0060clove\u0060, \u0060slice\u0060, \u0060each\u0060 and the rest of the portion measures)."
+          },
+          "preparation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "How the food is prepared (\u0060chopped\u0060, \u0060sifted\u0060), or null for none."
+          },
+          "grams": {
+            "type": "string",
+            "description": "The grams for one of the measure, a plain decimal with at most one decimal place such as \u0060120\u0060 or \u00607.5\u0060. A volume weight is 0.1 to 2.0 g per mL; a count weight is above 0 and at most 5000 g."
+          }
+        },
+        "description": "What one measure of a food weighs in the household\u0027s kitchen."
+      },
+      "HouseholdFoodWeightDetail": {
+        "required": [
+          "foodId",
+          "measure",
+          "preparation",
+          "grams"
+        ],
+        "type": "object",
+        "properties": {
+          "foodId": {
+            "type": "string",
+            "description": "The catalogue food\u0027s id."
+          },
+          "measure": {
+            "type": "string",
+            "description": "The measure."
+          },
+          "preparation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The preparation, or null."
+          },
+          "grams": {
+            "type": "string",
+            "description": "The grams for one of the measure, as a plain decimal."
+          }
+        },
+        "description": "A weight the household keeps for one measure of a food."
+      },
       "HouseholdMember": {
         "required": [
           "accountId",
@@ -14728,7 +14959,7 @@
                 "type": "null"
               },
               {
-                "description": "What the line\u0027s amount weighs by USDA averages for the known food. Worked out when the recipe is read, never stored; null when the food is unknown, the line states a weight already, or no average fits the amount, and in the lines of a history comparison.",
+                "description": "What the line\u0027s amount weighs by the household\u0027s own weights or USDA averages for the known food. Worked out when the recipe is read, never stored; null when the food is unknown, the line states a weight already, or no average fits the amount, and in the lines of a history comparison.",
                 "$ref": "#/components/schemas/IngredientWeightDetail"
               }
             ]
@@ -14785,7 +15016,8 @@
           "grams",
           "gramsTo",
           "source",
-          "estimate"
+          "estimate",
+          "basis"
         ],
         "type": "object",
         "properties": {
@@ -14806,14 +15038,18 @@
           },
           "source": {
             "type": "string",
-            "description": "Where the weights come from: \u0060usda\u0060, USDA FoodData Central."
+            "description": "Where the weight comes from: \u0060usda\u0060, USDA FoodData Central, or \u0060household\u0060, the household\u0027s own weight of the food."
           },
           "estimate": {
             "type": "boolean",
-            "description": "True: an average for the food, not a measurement of this one."
+            "description": "True for \u0060usda\u0060: an average for the food, not a measurement of this one. False for \u0060household\u0060."
+          },
+          "basis": {
+            "description": "The portion the weight came from, for one of its measure.",
+            "$ref": "#/components/schemas/WeightBasisDetail"
           }
         },
-        "description": "What an ingredient line\u0027s amount weighs, worked out from average weights of the line\u0027s known food."
+        "description": "What an ingredient line\u0027s amount weighs, worked out from the weights of the line\u0027s known food: the household\u0027s own where it set one, otherwise USDA\u0027s averages."
       },
       "InvitationCreated": {
         "required": [
@@ -19666,6 +19902,32 @@
           }
         },
         "description": "A member\u0027s wishes for a week in their own words."
+      },
+      "WeightBasisDetail": {
+        "required": [
+          "measure",
+          "preparation",
+          "grams"
+        ],
+        "type": "object",
+        "properties": {
+          "measure": {
+            "type": "string",
+            "description": "The portion\u0027s measure: \u0060cup\u0060, \u0060large\u0060, \u0060clove\u0060."
+          },
+          "preparation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The portion\u0027s preparation, or null."
+          },
+          "grams": {
+            "description": "What one of the measure weighs, exact. A USDA half cup chopped at 80 g is 160 g for one cup.",
+            "$ref": "#/components/schemas/Fraction"
+          }
+        },
+        "description": "The portion a line\u0027s weight was worked out from, for one of its measure."
       },
       "WishConflictDetail": {
         "required": [

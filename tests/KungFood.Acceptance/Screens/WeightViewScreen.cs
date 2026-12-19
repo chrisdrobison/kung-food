@@ -41,7 +41,7 @@ public sealed class WeightViewScreen(Device device)
         await Expect(line.Locator("[data-weight-estimate]")).ToHaveCountAsync(estimate ? 1 : 0);
         if (estimate)
         {
-            await Expect(line.GetByRole(AriaRole.Img))
+            await Expect(line.Locator("[data-weight-estimate]"))
                 .ToHaveAttributeAsync(
                     "aria-label",
                     $"about {amount[1..].Replace(" oz", " ounces")}, estimated"

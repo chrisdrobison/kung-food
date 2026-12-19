@@ -6,7 +6,7 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 
 const props = defineProps<{ recipeId: string }>()
-const { status, data: recipe, failure, fromCache, retry } = useRecipe(props.recipeId)
+const { status, data: recipe, failure, fromCache, retry, reload } = useRecipe(props.recipeId)
 const notFound = computed(() => failure.value?.kind === 'notFound')
 </script>
 
@@ -15,7 +15,7 @@ const notFound = computed(() => failure.value?.kind === 'notFound')
     <AppAlert v-if="fromCache" tone="caution" class="m-4 md:mx-6">
       Showing the copy saved on this device. You may be offline.
     </AppAlert>
-    <RecipeView :key="recipe.id" :recipe="recipe" :offline="fromCache" />
+    <RecipeView :key="recipe.id" :recipe="recipe" :offline="fromCache" @corrected="reload" />
   </div>
   <div v-else class="p-4 md:p-6">
     <h1 class="text-2xl font-semibold">{{ notFound ? 'Recipe not found' : status === 'loading' ? 'Loading recipe…' : 'Could not load the recipe' }}</h1>

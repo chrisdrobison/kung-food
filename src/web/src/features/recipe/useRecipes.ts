@@ -10,21 +10,22 @@ function useLoaded<T, R>(load: () => Promise<Loaded<T>>, map: (data: T) => R) {
   const failure = ref<Failure | null>(null)
   const fromCache = ref(false)
 
-  async function run() {
-    status.value = 'loading'
+  async function run(quietly = false) {
+    if (!quietly) status.value = 'loading'
     try {
       const loaded = await load()
       data.value = map(loaded.data)
       fromCache.value = loaded.fromCache
       status.value = 'ready'
     } catch (error) {
+      if (quietly && data.value) return
       failure.value = failureOf(error)
       status.value = 'failed'
     }
   }
 
   void run()
-  return { status, data, failure, fromCache, retry: run }
+  return { status, data, failure, fromCache, retry: () => run(), reload: () => run(true) }
 }
 
 /** The household's recipes, in the order the API gives them. */

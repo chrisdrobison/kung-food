@@ -143,6 +143,41 @@ public class RecipesOverTheApi
     }
 
     [Test]
+    public async Task A_line_weighed_by_the_households_own_weight_says_household_and_is_no_estimate()
+    {
+        using var site = Site();
+        var line = new IngredientLine(
+            Guid.NewGuid(),
+            "1 cup sifted onion",
+            Quantity.Exact(new Rational(1), Unit.Cup),
+            "onion",
+            null
+        );
+        var recipe = (
+            Bare() with
+            {
+                IngredientGroups = [new IngredientGroup(Guid.NewGuid(), null, [line])],
+            }
+        )
+            .WithKnownFoods(FoodSeed.Catalogue())
+            .WithHouseholdWeights([new HouseholdFoodWeight("onion", "cup", null, 150)]);
+        site.Bus.WhenInvokedMessageOf<GetRecipe>().RespondWith(Result.Ok(recipe));
+
+        var read = await site.Client(Sam).GetFromJsonAsync<JsonElement>($"{Root}/{RecipeId}");
+
+        await Assert
+            .That(
+                read.GetProperty("ingredientGroups")[0]
+                    .GetProperty("lines")[0]
+                    .GetProperty("weight")
+                    .GetRawText()
+            )
+            .IsEqualTo(
+                """{"grams":{"numerator":150,"denominator":1},"gramsTo":null,"source":"household","estimate":false,"basis":{"measure":"cup","preparation":null,"grams":{"numerator":150,"denominator":1}}}"""
+            );
+    }
+
+    [Test]
     public async Task Reading_a_recipe_is_a_200_with_its_lines_known_foods_weights_step_links_and_facts()
     {
         using var site = Site();
@@ -229,7 +264,7 @@ public class RecipesOverTheApi
         await Assert
             .That(lines[0].GetProperty("weight").GetRawText())
             .IsEqualTo(
-                """{"grams":{"numerator":250,"denominator":1},"gramsTo":null,"source":"usda","estimate":true}"""
+                """{"grams":{"numerator":250,"denominator":1},"gramsTo":null,"source":"usda","estimate":true,"basis":{"measure":"cup","preparation":null,"grams":{"numerator":125,"denominator":1}}}"""
             );
         await Assert
             .That(lines[1].GetProperty("knownFood").GetRawText())
