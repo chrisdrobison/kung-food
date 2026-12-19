@@ -16,7 +16,7 @@ Importing recipes (`Features/ImportingRecipes.feature`): a member pastes the add
 
 The first journey (`Features/SigningIn.feature`): a new person creates an account with a passkey and lands on the signed-in home screen, then signs out and signs back in. The home screen is the recipes page today. The app shows no household name, so the journey proves the session by the display name in the account menu and the app shell around it.
 
-Recipe photos (`Features/RecipePhotos.feature`): a member adds a photo (a fixture JPEG) to a recipe, waits while it is prepared, sees it on the recipe and as a thumbnail in the list, and removes it after confirming (`Screens/RecipePhotoScreen.cs`).
+Recipe photos (`Features/RecipePhotos.feature`): a member adds a photo (a fixture JPEG) to a recipe, waits while it is prepared, sees it on the recipe and as a thumbnail in the list, and removes it after confirming (`Screens/RecipePhotoScreen.cs`); a second scenario holds a photo stored sideways (EXIF orientation 6, 960 by 720), turns it left in Crop and rotate, saves, and sees the recipe's photo 960 wide and 720 high, the only test of the real canvas encode.
 
 Searching recipes (`Features/SearchingRecipes.feature`): a member with two recipes searches a misspelled ingredient, sees the matching recipe with its match line, clears the search and sees both; a search nothing matches says so and offers **Clear** (`Screens/SearchScreen.cs`).
 

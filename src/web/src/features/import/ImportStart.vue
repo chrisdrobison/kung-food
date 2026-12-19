@@ -11,8 +11,10 @@ import AppFileInput from '@/ui/AppFileInput.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import TakePhotoButton from '@/features/photo-edit/TakePhotoButton.vue'
 import ImportBookmark from './ImportBookmark.vue'
 import ImportFromDrive from './ImportFromDrive.vue'
+import ImportFilePreview from './ImportFilePreview.vue'
 import ImportQueue from './ImportQueue.vue'
 import { sharedImportOf } from './sharedImport'
 import { fileRefusal, loadDriveSettings, startFileImportOf, startImportOf, startTextImportOf, textMaxLength } from './importSource'
@@ -29,6 +31,7 @@ const queue = ref<{ refresh: () => Promise<void> } | null>(null)
 const url = ref('')
 const text = ref('')
 const file = ref<File | null>(null)
+const taken = ref<File | null>(null)
 const error = ref<string>()
 const alert = ref<string>()
 const working = ref(false)
@@ -40,6 +43,12 @@ if (shared) {
   text.value = shared.text
 }
 if (['title', 'text', 'url'].some((key) => key in route.query)) void router.replace({ name: 'import-start', query: {} })
+
+watch(taken, (photo) => {
+  if (!photo) return
+  file.value = photo
+  taken.value = null
+})
 
 watch(
   [file, source],
@@ -144,8 +153,10 @@ async function submit() {
           accept=".pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.paprikarecipes,.paprikarecipe"
           :error="error"
         />
+        <TakePhotoButton v-if="source === 'file'" v-model="taken" class="-ml-(--kf-px) sm:mt-6.5" />
         <AppButton :class="source === 'file' ? 'sm:mt-6.5' : 'sm:mt-6'" type="submit" :label="source === 'file' ? 'Import file' : 'Import recipe'" :loading="working" />
       </div>
+      <ImportFilePreview v-if="source === 'file'" v-model:file="file" />
       <template v-else-if="source === 'text'">
         <AppTextarea v-model="text" label="Recipe text" name="text" :rows="12" :error="error" />
         <AppButton type="submit" label="Import recipe" :loading="working" />

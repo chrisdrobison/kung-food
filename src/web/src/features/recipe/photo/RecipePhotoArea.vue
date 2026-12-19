@@ -6,6 +6,8 @@ import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
 import AppPhoto from '@/ui/AppPhoto.vue'
+import CropPhotoButton from '@/features/photo-edit/CropPhotoButton.vue'
+import TakePhotoButton from '@/features/photo-edit/TakePhotoButton.vue'
 import { photoAccept } from './recipePhoto'
 import type { HeldPhoto } from './useHeldPhoto'
 import { useRecipePhoto } from './useRecipePhoto'
@@ -18,10 +20,13 @@ const { facts } = useRecipePhoto(props.recipeId ?? '', props.photo)
 const chosen = ref<File | null>(null)
 const previewBroken = ref(false)
 
-watch(chosen, (file) => {
-  if (!file) return
-  props.held?.choose(file)
+const taken = ref<File | null>(null)
+
+watch([chosen, taken], ([file, photo]) => {
+  if (!file && !photo) return
+  props.held?.choose((file ?? photo)!)
   chosen.value = null
+  taken.value = null
 })
 watch(
   () => props.held?.previewUrl.value,
@@ -107,6 +112,8 @@ const previewable = computed(() => !previewBroken.value && !/hei[cf]/i.test(`${h
             :accept="photoAccept"
             name="photo"
           />
+          <TakePhotoButton v-model="taken" />
+          <CropPhotoButton v-if="holding && previewable && held?.previewUrl.value" :file="holding" @use="held.choose($event)" />
           <AppButton v-if="holding" class="whitespace-nowrap" variant="quiet" label="Discard new photo" @click="held.discard()" />
           <AppButton v-else-if="removing" class="whitespace-nowrap" variant="quiet" label="Keep the photo" @click="held.keep()" />
           <AppButton v-else-if="facts" class="whitespace-nowrap" variant="quiet" label="Remove photo" @click="held.markRemoval()" />

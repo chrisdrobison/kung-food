@@ -30,3 +30,5 @@ One rule for the editor: nothing is stored until Save, photo included. The sente
 
 1. **Sending the photo in the recipe request.** It would change the API and the recipe's versions, which ADR 0033 keeps apart from the photo.
 2. **Keeping the immediate send and only adding a photo to a new recipe.** The editor would keep two rules.
+
+Added later: see [ADR 0128](0128-crop-and-rotate-in-the-browser.md): the held photo can be taken with the camera and cropped and rotated before Save.
