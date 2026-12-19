@@ -2,7 +2,14 @@ namespace KungFood.Kitchen.Tests;
 
 public class AnchorScaleTests
 {
-    public static IEnumerable<AnchorFixtureRow> Rows() => AnchorFixtures.Rows;
+    public static IEnumerable<AnchorFixtureRow> Rows() =>
+        AnchorFixtures.Rows.Where(r => r.By == "unit");
+
+    public static IEnumerable<AnchorFixtureRow> WeightRows() =>
+        AnchorFixtures.Rows.Where(r => r.By == "weight");
+
+    public static IEnumerable<AnchorFixtureRow> EachRows() =>
+        AnchorFixtures.Rows.Where(r => r.By == "each");
 
     [Test]
     [MethodDataSource(nameof(Rows))]
@@ -10,6 +17,45 @@ public class AnchorScaleTests
     {
         var factor = AnchorScale.Factor(row.Line, row.Have, row.HaveUnit);
 
+        await Assert.That(factor).IsEqualTo(row.ExpectedFactor).Because($"row '{row.Id}' factor");
+        if (factor is { } found)
+        {
+            await Assert
+                .That(AnchorScale.Offer(found))
+                .IsEqualTo(row.ExpectedOffer)
+                .Because($"row '{row.Id}' offer");
+        }
+        else
+        {
+            await Assert.That(row.Refused).IsTrue().Because($"row '{row.Id}' is refused");
+        }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(WeightRows))]
+    public async Task Every_by_weight_row_scales_as_the_golden_table_says(AnchorFixtureRow row)
+    {
+        var factor = AnchorScale.FactorByWeight(
+            row.Line,
+            row.Have,
+            row.HaveUnit!,
+            row.PerLine!.Value
+        );
+
+        await AssertRow(row, factor);
+    }
+
+    [Test]
+    [MethodDataSource(nameof(EachRows))]
+    public async Task Every_by_each_row_scales_as_the_golden_table_says(AnchorFixtureRow row)
+    {
+        var factor = AnchorScale.FactorByEach(row.Line, row.Have, row.PerLine!.Value);
+
+        await AssertRow(row, factor);
+    }
+
+    private static async Task AssertRow(AnchorFixtureRow row, Rational? factor)
+    {
         await Assert.That(factor).IsEqualTo(row.ExpectedFactor).Because($"row '{row.Id}' factor");
         if (factor is { } found)
         {

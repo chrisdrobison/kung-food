@@ -35,6 +35,8 @@ public static class AnchorFixtures
             Line(row.GetProperty("line")),
             Fraction(have.GetProperty("amount")),
             have.TryGetProperty("unit", out var unit) ? Unit.Find(unit.GetString()!) : null,
+            row.TryGetProperty("by", out var by) ? by.GetString()! : "unit",
+            Optional(row, "lineGrams") ?? Optional(row, "each"),
             expect.TryGetProperty("refused", out var refused) && refused.GetBoolean(),
             Optional(expect, "factor"),
             Optional(expect, "offer")

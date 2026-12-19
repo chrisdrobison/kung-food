@@ -10,6 +10,11 @@ const line = (id: string, text: string, quantity: Quantity | null): Ingredient =
 const chicken = line('chicken', '1 1/2 lb chicken thighs', exact(ratio(3n, 2n), findUnit('lb')))
 const stock = line('stock', '1 cup chicken stock', exact(ratio(1n), findUnit('cup')))
 const eggs = line('eggs', '2 eggs', exact(ratio(2n)))
+const withWeight = (ingredient: Ingredient, weight: Ingredient['weight']): Ingredient => ({ ...ingredient, weight })
+const largeEggs = line('large-eggs', '3 large eggs', exact(ratio(3n)))
+const breasts = line('breasts', '2 chicken breasts', exact(ratio(2n)))
+const flour = line('flour', '2 cups all-purpose flour', exact(ratio(2n), findUnit('cup')))
+const broth = line('broth', '1 cup broth', exact(ratio(1n), findUnit('cup')))
 const salt = line('salt', 'salt to taste', toTaste())
 const groups = (...ingredients: Ingredient[]): IngredientGroup[] => [{ id: 'g', title: null, ingredients }]
 
@@ -134,7 +139,7 @@ describe('Scale from what you have', () => {
     await pick('select[name="ingredient"]', 'stock')
 
     const select = labelled('select[name="unit"]') as HTMLSelectElement
-    expect([...select.options].map((option) => option.textContent)).toEqual(['tsp', 'tbsp', 'cup', 'fl oz', 'mL', 'L'])
+    expect([...select.options].map((option) => option.textContent)).toEqual(['tsp', 'tbsp', 'cup', 'fl oz', 'mL', 'L', 'oz', 'lb', 'g', 'kg'])
     expect(select.value).toBe('cup')
   })
 
@@ -150,11 +155,14 @@ describe('Scale from what you have', () => {
     expect(scale.value).toBe('3/2')
   })
 
-  it('has no unit for a count', async () => {
+  it('starts a count on count and scales as before, with no weight field', async () => {
     const scale = mountScale(groups(eggs))
     await openDialog()
 
-    expect(dialog()!.querySelector('select[name="unit"]')).toBeNull()
+    const select = labelled('select[name="unit"]') as HTMLSelectElement
+    expect([...select.options].map((option) => option.textContent)).toEqual(['count', 'oz', 'lb', 'g', 'kg'])
+    expect(select.value).toBe('')
+    expect(dialog()!.querySelector('input[name="each"]')).toBeNull()
 
     await type('3')
     button('Scale').click()
@@ -200,5 +208,108 @@ describe('Scale from what you have', () => {
     await flushPromises()
 
     expect(scale.value).toBe('1')
+  })
+
+  describe('from a weight, for a count or a volume line', () => {
+    const says = () => dialog()!.querySelector('[data-scale-from-says]')!.textContent!.replace(/\s+/g, ' ').trim()
+    const each = () => dialog()!.querySelector('input[name="each"]') as HTMLInputElement | null
+
+    async function typeEach(value: string) {
+      each()!.value = value
+      each()!.dispatchEvent(new Event('input'))
+      await flushPromises()
+    }
+
+    it('uses the line weight, with ~ and an accessible name for a USDA estimate', async () => {
+      mountScale(groups(withWeight(largeEggs, { grams: ratio(150n) })))
+      await openDialog()
+      await pick('select[name="unit"]', 'g')
+      await type('225')
+
+      expect(says()).toBe("Scales the recipe by 1½×, taking the recipe's amount as ~150 g.")
+      expect(dialog()!.querySelector('[data-scale-from-says] [role="img"]')!.getAttribute('aria-label')).toBe('about 150 g, estimated')
+      expect(dialog()!.querySelector('input[name="each"]')).toBeNull()
+    })
+
+    it('shows the weight in ounces for a volume line, and offers to round', async () => {
+      mountScale(groups(withWeight(flour, { grams: ratio(250n) })))
+      await openDialog()
+      await pick('select[name="unit"]', 'oz')
+      await type('9')
+
+      expect(says()).toContain("taking the recipe's amount as ~9 oz")
+      expect(buttons()).toEqual(['Cancel', 'Round to 1×', 'Scale exactly'])
+    })
+
+    it('shows a household weight with no ~', async () => {
+      mountScale(groups(withWeight(largeEggs, { grams: ratio(180n), source: 'household' })))
+      await openDialog()
+      await pick('select[name="unit"]', 'g')
+      await type('270')
+
+      expect(says()).toBe("Scales the recipe by 1½×, taking the recipe's amount as 180 g.")
+      expect(dialog()!.querySelector('[data-scale-from-says] [role="img"]')).toBeNull()
+    })
+
+    it('asks what one weighs when the line has no weight, then scales and offers', async () => {
+      const scale = mountScale(groups(breasts))
+      await openDialog()
+      await pick('select[name="unit"]', 'lb')
+      await type('2.3')
+
+      expect(dialog()!.textContent).toContain('What one weighs')
+      expect(dialog()!.querySelector('[data-field-suffix]')!.textContent).toBe('lb')
+      expect(dialog()!.querySelector('[data-scale-from-says]')).toBeNull()
+
+      await typeEach('3/4')
+
+      expect(says()).toBe('Scales the recipe by about 1½× (23/15).')
+      expect(buttons()).toEqual(['Cancel', 'Round to 1½×', 'Scale exactly'])
+      button('Round to 1½×').click()
+      await flushPromises()
+      expect(scale.value).toBe('3/2')
+    })
+
+    it('names the volume unit in the field and takes the chosen weight unit as its suffix', async () => {
+      mountScale(groups(broth))
+      await openDialog()
+      await pick('select[name="unit"]', 'g')
+
+      expect(dialog()!.textContent).toContain('What 1 cup weighs')
+      expect(dialog()!.querySelector('[data-field-suffix]')!.textContent).toBe('g')
+    })
+
+    it.each(['abc', '0', '-1'])('says "%s" is not a weight, and Scale does nothing', async (typed) => {
+      const scale = mountScale(groups(breasts))
+      await openDialog()
+      await pick('select[name="unit"]', 'lb')
+      await type('2.3')
+      await typeEach(typed)
+
+      expect(dialog()!.textContent).toContain('Enter a weight above zero, such as 8 or 1/2.')
+      expect(dialog()!.querySelector('[data-scale-from-says]')).toBeNull()
+      expect((button('Scale') as HTMLButtonElement).disabled).toBe(true)
+      expect(scale.value).toBe('1')
+    })
+
+    it('keeps the line unit for a count with a weight on file when count is chosen', async () => {
+      const scale = mountScale(groups(withWeight(breasts, { grams: ratio(300n) })))
+      await openDialog()
+      await type('3')
+
+      expect(dialog()!.textContent).toContain('Scales the recipe by 1½×.')
+      expect(dialog()!.textContent).not.toContain('taking')
+      button('Scale').click()
+      await flushPromises()
+      expect(scale.value).toBe('3/2')
+    })
+
+    it('offers only the weight units for a weight line', async () => {
+      mountScale(groups(chicken))
+      await openDialog()
+
+      const select = labelled('select[name="unit"]') as HTMLSelectElement
+      expect([...select.options].map((option) => option.textContent)).toEqual(['oz', 'lb', 'g', 'kg'])
+    })
   })
 })

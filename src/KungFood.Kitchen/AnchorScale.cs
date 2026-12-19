@@ -35,6 +35,33 @@ public static class AnchorScale
     }
 
     /// <summary>
+    /// A weight on hand over the line's weight in grams, for a line written as a count or a volume.
+    /// Nothing for a to-taste line, a line of zero, a line that is itself a weight, an amount on hand of zero or less, a unit that is not a weight, or a line weight of zero or less.
+    /// </summary>
+    public static Rational? FactorByWeight(
+        Quantity line,
+        Rational have,
+        Unit haveUnit,
+        Rational lineGrams
+    ) =>
+        Countable(line)
+        && have.Sign > 0
+        && haveUnit.Dimension == Dimension.Mass
+        && lineGrams.Sign > 0
+            ? have * haveUnit.ToBase / lineGrams
+            : null;
+
+    /// <summary>
+    /// A weight on hand over the line's low end times the weight of one, both in the same weight unit, for a line written as a count or a volume.
+    /// Nothing for the cases <see cref="FactorByWeight"/> refuses, or a weight of one of zero or less.
+    /// </summary>
+    public static Rational? FactorByEach(Quantity line, Rational have, Rational each) =>
+        Countable(line) && have.Sign > 0 && each.Sign > 0 ? have / (line.Lo * each) : null;
+
+    private static bool Countable(Quantity line) =>
+        line.Kind != QuantityKind.ToTaste && line.Lo.Sign > 0 && line.Dimension != Dimension.Mass;
+
+    /// <summary>
     /// The multiplier to offer for a factor: the nearest of ¼, ⅓, ½, ⅔, ¾ and every half from 1 to 10, when it is not the factor itself and is within a tenth of it. Two equally near give the smaller.
     /// </summary>
     public static Rational? Offer(Rational factor)

@@ -21,6 +21,20 @@ export function anchorFactor(line: Quantity, have: Ratio, haveUnit?: Unit): Rati
   return divide(multiply(have, haveUnit.toBase), multiply(line.lo, line.unit.toBase))
 }
 
+const countable = (line: Quantity) => line.kind !== 'toTaste' && sign(line.lo) > 0 && line.unit?.dimension !== 'mass'
+
+/** A weight on hand over the line's grams, for a line written as a count or a volume; null when either side cannot be compared. */
+export function anchorFactorByWeight(line: Quantity, have: Ratio, haveUnit: Unit, lineGrams: Ratio): Ratio | null {
+  if (!countable(line) || sign(have) <= 0 || haveUnit.dimension !== 'mass' || sign(lineGrams) <= 0) return null
+  return divide(multiply(have, haveUnit.toBase), lineGrams)
+}
+
+/** A weight on hand over the line's low end times the weight of one, both in one weight unit; null when either side cannot be compared. */
+export function anchorFactorByEach(line: Quantity, have: Ratio, each: Ratio): Ratio | null {
+  if (!countable(line) || sign(have) <= 0 || sign(each) <= 0) return null
+  return divide(have, multiply(line.lo, each))
+}
+
 const distance = (a: Ratio, b: Ratio) => {
   const difference = subtract(a, b)
   return sign(difference) < 0 ? subtract(b, a) : difference
