@@ -35,7 +35,7 @@ Feature: Connecting Claude
     Given "Casey Cook" has created an account and is signed in
     When I open my account
     And I make an access token named "Recipe helper" that can add and change recipes
-    Then asking the MCP server for its tools with the token lists 9 tools
+    Then asking the MCP server for its tools with the token lists 10 tools
     When I ask the MCP server with the token to save the recipe "Smoky lentil stew" with the ingredient "2 cups brown lentils, rinsed" and the step "Simmer for 25 minutes."
     And I open my recipes
     Then I see 1 recipe titled "Smoky lentil stew"

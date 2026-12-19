@@ -1011,6 +1011,37 @@ public static class ImportsHandlers
         return Result.Ok(import);
     }
 
+    private static readonly TimeSpan AwaitPoll = TimeSpan.FromMilliseconds(500);
+
+    public static async Task<Result<Import>> Handle(
+        AwaitImport query,
+        IImportRepository imports,
+        IBlobStore blobs,
+        IDocumentText documents,
+        IPaprikaRecipes paprika,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var started = clock.GetTimestamp();
+        while (
+            await imports.FindAsync(query.Caller.HouseholdId, query.ImportId, cancellationToken)
+                is { Status: ImportStatus.Queued or ImportStatus.Fetched }
+            && query.MaxWait - clock.GetElapsedTime(started) is var left
+            && left > TimeSpan.Zero
+        )
+            await Task.Delay(left < AwaitPoll ? left : AwaitPoll, clock, cancellationToken);
+
+        return await Handle(
+            new GetImport(query.Caller, query.ImportId),
+            imports,
+            blobs,
+            documents,
+            paprika,
+            cancellationToken
+        );
+    }
+
     private static bool Chosen(Import child) =>
         child.Status is not (ImportStatus.Discarded or ImportStatus.RecipeDeleted);
 
