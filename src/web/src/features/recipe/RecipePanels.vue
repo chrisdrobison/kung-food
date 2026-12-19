@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { RecipePantryFitDetail } from '@/api'
 import { todayLocal } from '@/features/cookLog/cookLog'
@@ -10,18 +10,27 @@ import AppIcon from '@/ui/AppIcon.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
+import CorrectWeightDialog from './CorrectWeightDialog.vue'
 import IngredientAmount from './IngredientAmount.vue'
 import RecipeScale from './RecipeScale.vue'
 import { factorWords } from './servings'
 import { multiply, ratioToString } from '@/kitchen'
 import { foodNote, ingredientLabel, ingredientShown, isScale, parseScale, stepPieces, unitOptions, weightNote, weightUnitOptions, type Ingredient, type Recipe, type UnitView, type WeightUnit } from './recipeView'
 
-const props = withDefaults(defineProps<{ recipe: Recipe; fit?: RecipePantryFitDetail | null; linkRecipes?: boolean }>(), { linkRecipes: true })
+const props = withDefaults(defineProps<{ recipe: Recipe; fit?: RecipePantryFitDetail | null; linkRecipes?: boolean; correctWeights?: boolean }>(), { linkRecipes: true, correctWeights: false })
+const emit = defineEmits<{ corrected: [] }>()
 const scale = defineModel<string>('scale', { required: true })
 const units = defineModel<UnitView>('units', { required: true })
 const weightUnit = defineModel<WeightUnit>('weightUnit', { required: true })
 
 const factor = computed(() => parseScale(scale.value))
+
+const correcting = ref<Ingredient | null>(null)
+const correctOpen = ref(false)
+const correct = (ingredient: Ingredient) => {
+  correcting.value = ingredient
+  correctOpen.value = true
+}
 
 /** How much of the linked recipe the line asks for at this page's scale, or null when the line has no factor or it is not a scale the app can keep. */
 const subRecipeTimes = (ingredient: Ingredient) => {
@@ -110,7 +119,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
             :aria-describedby="ingredient.knownFood ? `food-${ingredient.id}` : undefined"
             class="flex flex-wrap gap-x-3 py-2"
           >
-            <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" />
+            <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" :correcting="correctWeights" @correct="correct(ingredient)" />
             <div class="min-w-0 flex-1">
               <span data-name>{{ ingredientLabel(ingredient) }}</span>
               <span v-if="ingredientShown(ingredient, factor, units, weightUnit).tasteAdjust" data-taste-adjust class="block text-sm text-ink-muted">taste and adjust</span>
@@ -140,6 +149,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
           </li>
         </ul>
       </section>
+      <CorrectWeightDialog v-if="correctWeights" v-model:open="correctOpen" :ingredient="correcting" @changed="emit('corrected')" />
     </template>
     <template #method>
       <section v-for="group in stepGroups" :key="group.id" class="mb-5">

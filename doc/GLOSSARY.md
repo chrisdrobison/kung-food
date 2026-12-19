@@ -71,6 +71,8 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Preparation | A word in a line that changes what a measure weighs, such as chopped ([ADR 0046](decisions/0046-food-weights.md)). |
 | Unsized default | The count measure a line with no size word is taken to mean for a food ([ADR 0046](decisions/0046-food-weights.md)). Type: `Food.Unsized`. |
 | Weight estimate | The grams of a line worked out from its food's portions when a recipe is read, never stored ([ADR 0046](decisions/0046-food-weights.md)). Type: `FoodWeight`. |
+| Household weight | What one measure of a food weighs in a household's own kitchen. It replaces USDA's portions for that household, shows with no `~` and is never an estimate ([ADR 0130](decisions/0130-household-food-weights.md)). Types: `HouseholdFoodWeight`, `WeightSource.Household`. |
+| Weight basis | The portion a line's weight was worked out from, for one of its measure: USDA's half cup chopped at 80 g is a cup, chopped, at 160 g ([ADR 0130](decisions/0130-household-food-weights.md)). Type: `WeightBasis`. |
 | Kitchen engine | The pure C# library (`KungFood.Kitchen`) that does all quantity maths. It is the authority; the TypeScript port must match it. |
 | Quantity | An exact amount with a unit, a kind and a dimension. Stored exact; rounded only at display time. |
 | Quantity kind | Exact, Range, Approximate or ToTaste. |

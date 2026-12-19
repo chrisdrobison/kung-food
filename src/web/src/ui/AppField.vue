@@ -26,6 +26,8 @@ withDefaults(
     step?: number
     inputmode?: 'numeric' | 'decimal'
     inputAttrs?: Record<string, string>
+    /** A unit shown inside the input at its end, such as `g`. */
+    suffix?: string
   }>(),
   { type: 'text' },
 )
@@ -51,6 +53,10 @@ withDefaults(
       size="md"
       class="w-full"
       :ui="{ base: [hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'px-(--kf-px) text-(length:--kf-field-text)', inputClass] }"
-    />
+    >
+      <template v-if="suffix" #trailing
+        ><span class="text-ink-muted" aria-hidden="true" data-field-suffix>{{ suffix }}</span></template
+      >
+    </UInput>
   </UFormField>
 </template>

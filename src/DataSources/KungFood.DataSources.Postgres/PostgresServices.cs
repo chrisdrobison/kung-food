@@ -70,6 +70,7 @@ public static class PostgresServices
         builder.Services.AddScoped<ICookLogRepository, CookLogRepository>();
         builder.Services.AddScoped<IShoppingListRepository, ShoppingListRepository>();
         builder.Services.AddScoped<IPantryRepository, PantryRepository>();
+        builder.Services.AddScoped<IHouseholdFoodWeightRepository, HouseholdFoodWeightRepository>();
         builder.Services.AddScoped<IWeekPlanRepository, WeekPlanRepository>();
         builder.Services.AddScoped<ICalendarFeedRepository, CalendarFeedRepository>();
         builder.Services.AddScoped<IAccessTokenRepository, AccessTokenRepository>();

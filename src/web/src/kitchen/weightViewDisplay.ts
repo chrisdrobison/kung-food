@@ -13,12 +13,16 @@ import { usWeightAmount } from './usWeightDisplay'
 export interface EstimatedWeight {
   readonly grams: Ratio
   readonly gramsTo?: Ratio
+  /** Whose weight it is; absent is USDA's, an estimate. */
+  readonly source?: 'usda' | 'household'
 }
 
 export interface WeightViewAmount {
   readonly shown: DisplayedQuantity
   readonly isEstimate: boolean
-  /** The shown text; an estimate begins with "~". */
+  /** True when the shown amount is the line's weight, whoever's it is; false when the line shows as the unit view shows it. */
+  readonly weighed: boolean
+  /** The shown text; an estimate (USDA's weight, not the household's) begins with "~". */
   readonly text: string
 }
 
@@ -40,7 +44,7 @@ function weightShown(estimate: EstimatedWeight, factor: Ratio, units: UnitSystem
 /**
  * Shows an ingredient line by weight, in grams (`metric`) or ounces and pounds (`us`). A stated weight is shown as
  * that unit system's view shows it. A volume under one US tablespoon after scaling stays a volume. Otherwise an
- * estimated weight, linear in the amount, is scaled and shown as a weight in those units and marked as an estimate.
+ * estimated weight, linear in the amount, is scaled and shown as a weight in those units and marked as an estimate unless it is the household's own.
  * A line with no weight shows as the unit system's view shows it, a count by its scale mode.
  */
 export function weightViewAmount(
@@ -54,8 +58,11 @@ export function weightViewAmount(
   const scaled = scaleQuantity(quantity, factor)
   if (estimate && scaled.kind !== 'toTaste' && scaled.unit?.dimension !== 'mass' && !underATablespoon(scaled)) {
     const shown = weightShown(estimate, factor, units)
-    if (shown) return { shown, isEstimate: true, text: `~${renderDisplayed(shown)}` }
+    if (shown) {
+      const isEstimate = estimate.source !== 'household'
+      return { shown, isEstimate, weighed: true, text: `${isEstimate ? '~' : ''}${renderDisplayed(shown)}` }
+    }
   }
   const shown = displayScaled(quantity, factor, mode, units, tolerance)
-  return { shown, isEstimate: false, text: renderDisplayed(shown) }
+  return { shown, isEstimate: false, weighed: false, text: renderDisplayed(shown) }
 }

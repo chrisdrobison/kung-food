@@ -14,4 +14,50 @@ public static class FoodsHandlers
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) => Result.Ok((await foods.GetAsync(cancellationToken)).Search(query.Text));
+
+    public static async Task<Result<HouseholdFoodWeight>> Handle(
+        SetHouseholdFoodWeight command,
+        IFoodCatalogue foods,
+        IHouseholdFoodWeightRepository weights,
+        CancellationToken cancellationToken
+    )
+    {
+        if ((await foods.GetAsync(cancellationToken)).Find(command.FoodId) is null)
+            return Result.Fail<HouseholdFoodWeight>(new NoSuchFood());
+        if (
+            HouseholdFoodWeights.CheckNames(command.Measure, command.Preparation) is not null
+            || HouseholdFoodWeights.ParseGrams(command.Grams) is not { } grams
+        )
+            return Result.Fail<HouseholdFoodWeight>(new HouseholdWeightInvalid());
+        if (HouseholdFoodWeights.Check(command.Measure, command.Preparation, grams) is not null)
+            return Result.Fail<HouseholdFoodWeight>(new HouseholdWeightOutOfRange());
+
+        var weight = new HouseholdFoodWeight(
+            command.FoodId,
+            command.Measure,
+            command.Preparation,
+            grams
+        );
+        await weights.SaveAsync(command.Caller.HouseholdId, weight, cancellationToken);
+        return Result.Ok(weight);
+    }
+
+    public static async Task<Result> Handle(
+        RemoveHouseholdFoodWeight command,
+        IHouseholdFoodWeightRepository weights,
+        CancellationToken cancellationToken
+    )
+    {
+        if (HouseholdFoodWeights.CheckNames(command.Measure, command.Preparation) is not null)
+            return Result.Fail(new HouseholdWeightInvalid());
+
+        await weights.RemoveAsync(
+            command.Caller.HouseholdId,
+            command.FoodId,
+            command.Measure,
+            command.Preparation,
+            cancellationToken
+        );
+        return Result.Ok();
+    }
 }

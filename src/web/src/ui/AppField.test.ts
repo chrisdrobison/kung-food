@@ -89,4 +89,14 @@ describe('AppField read-only', () => {
     expect(input.disabled).toBe(false)
     expect(input.value).toBe('https://example.test/x')
   })
+
+  it('shows a suffix after the input without making it part of the value', () => {
+    const wrapper = field({ suffix: 'g' })
+    expect(wrapper.root.querySelector('[data-field-suffix]')?.textContent).toBe('g')
+    expect(wrapper.root.querySelector('input')?.value).toBe('')
+  })
+
+  it('shows no suffix by default', () => {
+    expect(field({}).root.querySelector('[data-field-suffix]')).toBeNull()
+  })
 })

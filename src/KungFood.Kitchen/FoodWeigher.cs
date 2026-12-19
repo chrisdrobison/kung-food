@@ -96,7 +96,13 @@ public static class FoodWeigher
     private static FoodWeight Scaled(Quantity amount, WeightPortion portion)
     {
         var perOne = portion.GramsPerOne;
-        return new FoodWeight(amount.Lo * perOne, amount.Hi is { } hi ? hi * perOne : null, true);
+        return new FoodWeight(
+            amount.Lo * perOne,
+            amount.Hi is { } hi ? hi * perOne : null,
+            true,
+            new WeightBasis(portion.Measure, portion.Preparation, perOne),
+            portion.Source
+        );
     }
 
     private static IEnumerable<WeightPortion> Usable(IReadOnlyList<WeightPortion> portions) =>

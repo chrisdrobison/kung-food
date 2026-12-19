@@ -2,6 +2,7 @@ using FluentResults;
 using KungFood.Application.Foods;
 using KungFood.Contracts;
 using KungFood.Domain.Foods;
+using KungFood.Kitchen;
 using KungFood.Web.Auth;
 using KungFood.Web.Mapping;
 using Microsoft.AspNetCore.Authorization;
@@ -42,4 +43,94 @@ public sealed class FoodsController(IMessageBus bus) : ControllerBase
         );
         return Ok((IReadOnlyList<KnownFoodDetail>)[.. found.Value.Select(f => f.ToDetail())]);
     }
+
+    /// <summary>Sets what one measure of a food weighs in the household's kitchen.</summary>
+    /// <remarks>
+    /// The weight replaces USDA's in every recipe of the household and in no other household's. A volume weight (`cup`, `tbsp`, `tsp`, `floz`) is a density and replaces every USDA volume weight of the food with the same preparation, and the household's own volume weight for that preparation, whatever volume measure it was set in. A count weight replaces only the weight with the same measure and preparation. A weight USDA has nothing like is added.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="foodId">The catalogue food's id.</param>
+    /// <param name="request">The measure, the preparation and the grams for one of the measure.</param>
+    /// <response code="200">The weight as kept.</response>
+    /// <response code="400">The measure or preparation is not one we know, or the grams are not a decimal with at most one decimal place (`household-weight-invalid`), or the grams are not plausible: a volume weight is 0.1 to 2.0 g per mL, a count weight is above 0 and at most 5000 g (`household-weight-out-of-range`). Nothing is changed. Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or the catalogue has no such food (`no-such-food`).</response>
+    [HttpPut("{foodId}/weights", Name = "SetHouseholdFoodWeight")]
+    [ProducesResponseType<HouseholdFoodWeightDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<HouseholdFoodWeightDetail>> SetWeight(
+        Guid householdId,
+        string foodId,
+        HouseholdFoodWeightChange request,
+        CancellationToken cancellationToken
+    )
+    {
+        var saved = await bus.InvokeAsync<Result<HouseholdFoodWeight>>(
+            new SetHouseholdFoodWeight(
+                HttpContext.Caller(),
+                foodId,
+                request.Measure,
+                request.Preparation,
+                request.Grams
+            ),
+            cancellationToken
+        );
+        return saved.IsSuccess ? Ok(saved.Value.ToDetail()) : Refused(saved.Errors[0]);
+    }
+
+    /// <summary>Takes back the household's weight of a food, so USDA's applies again.</summary>
+    /// <remarks>For a volume measure it removes the household's volume weight of the food and preparation, whatever volume measure it was set in. Removing a weight the household has not set is not an error.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="foodId">The catalogue food's id.</param>
+    /// <param name="measure">The measure.</param>
+    /// <param name="preparation">The preparation, or none.</param>
+    /// <response code="204">The weight is gone, or there was none.</response>
+    /// <response code="400">The measure or preparation is not one we know (`household-weight-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household.</response>
+    [HttpDelete("{foodId}/weights", Name = "RemoveHouseholdFoodWeight")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> RemoveWeight(
+        Guid householdId,
+        string foodId,
+        [FromQuery] string measure,
+        [FromQuery] string? preparation,
+        CancellationToken cancellationToken
+    )
+    {
+        var removed = await bus.InvokeAsync<Result>(
+            new RemoveHouseholdFoodWeight(HttpContext.Caller(), foodId, measure, preparation),
+            cancellationToken
+        );
+        return removed.IsSuccess ? NoContent() : Refused(removed.Errors[0]);
+    }
+
+    private ActionResult Refused(IError error) =>
+        error switch
+        {
+            NoSuchFood => StatusCode(
+                Problems.NoSuchFood.Status,
+                Problems.NoSuchFood.Refusing("The catalogue has no food with that id.")
+            ),
+            HouseholdWeightInvalid => StatusCode(
+                Problems.HouseholdWeightInvalid.Status,
+                Problems.HouseholdWeightInvalid.Refusing(
+                    "Give a measure and preparation we know, and grams as a decimal with at most one decimal place."
+                )
+            ),
+            HouseholdWeightOutOfRange => StatusCode(
+                Problems.HouseholdWeightOutOfRange.Status,
+                Problems.HouseholdWeightOutOfRange.Refusing(
+                    "That weight is not plausible. A volume weighs 0.1 to 2.0 g per mL; a count weighs more than 0 and at most 5000 g."
+                )
+            ),
+            _ => ModelRefusals.ToProblem(error) is { Status: { } status } model
+                ? StatusCode(status, model)
+                : StatusCode(StatusCodes.Status500InternalServerError),
+        };
 }

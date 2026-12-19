@@ -90,6 +90,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<PantryStock> PantryStocks => Set<PantryStock>();
 
+    public DbSet<HouseholdFoodWeight> HouseholdFoodWeights => Set<HouseholdFoodWeight>();
+
     public DbSet<WeekPlan> WeekPlans => Set<WeekPlan>();
 
     public DbSet<PlannedMeal> PlannedMeals => Set<PlannedMeal>();
@@ -760,6 +762,46 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<PantryLocation>()
                 .WithMany()
                 .HasForeignKey(s => new { s.HouseholdId, s.LocationId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<HouseholdFoodWeight>(weight =>
+        {
+            weight.ToTable("HouseholdFoodWeights", table =>
+                table.HasCheckConstraint("CK_HouseholdFoodWeights_Grams", "\"Grams\" > 0")
+            );
+            weight.HasKey(w => new { w.HouseholdId, w.Id });
+            weight.Property(w => w.FoodId).HasMaxLength(100);
+            weight.Property(w => w.Measure).HasMaxLength(20);
+            weight.Property(w => w.Preparation).HasMaxLength(30);
+            weight.Property(w => w.Grams).HasColumnType("numeric(8,1)");
+            weight
+                .HasIndex(w => new
+                {
+                    w.HouseholdId,
+                    w.FoodId,
+                    w.Measure,
+                    w.Preparation,
+                })
+                .AreNullsDistinct(false)
+                .IsUnique();
+            weight
+                .HasIndex(
+                    w => new
+                    {
+                        w.HouseholdId,
+                        w.FoodId,
+                        w.Preparation,
+                    },
+                    "IX_HouseholdFoodWeights_OneVolume"
+                )
+                .AreNullsDistinct(false)
+                .HasFilter("\"Measure\" IN ('cup', 'tbsp', 'tsp', 'floz')")
+                .IsUnique();
+            weight
+                .HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(w => w.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

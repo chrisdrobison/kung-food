@@ -29,6 +29,21 @@ public sealed record Food(
     /// <summary>How the food's amount behaves when a recipe is scaled.</summary>
     public ScaleMode ScaleMode { get; init; } = ScaleMode.Linear;
 
+    /// <summary>The food with the household's weights for it among its portions; the weights of other foods are ignored.</summary>
+    public Food WithHouseholdWeights(IEnumerable<HouseholdFoodWeight> weights) =>
+        weights.Where(w => w.FoodId == Id).Select(w => w.ToWeightPortion()).ToList()
+            is { Count: > 0 } own
+            ? this with
+            {
+                Portions =
+                [
+                    .. HouseholdPortions
+                        .Merge([.. Portions.Select(p => p.ToWeightPortion())], own)
+                        .Select(FoodPortion.From),
+                ],
+            }
+            : this;
+
     /// <summary>The name, then the other names.</summary>
     public IEnumerable<string> AllNames => OtherNames.Prepend(Name);
 }

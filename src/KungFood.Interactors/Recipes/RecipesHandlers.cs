@@ -240,6 +240,7 @@ public static class RecipesHandlers
         IRecipePhotoRepository photos,
         ICookLogRepository cookLog,
         IFoodCatalogue foods,
+        IHouseholdFoodWeightRepository weights,
         IHouseholdRepository households,
         IEaterRepository eaters,
         CancellationToken cancellationToken
@@ -258,7 +259,12 @@ public static class RecipesHandlers
             cancellationToken
         );
         return Result.Ok(
-            RecipeReading.Marked(found, await foods.GetAsync(cancellationToken), roster) with
+            RecipeReading.Marked(
+                found,
+                await foods.GetAsync(cancellationToken),
+                roster,
+                await weights.ListAsync(householdId, cancellationToken)
+            ) with
             {
                 Photo = await photos.FindAsync(householdId, query.RecipeId, cancellationToken),
                 CookLog = CookLogRules.Summarise(
@@ -272,6 +278,7 @@ public static class RecipesHandlers
         GetScaledRecipe query,
         IRecipeRepository recipes,
         IFoodCatalogue foods,
+        IHouseholdFoodWeightRepository weights,
         CancellationToken cancellationToken
     )
     {
@@ -285,7 +292,13 @@ public static class RecipesHandlers
         if (factor.IsFailed)
             return factor.ToResult<ScaledRecipe>();
 
-        var recipe = found.WithKnownFoods(await foods.GetAsync(cancellationToken));
+        var recipe = await RecipeReading.WithFoodsAsync(
+            found,
+            query.Caller.HouseholdId,
+            foods,
+            weights,
+            cancellationToken
+        );
         return Result.Ok(RecipeScaling.Scale(recipe, factor.Value, query.Units));
     }
 
@@ -339,6 +352,7 @@ public static class RecipesHandlers
         IRecipePhotoRepository photos,
         IImportRepository imports,
         IFoodCatalogue foods,
+        IHouseholdFoodWeightRepository weights,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -407,7 +421,13 @@ public static class RecipesHandlers
         }
 
         await recipes.AddAsync(householdId, recipe, command.Caller.AccountId, cancellationToken);
-        recipe = recipe.WithKnownFoods(await foods.GetAsync(cancellationToken));
+        recipe = await RecipeReading.WithFoodsAsync(
+            recipe,
+            householdId,
+            foods,
+            weights,
+            cancellationToken
+        );
         if (held is not { State: ImportImageState.Kept } image)
             return (Result.Ok(recipe), []);
 
@@ -442,6 +462,7 @@ public static class RecipesHandlers
         IRecipePhotoRepository photos,
         ICookLogRepository cookLog,
         IFoodCatalogue foods,
+        IHouseholdFoodWeightRepository weights,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -468,7 +489,13 @@ public static class RecipesHandlers
 
         var updated = saved.Value;
         return Result.Ok(
-            updated.WithKnownFoods(await foods.GetAsync(cancellationToken)) with
+            await RecipeReading.WithFoodsAsync(
+                updated,
+                householdId,
+                foods,
+                weights,
+                cancellationToken
+            ) with
             {
                 Photo = await photos.FindAsync(householdId, updated.Id, cancellationToken),
                 CookLog = CookLogRules.Summarise(
@@ -485,6 +512,7 @@ public static class RecipesHandlers
         ICookLogRepository cookLog,
         IImportRepository imports,
         IFoodCatalogue foods,
+        IHouseholdFoodWeightRepository weights,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -562,6 +590,7 @@ public static class RecipesHandlers
                     photos,
                     imports,
                     foods,
+                    weights,
                     clock,
                     cancellationToken
                 )
@@ -582,6 +611,7 @@ public static class RecipesHandlers
                 photos,
                 cookLog,
                 foods,
+                weights,
                 clock,
                 cancellationToken
             );
@@ -757,6 +787,7 @@ public static class RecipesHandlers
         IRecipePhotoRepository photos,
         ICookLogRepository cookLog,
         IFoodCatalogue foods,
+        IHouseholdFoodWeightRepository weights,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -800,7 +831,13 @@ public static class RecipesHandlers
             cancellationToken
         )
             ? Result.Ok(
-                restored.WithKnownFoods(await foods.GetAsync(cancellationToken)) with
+                await RecipeReading.WithFoodsAsync(
+                    restored,
+                    householdId,
+                    foods,
+                    weights,
+                    cancellationToken
+                ) with
                 {
                     Photo = await photos.FindAsync(householdId, restored.Id, cancellationToken),
                     CookLog = CookLogRules.Summarise(
