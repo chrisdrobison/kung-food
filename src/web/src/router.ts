@@ -3,6 +3,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 export const routes: RouteRecordRaw[] = [
   { path: '/sign-in', name: 'sign-in', component: () => import('./pages/SignInPage.vue'), meta: { public: true } },
   { path: '/register', name: 'register', component: () => import('./pages/RegisterPage.vue'), meta: { public: true } },
+  { path: '/households/join', name: 'household-join', component: () => import('./pages/HouseholdJoinPage.vue'), meta: { public: true } },
   {
     path: '/forgot-password',
     name: 'forgot-password',

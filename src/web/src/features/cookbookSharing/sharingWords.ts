@@ -11,7 +11,7 @@ export function tokenInHash(hash: string): string | null {
   return token ? token : null
 }
 
-const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+export const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
 
 export const readLine = 'They can read it, and not change it.'
 

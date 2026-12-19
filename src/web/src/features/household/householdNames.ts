@@ -1,7 +1,7 @@
 /** The most characters a household's name can have; the server refuses more. */
 export const maxHouseholdNameLength = 100
 
-export const needsConnectionToRename = 'Renaming needs a connection.'
+export const needsConnectionToChange = 'Changing the household needs a connection.'
 
 /** What is wrong with a name as typed, in the server's words, or null when it can be sent. */
 export function householdNameRefusal(name: string): string | null {
