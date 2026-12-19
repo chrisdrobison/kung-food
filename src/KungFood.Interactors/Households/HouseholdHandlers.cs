@@ -62,4 +62,50 @@ public static class HouseholdHandlers
         await households.RenameAsync(renamed.Id, renamed.Name, cancellationToken);
         return Result.Ok(renamed);
     }
+
+    public static async Task<Result<Household>> Handle(
+        MakeOwner command,
+        IHouseholdRepository households,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            await households.FindAsync(command.Caller.HouseholdId, cancellationToken)
+            is not { } household
+        )
+            return Result.Fail<Household>(new NoSuchHousehold());
+        if (!household.IsOwnedBy(command.Caller.AccountId))
+            return Result.Fail<Household>(new NotAnOwner());
+        if (!household.HasMember(command.AccountId))
+            return Result.Fail<Household>(new NoSuchMember());
+
+        await households.MakeOwnerAsync(household.Id, command.AccountId, cancellationToken);
+        return Result.Ok(household.MadeOwner(command.AccountId));
+    }
+
+    public static async Task<Result<Household>> Handle(
+        StepDown command,
+        IHouseholdRepository households,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            await households.FindAsync(command.Caller.HouseholdId, cancellationToken)
+            is not { } household
+        )
+            return Result.Fail<Household>(new NoSuchHousehold());
+        if (!household.IsOwnedBy(command.Caller.AccountId))
+            return Result.Fail<Household>(new NotAnOwner());
+        if (
+            !household.HasOtherOwner(command.Caller.AccountId)
+            || !await households.StepDownAsync(
+                household.Id,
+                command.Caller.AccountId,
+                cancellationToken
+            )
+        )
+            return Result.Fail<Household>(new LastOwner());
+
+        return Result.Ok(household.SteppedDown(command.Caller.AccountId));
+    }
 }

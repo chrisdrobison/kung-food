@@ -820,7 +820,21 @@ internal static class Problems
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",
         StatusCodes.Status403Forbidden,
-        "A member who is not an owner of the household tried to rename the household or to create, list or revoke its invitations."
+        "A member who is not an owner of the household tried to rename the household, to change who is an owner, or to create, list or revoke its invitations."
+    );
+
+    internal static readonly Problem LastOwner = new(
+        "urn:kungfood:problem:last-owner",
+        "The last owner cannot step down",
+        StatusCodes.Status409Conflict,
+        "The only owner of the household tried to step down, or two owners stepped down at once and this one came second."
+    );
+
+    internal static readonly Problem NoSuchMember = new(
+        "urn:kungfood:problem:no-such-member",
+        "No such member",
+        StatusCodes.Status404NotFound,
+        "The account to make an owner is not a member of the household."
     );
 
     internal static readonly Problem NoSuchInvitation = new(

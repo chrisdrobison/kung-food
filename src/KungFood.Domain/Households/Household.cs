@@ -8,7 +8,25 @@ public sealed record Household(Guid Id, string Name, IReadOnlyList<Member> Membe
     public bool IsOwnedBy(Guid accountId) =>
         Members.Any(m => m.AccountId == accountId && m.Role == HouseholdRole.Owner);
 
+    public bool HasMember(Guid accountId) => Members.Any(m => m.AccountId == accountId);
+
+    public bool HasOtherOwner(Guid accountId) =>
+        Members.Any(m => m.AccountId != accountId && m.Role == HouseholdRole.Owner);
+
+    public Household MadeOwner(Guid accountId) => WithRole(accountId, HouseholdRole.Owner);
+
+    public Household SteppedDown(Guid accountId) => WithRole(accountId, HouseholdRole.Member);
+
     public Household Renamed(string name) => this with { Name = HouseholdRules.CleanName(name) };
+
+    private Household WithRole(Guid accountId, HouseholdRole role) =>
+        this with
+        {
+            Members =
+            [
+                .. Members.Select(m => m.AccountId == accountId ? m with { Role = role } : m),
+            ],
+        };
 
     /// <summary>The household a new account starts with, which it owns.</summary>
     public static Household StartedBy(Account owner, Guid id) =>
