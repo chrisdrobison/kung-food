@@ -22,6 +22,8 @@
     <Project Path="src/DataSources/KungFood.DataSources.PageFetcher/KungFood.DataSources.PageFetcher.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.Postgres/KungFood.DataSources.Postgres.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.RecipePages/KungFood.DataSources.RecipePages.csproj" />
+    <Project Path="src/DataSources/KungFood.DataSources.Blobs/KungFood.DataSources.Blobs.csproj" />
+    <Project Path="src/DataSources/KungFood.DataSources.GoogleCloudStorage/KungFood.DataSources.GoogleCloudStorage.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.S3/KungFood.DataSources.S3.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.SignalR/KungFood.DataSources.SignalR.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.Smtp/KungFood.DataSources.Smtp.csproj" />

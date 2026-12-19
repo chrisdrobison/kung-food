@@ -53,6 +53,14 @@ var storage = builder
     // Healthy once the bucket exists, not when the emulator first answers.
     .WithHttpHealthCheck($"/{blobBucket}", endpointName: "edge");
 
+// Cloud Storage stand-in for the Cloud Storage adapter's contracts; the API stays on S3. The seed folder makes the bucket.
+builder
+    .AddContainer("gcs", "fsouza/fake-gcs-server", "1.56.1")
+    .WithHttpEndpoint(targetPort: 4443, name: "api")
+    .WithArgs("-scheme", "http", "-backend", "memory", "-data", "/seed")
+    .WithBindMount("gcs/seed", "/seed", isReadOnly: true)
+    .WithHttpHealthCheck($"/storage/v1/b/{blobBucket}", endpointName: "api");
+
 // Catches every email the API sends; nothing leaves the machine. The inbox and its REST API are the http endpoint.
 var mail = builder
     .AddContainer("mailpit", "axllent/mailpit", "v1.35.1")

@@ -1,9 +1,9 @@
 using KungFood.Domain.Blobs;
 
-namespace KungFood.DataSources.S3;
+namespace KungFood.DataSources.Blobs;
 
 /// <summary>The one place an object key is composed from a household and a blob id, and read back.</summary>
-internal static class BlobKeys
+public static class BlobKeys
 {
     public const string Prefix = "households/";
 

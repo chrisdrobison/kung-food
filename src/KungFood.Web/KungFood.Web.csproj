@@ -31,7 +31,9 @@
     <ProjectReference Include="../DataSources/KungFood.DataSources.PageFetcher/KungFood.DataSources.PageFetcher.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.Postgres/KungFood.DataSources.Postgres.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.RecipePages/KungFood.DataSources.RecipePages.csproj" />
+    <ProjectReference Include="../DataSources/KungFood.DataSources.Blobs/KungFood.DataSources.Blobs.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.S3/KungFood.DataSources.S3.csproj" />
+    <ProjectReference Include="../DataSources/KungFood.DataSources.GoogleCloudStorage/KungFood.DataSources.GoogleCloudStorage.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.SignalR/KungFood.DataSources.SignalR.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.Smtp/KungFood.DataSources.Smtp.csproj" />
     <ProjectReference Include="../KungFood.Contracts/KungFood.Contracts.csproj" />

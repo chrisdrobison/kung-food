@@ -20,7 +20,9 @@ flowchart TB
 
     subgraph Sources["Data sources"]
         Postgres["DataSources.Postgres"]
+        Blobs["DataSources.Blobs"]
         S3["DataSources.S3"]
+        GoogleCloudStorage["DataSources.GoogleCloudStorage"]
         Imaging["DataSources.Imaging"]
         PageFetcher["DataSources.PageFetcher"]
         Models["DataSources.Models"]
@@ -45,7 +47,9 @@ flowchart TB
     Web --> Contracts
     Web --> Defaults
     Web --> Postgres
+    Web --> Blobs
     Web --> S3
+    Web --> GoogleCloudStorage
     Web --> Imaging
     Web --> PageFetcher
     Web --> Models
@@ -79,6 +83,14 @@ flowchart TB
     GoogleDrive --> Domain
     GoogleDrive --> Kitchen
     GoogleDrive --> Repositories
+    Blobs --> Domain
+    Blobs --> Kitchen
+    Blobs --> Repositories
+    S3 --> Blobs
+    GoogleCloudStorage --> Blobs
+    GoogleCloudStorage --> Domain
+    GoogleCloudStorage --> Kitchen
+    GoogleCloudStorage --> Repositories
     S3 --> Domain
     S3 --> Kitchen
     S3 --> Repositories
@@ -107,7 +119,7 @@ flowchart TB
 
     Vue["Vue web app<br/>src/web"]
     PG[("PostgreSQL")]
-    Blob[("Blob store<br/>S3 API")]
+    Blob[("Blob store<br/>S3 API or Cloud Storage")]
     Mail[("Mail server<br/>SMTP")]
     Codecs["Image codecs<br/>managed, in process"]
     Sites["Public web pages<br/>HTTP, behind the address guards"]
@@ -115,6 +127,7 @@ flowchart TB
     Vue -. "HTTP, generated client" .-> Web
     Postgres -. "EF Core, Npgsql" .-> PG
     S3 -. "S3 API" .-> Blob
+    GoogleCloudStorage -. "Cloud Storage API" .-> Blob
     Smtp -. "MailKit, SMTP" .-> Mail
     Imaging -. "Meziantou.Framework.Imaging" .-> Codecs
     PageFetcher -. "HTTP, public addresses only" .-> Sites

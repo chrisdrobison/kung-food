@@ -1,6 +1,7 @@
 using System.Net;
 using Amazon.S3;
 using Amazon.S3.Model;
+using KungFood.DataSources.Blobs;
 using KungFood.Domain.Blobs;
 using KungFood.Repositories;
 

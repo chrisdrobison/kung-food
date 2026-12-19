@@ -108,6 +108,7 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
         _app = await builder.BuildAsync(cts.Token);
         await _app.StartAsync(cts.Token);
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("api", cts.Token);
+        await _app.ResourceNotifications.WaitForResourceHealthyAsync("gcs", cts.Token);
         await _app.ResourceNotifications.WaitForResourceAsync(
             "web",
             KnownResourceStates.Running,

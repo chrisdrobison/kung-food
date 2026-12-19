@@ -29,10 +29,11 @@ The application's database role, which the migrator creates and the API connects
 
 ### `BlobStore`
 
-The bucket household blobs go in, bound from the `BlobStore` section.
+Which store keeps household blobs and the bucket they go in, bound from the `BlobStore` section.
 
 | Key | Environment variable | Type | Default | Summary |
 |---|---|---|---|---|
+| `BlobStore:Provider` | `BlobStore__Provider` | one of `S3`, `GoogleCloudStorage` | `S3` | Which store keeps household blobs: `S3` for any S3-compatible store, `GoogleCloudStorage` for a Google Cloud Storage or Firebase Storage bucket. |
 | `BlobStore:Bucket` | `BlobStore__Bucket` | string | `blobs` | The name of the bucket. |
 
 ### `ClientMetadata`
@@ -72,6 +73,14 @@ Sign-in with Google. Leave the whole section out and the site has no Google butt
 | `Google:ClientId` | `Google__ClientId` | string | none | The client ID of the OAuth client created in Google Cloud. Set together with `ClientSecret`, or not at all. |
 | `Google:ClientSecret` | `Google__ClientSecret` | string, secret | none | The client secret of the OAuth client created in Google Cloud. Set together with `ClientId`, or not at all. |
 | `Google:Authority` | `Google__Authority` | string | `https://accounts.google.com` | The identity provider to sign in with. Only for pointing sign-in at a stand-in provider; leave it out to use Google. |
+
+### `GoogleCloudStorage`
+
+Where the Cloud Storage client connects, bound from the `GoogleCloudStorage` section.
+
+| Key | Environment variable | Type | Default | Summary |
+|---|---|---|---|---|
+| `GoogleCloudStorage:ServiceUrl` | `GoogleCloudStorage__ServiceUrl` | string | none | The address of a Cloud Storage emulator. Blank talks to Google with Application Default Credentials. |
 
 ### `GoogleDrive`
 

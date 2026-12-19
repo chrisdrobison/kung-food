@@ -9,7 +9,7 @@ namespace KungFood.DataSources.S3;
 
 /// <summary>
 /// Registers the S3 client, configured from the <c>AWS</c> section, the blob store over the
-/// <c>BlobStore</c> bucket, and a health check for the bucket.
+/// <c>BlobStore</c> bucket (see <c>AddKungFoodBlobs</c>), and a health check for the bucket.
 /// </summary>
 public static class S3Services
 {
@@ -22,10 +22,6 @@ public static class S3Services
             (client, _) => ((AmazonS3Config)client).ForcePathStyle = true
         );
 
-        builder.Services.AddSingleton(
-            builder.Configuration.GetSection(BlobStoreOptions.Section).Get<BlobStoreOptions>()
-                ?? new BlobStoreOptions()
-        );
         builder.Services.AddSingleton<S3BlobStore>();
         builder.Services.AddSingleton<IBlobStore>(services =>
             services.GetRequiredService<S3BlobStore>()
