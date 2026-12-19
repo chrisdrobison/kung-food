@@ -1,3 +1,5 @@
+using FluentResults;
+using KungFood.Application.Admin;
 using KungFood.Contracts;
 using KungFood.Domain.Admin;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -6,6 +8,7 @@ using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Wolverine;
 
 namespace KungFood.Web.Auth;
 
@@ -71,6 +74,7 @@ internal static class AuthHosting
                 Respond(context.Response, StatusCodes.Status401Unauthorized);
             options.Events.OnRedirectToAccessDenied = context =>
                 Respond(context.Response, StatusCodes.Status403Forbidden);
+            options.Events.OnSignedIn = SendRecordSignIn;
         });
 
         builder.Services.Configure<CookieAuthenticationOptions>(
@@ -175,6 +179,17 @@ internal static class AuthHosting
         app.UseAuthentication();
         app.UseAuthorization();
         return app;
+    }
+
+    private static async Task SendRecordSignIn(CookieSignedInContext context)
+    {
+        if (context.Principal?.FindAccountId() is { } accountId)
+            await context
+                .HttpContext.RequestServices.GetRequiredService<IMessageBus>()
+                .InvokeAsync<Result>(
+                    new RecordSignIn(accountId),
+                    context.HttpContext.RequestAborted
+                );
     }
 
     private static Task Respond(HttpResponse response, int statusCode)

@@ -66,7 +66,10 @@ export const routes: RouteRecordRaw[] = [
     path: '/admin',
     component: () => import('./layout/AdminLayout.vue'),
     meta: { admin: true },
-    children: [{ path: '', name: 'admin-overview', component: () => import('./pages/AdminOverviewPage.vue') }],
+    children: [
+      { path: '', name: 'admin-overview', component: () => import('./pages/AdminOverviewPage.vue') },
+      { path: 'accounts', name: 'admin-accounts', component: () => import('./pages/AdminAccountsPage.vue') },
+    ],
   },
   ...(import.meta.env.DEV
     ? [{ path: '/ui', name: 'ui-gallery', component: () => import('./pages/UiGalleryPage.vue'), meta: { public: true } }]

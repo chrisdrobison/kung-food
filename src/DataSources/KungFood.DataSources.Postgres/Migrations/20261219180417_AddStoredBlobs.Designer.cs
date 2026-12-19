@@ -85,6 +85,9 @@ partial class _20261219180417_AddStoredBlobs
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<DateTimeOffset?>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<string>("DisplayName")
                     .IsRequired()
                     .HasMaxLength(100)
@@ -94,6 +97,9 @@ partial class _20261219180417_AddStoredBlobs
                     .IsRequired()
                     .HasMaxLength(254)
                     .HasColumnType("citext");
+
+                b.Property<DateTimeOffset?>("LastSignInAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
 

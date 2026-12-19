@@ -126,6 +126,84 @@ export type AddWeekToShoppingListRequest = {
 };
 
 /**
+ * An account in the admin Accounts list.
+ */
+export type AdminAccount = {
+    /**
+     * The account's id.
+     */
+    id: string;
+    /**
+     * Lower-cased.
+     */
+    email: string;
+    /**
+     * What the household calls them.
+     */
+    displayName: string;
+    /**
+     * When the account was made; null when that was not kept, for an account made before it was.
+     */
+    createdAt: null | string;
+    /**
+     * When the account last signed in; null when it has not since the time was kept.
+     */
+    lastSignInAt: null | string;
+    /**
+     * How the account can sign in, in the order passkey, password, google.
+     */
+    signInMethods: Array<AdminSignInMethod>;
+    /**
+     * The households the account belongs to.
+     */
+    households: Array<AdminAccountHousehold>;
+    /**
+     * Whether the account has authority over the whole server.
+     */
+    isInstanceAdmin: boolean;
+};
+
+/**
+ * A household an account belongs to, as an instance admin sees it.
+ */
+export type AdminAccountHousehold = {
+    /**
+     * The household's id.
+     */
+    id: string;
+    /**
+     * The household's name.
+     */
+    name: string;
+    /**
+     * The account's role in it.
+     */
+    role: HouseholdRole;
+};
+
+/**
+ * One page of the admin Accounts list.
+ */
+export type AdminAccountList = {
+    /**
+     * The accounts on this page, newest first.
+     */
+    accounts: Array<AdminAccount>;
+    /**
+     * How many accounts match the search, across every page.
+     */
+    total: number | string;
+    /**
+     * This page, from 1.
+     */
+    page: number | string;
+    /**
+     * How many accounts a page holds at most.
+     */
+    pageSize: number | string;
+};
+
+/**
  * What the admin Overview page counts.
  */
 export type AdminOverview = {
@@ -134,6 +212,11 @@ export type AdminOverview = {
      */
     instanceAdmins: number | string;
 };
+
+/**
+ * A way an account can sign in.
+ */
+export type AdminSignInMethod = 'passkey' | 'password' | 'google';
 
 /**
  * An archive being brought into a household.
@@ -4282,6 +4365,40 @@ export type GetAdminOverviewResponses = {
 };
 
 export type GetAdminOverviewResponse = GetAdminOverviewResponses[keyof GetAdminOverviewResponses];
+
+export type ListAdminAccountsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Part of an email or display name, ignoring case. Empty lists everyone.
+         */
+        search?: string;
+        /**
+         * The page, from 1. A page past the end is empty.
+         */
+        page?: number | string;
+    };
+    url: '/api/admin/accounts';
+};
+
+export type ListAdminAccountsErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in. The cases are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type ListAdminAccountsError = ListAdminAccountsErrors[keyof ListAdminAccountsErrors];
+
+export type ListAdminAccountsResponses = {
+    /**
+     * The page, and how many accounts match in all.
+     */
+    200: AdminAccountList;
+};
+
+export type ListAdminAccountsResponse = ListAdminAccountsResponses[keyof ListAdminAccountsResponses];
 
 export type ListArchiveRestoresData = {
     body?: never;

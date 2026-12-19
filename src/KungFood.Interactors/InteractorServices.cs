@@ -31,6 +31,7 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAccountRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IPasswordResetRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IInstanceAdminRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminAccountRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IEmailSender>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IHouseholdRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IEaterRepository>();

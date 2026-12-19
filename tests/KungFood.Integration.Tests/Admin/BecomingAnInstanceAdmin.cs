@@ -126,6 +126,7 @@ public class BecomingAnInstanceAdmin
                 AccountScenes.Register(id, email),
                 accounts,
                 rule,
+                TimeProvider.System,
                 CancellationToken.None
             )
         );

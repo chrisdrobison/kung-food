@@ -8,6 +8,10 @@ public sealed class Account
 
     public string DisplayName { get; set; } = "";
 
+    public DateTimeOffset? CreatedAt { get; set; }
+
+    public DateTimeOffset? LastSignInAt { get; set; }
+
     public List<Passkey> Passkeys { get; set; } = [];
 
     public List<ExternalLogin> ExternalLogins { get; set; } = [];
