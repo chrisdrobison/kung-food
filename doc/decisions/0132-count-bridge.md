@@ -22,3 +22,5 @@ The factor rules: the shared fixture rows, once, in the Kitchen tests and the we
 ## Not built
 
 Keeping the weight the dialog asked for as the household's weight; changing a weight on file from the dialog (correct it in the weight view, [ADR 0130](0130-household-food-weights.md)); a count word ("breasts") in place of `count` in the Unit list; showing or remembering which ingredient set the scale; anchor scaling in the shared recipe view, the planner, the shopping list and MCP; pan size.
+
+Added later: pan size is built, see [0133](0133-pan-size.md).

@@ -27,3 +27,5 @@ A weight for a count or cup line, scale modes (discrete, sublinear, fixed, to ta
 Added later: scale modes (discrete and sublinear) are built, see [0129](0129-scale-modes-discrete-and-sublinear.md).
 
 Added later: a weight for a count or volume line is built, see [0132](0132-count-bridge.md).
+
+Added later: pan size is built, see [0133](0133-pan-size.md).

@@ -1,4 +1,4 @@
-# 0133: Instance admin
+# 0134: Instance admin
 
 Date: 2026-12-19. Status: accepted.
 

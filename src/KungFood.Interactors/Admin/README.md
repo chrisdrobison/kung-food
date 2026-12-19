@@ -1,6 +1,6 @@
 # Admin
 
-Who has authority over the whole server, and the back office's own reads. Decision: [ADR 0133](../../../doc/decisions/0133-instance-admin.md); the plan is [11](../../../doc/plans/11-instance-admin.md). An instance admin is not a household Owner and never sees household content.
+Who has authority over the whole server, and the back office's own reads. Decision: [ADR 0134](../../../doc/decisions/0134-instance-admin.md); the plan is [11](../../../doc/plans/11-instance-admin.md). An instance admin is not a household Owner and never sees household content.
 
 ## Rules
 

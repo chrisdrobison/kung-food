@@ -13,7 +13,7 @@ A console app that applies pending EF Core migrations, creates Wolverine's messa
 
 ## `grant-admin`
 
-`KungFood.Migrator grant-admin ana@example.com` (with Compose: `docker compose run --rm migrator grant-admin ana@example.com`) finds the account by email ignoring case and makes it an instance admin with no granter ([ADR 0133](../../doc/decisions/0133-instance-admin.md)). It prints `ana@example.com is now an instance admin.`, or `ana@example.com is already an instance admin.` (exit 0), or `No account uses ana@example.com.` (exit 1), and runs no migration. Database access is the proof of authority. Tested in `KungFood.Integration.Tests/Admin`.
+`KungFood.Migrator grant-admin ana@example.com` (with Compose: `docker compose run --rm migrator grant-admin ana@example.com`) finds the account by email ignoring case and makes it an instance admin with no granter ([ADR 0134](../../doc/decisions/0134-instance-admin.md)). It prints `ana@example.com is now an instance admin.`, or `ana@example.com is already an instance admin.` (exit 0), or `No account uses ana@example.com.` (exit 1), and runs no migration. Database access is the proof of authority. Tested in `KungFood.Integration.Tests/Admin`.
 
 ## Upgrading a database made by Wolverine 6
 
