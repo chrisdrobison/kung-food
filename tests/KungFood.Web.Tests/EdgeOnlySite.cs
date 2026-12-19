@@ -1,4 +1,5 @@
 using FluentResults;
+using KungFood.Application.Admin;
 using KungFood.Application.Households;
 using KungFood.Domain.Households;
 using KungFood.Web.OAuth;
@@ -17,6 +18,7 @@ internal sealed class EdgeOnlySite : IDisposable
 {
     private readonly WebApplicationFactory<Program> _site;
     private readonly List<(Guid Account, Guid Household)> _members = [];
+    private readonly List<Guid> _admins = [];
 
     public EdgeOnlySite(bool sendsEmail = false, bool importsFromDrive = false)
     {
@@ -24,6 +26,8 @@ internal sealed class EdgeOnlySite : IDisposable
                 !_members.Contains((asked.AccountId, asked.HouseholdId))
             )
             .RespondWith(Result.Fail<Caller>(new NoSuchHousehold()));
+        Bus.WhenInvokedMessageOf<IsInstanceAdmin>(asked => !_admins.Contains(asked.AccountId))
+            .RespondWith(Result.Ok(false));
         _site = new BuiltSite().WithWebHostBuilder(builder =>
         {
             if (sendsEmail)
@@ -74,6 +78,13 @@ internal sealed class EdgeOnlySite : IDisposable
                 asked.AccountId == account && asked.HouseholdId == household
             )
             .RespondWith(Result.Ok(new Caller(account, household)));
+    }
+
+    public void InstanceAdmin(Guid account)
+    {
+        _admins.Add(account);
+        Bus.WhenInvokedMessageOf<IsInstanceAdmin>(asked => asked.AccountId == account)
+            .RespondWith(Result.Ok(true));
     }
 
     public HttpClient Client(Guid? account = null)

@@ -11,6 +11,11 @@ export function returnTarget(route: Pick<RouteLocationNormalized, 'query'>) {
   return entryRoutes.some((name) => wanted === `/${name}` || wanted.startsWith(`/${name}?`)) ? '/' : wanted
 }
 
+// The not-found page at the address asked for, so a back office that is not there looks like any other missing page.
+function notFound(to: RouteLocationNormalized) {
+  return { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') }, query: to.query, hash: to.hash }
+}
+
 export function installSessionGuard(router: Router) {
   const session = useSessionStore()
 
@@ -19,6 +24,7 @@ export function installSessionGuard(router: Router) {
     const signedIn = session.status === 'signedIn'
 
     if (to.meta.public) return signedIn && entryRoutes.includes(String(to.name)) ? returnTarget(to) : true
+    if (to.meta.admin && !session.isInstanceAdmin && (signedIn || session.mayWorkOffline)) return notFound(to)
     if (signedIn || session.mayWorkOffline) return true
     return { name: 'sign-in', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
   })

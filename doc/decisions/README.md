@@ -137,3 +137,4 @@ A test fails when a file has no row or a row has no file.
 | [0131](0131-fixed-and-to-taste-scale-modes.md) | A line's note sets its scale mode: butter for greasing is fixed (not scaled), parsley for garnish is to taste | kitchen, recipes, web app | accepted |
 | [0132](0132-count-bridge.md) | Scale from a weight for a line written as a count or in cups: the line's weight on file is used, else the dialog asks what one weighs | kitchen, recipes, web app | accepted |
 | [0133](0133-pan-size.md) | Pan size: scale a recipe by the area of the pan you have over the recipe's, exact with π as 355/113, the pan read from the steps in the browser | kitchen, recipes, web app | accepted |
+| [0134](0134-instance-admin.md) | Instance admin: a table of its own, the first account becomes one under an advisory lock, `Admin:FirstAdminEmail`, `grant-admin` through database access, 404 for everyone else | households, auth, web app | accepted |

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Accounts;
+using KungFood.Application.Admin;
 using KungFood.Contracts;
 using KungFood.Domain.Accounts;
 using KungFood.Web.Auth;
@@ -107,7 +108,7 @@ public sealed class AuthController(
             return Refused(created);
 
         await signIn.SignInAsync(created.Value.ToSession(), isPersistent: true);
-        return Ok(Summarise(created.Value));
+        return Ok(await SummariseAsync(created.Value, cancellationToken));
     }
 
     /// <summary>Returns the WebAuthn options for signing in with any passkey on this site.</summary>
@@ -143,7 +144,7 @@ public sealed class AuthController(
 
         var read = await bus.InvokeAsync<Result<Account>>(new GetAccount(id), cancellationToken);
         return read.IsSuccess
-            ? Ok(Summarise(read.Value))
+            ? Ok(await SummariseAsync(read.Value, cancellationToken))
             : Refuse(Problems.SignInFailed, "That passkey did not sign you in.");
     }
 
@@ -186,7 +187,7 @@ public sealed class AuthController(
             return Refused(registered);
 
         await signIn.SignInAsync(account.ToSession(), isPersistent: true);
-        return Ok(Summarise(account));
+        return Ok(await SummariseAsync(account, cancellationToken));
     }
 
     /// <summary>Signs in with an email and a password. An unknown email, an account with no password and a wrong password are the same 401.</summary>
@@ -239,7 +240,7 @@ public sealed class AuthController(
             return PasswordNotAccepted();
 
         await signIn.SignInAsync(read.Value.ToSession(), isPersistent: true);
-        return Ok(Summarise(read.Value));
+        return Ok(await SummariseAsync(read.Value, cancellationToken));
     }
 
     /// <summary>Emails the account that uses an address a link to set a new password. It answers 202 whether or not an account does, so it does not say who has one.</summary>
@@ -396,7 +397,9 @@ public sealed class AuthController(
             new GetAccount(User.AccountId()),
             cancellationToken
         );
-        return read.IsSuccess ? Ok(Summarise(read.Value)) : Refused(read);
+        return read.IsSuccess
+            ? Ok(await SummariseAsync(read.Value, cancellationToken))
+            : Refused(read);
     }
 
     /// <summary>Says which outside sign-in providers this server is set up for, so a sign-in page knows which buttons to show.</summary>
@@ -470,8 +473,17 @@ public sealed class AuthController(
         return unlinked.IsSuccess ? NoContent() : Refused(unlinked);
     }
 
-    private static AccountSummary Summarise(Account account) =>
-        new(account.Id, account.Email, account.DisplayName);
+    private async Task<AccountSummary> SummariseAsync(
+        Account account,
+        CancellationToken cancellationToken
+    )
+    {
+        var admin = await bus.InvokeAsync<Result<bool>>(
+            new IsInstanceAdmin(account.Id),
+            cancellationToken
+        );
+        return new(account.Id, account.Email, account.DisplayName, admin.IsSuccess && admin.Value);
+    }
 
     // Identity throws when the ceremony's state cookie is absent; to the caller that is a refused credential.
     private async Task<T?> Ceremony<T>(Func<Task<T>> perform)

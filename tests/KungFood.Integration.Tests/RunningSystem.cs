@@ -53,6 +53,7 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
                 $"--Parameters:google-drive-api-key={StandInGoogleDrive.ApiKey}",
                 $"--Parameters:google-drive-app-id={StandInGoogleDrive.AppId}",
                 $"--GoogleDrive:ApiBase={Drive.ApiBase}",
+                "--Admin:FirstAdminEmail=nobody@admin.example.test",
                 "--Models:Provider=OpenAICompatible",
                 $"--Models:OpenAICompatible:BaseAddress={Model.BaseAddress}",
             ],

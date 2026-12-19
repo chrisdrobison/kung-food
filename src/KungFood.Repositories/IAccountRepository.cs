@@ -9,27 +9,30 @@ public interface IAccountRepository
     /// <summary>Whether an account already uses this email, whatever its case.</summary>
     Task<bool> EmailInUseAsync(string email, CancellationToken cancellationToken = default);
 
-    /// <summary>Keeps a new account, its first passkey and the household it owns together. False, with nothing kept, when the email is already in use.</summary>
+    /// <summary>Keeps a new account, its first passkey and the household it owns together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. False, with nothing kept, when the email is already in use.</summary>
     Task<bool> RegisterAsync(
         Account account,
         Passkey passkey,
         Household household,
+        bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Keeps a new account, its first external login and the household it owns together. False, with nothing kept, when the email or the login is already in use.</summary>
+    /// <summary>Keeps a new account, its first external login and the household it owns together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. False, with nothing kept, when the email or the login is already in use.</summary>
     Task<bool> RegisterAsync(
         Account account,
         ExternalLogin login,
         Household household,
+        bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Keeps a new account, its password and the household it owns together. False, with nothing kept, when the email is already in use.</summary>
+    /// <summary>Keeps a new account, its password and the household it owns together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. False, with nothing kept, when the email is already in use.</summary>
     Task<bool> RegisterAsync(
         Account account,
         StoredPassword password,
         Household household,
+        bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     );
 

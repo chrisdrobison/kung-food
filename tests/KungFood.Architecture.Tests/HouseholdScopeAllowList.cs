@@ -1,5 +1,6 @@
 using KungFood.Application.AccessTokens;
 using KungFood.Application.Accounts;
+using KungFood.Application.Admin;
 using KungFood.Application.Calendar;
 using KungFood.Application.DataProtection;
 using KungFood.Application.Households;
@@ -82,11 +83,20 @@ public static class HouseholdScopeAllowList
             [typeof(KeepOAuthSigningKey)] = "The server's own key belongs to no household.",
             [typeof(ListDataProtectionKeys)] = "The host's own keys belong to no household.",
             [typeof(KeepDataProtectionKey)] = "The host's own keys belong to no household.",
+            [typeof(IsInstanceAdmin)] =
+                "Asks whether an account has authority over the whole server, which is above every household.",
+            [typeof(GetAdminOverview)] =
+                "Counts what the whole server holds for an instance admin, who works above every household and reads no household's content.",
         };
 
     public static IReadOnlyList<PortExemption> Ports { get; } =
     [
         new(typeof(IAccountRepository), null, "Accounts belong to people, not to households."),
+        new(
+            typeof(IInstanceAdminRepository),
+            null,
+            "Keeps which accounts have authority over the whole server, which is above every household."
+        ),
         new(
             typeof(IPasswordResetRepository),
             null,
