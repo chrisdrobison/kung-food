@@ -4,7 +4,7 @@ Date: 2026-12-12. Status: accepted.
 
 ## Context
 
-Issue 231, Phase 2 item 4 of the [roadmap](../plans/08-roadmap.md). [ADR 0061](0061-mcp-server-with-access-tokens.md) gave a member's assistant four read-only tools and [ADR 0062](0062-mcp-shopping-list-changes.md) one tool that changes the shopping list, behind a permission on the token. "Plan my week" is the next thing people ask. The app already proposes meals by code ([ADR 0055](0055-suggest-meals-by-code.md)) and adds the accepted picks as ordinary meals in one change ([ADR 0051](0051-week-plan-by-hand.md)). Out of scope: OAuth, `validate_plan` and `get_planning_context` as tools, moving or removing meals, leftovers and eating out through MCP, `log_cook`, and any model call.
+Issue 231, Phase 2 item 4 of the [roadmap](../plans/08-roadmap.md). [ADR 0061](0061-mcp-server-with-access-tokens.md) gave a member's assistant four read-only tools and [ADR 0062](0062-mcp-shopping-list-changes.md) one tool that changes the shopping list, behind a permission on the token. "Plan my week" is the next thing people ask. The app already proposes meals by code ([ADR 0055](0055-suggest-meals-by-code.md)) and adds the accepted picks as ordinary meals in one change ([ADR 0051](0051-week-plan-by-hand.md)). Out of scope: OAuth, `validate_plan` and `get_planning_context` as tools, moving or removing meals, leftovers and eating out through MCP, `log_cook`, and any model call. Added later: `get_planning_context` is built, see [ADR 0127](0127-mcp-planning-context.md).
 
 ## Decision
 

@@ -51,7 +51,7 @@ What a recipe gives the planner today: its total time when it has one, its tags,
 
 10. **A model comes last and only explains** (issue 313). Free-text wishes become preferences the member sees and accepts before the solver uses them; a model writes one line per meal from the facts the solver used; any swap it suggests goes through `PlanCheck`. With no model or the cap spent, everything above works unchanged. It needs an evaluation on real calls, approved by the owner, before it is built. (Added later: see the addendum for issues 321 and 313; no model writes the lines.)
 
-11. **Transports.** The Suggest sheet on `/plan` and the MCP tools `propose_week_plan`, `validate_plan` and `commit_week_plan` send the same messages with the same inputs. `get_planning_context` waits for the pantry. Added later: `propose_week_plan` also takes the pantry setting of [ADR 0083](0083-pantry-first-suggestions.md); `get_planning_context` still waits.
+11. **Transports.** The Suggest sheet on `/plan` and the MCP tools `propose_week_plan`, `validate_plan` and `commit_week_plan` send the same messages with the same inputs. `get_planning_context` waits for the pantry. Added later: `propose_week_plan` also takes the pantry setting of [ADR 0083](0083-pantry-first-suggestions.md); `get_planning_context` still waits. Added later still: `get_planning_context` is built, see [ADR 0127](0127-mcp-planning-context.md).
 
 ## Costs accepted
 
@@ -65,7 +65,7 @@ What a recipe gives the planner today: its total time when it has one, its tags,
 
 ## Left for later
 
-Pantry fit, use-by and the pantry-first dial (epic 25; added later: the dial is built, see [ADR 0083](0083-pantry-first-suggestions.md), and use-by dates, see [ADR 0091](0091-use-by-dates.md)); equipment and season; breakfasts and lunches; cuisine; storing a draft proposal; `get_planning_context`; a provably best week.
+Pantry fit, use-by and the pantry-first dial (epic 25; added later: the dial is built, see [ADR 0083](0083-pantry-first-suggestions.md), and use-by dates, see [ADR 0091](0091-use-by-dates.md)); equipment and season; breakfasts and lunches; cuisine; storing a draft proposal; `get_planning_context` (added later: see [ADR 0127](0127-mcp-planning-context.md)); a provably best week.
 
 ## Not chosen
 

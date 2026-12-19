@@ -70,6 +70,7 @@ Every connection and token can read. What it may change is what you ticked; that
 | `get_recipe` | Reads a recipe at an exact scale, number of servings or units. | nothing more |
 | `list_cookbooks` | Lists the household's cookbooks. | nothing more |
 | `get_cookbook` | Reads a cookbook's recipes in its order. | nothing more |
+| `get_planning_context` | Reads who eats, what they thought of recent meals, the pantry and the open days, to plan with. | nothing more |
 | `get_week_plan` | Reads a week's meals and who eats them. | nothing more |
 | `propose_week_plan` | Suggests meals for the empty days, the way the app does. Saves nothing. | nothing more |
 | `validate_plan` | Checks meals for allergies, foods an eater avoids, time limits and recipes an eater refused. Saves nothing. | nothing more |

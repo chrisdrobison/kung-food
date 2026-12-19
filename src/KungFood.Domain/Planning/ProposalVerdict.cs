@@ -12,4 +12,8 @@ public sealed record ProposalVerdict(
     string EaterName,
     Verdict Verdict,
     Verdict? Previous = null
-);
+)
+{
+    /// <summary>The eater refused the recipe at both of their last two verdicts.</summary>
+    public bool RefusedTwice => this is { Verdict: Verdict.Refused, Previous: Verdict.Refused };
+}

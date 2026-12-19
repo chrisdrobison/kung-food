@@ -36,7 +36,7 @@ Issue 337, the last piece of epic 19 and part of the pantry work in epic 23. The
 
 ## Not built
 
-Use-by dates, substitutes, taking the pantry off the shopping list, `get_planning_context`, remembering the setting, and any measure of how the setting feels on a real household's week.
+Use-by dates, substitutes, taking the pantry off the shopping list, `get_planning_context` (added later: see [ADR 0127](0127-mcp-planning-context.md)), remembering the setting, and any measure of how the setting feels on a real household's week.
 
 ## Not chosen
 
