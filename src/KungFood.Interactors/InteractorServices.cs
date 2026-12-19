@@ -1,4 +1,5 @@
 using KungFood.Interactors.Models;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -18,6 +19,7 @@ public static class InteractorServices
         builder.Services.TryAddSingleton(TimeProvider.System);
 
         builder.Services.TryAddTransient<ModelCaller>();
+        builder.Services.TryAddTransient<HouseholdFiles>();
 
         builder.Services.AddWolverine(options =>
         {
@@ -58,7 +60,11 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IReadableText>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IModelGateway>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IModelUsageRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IStoredBlobRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IStorageCheckRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IBlobInventory>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<ModelCaller>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<HouseholdFiles>();
 
             configure?.Invoke(options);
         });

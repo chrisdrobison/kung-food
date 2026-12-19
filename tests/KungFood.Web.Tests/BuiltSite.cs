@@ -1,11 +1,13 @@
 using KungFood.Repositories;
 using KungFood.Testing;
+using KungFood.Web.Hosting;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
 using Wolverine;
 
 namespace KungFood.Web.Tests;
@@ -46,6 +48,16 @@ internal sealed class BuiltSite(
         {
             services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear());
             services.DisableAllWolverineMessagePersistence();
+            // The tests have no bucket or database for the checks the server runs at start.
+            foreach (
+                var checks in services
+                    .Where(d =>
+                        d.ServiceType == typeof(IHostedService)
+                        && d.ImplementationType == typeof(StorageChecksService)
+                    )
+                    .ToList()
+            )
+                services.Remove(checks);
             // The tests have no database to keep data protection's keys in, unless the test is about keeping them.
             if (!storedKeys)
                 services.Configure<KeyManagementOptions>(options =>

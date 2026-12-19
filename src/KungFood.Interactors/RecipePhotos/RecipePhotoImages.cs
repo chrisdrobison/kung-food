@@ -2,6 +2,7 @@ using FluentResults;
 using KungFood.Application.RecipePhotos;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.RecipePhotos;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 
 namespace KungFood.Interactors.RecipePhotos;
@@ -14,7 +15,7 @@ internal static class RecipePhotoImages
         Guid recipeId,
         string variantToken,
         IRecipePhotoRepository photos,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         CancellationToken cancellationToken
     )
     {

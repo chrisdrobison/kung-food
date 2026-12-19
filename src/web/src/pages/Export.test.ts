@@ -104,7 +104,7 @@ describe('downloading everything', () => {
     return app
   }
 
-  it('is a section called Your data after Model usage, with a Download link in the Download everything row', async () => {
+  it('is a section called Your data after Storage, with a Download link in the Download everything row', async () => {
     const app = await openAccount()
     await vi.waitFor(() => expect(app.root.querySelector('a[data-download-everything]')).not.toBeNull())
     const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
@@ -116,7 +116,7 @@ describe('downloading everything', () => {
     expect(section.querySelector('li')!.textContent).toContain('Download everything')
     expect(link.getAttribute('href')).toBe(`/api/households/${householdId}/export`)
     expect(link.hasAttribute('download')).toBe(true)
-    expect(headings.indexOf('Your data')).toBe(headings.indexOf('Model usage') + 1)
+    expect(headings.indexOf('Your data')).toBe(headings.indexOf('Storage') + 1)
     app.stop()
   })
 

@@ -335,4 +335,21 @@ public class DependencyRules
 
         await Assert.That(forbidden).IsEmpty();
     }
+
+    [Test]
+    public async Task Only_HouseholdFiles_depends_on_the_blob_store_in_Interactors()
+    {
+        var files = SourceTree.CSharpFiles("src/KungFood.Interactors");
+        var users = files
+            .Where(file => file.Text.Contains("IBlobStore", StringComparison.Ordinal))
+            .Select(file => file.Path);
+
+        await Assert.That(files).IsNotEmpty();
+        await Assert
+            .That(users)
+            .IsEquivalentTo(["src/KungFood.Interactors/Storage/HouseholdFiles.cs"])
+            .Because(
+                "Every blob a household stores is recorded in its storage ledger. An interactor reaches the blob store through HouseholdFiles, never IBlobStore."
+            );
+    }
 }

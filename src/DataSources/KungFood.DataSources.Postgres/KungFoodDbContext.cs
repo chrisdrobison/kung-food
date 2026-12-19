@@ -22,6 +22,7 @@ using KungFood.DataSources.Postgres.RecipeComments;
 using KungFood.DataSources.Postgres.RecipePhotos;
 using KungFood.DataSources.Postgres.Recipes;
 using KungFood.DataSources.Postgres.Shopping;
+using KungFood.DataSources.Postgres.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -54,6 +55,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<Import> Imports => Set<Import>();
 
     public DbSet<ModelCall> ModelCalls => Set<ModelCall>();
+
+    public DbSet<StoredBlob> StoredBlobs => Set<StoredBlob>();
+
+    public DbSet<StorageCheck> StorageChecks => Set<StorageCheck>();
 
     public DbSet<Recipe> Recipes => Set<Recipe>();
 
@@ -1078,6 +1083,25 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(c => c.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StoredBlob>(blob =>
+        {
+            blob.ToTable("StoredBlobs");
+            blob.HasKey(b => new { b.HouseholdId, b.BlobId });
+            blob.Property(b => b.Kind).HasConversion<string>().HasMaxLength(20);
+            blob.HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(b => b.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StorageCheck>(check =>
+        {
+            check.ToTable("StorageChecks");
+            check.HasKey(c => c.Id);
+            check.HasIndex(c => new { c.Kind, c.RanAt });
+            check.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
         });
 
         modelBuilder.UseOpenIddict<OAuthClient, OAuthGrant, OAuthScope, OAuthToken, Guid>();

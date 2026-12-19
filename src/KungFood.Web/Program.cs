@@ -66,6 +66,7 @@ builder.AddMcp();
 builder.AddKungFoodDataProtection();
 builder.AddOAuth();
 builder.AddPublicPages();
+builder.AddStorageChecks();
 
 var app = builder.Build();
 

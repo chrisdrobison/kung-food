@@ -9,6 +9,7 @@ using KungFood.Domain.RecipePhotos;
 using KungFood.Interactors.Cookbooks;
 using KungFood.Interactors.Export;
 using KungFood.Interactors.RecipePhotos;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 using Wolverine.Attributes;
 
@@ -161,7 +162,7 @@ public static class PublicCookbooksHandlers
         ICookbookRepository cookbooks,
         IPublicCookbookLinkRepository links,
         IRecipePhotoRepository photos,
-        IBlobStore blobs,
+        HouseholdFiles blobs,
         CancellationToken cancellationToken
     )
     {

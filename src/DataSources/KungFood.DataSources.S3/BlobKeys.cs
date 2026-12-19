@@ -1,0 +1,29 @@
+using KungFood.Domain.Blobs;
+
+namespace KungFood.DataSources.S3;
+
+/// <summary>The one place an object key is composed from a household and a blob id, and read back.</summary>
+internal static class BlobKeys
+{
+    public const string Prefix = "households/";
+
+    public static string For(Guid householdId, BlobId id) =>
+        $"{Prefix}{householdId:N}/blobs/{id.Value:N}";
+
+    public static bool TryParse(string key, out Guid householdId, out BlobId id)
+    {
+        householdId = default;
+        id = default;
+        var parts = key.Split('/');
+        if (
+            parts is not [_, var household, "blobs", var blob]
+            || parts[0] != "households"
+            || !Guid.TryParseExact(household, "N", out householdId)
+            || !Guid.TryParseExact(blob, "N", out var blobGuid)
+        )
+            return false;
+
+        id = new BlobId(blobGuid);
+        return For(householdId, id) == key;
+    }
+}

@@ -18,6 +18,8 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Member | A person with a login and a role in the household. May belong to several households. |
 | Refusal | One way a use case says no, such as an email already taken. The HTTP transport turns it into a problem whose `type` is listed in `doc/problems.md`. |
 | Role | A person's level of access, in a household (Owner or Member) or on a shared cookbook. |
+| Storage check | A run of the server over every household that compares the blob store with the storage ledger: a backfill adds a row for each object that has none, a reconcile reports objects with no row and rows with no object and deletes nothing ([ADR 0136](decisions/0136-storage-ledger.md)). |
+| Storage used | The exact bytes a household's stored blobs take, summed from its storage ledger and shown on `/account` as "Photos and files" ([ADR 0136](decisions/0136-storage-ledger.md)). |
 
 ## Recipes
 

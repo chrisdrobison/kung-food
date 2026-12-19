@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using KungFood.Application.Export;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 
 namespace KungFood.Interactors.Export;
@@ -17,7 +18,7 @@ internal sealed class HouseholdArchiveEntries(
     ICookbookRepository cookbooks,
     ICookLogRepository cookLog,
     IAccountRepository accounts,
-    IBlobStore blobs
+    HouseholdFiles blobs
 )
 {
     public async IAsyncEnumerable<ArchiveEntry> ReadAsync(
