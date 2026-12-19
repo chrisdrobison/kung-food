@@ -10,6 +10,7 @@ import { useSessionStore } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import HouseholdInvitations from '@/features/invitations/HouseholdInvitations.vue'
 import { makeCurrentHouseholdOwner, stepDownInCurrentHousehold } from './householdSource'
 import type { HouseholdView } from './useHousehold'
 
@@ -70,6 +71,8 @@ const stepDown = () => void change(stepDownInCurrentHousehold, 'You are now a me
         </template>
       </AccountRow>
     </AccountRows>
+
+    <HouseholdInvitations v-if="isOwner" :members="members" :blocked="blocked" />
 
     <AppAlert v-if="problem" tone="caution" title="Could not change who is an owner" class="mt-3" data-household-members-problem>{{ problem }}</AppAlert>
 

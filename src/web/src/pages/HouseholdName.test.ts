@@ -137,7 +137,7 @@ describe('the household name, on the account page', () => {
 
     await vi.waitFor(() => expect(section(app).querySelector('[data-household-offline]')).not.toBeNull())
 
-    expect(text(section(app).querySelector('[data-household-offline]'))).toBe('Renaming needs a connection.')
+    expect(text(section(app).querySelector('[data-household-offline]'))).toBe('Changing the household needs a connection.')
     expect(text(section(app).querySelector('[data-household-name]'))).toBe('Coles')
     expect(section(app).querySelector<HTMLButtonElement>('[data-household-rename]')!.disabled).toBe(true)
     app.stop()

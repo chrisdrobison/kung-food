@@ -61,7 +61,7 @@ Open your site and choose **Create an account**. Enter your email and name, then
 Two things to know:
 
 - **Anyone who reaches the site can create an account.** Each gets a separate household and sees nothing of yours. There is no setting to close sign-up yet.
-- **Inviting someone into your household has no screen yet.** The API makes and accepts invitation links, but the web app has no page for them. Until it does, each person has their own household; households can share a cookbook with each other.
+- **To add someone to your household, send them a link.** On **Account**, choose **Invite someone**. They open the link, sign in or create an account, and choose **Join**. A new account starts a household of its own too, so they can switch between the two on **Account**.
 
 ## 5. Optional settings
 

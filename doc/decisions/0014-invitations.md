@@ -35,3 +35,5 @@ Issue 47: an owner invites someone to a household with a link that expires, and 
 5. **A `Caller` made without membership for the joining account.** `Caller` is proof of membership ([ADR 0007](0007-household-scoping.md)); a fake one would end that.
 6. **An authorization policy that checks the owner role.** The decision belongs in an interactor, and the policy would only repeat it.
 7. **Refusing an account that already belongs.** A fifth distinct answer that tells a probing client more, and punishes a retry.
+
+Added later: see [ADR 0140](0140-invitation-links-in-the-web-app.md) for the web app's links.
