@@ -1,0 +1,8 @@
+{
+  "rows": [
+    {"id": "oz-household-flour-two-cups", "note": "240 g is 8.47 oz, shown to the half ounce with no mark.", "input": {"kind": "exact", "amount": {"n": "2", "d": "1"}, "unit": "cup"}, "weight": {"grams": {"n": "240", "d": "1"}, "source": "household"}, "scale": {"n": "1", "d": "1"}, "view": "us", "expect": {"text": "8½ oz", "estimate": false}},
+    {"id": "oz-household-flour-scaled", "note": "360 g is 12.70 oz.", "input": {"kind": "exact", "amount": {"n": "2", "d": "1"}, "unit": "cup"}, "weight": {"grams": {"n": "240", "d": "1"}, "source": "household"}, "scale": {"n": "3", "d": "2"}, "view": "us", "expect": {"text": "12½ oz", "estimate": false}},
+    {"id": "oz-household-under-a-tablespoon", "note": "Under a tablespoon stays a volume in the US view too.", "input": {"kind": "exact", "amount": {"n": "1", "d": "1"}, "unit": "tsp"}, "weight": {"grams": {"n": "5", "d": "2"}, "source": "household"}, "scale": {"n": "1", "d": "1"}, "view": "us", "expect": {"text": "1 tsp", "estimate": false}},
+    {"id": "oz-household-range", "note": "A range, no mark: 120 g is 4.23 oz, shown as a quarter pound.", "input": {"kind": "range", "amount": {"n": "1", "d": "1"}, "to": {"n": "2", "d": "1"}, "unit": "cup"}, "weight": {"grams": {"n": "120", "d": "1"}, "gramsTo": {"n": "240", "d": "1"}, "source": "household"}, "scale": {"n": "1", "d": "1"}, "view": "us", "expect": {"text": "¼ lb to 8½ oz", "estimate": false}}
+  ]
+}

@@ -36,6 +36,36 @@ public static class RecipeFoods
             ],
         };
 
+    /// <summary>The recipe with the household's own weights among the portions of each line's known food.</summary>
+    public static Recipe WithHouseholdWeights(
+        this Recipe recipe,
+        IReadOnlyList<HouseholdFoodWeight> weights
+    ) =>
+        weights.Count == 0
+            ? recipe
+            : recipe with
+            {
+                IngredientGroups =
+                [
+                    .. recipe.IngredientGroups.Select(group =>
+                        group with
+                        {
+                            Lines =
+                            [
+                                .. group.Lines.Select(line =>
+                                    line.KnownFood is { } food
+                                        ? line with
+                                        {
+                                            KnownFood = food.WithHouseholdWeights(weights),
+                                        }
+                                        : line
+                                ),
+                            ],
+                        }
+                    ),
+                ],
+            };
+
     /// <summary>The lines of the recipe the catalogue knows, in recipe order, each with its food.</summary>
     public static IReadOnlyList<LineFood> MatchedLines(
         this Recipe recipe,

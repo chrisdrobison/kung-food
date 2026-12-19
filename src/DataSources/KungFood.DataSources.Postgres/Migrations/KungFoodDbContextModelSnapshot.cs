@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219033904_FoodScaleMode";
+    public override string LastMigrationId => "20261219052220_AddHouseholdFoodWeights";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -747,6 +747,50 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("FoodSeedStates");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.HouseholdFoodWeight", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("FoodId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<decimal>("Grams")
+                    .HasColumnType("numeric(8,1)");
+
+                b.Property<string>("Measure")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Preparation")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.HasKey("HouseholdId", "Id");
+
+                var index = b.HasIndex("HouseholdId", "FoodId", "Measure", "Preparation")
+                    .IsUnique();
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                var index0 = b.HasIndex(new[] { "HouseholdId", "FoodId", "Preparation" }, "IX_HouseholdFoodWeights_OneVolume")
+                    .IsUnique()
+                    .HasFilter("\"Measure\" IN ('cup', 'tbsp', 'tsp', 'floz')");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index0, false);
+
+                b.ToTable("HouseholdFoodWeights", t =>
+                    {
+                        t.HasCheckConstraint("CK_HouseholdFoodWeights_Grams", "\"Grams\" > 0");
+                    });
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Household", b =>
@@ -2211,6 +2255,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Foods.Food", null)
                     .WithMany("Portions")
                     .HasForeignKey("FoodId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Foods.HouseholdFoodWeight", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

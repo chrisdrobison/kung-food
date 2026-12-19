@@ -76,12 +76,28 @@ describe('the estimated weight of a line', () => {
     gramsTo,
     source: 'usda',
     estimate: true,
+    basis: { measure: 'cup', preparation: null, grams: frac(125) },
   })
   const flour = { text: '2 cups flour', quantity: frac(2), unit: 'cup', food: 'flour' }
 
   it('is kept as exact fractions, with the high end of a range', () => {
-    expect(only({ ...flour, weight: weight(250) }).weight).toEqual({ grams: { n: 250n, d: 1n } })
-    expect(only({ ...flour, weight: weight(125, frac(375, 2)) }).weight).toEqual({ grams: { n: 125n, d: 1n }, gramsTo: { n: 375n, d: 2n } })
+    const basis = { measure: 'cup', preparation: null, grams: { n: 125n, d: 1n } }
+    expect(only({ ...flour, weight: weight(250) }).weight).toEqual({ grams: { n: 250n, d: 1n }, source: 'usda', basis })
+    expect(only({ ...flour, weight: weight(125, frac(375, 2)) }).weight).toEqual({ grams: { n: 125n, d: 1n }, gramsTo: { n: 375n, d: 2n }, source: 'usda', basis })
+  })
+
+  it('says whose weight it is and the portion it came from, for one of the measure', () => {
+    const household = { grams: frac(240), gramsTo: null, source: 'household', estimate: false, basis: { measure: 'cup', preparation: 'sifted', grams: frac(120) } }
+    expect(only({ ...flour, weight: household }).weight).toEqual({
+      grams: { n: 240n, d: 1n },
+      source: 'household',
+      basis: { measure: 'cup', preparation: 'sifted', grams: { n: 120n, d: 1n } },
+    })
+  })
+
+  it('is USDA\'s, with no basis, for a recipe cached before household weights', () => {
+    const cached = { grams: frac(250), gramsTo: null, source: 'usda', estimate: true }
+    expect(only({ ...flour, weight: cached as never }).weight).toEqual({ grams: { n: 250n, d: 1n }, source: 'usda' })
   })
 
   it('is absent when the API gave none, including for a recipe cached before weights existed', () => {
@@ -96,13 +112,13 @@ describe('the estimated weight of a line', () => {
 
   it('makes the weight view show it, scaled exactly', () => {
     const ingredient = only({ ...flour, weight: weight(250) })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight')).toEqual({ text: '~380 g', estimate: true, tasteAdjust: false })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'metric')).toEqual({ text: '700 mL', estimate: false, tasteAdjust: false })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'us')).toEqual({ text: '3 cups', estimate: false, tasteAdjust: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'metric')).toEqual({ text: '700 mL', estimate: false, weighed: false, tasteAdjust: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'us')).toEqual({ text: '3 cups', estimate: false, weighed: false, tasteAdjust: false })
   })
 
   it('gives a line with no quantity no amount in the weight view', () => {
-    expect(ingredientShown(only({ text: 'salt', food: 'salt' }), parseScale('1'), 'weight')).toEqual({ text: '', estimate: false, tasteAdjust: false })
+    expect(ingredientShown(only({ text: 'salt', food: 'salt' }), parseScale('1'), 'weight')).toEqual({ text: '', estimate: false, weighed: false, tasteAdjust: false })
   })
 
   it('says an estimate in words', () => {
@@ -119,8 +135,8 @@ describe('the estimated weight of a line', () => {
 
   it('shows the weight view in ounces for the chosen unit', () => {
     const ingredient = only({ ...flour, weight: weight(250) })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'oz')).toEqual({ text: '~13 oz', estimate: true, tasteAdjust: false })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'g')).toEqual({ text: '~380 g', estimate: true, tasteAdjust: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'oz')).toEqual({ text: '~13 oz', estimate: true, weighed: true, tasteAdjust: false })
+    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'g')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false })
   })
 })
 

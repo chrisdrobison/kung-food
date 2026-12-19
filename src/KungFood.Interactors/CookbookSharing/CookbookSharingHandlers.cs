@@ -592,7 +592,7 @@ public static class CookbookSharingHandlers
             cancellationToken
         );
         return SharedRecipe.Of(
-            RecipeReading.Marked(recipe, await foods.GetAsync(cancellationToken), roster) with
+            RecipeReading.Marked(recipe, await foods.GetAsync(cancellationToken), roster, []) with
             {
                 Photo = await photos.FindAsync(ownerHouseholdId, recipe.Id, cancellationToken),
             }

@@ -113,7 +113,7 @@ describe('Kitchen golden fixtures', () => {
 interface WeightViewRow {
   id: string
   input: Row['input']
-  weight?: { grams: Fraction; gramsTo?: Fraction }
+  weight?: { grams: Fraction; gramsTo?: Fraction; source?: 'usda' | 'household' }
   scale: Fraction
   view?: UnitSystem
   expect: { text: string; estimate: boolean }
@@ -133,7 +133,11 @@ describe('Weight view golden fixtures', () => {
 
   it.each(weightViewRows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
     const estimate = row.weight
-      ? { grams: fraction(row.weight.grams), ...(row.weight.gramsTo ? { gramsTo: fraction(row.weight.gramsTo) } : {}) }
+      ? {
+          grams: fraction(row.weight.grams),
+          ...(row.weight.gramsTo ? { gramsTo: fraction(row.weight.gramsTo) } : {}),
+          ...(row.weight.source ? { source: row.weight.source } : {}),
+        }
       : undefined
     const shown = weightViewAmount(inputQuantity(row.input), estimate, fraction(row.scale), row.view ?? 'metric')
 

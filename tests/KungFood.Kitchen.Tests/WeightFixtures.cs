@@ -43,6 +43,9 @@ public static class WeightFixtures
                             ? ParseQuantity(quantity)
                             : null,
                         foods[food],
+                        row.TryGetProperty("household", out var household)
+                            ? [.. household.EnumerateArray().Select(ParseHousehold)]
+                            : [],
                         unsized.GetValueOrDefault(food),
                         ParseExpected(row.GetProperty("expect"))
                     )
@@ -60,6 +63,17 @@ public static class WeightFixtures
                 : null,
             Fraction(portion.GetProperty("amount")),
             Fraction(portion.GetProperty("grams"))
+        );
+
+    private static WeightPortion ParseHousehold(JsonElement weight) =>
+        new(
+            weight.GetProperty("measure").GetString()!,
+            weight.TryGetProperty("preparation", out var preparation)
+                ? preparation.GetString()
+                : null,
+            Rational.One,
+            Fraction(weight.GetProperty("grams")),
+            WeightSource.Household
         );
 
     internal static Quantity ParseQuantity(JsonElement input)
@@ -86,7 +100,19 @@ public static class WeightFixtures
             : new FoodWeight(
                 Fraction(expect.GetProperty("grams")),
                 expect.TryGetProperty("to", out var to) ? Fraction(to) : null,
-                expect.GetProperty("estimated").GetBoolean()
+                expect.GetProperty("estimated").GetBoolean(),
+                expect.TryGetProperty("basis", out var basis)
+                    ? new WeightBasis(
+                        basis.GetProperty("measure").GetString()!,
+                        basis.TryGetProperty("preparation", out var preparation)
+                            ? preparation.GetString()
+                            : null,
+                        Fraction(basis.GetProperty("grams"))
+                    )
+                    : null,
+                expect.TryGetProperty("source", out var source) && source.GetString() == "household"
+                    ? WeightSource.Household
+                    : WeightSource.Usda
             );
 
     internal static Rational Fraction(JsonElement fraction) =>

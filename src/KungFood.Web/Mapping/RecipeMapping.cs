@@ -219,13 +219,16 @@ internal static class RecipeMapping
         );
 
     private static IngredientWeightDetail? ToWeightDetail(FoodWeight weight) =>
-        TryFraction(weight.Grams) is { } grams
+        weight.Basis is { } basis
+        && TryFraction(weight.Grams) is { } grams
+        && TryFraction(basis.Grams) is { } basisGrams
         && (weight.GramsTo is null || TryFraction(weight.GramsTo.Value) is not null)
             ? new IngredientWeightDetail(
                 grams,
                 weight.GramsTo is { } to ? TryFraction(to) : null,
-                "usda",
-                true
+                weight.Source == WeightSource.Household ? "household" : "usda",
+                weight.Source == WeightSource.Usda,
+                new WeightBasisDetail(basis.Measure, basis.Preparation, basisGrams)
             )
             : null;
 

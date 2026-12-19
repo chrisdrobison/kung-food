@@ -29,6 +29,7 @@ import { useRecipeView } from './useRecipeView'
 import { useWakeLock } from './useWakeLock'
 
 const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
+defineEmits<{ corrected: [] }>()
 
 const { scale, units, weightUnit } = useRecipeView(props.recipe.id)
 
@@ -117,7 +118,7 @@ const menu = computed<MenuItem[]>(() => {
       :edits="recipe.edits"
       :kept="recipe.imported ? (recipe.imported.file ? 'file' : recipe.imported.pasted ? 'text' : 'page') : undefined"
     />
-    <RecipePanels v-model:scale="scale" v-model:units="units" v-model:weight-unit="weightUnit" :recipe="recipe" :fit="fit" class="mt-6" />
+    <RecipePanels v-model:scale="scale" v-model:units="units" v-model:weight-unit="weightUnit" :recipe="recipe" :fit="fit" :correct-weights="!blocked" class="mt-6" @corrected="$emit('corrected')" />
     <CookLogSection :recipe-id="recipe.id" :scale="scale" :offline="offline" />
     <RecipeConversations :recipe-id="recipe.id" :offline="offline" />
   </div>

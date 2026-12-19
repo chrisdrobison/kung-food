@@ -361,6 +361,27 @@ internal static class Problems
         "The `id` given with an item to add by hand is not a non-empty GUID. Nothing is added."
     );
 
+    internal static readonly Problem NoSuchFood = new(
+        "urn:kungfood:problem:no-such-food",
+        "No such food",
+        StatusCodes.Status404NotFound,
+        "The catalogue has no food with that id."
+    );
+
+    internal static readonly Problem HouseholdWeightInvalid = new(
+        "urn:kungfood:problem:household-weight-invalid",
+        "The weight is not valid",
+        StatusCodes.Status400BadRequest,
+        "The measure is not a cup, tablespoon, teaspoon, fluid ounce, size or piece we know, the preparation is not one we know, or the grams are not a plain decimal with at most one decimal place. Nothing is changed."
+    );
+
+    internal static readonly Problem HouseholdWeightOutOfRange = new(
+        "urn:kungfood:problem:household-weight-out-of-range",
+        "That weight is not plausible",
+        StatusCodes.Status400BadRequest,
+        "A volume weighs less than 0.1 or more than 2.0 g per mL, or a count weighs 0 or more than 5000 g. Nothing is changed."
+    );
+
     internal static readonly Problem PantryNameInvalid = new(
         "urn:kungfood:problem:pantry-name-invalid",
         "The name of the location is not valid",

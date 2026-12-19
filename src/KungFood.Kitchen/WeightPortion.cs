@@ -8,7 +8,8 @@ public sealed record WeightPortion(
     string Measure,
     string? Preparation,
     Rational Amount,
-    Rational Grams
+    Rational Grams,
+    WeightSource Source = WeightSource.Usda
 )
 {
     /// <summary>Grams for one of the measure.</summary>

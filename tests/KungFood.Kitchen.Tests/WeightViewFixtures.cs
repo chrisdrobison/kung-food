@@ -43,7 +43,11 @@ public static class WeightViewFixtures
         new(
             Fraction(weight.GetProperty("grams")),
             weight.TryGetProperty("gramsTo", out var to) ? Fraction(to) : null,
-            Estimated: true
+            Estimated: true,
+            Source: weight.TryGetProperty("source", out var source)
+            && source.GetString() == "household"
+                ? WeightSource.Household
+                : WeightSource.Usda
         );
 
     private static Quantity ParseQuantity(JsonElement input)
