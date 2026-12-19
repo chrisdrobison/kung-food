@@ -27,7 +27,6 @@ public class HouseholdOwnerRules
         await Assert.That(made.Name).IsEqualTo(household.Name);
     }
 
-
     [Test]
     public async Task Stepping_down_makes_the_owner_a_member_and_leaves_the_others()
     {
