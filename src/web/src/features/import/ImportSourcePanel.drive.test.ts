@@ -3,7 +3,15 @@ import { h } from 'vue'
 import { mountApp } from '@/test/mountApp'
 import ImportSourcePanel from './ImportSourcePanel.vue'
 
-const draft = { method: 'DocumentText', title: 'Stew', notes: [], aiFilled: {}, ingredientGroups: [], stepGroups: [] } as never
+const draft = {
+  method: 'DocumentText',
+  title: 'Stew',
+  notes: [],
+  aiFilled: {},
+  ingredientGroups: [],
+  stepGroups: [],
+  completeness: { hasName: true, hasIngredients: true, hasSteps: true, hasImage: false },
+} as never
 
 beforeEach(() => {
   document.body.innerHTML = ''
