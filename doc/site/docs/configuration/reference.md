@@ -11,6 +11,14 @@ Every setting the API and the migrator read, generated from the settings classes
 
 ## Settings
 
+### `Admin`
+
+The `Admin` section: who may become the server's first instance admin.
+
+| Key | Environment variable | Type | Default | Summary |
+|---|---|---|---|---|
+| `Admin:FirstAdminEmail` | `Admin__FirstAdminEmail` | string | none | When set, only the account with this email becomes the first instance admin. Empty lets the first account created have it. |
+
 ### `AppRole`
 
 The application's database role, which the migrator creates and the API connects as.
@@ -212,6 +220,7 @@ The AppHost reads these from its own configuration and passes each to the API un
 |---|---|
 | `Google:Authority` | `Google__Authority` |
 | `GoogleDrive:ApiBase` | `GoogleDrive__ApiBase` |
+| `Admin:FirstAdminEmail` | `Admin__FirstAdminEmail` |
 | `Models:Provider` | `Models__Provider` |
 | `Models:MonthlyCapUsd` | `Models__MonthlyCapUsd` |
 | `Models:Bedrock:Region` | `Models__Bedrock__Region` |

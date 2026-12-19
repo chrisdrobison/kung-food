@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authorization.Policy;
 
 namespace KungFood.Web.Auth;
 
-/// <summary>Answers a refused household membership as the API answers a household that does not exist, and defers every other outcome.</summary>
+/// <summary>Answers a refused household membership as the API answers a household that does not exist, a refused instance admin as the API answers a path it does not have, and defers every other outcome.</summary>
 internal sealed class HouseholdAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
     private readonly AuthorizationMiddlewareResultHandler fallback = new();
@@ -15,6 +15,15 @@ internal sealed class HouseholdAuthorizationResultHandler : IAuthorizationMiddle
         PolicyAuthorizationResult authorizeResult
     )
     {
+        if (
+            (authorizeResult.Forbidden || authorizeResult.Challenged)
+            && policy.Requirements.OfType<InstanceAdminRequirement>().Any()
+        )
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
         if (
             authorizeResult.Forbidden
             && authorizeResult.AuthorizationFailure?.FailureReasons.Any(reason =>

@@ -1,4 +1,5 @@
 using KungFood.Contracts;
+using KungFood.Domain.Admin;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
@@ -125,8 +126,20 @@ internal static class AuthHosting
             )
             .AddPolicy(HouseholdMemberPolicy.Name, policy =>
                 policy.RequireAuthenticatedUser().AddRequirements(new HouseholdMemberRequirement())
+            )
+            .AddPolicy(InstanceAdminPolicy.Name, policy =>
+                policy.AddRequirements(new InstanceAdminRequirement())
             );
         builder.Services.AddScoped<IAuthorizationHandler, HouseholdMemberHandler>();
+        builder.Services.AddScoped<IAuthorizationHandler, InstanceAdminHandler>();
+        builder.Services.AddSingleton(
+            new FirstAdminRule(
+                builder
+                    .Configuration.GetSection(AdminOptions.Section)
+                    .Get<AdminOptions>()
+                    ?.FirstAdminEmail
+            )
+        );
         builder.Services.AddSingleton<
             IAuthorizationMiddlewareResultHandler,
             HouseholdAuthorizationResultHandler

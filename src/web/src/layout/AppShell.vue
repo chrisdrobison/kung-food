@@ -14,7 +14,7 @@ import { useMediaQuery } from './useMediaQuery'
 const desktop = useMediaQuery('(min-width: 64rem)')
 const main = ref<HTMLElement | null>(null)
 const route = useRoute()
-const chrome = computed(() => !route.meta.public && !route.meta.fullscreen)
+const chrome = computed(() => !route.meta.public && !route.meta.fullscreen && !route.meta.admin)
 
 const session = useSessionStore()
 const groups = useRecipeGroups()
@@ -64,7 +64,10 @@ const tabItems = computed(() =>
       <p class="px-3 pt-3 pb-4 font-heading text-xl font-semibold">Kung Food</p>
       <AppNavItem v-for="item in sideItems" :key="item.to" v-bind="item" layout="inline" />
       <SideBarGroups class="min-h-0 flex-1 overflow-y-auto pt-4 pb-3" />
-      <div class="border-t border-line pt-1"><AccountLink layout="row" /></div>
+      <div class="border-t border-line pt-1">
+        <AppNavItem v-if="session.isInstanceAdmin" to="/admin" label="Admin" icon="lucide:shield" layout="inline" />
+        <AccountLink layout="row" />
+      </div>
     </nav>
 
     <main

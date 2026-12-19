@@ -11,6 +11,12 @@ const sidebars: SidebarsConfig = {
         'self-hosting/compose',
         'self-hosting/proxy',
         'self-hosting/backups-and-upgrades',
+        {
+          type: 'category',
+          label: 'Admin',
+          link: { type: 'doc', id: 'self-hosting/admin/index' },
+          items: [],
+        },
         'self-hosting/without-compose',
       ],
     },

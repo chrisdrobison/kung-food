@@ -30,4 +30,4 @@ export function problem(status: number, slug: string, detail: string) {
   )
 }
 
-export const cook = { id: '7d6b0b1e-0000-4000-8000-000000000001', email: 'cook@example.com', displayName: 'Cook' }
+export const cook = { id: '7d6b0b1e-0000-4000-8000-000000000001', email: 'cook@example.com', displayName: 'Cook', isInstanceAdmin: false }

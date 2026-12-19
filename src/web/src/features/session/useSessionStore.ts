@@ -61,6 +61,7 @@ export const useSessionStore = defineStore('session', () => {
   const choseToLeave = ref(false)
   let loading: Promise<void> | null = null
 
+  const isInstanceAdmin = computed(() => account.value?.isInstanceAdmin === true)
   const mayWorkOffline = computed(() => status.value === 'unreachable' && hinted.value)
 
   function enter(next: AccountSummary) {
@@ -167,6 +168,7 @@ export const useSessionStore = defineStore('session', () => {
   return {
     status,
     account,
+    isInstanceAdmin,
     choseToLeave,
     mayWorkOffline,
     load,

@@ -1,5 +1,6 @@
 using KungFood.DataSources.Postgres.AccessTokens;
 using KungFood.DataSources.Postgres.Accounts;
+using KungFood.DataSources.Postgres.Admin;
 using KungFood.DataSources.Postgres.ArchiveRestores;
 using KungFood.DataSources.Postgres.Calendar;
 using KungFood.DataSources.Postgres.CookbookActivity;
@@ -35,6 +36,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<AccountPassword> AccountPasswords => Set<AccountPassword>();
 
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
+
+    public DbSet<InstanceAdmin> InstanceAdmins => Set<InstanceAdmin>();
 
     public DbSet<Passkey> Passkeys => Set<Passkey>();
 
@@ -172,6 +175,22 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(r => r.AccountId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InstanceAdmin>(admin =>
+        {
+            admin.ToTable("InstanceAdmins");
+            admin.HasKey(a => a.AccountId);
+            admin
+                .HasOne<Account>()
+                .WithOne()
+                .HasForeignKey<InstanceAdmin>(a => a.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+            admin
+                .HasOne<Account>()
+                .WithMany()
+                .HasForeignKey(a => a.GrantedBy)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Passkey>(passkey =>

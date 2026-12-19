@@ -1,6 +1,7 @@
 using FluentResults;
 using KungFood.Application.Accounts;
 using KungFood.Domain.Accounts;
+using KungFood.Domain.Admin;
 using KungFood.Domain.Households;
 using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
@@ -32,6 +33,7 @@ public static class AccountHandlers
     public static async Task<Result> Handle(
         RegisterAccount command,
         IAccountRepository accounts,
+        FirstAdminRule firstAdmin,
         CancellationToken cancellationToken
     )
     {
@@ -44,7 +46,13 @@ public static class AccountHandlers
         var account = new Account(command.Id, email, displayName);
         var household = Household.StartedBy(account, Guid.CreateVersion7());
 
-        return await accounts.RegisterAsync(account, command.Passkey, household, cancellationToken)
+        return await accounts.RegisterAsync(
+            account,
+            command.Passkey,
+            household,
+            firstAdmin.Allows(email),
+            cancellationToken
+        )
             ? Result.Ok()
             : Result.Fail(new EmailTaken());
     }
@@ -52,6 +60,7 @@ public static class AccountHandlers
     public static async Task<Result> Handle(
         RegisterAccountWithPassword command,
         IAccountRepository accounts,
+        FirstAdminRule firstAdmin,
         TimeProvider time,
         CancellationToken cancellationToken
     )
@@ -66,7 +75,13 @@ public static class AccountHandlers
         var household = Household.StartedBy(account, Guid.CreateVersion7());
         var password = new StoredPassword(command.PasswordHash, time.GetUtcNow(), 0, null);
 
-        return await accounts.RegisterAsync(account, password, household, cancellationToken)
+        return await accounts.RegisterAsync(
+            account,
+            password,
+            household,
+            firstAdmin.Allows(email),
+            cancellationToken
+        )
             ? Result.Ok()
             : Result.Fail(new EmailTaken());
     }
@@ -288,6 +303,7 @@ public static class AccountHandlers
     public static async Task<Result<Account>> Handle(
         SignInWithExternalLogin command,
         IAccountRepository accounts,
+        FirstAdminRule firstAdmin,
         TimeProvider time,
         CancellationToken cancellationToken
     )
@@ -323,7 +339,15 @@ public static class AccountHandlers
         var household = Household.StartedBy(account, Guid.CreateVersion7());
         var login = new ExternalLogin(command.Provider, command.Subject, time.GetUtcNow());
 
-        if (await accounts.RegisterAsync(account, login, household, cancellationToken))
+        if (
+            await accounts.RegisterAsync(
+                account,
+                login,
+                household,
+                firstAdmin.Allows(email),
+                cancellationToken
+            )
+        )
             return Result.Ok(account);
 
         // The same person signed in twice at once: the other request won, so this one finds its account.

@@ -1,0 +1,19 @@
+<script setup lang="ts">
+import { RouterLink, RouterView } from 'vue-router'
+import AppNavItem from '@/ui/AppNavItem.vue'
+</script>
+
+<template>
+  <div class="min-h-dvh">
+    <header class="flex flex-wrap items-center justify-between gap-x-4 bg-accent-soft px-4 py-2 text-accent-soft-ink md:px-6">
+      <p class="font-heading text-xl font-semibold">Kung Food admin</p>
+      <RouterLink to="/recipes" class="inline-flex min-h-(--kf-hit) items-center font-medium underline">Back to Kung Food</RouterLink>
+    </header>
+    <nav aria-label="Admin" class="flex gap-1 border-b border-line px-4 py-1 md:px-6">
+      <AppNavItem to="/admin" label="Overview" />
+    </nav>
+    <div class="max-w-[55rem] p-4 md:p-6">
+      <RouterView />
+    </div>
+  </div>
+</template>

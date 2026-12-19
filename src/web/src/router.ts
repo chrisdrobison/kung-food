@@ -62,9 +62,16 @@ export const routes: RouteRecordRaw[] = [
   { path: '/account', name: 'account', component: () => import('./pages/AccountPage.vue') },
   { path: '/status', name: 'status', component: () => import('./pages/HomePage.vue') },
   { path: '/about', name: 'about', component: () => import('./pages/AboutPage.vue') },
+  {
+    path: '/admin',
+    component: () => import('./layout/AdminLayout.vue'),
+    meta: { admin: true },
+    children: [{ path: '', name: 'admin-overview', component: () => import('./pages/AdminOverviewPage.vue') }],
+  },
   ...(import.meta.env.DEV
     ? [{ path: '/ui', name: 'ui-gallery', component: () => import('./pages/UiGalleryPage.vue'), meta: { public: true } }]
     : []),
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./pages/NotFoundPage.vue'), meta: { public: true } },
 ]
 
 export const router = createRouter({ history: createWebHistory(), routes })

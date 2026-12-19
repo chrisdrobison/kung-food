@@ -1,5 +1,6 @@
 using KungFood.DataSources.Postgres.AccessTokens;
 using KungFood.DataSources.Postgres.Accounts;
+using KungFood.DataSources.Postgres.Admin;
 using KungFood.DataSources.Postgres.ArchiveRestores;
 using KungFood.DataSources.Postgres.Calendar;
 using KungFood.DataSources.Postgres.CookbookActivity;
@@ -57,6 +58,7 @@ public static class PostgresServices
         builder.Services.AddScoped<IOAuthConnectionRepository, OAuthConnectionRepository>();
         builder.Services.AddScoped<IAccountRepository, AccountRepository>();
         builder.Services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
+        builder.Services.AddScoped<IInstanceAdminRepository, InstanceAdminRepository>();
         builder.Services.AddScoped<IHouseholdRepository, HouseholdRepository>();
         builder.Services.AddScoped<IEaterRepository, EaterRepository>();
         builder.Services.AddScoped<IInvitationRepository, InvitationRepository>();

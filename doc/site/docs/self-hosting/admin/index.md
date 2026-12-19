@@ -1,0 +1,38 @@
+---
+title: Admin
+description: The instance admin, who gets the role, how to get it back after a lockout, and where the back office is.
+---
+
+# Admin
+
+An **instance admin** is an account with authority over the whole server, above every household. It is not the same as a household owner, who runs one household only. An admin never sees a household's recipes, plans, lists or photos.
+
+## Who the first admin is
+
+The first account created on a server with no admin becomes one. A person signing in on their own machine needs to do nothing.
+
+On a server open to the public, set `Admin:FirstAdminEmail` so a stranger who signs up first gains nothing. Only an account with that email, in any case, then becomes the first admin:
+
+```bash
+Admin__FirstAdminEmail=ana@example.com
+```
+
+Put it in `api.env` beside `compose.yaml` and run `docker compose up -d` again. Every setting is in the [configuration reference](../../configuration/reference.md).
+
+## Getting the role back
+
+If every admin has lost access, make an existing account an admin from the server. This needs database access, which is the proof that you run the server:
+
+```bash
+docker compose run --rm migrator grant-admin ana@example.com
+```
+
+It answers `ana@example.com is now an instance admin.`, or `ana@example.com is already an instance admin.`, or `No account uses ana@example.com.` It runs no migration.
+
+## Opening the back office
+
+An admin sees an **Admin** link at the bottom of the side bar on a wide screen, and on **Your account** on every screen. Both open `/admin`.
+
+![The admin Overview page](/451-instance-admin/overview-desktop.png)
+
+Nobody else is told it exists: `/admin` and `/api/admin` answer "not found" to everyone who is not an admin. The Overview is the only page so far.

@@ -221,6 +221,37 @@
         }
       }
     },
+    "/api/admin/overview": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Reads the counts the admin Overview page shows.",
+        "operationId": "GetAdminOverview",
+        "responses": {
+          "200": {
+            "description": "The counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOverview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in. The cases are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/archive-restores": {
       "post": {
         "tags": [
@@ -12467,7 +12498,8 @@
         "required": [
           "id",
           "email",
-          "displayName"
+          "displayName",
+          "isInstanceAdmin"
         ],
         "type": "object",
         "properties": {
@@ -12483,6 +12515,10 @@
           "displayName": {
             "type": "string",
             "description": "What the household calls them."
+          },
+          "isInstanceAdmin": {
+            "type": "boolean",
+            "description": "Whether the account has authority over the whole server."
           }
         },
         "description": "The signed-in account."
@@ -12540,6 +12576,24 @@
           }
         },
         "description": "The meals of a week to put on the shopping list."
+      },
+      "AdminOverview": {
+        "required": [
+          "instanceAdmins"
+        ],
+        "type": "object",
+        "properties": {
+          "instanceAdmins": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many accounts are instance admins.",
+            "format": "int32"
+          }
+        },
+        "description": "What the admin Overview page counts."
       },
       "ArchiveRestoreDetail": {
         "required": [
@@ -20036,6 +20090,9 @@
   "tags": [
     {
       "name": "AccessTokens"
+    },
+    {
+      "name": "Admin"
     },
     {
       "name": "ArchiveRestores"
