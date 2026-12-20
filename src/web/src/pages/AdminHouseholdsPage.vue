@@ -3,11 +3,14 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { AdminHousehold, AdminHouseholdList } from '@/api'
 import AdminBudgetDialog from '@/features/admin/AdminBudgetDialog.vue'
+import AdminDeleteDialog from '@/features/admin/AdminDeleteDialog.vue'
 import AdminStorageQuotaDialog from '@/features/admin/AdminStorageQuotaDialog.vue'
 import AdminSuspendDialog from '@/features/admin/AdminSuspendDialog.vue'
 import { loadAdminHouseholds, resume, type HouseholdSort } from '@/features/admin/adminHouseholdsSource'
 import {
   createdText,
+  deleteLabel,
+  deletingChip,
   householdCountText,
   loadFailedText,
   noHouseholdsMatchText,
@@ -121,6 +124,14 @@ const suspendingOpen = computed({
     if (!value) suspending.value = null
   },
 })
+
+const deleting = ref<AdminHousehold | null>(null)
+const deletingOpen = computed({
+  get: () => deleting.value !== null,
+  set: (value: boolean) => {
+    if (!value) deleting.value = null
+  },
+})
 const resumeFailure = ref<string | null>(null)
 
 async function resumeHousehold(household: AdminHousehold) {
@@ -140,6 +151,7 @@ const items = (household: AdminHousehold) => [
   household.suspended
     ? { label: resumeLabel, onSelect: () => void resumeHousehold(household) }
     : { label: suspendLabel, onSelect: () => (suspending.value = household) },
+  ...(household.suspended ? [{ label: deleteLabel, onSelect: () => (deleting.value = household) }] : []),
 ]
 
 const pages = computed(() => (list.value ? pageCount(list.value) : 1))
@@ -167,9 +179,10 @@ const pageLink = (to: number) => ({
           <div class="flex items-start justify-between gap-2">
             <span class="flex flex-wrap items-center gap-2">
               <strong>{{ household.name }}</strong>
-              <AppChip v-if="household.suspended" :label="suspendedChip" tone="caution" />
+              <AppChip v-if="household.deleting" :label="deletingChip" tone="caution" />
+              <AppChip v-else-if="household.suspended" :label="suspendedChip" tone="caution" />
             </span>
-            <AppMenu :label="`Actions for ${household.name}`" :items="items(household)" />
+            <AppMenu v-if="!household.deleting" :label="`Actions for ${household.name}`" :items="items(household)" />
           </div>
           <p class="break-words text-ink-muted">{{ ownersText(household.ownerEmails) }}</p>
           <p class="mt-2">{{ sizeText(household) }}</p>
@@ -191,6 +204,7 @@ const pageLink = (to: number) => ({
       </nav>
     </template>
     <AdminSuspendDialog v-if="suspending" v-model:open="suspendingOpen" :household-id="suspending.id" :name="suspending.name" @changed="load" />
+    <AdminDeleteDialog v-if="deleting" v-model:open="deletingOpen" :household="deleting" @changed="load" />
     <AdminStorageQuotaDialog
       v-if="quotaing"
       v-model:open="quotaingOpen"

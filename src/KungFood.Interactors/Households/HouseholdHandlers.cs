@@ -39,6 +39,29 @@ public static class HouseholdHandlers
         CancellationToken cancellationToken
     ) => Result.Ok(await households.ForAccountAsync(query.AccountId, cancellationToken));
 
+    public static async Task<Result<IReadOnlyList<Household>>> Handle(
+        StartHouseholdIfNone command,
+        IHouseholdRepository households,
+        IAccountRepository accounts,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    )
+    {
+        var current = await households.ForAccountAsync(command.AccountId, cancellationToken);
+        if (
+            current.Count > 0
+            || await accounts.FindAsync(command.AccountId, cancellationToken) is not { } account
+        )
+            return Result.Ok(current);
+
+        await households.StartIfNoneAsync(
+            account.Id,
+            Household.StartedBy(account, Guid.CreateVersion7(), time.GetUtcNow()),
+            cancellationToken
+        );
+        return Result.Ok(await households.ForAccountAsync(command.AccountId, cancellationToken));
+    }
+
     public static async Task<Result<Household>> Handle(
         GetHousehold query,
         IHouseholdRepository households,

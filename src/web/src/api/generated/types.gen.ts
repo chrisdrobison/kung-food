@@ -252,7 +252,7 @@ export type AdminActionEntry = {
 /**
  * What an instance admin did.
  */
-export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared' | 'household-suspended' | 'household-resumed' | 'storage-quota-default-set' | 'household-storage-quota-set' | 'household-storage-quota-cleared';
+export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared' | 'household-suspended' | 'household-resumed' | 'storage-quota-default-set' | 'household-storage-quota-set' | 'household-storage-quota-cleared' | 'household-deleted';
 
 /**
  * One page of the admin activity log.
@@ -329,6 +329,10 @@ export type AdminHousehold = {
      */
     suspended: boolean;
     /**
+     * Whether it is being deleted: it is suspended and cannot be resumed.
+     */
+    deleting: boolean;
+    /**
      * What its photos, files and archives take, exactly, in bytes.
      */
     storageUsedBytes: number | string;
@@ -350,6 +354,16 @@ export type AdminHouseholdBudget = {
      * From 0 to 10000, in whole cents. 0 turns built-in AI off for the household.
      */
     usd: number | string;
+};
+
+/**
+ * Asks to delete a suspended household.
+ */
+export type AdminHouseholdDeletion = {
+    /**
+     * The household's name, exactly as it is, to confirm.
+     */
+    name: string;
 };
 
 /**
@@ -4853,6 +4867,49 @@ export type SuspendHouseholdResponses = {
 
 export type SuspendHouseholdResponse = SuspendHouseholdResponses[keyof SuspendHouseholdResponses];
 
+export type DeleteHouseholdData = {
+    /**
+     * The household's name, to confirm.
+     */
+    body: AdminHouseholdDeletion;
+    path: {
+        /**
+         * The household's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/households/{id}/deletion';
+};
+
+export type DeleteHouseholdErrors = {
+    /**
+     * The name is not the household's name.
+     */
+    400: ProblemDetails;
+    /**
+     * The session's sign-in is older than 5 minutes or of unknown time: sign in again and repeat.
+     */
+    403: ProblemDetails;
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * The household is not suspended.
+     */
+    409: ProblemDetails;
+};
+
+export type DeleteHouseholdError = DeleteHouseholdErrors[keyof DeleteHouseholdErrors];
+
+export type DeleteHouseholdResponses = {
+    /**
+     * The household is being deleted.
+     */
+    202: unknown;
+};
+
 export type ClearHouseholdBudgetData = {
     body?: never;
     path: {
@@ -8219,6 +8276,31 @@ export type ListHouseholdsResponses = {
 };
 
 export type ListHouseholdsResponse = ListHouseholdsResponses[keyof ListHouseholdsResponses];
+
+export type StartHouseholdIfNoneData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/households';
+};
+
+export type StartHouseholdIfNoneErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+};
+
+export type StartHouseholdIfNoneError = StartHouseholdIfNoneErrors[keyof StartHouseholdIfNoneErrors];
+
+export type StartHouseholdIfNoneResponses = {
+    /**
+     * The households, with their members. At least one.
+     */
+    200: Array<HouseholdSummary>;
+};
+
+export type StartHouseholdIfNoneResponse = StartHouseholdIfNoneResponses[keyof StartHouseholdIfNoneResponses];
 
 export type GetHouseholdData = {
     body?: never;

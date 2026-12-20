@@ -19,6 +19,9 @@ public interface IBlobStore
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Removes every blob the household has, however many, and nothing of any other household. Does nothing for a household with none, and can be run again after a failure part way.</summary>
+    Task RemoveAllAsync(Guid householdId, CancellationToken cancellationToken = default);
+
     /// <summary>Removes the blob and answers true, or answers false when the household has no such blob. Another household's blob is never removed.</summary>
     Task<bool> RemoveAsync(
         Guid householdId,

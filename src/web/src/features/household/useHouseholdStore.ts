@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { ApiProblem, listHouseholds, onHouseholdSuspended, type HouseholdSummary } from '@/api'
+import { ApiProblem, listHouseholds, onHouseholdSuspended, startHouseholdIfNone, type HouseholdSummary } from '@/api'
 import { offlineEpoch, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import { announceHouseholdChanged } from './householdChange'
@@ -36,6 +36,12 @@ export const useHouseholdStore = defineStore('household', () => {
     },
   )
 
+  // An account whose only household was deleted gets a new empty one, once the server is asked for it.
+  async function read(): Promise<HouseholdSummary[]> {
+    const listed = (await listHouseholds()).data
+    return listed.length > 0 ? listed : (await startHouseholdIfNone()).data
+  }
+
   async function settle(list: HouseholdSummary[], since: number) {
     if (list.length === 0) throw new Error('This account belongs to no household.')
     const [saved, seen] = await Promise.all([readOffline<string>(chosenKey), readOffline<string[]>(seenKey)])
@@ -52,8 +58,7 @@ export const useHouseholdStore = defineStore('household', () => {
   /** Reads the account's households again and moves to another if the one in use is gone or a new one has joined. */
   async function refresh(): Promise<HouseholdSummary[]> {
     const since = offlineEpoch()
-    const list = (await listHouseholds()).data
-    await settle(list, since)
+    await settle(await read(), since)
     return households.value
   }
 
@@ -61,7 +66,7 @@ export const useHouseholdStore = defineStore('household', () => {
     const since = offlineEpoch()
     let list: HouseholdSummary[]
     try {
-      list = (await listHouseholds()).data
+      list = await read()
     } catch (error) {
       if (error instanceof ApiProblem && error.status < 500) throw error
       const saved = await readOffline<string>(chosenKey)

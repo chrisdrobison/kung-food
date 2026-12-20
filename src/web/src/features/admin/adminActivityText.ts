@@ -17,6 +17,7 @@ const actionNames: Record<AdminActionKind, string> = {
   'household-storage-quota-cleared': 'Cleared a household storage quota',
   'household-suspended': 'Suspended household',
   'household-resumed': 'Resumed household',
+  'household-deleted': 'Deleted household',
 }
 
 export const actionText = (action: AdminActionKind) => actionNames[action]

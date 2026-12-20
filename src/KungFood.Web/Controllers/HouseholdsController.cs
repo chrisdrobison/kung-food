@@ -40,6 +40,30 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
             : Refused(listed);
     }
 
+    /// <summary>Lists the households the signed-in account is a member of, first starting an empty one it owns when it has none, as after the only household it had was deleted. Two at once start one.</summary>
+    /// <response code="200">The households, with their members. At least one.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    [HttpPost(Name = "StartHouseholdIfNone")]
+    [Authorize(Policy = SignedInPolicy.Name)]
+    [ProducesResponseType<IReadOnlyList<HouseholdSummary>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    public async Task<ActionResult<IReadOnlyList<HouseholdSummary>>> StartIfNone(
+        CancellationToken cancellationToken
+    )
+    {
+        var accountId = User.AccountId();
+        var listed = await bus.InvokeAsync<Result<IReadOnlyList<Household>>>(
+            new StartHouseholdIfNone(accountId),
+            cancellationToken
+        );
+        return listed.IsSuccess
+            ? Ok(
+                (IReadOnlyList<HouseholdSummary>)
+                    [.. listed.Value.Select(h => h.ToSummary(accountId))]
+            )
+            : Refused(listed);
+    }
+
     /// <summary>Reads one household the signed-in account is a member of.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <response code="200">The household and its members.</response>

@@ -1079,7 +1079,21 @@ internal static class Problems
         "urn:kungfood:problem:sign-in-again",
         "Sign in again to continue",
         StatusCodes.Status403Forbidden,
-        "An instance admin tried to grant or revoke admin on a session whose sign-in is older than 5 minutes, or whose sign-in time is unknown (made before it was kept, or not by a sign-in). Nothing changed and nothing was recorded. Signing in again with any method makes a session that works."
+        "An instance admin tried to grant or revoke admin, or to delete a household, on a session whose sign-in is older than 5 minutes, or whose sign-in time is unknown (made before it was kept, or not by a sign-in). Nothing changed and nothing was recorded. Signing in again with any method makes a session that works."
+    );
+
+    internal static readonly Problem HouseholdNotSuspended = new(
+        "urn:kungfood:problem:household-not-suspended",
+        "Suspend the household first",
+        StatusCodes.Status409Conflict,
+        "An instance admin asked to delete a household that is not suspended. Only a suspended household can be deleted. Nothing changed."
+    );
+
+    internal static readonly Problem HouseholdNameMismatch = new(
+        "urn:kungfood:problem:household-name-mismatch",
+        "That is not the household's name",
+        StatusCodes.Status400BadRequest,
+        "An instance admin asked to delete a household with a name that is not the household's name, letter for letter and case included. Nothing changed."
     );
 
     internal static readonly Problem LastAdmin = new(

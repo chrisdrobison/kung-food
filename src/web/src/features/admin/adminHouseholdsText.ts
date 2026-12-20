@@ -31,8 +31,10 @@ export const spendText = (h: Pick<AdminHousehold, 'spentUsd' | 'budgetUsd'>) => 
 
 export const ownBudgetChip = 'Own budget'
 
+export const usedWords = (bytes: number | string) => (Number(bytes) <= 0 ? '0 MB' : sizeWords(bytes))
+
 export const storageText = (h: Pick<AdminHousehold, 'storageUsedBytes' | 'storageQuotaBytes'>) => {
-  const used = Number(h.storageUsedBytes) <= 0 ? '0 MB' : sizeWords(h.storageUsedBytes)
+  const used = usedWords(h.storageUsedBytes)
   return h.storageQuotaBytes === null || h.storageQuotaBytes === undefined ? `${used} stored, no limit` : `${used} of ${sizeWords(h.storageQuotaBytes)} stored`
 }
 
@@ -80,3 +82,17 @@ export const resumeLabel = 'Resume'
 export const suspendTitle = (name: string) => `Suspend ${name}?`
 
 export const suspendBody = (name: string) => `Members can't open ${name} until you resume it. Nothing is deleted.`
+
+export const deletingChip = 'Deleting'
+
+export const deleteLabel = 'Delete'
+
+export const deleteHouseholdLabel = 'Delete household'
+
+export const deleteTitle = (name: string) => `Delete ${name}?`
+
+export const deleteBody = (h: Pick<AdminHousehold, 'recipeCount' | 'recipePhotoCount' | 'storageUsedBytes' | 'memberCount'>) =>
+  `Deletes ${count(h.recipeCount, 'recipe', 'recipes')}, ${count(h.recipePhotoCount, 'photo', 'photos')} and ${usedWords(h.storageUsedBytes)} of files. ` +
+  `Its ${count(h.memberCount, 'member', 'members')} ${Number(h.memberCount) === 1 ? 'keeps their account' : 'keep their accounts'}. There is no undo.`
+
+export const deleteFieldLabel = (name: string) => `Type ${name} to confirm`

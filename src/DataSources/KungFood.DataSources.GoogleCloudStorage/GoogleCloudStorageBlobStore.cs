@@ -75,6 +75,25 @@ internal sealed class GoogleCloudStorageBlobStore(StorageClient storage, BlobSto
         }
     }
 
+    public async Task RemoveAllAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var listing = storage.ListObjectsAsync(options.Bucket, BlobKeys.PrefixOf(householdId));
+        await foreach (var stored in listing.WithCancellation(cancellationToken))
+            try
+            {
+                await storage.DeleteObjectAsync(
+                    options.Bucket,
+                    stored.Name,
+                    cancellationToken: cancellationToken
+                );
+            }
+            catch (GoogleApiException gone) when (gone.HttpStatusCode == HttpStatusCode.NotFound)
+            { }
+    }
+
     /// <summary>Throws unless the bucket exists and these credentials can list it. Never creates it.</summary>
     public async Task EnsureReachableAsync(CancellationToken cancellationToken)
     {

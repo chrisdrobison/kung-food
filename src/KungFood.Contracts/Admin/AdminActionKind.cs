@@ -69,4 +69,8 @@ public enum AdminActionKind
     /// <summary>Took a household's own storage quota away, so it has the server's default.</summary>
     [JsonStringEnumMemberName("household-storage-quota-cleared")]
     HouseholdStorageQuotaCleared,
+
+    /// <summary>Deleted a suspended household and everything in it.</summary>
+    [JsonStringEnumMemberName("household-deleted")]
+    HouseholdDeleted,
 }

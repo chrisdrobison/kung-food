@@ -62,6 +62,18 @@ public sealed class ScriptedBlobs(IBlobStore inner) : IBlobStore
         return inner.ReadAsync(householdId, id, cancellationToken);
     }
 
+    public async Task RemoveAllAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (_refusingRemovals.GetValueOrDefault(householdId))
+            throw new IOException("The blob store is down.");
+
+        await inner.RemoveAllAsync(householdId, cancellationToken);
+        _held.TryRemove(householdId, out _);
+    }
+
     public async Task<bool> RemoveAsync(
         Guid householdId,
         BlobId id,

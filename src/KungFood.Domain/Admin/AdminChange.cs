@@ -18,4 +18,10 @@ public enum AdminChange
 
     /// <summary>An admin asked to disable their own account, so nothing changed.</summary>
     OwnAccount,
+
+    /// <summary>Only a suspended household can be deleted; nothing changed.</summary>
+    NotSuspended,
+
+    /// <summary>The name typed is not the household's name; nothing changed.</summary>
+    NameMismatch,
 }
