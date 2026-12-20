@@ -35,19 +35,17 @@ public abstract class ImageProcessorContract
         int quality = 70
     )
     {
-        using var written = new MemoryStream();
         var outcome = await CreateProcessor()
-            .WriteVariantAsync(
-                ImageFixtures.Open(fixture),
-                written,
-                new ImageVariantRequest(format, maxEdge, quality)
+            .WriteVariantsAsync(
+                ImageFixtures.Read(fixture),
+                [new ImageVariantRequest(format, maxEdge, quality)]
             );
 
         await Assert
             .That(outcome.IsRefused)
             .IsFalse()
             .Because($"{fixture} was refused: {outcome.Refusal}");
-        return (outcome.Value!, written.ToArray());
+        return (outcome.Value![0].Facts, outcome.Value[0].Content);
     }
 
     private static (int Width, int Height) Fit(int width, int height, int maxEdge)
@@ -96,7 +94,7 @@ public abstract class ImageProcessorContract
         ImageOrientation orientation
     )
     {
-        var outcome = await CreateProcessor().ReadFactsAsync(ImageFixtures.Open(fixture));
+        var outcome = CreateProcessor().ReadFacts(ImageFixtures.Read(fixture));
 
         await Assert.That(outcome.IsRefused).IsFalse();
         await Assert
@@ -116,7 +114,7 @@ public abstract class ImageProcessorContract
     [Arguments("orientation-5.jpg")]
     public async Task Every_fixture_becomes_an_AVIF_and_a_WebP_at_its_upright_size(string fixture)
     {
-        var facts = (await CreateProcessor().ReadFactsAsync(ImageFixtures.Open(fixture))).Value!;
+        var facts = CreateProcessor().ReadFacts(ImageFixtures.Read(fixture)).Value!;
         var (width, height) = Fit(facts.DisplayWidth, facts.DisplayHeight, 640);
 
         foreach (var format in Enum.GetValues<ImageVariantFormat>())
@@ -262,6 +260,38 @@ public abstract class ImageProcessorContract
     }
 
     [Test]
+    public async Task One_call_makes_every_requested_variant_in_the_order_asked()
+    {
+        ImageVariantRequest[] requests =
+        [
+            new(ImageVariantFormat.Avif, 1920, 70),
+            new(ImageVariantFormat.WebP, 320, 70),
+            new(ImageVariantFormat.Jpeg, 1280, 70),
+            new(ImageVariantFormat.Avif, 640, 70),
+        ];
+        ImageFormat[] formats =
+        [
+            ImageFormat.Avif,
+            ImageFormat.WebP,
+            ImageFormat.Jpeg,
+            ImageFormat.Avif,
+        ];
+
+        var outcome = await CreateProcessor()
+            .WriteVariantsAsync(ImageFixtures.Read("photo-12mp.jpg"), requests);
+
+        await Assert.That(outcome.IsRefused).IsFalse().Because($"{outcome.Refusal}");
+        var variants = outcome.Value!;
+        await Assert.That(variants.Count).IsEqualTo(requests.Length);
+        for (var i = 0; i < requests.Length; i++)
+        {
+            await Assert.That(variants[i].Facts.Format).IsEqualTo(formats[i]);
+            await Assert.That(variants[i].Facts.Width).IsEqualTo(requests[i].MaxEdge);
+            await Assert.That(variants[i].Content.Length).IsGreaterThan(0);
+        }
+    }
+
+    [Test]
     public async Task A_picture_smaller_than_the_maximum_edge_is_never_enlarged()
     {
         foreach (var format in Enum.GetValues<ImageVariantFormat>())
@@ -298,7 +328,7 @@ public abstract class ImageProcessorContract
         foreach (var (variant, format) in expectations)
         {
             var (written, bytes) = await Variant("photo-12mp.jpg", variant, 640);
-            var read = await CreateProcessor().ReadFactsAsync(new MemoryStream(bytes));
+            var read = CreateProcessor().ReadFacts(bytes);
             var decoded = Decode(bytes);
 
             await Assert.That(written.Format).IsEqualTo(format);
@@ -320,13 +350,13 @@ public abstract class ImageProcessorContract
     {
         var expected = SourceGrid(reference, referenceOrientation);
 
-        var outcome = await CreateProcessor().ReadPreviewAsync(ImageFixtures.Open(fixture), 32);
+        var outcome = CreateProcessor().ReadPreview(ImageFixtures.Read(fixture), 32);
 
         await Assert.That(outcome.IsRefused).IsFalse().Because($"{fixture}: {outcome.Refusal}");
         var preview = outcome.Value!;
         await Assert.That(Math.Max(preview.Width, preview.Height)).IsEqualTo(32);
         await Assert.That(preview.Rgb.Length).IsEqualTo(preview.Width * preview.Height * 3);
-        var facts = (await CreateProcessor().ReadFactsAsync(ImageFixtures.Open(fixture))).Value!;
+        var facts = CreateProcessor().ReadFacts(ImageFixtures.Read(fixture)).Value!;
         await Assert
             .That(preview.Width < preview.Height)
             .IsEqualTo(facts.DisplayWidth < facts.DisplayHeight);
@@ -346,15 +376,10 @@ public abstract class ImageProcessorContract
     {
         var processor = CreateProcessor();
 
-        var small = await processor.ReadPreviewAsync(ImageFixtures.Open("orientation-1.jpg"), 4000);
-        var text = await processor.ReadPreviewAsync(
-            new MemoryStream("This is a recipe."u8.ToArray()),
-            32
-        );
+        var small = processor.ReadPreview(ImageFixtures.Read("orientation-1.jpg"), 4000);
+        var text = processor.ReadPreview("This is a recipe."u8, 32);
 
-        var facts = (
-            await processor.ReadFactsAsync(ImageFixtures.Open("orientation-1.jpg"))
-        ).Value!;
+        var facts = processor.ReadFacts(ImageFixtures.Read("orientation-1.jpg")).Value!;
         await Assert.That(small.IsRefused).IsFalse();
         await Assert
             .That(Math.Max(small.Value!.Width, small.Value.Height))
@@ -363,50 +388,45 @@ public abstract class ImageProcessorContract
     }
 
     [Test]
-    public async Task Bytes_that_are_not_a_picture_are_refused_and_nothing_is_written()
+    public async Task Bytes_that_are_not_a_picture_are_refused_and_no_variant_is_made()
     {
         var processor = CreateProcessor();
-        using var destination = new MemoryStream();
         var text = "This is a recipe, not a photograph."u8.ToArray();
 
-        var facts = await processor.ReadFactsAsync(new MemoryStream(text));
-        var variant = await processor.WriteVariantAsync(
-            new MemoryStream(text),
-            destination,
-            new ImageVariantRequest(ImageVariantFormat.Avif, 640, 70)
+        var facts = processor.ReadFacts(text);
+        var variant = await processor.WriteVariantsAsync(
+            text,
+            [new ImageVariantRequest(ImageVariantFormat.Avif, 640, 70)]
         );
-        var empty = await processor.ReadFactsAsync(new MemoryStream([]));
+        var empty = processor.ReadFacts([]);
 
         await Assert.That(facts.Refusal).IsEqualTo(ImageRefusal.NotAnImage);
         await Assert.That(variant.Refusal).IsEqualTo(ImageRefusal.NotAnImage);
         await Assert.That(empty.Refusal).IsEqualTo(ImageRefusal.NotAnImage);
-        await Assert.That(destination.Length).IsEqualTo(0);
+        await Assert.That(variant.Value).IsNull();
     }
 
     [Test]
     [Arguments("photo-12mp.jpg")]
     [Arguments("heic-12mp.heic")]
-    public async Task A_truncated_photo_is_refused_as_damaged_and_nothing_is_written(string fixture)
+    public async Task A_truncated_photo_is_refused_as_damaged_and_no_variant_is_made(string fixture)
     {
         var whole = ImageFixtures.Read(fixture);
-        using var destination = new MemoryStream();
 
         var outcome = await CreateProcessor()
-            .WriteVariantAsync(
-                new MemoryStream(whole, 0, whole.Length * 6 / 10),
-                destination,
-                new ImageVariantRequest(ImageVariantFormat.Avif, 640, 70)
+            .WriteVariantsAsync(
+                whole.AsMemory(0, whole.Length * 6 / 10),
+                [new ImageVariantRequest(ImageVariantFormat.Avif, 640, 70)]
             );
 
         await Assert.That(outcome.Refusal).IsEqualTo(ImageRefusal.Damaged);
-        await Assert.That(destination.Length).IsEqualTo(0);
+        await Assert.That(outcome.Value).IsNull();
     }
 
     [Test]
     public async Task A_picture_in_a_format_we_do_not_handle_is_refused_as_unsupported()
     {
-        var outcome = await CreateProcessor()
-            .ReadFactsAsync(new MemoryStream(HostileImages.Bitmap2By2()));
+        var outcome = CreateProcessor().ReadFacts(HostileImages.Bitmap2By2());
 
         await Assert.That(outcome.Refusal).IsEqualTo(ImageRefusal.Unsupported);
     }
@@ -416,7 +436,6 @@ public abstract class ImageProcessorContract
     public async Task A_picture_over_the_limit_is_refused_quickly_without_allocating_its_pixels()
     {
         var processor = CreateProcessor();
-        using var destination = new MemoryStream();
         var request = new ImageVariantRequest(ImageVariantFormat.Avif, 640, 70);
 
         foreach (var hostile in new[] { DeclaredOnly.Value, Compressible.Value })
@@ -424,19 +443,15 @@ public abstract class ImageProcessorContract
             var allocated = GC.GetAllocatedBytesForCurrentThread();
             var clock = Stopwatch.StartNew();
 
-            var outcome = await processor.WriteVariantAsync(
-                new MemoryStream(hostile),
-                destination,
-                request
-            );
-            var facts = await processor.ReadFactsAsync(new MemoryStream(hostile));
+            var outcome = await processor.WriteVariantsAsync(hostile, [request]);
+            var facts = processor.ReadFacts(hostile);
 
             clock.Stop();
             allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
 
             await Assert.That(outcome.Refusal).IsEqualTo(ImageRefusal.TooLarge);
             await Assert.That(facts.Refusal).IsEqualTo(ImageRefusal.TooLarge);
-            await Assert.That(destination.Length).IsEqualTo(0);
+            await Assert.That(outcome.Value).IsNull();
             await Assert.That(clock.ElapsedMilliseconds).IsLessThan(2_000);
             await Assert
                 .That(allocated)

@@ -7,8 +7,6 @@ public static class ImageFixtures
 
     public static byte[] Read(string name) => File.ReadAllBytes(Path.Combine(Folder, name));
 
-    public static MemoryStream Open(string name) => new(Read(name));
-
     private static string FindFolder()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

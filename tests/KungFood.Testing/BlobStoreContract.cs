@@ -42,6 +42,20 @@ public abstract class BlobStoreContract
     }
 
     [Test]
+    public async Task A_blob_of_several_megabytes_reads_back_byte_for_byte()
+    {
+        var store = CreateStore();
+        var household = NewHousehold();
+        var large = new byte[5 * 1024 * 1024 + 7];
+        new Random(42).NextBytes(large);
+
+        var id = await store.StoreAsync(household, Photo(large));
+        var read = await store.ReadAsync(household, id);
+
+        await Assert.That(read!.Content.AsSpan().SequenceEqual(large)).IsTrue();
+    }
+
+    [Test]
     public async Task An_empty_blob_reads_back_empty()
     {
         var store = CreateStore();

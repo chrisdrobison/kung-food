@@ -2,7 +2,7 @@ using System.Diagnostics.Metrics;
 
 namespace KungFood.DataSources.Imaging;
 
-/// <summary>Stage timings of <c>WriteVariantAsync</c>, in milliseconds, so a host can export them and a measurement can read them.</summary>
+/// <summary>Stage timings of <c>WriteVariantsAsync</c>, in milliseconds, so a host can export them and a measurement can read them.</summary>
 public static class ImagingMetrics
 {
     public const string MeterName = "KungFood.Imaging";

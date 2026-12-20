@@ -43,13 +43,11 @@ public class ReadingScansAndPhotos
         var png = Pictures.Png(width, height);
         return await App.Through<IImageProcessor, byte[]>(async images =>
         {
-            using var jpeg = new MemoryStream();
-            await images.WriteVariantAsync(
-                new MemoryStream(png),
-                jpeg,
-                new ImageVariantRequest(ImageVariantFormat.Jpeg, Math.Max(width, height), 85)
+            var made = await images.WriteVariantsAsync(
+                png,
+                [new ImageVariantRequest(ImageVariantFormat.Jpeg, Math.Max(width, height), 85)]
             );
-            return jpeg.ToArray();
+            return made.Value![0].Content;
         });
     }
 

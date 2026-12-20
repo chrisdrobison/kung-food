@@ -9,8 +9,8 @@ using Microsoft.Extensions.Logging;
 namespace KungFood.DataSources.Imaging;
 
 /// <summary>
-/// Image processing with Meziantou.Framework.Imaging, which is fully managed. Input is buffered up to the byte limit, the
-/// header is read and checked against the pixel and edge limits, and only then are pixels decoded.
+/// Image processing with Meziantou.Framework.Imaging, which is fully managed. Input over the byte limit is refused, the
+/// header is read and checked against the pixel and edge limits, and only then are pixels decoded, once per call.
 /// </summary>
 internal sealed class MeziantouImageProcessor : IImageProcessor
 {
@@ -40,18 +40,11 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
         };
     }
 
-    public async Task<ImageOutcome<ImageFacts>> ReadFactsAsync(
-        Stream image,
-        CancellationToken cancellationToken = default
-    )
+    public ImageOutcome<ImageFacts> ReadFacts(ReadOnlySpan<byte> image)
     {
         try
         {
-            var buffered = await BufferAsync(image, cancellationToken);
-            if (buffered.IsRefused)
-                return ImageOutcome<ImageFacts>.Refused(buffered.Refusal.Value);
-
-            var identified = Identify(buffered.Value);
+            var identified = Identify(image);
             return identified.IsRefused
                 ? ImageOutcome<ImageFacts>.Refused(identified.Refusal.Value)
                 : ImageOutcome<ImageFacts>.Succeeded(FactsOf(identified.Value));
@@ -62,32 +55,19 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
         }
     }
 
-    public async Task<ImageOutcome<ImagePreview>> ReadPreviewAsync(
-        Stream image,
+    public ImageOutcome<ImagePreview> ReadPreview(
+        ReadOnlySpan<byte> image,
         int maxEdge,
         CancellationToken cancellationToken = default
     )
     {
         try
         {
-            var buffered = await BufferAsync(image, cancellationToken);
-            if (buffered.IsRefused)
-                return ImageOutcome<ImagePreview>.Refused(buffered.Refusal.Value);
-
-            var identified = Identify(buffered.Value);
+            var identified = Identify(image);
             if (identified.IsRefused)
                 return ImageOutcome<ImagePreview>.Refused(identified.Refusal.Value);
 
-            using var picture = await Image.LoadAsync(
-                buffered.Value,
-                new ImageDecodeOptions
-                {
-                    Configuration = _configuration,
-                    FrameLimit = 1,
-                    TargetSize = DecodeTarget(identified.Value, maxEdge),
-                },
-                cancellationToken
-            );
+            using var picture = Decode(image, identified.Value, maxEdge, cancellationToken);
             Upright(picture, maxEdge, cancellationToken);
 
             using var flat = picture.CloneAs<Rgb24>(
@@ -106,103 +86,88 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
         }
     }
 
-    public async Task<ImageOutcome<ImageFacts>> WriteVariantAsync(
-        Stream image,
-        Stream destination,
-        ImageVariantRequest request,
+    public async Task<ImageOutcome<IReadOnlyList<ImageVariant>>> WriteVariantsAsync(
+        ReadOnlyMemory<byte> image,
+        IReadOnlyList<ImageVariantRequest> requests,
         CancellationToken cancellationToken = default
     )
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (requests.Count == 0)
+            return ImageOutcome<IReadOnlyList<ImageVariant>>.Succeeded([]);
+
         try
         {
-            var buffered = await BufferAsync(image, cancellationToken);
-            if (buffered.IsRefused)
-                return ImageOutcome<ImageFacts>.Refused(buffered.Refusal.Value);
-
-            var identified = Identify(buffered.Value);
+            var identified = Identify(image.Span);
             if (identified.IsRefused)
-                return ImageOutcome<ImageFacts>.Refused(identified.Refusal.Value);
+                return ImageOutcome<IReadOnlyList<ImageVariant>>.Refused(identified.Refusal.Value);
 
-            var variant = request.Format.ToString();
-            var tags = new KeyValuePair<string, object?>[]
-            {
-                new("input", identified.Value.Format.ToString()),
-                new("variant", variant),
-            };
+            var input = new KeyValuePair<string, object?>(
+                "input",
+                identified.Value.Format.ToString()
+            );
+            var largest = requests.Max(r => r.MaxEdge);
 
             var clock = Stopwatch.StartNew();
-            using var picture = await Image.LoadAsync(
-                buffered.Value,
-                new ImageDecodeOptions
+            using var picture = Decode(image.Span, identified.Value, largest, cancellationToken);
+            ImagingMetrics.Decode.Record(clock.Elapsed.TotalMilliseconds, input);
+
+            clock.Restart();
+            Upright(picture, largest, cancellationToken);
+            ImagingMetrics.Transform.Record(clock.Elapsed.TotalMilliseconds, input);
+
+            var made = new ImageVariant[requests.Count];
+            foreach (
+                var index in Enumerable
+                    .Range(0, requests.Count)
+                    .OrderByDescending(i => requests[i].MaxEdge)
+            )
+            {
+                var request = requests[index];
+                var tags = new KeyValuePair<string, object?>[]
                 {
-                    Configuration = _configuration,
-                    FrameLimit = 1,
-                    TargetSize = DecodeTarget(identified.Value, request.MaxEdge),
-                },
-                cancellationToken
-            );
-            ImagingMetrics.Decode.Record(clock.Elapsed.TotalMilliseconds, tags);
+                    input,
+                    new("variant", request.Format.ToString()),
+                };
 
-            clock.Restart();
-            Upright(picture, request.MaxEdge, cancellationToken);
-            ImagingMetrics.Transform.Record(clock.Elapsed.TotalMilliseconds, tags);
+                clock.Restart();
+                if (Shrink(picture, request.MaxEdge, cancellationToken))
+                    ImagingMetrics.Transform.Record(clock.Elapsed.TotalMilliseconds, tags);
 
-            clock.Restart();
-            using var encoded = new MemoryStream();
-            await picture.SaveAsync(encoded, EncoderFor(request), cancellationToken);
-            ImagingMetrics.Encode.Record(clock.Elapsed.TotalMilliseconds, tags);
+                clock.Restart();
+                using var encoded = new MemoryStream();
+                await picture.SaveAsync(encoded, EncoderFor(request), cancellationToken);
+                ImagingMetrics.Encode.Record(clock.Elapsed.TotalMilliseconds, tags);
 
-            encoded.Position = 0;
-            await encoded.CopyToAsync(destination, cancellationToken);
+                made[index] = new ImageVariant(
+                    new ImageFacts(
+                        request.Format switch
+                        {
+                            ImageVariantFormat.Avif => Domain.Images.ImageFormat.Avif,
+                            ImageVariantFormat.Jpeg => Domain.Images.ImageFormat.Jpeg,
+                            _ => Domain.Images.ImageFormat.WebP,
+                        },
+                        picture.Width,
+                        picture.Height,
+                        ImageOrientation.TopLeft
+                    ),
+                    encoded.ToArray()
+                );
+            }
 
-            return ImageOutcome<ImageFacts>.Succeeded(
-                new ImageFacts(
-                    request.Format switch
-                    {
-                        ImageVariantFormat.Avif => Domain.Images.ImageFormat.Avif,
-                        ImageVariantFormat.Jpeg => Domain.Images.ImageFormat.Jpeg,
-                        _ => Domain.Images.ImageFormat.WebP,
-                    },
-                    picture.Width,
-                    picture.Height,
-                    ImageOrientation.TopLeft
-                )
-            );
+            return ImageOutcome<IReadOnlyList<ImageVariant>>.Succeeded(made);
         }
         catch (Exception exception) when (IsRefusable(exception))
         {
-            return ImageOutcome<ImageFacts>.Refused(Refuse(exception));
+            return ImageOutcome<IReadOnlyList<ImageVariant>>.Refused(Refuse(exception));
         }
     }
 
-    private async Task<ImageOutcome<MemoryStream>> BufferAsync(
-        Stream image,
-        CancellationToken cancellationToken
-    )
+    private ImageOutcome<ImageInfo> Identify(ReadOnlySpan<byte> bytes)
     {
-        if (image.CanSeek && image.Length - image.Position > _options.MaxInputBytes)
-            return ImageOutcome<MemoryStream>.Refused(ImageRefusal.TooLarge);
+        if (bytes.Length > _options.MaxInputBytes)
+            return ImageOutcome<ImageInfo>.Refused(ImageRefusal.TooLarge);
 
-        var buffer = new MemoryStream();
-        var chunk = new byte[81920];
-        int read;
-        while ((read = await image.ReadAsync(chunk, cancellationToken)) > 0)
-        {
-            if (buffer.Length + read > _options.MaxInputBytes)
-            {
-                await buffer.DisposeAsync();
-                return ImageOutcome<MemoryStream>.Refused(ImageRefusal.TooLarge);
-            }
-
-            buffer.Write(chunk, 0, read);
-        }
-
-        buffer.Position = 0;
-        return ImageOutcome<MemoryStream>.Succeeded(buffer);
-    }
-
-    private ImageOutcome<ImageInfo> Identify(MemoryStream bytes)
-    {
         var info = Image.Identify(
             bytes,
             new ImageIdentifyOptions
@@ -211,7 +176,6 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
                 Configuration = _configuration,
             }
         );
-        bytes.Position = 0;
 
         if (info.Format == Meziantou.Framework.Imaging.ImageFormat.Unknown)
             return ImageOutcome<ImageInfo>.Refused(ImageRefusal.NotAnImage);
@@ -229,6 +193,23 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
         return ImageOutcome<ImageInfo>.Succeeded(info);
     }
 
+    private Image Decode(
+        ReadOnlySpan<byte> bytes,
+        ImageInfo info,
+        int maxEdge,
+        CancellationToken cancellationToken
+    ) =>
+        Image.Load(
+            bytes,
+            new ImageDecodeOptions
+            {
+                Configuration = _configuration,
+                FrameLimit = 1,
+                TargetSize = DecodeTarget(info, maxEdge),
+            },
+            cancellationToken
+        );
+
     private static Size? DecodeTarget(ImageInfo info, int maxEdge)
     {
         var longest = Math.Max(info.Width, info.Height);
@@ -245,18 +226,7 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
     private static void Upright(Image picture, int maxEdge, CancellationToken cancellationToken)
     {
         picture.AutoOrient();
-
-        if (Math.Max(picture.Width, picture.Height) > maxEdge)
-        {
-            picture.Resize(
-                new ResizeOptions(maxEdge, maxEdge)
-                {
-                    Mode = ResizeMode.Contain,
-                    AllowUpscaling = false,
-                },
-                cancellationToken
-            );
-        }
+        Shrink(picture, maxEdge, cancellationToken);
 
         var grayscale = picture.PixelFormat is PixelFormat.Gray8 or PixelFormat.Gray16;
         picture.ConvertColorProfile(
@@ -270,6 +240,22 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
             }
         );
         picture.Metadata.IccProfile = null;
+    }
+
+    private static bool Shrink(Image picture, int maxEdge, CancellationToken cancellationToken)
+    {
+        if (Math.Max(picture.Width, picture.Height) <= maxEdge)
+            return false;
+
+        picture.Resize(
+            new ResizeOptions(maxEdge, maxEdge)
+            {
+                Mode = ResizeMode.Contain,
+                AllowUpscaling = false,
+            },
+            cancellationToken
+        );
+        return true;
     }
 
     private ImageEncoder EncoderFor(ImageVariantRequest request) =>

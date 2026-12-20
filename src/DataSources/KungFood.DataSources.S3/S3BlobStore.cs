@@ -47,10 +47,10 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
                 BlobKeys.For(householdId, id),
                 cancellationToken
             );
-            using var buffer = new MemoryStream();
-            await response.ResponseStream.CopyToAsync(buffer, cancellationToken);
-
-            return new Blob(buffer.ToArray(), response.Headers.ContentType);
+            return new Blob(
+                await ContentOf(response, cancellationToken),
+                response.Headers.ContentType
+            );
         }
         catch (AmazonS3Exception missing) when (missing.StatusCode == HttpStatusCode.NotFound)
         {
@@ -77,6 +77,23 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
 
         await s3.DeleteObjectAsync(options.Bucket, key, cancellationToken);
         return true;
+    }
+
+    private static async Task<byte[]> ContentOf(
+        GetObjectResponse response,
+        CancellationToken cancellationToken
+    )
+    {
+        if (response.ContentLength > 0)
+        {
+            var content = new byte[response.ContentLength];
+            await response.ResponseStream.ReadExactlyAsync(content, cancellationToken);
+            return content;
+        }
+
+        using var download = new PooledDownload();
+        await response.ResponseStream.CopyToAsync(download, cancellationToken);
+        return download.ToArray();
     }
 
     /// <summary>Throws unless the bucket exists and these credentials can see it. Never creates it.</summary>
