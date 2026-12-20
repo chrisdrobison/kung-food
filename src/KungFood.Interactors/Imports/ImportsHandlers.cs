@@ -871,7 +871,7 @@ public static class ImportsHandlers
         CancellationToken cancellationToken
     )
     {
-        var read = await images.ReadFactsAsync(new MemoryStream(content), cancellationToken);
+        var read = images.ReadFacts(content);
         if (read.IsRefused)
             return (null, ImageFailureOf(read.Refusal.Value));
 
@@ -881,15 +881,15 @@ public static class ImportsHandlers
         if (Math.Max(facts.DisplayWidth, facts.DisplayHeight) < minEdge)
             return (null, ImportImageFailure.TooSmall);
 
-        using var preview = new MemoryStream();
-        var written = await images.WriteVariantAsync(
-            new MemoryStream(content),
-            preview,
-            new ImageVariantRequest(
-                ImageVariantFormat.WebP,
-                ImportImageRules.PreviewEdge,
-                ImportImageRules.PreviewQuality
-            ),
+        var written = await images.WriteVariantsAsync(
+            content,
+            [
+                new ImageVariantRequest(
+                    ImageVariantFormat.WebP,
+                    ImportImageRules.PreviewEdge,
+                    ImportImageRules.PreviewQuality
+                ),
+            ],
             cancellationToken
         );
         if (written.IsRefused)
@@ -904,7 +904,7 @@ public static class ImportsHandlers
         made.Add(original);
         var small = await blobs.StoreAsync(
             householdId,
-            new Blob(preview.ToArray(), ImportImageRules.PreviewContentType),
+            new Blob(written.Value[0].Content, ImportImageRules.PreviewContentType),
             BlobKind.Import,
             cancellationToken
         );

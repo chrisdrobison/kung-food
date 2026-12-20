@@ -1,4 +1,4 @@
-# 0149: Storage quotas: one service answers the quota, 0 is no limit, a full household is a 409, only the files a member sends are refused
+# 0150: Storage quotas: one service answers the quota, 0 is no limit, a full household is a 409, only the files a member sends are refused
 
 Date: 2026-12-20. Status: accepted.
 

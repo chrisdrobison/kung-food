@@ -98,12 +98,11 @@ internal static class ChildRun
         ImageVariantRequest request
     )
     {
-        using var output = new MemoryStream();
-        var outcome = await processor.WriteVariantAsync(new MemoryStream(input), output, request);
+        var outcome = await processor.WriteVariantsAsync(input, [request]);
         if (outcome.IsRefused)
             throw new InvalidOperationException($"Refused: {outcome.Refusal}");
 
-        return output.Length;
+        return outcome.Value![0].Content.Length;
     }
 
     private static double Median(IEnumerable<double> values)

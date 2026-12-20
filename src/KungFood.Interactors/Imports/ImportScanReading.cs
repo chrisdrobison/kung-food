@@ -116,17 +116,17 @@ internal static class ImportScanReading
         CancellationToken cancellationToken
     )
     {
-        using var written = new MemoryStream();
-        var outcome = await images.WriteVariantAsync(
-            new MemoryStream(original, writable: false),
-            written,
-            new ImageVariantRequest(
-                ImageVariantFormat.Jpeg,
-                ImportRules.ScanMaxEdge,
-                ImportRules.ScanJpegQuality
-            ),
+        var outcome = await images.WriteVariantsAsync(
+            original,
+            [
+                new ImageVariantRequest(
+                    ImageVariantFormat.Jpeg,
+                    ImportRules.ScanMaxEdge,
+                    ImportRules.ScanJpegQuality
+                ),
+            ],
             cancellationToken
         );
-        return outcome.IsRefused ? null : written.ToArray();
+        return outcome.IsRefused ? null : outcome.Value[0].Content;
     }
 }

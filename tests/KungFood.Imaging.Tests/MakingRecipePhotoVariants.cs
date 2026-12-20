@@ -28,38 +28,35 @@ public class MakingRecipePhotoVariants
         IReadOnlyList<(int Edge, ImageVariantFormat Format, ImageFacts Facts, byte[] Bytes)>
     > AllAsync(byte[] source, int longest)
     {
-        var made = new List<(int, ImageVariantFormat, ImageFacts, byte[])>();
+        var planned = new List<(int Edge, ImageVariantFormat Format)>();
         foreach (var edge in RecipePhotoRules.EdgesFor(longest))
         foreach (var format in new[] { ImageVariantFormat.Avif, ImageVariantFormat.WebP })
-        {
-            using var written = new MemoryStream();
-            var outcome = await ImagingHost
-                .Processor()
-                .WriteVariantAsync(
-                    new MemoryStream(source),
-                    written,
-                    new ImageVariantRequest(
-                        format,
-                        edge,
-                        format == ImageVariantFormat.Avif
+            planned.Add((edge, format));
+
+        var outcome = await ImagingHost
+            .Processor()
+            .WriteVariantsAsync(
+                source,
+                [
+                    .. planned.Select(p => new ImageVariantRequest(
+                        p.Format,
+                        p.Edge,
+                        p.Format == ImageVariantFormat.Avif
                             ? RecipePhotoRules.AvifQuality
                             : RecipePhotoRules.WebPQuality
-                    )
-                );
-            await Assert.That(outcome.IsRefused).IsFalse();
-            made.Add((edge, format, outcome.Value!, written.ToArray()));
-        }
+                    )),
+                ]
+            );
+        await Assert.That(outcome.IsRefused).IsFalse();
 
-        return made;
+        return [.. planned.Zip(outcome.Value!, (p, v) => (p.Edge, p.Format, v.Facts, v.Content))];
     }
 
     [Test]
     public async Task A_portrait_heic_taken_sideways_gets_upright_variants_never_wider_than_asked()
     {
         var source = ImageFixtures.Read("heic-portrait-rotated.heic");
-        var stored = (
-            await ImagingHost.Processor().ReadFactsAsync(new MemoryStream(source))
-        ).Value!;
+        var stored = ImagingHost.Processor().ReadFacts(source).Value!;
 
         var variants = await AllAsync(source, Math.Max(stored.DisplayWidth, stored.DisplayHeight));
 
