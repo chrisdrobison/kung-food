@@ -7,4 +7,6 @@ public enum AdminActionKind
     AdminRevoked,
     AccountDisabled,
     AccountEnabled,
+    SignUpsClosed,
+    SignUpsOpened,
 }

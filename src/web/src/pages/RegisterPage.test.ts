@@ -1,6 +1,8 @@
+import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { pendingInvitation } from '@/features/invitations/pendingInvitation'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
@@ -11,6 +13,7 @@ const ceremony = {
 
 beforeEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
   browser = stubPasskeyBrowser()
 })
 afterEach(() => browser.restore())
@@ -234,5 +237,145 @@ describe('register page', () => {
       await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
       app.stop()
     })
+  })
+})
+
+describe('register page on a server that may be invite only', () => {
+  const token = 'dG9rZW50b2tlbnRva2VudG9rZW50b2tlbnRva2VudG9rZW4'
+  const maple = { id: '11111111-0000-4000-8000-000000000002', name: 'Maple Street', role: 'Member' }
+  const status = (inviteOnly: boolean) => ({ 'GET /api/auth/sign-ups': () => Response.json({ inviteOnly }) })
+  const joined = { 'GET /api/households': () => Response.json([maple]) }
+  const closedNotice = 'This server is invite only.'
+  const link = (root: HTMLElement, label: string) => [...root.querySelectorAll('a')].find((a) => a.textContent?.includes(label))
+
+  it('shows no form, and a way to sign in, when the server is invite only and nobody holds an invitation', async () => {
+    const app = await mountRoutedApp('/register?redirect=/pantry', { ...ceremony, ...status(true) })
+
+    expect(app.root.querySelector('h1')?.textContent).toBe(closedNotice)
+    expect(app.root.textContent).toContain('Ask someone on this server for an invitation.')
+    expect(app.root.querySelector('form')).toBeNull()
+    expect(link(app.root, 'Sign in')?.getAttribute('href')).toBe('/sign-in?redirect=/pantry')
+    app.stop()
+  })
+
+  it('shows the form as before when the server is open', async () => {
+    const app = await mountRoutedApp('/register', { ...ceremony, ...status(false) })
+
+    expect(app.root.querySelector('h1')?.textContent).toBe('Create your account')
+    expect(app.root.querySelector('form')).not.toBeNull()
+    app.stop()
+  })
+
+  it('shows the form when the server cannot be asked, since the server refuses what it must', async () => {
+    const app = await mountRoutedApp('/register', ceremony)
+
+    expect(app.root.querySelector('form')).not.toBeNull()
+    app.stop()
+  })
+
+  it('shows the form on an invite-only server when an invitation is waiting, and does not ask', async () => {
+    pendingInvitation.keep(token)
+    const app = await mountRoutedApp('/register', { ...ceremony, ...status(true) })
+
+    expect(app.root.querySelector('form')).not.toBeNull()
+    expect(app.requests.some((r) => r.url.endsWith('/api/auth/sign-ups'))).toBe(false)
+    app.stop()
+  })
+
+  it('sends the invitation with a passkey, forgets it, chooses the joined household and goes to the recipes', async () => {
+    pendingInvitation.keep(token)
+    const app = await mountRoutedApp('/register?redirect=/households/join', { ...ceremony, ...joined })
+    await fillIn(app)
+
+    const begin = app.requests.find((r) => r.url.endsWith('/register/begin'))!
+    const finish = app.requests.find((r) => r.url.endsWith('/register/finish'))!
+    expect(await begin.json()).toEqual({ email: 'cook@example.com', displayName: 'Cook', invitation: token })
+    expect(finish.headers.get('X-KF-Invitation')).toBe(token)
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+    expect(pendingInvitation.read()).toBeNull()
+    app.stop()
+  })
+
+  it('sends the invitation with a password and forgets it', async () => {
+    pendingInvitation.keep(token)
+    const app = await mountRoutedApp('/register', { ...ceremony, ...joined, 'POST /api/auth/register/password': () => Response.json(cook) })
+    app.type(app.input('Email'), 'cook@example.com')
+    app.type(app.input('Your name'), 'Cook')
+    app.type(app.input('Password'), 'correct horse battery')
+    app.button('Create account with a password').click()
+    await app.settle()
+
+    const request = app.requests.find((r) => r.url.endsWith('/register/password'))!
+    expect(await request.json()).toEqual({
+      email: 'cook@example.com',
+      displayName: 'Cook',
+      password: 'correct horse battery',
+      invitation: token,
+    })
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+    expect(pendingInvitation.read()).toBeNull()
+    app.stop()
+  })
+
+  it('forgets an invitation the server cannot use and says so above the form', async () => {
+    pendingInvitation.keep(token)
+    const app = await mountRoutedApp('/register', {
+      ...ceremony,
+      ...status(false),
+      'POST /api/auth/register/begin': () => problem(404, 'invitation-not-usable', 'That invitation cannot be used.'),
+    })
+    await fillIn(app)
+
+    expect(pendingInvitation.read()).toBeNull()
+    const alert = app.root.querySelector('[role="alert"]')!
+    expect(alert.textContent).toContain("This invitation can't be used.")
+    expect(app.root.querySelector('form')).not.toBeNull()
+    expect(browser.create).not.toHaveBeenCalled()
+    app.stop()
+  })
+
+  it('shows the invite-only screen under that message when the invitation cannot be used and the server is closed', async () => {
+    pendingInvitation.keep(token)
+    const app = await mountRoutedApp('/register', {
+      ...ceremony,
+      ...status(true),
+      'POST /api/auth/register/begin': () => problem(404, 'invitation-not-usable', 'That invitation cannot be used.'),
+    })
+    await fillIn(app)
+
+    expect(app.root.querySelector('[role="alert"]')?.textContent).toContain("This invitation can't be used.")
+    expect(app.root.querySelector('h1')?.textContent).toBe(closedNotice)
+    expect(app.root.querySelector('form')).toBeNull()
+    app.stop()
+  })
+
+  it('shows the invite-only screen when the server closes while the form is open', async () => {
+    const app = await mountRoutedApp('/register', {
+      ...ceremony,
+      ...status(false),
+      'POST /api/auth/register/begin': () => problem(403, 'sign-ups-closed', 'Ask someone on this server for an invitation.'),
+    })
+    await fillIn(app)
+
+    expect(app.root.querySelector('h1')?.textContent).toBe(closedNotice)
+    expect(app.root.querySelector('form')).toBeNull()
+    app.stop()
+  })
+
+  it('submits the Continue with Google form, with the invitation, only while one is waiting', async () => {
+    const google = { 'GET /api/auth/providers': () => Response.json({ google: true }) }
+    const without = await mountRoutedApp('/register?redirect=/pantry', { ...ceremony, ...google })
+    expect(link(without.root, 'Continue with Google')).toBeDefined()
+    expect(without.root.querySelector('form[action="/api/auth/google/sign-in"]')).toBeNull()
+    without.stop()
+
+    pendingInvitation.keep(token)
+    const withOne = await mountRoutedApp('/register?redirect=/pantry', { ...ceremony, ...google })
+    const form = withOne.root.querySelector<HTMLFormElement>('form[action="/api/auth/google/sign-in"]')!
+    expect(form.method).toBe('post')
+    expect(Object.fromEntries(new FormData(form))).toEqual({ returnUrl: '/pantry', invitation: token })
+    expect(form.querySelector('button[type="submit"]')?.textContent).toContain('Continue with Google')
+    expect(link(withOne.root, 'Continue with Google')).toBeUndefined()
+    withOne.stop()
   })
 })

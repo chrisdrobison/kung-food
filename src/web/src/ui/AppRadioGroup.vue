@@ -3,7 +3,7 @@ import URadioGroup from '@nuxt/ui/components/RadioGroup.vue'
 
 const model = defineModel<string>()
 
-defineProps<{ label: string; options: { label: string; value: string }[] }>()
+defineProps<{ label: string; options: { label: string; value: string; description?: string }[] }>()
 </script>
 
 <template>

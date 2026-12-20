@@ -252,7 +252,7 @@ export type AdminActionEntry = {
 /**
  * What an instance admin did.
  */
-export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled';
+export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened';
 
 /**
  * One page of the admin activity log.
@@ -294,7 +294,7 @@ export type AdminSignInMethod = 'passkey' | 'password' | 'google';
 /**
  * What kind of thing an admin action was done to.
  */
-export type AdminTargetKind = 'account';
+export type AdminTargetKind = 'account' | 'server';
 
 /**
  * An archive being brought into a household.
@@ -1898,6 +1898,10 @@ export type NewAccount = {
      * What the household calls them.
      */
     displayName: null | string;
+    /**
+     * The token of a household invitation, to join that household. Leave out to start a household of their own.
+     */
+    invitation?: null | string;
 };
 
 /**
@@ -2606,6 +2610,10 @@ export type PasswordRegistration = {
      * 12 to 128 characters, counted as typed.
      */
     password: null | string;
+    /**
+     * The token of a household invitation, to join that household. Leave out to start a household of their own.
+     */
+    invitation?: null | string;
 };
 
 /**
@@ -3799,6 +3807,31 @@ export type SignInMethods = {
 };
 
 /**
+ * Who may create an account on this server.
+ */
+export type SignUpMode = 'open' | 'inviteOnly';
+
+/**
+ * Who may create an account on this server.
+ */
+export type SignUps = {
+    /**
+     * Open, or invite only.
+     */
+    mode: SignUpMode;
+};
+
+/**
+ * What a visitor needs to know before creating an account.
+ */
+export type SignUpStatus = {
+    /**
+     * Whether only a person with an invitation can create an account.
+     */
+    inviteOnly: boolean;
+};
+
+/**
  * An entry of a Paprika file that is not a recipe that can be read.
  */
 export type SkippedEntryDetail = {
@@ -4652,6 +4685,59 @@ export type DisableAccountResponses = {
 
 export type DisableAccountResponse = DisableAccountResponses[keyof DisableAccountResponses];
 
+export type GetSignUpsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/admin/sign-ups';
+};
+
+export type GetSignUpsErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in. The cases are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type GetSignUpsError = GetSignUpsErrors[keyof GetSignUpsErrors];
+
+export type GetSignUpsResponses = {
+    /**
+     * The mode.
+     */
+    200: SignUps;
+};
+
+export type GetSignUpsResponse = GetSignUpsResponses[keyof GetSignUpsResponses];
+
+export type SetSignUpsData = {
+    /**
+     * The mode to keep.
+     */
+    body: SignUps;
+    path?: never;
+    query?: never;
+    url: '/api/admin/sign-ups';
+};
+
+export type SetSignUpsErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in. The cases are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type SetSignUpsError = SetSignUpsErrors[keyof SetSignUpsErrors];
+
+export type SetSignUpsResponses = {
+    /**
+     * The mode is kept.
+     */
+    204: void;
+};
+
+export type SetSignUpsResponse = SetSignUpsResponses[keyof SetSignUpsResponses];
+
 export type ListArchiveRestoresData = {
     body?: never;
     path: {
@@ -4787,6 +4873,14 @@ export type BeginRegistrationErrors = {
      */
     400: ProblemDetails;
     /**
+     * The server is invite only and no invitation was sent.
+     */
+    403: ProblemDetails;
+    /**
+     * The invitation is unknown, expired, already used or revoked. The four are the same response.
+     */
+    404: ProblemDetails;
+    /**
      * An account already uses that email.
      */
     409: ProblemDetails;
@@ -4808,6 +4902,12 @@ export type FinishRegistrationData = {
      * The credential as the browser serialised it, from `PublicKeyCredential.toJSON()`.
      */
     body: JsonElement;
+    headers?: {
+        /**
+         * The token of the household invitation sent when the registration began, if any. A header, so it is in no address.
+         */
+        'X-KF-Invitation'?: string;
+    };
     path?: never;
     query?: never;
     url: '/api/auth/register/finish';
@@ -4818,6 +4918,14 @@ export type FinishRegistrationErrors = {
      * The passkey was not accepted, the account's details no longer pass, or the request header is missing.
      */
     400: ProblemDetails;
+    /**
+     * The server became invite only since the registration began and no invitation was sent.
+     */
+    403: ProblemDetails;
+    /**
+     * The invitation is unknown, expired, already used or revoked. The four are the same response.
+     */
+    404: ProblemDetails;
     /**
      * An account has taken that email since the registration began.
      */
@@ -4898,7 +5006,7 @@ export type FinishSignInResponse = FinishSignInResponses[keyof FinishSignInRespo
 
 export type RegisterWithPasswordData = {
     /**
-     * The email, display name and password.
+     * The email, display name and password, and the invitation if there is one.
      */
     body: PasswordRegistration;
     path?: never;
@@ -4911,6 +5019,14 @@ export type RegisterWithPasswordErrors = {
      * The email, display name or password is not usable, or the request header is missing.
      */
     400: ProblemDetails;
+    /**
+     * The server is invite only and no invitation was sent.
+     */
+    403: ProblemDetails;
+    /**
+     * The invitation is unknown, expired, already used or revoked. The four are the same response.
+     */
+    404: ProblemDetails;
     /**
      * An account already uses that email.
      */
@@ -5172,6 +5288,22 @@ export type GetExternalProvidersResponses = {
 };
 
 export type GetExternalProvidersResponse = GetExternalProvidersResponses[keyof GetExternalProvidersResponses];
+
+export type GetSignUpStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/sign-ups';
+};
+
+export type GetSignUpStatusResponses = {
+    /**
+     * Whether only a person with an invitation can create an account.
+     */
+    200: SignUpStatus;
+};
+
+export type GetSignUpStatusResponse = GetSignUpStatusResponses[keyof GetSignUpStatusResponses];
 
 export type GetSignInMethodsData = {
     body?: never;
@@ -7171,6 +7303,29 @@ export type BeginGoogleSignInErrors = {
 
 export type BeginGoogleSignInError = BeginGoogleSignInErrors[keyof BeginGoogleSignInErrors];
 
+export type BeginGoogleSignInWithInvitationData = {
+    /**
+     * The token of the invitation the person opened.
+     */
+    body: {
+        returnUrl?: string;
+    } & {
+        invitation?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/auth/google/sign-in';
+};
+
+export type BeginGoogleSignInWithInvitationErrors = {
+    /**
+     * Google sign-in is not set up on this server.
+     */
+    404: ProblemDetails;
+};
+
+export type BeginGoogleSignInWithInvitationError = BeginGoogleSignInWithInvitationErrors[keyof BeginGoogleSignInWithInvitationErrors];
+
 export type FinishGoogleSignInData = {
     body?: never;
     path?: never;
@@ -7189,11 +7344,11 @@ export type FinishGoogleSignInErrors = {
      */
     400: ProblemDetails;
     /**
-     * An admin has disabled the account.
+     * An admin has disabled the account, or the server is invite only and a new account came with no invitation.
      */
     403: ProblemDetails;
     /**
-     * Google sign-in is not set up on this server.
+     * Google sign-in is not set up on this server, or the invitation cannot be used.
      */
     404: ProblemDetails;
     /**

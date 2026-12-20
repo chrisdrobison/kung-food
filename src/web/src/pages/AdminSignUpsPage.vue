@@ -1,0 +1,53 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { loadSignUps, saveSignUps, type SignUpChoice } from '@/features/admin/adminSignUpsSource'
+import { groupLabel, infoLabel, infoText, loadFailedText, options, savedText } from '@/features/admin/adminSignUpsText'
+import { failureOf } from '@/features/session/useSessionStore'
+import AppAlert from '@/ui/AppAlert.vue'
+import AppInfo from '@/ui/AppInfo.vue'
+import AppRadioGroup from '@/ui/AppRadioGroup.vue'
+import { useAppToast } from '@/ui/appToast'
+
+const toast = useAppToast()
+const mode = ref<SignUpChoice | null>(null)
+const loadFailed = ref(false)
+const failure = ref<string | null>(null)
+
+onMounted(async () => {
+  try {
+    mode.value = await loadSignUps()
+  } catch {
+    loadFailed.value = true
+  }
+})
+
+async function choose(next: string | undefined) {
+  const chosen = options.find((o) => o.value === next)?.value
+  if (!chosen || chosen === mode.value) return
+  const before = mode.value
+  mode.value = chosen
+  failure.value = null
+  try {
+    await saveSignUps(chosen)
+    toast.say(savedText(chosen))
+  } catch (error) {
+    mode.value = before
+    failure.value = failureOf(error).message
+  }
+}
+</script>
+
+<template>
+  <div>
+    <h1 class="text-2xl font-semibold">Sign-ups</h1>
+    <AppAlert v-if="loadFailed" class="mt-3" tone="caution">{{ loadFailedText }}</AppAlert>
+    <section v-else-if="mode" class="mt-3 max-w-md space-y-3">
+      <div class="flex items-center gap-1">
+        <h2 class="font-semibold">{{ groupLabel }}</h2>
+        <AppInfo :label="infoLabel">{{ infoText }}</AppInfo>
+      </div>
+      <AppAlert v-if="failure">{{ failure }}</AppAlert>
+      <AppRadioGroup :label="groupLabel" :options="options" :model-value="mode" @update:model-value="choose" />
+    </section>
+  </div>
+</template>

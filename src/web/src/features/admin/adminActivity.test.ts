@@ -61,7 +61,7 @@ describe('the Activity page', () => {
     const app = await open('/admin/activity', filtering)
 
     const links = [...app.root.querySelectorAll('nav[aria-label="Admin"] a')].map((a) => text(a))
-    expect(links).toEqual(['Overview', 'Accounts', 'Activity'])
+    expect(links).toEqual(['Overview', 'Accounts', 'Sign-ups', 'Activity'])
     expect([...app.root.querySelectorAll('th')].map((th) => text(th))).toEqual(['When', 'Admin', 'Action', 'Target'])
     const rows = [...app.root.querySelectorAll('tbody tr')]
     expect(rows.map((row) => [...row.querySelectorAll('td')].slice(1).map((td) => text(td)))).toEqual([

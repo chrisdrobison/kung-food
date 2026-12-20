@@ -150,6 +150,40 @@ public sealed class AdminController(IMessageBus bus) : ControllerBase
         return result.IsSuccess ? NoContent() : Refused(result);
     }
 
+    /// <summary>Reads who may create an account on this server.</summary>
+    /// <response code="200">The mode.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
+    [HttpGet("sign-ups", Name = "GetSignUps")]
+    [ProducesResponseType<SignUps>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<SignUps>> GetSignUps(CancellationToken cancellationToken) =>
+        Ok(
+            new SignUps(
+                (
+                    await bus.InvokeAsync<Result<Domain.Admin.SignUpMode>>(
+                        new GetSignUpMode(),
+                        cancellationToken
+                    )
+                ).Value.ToContract()
+            )
+        );
+
+    /// <summary>Sets who may create an account: anyone, or only a person with a household invitation. Saving the mode the server already has changes and records nothing.</summary>
+    /// <param name="request">The mode to keep.</param>
+    /// <response code="204">The mode is kept.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
+    [HttpPut("sign-ups", Name = "SetSignUps")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> SetSignUps(SignUps request, CancellationToken cancellationToken)
+    {
+        await bus.InvokeAsync<Result>(
+            new SetSignUpMode(User.AccountId(), request.Mode.ToDomain()),
+            cancellationToken
+        );
+        return NoContent();
+    }
+
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
         {

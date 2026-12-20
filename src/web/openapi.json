@@ -552,6 +552,80 @@
         }
       }
     },
+    "/api/admin/sign-ups": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Reads who may create an account on this server.",
+        "operationId": "GetSignUps",
+        "responses": {
+          "200": {
+            "description": "The mode.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUps"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in. The cases are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Sets who may create an account: anyone, or only a person with a household invitation. Saving the mode the server already has changes and records nothing.",
+        "operationId": "SetSignUps",
+        "requestBody": {
+          "description": "The mode to keep.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUps"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUps"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUps"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The mode is kept."
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in. The cases are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/archive-restores": {
       "post": {
         "tags": [
@@ -810,6 +884,26 @@
               }
             }
           },
+          "403": {
+            "description": "The server is invite only and no invitation was sent.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The invitation is unknown, expired, already used or revoked. The four are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "409": {
             "description": "An account already uses that email.",
             "content": {
@@ -828,8 +922,18 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Verifies the new passkey, creates the account and signs it in.",
+        "summary": "Verifies the new passkey, creates the account and signs it in. With an invitation the account joins that household and the invitation is used.",
         "operationId": "FinishRegistration",
+        "parameters": [
+          {
+            "name": "X-KF-Invitation",
+            "in": "header",
+            "description": "The token of the household invitation sent when the registration began, if any. A header, so it is in no address.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "description": "The credential as the browser serialised it, from \u0060PublicKeyCredential.toJSON()\u0060.",
           "content": {
@@ -859,6 +963,26 @@
           },
           "400": {
             "description": "The passkey was not accepted, the account\u0027s details no longer pass, or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The server became invite only since the registration began and no invitation was sent.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The invitation is unknown, expired, already used or revoked. The four are the same response.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -983,10 +1107,10 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Creates an account with an email and a password, with the household it owns, and signs it in.",
+        "summary": "Creates an account with an email and a password and signs it in. It starts a household it owns, or with an invitation joins that household.",
         "operationId": "RegisterWithPassword",
         "requestBody": {
-          "description": "The email, display name and password.",
+          "description": "The email, display name and password, and the invitation if there is one.",
           "content": {
             "application/json": {
               "schema": {
@@ -1019,6 +1143,26 @@
           },
           "400": {
             "description": "The email, display name or password is not usable, or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The server is invite only and no invitation was sent.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The invitation is unknown, expired, already used or revoked. The four are the same response.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -1428,6 +1572,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExternalProviders"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sign-ups": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Says whether this server is invite only, so a sign-up screen knows whether to show its form.",
+        "operationId": "GetSignUpStatus",
+        "responses": {
+          "200": {
+            "description": "Whether only a person with an invitation can create an account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUpStatus"
                 }
               }
             }
@@ -5066,6 +5231,57 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Google"
+        ],
+        "summary": "Sends the browser to Google to sign in, carrying the token of a household invitation to the callback. A first sign-in creates an account that joins that household. The token is in the form, never in the address.",
+        "operationId": "BeginGoogleSignInWithInvitation",
+        "requestBody": {
+          "description": "The token of the invitation the person opened.",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "returnUrl": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "invitation": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "302": {
+            "description": "To Google\u0027s sign-in page."
+          },
+          "404": {
+            "description": "Google sign-in is not set up on this server.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/auth/google/sign-in/complete": {
@@ -5100,7 +5316,7 @@
             }
           },
           "403": {
-            "description": "An admin has disabled the account.",
+            "description": "An admin has disabled the account, or the server is invite only and a new account came with no invitation.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -5110,7 +5326,7 @@
             }
           },
           "404": {
-            "description": "Google sign-in is not set up on this server.",
+            "description": "Google sign-in is not set up on this server, or the invitation cannot be used.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -13318,7 +13534,9 @@
           "admin-granted",
           "admin-revoked",
           "account-disabled",
-          "account-enabled"
+          "account-enabled",
+          "sign-ups-closed",
+          "sign-ups-opened"
         ],
         "type": "string",
         "description": "What an instance admin did."
@@ -13398,7 +13616,8 @@
       },
       "AdminTargetKind": {
         "enum": [
-          "account"
+          "account",
+          "server"
         ],
         "type": "string",
         "description": "What kind of thing an admin action was done to."
@@ -16216,6 +16435,13 @@
               "string"
             ],
             "description": "What the household calls them."
+          },
+          "invitation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The token of a household invitation, to join that household. Leave out to start a household of their own."
           }
         },
         "description": "Who is registering."
@@ -17559,6 +17785,13 @@
               "string"
             ],
             "description": "12 to 128 characters, counted as typed."
+          },
+          "invitation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The token of a household invitation, to join that household. Leave out to start a household of their own."
           }
         },
         "description": "Who is registering with a password."
@@ -19886,6 +20119,40 @@
           }
         },
         "description": "The ways the signed-in account can sign in."
+      },
+      "SignUpMode": {
+        "enum": [
+          "open",
+          "inviteOnly"
+        ],
+        "type": "string",
+        "description": "Who may create an account on this server."
+      },
+      "SignUps": {
+        "required": [
+          "mode"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "description": "Open, or invite only.",
+            "$ref": "#/components/schemas/SignUpMode"
+          }
+        },
+        "description": "Who may create an account on this server."
+      },
+      "SignUpStatus": {
+        "required": [
+          "inviteOnly"
+        ],
+        "type": "object",
+        "properties": {
+          "inviteOnly": {
+            "type": "boolean",
+            "description": "Whether only a person with an invitation can create an account."
+          }
+        },
+        "description": "What a visitor needs to know before creating an account."
       },
       "SkippedEntryDetail": {
         "required": [

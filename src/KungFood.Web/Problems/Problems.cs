@@ -848,7 +848,7 @@ internal static class Problems
         "urn:kungfood:problem:invitation-not-usable",
         "The invitation cannot be used",
         StatusCodes.Status404NotFound,
-        "The token of an invitation to accept is unknown, expired, already used or revoked, or is not shaped like a token. All of these give this one response."
+        "The token of an invitation to accept, or to create an account with, is unknown, expired, already used or revoked, or is not shaped like a token. All of these give this one response."
     );
 
     internal static readonly Problem CalendarFeedAlreadyOn = new(
@@ -1080,6 +1080,13 @@ internal static class Problems
         "This account is disabled by the server's admin.",
         StatusCodes.Status403Forbidden,
         "An instance admin has disabled the account, and a passkey, a right password or a Google sign-in for it was refused. A wrong password for a disabled account is the ordinary sign-in failure. Nothing is signed in. Enabling the account lets it sign in again."
+    );
+
+    internal static readonly Problem SignUpsClosed = new(
+        "urn:kungfood:problem:sign-ups-closed",
+        "This server is invite only.",
+        StatusCodes.Status403Forbidden,
+        "An instance admin has made sign-ups invite only, and someone tried to create an account without a household invitation, by passkey, password or Google. No account was made. An invitation that is usable still creates an account."
     );
 
     internal static readonly Problem DisableOwnAccount = new(

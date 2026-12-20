@@ -103,6 +103,10 @@ public static class HouseholdScopeAllowList
                 "Disables an account, which belongs to a person and not to a household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(EnableAccount)] =
                 "Enables a disabled account, which belongs to a person and not to a household; the admin who does it is the account that signed in, not a member of a household.",
+            [typeof(GetSignUpMode)] =
+                "Asks who may create an account on the whole server, for the admin page and for a visitor who has no account or household yet.",
+            [typeof(SetSignUpMode)] =
+                "Sets who may create an account on the whole server, which is above every household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(CheckSignIn)] =
                 "Asked when a person signs in and on every request of their session; the account belongs to a person, not to a household.",
             [typeof(RecordSignIn)] =
@@ -129,6 +133,11 @@ public static class HouseholdScopeAllowList
             typeof(IAdminActions),
             null,
             "Reads the audit log of what instance admins did to accounts, which is above every household."
+        ),
+        new(
+            typeof(IServerSettingsRepository),
+            null,
+            "Keeps the settings of the whole server, which are above every household."
         ),
         new(
             typeof(IPasswordResetRepository),
@@ -239,6 +248,11 @@ public static class HouseholdScopeAllowList
             typeof(IInvitationRepository),
             nameof(IInvitationRepository.AcceptAsync),
             "Finds the invitation by its token hash, which names the household, before the account is a member of it."
+        ),
+        new(
+            typeof(IInvitationRepository),
+            nameof(IInvitationRepository.IsUsableAsync),
+            "Asks by token hash, which names the household, before an account exists to be a member of it."
         ),
         new(
             typeof(ICalendarFeedRepository),
