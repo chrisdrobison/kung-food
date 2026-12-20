@@ -1,6 +1,6 @@
 # 0114: The documentation site publishes only the screenshots it uses
 
-Date: 2026-12-18. Status: accepted. Built by issue 408.
+Date: 2026-12-18. Status: accepted. Built by issue 408. The static `screenshots/` folder was replaced by WebP files built into the pages ([ADR 0146](0146-docs-site-screenshots-are-webp-built-into-the-pages.md)).
 
 ## Context
 

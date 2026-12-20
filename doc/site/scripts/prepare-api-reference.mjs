@@ -1,13 +1,11 @@
-// Writes what the API reference page loads into vendor/ (ADR 0121): the API's OpenAPI golden file with the page's
-// intro and an example server added, and Scalar's standalone bundle at the version package-lock.json pins.
-// Runs before `docusaurus build` and `start`.
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// Writes the document the API reference page loads into vendor/ (ADR 0121): the API's OpenAPI golden file with the
+// page's intro and an example server added. Runs before `docusaurus build` and `start`.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const site = dirname(dirname(fileURLToPath(import.meta.url)));
 const goldenFile = join(site, '..', '..', 'src', 'web', 'openapi.json');
-const bundle = join(site, 'node_modules', '@scalar', 'api-reference', 'dist', 'browser', 'standalone.js');
 const target = join(site, 'vendor');
 
 const intro = `The HTTP API the Kung Food web app itself uses. It changes with the app.
@@ -25,5 +23,4 @@ document.servers = [{ url: 'https://recipes.example.com', description: 'Your own
 rmSync(target, { recursive: true, force: true });
 mkdirSync(target, { recursive: true });
 writeFileSync(join(target, 'openapi.json'), JSON.stringify(document));
-cpSync(bundle, join(target, 'scalar', 'standalone.js'));
-console.log('Wrote openapi.json and the Scalar bundle for the API reference.');
+console.log('Wrote openapi.json for the API reference.');

@@ -7,7 +7,7 @@ description: The admin's list of every account on the server, what it shows and 
 
 **Accounts** in the [admin](index.md) lists every account on the server, newest first.
 
-![The admin Accounts page](/452-admin-accounts/accounts-desktop.png)
+![The admin Accounts page](@site/screenshots/452-admin-accounts/accounts-desktop.webp)
 
 Each account shows its name, an **Admin** mark if it is an admin, and its email. Under that:
 
@@ -36,13 +36,13 @@ You may remove your own admin while another admin remains. Then you leave the ad
 
 Granting and removing admin need a sign-in from the last 5 minutes. Otherwise the dialog asks you to **Sign in again** with a passkey, your password or Google, whichever your account has. After a passkey or password the action goes through by itself. After Google you land back on the page and repeat it. Google is asked to show its account chooser; it cannot be made to ask for a password.
 
-![Signing in again before making an admin](/453-audit-log-grant-admin/sign-in-again-desktop.png)
+![Signing in again before making an admin](@site/screenshots/453-audit-log-grant-admin/sign-in-again-desktop.webp)
 
 ## Disabling an account
 
 An account's menu also has **Disable account**, or **Enable account** once it is disabled. A disabled account shows a **Disabled** mark beside its name. Disabling asks you to confirm; enabling acts at once. Both are recorded in [Activity](index.md#activity), and doing either to an account already that way changes and records nothing.
 
-![The Accounts page with a disabled account and its menu open](/454-disable-account/accounts-desktop.png)
+![The Accounts page with a disabled account and its menu open](@site/screenshots/454-disable-account/accounts-desktop.webp)
 
 What stops while an account is disabled:
 
@@ -56,5 +56,5 @@ You cannot disable your own account, and the server keeps at least one enabled a
 
 A page that is already open on a disabled person's screen, with live updates running, keeps receiving them until it reconnects.
 
-![The confirmation before disabling an account](/454-disable-account/disable-dialog-desktop.png)
+![The confirmation before disabling an account](@site/screenshots/454-disable-account/disable-dialog-desktop.webp)
 
