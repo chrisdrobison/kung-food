@@ -48,6 +48,7 @@ The full [glossary](https://github.com/chrisdrobison/kung-food/blob/main/doc/GLO
 ## Next steps
 
 - [Self-hosting](self-hosting/index.md)
+- [Install the app](install.md)
 - [Connect Claude or ChatGPT](connect.md)
 - [Architecture](architecture.md)
 - [Contributing](contributing.md)
