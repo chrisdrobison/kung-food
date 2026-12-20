@@ -15,6 +15,9 @@ public enum ModelCapability
     /// <summary>Names the foods clearly visible in one to three photos of a shelf, for the member to confirm. Takes attachments.</summary>
     ReadPantryPhoto,
 
+    /// <summary>Reads the food lines of one to three photos of a shop receipt into plain food names, for the member to confirm. Takes attachments.</summary>
+    ReadReceipt,
+
     /// <summary>Sorts the recipes a cookbook has in no section into its sections or new ones, for the member to accept.</summary>
     SuggestCookbookSections,
 

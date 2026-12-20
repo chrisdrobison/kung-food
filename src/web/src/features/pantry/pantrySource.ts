@@ -8,6 +8,7 @@ import {
   lookUpPantryBarcode,
   movePantryStock,
   proposePantryFoodsFromPhotos,
+  proposePantryFoodsFromReceipt,
   removePantryLocation,
   removePantryStock,
   renamePantryLocation,
@@ -81,6 +82,12 @@ export async function stockFoods(entries: PantryPlacement[]): Promise<PantryDeta
 export async function proposeFromPhotos(files: File[]): Promise<PantryPhotoProposalDetail> {
   const householdId = await householdOf()
   return (await proposePantryFoodsFromPhotos({ path: { householdId }, body: { files } })).data
+}
+
+/** Nothing is kept by the server: not the photos, not the answer. */
+export async function proposeFromReceipt(files: File[]): Promise<PantryPhotoProposalDetail> {
+  const householdId = await householdOf()
+  return (await proposePantryFoodsFromReceipt({ path: { householdId }, body: { files } })).data
 }
 
 /** What a scanned barcode is. Nothing is stored by asking: the server remembers it only when it comes with a stocked food. */
