@@ -238,12 +238,12 @@ describe('comments under a shared recipe', () => {
     expect(listed(app)).toHaveLength(1)
   })
 
-  it('says Someone when the writer is gone', async () => {
+  it('says A former member when the writer is gone', async () => {
     comments = [{ id: 'c3', text: 'Hi', writtenAt: '2026-12-16T12:00:00Z', canDelete: false }]
     const app = await shared()
 
     await vi.waitFor(() => expect(listed(app)).toHaveLength(1))
-    expect(text(listed(app)[0]!.querySelector('[data-recipe-comment-writer]'))).toBe('Someone')
+    expect(text(listed(app)[0]!.querySelector('[data-recipe-comment-writer]'))).toBe('A former member')
   })
 })
 

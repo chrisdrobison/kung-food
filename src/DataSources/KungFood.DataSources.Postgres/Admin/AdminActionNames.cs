@@ -24,6 +24,7 @@ internal static class AdminActionNames
     public const string HouseholdStorageQuotaSet = "household-storage-quota-set";
     public const string HouseholdStorageQuotaCleared = "household-storage-quota-cleared";
     public const string HouseholdDeleted = "household-deleted";
+    public const string AccountDeleted = "account-deleted";
     public const string Account = "account";
     public const string Server = "server";
     public const string SignUpInvite = "sign-up-invite";
@@ -51,6 +52,7 @@ internal static class AdminActionNames
             HouseholdStorageQuotaSet => AdminActionKind.HouseholdStorageQuotaSet,
             HouseholdStorageQuotaCleared => AdminActionKind.HouseholdStorageQuotaCleared,
             HouseholdDeleted => AdminActionKind.HouseholdDeleted,
+            AccountDeleted => AdminActionKind.AccountDeleted,
             _ => throw new InvalidOperationException($"Unknown admin action '{action}'."),
         };
 

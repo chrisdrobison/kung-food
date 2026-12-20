@@ -7,6 +7,7 @@ using KungFood.Web.Auth;
 using KungFood.Web.Hosting;
 using KungFood.Web.Mapping;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
 
@@ -347,6 +348,61 @@ public sealed class AdminController(
         return result.IsSuccess ? NoContent() : Refused(result);
     }
 
+    /// <summary>Names the households that deleting the account would delete too, because it is their only member.</summary>
+    /// <param name="id">The account's id.</param>
+    /// <response code="200">The households' names, in order; none when no household would be deleted.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.</response>
+    [HttpGet("accounts/{id:guid}/deletion", Name = "GetAccountDeletionPreview")]
+    [ProducesResponseType<AccountDeletionPreview>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<AccountDeletionPreview>> DeletionPreview(
+        Guid id,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result<Domain.Admin.AccountDeletionPreview>>(
+            new GetAccountDeletionPreview(id),
+            cancellationToken
+        );
+        return result.IsSuccess
+            ? Ok(new AccountDeletionPreview(result.Value.HouseholdNames))
+            : Refused(result);
+    }
+
+    /// <summary>Deletes an account, the caller's own included: its sign-ins, access tokens, OAuth connections and sessions go, and each household it was the only member of is suspended and deleted. What it made in other households stays. It cannot be undone. Needs a sign-in of the last 5 minutes. A caller deleting their own account is signed out.</summary>
+    /// <param name="id">The account's id.</param>
+    /// <param name="request">The account's email, to confirm.</param>
+    /// <response code="204">The account is deleted.</response>
+    /// <response code="400">The email is not the account's email.</response>
+    /// <response code="403">The session's sign-in is older than 5 minutes or of unknown time: sign in again and repeat.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.</response>
+    /// <response code="409">The account is the only enabled admin.</response>
+    [HttpPost("accounts/{id:guid}/deletion", Name = "DeleteAccountAsAdmin")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> DeleteAccount(
+        Guid id,
+        AccountDeletion request,
+        [FromServices] SignInManager<SessionAccount> signIn,
+        CancellationToken cancellationToken
+    )
+    {
+        var actor = User.AccountId();
+        var result = await bus.InvokeAsync<Result>(
+            new DeleteAccount(actor, id, request.Email, await HttpContext.SignedInAtAsync()),
+            cancellationToken
+        );
+        if (result.IsFailed)
+            return Refused(result);
+
+        if (actor == id)
+            await signIn.SignOutAsync();
+        return NoContent();
+    }
+
     /// <summary>Disables an account: it cannot sign in, its open sessions end and its access tokens and OAuth connections are refused until it is enabled. Nothing is deleted.</summary>
     /// <param name="id">The account's id.</param>
     /// <response code="204">The account is disabled now, or already was.</response>
@@ -510,6 +566,10 @@ public sealed class AdminController(
             HouseholdNameMismatch => StatusCode(
                 Problems.HouseholdNameMismatch.Status,
                 Problems.HouseholdNameMismatch.Refusing("That is not the household's name.")
+            ),
+            AccountEmailMismatch => StatusCode(
+                Problems.AccountEmailMismatch.Status,
+                Problems.AccountEmailMismatch.Refusing("That is not the account's email.")
             ),
             LastAdmin => StatusCode(
                 Problems.LastAdmin.Status,

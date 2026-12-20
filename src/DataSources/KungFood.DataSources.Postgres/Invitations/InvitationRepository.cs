@@ -149,6 +149,7 @@ internal sealed class InvitationRepository(KungFoodDbContext db) : IInvitationRe
                         HouseholdId = found.HouseholdId,
                         AccountId = accountId,
                         Role = HouseholdRole.Member,
+                        JoinedAt = now,
                     }
                 );
                 await db.SaveChangesAsync(cancellationToken);

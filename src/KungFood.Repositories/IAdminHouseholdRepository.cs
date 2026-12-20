@@ -30,9 +30,10 @@ public interface IAdminHouseholdRepository
     /// <summary>Whether the household's row is still there and marked as being deleted.</summary>
     Task<bool> IsDeletingAsync(Guid householdId, CancellationToken cancellationToken = default);
 
-    /// <summary>In one transaction: ends the OAuth grants made in the household, deletes its row (and so everything that belongs to it) and records <c>household-deleted</c> with its member count and stored bytes. <see cref="AdminChange.NoSuchHousehold"/> and nothing recorded when the row is already gone or not marked as being deleted.</summary>
+    /// <summary>In one transaction: ends the OAuth grants made in the household, deletes its row (and so everything that belongs to it) and records <c>household-deleted</c> with its member count and stored bytes, by the admin of <paramref name="adminEmail"/> (looked up when null). <see cref="AdminChange.NoSuchHousehold"/> and nothing recorded when the row is already gone or not marked as being deleted.</summary>
     Task<AdminChange> DeleteAsync(
         Guid adminId,
+        string? adminEmail,
         Guid householdId,
         DateTimeOffset at,
         CancellationToken cancellationToken = default

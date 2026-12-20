@@ -198,6 +198,7 @@ internal sealed class AdminHouseholdRepository(
 
     public Task<AdminChange> DeleteAsync(
         Guid adminId,
+        string? adminEmail,
         Guid householdId,
         DateTimeOffset at,
         CancellationToken cancellationToken = default
@@ -237,11 +238,12 @@ internal sealed class AdminHouseholdRepository(
                     {
                         Id = Guid.NewGuid(),
                         AdminAccountId = adminId,
-                        AdminEmail = await db
-                            .Accounts.AsNoTracking()
-                            .Where(a => a.Id == adminId)
-                            .Select(a => a.Email)
-                            .FirstOrDefaultAsync(cancellationToken)
+                        AdminEmail = adminEmail
+                            ?? await db
+                                .Accounts.AsNoTracking()
+                                .Where(a => a.Id == adminId)
+                                .Select(a => a.Email)
+                                .FirstOrDefaultAsync(cancellationToken)
                             ?? "",
                         Action = AdminActionNames.HouseholdDeleted,
                         TargetKind = AdminActionNames.Household,

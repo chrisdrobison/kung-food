@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { failureMessage } from '@/features/cookbook/cookbookSource'
 import { failureOf } from '@/features/recipe/recipeSource'
-import { commentDay, someone } from '@/features/recipeComments/recipeComments'
+import { commentDay, formerMember } from '@/features/recipeComments/recipeComments'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppSheet from '@/ui/AppSheet.vue'
@@ -73,7 +73,7 @@ function show() {
         <ul v-else class="space-y-4">
           <li v-for="(entry, at) in entries" :key="at" data-activity-entry :data-kind="entry.kind">
             <p class="break-words">
-              <b>{{ entry.personName ?? someone }}</b>
+              <b>{{ entry.personName ?? formerMember }}</b>
               {{ ' ' + verb(entry.kind) + ' ' }}
               <RouterLink :to="recipeTo(entry.recipeId)" class="inline-flex min-h-(--kf-hit) items-center underline" @click="open = false">{{ entry.recipeTitle }}</RouterLink>
               {{ ' ' }}

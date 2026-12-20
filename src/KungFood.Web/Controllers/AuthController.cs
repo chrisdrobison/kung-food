@@ -420,6 +420,57 @@ public sealed class AuthController(
         return NoContent();
     }
 
+    /// <summary>Names the households that deleting the signed-in account would delete too, because it is their only member.</summary>
+    /// <response code="200">The households' names, in order; none when no household would be deleted.</response>
+    /// <response code="401">Nobody is signed in, or the account no longer exists.</response>
+    [HttpGet("account/deletion", Name = "GetOwnAccountDeletionPreview")]
+    [Authorize(Policy = SignedInPolicy.Name)]
+    [ProducesResponseType<AccountDeletionPreview>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    public async Task<ActionResult<AccountDeletionPreview>> OwnDeletionPreview(
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result<Domain.Admin.AccountDeletionPreview>>(
+            new GetAccountDeletionPreview(User.AccountId()),
+            cancellationToken
+        );
+        return result.IsSuccess
+            ? Ok(new AccountDeletionPreview(result.Value.HouseholdNames))
+            : Refused(result);
+    }
+
+    /// <summary>Deletes the signed-in account: its sign-ins, access tokens, OAuth connections and sessions go, and each household it is the only member of is suspended and deleted. What it made in other households stays. It cannot be undone. Needs a sign-in of the last 5 minutes. The session is signed out.</summary>
+    /// <param name="request">The account's email, to confirm.</param>
+    /// <response code="204">The account is deleted and the session signed out.</response>
+    /// <response code="400">The email is not the account's email, or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in, or the account no longer exists.</response>
+    /// <response code="403">The session's sign-in is older than 5 minutes or of unknown time: sign in again and repeat.</response>
+    /// <response code="409">The account is the only enabled instance admin.</response>
+    [HttpPost("account/deletion", Name = "DeleteOwnAccount")]
+    [Authorize(Policy = SignedInPolicy.Name)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> DeleteOwnAccount(
+        AccountDeletion request,
+        CancellationToken cancellationToken
+    )
+    {
+        var id = User.AccountId();
+        var result = await bus.InvokeAsync<Result>(
+            new DeleteAccount(id, id, request.Email, await HttpContext.SignedInAtAsync()),
+            cancellationToken
+        );
+        if (result.IsFailed)
+            return Refused(result);
+
+        await signIn.SignOutAsync();
+        return NoContent();
+    }
+
     /// <summary>Says who is signed in.</summary>
     /// <response code="200">The signed-in account.</response>
     /// <response code="401">Nobody is signed in, or the account no longer exists.</response>
@@ -633,6 +684,12 @@ public sealed class AuthController(
                 Problems.PasswordLocked,
                 "Too many wrong passwords. Try again in 15 minutes, or sign in another way."
             ),
+            SignInAgain => Refuse(Problems.SignInAgain, "Sign in again to continue."),
+            AccountEmailMismatch => Refuse(
+                Problems.AccountEmailMismatch,
+                "That is not the account's email."
+            ),
+            LastAdmin => Refuse(Problems.LastAdmin, "The server needs at least one admin."),
             NoSuchAccount => Unauthorized(),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };

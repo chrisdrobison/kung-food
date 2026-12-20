@@ -106,6 +106,7 @@ describe('choosing the household, on the account page', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-eater-add-open]')).not.toBeNull())
     app.root.querySelector<HTMLElement>('[data-eater-add-open]')!.click()
     await vi.waitFor(() => expect(app.root.querySelector('[data-eater-add-name]')).not.toBeNull())
+    await vi.waitFor(() => expect(chooser(app)).not.toBeNull())
     const other = nameShown(app) === own.name ? joined : own
 
     await choose(app, other.id)

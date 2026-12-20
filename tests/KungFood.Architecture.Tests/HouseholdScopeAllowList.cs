@@ -135,6 +135,10 @@ public static class HouseholdScopeAllowList
                 "Deletes the household it names, for an instance admin, who is not a member of it and never reads its content.",
             [typeof(DeleteHouseholdData)] =
                 "The job that deletes the household an instance admin asked to delete; it runs above the household, which has no members who may act in it, and removes its content without reading it.",
+            [typeof(DeleteAccount)] =
+                "Deletes the account it names, the caller's own or, for an instance admin, another's; an account belongs to no one household, and the households it leaves or takes with it are settled in the transaction.",
+            [typeof(GetAccountDeletionPreview)] =
+                "Names the households deleting the account would delete, by the account's own request or an instance admin's; household names only, never what is inside.",
             [typeof(StartHouseholdIfNone)] =
                 "Starts a household for an account that belongs to none, so it cannot start inside one.",
             [typeof(CheckSignIn)] =
@@ -158,6 +162,11 @@ public static class HouseholdScopeAllowList
             typeof(IAdminAccountRepository),
             null,
             "Reads the accounts of the whole server with their household names and roles, for an instance admin, who is above every household."
+        ),
+        new(
+            typeof(IAccountDeletionRepository),
+            null,
+            "Deletes an account and settles the households it belonged to, in one transaction, so it reads and writes across households by design; it keeps what the account made and reads no household content."
         ),
         new(
             typeof(IAdminHouseholdRepository),

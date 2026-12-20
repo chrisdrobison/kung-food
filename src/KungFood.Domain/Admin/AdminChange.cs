@@ -24,4 +24,7 @@ public enum AdminChange
 
     /// <summary>The name typed is not the household's name; nothing changed.</summary>
     NameMismatch,
+
+    /// <summary>The email typed is not the account's email; nothing changed.</summary>
+    EmailMismatch,
 }

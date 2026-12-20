@@ -6,6 +6,8 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppMenu from '@/ui/AppMenu.vue'
+import DeleteAccountDialog from '@/features/account/DeleteAccountDialog.vue'
+import { deleteAccountLabel } from '@/features/account/accountDeletionText'
 import AdminDisableDialog from '@/features/admin/AdminDisableDialog.vue'
 import AdminRoleDialog from '@/features/admin/AdminRoleDialog.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
@@ -100,6 +102,13 @@ const disablingOpen = computed({
     if (!value) disabling.value = null
   },
 })
+const deleting = ref<{ id: string; email: string } | null>(null)
+const deletingOpen = computed({
+  get: () => deleting.value !== null,
+  set: (value: boolean) => {
+    if (!value) deleting.value = null
+  },
+})
 const enableFailure = ref<string | null>(null)
 
 async function enableAccount(account: AdminAccountList['accounts'][number]) {
@@ -122,6 +131,7 @@ const items = (account: AdminAccountList['accounts'][number]) => [
     : account.id === session.account?.id
       ? []
       : [{ label: disableLabel, onSelect: () => (disabling.value = { id: account.id, email: account.email }) }]),
+  { label: deleteAccountLabel, onSelect: () => (deleting.value = { id: account.id, email: account.email }) },
 ]
 
 async function reload() {
@@ -189,6 +199,13 @@ const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefi
       v-model:open="disablingOpen"
       :account-id="disabling.id"
       :email="disabling.email"
+      @changed="reload"
+    />
+    <DeleteAccountDialog
+      v-if="deleting"
+      v-model:open="deletingOpen"
+      :account-id="deleting.id"
+      :email="deleting.email"
       @changed="reload"
     />
     <AdminRoleDialog

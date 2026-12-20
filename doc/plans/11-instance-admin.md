@@ -103,7 +103,7 @@ The person who uses it is an **instance admin**: an account with authority over 
 2. **Not for the last admin.** An admin's own account can be deleted by themself only while another admin remains.
 3. **Each household it belongs to:**
    1. Where it is the only member, the household is deleted with the household deletion job.
-   2. Where it is the only owner and others remain, the member who joined earliest becomes owner, and the household carries on. Choosing a new owner first needs role changes, which are not built (issue 466).
+   2. Where it is the only owner and others remain, the member who joined earliest becomes owner, and the household carries on. An owner who wants someone else can make them owner first (issue 466).
    3. Otherwise it simply leaves.
 4. **Deleted with the account:** its passkeys, external logins, password, access tokens, OAuth grants, sessions. Things it made in households that carry on (recipes, comments, cook log entries) stay with the household; where they name their author, they read "A former member".
 5. **Immediate, with no undo.** The confirmation lists the households that will be deleted with it.

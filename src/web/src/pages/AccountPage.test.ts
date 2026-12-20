@@ -111,7 +111,7 @@ describe('account page', () => {
   it('has the sections in order under the page heading, each with its heading', async () => {
     const app = await mountRoutedApp('/account', signedIn(passkeyOnly), true)
     const headings = [...app.root.querySelectorAll('main h1, main h2')].map((h) => `${h.tagName} ${h.textContent}`)
-    expect(headings).toEqual(['H1 Your account', 'H2 Household', 'H2 People who eat here', 'H2 Ways to sign in', 'H2 Connections', 'H2 Connect Claude', 'H2 Appearance', 'H2 Model usage', 'H2 Storage', 'H2 Your data'])
+    expect(headings).toEqual(['H1 Your account', 'H2 Household', 'H2 People who eat here', 'H2 Ways to sign in', 'H2 Connections', 'H2 Connect Claude', 'H2 Appearance', 'H2 Model usage', 'H2 Storage', 'H2 Your data', 'H2 Delete your account'])
     app.stop()
   })
 

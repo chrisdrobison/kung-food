@@ -978,6 +978,134 @@
         }
       }
     },
+    "/api/admin/accounts/{id}/deletion": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Names the households that deleting the account would delete too, because it is their only member.",
+        "operationId": "GetAccountDeletionPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The account\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The households\u0027 names, in order; none when no household would be deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeletionPreview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Deletes an account, the caller\u0027s own included: its sign-ins, access tokens, OAuth connections and sessions go, and each household it was the only member of is suspended and deleted. What it made in other households stays. It cannot be undone. Needs a sign-in of the last 5 minutes. A caller deleting their own account is signed out.",
+        "operationId": "DeleteAccountAsAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The account\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The account\u0027s email, to confirm.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletion"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletion"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The account is deleted."
+          },
+          "400": {
+            "description": "The email is not the account\u0027s email.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session\u0027s sign-in is older than 5 minutes or of unknown time: sign in again and repeat.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account is the only enabled admin.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/accounts/{id}/disabled": {
       "post": {
         "tags": [
@@ -2159,6 +2287,110 @@
           },
           "401": {
             "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/account/deletion": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Names the households that deleting the signed-in account would delete too, because it is their only member.",
+        "operationId": "GetOwnAccountDeletionPreview",
+        "responses": {
+          "200": {
+            "description": "The households\u0027 names, in order; none when no household would be deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeletionPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the account no longer exists.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Deletes the signed-in account: its sign-ins, access tokens, OAuth connections and sessions go, and each household it is the only member of is suspended and deleted. What it made in other households stays. It cannot be undone. Needs a sign-in of the last 5 minutes. The session is signed out.",
+        "operationId": "DeleteOwnAccount",
+        "requestBody": {
+          "description": "The account\u0027s email, to confirm.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletion"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletion"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The account is deleted and the session signed out."
+          },
+          "400": {
+            "description": "The email is not the account\u0027s email, or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the account no longer exists.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session\u0027s sign-in is older than 5 minutes or of unknown time: sign in again and repeat.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account is the only enabled instance admin.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -14915,6 +15147,35 @@
         },
         "description": "An access token a member made. It never carries the secret."
       },
+      "AccountDeletion": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The account\u0027s email, to confirm. Spaces round it and capital letters do not matter."
+          }
+        },
+        "description": "Asks to delete an account."
+      },
+      "AccountDeletionPreview": {
+        "required": [
+          "households"
+        ],
+        "type": "object",
+        "properties": {
+          "households": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the households the account is the only member of, which are deleted with it."
+          }
+        },
+        "description": "What deleting an account would delete besides the account."
+      },
       "AccountSummary": {
         "required": [
           "id",
@@ -15216,7 +15477,8 @@
           "storage-quota-default-set",
           "household-storage-quota-set",
           "household-storage-quota-cleared",
-          "household-deleted"
+          "household-deleted",
+          "account-deleted"
         ],
         "type": "string",
         "description": "What an instance admin did."

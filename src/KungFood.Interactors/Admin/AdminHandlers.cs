@@ -286,6 +286,47 @@ public static class AdminHandlers
             : (Outcome(change), []);
     }
 
+    public static async Task<Result<AccountDeletionPreview>> Handle(
+        GetAccountDeletionPreview query,
+        IAccountDeletionRepository deletions,
+        CancellationToken cancellationToken
+    ) =>
+        await deletions.PreviewAsync(query.AccountId, cancellationToken) is { } preview
+            ? Result.Ok(preview)
+            : Result.Fail<AccountDeletionPreview>(new NoSuchAccount());
+
+    public static async Task<(Result, OutgoingMessages)> Handle(
+        DeleteAccount command,
+        IAccountDeletionRepository deletions,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = time.GetUtcNow();
+        if (!RecentSignIn.Holds(command.SignedInAt, now))
+            return (Result.Fail(new SignInAgain()), []);
+
+        var deleted = await deletions.DeleteAsync(
+            command.ActorId,
+            command.AccountId,
+            command.Email,
+            now,
+            cancellationToken
+        );
+        return deleted.Change == AdminChange.Changed
+            ? (
+                Result.Ok(),
+                [
+                    .. deleted.HouseholdIds.Select(id => new DeleteHouseholdData(
+                        id,
+                        command.ActorId,
+                        deleted.ActorEmail
+                    )),
+                ]
+            )
+            : (Outcome(deleted.Change), []);
+    }
+
     public static async Task Handle(
         DeleteHouseholdData command,
         IAdminHouseholdRepository households,
@@ -300,6 +341,7 @@ public static class AdminHandlers
         await files.RemoveAllAsync(command.HouseholdId, cancellationToken);
         await households.DeleteAsync(
             command.AdminId,
+            command.AdminEmail,
             command.HouseholdId,
             time.GetUtcNow(),
             cancellationToken
@@ -507,6 +549,7 @@ public static class AdminHandlers
             AdminChange.LastAdmin => Result.Fail(new LastAdmin()),
             AdminChange.NotSuspended => Result.Fail(new HouseholdNotSuspended()),
             AdminChange.NameMismatch => Result.Fail(new HouseholdNameMismatch()),
+            AdminChange.EmailMismatch => Result.Fail(new AccountEmailMismatch()),
             AdminChange.OwnAccount => Result.Fail(new DisableOwnAccount()),
             _ => throw new ArgumentOutOfRangeException(nameof(change)),
         };

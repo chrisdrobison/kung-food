@@ -5,6 +5,7 @@ import AccountRow from '@/features/account/AccountRow.vue'
 import AccountRows from '@/features/account/AccountRows.vue'
 import AccountSection from '@/features/account/AccountSection.vue'
 import { provideOpenForm } from '@/features/account/openForm'
+import DeleteAccountSection from '@/features/account/DeleteAccountSection.vue'
 import DownloadEverything from '@/features/export/DownloadEverything.vue'
 import EatersSection from '@/features/household/EatersSection.vue'
 import HouseholdSection from '@/features/household/HouseholdSection.vue'
@@ -119,6 +120,8 @@ onMounted(async () => {
       <StorageSection :key="switches" />
 
       <DownloadEverything :key="switches" :offline="methods.failed" />
+
+      <DeleteAccountSection :offline="methods.failed" />
     </div>
   </div>
 </template>
