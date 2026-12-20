@@ -10,6 +10,7 @@ Feature: Suggesting meals for the week
     And I open the recipe "Lentil soup"
     And I record that I cooked it, with "Casey Cook" loving it and "Robin" refusing it
     And I open my plan
+    And I go to next week on my plan
     And I ask for suggested meals for the empty days
     Then the suggestions include "Apple pie", because it says "Never cooked"
     And the suggestions include "Lentil soup", because it says "Casey Cook loved it"
