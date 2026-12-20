@@ -1,8 +1,10 @@
 using FluentResults;
 using KungFood.Application.Accounts;
 using KungFood.Application.Admin;
+using KungFood.Domain.Accounts;
 using KungFood.Domain.Admin;
 using KungFood.Repositories;
+using Microsoft.Extensions.Logging;
 using Wolverine.Attributes;
 
 namespace KungFood.Interactors.Admin;
@@ -143,6 +145,90 @@ public static class AdminHandlers
         );
         return Result.Ok();
     }
+
+    public static async Task<Result<IReadOnlyList<OpenSignUpInvite>>> Handle(
+        ListSignUpInvites query,
+        ISignUpInviteRepository invites,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) => Result.Ok(await invites.ListOpenAsync(time.GetUtcNow(), cancellationToken));
+
+    public static async Task<Result<MadeSignUpInvite>> Handle(
+        MakeSignUpInvite command,
+        ISignUpInviteRepository invites,
+        IAccountRepository accounts,
+        IEmailSender mail,
+        TimeProvider time,
+        ILoggerFactory logs,
+        CancellationToken cancellationToken
+    )
+    {
+        var email = AccountRules.CleanEmail(command.Email);
+        if (email.Length > 0 && !AccountRules.IsEmail(email))
+            return Result.Fail<MadeSignUpInvite>(new EmailInvalid());
+        if (command.SendEmail && email.Length == 0)
+            return Result.Fail<MadeSignUpInvite>(new SignUpInviteNotEmailable());
+
+        var issued = SignUpInviteRules.Issue(
+            Guid.CreateVersion7(),
+            email.Length == 0 ? null : email,
+            command.AdminId,
+            time.GetUtcNow()
+        );
+        await invites.SaveAsync(
+            issued.Invite,
+            SignUpInviteRules.HashOf(issued.Token)!,
+            cancellationToken
+        );
+
+        var emailed = false;
+        if (command.SendEmail)
+        {
+            try
+            {
+                var admin = await accounts.FindAsync(command.AdminId, cancellationToken);
+                await mail.SendAsync(
+                    SignUpInviteRules.MailFor(
+                        email,
+                        admin?.DisplayName ?? "An admin",
+                        SignUpInviteRules.LinkTo(command.PageAddress, issued.Token),
+                        issued.Invite.ExpiresAt
+                    ),
+                    cancellationToken
+                );
+                emailed = true;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // Only the kind of failure: the exception's own text could carry the address or the link.
+                logs.CreateLogger("KungFood.Interactors.Admin.AdminHandlers")
+                    .LogWarning(
+                        "A sign-up invite email for invite {InviteId} was not sent: {Failure}",
+                        issued.Invite.Id,
+                        e.GetType().Name
+                    );
+            }
+        }
+
+        return Result.Ok(
+            new MadeSignUpInvite(issued.Invite.Id, issued.Token, issued.Invite.ExpiresAt, emailed)
+        );
+    }
+
+    public static async Task<Result> Handle(
+        RevokeSignUpInvite command,
+        ISignUpInviteRepository invites,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        await invites.RevokeAsync(
+            command.AdminId,
+            command.InviteId,
+            time.GetUtcNow(),
+            cancellationToken
+        )
+            ? Result.Ok()
+            : Result.Fail(new NoSuchSignUpInvite());
 
     private static Result Outcome(AdminChange change) =>
         change switch

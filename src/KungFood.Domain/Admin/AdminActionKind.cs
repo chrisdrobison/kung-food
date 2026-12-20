@@ -9,4 +9,6 @@ public enum AdminActionKind
     AccountEnabled,
     SignUpsClosed,
     SignUpsOpened,
+    SignUpInviteMade,
+    SignUpInviteRevoked,
 }

@@ -44,6 +44,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<ServerSettings> ServerSettings => Set<ServerSettings>();
 
+    public DbSet<SignUpInvite> SignUpInvites => Set<SignUpInvite>();
+
     public DbSet<Passkey> Passkeys => Set<Passkey>();
 
     public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
@@ -217,6 +219,13 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             settings.HasKey(s => s.Id);
             settings.Property(s => s.Id).ValueGeneratedNever();
             settings.Property(s => s.SignUpMode).HasDefaultValue(ServerSettingNames.Open);
+        });
+
+        modelBuilder.Entity<SignUpInvite>(invite =>
+        {
+            invite.ToTable("SignUpInvites");
+            invite.HasKey(i => i.Id);
+            invite.HasIndex(i => i.TokenHash).IsUnique();
         });
 
         modelBuilder.Entity<AdminAction>(action =>

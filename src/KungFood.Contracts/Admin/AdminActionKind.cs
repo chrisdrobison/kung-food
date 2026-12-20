@@ -29,4 +29,12 @@ public enum AdminActionKind
     /// <summary>Opened sign-ups to anyone.</summary>
     [JsonStringEnumMemberName("sign-ups-opened")]
     SignUpsOpened,
+
+    /// <summary>Made a sign-up invite.</summary>
+    [JsonStringEnumMemberName("sign-up-invite-made")]
+    SignUpInviteMade,
+
+    /// <summary>Withdrew a sign-up invite.</summary>
+    [JsonStringEnumMemberName("sign-up-invite-revoked")]
+    SignUpInviteRevoked,
 }

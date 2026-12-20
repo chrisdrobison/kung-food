@@ -107,6 +107,14 @@ public static class HouseholdScopeAllowList
                 "Asks who may create an account on the whole server, for the admin page and for a visitor who has no account or household yet.",
             [typeof(SetSignUpMode)] =
                 "Sets who may create an account on the whole server, which is above every household; the admin who does it is the account that signed in, not a member of a household.",
+            [typeof(ListSignUpInvites)] =
+                "Lists the sign-up invites of the whole server for an instance admin, who works above every household; an invite makes an account and a household of its own and belongs to none.",
+            [typeof(MakeSignUpInvite)] =
+                "Makes a sign-up invite, which lets a person with no account make one and a household of their own and so belongs to no household; the admin who does it is the account that signed in, not a member of a household.",
+            [typeof(RevokeSignUpInvite)] =
+                "Withdraws a sign-up invite, which belongs to no household; the admin who does it is the account that signed in, not a member of a household.",
+            [typeof(CheckSignUpInvite)] =
+                "Asked by a visitor who has no account or household yet, whether the invite's token still works.",
             [typeof(CheckSignIn)] =
                 "Asked when a person signs in and on every request of their session; the account belongs to a person, not to a household.",
             [typeof(RecordSignIn)] =
@@ -138,6 +146,11 @@ public static class HouseholdScopeAllowList
             typeof(IServerSettingsRepository),
             null,
             "Keeps the settings of the whole server, which are above every household."
+        ),
+        new(
+            typeof(ISignUpInviteRepository),
+            null,
+            "Keeps the invites that let a person with no account make one and a household of their own, which are above every household."
         ),
         new(
             typeof(IPasswordResetRepository),

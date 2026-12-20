@@ -10,7 +10,7 @@ namespace KungFood.Application.Accounts;
 /// <param name="Email">The email the provider reported, if any.</param>
 /// <param name="EmailVerified">Whether the provider vouches for that email.</param>
 /// <param name="DisplayName">The name the provider reported, if any.</param>
-/// <param name="InvitationToken">The household invitation the person opened, if any.</param>
+/// <param name="InvitationToken">The household invitation or sign-up invite the person opened, if any.</param>
 public sealed record SignInWithExternalLogin(
     string Provider,
     string Subject,

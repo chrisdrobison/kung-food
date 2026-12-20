@@ -42,7 +42,7 @@ public sealed class GoogleController(
         CancellationToken cancellationToken
     ) => Begin(returnUrl, reauthenticate, null, cancellationToken);
 
-    /// <summary>Sends the browser to Google to sign in, carrying the token of a household invitation to the callback. A first sign-in creates an account that joins that household. The token is in the form, never in the address.</summary>
+    /// <summary>Sends the browser to Google to sign in, carrying the token of a household invitation or a sign-up invite to the callback. A first sign-in creates an account that joins that household, or one with a household of its own. The token is in the form, never in the address.</summary>
     /// <param name="returnUrl">A path on this site to land on afterwards. Anything else is ignored and the site root is used.</param>
     /// <param name="invitation">The token of the invitation the person opened.</param>
     /// <response code="302">To Google's sign-in page.</response>
@@ -89,7 +89,7 @@ public sealed class GoogleController(
     /// <param name="returnUrl">The path chosen when the sign-in began.</param>
     /// <response code="302">To <c>returnUrl</c>, with the session cookie set.</response>
     /// <response code="400">Google's answer was missing or not complete, or Google did not vouch for the email.</response>
-    /// <response code="403">An admin has disabled the account, or the server is invite only and a new account came with no invitation.</response>
+    /// <response code="403">An admin has disabled the account, the server is invite only and a new account came with no invitation, or a sign-up invite is for another email address.</response>
     /// <response code="404">Google sign-in is not set up on this server, or the invitation cannot be used.</response>
     /// <response code="409">An account already uses Google's email. Sign in another way and link Google from there.</response>
     [HttpGet("sign-in/complete", Name = "FinishGoogleSignIn")]
@@ -233,6 +233,11 @@ public sealed class GoogleController(
             InvitationNotUsable => Refuse(
                 Problems.InvitationNotUsable,
                 "That invitation cannot be used. It may have expired, been used or been withdrawn.",
+                linking
+            ),
+            InvitationForAnotherEmail => Refuse(
+                Problems.InvitationForAnotherEmail,
+                "This invitation is for another email address.",
                 linking
             ),
             ExternalEmailUnverified => Refuse(

@@ -2,12 +2,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { pendingInvitation } from '@/features/invitations/pendingInvitation'
+import { tokenInHash } from '@/features/cookbookSharing/sharingWords'
+import { pendingInvitation, pendingSignUpInvite } from '@/features/invitations/pendingInvitation'
 import ContinueWithGoogle from '@/features/session/ContinueWithGoogle.vue'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import { passkeysSupported, unsupportedMessage } from '@/features/session/passkeys'
 import { returnTarget } from '@/features/session/sessionGuard'
-import { isInviteOnly } from '@/features/session/signUps'
+import { googleProblems } from '@/features/session/googleSignIn'
+import { isInviteOnly, signUpInviteState } from '@/features/session/signUps'
 import { type Failure, useSessionStore } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
@@ -30,18 +32,41 @@ const passwordError = ref<string>()
 const passwordFailure = ref<string | null>(null)
 const passwordWorking = ref(false)
 const supported = passkeysSupported()
+// A sign-up invite's link carries its token after the #; it moves into storage and out of the address.
+const fromAddress = tokenInHash(route.hash)
+if (fromAddress) {
+  pendingSignUpInvite.keep(fromAddress)
+  void router.replace({ path: route.path, query: route.query })
+}
 const invitation = ref(pendingInvitation.read())
+const signUpInvite = ref(pendingSignUpInvite.read())
+const sent = computed(() => invitation.value ?? signUpInvite.value ?? undefined)
+const deadInvite = ref(false)
 const inviteOnly = ref<boolean | null>(invitation.value ? false : null)
 const invitationRefused = ref(false)
 const carried = computed(() => (typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {}))
 
 onMounted(async () => {
-  if (inviteOnly.value === null) inviteOnly.value = await isInviteOnly()
+  if (!invitation.value && signUpInvite.value) {
+    const state = await signUpInviteState(signUpInvite.value)
+    if (state === 'dead') return dropSignUpInvite()
+    inviteOnly.value = false
+  } else if (inviteOnly.value === null) inviteOnly.value = await isInviteOnly()
 })
+
+function dropSignUpInvite() {
+  pendingSignUpInvite.forget()
+  signUpInvite.value = null
+  deadInvite.value = true
+  inviteOnly.value = null
+}
 
 // An account made with an invitation is in that household and nowhere else, so that is where the app starts.
 async function arrive() {
-  if (!invitation.value) return router.replace(returnTarget(route))
+  if (!invitation.value) {
+    pendingSignUpInvite.forget()
+    return router.replace(returnTarget(route))
+  }
   pendingInvitation.forget()
   try {
     const [joined] = await household.refresh()
@@ -55,10 +80,17 @@ async function arrive() {
 // Whether the server turned the whole registration away, which no field can fix.
 async function turnedAway(result: Failure) {
   if (result.refusal === 'invitation-not-usable') {
-    pendingInvitation.forget()
-    invitation.value = null
-    invitationRefused.value = true
-    inviteOnly.value = await isInviteOnly()
+    if (!invitation.value) dropSignUpInvite()
+    else {
+      pendingInvitation.forget()
+      invitation.value = null
+      invitationRefused.value = true
+      inviteOnly.value = await isInviteOnly()
+    }
+  } else if (result.refusal === 'invitation-for-another-email') {
+    const another = googleProblems['invitation-for-another-email']
+    emailError.value = `${another.title} ${another.message}`
+    await focusFirstError(form.value)
   } else if (result.refusal === 'sign-ups-closed') inviteOnly.value = true
   return result.refusal !== undefined
 }
@@ -70,7 +102,7 @@ async function submit() {
   if (emailError.value || nameError.value) return focusFirstError(form.value)
 
   working.value = true
-  const result = await session.register(email.value.trim(), displayName.value.trim(), invitation.value ?? undefined)
+  const result = await session.register(email.value.trim(), displayName.value.trim(), sent.value)
   working.value = false
   if (!result) return arrive()
   if (await turnedAway(result)) return
@@ -92,7 +124,7 @@ async function submitPassword() {
     email.value.trim(),
     displayName.value.trim(),
     password.value,
-    invitation.value ?? undefined,
+    sent.value,
   )
   passwordWorking.value = false
   if (!result) return arrive()
@@ -112,6 +144,11 @@ async function submitPassword() {
       <h1 v-if="inviteOnly" class="mt-4 text-2xl font-semibold">This server is invite only.</h1>
       <h1 v-else-if="inviteOnly === false" class="mt-4 text-2xl font-semibold">Create your account</h1>
     </div>
+
+    <template v-if="deadInvite">
+      <h1 class="text-2xl font-semibold">{{ googleProblems['invitation-not-usable'].title }}</h1>
+      <p>{{ googleProblems['invitation-not-usable'].message }}</p>
+    </template>
 
     <AppAlert v-if="invitationRefused">This invitation can't be used.</AppAlert>
 

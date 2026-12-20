@@ -13,4 +13,8 @@ public enum AdminTargetKind
     /// <summary>A server setting.</summary>
     [JsonStringEnumMemberName("server")]
     Server,
+
+    /// <summary>A sign-up invite.</summary>
+    [JsonStringEnumMemberName("sign-up-invite")]
+    SignUpInvite,
 }

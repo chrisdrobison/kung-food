@@ -104,6 +104,20 @@ public class SigningUpOverTheApi
         "That invitation cannot be used. It may have expired, been used or been withdrawn."
     )]
     [Arguments(
+        "/api/auth/register/begin",
+        typeof(InvitationForAnotherEmail),
+        403,
+        "invitation-for-another-email",
+        "This invitation is for another email address."
+    )]
+    [Arguments(
+        "/api/auth/register/password",
+        typeof(InvitationForAnotherEmail),
+        403,
+        "invitation-for-another-email",
+        "This invitation is for another email address."
+    )]
+    [Arguments(
         "/api/auth/register/password",
         typeof(SignUpsClosed),
         403,
@@ -222,6 +236,7 @@ public class SigningUpOverTheApi
     [Test]
     [Arguments(typeof(SignUpsClosed), "/sign-in?problem=sign-ups-closed")]
     [Arguments(typeof(InvitationNotUsable), "/sign-in?problem=invitation-not-usable")]
+    [Arguments(typeof(InvitationForAnotherEmail), "/sign-in?problem=invitation-for-another-email")]
     public async Task A_google_refusal_sends_the_browser_back_to_the_sign_in_page_with_its_name(
         Type error,
         string expected

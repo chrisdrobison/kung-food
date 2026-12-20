@@ -236,7 +236,7 @@ export type AdminActionEntry = {
      */
     targetId: string;
     /**
-     * The target's name as it was then: an account's email.
+     * The target's name as it was then: an account's email, or a sign-up invite's email or "Anyone".
      */
     targetName: string;
     /**
@@ -252,7 +252,7 @@ export type AdminActionEntry = {
 /**
  * What an instance admin did.
  */
-export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened';
+export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked';
 
 /**
  * One page of the admin activity log.
@@ -294,7 +294,7 @@ export type AdminSignInMethod = 'passkey' | 'password' | 'google';
 /**
  * What kind of thing an admin action was done to.
  */
-export type AdminTargetKind = 'account' | 'server';
+export type AdminTargetKind = 'account' | 'server' | 'sign-up-invite';
 
 /**
  * An archive being brought into a household.
@@ -903,6 +903,28 @@ export type CookLogVerdictRequest = {
      * A short note, at most 200 characters. Omitted or blank means none.
      */
     note?: null | string;
+};
+
+/**
+ * A sign-up invite just made.
+ */
+export type CreatedSignUpInvite = {
+    /**
+     * The invite's id.
+     */
+    id: string;
+    /**
+     * The token for the link `/register#&lt;token&gt;`. Shown once; it is not kept.
+     */
+    token: string;
+    /**
+     * When it stops working.
+     */
+    expiresAt: string;
+    /**
+     * Whether the link was emailed. False when it was not asked for, and when the email failed.
+     */
+    emailed: boolean;
 };
 
 /**
@@ -1899,7 +1921,7 @@ export type NewAccount = {
      */
     displayName: null | string;
     /**
-     * The token of a household invitation, to join that household. Leave out to start a household of their own.
+     * The token of a household invitation, to join that household, or of a sign-up invite, to make a household of their own on an invite-only server. Leave out to start a household of their own.
      */
     invitation?: null | string;
 };
@@ -2184,6 +2206,20 @@ export type NewShoppingItem = {
      * An id made by the sender, a GUID. When the household's list already has an item or a line with this id, nothing changes and the list is returned as it is, so sending the same item twice adds it once. When left out, the server makes the id.
      */
     id?: null | string;
+};
+
+/**
+ * A sign-up invite to make.
+ */
+export type NewSignUpInvite = {
+    /**
+     * The one email that may use it. Leave out for anyone.
+     */
+    email: null | string;
+    /**
+     * Whether to email the link to `Email`. Needs an email and a server that sends email.
+     */
+    sendEmail: boolean;
 };
 
 export type NewStep = {
@@ -2639,7 +2675,7 @@ export type PasswordRegistration = {
      */
     password: null | string;
     /**
-     * The token of a household invitation, to join that household. Leave out to start a household of their own.
+     * The token of a household invitation, to join that household, or of a sign-up invite, to make a household of their own on an invite-only server. Leave out to start a household of their own.
      */
     invitation?: null | string;
 };
@@ -3835,6 +3871,56 @@ export type SignInMethods = {
 };
 
 /**
+ * Asks whether a sign-up invite can still be used.
+ */
+export type SignUpInviteCheck = {
+    /**
+     * The token from the invite's link.
+     */
+    token: null | string;
+};
+
+/**
+ * The sign-up invites that can still be used.
+ */
+export type SignUpInviteList = {
+    /**
+     * Oldest first. Used, revoked and expired ones are left out.
+     */
+    invites: Array<SignUpInviteSummary>;
+    /**
+     * Whether this server sends email, so an invite's link can be emailed.
+     */
+    canEmail: boolean;
+};
+
+/**
+ * An open sign-up invite. Its token is never shown again.
+ */
+export type SignUpInviteSummary = {
+    /**
+     * The invite's id.
+     */
+    id: string;
+    /**
+     * The one email that may use it; null for anyone.
+     */
+    email: null | string;
+    /**
+     * The display name of the admin who made it.
+     */
+    madeBy: string;
+    /**
+     * When it was made.
+     */
+    createdAt: string;
+    /**
+     * When it stops working.
+     */
+    expiresAt: string;
+};
+
+/**
  * Who may create an account on this server.
  */
 export type SignUpMode = 'open' | 'inviteOnly';
@@ -4766,6 +4852,93 @@ export type SetSignUpsResponses = {
 
 export type SetSignUpsResponse = SetSignUpsResponses[keyof SetSignUpsResponses];
 
+export type ListSignUpInvitesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/admin/sign-up-invites';
+};
+
+export type ListSignUpInvitesErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in. The cases are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type ListSignUpInvitesError = ListSignUpInvitesErrors[keyof ListSignUpInvitesErrors];
+
+export type ListSignUpInvitesResponses = {
+    /**
+     * The open invites, and whether this server can email a link.
+     */
+    200: SignUpInviteList;
+};
+
+export type ListSignUpInvitesResponse = ListSignUpInvitesResponses[keyof ListSignUpInvitesResponses];
+
+export type MakeSignUpInviteData = {
+    /**
+     * The email to bind it to, and whether to email the link.
+     */
+    body: NewSignUpInvite;
+    path?: never;
+    query?: never;
+    url: '/api/admin/sign-up-invites';
+};
+
+export type MakeSignUpInviteErrors = {
+    /**
+     * The email is not an address, or the link is to be emailed and there is no email or this server sends no email.
+     */
+    400: ProblemDetails;
+    /**
+     * The caller is not an instance admin, or nobody is signed in. The cases are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type MakeSignUpInviteError = MakeSignUpInviteErrors[keyof MakeSignUpInviteErrors];
+
+export type MakeSignUpInviteResponses = {
+    /**
+     * The invite and its token. `emailed` is false when the email was not asked for or did not send.
+     */
+    201: CreatedSignUpInvite;
+};
+
+export type MakeSignUpInviteResponse = MakeSignUpInviteResponses[keyof MakeSignUpInviteResponses];
+
+export type RevokeSignUpInviteData = {
+    body?: never;
+    path: {
+        /**
+         * The invite's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/sign-up-invites/{id}';
+};
+
+export type RevokeSignUpInviteErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no open invite with that id.
+     */
+    404: ProblemDetails;
+};
+
+export type RevokeSignUpInviteError = RevokeSignUpInviteErrors[keyof RevokeSignUpInviteErrors];
+
+export type RevokeSignUpInviteResponses = {
+    /**
+     * The invite no longer works.
+     */
+    204: void;
+};
+
+export type RevokeSignUpInviteResponse = RevokeSignUpInviteResponses[keyof RevokeSignUpInviteResponses];
+
 export type ListArchiveRestoresData = {
     body?: never;
     path: {
@@ -4901,7 +5074,7 @@ export type BeginRegistrationErrors = {
      */
     400: ProblemDetails;
     /**
-     * The server is invite only and no invitation was sent.
+     * The server is invite only and no invitation was sent, or the invitation is a sign-up invite for another email address (`invitation-for-another-email`).
      */
     403: ProblemDetails;
     /**
@@ -4947,7 +5120,7 @@ export type FinishRegistrationErrors = {
      */
     400: ProblemDetails;
     /**
-     * The server became invite only since the registration began and no invitation was sent.
+     * The server became invite only since the registration began and no invitation was sent, or the invitation is a sign-up invite for another email address (`invitation-for-another-email`).
      */
     403: ProblemDetails;
     /**
@@ -5048,7 +5221,7 @@ export type RegisterWithPasswordErrors = {
      */
     400: ProblemDetails;
     /**
-     * The server is invite only and no invitation was sent.
+     * The server is invite only and no invitation was sent, or the invitation is a sign-up invite for another email address (`invitation-for-another-email`).
      */
     403: ProblemDetails;
     /**
@@ -5332,6 +5505,34 @@ export type GetSignUpStatusResponses = {
 };
 
 export type GetSignUpStatusResponse = GetSignUpStatusResponses[keyof GetSignUpStatusResponses];
+
+export type CheckSignUpInviteData = {
+    /**
+     * The token from the invite's link.
+     */
+    body: SignUpInviteCheck;
+    path?: never;
+    query?: never;
+    url: '/api/auth/sign-up-invites/check';
+};
+
+export type CheckSignUpInviteErrors = {
+    /**
+     * The invite is unknown, expired, already used or revoked. The four are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type CheckSignUpInviteError = CheckSignUpInviteErrors[keyof CheckSignUpInviteErrors];
+
+export type CheckSignUpInviteResponses = {
+    /**
+     * The invite can be used.
+     */
+    204: void;
+};
+
+export type CheckSignUpInviteResponse = CheckSignUpInviteResponses[keyof CheckSignUpInviteResponses];
 
 export type GetSignInMethodsData = {
     body?: never;
@@ -7372,7 +7573,7 @@ export type FinishGoogleSignInErrors = {
      */
     400: ProblemDetails;
     /**
-     * An admin has disabled the account, or the server is invite only and a new account came with no invitation.
+     * An admin has disabled the account, the server is invite only and a new account came with no invitation, or a sign-up invite is for another email address.
      */
     403: ProblemDetails;
     /**

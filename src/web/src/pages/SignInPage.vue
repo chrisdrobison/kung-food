@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { pendingInvitation } from '@/features/invitations/pendingInvitation'
+import { pendingInvitation, pendingSignUpInvite } from '@/features/invitations/pendingInvitation'
 import ContinueWithGoogle from '@/features/session/ContinueWithGoogle.vue'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import { googleProblemIn } from '@/features/session/googleSignIn'
@@ -33,7 +33,10 @@ const refused = computed(() => googleProblemIn(route))
 const changed = computed(() => passwordResetNoticeIn(route))
 
 onMounted(() => {
-  if (route.query.problem === 'invitation-not-usable') pendingInvitation.forget()
+  if (route.query.problem === 'invitation-not-usable') {
+    pendingInvitation.forget()
+    pendingSignUpInvite.forget()
+  }
   void providers.load()
   if (refused.value) void focusFirstError(notice.value)
 })

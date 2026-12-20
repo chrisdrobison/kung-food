@@ -152,6 +152,25 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                             )
                                 return Domain.Accounts.AccountRegistration.InvitationNotUsable;
 
+                            if (
+                                first.SignUpInviteHash is { } inviteHash
+                                && await db
+                                    .SignUpInvites.Where(i =>
+                                        i.TokenHash == inviteHash
+                                        && i.UsedAt == null
+                                        && i.RevokedAt == null
+                                        && i.ExpiresAt > now
+                                        && (i.Email == null || i.Email == row.Email)
+                                    )
+                                    .ExecuteUpdateAsync(
+                                        set =>
+                                            set.SetProperty(i => i.UsedAt, now)
+                                                .SetProperty(i => i.UsedBy, row.Id),
+                                        cancellationToken
+                                    ) == 0
+                            )
+                                return Domain.Accounts.AccountRegistration.InvitationNotUsable;
+
                             db.Accounts.Add(row);
                             if (password is not null)
                                 db.AccountPasswords.Add(password);

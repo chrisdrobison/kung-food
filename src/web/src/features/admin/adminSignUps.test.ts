@@ -112,5 +112,7 @@ describe('the Activity words for sign-ups', () => {
   it('reads each action as a sentence', () => {
     expect(actionText('sign-ups-closed')).toBe('Made sign-ups invite only')
     expect(actionText('sign-ups-opened')).toBe('Opened sign-ups')
+    expect(actionText('sign-up-invite-made')).toBe('Made a sign-up invite')
+    expect(actionText('sign-up-invite-revoked')).toBe('Revoked a sign-up invite')
   })
 })

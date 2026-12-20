@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import AdminSignUpInvites from '@/features/admin/AdminSignUpInvites.vue'
 import { loadSignUps, saveSignUps, type SignUpChoice } from '@/features/admin/adminSignUpsSource'
 import { groupLabel, infoLabel, infoText, loadFailedText, options, savedText } from '@/features/admin/adminSignUpsText'
 import { failureOf } from '@/features/session/useSessionStore'
@@ -49,5 +50,6 @@ async function choose(next: string | undefined) {
       <AppAlert v-if="failure">{{ failure }}</AppAlert>
       <AppRadioGroup :label="groupLabel" :options="options" :model-value="mode" @update:model-value="choose" />
     </section>
+    <AdminSignUpInvites v-if="!loadFailed" />
   </div>
 </template>

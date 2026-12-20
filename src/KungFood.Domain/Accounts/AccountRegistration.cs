@@ -9,6 +9,6 @@ public enum AccountRegistration
     /// <summary>The email or the external login is already in use. Nothing was kept.</summary>
     EmailTaken,
 
-    /// <summary>No open invitation had the token's hash, or another account used it first. Nothing was kept.</summary>
+    /// <summary>No open invitation or sign-up invite had the token's hash, it is bound to another email, or another account used it first. Nothing was kept.</summary>
     InvitationNotUsable,
 }
