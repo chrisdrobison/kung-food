@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { AdminHousehold, AdminHouseholdList } from '@/api'
 import AdminBudgetDialog from '@/features/admin/AdminBudgetDialog.vue'
+import AdminStorageQuotaDialog from '@/features/admin/AdminStorageQuotaDialog.vue'
 import AdminSuspendDialog from '@/features/admin/AdminSuspendDialog.vue'
 import { loadAdminHouseholds, resume, type HouseholdSort } from '@/features/admin/adminHouseholdsSource'
 import {
@@ -11,13 +12,16 @@ import {
   loadFailedText,
   noHouseholdsMatchText,
   ownBudgetChip,
+  ownStorageQuotaChip,
   ownersText,
   resumeLabel,
   setBudgetLabel,
+  setStorageQuotaLabel,
   sizeText,
   sortLabel,
   sortOptions,
   spendText,
+  storageText,
   suspendedChip,
   suspendLabel,
 } from '@/features/admin/adminHouseholdsText'
@@ -35,7 +39,7 @@ const searchPause = 250
 const route = useRoute()
 const router = useRouter()
 const searchInAddress = () => (typeof route.query.search === 'string' ? route.query.search.trim() : '')
-const sortInAddress = (): HouseholdSort => (route.query.sort === 'spend' ? 'spend' : 'newest')
+const sortInAddress = (): HouseholdSort => (route.query.sort === 'spend' || route.query.sort === 'storage' ? route.query.sort : 'newest')
 
 const draft = ref(typeof route.query.search === 'string' ? route.query.search : '')
 let committed = searchInAddress()
@@ -74,7 +78,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 const sort = computed({
   get: () => sortInAddress(),
-  set: (value: string) => void router.push({ query: { search: searchInAddress() || undefined, sort: value === 'spend' ? 'spend' : undefined } }),
+  set: (value: string) => void router.push({ query: { search: searchInAddress() || undefined, sort: value === 'spend' || value === 'storage' ? value : undefined } }),
 })
 
 const list = ref<AdminHouseholdList | null>(null)
@@ -102,6 +106,14 @@ const budgetingOpen = computed({
   },
 })
 
+const quotaing = ref<AdminHousehold | null>(null)
+const quotaingOpen = computed({
+  get: () => quotaing.value !== null,
+  set: (value: boolean) => {
+    if (!value) quotaing.value = null
+  },
+})
+
 const suspending = ref<AdminHousehold | null>(null)
 const suspendingOpen = computed({
   get: () => suspending.value !== null,
@@ -124,6 +136,7 @@ async function resumeHousehold(household: AdminHousehold) {
 
 const items = (household: AdminHousehold) => [
   { label: setBudgetLabel, onSelect: () => (budgeting.value = household) },
+  { label: setStorageQuotaLabel, onSelect: () => (quotaing.value = household) },
   household.suspended
     ? { label: resumeLabel, onSelect: () => void resumeHousehold(household) }
     : { label: suspendLabel, onSelect: () => (suspending.value = household) },
@@ -133,7 +146,7 @@ const pages = computed(() => (list.value ? pageCount(list.value) : 1))
 const page = computed(() => Number(list.value?.page ?? 1))
 const shownSearch = computed(() => searchInAddress())
 const pageLink = (to: number) => ({
-  query: { search: shownSearch.value || undefined, sort: sortInAddress() === 'spend' ? 'spend' : undefined, page: to > 1 ? String(to) : undefined },
+  query: { search: shownSearch.value || undefined, sort: sortInAddress() === 'newest' ? undefined : sortInAddress(), page: to > 1 ? String(to) : undefined },
 })
 </script>
 
@@ -164,6 +177,10 @@ const pageLink = (to: number) => ({
             <span>{{ spendText(household) }}</span>
             <AppChip v-if="household.hasOwnBudget" :label="ownBudgetChip" />
           </p>
+          <p class="mt-1 flex flex-wrap items-center gap-2">
+            <span data-household-storage>{{ storageText(household) }}</span>
+            <AppChip v-if="household.hasOwnStorageQuota" :label="ownStorageQuotaChip" />
+          </p>
           <p class="mt-1 text-sm text-ink-muted">{{ createdText(household.createdAt) }}</p>
         </li>
       </ul>
@@ -174,6 +191,15 @@ const pageLink = (to: number) => ({
       </nav>
     </template>
     <AdminSuspendDialog v-if="suspending" v-model:open="suspendingOpen" :household-id="suspending.id" :name="suspending.name" @changed="load" />
+    <AdminStorageQuotaDialog
+      v-if="quotaing"
+      v-model:open="quotaingOpen"
+      :household-id="quotaing.id"
+      :name="quotaing.name"
+      :quota-bytes="quotaing.storageQuotaBytes ?? null"
+      :has-own-quota="quotaing.hasOwnStorageQuota"
+      @changed="load"
+    />
     <AdminBudgetDialog
       v-if="budgeting"
       v-model:open="budgetingOpen"

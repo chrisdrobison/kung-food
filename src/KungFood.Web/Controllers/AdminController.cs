@@ -62,7 +62,7 @@ public sealed class AdminController(
 
     /// <summary>Lists the server's households with their size and what they spent on models this month, 50 to a page. Never shows a household's content.</summary>
     /// <param name="search">Part of a household's name or a member's email, ignoring case. Empty lists every household.</param>
-    /// <param name="sort"><c>newest</c> (the default): created newest first, unknown last. <c>spend</c>: spent this month, highest first.</param>
+    /// <param name="sort"><c>newest</c> (the default): created newest first, unknown last. <c>spend</c>: spent this month, highest first. <c>storage</c>: storage used, highest first.</param>
     /// <param name="page">The page, from 1. A page past the end is empty.</param>
     /// <response code="200">The page, and how many households match in all.</response>
     /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
@@ -80,9 +80,12 @@ public sealed class AdminController(
                 await bus.InvokeAsync<Result<Domain.Admin.AdminHouseholdPage>>(
                     new ListAdminHouseholds(
                         search,
-                        string.Equals(sort, "spend", StringComparison.OrdinalIgnoreCase)
-                            ? Domain.Admin.AdminHouseholdSort.Spend
-                            : Domain.Admin.AdminHouseholdSort.Newest,
+                        sort?.ToLowerInvariant() switch
+                        {
+                            "spend" => Domain.Admin.AdminHouseholdSort.Spend,
+                            "storage" => Domain.Admin.AdminHouseholdSort.Storage,
+                            _ => Domain.Admin.AdminHouseholdSort.Newest,
+                        },
                         page
                     ),
                     cancellationToken
@@ -164,8 +167,50 @@ public sealed class AdminController(
         return result.IsSuccess ? NoContent() : Refused(result);
     }
 
+    /// <summary>Gives a household its own storage quota, or no limit. Saving the quota it already has changes and records nothing.</summary>
+    /// <param name="id">The household's id.</param>
+    /// <param name="request">The quota in whole megabytes, from 1 to 1048576; null is no limit.</param>
+    /// <response code="204">The household has that quota now, or already had.</response>
+    /// <response code="400">The quota is not from 1 MB to 1,048,576 MB.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.</response>
+    [HttpPut("households/{id:guid}/storage-quota", Name = "SetHouseholdStorageQuota")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> SetHouseholdStorageQuota(
+        Guid id,
+        AdminHouseholdStorageQuota request,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new SetHouseholdStorageQuota(User.AccountId(), id, request.Mb),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
+
+    /// <summary>Takes a household's own storage quota away, so it has the server's default. A household with none changes and records nothing.</summary>
+    /// <param name="id">The household's id.</param>
+    /// <response code="204">The household has the server's default now, or already had.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.</response>
+    [HttpDelete("households/{id:guid}/storage-quota", Name = "ClearHouseholdStorageQuota")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> ClearHouseholdStorageQuota(
+        Guid id,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new ClearHouseholdStorageQuota(User.AccountId(), id),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
+
     /// <summary>Reads the settings of the whole server that an admin can change.</summary>
-    /// <response code="200">The settings. The model budget is the saved default, else <c>Models:MonthlyCapUsd</c>.</response>
+    /// <response code="200">The settings. The model budget is the saved default, else <c>Models:MonthlyCapUsd</c>; the storage quota is the saved default, else <c>Storage:HouseholdQuotaMb</c>.</response>
     /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
     [HttpGet("settings", Name = "GetAdminSettings")]
     [ProducesResponseType<AdminSettings>(StatusCodes.Status200OK)]
@@ -174,22 +219,18 @@ public sealed class AdminController(
         CancellationToken cancellationToken
     ) =>
         Ok(
-            new AdminSettings(
-                (
-                    await bus.InvokeAsync<Result<ServerSettingsSummary>>(
-                        new GetServerSettings(),
-                        cancellationToken
-                    )
+            (
+                await bus.InvokeAsync<Result<ServerSettingsSummary>>(
+                    new GetServerSettings(),
+                    cancellationToken
                 )
-                    .Value
-                    .ModelBudgetUsd
-            )
+            ).Value.ToSettings()
         );
 
-    /// <summary>Saves what each household may spend on models a month, unless it has its own budget. It is in force on the next model call, with no restart. It can be changed, not cleared. Saving the amount already saved changes and records nothing.</summary>
+    /// <summary>Saves what each household may spend on models a month and what it may store, unless it has its own. Each is in force on the next ask, with no restart. Each setting is checked first, then saved, and recorded only when it changed.</summary>
     /// <param name="request">The settings to keep.</param>
     /// <response code="204">The settings are kept.</response>
-    /// <response code="400">The budget is not from $0 to $10,000 in whole cents.</response>
+    /// <response code="400">The budget is not from $0 to $10,000 in whole cents, or the storage quota is not from 1 MB to 1,048,576 MB.</response>
     /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
     [HttpPut("settings", Name = "SetAdminSettings")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -201,7 +242,7 @@ public sealed class AdminController(
     )
     {
         var result = await bus.InvokeAsync<Result>(
-            new SetModelBudgetDefault(User.AccountId(), request.ModelBudgetUsd),
+            new SetServerSettings(User.AccountId(), request.ModelBudgetUsd, request.StorageQuotaMb),
             cancellationToken
         );
         return result.IsSuccess ? NoContent() : Refused(result);
@@ -436,6 +477,12 @@ public sealed class AdminController(
             BudgetInvalid => StatusCode(
                 Problems.BudgetInvalid.Status,
                 Problems.BudgetInvalid.Refusing("A budget is from $0 to $10,000, in whole cents.")
+            ),
+            StorageQuotaInvalid => StatusCode(
+                Problems.StorageQuotaInvalid.Status,
+                Problems.StorageQuotaInvalid.Refusing(
+                    "A storage quota is from 1 MB to 1,048,576 MB, in whole megabytes, or no limit."
+                )
             ),
             NoSuchHousehold => StatusCode(
                 Problems.NoSuchHousehold.Status,

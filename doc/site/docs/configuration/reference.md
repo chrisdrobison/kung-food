@@ -209,6 +209,14 @@ Outgoing email over SMTP. Leave `Host` out and the site sends no email, so it of
 | `Smtp:From` | `Smtp__From` | string | none | The address mail is sent from, for example `Kung Food <kungfood@example.com>`. Required when `Host` is set. |
 | `Smtp:RequireTls` | `Smtp__RequireTls` | true or false | `true` | Whether to refuse a server that does not offer TLS. Turn it off only for a local mail catcher: mail then crosses the network in the clear. |
 
+### `Storage`
+
+The `Storage` section: the starting storage quota per household.
+
+| Key | Environment variable | Type | Default | Summary |
+|---|---|---|---|---|
+| `Storage:HouseholdQuotaMb` | `Storage__HouseholdQuotaMb` | integer | `1024` | What one household may store, in whole megabytes (1 MB is 1,048,576 bytes), from 1 to 1048576; 0 is no limit. The starting value: a default saved on the admin Settings page wins, and a household's own quota wins over both. |
+
 ## Local development: the AppHost
 
 :::note

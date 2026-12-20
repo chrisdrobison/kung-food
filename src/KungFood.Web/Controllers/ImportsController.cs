@@ -1,5 +1,6 @@
 using FluentResults;
 using KungFood.Application.Imports;
+using KungFood.Application.Storage;
 using KungFood.Contracts;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Imports;
@@ -62,6 +63,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     /// <response code="400">The file is missing, empty, not a PDF, a `.docx` file, a JPEG, PNG or HEIC photo, a Paprika export, or an old `.doc` file. Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    /// <response code="409">The household is at its storage quota. Nothing was stored.</response>
     /// <response code="413">The file is larger than 10 MB, or 50 MB for a Paprika export.</response>
     [HttpPost("files", Name = "StartFileImport")]
     [Consumes("multipart/form-data")]
@@ -71,6 +73,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(
         StatusCodes.Status413PayloadTooLarge,
         Problems.ContentType
@@ -108,6 +111,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     /// <response code="400">Drive did not accept the token (`drive-access-expired`); or the file is a Google type that cannot be imported, empty, or not a supported kind (`import-file-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it; or Google Drive is not set up on this server; or the file is not the member's to open (`drive-file-unavailable`).</response>
+    /// <response code="409">The household is at its storage quota. Nothing was stored.</response>
     /// <response code="413">The file is larger than 10 MB, or 50 MB for a Paprika export.</response>
     /// <response code="502">Google Drive did not answer.</response>
     [HttpPost("drive", Name = "StartDriveImport")]
@@ -115,6 +119,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(
         StatusCodes.Status413PayloadTooLarge,
         Problems.ContentType
@@ -353,6 +358,10 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
         {
+            StorageQuotaReached reached => StatusCode(
+                Problems.StorageQuotaReached.Status,
+                StorageRefusals.ToProblem(reached)
+            ),
             ImportUrlInvalid => StatusCode(
                 Problems.ImportUrlInvalid.Status,
                 Problems.ImportUrlInvalid.Refusing(

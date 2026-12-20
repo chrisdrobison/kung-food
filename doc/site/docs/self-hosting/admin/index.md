@@ -39,18 +39,20 @@ Nobody else is told it exists: `/admin` and `/api/admin` answer "not found" to e
 
 ## Settings
 
-**Settings** holds what applies to the whole server and can change without a restart. Today that is **Model budget per household**: what each household may spend on AI a month, unless it has its own budget. Type a dollar amount from $0 to $10,000, in whole cents, and choose **Save**. A message says **Saved.** and every household without its own [budget](households.md#a-households-own-budget) has it on its next model call.
+**Settings** holds what applies to the whole server and can change without a restart. Today that is two sections, saved together with one **Save**. **Model budget per household** is what each household may spend on AI a month, unless it has its own budget: type a dollar amount from $0 to $10,000, in whole cents, and choose **Save**. A message says **Saved.** and every household without its own [budget](households.md#a-households-own-budget) has it on its next model call.
 
-![The admin Settings page](@site/screenshots/457-admin-households/settings-desktop.webp)
+**Storage quota per household** is what each household may store, unless it has its own quota: type a whole number of megabytes from 1 to 1,048,576, or tick **No limit**. See [Storage used and quotas](storage.md#quotas).
 
-`Models:MonthlyCapUsd` is only the starting value: until an admin saves one, it is the default; once saved, the saved value wins. The page can change the default but not clear it. Saving the amount already saved changes and records nothing; a change is recorded in [Activity](#activity) as **Set the model budget default**.
+![The admin Settings page](@site/screenshots/460-storage-quotas/settings-desktop.webp)
+
+`Models:MonthlyCapUsd` and `Storage:HouseholdQuotaMb` are only the starting values: until an admin saves one, it is the default; once saved, the saved value wins. The page can change a default but not clear it, except that the storage quota can be set to no limit. Saving what is already saved changes and records nothing; a change is recorded in [Activity](#activity) as **Set the model budget default** or **Set the storage quota default**.
 
 ## Activity
 
-**Activity** lists what admins did, newest first: when, which admin, what, and to whom. That is **Granted admin**, **Revoked admin**, **Disabled account**, **Enabled account**, **Made sign-ups invite only**, **Opened sign-ups**, **Made a sign-up invite**, **Revoked a sign-up invite**, **Set the model budget default**, **Set a household budget**, **Cleared a household budget**, **Suspended household** and **Resumed household**; a budget entry shows its amount beside it. The emails are kept as they were, so an entry still reads right after an account is gone. Click an admin's email or a target's name to filter by it; the filters show as chips you can remove. Fifty entries fit on a page.
+**Activity** lists what admins did, newest first: when, which admin, what, and to whom. That is **Granted admin**, **Revoked admin**, **Disabled account**, **Enabled account**, **Made sign-ups invite only**, **Opened sign-ups**, **Made a sign-up invite**, **Revoked a sign-up invite**, **Set the model budget default**, **Set a household budget**, **Cleared a household budget**, **Set the storage quota default**, **Set a household storage quota**, **Cleared a household storage quota**, **Suspended household** and **Resumed household**; a budget or quota entry shows its amount beside it. The emails are kept as they were, so an entry still reads right after an account is gone. Click an admin's email or a target's name to filter by it; the filters show as chips you can remove. Fifty entries fit on a page.
 
 ![The admin Activity page](@site/screenshots/453-audit-log-grant-admin/activity-desktop.webp)
 
 ## Storage
 
-The server counts what each household has stored and checks the count against the bucket every day. See [Storage used](storage.md).
+The server counts what each household has stored and checks the count against the bucket every day. See [Storage used and quotas](storage.md), which also says what is refused at a household's quota.

@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220134834_SuspendHouseholds";
+    public override string LastMigrationId => "20261220150511_AddStorageQuotas";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -315,6 +315,9 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<short>("Id")
                     .HasColumnType("smallint");
 
+                b.Property<int?>("HouseholdStorageQuotaMb")
+                    .HasColumnType("integer");
+
                 b.Property<decimal?>("MonthlyModelBudgetUsd")
                     .HasColumnType("numeric(10,2)");
 
@@ -328,6 +331,8 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ServerSettings", t =>
                     {
+                        t.HasCheckConstraint("CK_ServerSettings_HouseholdStorageQuotaMb", "\"HouseholdStorageQuotaMb\" BETWEEN 0 AND 1048576");
+
                         t.HasCheckConstraint("CK_ServerSettings_MonthlyModelBudgetUsd", "\"MonthlyModelBudgetUsd\" BETWEEN 0 AND 10000");
 
                         t.HasCheckConstraint("CK_ServerSettings_OneRow", "\"Id\" = 1");
@@ -947,6 +952,9 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
+                b.Property<int?>("StorageQuotaMb")
+                    .HasColumnType("integer");
+
                 b.Property<DateTimeOffset?>("SuspendedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -955,6 +963,8 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Households", t =>
                     {
                         t.HasCheckConstraint("CK_Households_ModelBudgetUsd", "\"ModelBudgetUsd\" BETWEEN 0 AND 10000");
+
+                        t.HasCheckConstraint("CK_Households_StorageQuotaMb", "\"StorageQuotaMb\" BETWEEN 0 AND 1048576");
                     });
             });
 

@@ -20,14 +20,31 @@ public class StorageOverTheApi
         site.Bus.WhenInvokedMessageOf<GetStorageUsed>(q =>
                 q.Caller.AccountId == Sam && q.Caller.HouseholdId == Household
             )
-            .RespondWith(new StorageUsedSummary(5_000_000_000));
+            .RespondWith(new StorageUsedSummary(5_000_000_000, 1_073_741_824));
 
         var response = await site.Client(Sam).GetAsync(Url);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert.That(body.EnumerateObject().Select(p => p.Name)).IsEquivalentTo(["bytes"]);
+        await Assert
+            .That(body.EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo(["bytes", "quotaBytes"]);
         await Assert.That(body.GetProperty("bytes").GetInt64()).IsEqualTo(5_000_000_000);
+        await Assert.That(body.GetProperty("quotaBytes").GetInt64()).IsEqualTo(1_073_741_824);
+    }
+
+    [Test]
+    public async Task A_household_with_no_limit_has_a_null_quota()
+    {
+        using var site = new EdgeOnlySite();
+        site.Member(Sam, Household);
+        site.Bus.WhenInvokedMessageOf<GetStorageUsed>()
+            .RespondWith(new StorageUsedSummary(10, null));
+
+        var response = await site.Client(Sam).GetAsync(Url);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(body.GetProperty("quotaBytes").ValueKind).IsEqualTo(JsonValueKind.Null);
     }
 
     [Test]

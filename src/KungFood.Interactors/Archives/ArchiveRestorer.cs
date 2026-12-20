@@ -228,9 +228,8 @@ internal sealed class ArchiveRestorer(
 
         var bytes = await ArchiveEntryReader.ReadAsync(photo, budget, cancellationToken);
         var command = new AddRecipePhoto(caller, read.Recipe.Id, bytes);
-        // Named so the layout rule, which reads source text, does not take this call for a handler.
-        var (added, outgoing) = await RecipePhotosHandlers.Handle(
-            command: command,
+        var (added, outgoing) = await RecipePhotosHandlers.AddAsync(
+            command,
             recipes,
             photos,
             images,

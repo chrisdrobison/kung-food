@@ -19,3 +19,10 @@ export const sizeWords = (exact: number | string) => {
   }
   return `${Number((bytes / GB).toFixed(1))} GB`
 }
+
+/** What the household stored against its quota: "212 MB of 1 GB", "0 MB of 1 GB" when empty, "212 MB" or "Nothing yet" with no limit, "1 GB of 1 GB, full" at the quota. */
+export const usedWords = (used: number | string, quota: number | string | null | undefined) => {
+  if (quota === null || quota === undefined) return sizeWords(used)
+  const words = `${Number(used) <= 0 ? '0 MB' : sizeWords(used)} of ${sizeWords(quota)}`
+  return Number(used) >= Number(quota) ? `${words}, full` : words
+}

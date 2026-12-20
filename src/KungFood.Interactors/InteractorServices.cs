@@ -19,6 +19,7 @@ public static class InteractorServices
         builder.Services.TryAddSingleton(TimeProvider.System);
 
         builder.Services.TryAddTransient<ModelBudgets>();
+        builder.Services.TryAddTransient<StorageQuotas>();
         builder.Services.TryAddTransient<ModelCaller>();
         builder.Services.TryAddTransient<HouseholdFiles>();
 
@@ -69,6 +70,7 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IModelUsageRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IStoredBlobRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IStorageCheckRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IStorageQuotaRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IBlobInventory>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<ModelCaller>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<HouseholdFiles>();

@@ -1,5 +1,6 @@
 using FluentResults;
 using KungFood.Application.Archives;
+using KungFood.Application.Storage;
 using KungFood.Domain.Archives;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Storage;
@@ -18,6 +19,7 @@ public static class ArchivesHandlers
         StartArchiveRestore command,
         IArchiveRestoreRepository restores,
         HouseholdFiles blobs,
+        StorageQuotas quotas,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -35,6 +37,9 @@ public static class ArchivesHandlers
         }
 
         var householdId = command.Caller.HouseholdId;
+        if (!await quotas.FitsAsync(householdId, command.Content.LongLength, cancellationToken))
+            return (Result.Fail<ArchiveRestore>(new StorageQuotaReached()), []);
+
         var blob = await blobs.StoreAsync(
             householdId,
             new Blob(command.Content, "application/zip"),

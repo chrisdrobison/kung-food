@@ -35,4 +35,7 @@ public enum ImportImageFailure
 
     /// <summary>The copy could not be stored just now.</summary>
     Unavailable,
+
+    /// <summary>The household is at its storage quota, so the photo was not copied.</summary>
+    StorageFull,
 }
