@@ -157,7 +157,10 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
           />
           <PlanShoppingButton v-model:open="shopOpen" :week="week" :today="today" :online="online" :add="shopWeek" :problem="problem" />
         </template>
-        <AppMenu label="More for the plan" :items="[{ label: 'Calendar feed', icon: 'lucide:calendar-days', data: { 'data-plan-calendar': '' }, onSelect: () => (feedOpen = true) }]" />
+        <AppMenu label="More for the plan" :items="[
+            { label: 'Menus', icon: 'lucide:utensils-crossed', to: '/menus', data: { 'data-plan-menus': '' } },
+            { label: 'Calendar feed', icon: 'lucide:calendar-days', data: { 'data-plan-calendar': '' }, onSelect: () => (feedOpen = true) },
+          ]" />
       </div>
     </div>
 

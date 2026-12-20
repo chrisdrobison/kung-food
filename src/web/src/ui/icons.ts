@@ -52,6 +52,7 @@ export const appIcons = [
   'lucide:triangle-alert',
   'lucide:unlink',
   'lucide:user-round',
+  'lucide:utensils-crossed',
   'lucide:volume-2',
   'lucide:volume-x',
   'lucide:x',
