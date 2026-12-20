@@ -34,7 +34,7 @@ const template = computed(() => props.columns ?? `repeat(${columnPanels.value.le
 <template>
   <div ref="root" class="w-full">
     <template v-if="width !== null">
-      <div v-if="wide" class="grid items-start gap-6" :style="{ gridTemplateColumns: template }">
+      <div v-if="wide" class="grid items-start gap-x-10 gap-y-6" :style="{ gridTemplateColumns: template }">
         <section
           v-for="panel in columnPanels"
           :key="panel.value"
