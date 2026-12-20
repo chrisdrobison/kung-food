@@ -63,7 +63,7 @@ const panels = computed(() => [
   { value: 'ingredients', label: 'Ingredients', sticky: true },
   { value: 'method', label: 'Method' },
   ...(props.recipe.notes.length > 0 ? [{ value: 'notes', label: 'Notes', under: 'method' }] : []),
-  ...(props.nutrition && props.recipe.nutrition ? [{ value: 'nutrition', label: 'Nutrition', under: 'method' }] : []),
+  ...(props.nutrition && props.recipe.nutrition ? [{ value: 'nutrition', label: 'Nutrition', tab: 'method' }] : []),
 ])
 
 const notCountedTexts = computed(() => (props.recipe.nutrition?.notCounted ?? []).flatMap((id) => ingredients.value.get(id)?.text ?? []))

@@ -11,11 +11,11 @@ if (folder is null || !Directory.Exists(folder))
     return 2;
 }
 
-var foods = Locate("src/KungFood.Domain/Foods");
-var mappingPath = Option("--mapping") ?? Path.Combine(foods, "food-usda.json");
-var cataloguePath = Option("--catalogue") ?? Path.Combine(foods, "foods.json");
-var outPath = Option("--out") ?? Path.Combine(foods, "food-weights.json");
-var nutrientsOutPath = Option("--nutrients-out") ?? Path.Combine(foods, "food-nutrients.json");
+var data = Locate("src/KungFood.Domain/Data");
+var mappingPath = Option("--mapping") ?? Path.Combine(data, "food-usda.json");
+var cataloguePath = Option("--catalogue") ?? Path.Combine(data, "foods.json");
+var outPath = Option("--out") ?? Path.Combine(data, "food-weights.json");
+var nutrientsOutPath = Option("--nutrients-out") ?? Path.Combine(data, "food-nutrients.json");
 
 try
 {

@@ -40,3 +40,5 @@ Issue 196, the second slice of epic 14 (the food master, [plan 04](../plans/04-m
 - `tests/KungFood.Integration.Tests`: portions loaded once and unchanged on a rerun, read-only for the app role, and read back from Postgres equal to the seed.
 
 Added later: see [0152](0152-nutrition-per-serving.md): the same script and USDA folder also give eight nutrients per 100 g for these foods.
+
+Added later: the file moved to `src/KungFood.Domain/Data/`, see [0153](0153-reference-data-in-one-folder.md).

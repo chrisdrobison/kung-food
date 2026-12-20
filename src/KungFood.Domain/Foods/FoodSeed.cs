@@ -6,14 +6,14 @@ using KungFood.Kitchen;
 namespace KungFood.Domain.Foods;
 
 /// <summary>
-/// The foods checked in to the repository (<c>Foods/foods.json</c> and the USDA weights and nutrients in <c>Foods/food-weights.json</c> and <c>Foods/food-nutrients.json</c>, all embedded in
+/// The foods checked in to the repository (<c>Data/foods.json</c> and the USDA weights and nutrients in <c>Data/food-weights.json</c> and <c>Data/food-nutrients.json</c>, all embedded in
 /// this assembly): the one source the migrator loads into Postgres and the catalogue is built from.
 /// </summary>
 public static class FoodSeed
 {
-    private const string FoodsResource = "KungFood.Domain.Foods.foods.json";
-    private const string WeightsResource = "KungFood.Domain.Foods.food-weights.json";
-    private const string NutrientsResource = "KungFood.Domain.Foods.food-nutrients.json";
+    private const string FoodsResource = "KungFood.Domain.Data.foods.json";
+    private const string WeightsResource = "KungFood.Domain.Data.food-weights.json";
+    private const string NutrientsResource = "KungFood.Domain.Data.food-nutrients.json";
 
     private static readonly JsonSerializerOptions Options = new()
     {

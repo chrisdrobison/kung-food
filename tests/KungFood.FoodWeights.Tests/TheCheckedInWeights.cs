@@ -6,7 +6,7 @@ namespace KungFood.FoodWeights.Tests;
 // The USDA files are not in the repository, so the script cannot be re-run here; these checks hold the two checked-in files together.
 public class TheCheckedInWeights
 {
-    private static readonly string Foods = Path.Combine(Root(), "src", "KungFood.Domain", "Foods");
+    private static readonly string Data = Path.Combine(Root(), "src", "KungFood.Domain", "Data");
 
     private static string Root()
     {
@@ -23,7 +23,7 @@ public class TheCheckedInWeights
     private static IReadOnlyList<(string Id, int FdcId)> Weights()
     {
         using var document = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(Foods, "food-weights.json"))
+            File.ReadAllText(Path.Combine(Data, "food-weights.json"))
         );
         return
         [
@@ -38,7 +38,7 @@ public class TheCheckedInWeights
     public async Task The_weights_file_has_a_food_for_every_mapping_with_the_same_USDA_id_and_no_other()
     {
         var mapping = WeightsBuilder
-            .ReadMapping(Path.Combine(Foods, "food-usda.json"))
+            .ReadMapping(Path.Combine(Data, "food-usda.json"))
             .Select(m => (m.FoodId, m.FdcId))
             .Order()
             .ToList();
@@ -50,7 +50,7 @@ public class TheCheckedInWeights
     [Test]
     public async Task Every_mapped_food_is_in_the_catalogue_and_sorted_by_id()
     {
-        var catalogue = WeightsBuilder.ReadCatalogueIds(Path.Combine(Foods, "foods.json"));
+        var catalogue = WeightsBuilder.ReadCatalogueIds(Path.Combine(Data, "foods.json"));
         var ids = Weights().Select(w => w.Id).ToList();
 
         await Assert.That(ids.Where(id => !catalogue.Contains(id))).IsEmpty();
@@ -62,7 +62,7 @@ public class TheCheckedInWeights
     [Test]
     public async Task The_mapping_gives_a_description_for_every_food_so_a_person_can_review_it()
     {
-        var mapping = WeightsBuilder.ReadMapping(Path.Combine(Foods, "food-usda.json"));
+        var mapping = WeightsBuilder.ReadMapping(Path.Combine(Data, "food-usda.json"));
 
         await Assert.That(mapping.Where(m => string.IsNullOrWhiteSpace(m.Description))).IsEmpty();
         await Assert.That(mapping.Select(m => m.FdcId).Distinct().Count()).IsGreaterThan(200);
@@ -71,7 +71,7 @@ public class TheCheckedInWeights
     [Test]
     public async Task The_weights_file_has_unix_line_endings_and_ends_with_one()
     {
-        var text = await File.ReadAllTextAsync(Path.Combine(Foods, "food-weights.json"));
+        var text = await File.ReadAllTextAsync(Path.Combine(Data, "food-weights.json"));
 
         await Assert.That(text).DoesNotContain("\r");
         await Assert.That(text).EndsWith("}\n");

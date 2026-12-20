@@ -1,20 +1,24 @@
 # food-weights
 
-Builds `src/KungFood.Domain/Foods/food-weights.json` (what a cup, a spoon or one of a food weighs, [ADR 0046](../../doc/decisions/0046-food-weights.md)) and `src/KungFood.Domain/Foods/food-nutrients.json` (up to eight nutrients per 100 g, [ADR 0152](../../doc/decisions/0152-nutrition-per-serving.md)) from USDA data. The outputs are derived: never edit them by hand, rerun the script.
+Builds `src/KungFood.Domain/Data/food-weights.json` (what a cup, a spoon or one of a food weighs, [ADR 0046](../../doc/decisions/0046-food-weights.md)) and `src/KungFood.Domain/Data/food-nutrients.json` (up to eight nutrients per 100 g, [ADR 0152](../../doc/decisions/0152-nutrition-per-serving.md)) from USDA data. The outputs are derived: never edit them by hand, rerun the script.
 
 ## Source
 
-USDA FoodData Central, SR Legacy (April 2018), public domain (CC0 1.0): `FoodData_Central_sr_legacy_food_csv_2018-04.zip` from `https://fdc.nal.usda.gov/fdc-datasets/`, SHA-256 `b80817294b8850530aaedf2e515c02593b1824f763a0ff356e5c2081643e6fd0`. Unpack it somewhere outside the repository; the script reads `food.csv`, `food_portion.csv`, `nutrient.csv` and `food_nutrient.csv`. The files are not checked in.
+USDA FoodData Central, SR Legacy (April 2018), public domain (CC0 1.0): `FoodData_Central_sr_legacy_food_csv_2018-04.zip` from `https://fdc.nal.usda.gov/fdc-datasets/`, SHA-256 `b80817294b8850530aaedf2e515c02593b1824f763a0ff356e5c2081643e6fd0`. `./build.ps1 Download-Data` fetches and unpacks it into `artifacts/downloads/usda-sr-legacy/`; the script reads `food.csv`, `food_portion.csv`, `nutrient.csv` and `food_nutrient.csv`. The files are not checked in.
 
 ## Run
 
-The tool is run by hand, not by a build target; its tests run with `./build.ps1 Test-FoodWeights`.
+```
+./build.ps1 Generate-FoodData
+```
+
+That downloads the zip once (`Download-Data`), then runs the tool on the unpacked folder. Neither target is part of `Default` or `All`. The tool's tests run with `./build.ps1 Test-FoodWeights`. The manual form, on any unpacked folder:
 
 ```
 dotnet run --project tools/food-weights -- <usda folder>
 ```
 
-Options: `--mapping <file>` (default `src/KungFood.Domain/Foods/food-usda.json`), `--catalogue <file>` (default `src/KungFood.Domain/Foods/foods.json`), `--out <file>` (default `src/KungFood.Domain/Foods/food-weights.json`), `--nutrients-out <file>` (default `src/KungFood.Domain/Foods/food-nutrients.json`). Exit 0 on success, 1 when the mapping does not fit the data, 2 on bad arguments. It prints how many rows it read, kept and dropped, by reason, and how many foods have each nutrient. Both files are built before either is written.
+Options: `--mapping <file>` (default `src/KungFood.Domain/Data/food-usda.json`), `--catalogue <file>` (default `src/KungFood.Domain/Data/foods.json`), `--out <file>` (default `src/KungFood.Domain/Data/food-weights.json`), `--nutrients-out <file>` (default `src/KungFood.Domain/Data/food-nutrients.json`). Exit 0 on success, 1 when the mapping does not fit the data, 2 on bad arguments. It prints how many rows it read, kept and dropped, by reason, and how many foods have each nutrient. Both files are built before either is written.
 
 ## What it does
 

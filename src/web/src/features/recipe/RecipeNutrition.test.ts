@@ -51,6 +51,12 @@ async function openInfo(wrapper: { root: HTMLElement }) {
   await flushPromises()
 }
 
+async function openNutritionTab(wrapper: { root: HTMLElement }) {
+  const tab = [...wrapper.root.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent?.includes('Nutrition'))!
+  tab.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+  await flushPromises()
+}
+
 describe('RecipeNutrition', () => {
   it('says what the numbers are for and how many ingredients are in them', () => {
     expect(mountSection(nutrition()).text('[data-nutrition-basis]')).toBe('Per serving, from 9 of 12 ingredients.')
@@ -139,17 +145,17 @@ describe('the Nutrition panel of a recipe', () => {
     return wrapper
   }
 
-  it('is a section called Nutrition after the method, with the texts of the lines not counted in the info', async () => {
+  it('is a Nutrition tab beside Method, with the texts of the lines not counted in the info', async () => {
     const wrapper = await mountPanels(recipe({ nutrition: nutrition({ notCounted: ['salt'] }) }))
 
-    const headings = [...wrapper.root.querySelectorAll('h2')].map((heading) => heading.textContent)
-    expect(headings).toEqual(['Ingredients', 'Method', 'Nutrition'])
+    expect([...wrapper.root.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim())).toEqual(['Method', 'Nutrition'])
+    await openNutritionTab(wrapper)
     await openInfo(wrapper)
     expect(info()!.textContent).toContain('salt to taste')
   })
 
-  it('has no Nutrition section when the recipe has no nutrition, or the page is not meant to show it', async () => {
-    expect([...(await mountPanels(recipe({}))).root.querySelectorAll('h2')].map((heading) => heading.textContent)).toEqual(['Ingredients', 'Method'])
+  it('has no Nutrition tab when the recipe has no nutrition, or the page is not meant to show it', async () => {
+    expect((await mountPanels(recipe({}))).root.querySelector('[role="tab"]')).toBeNull()
     mounted?.unmount()
     expect((await mountPanels(recipe({ nutrition: nutrition() }), false)).root.querySelector('[data-nutrition]')).toBeNull()
   })

@@ -7,7 +7,7 @@ namespace KungFood.FoodWeights.Tests;
 // The USDA files are not in the repository, so the script cannot be re-run here; these checks hold the checked-in files together.
 public class TheCheckedInNutrients
 {
-    private static readonly string Foods = Path.Combine(Root(), "src", "KungFood.Domain", "Foods");
+    private static readonly string Data = Path.Combine(Root(), "src", "KungFood.Domain", "Data");
 
     private static string Root()
     {
@@ -24,7 +24,7 @@ public class TheCheckedInNutrients
     private static IReadOnlyList<(string Id, Dictionary<string, string> Nutrients)> Nutrients()
     {
         using var document = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(Foods, "food-nutrients.json"))
+            File.ReadAllText(Path.Combine(Data, "food-nutrients.json"))
         );
         return
         [
@@ -46,7 +46,7 @@ public class TheCheckedInNutrients
     public async Task The_nutrients_file_has_a_food_for_every_mapping_and_no_other_sorted_by_id()
     {
         var mapping = WeightsBuilder
-            .ReadMapping(Path.Combine(Foods, "food-usda.json"))
+            .ReadMapping(Path.Combine(Data, "food-usda.json"))
             .Select(m => m.FoodId)
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -96,7 +96,7 @@ public class TheCheckedInNutrients
     [Test]
     public async Task The_nutrients_file_has_unix_line_endings_and_ends_with_one()
     {
-        var text = await File.ReadAllTextAsync(Path.Combine(Foods, "food-nutrients.json"));
+        var text = await File.ReadAllTextAsync(Path.Combine(Data, "food-nutrients.json"));
 
         await Assert.That(text).DoesNotContain("\r");
         await Assert.That(text).EndsWith("}\n");
