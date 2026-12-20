@@ -41,6 +41,7 @@ internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHou
             h.Name,
             h.CreatedAt,
             h.ModelBudgetUsd,
+            Suspended = h.SuspendedAt != null,
             Spent = db.ModelCalls.IgnoreQueryFilters()
                 .Where(c => c.HouseholdId == h.Id && c.At >= start && c.At < end)
                 .Sum(c => (decimal?)c.CostUsd)
@@ -108,7 +109,8 @@ internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHou
                     r.Spent,
                     r.ModelBudgetUsd ?? defaultBudgetUsd,
                     r.ModelBudgetUsd is not null,
-                    r.CreatedAt
+                    r.CreatedAt,
+                    r.Suspended
                 )),
             ],
             total,
@@ -116,6 +118,63 @@ internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHou
             pageSize
         );
     }
+
+    public Task<AdminChange> SetSuspendedAsync(
+        Guid adminId,
+        Guid householdId,
+        bool suspended,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdTransactionAsync(
+            householdId,
+            async () =>
+            {
+                var name = await db
+                    .Households.AsNoTracking()
+                    .Where(h => h.Id == householdId)
+                    .Select(h => h.Name)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (name is null)
+                    return AdminChange.NoSuchHousehold;
+
+                // The condition is in the update, so two admins asking at once change it, and record it, once.
+                var changed = await db
+                    .Households.Where(h =>
+                        h.Id == householdId && (h.SuspendedAt != null) != suspended
+                    )
+                    .ExecuteUpdateAsync(
+                        set => set.SetProperty(h => h.SuspendedAt, suspended ? at : null),
+                        cancellationToken
+                    );
+                if (changed == 0)
+                    return AdminChange.Unchanged;
+
+                db.AdminActions.Add(
+                    new AdminAction
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminAccountId = adminId,
+                        AdminEmail = await db
+                            .Accounts.AsNoTracking()
+                            .Where(a => a.Id == adminId)
+                            .Select(a => a.Email)
+                            .FirstOrDefaultAsync(cancellationToken)
+                            ?? "",
+                        Action = suspended
+                            ? AdminActionNames.HouseholdSuspended
+                            : AdminActionNames.HouseholdResumed,
+                        TargetKind = AdminActionNames.Household,
+                        TargetId = householdId,
+                        TargetName = name,
+                        At = at,
+                    }
+                );
+                await db.SaveChangesAsync(cancellationToken);
+                return AdminChange.Changed;
+            },
+            cancellationToken
+        );
 
     private static async Task<Dictionary<Guid, int>> CountsAsync(
         IQueryable<Guid> householdIds,

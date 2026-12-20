@@ -12,6 +12,8 @@ const actionNames: Record<AdminActionKind, string> = {
   'model-budget-default-set': 'Set the model budget default',
   'household-budget-set': 'Set a household budget',
   'household-budget-cleared': 'Cleared a household budget',
+  'household-suspended': 'Suspended household',
+  'household-resumed': 'Resumed household',
 }
 
 export const actionText = (action: AdminActionKind) => actionNames[action]

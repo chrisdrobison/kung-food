@@ -31,7 +31,14 @@ internal sealed class HouseholdAuthorizationResultHandler : IAuthorizationMiddle
             ) == true
         )
         {
-            var problem = Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail);
+            var suspended = authorizeResult.AuthorizationFailure.FailureReasons.Any(reason =>
+                reason.Message == HouseholdMemberHandler.HouseholdSuspendedReason
+            );
+            var problem = suspended
+                ? Problems.HouseholdSuspended.Refusing(
+                    "An admin of this server has suspended the household. Your other households work as before."
+                )
+                : Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail);
             problem.Instance = context.Request.Path;
             context.Response.StatusCode = problem.Status!.Value;
             await context.Response.WriteAsJsonAsync(

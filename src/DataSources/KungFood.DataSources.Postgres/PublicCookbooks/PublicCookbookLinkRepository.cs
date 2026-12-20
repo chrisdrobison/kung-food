@@ -63,7 +63,12 @@ internal sealed class PublicCookbookLinkRepository(KungFoodDbContext db)
         db
             .PublicCookbookLinks.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(l => l.Token == token)
+            .Where(l =>
+                l.Token == token
+                && !db
+                    .Households.IgnoreQueryFilters()
+                    .Any(h => h.Id == l.HouseholdId && h.SuspendedAt != null)
+            )
             .Select(l => new PublicCookbookAccess(l.HouseholdId, l.CookbookId))
             .FirstOrDefaultAsync(cancellationToken);
 

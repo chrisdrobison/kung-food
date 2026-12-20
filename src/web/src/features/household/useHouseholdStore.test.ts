@@ -1,17 +1,18 @@
 import 'fake-indexeddb/auto'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, type HouseholdSummary } from '@/api'
+import { api, listEaters, type HouseholdSummary } from '@/api'
 import { clearOffline, readOffline } from '@/features/offline/offlineStore'
 import { onHouseholdChanged } from './householdChange'
 import { useHouseholdStore } from './useHouseholdStore'
 
-const summary = (id: string, name: string, role: 'Owner' | 'Member'): HouseholdSummary => ({ id, name, role, members: [] })
+const summary = (id: string, name: string, role: 'Owner' | 'Member', suspended = false): HouseholdSummary => ({ id, name, role, members: [], suspended })
 const own = summary('00000000-0000-4000-8000-00000000000a', 'Casey household', 'Owner')
 const joined = summary('00000000-0000-4000-8000-00000000000b', 'Alex household', 'Member')
 
 let listed: HouseholdSummary[]
 let reachable: boolean
+let suspendedAnswer = false
 
 // A new Pinia is the app opened again: only what the device kept carries over.
 function open() {
@@ -22,10 +23,16 @@ function open() {
 beforeEach(async () => {
   listed = [own]
   reachable = true
+  suspendedAnswer = false
   api.setConfig({
     baseUrl: 'http://localhost',
     fetch: (async () => {
       if (!reachable) throw new TypeError('Failed to fetch')
+      if (suspendedAnswer)
+        return Response.json(
+          { type: 'urn:kungfood:problem:household-suspended', title: "This household is suspended by the server's admin.", status: 403 },
+          { status: 403, headers: { 'Content-Type': 'application/problem+json' } },
+        )
       return Response.json(listed)
     }) as unknown as typeof fetch,
   })
@@ -127,5 +134,36 @@ describe('the household the app works in', () => {
     reachable = false
 
     expect(await open().resolve()).toBe(own.id)
+  })
+
+  it('is suspended when the only household is, and is not when the account has another', async () => {
+    listed = [summary(own.id, own.name, 'Owner', true)]
+    const only = open()
+    await only.resolve()
+
+    expect(only.suspended).toBe(true)
+
+    listed = [summary(own.id, own.name, 'Owner', true), joined]
+    const other = open()
+
+    expect(await other.resolve()).toBe(joined.id)
+    expect(other.suspended).toBe(false)
+  })
+
+  it('moves to another household when the API answers household-suspended for the open one', async () => {
+    listed = [own, joined]
+    const store = open()
+    await store.resolve()
+    await store.choose(own.id)
+    listed = [summary(own.id, own.name, 'Owner', true), joined]
+    suspendedAnswer = true
+    const changed = vi.fn()
+    onHouseholdChanged(changed)
+
+    await listEaters({ path: { householdId: own.id } }).catch(() => undefined)
+    suspendedAnswer = false
+
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled())
+    expect(store.householdId).toBe(joined.id)
   })
 })

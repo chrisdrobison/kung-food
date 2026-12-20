@@ -37,8 +37,20 @@ export function onUnauthorized(listener: () => void) {
   return () => unauthorizedListeners.delete(listener)
 }
 
+const suspendedListeners = new Set<() => void>()
+
+/** Calls `listener` when the API answers that the household the app is working in is suspended. Returns how to stop. */
+export function onHouseholdSuspended(listener: () => void) {
+  suspendedListeners.add(listener)
+  return () => suspendedListeners.delete(listener)
+}
+
+const householdSuspendedType = 'urn:kungfood:problem:household-suspended'
+
 api.interceptors.error.use((error, response) => {
   if (!response) return error
   if (response.status === 401) unauthorizedListeners.forEach((listener) => listener())
-  return new ApiProblem(response.status, typeof error === 'object' ? (error as ProblemDetails) : undefined)
+  const problem = new ApiProblem(response.status, typeof error === 'object' ? (error as ProblemDetails) : undefined)
+  if (response.status === 403 && problem.type === householdSuspendedType) suspendedListeners.forEach((listener) => listener())
+  return problem
 })

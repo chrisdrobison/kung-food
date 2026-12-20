@@ -123,7 +123,12 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
             .CookbookShares.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s =>
-                s.TokenHash == tokenHash && s.SharedWithHouseholdId == null && s.ExpiresAt > now
+                s.TokenHash == tokenHash
+                && s.SharedWithHouseholdId == null
+                && s.ExpiresAt > now
+                && !db
+                    .Households.IgnoreQueryFilters()
+                    .Any(h => h.Id == s.HouseholdId && h.SuspendedAt != null)
             )
             .Select(s => new
             {
@@ -255,5 +260,10 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
         db
             .CookbookShares.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(s => s.SharedWithHouseholdId == readingHouseholdId);
+            .Where(s =>
+                s.SharedWithHouseholdId == readingHouseholdId
+                && !db
+                    .Households.IgnoreQueryFilters()
+                    .Any(h => h.Id == s.HouseholdId && h.SuspendedAt != null)
+            );
 }

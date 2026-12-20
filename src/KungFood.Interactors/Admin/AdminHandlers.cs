@@ -105,6 +105,38 @@ public static class AdminHandlers
             );
 
     public static async Task<Result> Handle(
+        SuspendHousehold command,
+        IAdminHouseholdRepository households,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        Outcome(
+            await households.SetSuspendedAsync(
+                command.AdminId,
+                command.HouseholdId,
+                true,
+                time.GetUtcNow(),
+                cancellationToken
+            )
+        );
+
+    public static async Task<Result> Handle(
+        ResumeHousehold command,
+        IAdminHouseholdRepository households,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        Outcome(
+            await households.SetSuspendedAsync(
+                command.AdminId,
+                command.HouseholdId,
+                false,
+                time.GetUtcNow(),
+                cancellationToken
+            )
+        );
+
+    public static async Task<Result> Handle(
         RecordSignIn command,
         IAccountRepository accounts,
         TimeProvider time,

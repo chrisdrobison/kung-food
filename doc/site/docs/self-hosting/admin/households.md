@@ -1,6 +1,6 @@
 ---
 title: Households
-description: The admin's list of every household on the server with its size and model spend, and a household's own model budget, and what a budget of $0 means.
+description: The admin's list of every household on the server with its size and model spend, a household's own model budget, what a budget of $0 means, and suspending and resuming a household.
 ---
 
 # Households
@@ -14,7 +14,8 @@ Each household shows:
 - its name, and **Owners:** their emails;
 - its size, as in **2 members · 3 eaters · 41 recipes · 12 photos**;
 - what it spent on models this month against the budget it has, as in **$0.42 of $1.00 this month**, with an **Own budget** mark when the budget is its own;
-- **Created** with the day, or **Created: unknown** for a household made before the day was kept.
+- **Created** with the day, or **Created: unknown** for a household made before the day was kept;
+- a **Suspended** mark when it is [suspended](#suspending-a-household).
 
 ## What it never shows
 
@@ -39,3 +40,32 @@ The change is in force on the household's next model call, with no restart. [Act
 A budget of **$0** turns the built-in AI off for that household: every model call is refused before anything is sent, and the household's **Your account** page says **AI is not included for this household.** Imports and everything else that needs no model still work.
 
 ![The usage row of a household with a $0 budget](/457-admin-households/usage-not-included-desktop.png)
+
+## Suspending a household
+
+**Suspend** on a household's menu stops anyone using it, and keeps everything in it. A dialog asks once: **Members can't open \{name\} until you resume it. Nothing is deleted.** Choose **Suspend**. The row then shows **Suspended**, and its menu offers **Resume**, which needs no confirmation and puts everything back as it was.
+
+![The Suspend dialog](/458-suspend-households/suspend-dialog-desktop.png)
+
+[Activity](index.md#activity) records **Suspended household** and **Resumed household** with the household's name. Suspending a household that is suspended, or resuming one that is not, changes and records nothing.
+
+### What members see
+
+A member of a suspended household can still sign in and use their other households. In the household chooser on **Your account** it is greyed, with **This household is suspended by the server's admin.**, and cannot be opened. When it is the only household they have, or it is suspended while they have it open, the sentence takes the place of the app and the account link stays.
+
+![A member's chooser with a suspended household](/458-suspend-households/chooser-desktop.png)
+
+![The suspended household in place of the app](/458-suspend-households/suspended-screen-desktop.png)
+
+A member's access tokens and Claude or ChatGPT connections for it stop working, as if they had been revoked, and work again when the household is resumed.
+
+### What stops answering to outsiders
+
+Everything the household hands out reads as missing, not as suspended, so suspending tells outsiders nothing:
+
+- the pages and photos of its public cookbooks;
+- its cookbooks shared with other households: they leave the other household's shared list, and cannot be opened, read, copied or commented on;
+- its cookbook share links, which cannot be accepted;
+- its calendar feed.
+
+Someone who is not a member and asks for the household by its id still gets **No such household**.

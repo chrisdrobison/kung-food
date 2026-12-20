@@ -46,6 +46,13 @@ internal static class Problems
         "No household has that id, or the signed-in account is not a member of it. The two cases are the same response."
     );
 
+    internal static readonly Problem HouseholdSuspended = new(
+        "urn:kungfood:problem:household-suspended",
+        "This household is suspended by the server's admin.",
+        StatusCodes.Status403Forbidden,
+        "An instance admin has suspended the household, and a member asked for something in it. Someone who is not a member gets no-such-household instead. Access tokens and OAuth connections for it are refused as an invalid token (401). Resuming the household lets its members in again."
+    );
+
     internal static readonly Problem HouseholdNameMissing = new(
         "urn:kungfood:problem:household-name-missing",
         "The household's name is missing",

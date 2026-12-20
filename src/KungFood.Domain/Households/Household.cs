@@ -4,13 +4,17 @@ namespace KungFood.Domain.Households;
 
 /// <summary>The tenant: the unit everything else belongs to.</summary>
 /// <param name="CreatedAt">When it was made; null for a household made before the time was kept.</param>
+/// <param name="SuspendedAt">When an instance admin suspended it; null when it is not suspended.</param>
 public sealed record Household(
     Guid Id,
     string Name,
     IReadOnlyList<Member> Members,
-    DateTimeOffset? CreatedAt = null
+    DateTimeOffset? CreatedAt = null,
+    DateTimeOffset? SuspendedAt = null
 )
 {
+    public bool IsSuspended => SuspendedAt is not null;
+
     public bool IsOwnedBy(Guid accountId) =>
         Members.Any(m => m.AccountId == accountId && m.Role == HouseholdRole.Owner);
 

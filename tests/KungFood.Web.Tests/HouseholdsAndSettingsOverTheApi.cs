@@ -38,7 +38,8 @@ public class HouseholdsAndSettingsOverTheApi
                                 0.42m,
                                 1m,
                                 false,
-                                Made
+                                Made,
+                                true
                             ),
                         ],
                         1,
@@ -71,7 +72,9 @@ public class HouseholdsAndSettingsOverTheApi
                 "budgetUsd",
                 "hasOwnBudget",
                 "createdAt",
+                "suspended",
             ]);
+        await Assert.That(row.GetProperty("suspended").GetBoolean()).IsTrue();
         await Assert.That(row.GetProperty("spentUsd").GetDecimal()).IsEqualTo(0.42m);
         await Assert.That(row.GetProperty("createdAt").GetDateTimeOffset()).IsEqualTo(Made);
         await Assert
@@ -137,6 +140,41 @@ public class HouseholdsAndSettingsOverTheApi
                 new SetHouseholdModelBudget(Ana, known, null),
                 new SetHouseholdModelBudget(Ana, unknown, null),
             ]);
+    }
+
+    [Test]
+    public async Task Suspending_and_resuming_are_204s_and_each_message_names_the_admin_and_the_household_and_an_unknown_household_is_a_404_with_its_problem()
+    {
+        using var site = new EdgeOnlySite();
+        site.InstanceAdmin(Ana);
+        var known = Guid.NewGuid();
+        var unknown = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<SuspendHousehold>(asked => asked.HouseholdId == known)
+            .RespondWith(Result.Ok());
+        site.Bus.WhenInvokedMessageOf<ResumeHousehold>(asked => asked.HouseholdId == known)
+            .RespondWith(Result.Ok());
+        site.Bus.WhenInvokedMessageOf<SuspendHousehold>(asked => asked.HouseholdId == unknown)
+            .RespondWith(Result.Fail(new NoSuchHousehold()));
+        site.Bus.WhenInvokedMessageOf<ResumeHousehold>(asked => asked.HouseholdId == unknown)
+            .RespondWith(Result.Fail(new NoSuchHousehold()));
+
+        var suspended = await site.Client(Ana)
+            .PutAsync($"/api/admin/households/{known}/suspended", null);
+        var resumed = await site.Client(Ana)
+            .DeleteAsync($"/api/admin/households/{known}/suspended");
+        var missing = await site.Client(Ana)
+            .PutAsync($"/api/admin/households/{unknown}/suspended", null);
+
+        await Assert.That(suspended.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert.That(resumed.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        await Assert.That(await SlugOf(missing)).IsEqualTo("no-such-household");
+        await Assert
+            .That(Sent<SuspendHousehold>(site))
+            .IsEquivalentTo([new SuspendHousehold(Ana, known), new SuspendHousehold(Ana, unknown)]);
+        await Assert
+            .That(Sent<ResumeHousehold>(site))
+            .IsEquivalentTo([new ResumeHousehold(Ana, known)]);
     }
 
     [Test]
@@ -208,13 +246,17 @@ public class HouseholdsAndSettingsOverTheApi
             new { usd = 1m }
         );
         var delete = await client.DeleteAsync($"/api/admin/households/{id}/budget");
+        var suspend = await client.PutAsync($"/api/admin/households/{id}/suspended", null);
+        var resume = await client.DeleteAsync($"/api/admin/households/{id}/suspended");
         var read = await client.GetAsync("/api/admin/settings");
         var save = await client.PutAsJsonAsync("/api/admin/settings", new { modelBudgetUsd = 1m });
 
-        foreach (var response in new[] { list, put, delete, read, save })
+        foreach (var response in new[] { list, put, delete, suspend, resume, read, save })
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(Sent<ListAdminHouseholds>(site)).IsEmpty();
         await Assert.That(Sent<SetHouseholdModelBudget>(site)).IsEmpty();
+        await Assert.That(Sent<SuspendHousehold>(site)).IsEmpty();
+        await Assert.That(Sent<ResumeHousehold>(site)).IsEmpty();
         await Assert.That(Sent<GetServerSettings>(site)).IsEmpty();
         await Assert.That(Sent<SetModelBudgetDefault>(site)).IsEmpty();
     }

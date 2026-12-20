@@ -10,5 +10,7 @@ public sealed class Household
 
     public decimal? ModelBudgetUsd { get; set; }
 
+    public DateTimeOffset? SuspendedAt { get; set; }
+
     public List<Member> Members { get; set; } = [];
 }

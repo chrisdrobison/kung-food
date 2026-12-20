@@ -123,6 +123,10 @@ public static class HouseholdScopeAllowList
                 "Sets the default model budget of the whole server, which is above every household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(SetHouseholdModelBudget)] =
                 "Sets or clears the model budget of the household it names, for an instance admin, who is not a member of it and never reads its content.",
+            [typeof(SuspendHousehold)] =
+                "Suspends the household it names, for an instance admin, who is not a member of it and never reads its content.",
+            [typeof(ResumeHousehold)] =
+                "Resumes the household it names, for an instance admin, who is not a member of it and never reads its content.",
             [typeof(CheckSignIn)] =
                 "Asked when a person signs in and on every request of their session; the account belongs to a person, not to a household.",
             [typeof(RecordSignIn)] =

@@ -116,6 +116,15 @@ internal sealed class EdgeOnlySite : IDisposable
             .RespondWith(Result.Ok(new Caller(account, household)));
     }
 
+    public void Suspended(Guid account, Guid household)
+    {
+        _members.Add((account, household));
+        Bus.WhenInvokedMessageOf<ResolveCaller>(asked =>
+                asked.AccountId == account && asked.HouseholdId == household
+            )
+            .RespondWith(Result.Fail<Caller>(new HouseholdSuspended()));
+    }
+
     public void Disabled(Guid account)
     {
         _disabled.Add(account);

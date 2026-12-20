@@ -52,7 +52,7 @@ public class HouseholdsOverTheApi
         await Assert.That(listed.Count).IsEqualTo(1);
         await Assert
             .That(listed[0].EnumerateObject().Select(p => p.Name))
-            .IsEquivalentTo(["id", "name", "role", "members"]);
+            .IsEquivalentTo(["id", "name", "role", "members", "suspended"]);
         await Assert.That(listed[0].GetProperty("id").GetGuid()).IsEqualTo(Household);
         await Assert.That(listed[0].GetProperty("name").GetString()).IsEqualTo("Sam's household");
         await Assert.That(listed[0].GetProperty("role").GetString()).IsEqualTo("Member");
@@ -82,7 +82,7 @@ public class HouseholdsOverTheApi
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""{"id":"{{Household}}","name":"Sam's household","role":"Owner","members":[{"accountId":"{{Sam}}","displayName":"Sam","role":"Owner"},{"accountId":"{{Alex}}","displayName":"Alex","role":"Member"}]}"""
+                $$"""{"id":"{{Household}}","name":"Sam's household","role":"Owner","members":[{"accountId":"{{Sam}}","displayName":"Sam","role":"Owner"},{"accountId":"{{Alex}}","displayName":"Alex","role":"Member"}],"suspended":false}"""
             );
         await Assert.That(Sent<GetHousehold>(site).Count()).IsEqualTo(1);
     }
@@ -143,6 +143,30 @@ public class HouseholdsOverTheApi
         await Assert
             .That(await ProblemOf(response))
             .IsEqualTo(Fields(await notAMember.Content.ReadFromJsonAsync<JsonElement>()));
+    }
+
+    [Test]
+    public async Task A_member_of_a_suspended_household_is_a_403_with_its_problem_and_a_non_member_is_still_the_404_and_nothing_is_asked()
+    {
+        using var site = new EdgeOnlySite();
+        site.Suspended(Sam, Household);
+
+        var member = await site.Client(Sam).GetAsync($"/api/households/{Household}");
+        var stranger = await site.Client(Stranger).GetAsync($"/api/households/{Household}");
+
+        await Assert.That(member.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
+        await Assert
+            .That(member.Content.Headers.ContentType?.MediaType)
+            .IsEqualTo("application/problem+json");
+        var problem = await member.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:household-suspended");
+        await Assert
+            .That(problem.GetProperty("title").GetString())
+            .IsEqualTo("This household is suspended by the server's admin.");
+        await Assert.That(stranger.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        await Assert.That(Sent<GetHousehold>(site)).IsEmpty();
     }
 
     private static string Path(string endpoint) =>

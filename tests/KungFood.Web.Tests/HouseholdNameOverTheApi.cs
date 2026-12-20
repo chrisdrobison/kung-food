@@ -50,7 +50,7 @@ public class HouseholdNameOverTheApi
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert
             .That(body.EnumerateObject().Select(p => p.Name))
-            .IsEquivalentTo(["id", "name", "role", "members"]);
+            .IsEquivalentTo(["id", "name", "role", "members", "suspended"]);
         await Assert.That(body.GetProperty("name").GetString()).IsEqualTo("The Coles");
         await Assert.That(body.GetProperty("role").GetString()).IsEqualTo("Owner");
     }

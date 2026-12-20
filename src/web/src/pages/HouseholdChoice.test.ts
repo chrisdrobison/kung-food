@@ -20,9 +20,9 @@ const eaters: Record<string, EaterSummary[]> = {
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
-const open = (households = [own, joined]) =>
+const open = (households: object[] = [own, joined], path = '/account') =>
   mountRoutedApp(
-    '/account',
+    path,
     {
       'GET /api/auth/me': () => Response.json(cook),
       'GET /api/auth/providers': () => Response.json({ google: false }),
@@ -141,5 +141,38 @@ describe('choosing the household, on the account page', () => {
 
     expect(chooser(again)).toBeNull()
     again.stop()
+  })
+
+  it('greys a suspended household in the chooser with the admin’s sentence and does not open it', async () => {
+    const sentence = "This household is suspended by the server's admin."
+    const app = await open([own, { ...joined, suspended: true }])
+    await vi.waitFor(() => expect(chooser(app)).not.toBeNull())
+
+    const option = [...chooser(app)!.options].find((o) => o.value === joinedId)!
+    expect(option.disabled).toBe(true)
+    expect(option.text).toBe(`${joined.name}: ${sentence}`)
+    expect(nameShown(app)).toBe(own.name)
+    app.stop()
+  })
+})
+
+describe('a household suspended by the server’s admin', () => {
+  it('shows its sentence in place of the app, with the account link still there, when it is the only household', async () => {
+    const app = await open([{ ...own, suspended: true }], '/recipes')
+
+    await vi.waitFor(() => expect(app.root.querySelector('[data-household-suspended]')).not.toBeNull())
+
+    expect(app.root.querySelector('[data-household-suspended]')?.textContent?.trim()).toBe("This household is suspended by the server's admin.")
+    expect(app.root.querySelector('a[href="/account"]')).not.toBeNull()
+    app.stop()
+  })
+
+  it('opens the household that is not suspended and shows the app', async () => {
+    const app = await open([{ ...own, suspended: true }, joined], '/recipes')
+
+    await vi.waitFor(() => expect(app.requests.some((r) => new URL(r.url).pathname === `/api/households/${joinedId}/recipes`)).toBe(true))
+
+    expect(app.root.querySelector('[data-household-suspended]')).toBeNull()
+    app.stop()
   })
 })

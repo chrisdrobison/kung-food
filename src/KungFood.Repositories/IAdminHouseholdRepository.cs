@@ -16,4 +16,13 @@ public interface IAdminHouseholdRepository
         decimal defaultBudgetUsd,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>Suspends or resumes the household and records it in the same transaction. Records nothing when it is already as asked; <see cref="AdminChange.NoSuchHousehold"/> when there is no such household.</summary>
+    Task<AdminChange> SetSuspendedAsync(
+        Guid adminId,
+        Guid householdId,
+        bool suspended,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    );
 }

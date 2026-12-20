@@ -18,6 +18,9 @@ public interface IHouseholdRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Whether an instance admin has suspended the household. False when there is no such household.</summary>
+    Task<bool> IsSuspendedAsync(Guid householdId, CancellationToken cancellationToken = default);
+
     /// <summary>Every household the account is a member of, in a stable order.</summary>
     Task<IReadOnlyList<Household>> ForAccountAsync(
         Guid accountId,

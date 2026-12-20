@@ -90,6 +90,38 @@ public sealed class AdminController(
             ).Value.ToList()
         );
 
+    /// <summary>Suspends a household: its members cannot open it, and its share links, public cookbooks, cookbook shares, calendar feed and MCP connections stop answering. Nothing is deleted. A household already suspended changes and records nothing.</summary>
+    /// <param name="id">The household's id.</param>
+    /// <response code="204">The household is suspended now, or already was.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.</response>
+    [HttpPut("households/{id:guid}/suspended", Name = "SuspendHousehold")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> SuspendHousehold(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new SuspendHousehold(User.AccountId(), id),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
+
+    /// <summary>Resumes a suspended household: its members open it again and everything it shared works again. A household that is not suspended changes and records nothing.</summary>
+    /// <param name="id">The household's id.</param>
+    /// <response code="204">The household is not suspended now, or was not.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.</response>
+    [HttpDelete("households/{id:guid}/suspended", Name = "ResumeHousehold")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> ResumeHousehold(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new ResumeHousehold(User.AccountId(), id),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
+
     /// <summary>Gives a household its own monthly model budget. 0 turns built-in AI off for it. Saving the budget it already has changes and records nothing.</summary>
     /// <param name="id">The household's id.</param>
     /// <param name="request">The budget, from 0 to 10000 US dollars, in whole cents.</param>

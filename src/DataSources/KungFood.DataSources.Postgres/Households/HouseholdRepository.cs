@@ -40,6 +40,20 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
             cancellationToken
         );
 
+    public Task<bool> IsSuspendedAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            () =>
+                db.Households.AnyAsync(
+                    h => h.Id == householdId && h.SuspendedAt != null,
+                    cancellationToken
+                ),
+            cancellationToken
+        );
+
     public async Task<IReadOnlyList<Domain.Households.Household>> ForAccountAsync(
         Guid accountId,
         CancellationToken cancellationToken = default

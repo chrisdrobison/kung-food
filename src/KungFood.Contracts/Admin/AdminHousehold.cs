@@ -12,6 +12,7 @@ namespace KungFood.Contracts;
 /// <param name="BudgetUsd">The monthly model budget it has: its own, else the server's default.</param>
 /// <param name="HasOwnBudget">Whether <c>budgetUsd</c> is its own.</param>
 /// <param name="CreatedAt">When it was made; null when that was not kept, for a household made before it was.</param>
+/// <param name="Suspended">Whether an instance admin has suspended it: its members cannot open it.</param>
 public sealed record AdminHousehold(
     Guid Id,
     string Name,
@@ -23,5 +24,6 @@ public sealed record AdminHousehold(
     decimal SpentUsd,
     decimal BudgetUsd,
     bool HasOwnBudget,
-    DateTimeOffset? CreatedAt
+    DateTimeOffset? CreatedAt,
+    bool Suspended
 );

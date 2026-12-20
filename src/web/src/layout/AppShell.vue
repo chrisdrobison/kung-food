@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
+import SuspendedHousehold from '@/features/household/SuspendedHousehold.vue'
+import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
 import { navName, tabName } from '@/features/cookbookActivity/cookbookActivityWords'
 import { useRecipeGroups } from '@/features/recipe/useRecipeGroups'
@@ -17,11 +19,14 @@ const route = useRoute()
 const chrome = computed(() => !route.meta.public && !route.meta.fullscreen && !route.meta.admin)
 
 const session = useSessionStore()
+const household = useHouseholdStore()
 const groups = useRecipeGroups()
 const activity = useCookbookActivity()
 const signedIn = computed(() => session.status === 'signedIn' || session.mayWorkOffline)
-watch(() => chrome.value && signedIn.value, (on) => groups.want(on), { immediate: true })
-watch(() => chrome.value && signedIn.value, (on) => activity.want(on), { immediate: true })
+// The account page stays open, so a member can sign out or change what is theirs.
+const suspended = computed(() => chrome.value && household.suspended && route.path !== '/account')
+watch(() => chrome.value && signedIn.value && !household.suspended, (on) => groups.want(on), { immediate: true })
+watch(() => chrome.value && signedIn.value && !household.suspended, (on) => activity.want(on), { immediate: true })
 watch(
   () => route.path,
   (path) => {
@@ -62,8 +67,11 @@ const tabItems = computed(() =>
       class="fixed inset-y-0 left-0 z-10 flex w-60 flex-col gap-1 border-r border-line bg-sidebar p-3 pl-[max(0.75rem,env(safe-area-inset-left))]"
     >
       <p class="px-3 pt-3 pb-4 font-heading text-xl font-semibold">Kung Food</p>
-      <AppNavItem v-for="item in sideItems" :key="item.to" v-bind="item" layout="inline" />
-      <SideBarGroups class="min-h-0 flex-1 overflow-y-auto pt-4 pb-3" />
+      <template v-if="!household.suspended">
+        <AppNavItem v-for="item in sideItems" :key="item.to" v-bind="item" layout="inline" />
+        <SideBarGroups class="min-h-0 flex-1 overflow-y-auto pt-4 pb-3" />
+      </template>
+      <div v-else class="flex-1" />
       <div class="border-t border-line pt-1">
         <AppNavItem v-if="session.isInstanceAdmin" to="/admin" label="Admin" icon="lucide:shield" layout="inline" />
         <AccountLink layout="row" />
@@ -83,7 +91,8 @@ const tabItems = computed(() =>
             : 'pr-[env(safe-area-inset-right)] pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)]'
       "
     >
-      <RouterView />
+      <SuspendedHousehold v-if="suspended" />
+      <RouterView v-else />
     </main>
 
     <nav
@@ -91,7 +100,9 @@ const tabItems = computed(() =>
       aria-label="Main"
       class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col gap-1 border-t border-line bg-surface px-[max(0.5rem,env(safe-area-inset-left))] pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
-      <AppNavItem v-for="item in tabItems" :key="item.to" v-bind="item" layout="stacked" />
+      <template v-if="!household.suspended">
+        <AppNavItem v-for="item in tabItems" :key="item.to" v-bind="item" layout="stacked" />
+      </template>
       <AccountLink layout="tab" />
     </nav>
   </div>

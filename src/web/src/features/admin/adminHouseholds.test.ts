@@ -21,6 +21,7 @@ const alder: AdminHousehold = {
   budgetUsd: 1,
   hasOwnBudget: false,
   createdAt: '2026-03-03T12:00:00Z',
+  suspended: false,
 }
 const birch: AdminHousehold = {
   id: 'a0000000-0000-4000-8000-000000000002',
@@ -34,6 +35,7 @@ const birch: AdminHousehold = {
   budgetUsd: 3,
   hasOwnBudget: true,
   createdAt: null,
+  suspended: true,
 }
 const page = (households: AdminHousehold[], total = households.length): AdminHouseholdList => ({ households, total, page: 1, pageSize: 50 })
 
@@ -101,7 +103,16 @@ describe('the Households page', () => {
   it('offers Set budget on a row’s menu', async () => {
     const app = await open()
 
-    expect((await menuEntriesOf(menuFor(app, 'Alder'))).map((e) => e.textContent?.trim())).toEqual(['Set budget'])
+    expect((await menuEntriesOf(menuFor(app, 'Alder'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Suspend'])
+  })
+
+  it('badges a suspended household and offers Resume in place of Suspend', async () => {
+    const app = await open()
+    const [first, second] = rows(app)
+
+    expect(text(first)).not.toContain('Suspended')
+    expect(text(second)).toContain('Suspended')
+    expect((await menuEntriesOf(menuFor(app, 'Birch'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Resume'])
   })
 
   it('searches by what is typed and keeps it, with the sort, in the address', async () => {
@@ -211,6 +222,67 @@ describe('setting a household’s budget', () => {
     press('Save')
 
     await vi.waitFor(() => expect(dialogText()).toContain('A budget is from $0 to $10,000, in whole cents.'))
+  })
+})
+
+describe('suspending and resuming a household', () => {
+  it('asks once, with the household’s name and nothing is deleted, and suspends on Suspend', async () => {
+    const puts: string[] = []
+    let suspended = false
+    const app = await open('/admin/households', () => [{ ...alder, suspended }, birch], {
+      [`PUT /api/admin/households/${alder.id}/suspended`]: (r) => ((suspended = true), puts.push(new URL(r.url).pathname), new Response(null, { status: 204 })),
+    })
+
+    await chooseFromMenu(menuFor(app, 'Alder'), 'Suspend')
+
+    expect(dialogText()).toContain("Members can't open Alder until you resume it. Nothing is deleted.")
+    expect([...dialog()!.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Cancel', 'Suspend'])
+    expect(puts).toEqual([])
+    press('Suspend')
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(puts).toEqual([`/api/admin/households/${alder.id}/suspended`])
+    await vi.waitFor(() => expect(text(rows(app)[0])).toContain('Suspended'))
+  })
+
+  it('sends nothing when cancelled', async () => {
+    const app = await open()
+
+    await chooseFromMenu(menuFor(app, 'Alder'), 'Suspend')
+    press('Cancel')
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(app.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
+  })
+
+  it('shows the server’s refusal in the dialog and keeps it open', async () => {
+    const app = await open('/admin/households', () => [alder, birch], {
+      [`PUT /api/admin/households/${alder.id}/suspended`]: () => problem(404, 'no-such-household', 'There is no household with that id.'),
+    })
+
+    await chooseFromMenu(menuFor(app, 'Alder'), 'Suspend')
+    press('Suspend')
+
+    await vi.waitFor(() => expect(dialogText()).toContain('There is no household with that id.'))
+  })
+
+  it('resumes at once, with nothing asked first', async () => {
+    const deletes: string[] = []
+    let suspended = true
+    const app = await open('/admin/households', () => [alder, { ...birch, suspended }], {
+      [`DELETE /api/admin/households/${birch.id}/suspended`]: (r) => ((suspended = false), deletes.push(new URL(r.url).pathname), new Response(null, { status: 204 })),
+    })
+
+    await chooseFromMenu(menuFor(app, 'Birch'), 'Resume')
+
+    expect(dialog()).toBeNull()
+    expect(deletes).toEqual([`/api/admin/households/${birch.id}/suspended`])
+    await vi.waitFor(() => expect(text(rows(app)[1])).not.toContain('Suspended'))
+  })
+
+  it('reads in Activity as a sentence', () => {
+    expect(actionText('household-suspended')).toBe('Suspended household')
+    expect(actionText('household-resumed')).toBe('Resumed household')
   })
 })
 
