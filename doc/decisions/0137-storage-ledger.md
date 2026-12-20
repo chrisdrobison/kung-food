@@ -31,4 +31,4 @@ The total, a removed photo's drop, the backfill, the reconcile and a failing led
 
 Added later: see [ADR 0150](0150-storage-quotas.md).
 
-Added later: see [ADR 0151](0151-deleting-a-household.md).
+Added later: see [ADR 0152](0152-deleting-a-household.md).

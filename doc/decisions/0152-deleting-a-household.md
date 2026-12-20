@@ -1,4 +1,4 @@
-# 0151: Deleting a household: a durable job removes the blobs, then the rows and the Activity entry in one transaction, and an account left with none starts an empty household
+# 0152: Deleting a household: a durable job removes the blobs, then the rows and the Activity entry in one transaction, and an account left with none starts an empty household
 
 Date: 2026-12-20. Status: accepted.
 

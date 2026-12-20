@@ -1,0 +1,126 @@
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="light">
+    <title>@Model.Name</title>
+    <style>@((MarkupString)PrintPageStyles.Css)</style>
+</head>
+<body>
+    <div class="bar">
+        <button type="button" id="print">Print</button>
+        <a href="@Model.ToggleHref">@(Model.ShowsPhotos ? "Leave out photos" : "Show photos")</a>
+        <p>To save a PDF, choose Save as PDF in the print dialog.</p>
+    </div>
+    <section class="title">
+        <h1>@Model.Name</h1>
+        @if (Model.Description is not null)
+        {
+            <p class="lede">@Model.Description</p>
+        }
+        <p class="count">@Model.Count</p>
+    </section>
+    <section class="contents">
+        <h2>Contents</h2>
+        @foreach (var part in Model.Contents)
+        {
+            @if (part.Heading is not null)
+            {
+                <h3>@part.Heading</h3>
+            }
+            <ol>
+                @foreach (var entry in part.Entries)
+                {
+                    <li><a href="#recipe-@entry.Number"><span>@entry.Number</span> @entry.Title</a></li>
+                }
+            </ol>
+        }
+    </section>
+    @foreach (var recipe in Model.Recipes)
+    {
+        <article class="recipe" id="recipe-@recipe.Number">
+            @if (recipe.Part is not null)
+            {
+                <h2 class="part">@recipe.Part</h2>
+            }
+            <header class="head">
+                <h2><span>@recipe.Number</span> @recipe.Title</h2>
+                @if (recipe.Facts.Count > 0)
+                {
+                    <dl class="facts">
+                        @foreach (var fact in recipe.Facts)
+                        {
+                            <div><dt>@fact.Label</dt><dd>@fact.Value</dd></div>
+                        }
+                    </dl>
+                }
+            </header>
+            @if (recipe.Photo is { } photo)
+            {
+                <img class="photo" src="@photo.Src" alt="@recipe.Title" width="@photo.Width" height="@photo.Height" loading="eager">
+            }
+            <div class="cols">
+                @if (recipe.Ingredients.Count > 0)
+                {
+                    <section>
+                        <h3>Ingredients</h3>
+                        @foreach (var group in recipe.Ingredients)
+                        {
+                            @if (group.Name is not null)
+                            {
+                                <h4>@group.Name</h4>
+                            }
+                            <ul class="ingredients">
+                                @foreach (var line in group.Items)
+                                {
+                                    <li>@line</li>
+                                }
+                            </ul>
+                        }
+                    </section>
+                }
+                @if (recipe.Steps.Count > 0)
+                {
+                    <section>
+                        <h3>Method</h3>
+                        @foreach (var group in recipe.Steps)
+                        {
+                            @if (group.Name is not null)
+                            {
+                                <h4>@group.Name</h4>
+                            }
+                            <ol class="steps">
+                                @foreach (var step in group.Items)
+                                {
+                                    <li>@step</li>
+                                }
+                            </ol>
+                        }
+                    </section>
+                }
+            </div>
+            @if (recipe.Notes.Count > 0)
+            {
+                <section class="notes">
+                    <h3>Notes</h3>
+                    @foreach (var note in recipe.Notes)
+                    {
+                        <p>@note</p>
+                    }
+                </section>
+            }
+            @if (recipe.SourceHost is not null)
+            {
+                <p class="source">From @recipe.SourceHost</p>
+            }
+        </article>
+    }
+    @((MarkupString)("<script>" + PrintPageScript.Js + "</script>"))
+</body>
+</html>
+
+@code {
+    [Parameter, EditorRequired] public required PrintCookbookView Model { get; set; }
+}

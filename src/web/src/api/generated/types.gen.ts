@@ -10027,6 +10027,49 @@ export type RemovePantryStockResponses = {
 
 export type RemovePantryStockResponse = RemovePantryStockResponses[keyof RemovePantryStockResponses];
 
+export type PrintCookbookData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: {
+        /**
+         * False leaves the recipes' photos out; the default is to show them.
+         */
+        photos?: boolean;
+    };
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/print';
+};
+
+export type PrintCookbookErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it. A cookbook shared with the household is not in it.
+     */
+    404: ProblemDetails;
+};
+
+export type PrintCookbookError = PrintCookbookErrors[keyof PrintCookbookErrors];
+
+export type PrintCookbookResponses = {
+    /**
+     * The page, as HTML.
+     */
+    200: string;
+};
+
+export type PrintCookbookResponse = PrintCookbookResponses[keyof PrintCookbookResponses];
+
 export type TurnOffPublicCookbookLinkData = {
     body?: never;
     path: {

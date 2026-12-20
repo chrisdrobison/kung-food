@@ -18,4 +18,4 @@ Issue 453, the third slice of epic 450 ([the plan](../plans/11-instance-admin.md
 
 `RecentSignIn` boundaries: Specs. The time set at sign-in and kept across renewal, the `sign-in-again` mapping and the Google parameters: Web tier. The refusal before any write: Integration tier. The dialog switching to signing in again and retrying: Vitest.
 
-Added later: see [ADR 0151](0151-deleting-a-household.md).
+Added later: see [ADR 0152](0152-deleting-a-household.md).

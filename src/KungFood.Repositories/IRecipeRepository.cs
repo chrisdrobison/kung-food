@@ -98,6 +98,16 @@ public interface IRecipeRepository
     );
 
     /// <summary>
+    /// The household's recipes among <paramref name="recipeIds"/> as <see cref="FindAsync"/> reads one, in a fixed number of reads, in no set order.
+    /// A recipe the household lacks is not in it.
+    /// </summary>
+    Task<IReadOnlyList<Recipe>> ListByIdsAsync(
+        Guid householdId,
+        IReadOnlyCollection<Guid> recipeIds,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
     /// Adds a new recipe to the household, saved by <paramref name="savedBy"/>, and keeps it as version 1 of its history in the
     /// same transaction. An ingredient quantity is exact or an exact range.
     /// </summary>

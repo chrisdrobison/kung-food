@@ -2,7 +2,6 @@ using KungFood.Application.PublicCookbooks;
 using KungFood.Domain.PublicCookbooks;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
-using KungFood.Kitchen;
 
 namespace KungFood.Web.PublicPages;
 
@@ -60,24 +59,9 @@ internal static class PublicPageViews
     )
     {
         var recipe = page.Recipe;
-        var yield = RecipeScaling.YieldText(recipe.Yield, Rational.One);
-        var total = recipe.TotalMinutes
-            ?? (
-                recipe.PrepMinutes is { } prep && recipe.CookMinutes is { } cook
-                    ? prep + cook
-                    : null
-            );
+        var yield = RecipeParts.Yield(recipe);
+        var total = RecipeParts.Total(recipe);
         var ingredients = recipe.IngredientGroups.Sum(g => g.Lines.Count);
-
-        var facts = new List<FactView>();
-        if (!string.IsNullOrWhiteSpace(yield))
-            facts.Add(new FactView("Makes", yield));
-        if (recipe.PrepMinutes is > 0 and var prepMinutes)
-            facts.Add(new FactView("Prep", PublicPageText.Minutes(prepMinutes)));
-        if (recipe.CookMinutes is > 0 and var cookMinutes)
-            facts.Add(new FactView("Cook", PublicPageText.Minutes(cookMinutes)));
-        if (total is > 0 and var totalMinutes)
-            facts.Add(new FactView("Total", PublicPageText.Minutes(totalMinutes)));
 
         var summary = new List<string>();
         if (!string.IsNullOrWhiteSpace(yield))
@@ -87,7 +71,7 @@ internal static class PublicPageViews
         if (ingredients > 0)
             summary.Add(PublicPageText.Ingredients(ingredients));
 
-        var source = recipe.Provenance?.SourceUrl is { Scheme: "http" or "https" } url ? url : null;
+        var source = RecipeParts.Source(recipe);
         var cookbookHref = PublicCookbookRules.CookbookPath(token);
         return (
             new PageHead(
@@ -106,17 +90,9 @@ internal static class PublicPageViews
                 page.CookbookName,
                 cookbookHref,
                 PhotoOf(recipe.Photo, token, recipe.Id),
-                facts,
-                [
-                    .. recipe
-                        .IngredientGroups.Where(g => g.Lines.Count > 0)
-                        .Select(g => new SectionView(g.Name, [.. g.Lines.Select(l => l.Text)])),
-                ],
-                [
-                    .. recipe
-                        .StepGroups.Where(g => g.Steps.Count > 0)
-                        .Select(g => new SectionView(g.Name, [.. g.Steps.Select(s => s.Text)])),
-                ],
+                RecipeParts.Facts(recipe),
+                RecipeParts.Ingredients(recipe),
+                RecipeParts.Steps(recipe),
                 recipe.Notes,
                 source?.AbsoluteUri,
                 source?.Host

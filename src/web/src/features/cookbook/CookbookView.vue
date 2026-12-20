@@ -104,6 +104,13 @@ const menu = computed<MenuItem[]>(() => {
   if (recipes.value.length > 1 || layout.value.sections.length > 0)
     items.push({ label: 'Change order', icon: 'lucide:arrow-up-down', data: { 'data-cookbook-order': '' }, onSelect: startOrdering })
   items.push({ label: 'Share', icon: 'lucide:share-2', data: { 'data-cookbook-share-open': '' }, onSelect: () => (sharing.value = true) })
+  if (recipes.value.length > 0)
+    items.push({
+      label: 'Print',
+      icon: 'lucide:printer',
+      data: { 'data-cookbook-print': '' },
+      onSelect: () => window.open(`/api/households/${household.householdId}/cookbooks/${props.cookbook.id}/print`, '_blank'),
+    })
   items.push({
     label: 'Delete cookbook',
     icon: 'lucide:trash-2',

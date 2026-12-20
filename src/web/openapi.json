@@ -9678,6 +9678,79 @@
         }
       }
     },
+    "/api/households/{householdId}/cookbooks/{cookbookId}/print": {
+      "get": {
+        "tags": [
+          "PrintedCookbooks"
+        ],
+        "summary": "Prints a cookbook.",
+        "description": "A title page, a contents list, then each recipe on its own page, as HTML for the browser\u0027s print dialog. Every line is as it was written.",
+        "operationId": "PrintCookbook",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "photos",
+            "in": "query",
+            "description": "False leaves the recipes\u0027 photos out; the default is to show them.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page, as HTML.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such cookbook in it. A cookbook shared with the household is not in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/cookbooks/{cookbookId}/public-link": {
       "get": {
         "tags": [
@@ -22674,6 +22747,9 @@
     },
     {
       "name": "Pantry"
+    },
+    {
+      "name": "PrintedCookbooks"
     },
     {
       "name": "PublicCookbookLinks"
