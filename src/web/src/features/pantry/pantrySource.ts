@@ -5,6 +5,7 @@ import {
   getRecipePantryFit,
   getRecipePantryFits,
   getRecipePantryUse,
+  lookUpPantryBarcode,
   movePantryStock,
   proposePantryFoodsFromPhotos,
   removePantryLocation,
@@ -23,6 +24,7 @@ import {
   type KnownFoodDetail,
   type PantryAmount,
   type PantryDetail,
+  type PantryBarcodeLookupDetail,
   type PantryPhotoProposalDetail,
   type PantryPlacement,
   type PantryStockUpdate,
@@ -79,6 +81,12 @@ export async function stockFoods(entries: PantryPlacement[]): Promise<PantryDeta
 export async function proposeFromPhotos(files: File[]): Promise<PantryPhotoProposalDetail> {
   const householdId = await householdOf()
   return (await proposePantryFoodsFromPhotos({ path: { householdId }, body: { files } })).data
+}
+
+/** What a scanned barcode is. Nothing is stored by asking: the server remembers it only when it comes with a stocked food. */
+export async function lookUpBarcode(code: string): Promise<PantryBarcodeLookupDetail> {
+  const householdId = await householdOf()
+  return (await lookUpPantryBarcode({ path: { householdId, code } })).data
 }
 
 export const photoLimit = 3

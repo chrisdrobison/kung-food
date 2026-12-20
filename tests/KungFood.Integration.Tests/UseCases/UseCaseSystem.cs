@@ -2,6 +2,7 @@ using Aspire.Hosting.Testing;
 using KungFood.DataSources.Blobs;
 using KungFood.DataSources.Documents;
 using KungFood.DataSources.Imaging;
+using KungFood.DataSources.OpenFoodFacts;
 using KungFood.DataSources.Postgres;
 using KungFood.DataSources.RecipePages;
 using KungFood.DataSources.S3;
@@ -33,6 +34,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
 {
     // The API keeps its messages in the default schema; this host keeps its own so neither takes the other's.
     private readonly string _messageSchema;
+    private readonly bool _openFoodFactsOn;
 
     private IHost? _host;
     private ScriptedBlobs? _blobs;
@@ -47,10 +49,11 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
     public UseCaseSystem()
         : this(new AmbientClock(), "usecases") { }
 
-    protected UseCaseSystem(AmbientClock clock, string messageSchema)
+    protected UseCaseSystem(AmbientClock clock, string messageSchema, bool openFoodFactsOn = true)
     {
         Clock = clock;
         _messageSchema = messageSchema;
+        _openFoodFactsOn = openFoodFactsOn;
     }
 
     /// <summary>The host's first admin email: nobody has it, so the accounts other tests make never take the empty InstanceAdmins table from the tests of it.</summary>
@@ -180,6 +183,8 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         builder.Configuration["Smtp:Port"] = smtp.Port.ToString();
         builder.Configuration["Smtp:From"] = "Kung Food <kungfood@example.test>";
         builder.Configuration["Smtp:RequireTls"] = "false";
+        builder.Configuration["OpenFoodFacts:BaseUrl"] = System.OpenFoodFacts.BaseUrl;
+        builder.Configuration["OpenFoodFacts:Enabled"] = _openFoodFactsOn ? "true" : "false";
         builder.Services.AddSingleton<TimeProvider>(Clock);
         builder.AddKungFoodPostgres();
         builder.AddKungFoodBlobs();
@@ -187,6 +192,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         builder.AddKungFoodRecipePages();
         builder.AddKungFoodDocuments();
         builder.AddKungFoodImaging();
+        builder.AddKungFoodOpenFoodFacts();
         builder.AddKungFoodSignalR();
         builder.AddKungFoodSmtp();
         builder.Services.AddSingleton<IPageFetcher>(Pages);

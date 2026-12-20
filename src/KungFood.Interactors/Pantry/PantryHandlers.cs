@@ -189,6 +189,56 @@ public static class PantryHandlers
         );
     }
 
+    public static async Task<Result<PantryBarcodeLookup>> Handle(
+        LookUpPantryBarcode query,
+        IPantryRepository pantry,
+        IFoodCatalogue foods,
+        IProductLookup products,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!Barcode.TryParse(query.Barcode, out var barcode))
+            return Result.Fail<PantryBarcodeLookup>(new PantryBarcodeInvalid());
+
+        var householdId = query.Caller.HouseholdId;
+        var catalogue = await foods.GetAsync(cancellationToken);
+        var current = await pantry.GetAsync(householdId, cancellationToken);
+
+        PantryPhotoFood? Proposed(Food food) =>
+            new(food.Id, food.Name, PantryPhotoReading.StockedIn(current, food.Id));
+
+        if (
+            await pantry.FoodOfBarcodeAsync(householdId, barcode, cancellationToken) is { } id
+            && catalogue.Find(id) is { } remembered
+        )
+            return Result.Ok(
+                new PantryBarcodeLookup(
+                    barcode.Digits,
+                    PantryBarcodeSource.Household,
+                    Proposed(remembered),
+                    null
+                )
+            );
+
+        var outcome = await products.FindAsync(barcode, cancellationToken);
+        if (outcome.Kind == ProductLookupKind.Unavailable)
+            return Result.Fail<PantryBarcodeLookup>(new BarcodeLookupUnavailable());
+        if (!outcome.IsFound)
+            return Result.Ok(
+                new PantryBarcodeLookup(barcode.Digits, PantryBarcodeSource.None, null, null)
+            );
+
+        var match = BarcodeProductMatch.Of(outcome.Product, catalogue);
+        return Result.Ok(
+            new PantryBarcodeLookup(
+                barcode.Digits,
+                PantryBarcodeSource.OpenFoodFacts,
+                match.Food is null ? null : Proposed(match.Food),
+                match.ProductName
+            )
+        );
+    }
+
     public static async Task<Result<IReadOnlyList<SubstituteSuggestion>>> Handle(
         SuggestRecipeSubstitutes query,
         IPantryRepository pantry,
@@ -365,13 +415,23 @@ public static class PantryHandlers
         if (command.Entries.Any(e => catalogue.Find(e.FoodId ?? "") is null))
             return Result.Fail<PantryView>(new PantryFoodUnknown());
 
+        List<RememberedBarcode> remember = [];
+        foreach (var entry in command.Entries.Where(e => e.Barcode is not null))
+        {
+            if (!Barcode.TryParse(entry.Barcode, out var barcode))
+                return Result.Fail<PantryView>(new PantryBarcodeInvalid());
+            remember.RemoveAll(r => r.Barcode == barcode);
+            remember.Add(new RememberedBarcode(barcode, entry.FoodId));
+        }
+
         return await ChangeAsync(
             command.Caller,
             current => PantryRules.StockFoods(current, command.Entries, Guid.CreateVersion7),
             pantry,
             notices,
             foods,
-            cancellationToken
+            cancellationToken,
+            remember
         );
     }
 
@@ -509,7 +569,8 @@ public static class PantryHandlers
         IPantryRepository pantry,
         IHouseholdNotices notices,
         IFoodCatalogue foods,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        IReadOnlyList<RememberedBarcode>? remember = null
     )
     {
         PantryProblem? refused = null;
@@ -519,8 +580,9 @@ public static class PantryHandlers
             {
                 var made = change(current);
                 refused = made.Problem;
-                return made.Changed;
+                return made;
             },
+            remember ?? [],
             cancellationToken
         );
         if (refused is { } problem)

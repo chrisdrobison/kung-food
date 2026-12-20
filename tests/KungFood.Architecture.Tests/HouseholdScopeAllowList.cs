@@ -160,6 +160,11 @@ public static class HouseholdScopeAllowList
             "Reads a file from the member's Google Drive with the token it is handed and keeps nothing, so it has no household data to scope."
         ),
         new(
+            typeof(IProductLookup),
+            null,
+            "Asks a public product database about a barcode it is handed and keeps nothing, so it has no household data to scope; what a household remembers is IPantryRepository's."
+        ),
+        new(
             typeof(IImageProcessor),
             null,
             "Works on the bytes it is handed and keeps nothing, so it has no household data to scope."

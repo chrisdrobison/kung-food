@@ -84,6 +84,16 @@ GoogleDrive__AppId=<project number>
 
 Set both or neither: one without the other stops the API at start-up. Without them, or without the Google client, the import page offers no Drive source. Google reviews the `drive.file` consent screen before people outside your own test users can use it.
 
+## Example: scanning barcodes into the pantry
+
+A member can scan a product's barcode on the pantry page. The first time a household scans a barcode, the server asks [Open Food Facts](https://world.openfoodfacts.org), a public database, what the product is; the barcode and the server's address reach it, nothing else. It needs no key and is on by default. To ask nobody outside, set:
+
+```bash
+OpenFoodFacts__Enabled=false
+```
+
+Barcodes a household has confirmed are still proposed to it, and any other barcode is then unknown, so the member chooses the food. `OpenFoodFacts__BaseUrl` points the server at a mirror.
+
 ## Example: email for password reset
 
 Email is optional and has one use: the "Forgot password?" link on the sign-in page, which emails a link to set a new password. Give the API an SMTP server and the address to send from:

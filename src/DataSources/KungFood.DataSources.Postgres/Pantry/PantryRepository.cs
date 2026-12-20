@@ -22,6 +22,38 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
         Func<Domain.Pantry.HouseholdPantry, Domain.Pantry.HouseholdPantry?> change,
         CancellationToken cancellationToken = default
     ) =>
+        UpdateAsync(
+            householdId,
+            current =>
+                change(current) is { } changed
+                    ? PantryChange.Kept(changed)
+                    : PantryChange.Unchanged,
+            [],
+            cancellationToken
+        );
+
+    public Task<string?> FoodOfBarcodeAsync(
+        Guid householdId,
+        Barcode barcode,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .PantryBarcodes.AsNoTracking()
+                    .Where(b => b.HouseholdId == householdId && b.Barcode == barcode.Digits)
+                    .Select(b => b.FoodId)
+                    .FirstOrDefaultAsync(cancellationToken),
+            cancellationToken
+        );
+
+    public Task<Domain.Pantry.HouseholdPantry?> UpdateAsync(
+        Guid householdId,
+        Func<Domain.Pantry.HouseholdPantry, PantryChange> change,
+        IReadOnlyList<RememberedBarcode> remember,
+        CancellationToken cancellationToken = default
+    ) =>
         db.InHouseholdTransactionAsync(
             householdId,
             async () =>
@@ -35,8 +67,16 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
                     cancellationToken
                 );
 
-                var changed = change(await ReadAsync(householdId, cancellationToken));
-                if (changed is null)
+                var made = change(await ReadAsync(householdId, cancellationToken));
+                if (made.Problem is not null)
+                    return null;
+
+                foreach (var one in remember)
+                    await db.Database.ExecuteSqlAsync(
+                        $"""INSERT INTO "PantryBarcodes" ("HouseholdId", "Barcode", "FoodId") VALUES ({householdId}, {one.Barcode.Digits}, {one.FoodId}) ON CONFLICT ("HouseholdId", "Barcode") DO UPDATE SET "FoodId" = EXCLUDED."FoodId" """,
+                        cancellationToken
+                    );
+                if (made.Changed is not { } changed)
                     return null;
 
                 await db

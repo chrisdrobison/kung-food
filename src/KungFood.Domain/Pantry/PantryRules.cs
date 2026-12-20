@@ -191,7 +191,7 @@ public static class PantryRules
     {
         if (
             placements.Count is 0 or > PlacementsMax
-            || placements.Distinct().Count() != placements.Count
+            || placements.DistinctBy(p => (p.LocationId, p.FoodId)).Count() != placements.Count
         )
             return PantryChange.Refused(PantryProblem.EntriesInvalid);
         if (placements.Any(p => Find(pantry, p.LocationId) is null))

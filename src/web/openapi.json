@@ -7993,7 +7993,7 @@
           "Pantry"
         ],
         "summary": "Puts catalogue foods in locations as have, in one change.",
-        "description": "Each food is added to its location when absent, or turned to have when low or out; an exact amount already on a stock is left as it is. All or nothing: one refused entry changes none. A request that changes nothing answers the pantry as it is, with no new version.",
+        "description": "Each food is added to its location when absent, or turned to have when low or out; an exact amount already on a stock is left as it is. An entry\u0027s \u0060barcode\u0060, when given, is remembered for the household as that entry\u0027s food in the same change, replacing the food an earlier one remembered. All or nothing: one refused entry changes none. A request that changes nothing answers the pantry as it is, with no new version.",
         "operationId": "StockPantryFoods",
         "parameters": [
           {
@@ -8008,7 +8008,7 @@
           }
         ],
         "requestBody": {
-          "description": "1 to 100 entries, each a food and a location; a food at most once per location.",
+          "description": "1 to 100 entries, each a food and a location, and optionally the barcode scanned; a food at most once per location.",
           "content": {
             "application/json": {
               "schema": {
@@ -8040,7 +8040,7 @@
             }
           },
           "400": {
-            "description": "There are no entries, more than 100, or a food twice for one location (\u0060pantry-entries-invalid\u0060); a food is missing or not in the catalogue (\u0060pantry-food-unknown\u0060). Or the request header is missing.",
+            "description": "There are no entries, more than 100, or a food twice for one location (\u0060pantry-entries-invalid\u0060); a food is missing or not in the catalogue (\u0060pantry-food-unknown\u0060); a barcode is not valid (\u0060pantry-barcode-invalid\u0060). Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -8264,6 +8264,89 @@
           },
           "503": {
             "description": "No model is available (\u0060model-unavailable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/pantry/barcodes/{code}": {
+      "get": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Looks up a scanned barcode and proposes the catalogue food it is, for the member to confirm.",
+        "description": "The code is the digits as read from the product: 8 (EAN-8), 12 (UPC-A) or 13 (EAN-13), with the GS1 check digit holding; a UPC-A is answered as 13 digits with a leading 0. The food the household confirmed for the barcode before is proposed first (\u0060household\u0060), and nobody outside is asked; otherwise Open Food Facts is asked (\u0060openFoodFacts\u0060, with the product\u0027s name), unless the instance has switched it off. Nothing is stored: put the food in with \u0060POST .../pantry/stock\u0060, giving the barcode on the entry so the household remembers it.",
+        "operationId": "LookUpPantryBarcode",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "description": "The barcode\u0027s digits.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where the answer came from, the food proposed or none, and the product\u0027s name when Open Food Facts gave one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantryBarcodeLookupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The code is not a barcode (\u0060pantry-barcode-invalid\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Open Food Facts could not be reached and the household had not confirmed the barcode (\u0060barcode-lookup-unavailable\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -17277,6 +17360,53 @@
         },
         "description": "An exact amount of a food kept in the pantry."
       },
+      "PantryBarcodeLookupDetail": {
+        "required": [
+          "barcode",
+          "source",
+          "food",
+          "productName"
+        ],
+        "type": "object",
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "The barcode as the server reads it: 13 digits, or 8 for an EAN-8."
+          },
+          "source": {
+            "description": "Where the answer came from.",
+            "$ref": "#/components/schemas/PantryBarcodeSource"
+          },
+          "food": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The catalogue food proposed, or none.",
+                "$ref": "#/components/schemas/PantryPhotoFoodDetail"
+              }
+            ]
+          },
+          "productName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The product\u0027s name as plain text when Open Food Facts gave one, or none."
+          }
+        },
+        "description": "What a scanned barcode came to. Nothing is stored by asking."
+      },
+      "PantryBarcodeSource": {
+        "enum": [
+          "household",
+          "openFoodFacts",
+          "none"
+        ],
+        "type": "string",
+        "description": "Where a scanned barcode\u0027s answer came from."
+      },
       "PantryDetail": {
         "required": [
           "locations",
@@ -17435,6 +17565,13 @@
             "type": "string",
             "description": "The location\u0027s id.",
             "format": "uuid"
+          },
+          "barcode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The barcode of the product the food was put in by, as scanned. When given and valid, the household remembers it as this food; an invalid one refuses the whole request."
           }
         },
         "description": "A catalogue food to have in a location."

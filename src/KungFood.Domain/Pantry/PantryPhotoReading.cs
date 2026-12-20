@@ -46,11 +46,11 @@ public static class PantryPhotoReading
         return new PantryPhotoProposal(foods, notMatched);
     }
 
-    private static Guid? StockedIn(HouseholdPantry pantry, string foodId) =>
+    public static Guid? StockedIn(HouseholdPantry pantry, string foodId) =>
         pantry.Locations.FirstOrDefault(l => l.Stock.Any(s => s.FoodId == foodId))?.Id;
 
     // Letters, digits, spaces and hyphens only; runs of spaces become one.
-    private static string PlainText(string name)
+    public static string PlainText(string name)
     {
         var plain = new StringBuilder(name.Length);
         foreach (var c in name)

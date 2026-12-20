@@ -466,6 +466,20 @@ internal static class Problems
         "A photo of a shelf is larger than 20 MB (`PantryPhotoReading.MaxPhotoBytes`), or the request body is larger than three such photos plus a little for the multipart framing. The model was not asked and nothing is stored."
     );
 
+    internal static readonly Problem PantryBarcodeInvalid = new(
+        "urn:kungfood:problem:pantry-barcode-invalid",
+        "The barcode is not valid",
+        StatusCodes.Status400BadRequest,
+        "A barcode (`GET .../pantry/barcodes/{code}`, or the `barcode` of an entry of `POST .../pantry/stock`) is not 8, 12 or 13 digits with a GS1 check digit that holds. Nothing is looked up and nothing is changed."
+    );
+
+    internal static readonly Problem BarcodeLookupUnavailable = new(
+        "urn:kungfood:problem:barcode-lookup-unavailable",
+        "Open Food Facts could not be reached",
+        StatusCodes.Status503ServiceUnavailable,
+        "Open Food Facts did not answer a barcode lookup within 5 seconds, answered an error, or answered what cannot be read, and the household had not confirmed the barcode before. Nothing is changed; the member can choose the food themselves."
+    );
+
     internal static readonly Problem WeekInvalid = new(
         "urn:kungfood:problem:week-invalid",
         "The week is not valid",

@@ -27,11 +27,13 @@
     "@iconify/vue": "^5.0.6",
     "@microsoft/signalr": "^11.0.0",
     "@nuxt/ui": "^4.13.1",
+    "barcode-detector": "^3.2.6",
     "pinia": "^4.1.0",
     "sortablejs": "^1.15.7",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.47",
-    "vue-router": "^5.6.1"
+    "vue-router": "^5.6.1",
+    "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
