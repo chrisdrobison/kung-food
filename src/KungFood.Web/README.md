@@ -43,8 +43,8 @@ Optional. Without it the app runs, `GET /api/auth/providers` says `google: false
 6. Give them to the AppHost as parameters, kept out of the repository:
 
 ```
-dotnet user-secrets set "Parameters:google-client-id" "<client id>" --project src/KungFood.AppHost
-dotnet user-secrets set "Parameters:google-client-secret" "<client secret>" --project src/KungFood.AppHost
+aspire secret set Parameters:google-client-id "<client id>" --apphost src/KungFood.AppHost
+aspire secret set Parameters:google-client-secret "<client secret>" --apphost src/KungFood.AppHost
 ```
 
    The AppHost declares `google-client-id` and `google-client-secret` (a secret) only when the first is set, and passes them to the API as `Google__ClientId` and `Google__ClientSecret`. A production host sets those two environment variables, and forwards the scheme and host from its proxy (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`) so the redirect URI the handler builds is the `https` one registered. `Google__Authority` is for tests and is normally left unset.

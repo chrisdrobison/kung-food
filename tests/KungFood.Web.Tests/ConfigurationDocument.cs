@@ -67,7 +67,7 @@ public class ConfigurationDocument
 
         text.Append("## Local development: the AppHost\n\n");
         text.Append(
-            ":::note\nThe AppHost runs the system on a developer's machine; Production does not read these. Set a parameter with `dotnet user-secrets set Parameters:<name> <value> --project src/KungFood.AppHost`, and an AppHost setting the same way under its own key.\n:::\n\n"
+            ":::note\nThe AppHost runs the system on a developer's machine; Production does not read these. Set a parameter with `aspire secret set Parameters:<name> <value> --apphost src/KungFood.AppHost`, and an AppHost setting the same way under its own key.\n:::\n\n"
         );
         RenderAppHost(text, File.ReadAllText(Path.Combine(Root, AppHostFile)));
         return text.ToString();

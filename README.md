@@ -13,8 +13,9 @@ A household recipe system: import recipes from anywhere, edit them as structured
 - [Node.js 26](https://nodejs.org)
 - [Docker](https://www.docker.com), running
 - [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell), which runs `build.ps1`
+- [Aspire CLI](https://aspire.dev/get-started/install-cli/), only to set local secrets
 
-Aspire comes with the solution as packages, so there is nothing else to install.
+Aspire itself comes with the solution as packages.
 
 ### Run
 
@@ -29,8 +30,8 @@ This starts Postgres, the blob store, the migrator, the API and the web app thro
 Built-in AI features need a model provider. By default the local system uses Amazon Bedrock with your machine's AWS credentials. To use an Anthropic key instead:
 
 ```bash
-dotnet user-secrets set Models:Provider Anthropic --project src/KungFood.AppHost
-dotnet user-secrets set Parameters:models-anthropic-api-key <key> --project src/KungFood.AppHost
+aspire secret set Models:Provider Anthropic --apphost src/KungFood.AppHost
+aspire secret set Parameters:models-anthropic-api-key <key> --apphost src/KungFood.AppHost
 ```
 
 The [configuration reference](https://kungfood.dev/docs/configuration/reference#local-development-the-apphost) lists the other providers and every local setting.

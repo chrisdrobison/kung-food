@@ -212,7 +212,7 @@ Outgoing email over SMTP. Leave `Host` out and the site sends no email, so it of
 ## Local development: the AppHost
 
 :::note
-The AppHost runs the system on a developer's machine; Production does not read these. Set a parameter with `dotnet user-secrets set Parameters:<name> <value> --project src/KungFood.AppHost`, and an AppHost setting the same way under its own key.
+The AppHost runs the system on a developer's machine; Production does not read these. Set a parameter with `aspire secret set Parameters:<name> <value> --apphost src/KungFood.AppHost`, and an AppHost setting the same way under its own key.
 :::
 
 ### Parameters
