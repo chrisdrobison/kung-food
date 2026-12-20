@@ -142,6 +142,12 @@ if (builder.Configuration["Parameters:google-drive-api-key"] is { Length: > 0 })
         api.WithEnvironment("GoogleDrive__ApiBase", driveBase);
 }
 
+// Points the server at a stand-in for Open Food Facts, or switches the barcode lookup off; unset, it asks Open Food Facts.
+if (builder.Configuration["OpenFoodFacts:BaseUrl"] is { Length: > 0 } openFoodFactsBase)
+    api.WithEnvironment("OpenFoodFacts__BaseUrl", openFoodFactsBase);
+if (builder.Configuration["OpenFoodFacts:Enabled"] is { Length: > 0 } openFoodFactsEnabled)
+    api.WithEnvironment("OpenFoodFacts__Enabled", openFoodFactsEnabled);
+
 if (builder.Configuration["Admin:FirstAdminEmail"] is { Length: > 0 } firstAdmin)
     api.WithEnvironment("Admin__FirstAdminEmail", firstAdmin);
 

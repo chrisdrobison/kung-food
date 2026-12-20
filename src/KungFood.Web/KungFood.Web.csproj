@@ -23,6 +23,7 @@
     <ProjectReference Include="../KungFood.Interactors/KungFood.Interactors.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.Documents/KungFood.DataSources.Documents.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.GoogleDrive/KungFood.DataSources.GoogleDrive.csproj" />
+    <ProjectReference Include="../DataSources/KungFood.DataSources.OpenFoodFacts/KungFood.DataSources.OpenFoodFacts.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.Imaging/KungFood.DataSources.Imaging.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.Models/KungFood.DataSources.Models.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.Models.Anthropic/KungFood.DataSources.Models.Anthropic.csproj" />

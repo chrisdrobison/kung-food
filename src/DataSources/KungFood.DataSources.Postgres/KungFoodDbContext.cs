@@ -100,6 +100,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<PantryStock> PantryStocks => Set<PantryStock>();
 
+    public DbSet<PantryBarcode> PantryBarcodes => Set<PantryBarcode>();
+
     public DbSet<HouseholdFoodWeight> HouseholdFoodWeights => Set<HouseholdFoodWeight>();
 
     public DbSet<WeekPlan> WeekPlans => Set<WeekPlan>();
@@ -797,6 +799,19 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<PantryLocation>()
                 .WithMany()
                 .HasForeignKey(s => new { s.HouseholdId, s.LocationId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PantryBarcode>(barcode =>
+        {
+            barcode.ToTable("PantryBarcodes");
+            barcode.HasKey(b => new { b.HouseholdId, b.Barcode });
+            barcode.Property(b => b.Barcode).HasMaxLength(13);
+            barcode.Property(b => b.FoodId).HasMaxLength(100);
+            barcode
+                .HasOne<HouseholdPantry>()
+                .WithMany()
+                .HasForeignKey(b => b.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

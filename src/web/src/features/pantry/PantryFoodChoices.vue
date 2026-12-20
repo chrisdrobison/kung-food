@@ -18,6 +18,10 @@ const props = defineProps<{
   fallback?: string
   /** Offers to change a food to another; the parent puts the new one in the old one's place. */
   changeable?: boolean
+  /** The foods are not ticked: each is put in, so its name is plain text. */
+  plain?: boolean
+  /** A muted line under a food's name, by food id. */
+  notes?: Record<string, string | null | undefined>
 }>()
 const entries = defineModel<PantryPlacement[]>('entries', { default: () => [] })
 const emit = defineEmits<{ choose: [locationId: string]; change: [foodId: string, to: KnownFoodDetail] }>()
@@ -68,7 +72,11 @@ watch(
   <ul class="divide-y divide-line">
     <li v-for="food in foods" :key="food.id" class="space-y-2 py-2" data-pantry-put :data-food-id="food.id">
       <div class="flex items-center justify-between gap-2">
-        <AppCheckbox v-model="ticked[food.id]" :label="food.name" />
+        <div v-if="plain" class="min-w-0">
+          <p class="break-words" data-pantry-food-name>{{ food.name }}</p>
+          <p v-if="notes?.[food.id]" class="text-sm break-words text-ink-muted" data-pantry-food-note>{{ notes[food.id] }}</p>
+        </div>
+        <AppCheckbox v-else v-model="ticked[food.id]" :label="food.name" />
         <AppButton
           v-if="changeable"
           variant="quiet"

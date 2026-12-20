@@ -9,6 +9,7 @@ using KungFood.DataSources.Models;
 using KungFood.DataSources.Models.Anthropic;
 using KungFood.DataSources.Models.Bedrock;
 using KungFood.DataSources.Models.OpenAI;
+using KungFood.DataSources.OpenFoodFacts;
 using KungFood.DataSources.PageFetcher;
 using KungFood.DataSources.Postgres;
 using KungFood.DataSources.RecipePages;
@@ -44,6 +45,7 @@ builder.AddKungFoodPageFetcher();
 builder.AddKungFoodRecipePages();
 builder.AddKungFoodDocuments();
 builder.AddKungFoodImaging();
+builder.AddKungFoodOpenFoodFacts();
 var drive = builder.AddKungFoodGoogleDrive();
 builder.Services.AddSingleton(
     new DriveSources(

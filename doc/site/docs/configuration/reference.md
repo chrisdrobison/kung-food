@@ -164,6 +164,15 @@ The keys of the OAuth server that lets an assistant connect to the MCP server.
 | `OAuth:KeySecret` | `OAuth__KeySecret` | string, secret, at least 32 characters | required | What the OAuth server derives its keys from. Changing it ends every connection an assistant has made. |
 | `OAuth:SigningKey` | `OAuth__SigningKey` | string, secret | none | The RSA signing key, PKCS#8 in base64. With none the server makes one on first start and keeps it in the database, sealed with `OAuth:KeySecret`. |
 
+### `OpenFoodFacts`
+
+Looking up the barcode of a scanned product in Open Food Facts.
+
+| Key | Environment variable | Type | Default | Summary |
+|---|---|---|---|---|
+| `OpenFoodFacts:BaseUrl` | `OpenFoodFacts__BaseUrl` | string | `https://world.openfoodfacts.org` | Where Open Food Facts is. Only for pointing the server at a stand-in or a mirror; it must be https, except an http address on a loopback host. |
+| `OpenFoodFacts:Enabled` | `OpenFoodFacts__Enabled` | true or false | `true` | Set to false and the instance asks nobody outside about a barcode: a barcode no household has confirmed is then unknown. |
+
 ### `PageFetcher`
 
 The limits of a page fetch, bound from the `PageFetcher` section. The defaults are the safe ones.
@@ -229,6 +238,8 @@ The AppHost reads these from its own configuration and passes each to the API un
 |---|---|
 | `Google:Authority` | `Google__Authority` |
 | `GoogleDrive:ApiBase` | `GoogleDrive__ApiBase` |
+| `OpenFoodFacts:BaseUrl` | `OpenFoodFacts__BaseUrl` |
+| `OpenFoodFacts:Enabled` | `OpenFoodFacts__Enabled` |
 | `Admin:FirstAdminEmail` | `Admin__FirstAdminEmail` |
 | `Models:Provider` | `Models__Provider` |
 | `Models:MonthlyCapUsd` | `Models__MonthlyCapUsd` |

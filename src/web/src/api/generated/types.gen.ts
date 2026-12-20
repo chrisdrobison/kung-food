@@ -2316,6 +2316,30 @@ export type PantryAmount = {
 };
 
 /**
+ * What a scanned barcode came to. Nothing is stored by asking.
+ */
+export type PantryBarcodeLookupDetail = {
+    /**
+     * The barcode as the server reads it: 13 digits, or 8 for an EAN-8.
+     */
+    barcode: string;
+    /**
+     * Where the answer came from.
+     */
+    source: PantryBarcodeSource;
+    food: null | PantryPhotoFoodDetail;
+    /**
+     * The product's name as plain text when Open Food Facts gave one, or none.
+     */
+    productName: null | string;
+};
+
+/**
+ * Where a scanned barcode's answer came from.
+ */
+export type PantryBarcodeSource = 'household' | 'openFoodFacts' | 'none';
+
+/**
  * The household's pantry.
  */
 export type PantryDetail = {
@@ -2411,6 +2435,10 @@ export type PantryPlacement = {
      * The location's id.
      */
     locationId: string;
+    /**
+     * The barcode of the product the food was put in by, as scanned. When given and valid, the household remembers it as this food; an invalid one refuses the whole request.
+     */
+    barcode?: null | string;
 };
 
 /**
@@ -8660,7 +8688,7 @@ export type StockPantryFoodResponse = StockPantryFoodResponses[keyof StockPantry
 
 export type StockPantryFoodsData = {
     /**
-     * 1 to 100 entries, each a food and a location; a food at most once per location.
+     * 1 to 100 entries, each a food and a location, and optionally the barcode scanned; a food at most once per location.
      */
     body: PantryPlacements;
     path: {
@@ -8675,7 +8703,7 @@ export type StockPantryFoodsData = {
 
 export type StockPantryFoodsErrors = {
     /**
-     * There are no entries, more than 100, or a food twice for one location (`pantry-entries-invalid`); a food is missing or not in the catalogue (`pantry-food-unknown`). Or the request header is missing.
+     * There are no entries, more than 100, or a food twice for one location (`pantry-entries-invalid`); a food is missing or not in the catalogue (`pantry-food-unknown`); a barcode is not valid (`pantry-barcode-invalid`). Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -8798,6 +8826,52 @@ export type ProposePantryFoodsFromPhotosResponses = {
 };
 
 export type ProposePantryFoodsFromPhotosResponse = ProposePantryFoodsFromPhotosResponses[keyof ProposePantryFoodsFromPhotosResponses];
+
+export type LookUpPantryBarcodeData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The barcode's digits.
+         */
+        code: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/barcodes/{code}';
+};
+
+export type LookUpPantryBarcodeErrors = {
+    /**
+     * The code is not a barcode (`pantry-barcode-invalid`).
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * Open Food Facts could not be reached and the household had not confirmed the barcode (`barcode-lookup-unavailable`).
+     */
+    503: ProblemDetails;
+};
+
+export type LookUpPantryBarcodeError = LookUpPantryBarcodeErrors[keyof LookUpPantryBarcodeErrors];
+
+export type LookUpPantryBarcodeResponses = {
+    /**
+     * Where the answer came from, the food proposed or none, and the product's name when Open Food Facts gave one.
+     */
+    200: PantryBarcodeLookupDetail;
+};
+
+export type LookUpPantryBarcodeResponse = LookUpPantryBarcodeResponses[keyof LookUpPantryBarcodeResponses];
 
 export type SetPantryStockStateData = {
     /**

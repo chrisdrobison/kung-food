@@ -304,11 +304,11 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         );
 
     /// <summary>Puts catalogue foods in locations as have, in one change.</summary>
-    /// <remarks>Each food is added to its location when absent, or turned to have when low or out; an exact amount already on a stock is left as it is. All or nothing: one refused entry changes none. A request that changes nothing answers the pantry as it is, with no new version.</remarks>
+    /// <remarks>Each food is added to its location when absent, or turned to have when low or out; an exact amount already on a stock is left as it is. An entry's `barcode`, when given, is remembered for the household as that entry's food in the same change, replacing the food an earlier one remembered. All or nothing: one refused entry changes none. A request that changes nothing answers the pantry as it is, with no new version.</remarks>
     /// <param name="householdId">The household's id.</param>
-    /// <param name="request">1 to 100 entries, each a food and a location; a food at most once per location.</param>
+    /// <param name="request">1 to 100 entries, each a food and a location, and optionally the barcode scanned; a food at most once per location.</param>
     /// <response code="200">The pantry as it is now.</response>
-    /// <response code="400">There are no entries, more than 100, or a food twice for one location (`pantry-entries-invalid`); a food is missing or not in the catalogue (`pantry-food-unknown`). Or the request header is missing.</response>
+    /// <response code="400">There are no entries, more than 100, or a food twice for one location (`pantry-entries-invalid`); a food is missing or not in the catalogue (`pantry-food-unknown`); a barcode is not valid (`pantry-barcode-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or an entry names no such location in its pantry.</response>
     [HttpPost("stock", Name = "StockPantryFoods")]
@@ -409,6 +409,39 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
             cancellationToken
         );
         return proposed.IsSuccess ? Ok(proposed.Value.ToDetail()) : Refused(proposed.Errors[0]);
+    }
+
+    /// <summary>Looks up a scanned barcode and proposes the catalogue food it is, for the member to confirm.</summary>
+    /// <remarks>
+    /// The code is the digits as read from the product: 8 (EAN-8), 12 (UPC-A) or 13 (EAN-13), with the GS1 check digit holding; a UPC-A is answered as 13 digits with a leading 0. The food the household confirmed for the barcode before is proposed first (`household`), and nobody outside is asked; otherwise Open Food Facts is asked (`openFoodFacts`, with the product's name), unless the instance has switched it off. Nothing is stored: put the food in with `POST .../pantry/stock`, giving the barcode on the entry so the household remembers it.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="code">The barcode's digits.</param>
+    /// <response code="200">Where the answer came from, the food proposed or none, and the product's name when Open Food Facts gave one.</response>
+    /// <response code="400">The code is not a barcode (`pantry-barcode-invalid`).</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household.</response>
+    /// <response code="503">Open Food Facts could not be reached and the household had not confirmed the barcode (`barcode-lookup-unavailable`).</response>
+    [HttpGet("barcodes/{code}", Name = "LookUpPantryBarcode")]
+    [ProducesResponseType<PantryBarcodeLookupDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status503ServiceUnavailable,
+        Problems.ContentType
+    )]
+    public async Task<ActionResult<PantryBarcodeLookupDetail>> LookUpBarcode(
+        Guid householdId,
+        string code,
+        CancellationToken cancellationToken
+    )
+    {
+        var found = await bus.InvokeAsync<Result<PantryBarcodeLookup>>(
+            new LookUpPantryBarcode(HttpContext.Caller(), code),
+            cancellationToken
+        );
+        return found.IsSuccess ? Ok(found.Value.ToDetail()) : Refused(found.Errors[0]);
     }
 
     /// <summary>Sets a stock to have, low or out.</summary>
@@ -554,6 +587,18 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
                     Problems.PantryPhotosInvalid.Status,
                     Problems.PantryPhotosInvalid.Refusing(
                         "Choose 1 to 3 photos, each a JPEG, PNG or HEIC picture."
+                    )
+                );
+            case PantryBarcodeInvalid:
+                return StatusCode(
+                    Problems.PantryBarcodeInvalid.Status,
+                    Problems.PantryBarcodeInvalid.Refusing("That is not a valid barcode number.")
+                );
+            case BarcodeLookupUnavailable:
+                return StatusCode(
+                    Problems.BarcodeLookupUnavailable.Status,
+                    Problems.BarcodeLookupUnavailable.Refusing(
+                        "Open Food Facts could not be reached. Choose the food yourself."
                     )
                 );
             case PantryPhotoTooLarge:

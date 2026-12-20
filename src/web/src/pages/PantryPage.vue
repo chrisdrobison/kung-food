@@ -9,6 +9,7 @@ import PantryFoodSearch from '@/features/pantry/PantryFoodSearch.vue'
 import PantryLocationSection from '@/features/pantry/PantryLocationSection.vue'
 import PantryLocationsDialog from '@/features/pantry/PantryLocationsDialog.vue'
 import PantryPhotoSheet from '@/features/pantry/PantryPhotoSheet.vue'
+import PantryScanSheet from '@/features/pantry/PantryScanSheet.vue'
 import { needsConnection } from '@/features/pantry/pantrySource'
 import { usePantry } from '@/features/pantry/usePantry'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -45,6 +46,7 @@ const working = ref(false)
 const managing = ref(false)
 const addingLocation = ref(false)
 const photographing = ref(false)
+const scanning = ref(false)
 const modelOffered = ref(false)
 const announcement = ref('')
 const added = ref('')
@@ -195,7 +197,10 @@ watch(online, (now) => {
           <AppButton v-if="modelOffered" variant="secondary" icon="lucide:camera" :disabled="!online" class="ml-auto lg:ml-0" data-pantry-photo @click="photographing = true"
             ><span class="sr-only lg:not-sr-only">From a photo</span></AppButton
           >
-          <AppMenu label="More for the pantry" :items="pantryMenu" :class="modelOffered ? '' : 'ml-auto lg:ml-0'">
+          <AppButton v-if="online" variant="secondary" icon="lucide:scan-barcode" :class="modelOffered ? '' : 'ml-auto lg:ml-0'" data-pantry-scan-open @click="scanning = true"
+            ><span class="sr-only lg:hidden">Scan a barcode</span><span class="hidden lg:inline">Scan</span></AppButton
+          >
+          <AppMenu label="More for the pantry" :items="pantryMenu" :class="modelOffered || online ? '' : 'ml-auto lg:ml-0'">
             <template #trigger>
               <AppIconButton icon="lucide:ellipsis" label="More for the pantry" :disabled="!online" />
             </template>
@@ -235,6 +240,7 @@ watch(online, (now) => {
           </div>
         </AppDialog>
         <PantryPhotoSheet v-model:open="photographing" :locations="locations" />
+        <PantryScanSheet v-model:open="scanning" :locations="locations" />
         <PantryLocationsDialog
           v-model:open="managing"
           :locations="locations"

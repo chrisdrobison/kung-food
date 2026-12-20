@@ -101,6 +101,11 @@ public class StockingBoughtFoods
             [new(Freezer, "rice"), new(Freezer, "rice")],
             Guid.NewGuid
         );
+        var twiceWithBarcodes = PantryRules.StockFoods(
+            Pantry(),
+            [new(Freezer, "rice", "5000157024671"), new(Freezer, "rice", "96385074")],
+            Guid.NewGuid
+        );
         var twoPlaces = PantryRules.StockFoods(
             Pantry(),
             [new(Freezer, "rice"), new(Cupboard, "rice")],
@@ -116,6 +121,7 @@ public class StockingBoughtFoods
 
         await Assert.That(none.Problem).IsEqualTo(PantryProblem.EntriesInvalid);
         await Assert.That(twice.Problem).IsEqualTo(PantryProblem.EntriesInvalid);
+        await Assert.That(twiceWithBarcodes.Problem).IsEqualTo(PantryProblem.EntriesInvalid);
         await Assert.That(tooMany.Problem).IsEqualTo(PantryProblem.EntriesInvalid);
         await Assert.That(twoPlaces.Problem).IsNull();
         await Assert.That(most.Problem).IsNull();

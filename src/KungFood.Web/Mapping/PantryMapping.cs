@@ -92,6 +92,16 @@ internal static class PantryMapping
             proposal.NotMatched
         );
 
+    public static PantryBarcodeLookupDetail ToDetail(this PantryBarcodeLookup lookup) =>
+        new(
+            lookup.Barcode,
+            Enum.Parse<Contracts.PantryBarcodeSource>(lookup.Source.ToString()),
+            lookup.Food is { } food
+                ? new PantryPhotoFoodDetail(food.FoodId, food.Name, food.StockedIn)
+                : null,
+            lookup.ProductName
+        );
+
     public static SubstituteSuggestionsDetail ToDetail(
         this IReadOnlyList<SubstituteSuggestion> suggestions
     ) =>
@@ -127,7 +137,8 @@ internal static class PantryMapping
             [
                 .. (request.Entries ?? []).Select(e => new Domain.Pantry.PantryPlacement(
                     e.LocationId,
-                    e.FoodId ?? ""
+                    e.FoodId ?? "",
+                    e.Barcode
                 )),
             ]
         );

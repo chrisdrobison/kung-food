@@ -37,6 +37,7 @@ export const appIcons = [
   'lucide:plus',
   'lucide:refrigerator',
   'lucide:rotate-ccw',
+  'lucide:scan-barcode',
   'lucide:search',
   'lucide:share-2',
   'lucide:shield',

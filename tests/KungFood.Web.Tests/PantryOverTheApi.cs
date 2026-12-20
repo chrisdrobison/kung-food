@@ -67,6 +67,13 @@ public class PantryOverTheApi
         ["mystery jar"]
     );
 
+    private static readonly PantryBarcodeLookup Scanned = new(
+        "5000157024671",
+        PantryBarcodeSource.OpenFoodFacts,
+        new PantryPhotoFood("rice", "Rice", LocationId),
+        "Basmati rice"
+    );
+
     private static EdgeOnlySite Site()
     {
         var site = new EdgeOnlySite();
@@ -380,6 +387,64 @@ public class PantryOverTheApi
     }
 
     [Test]
+    public async Task A_barcode_is_a_get_of_its_digits_and_the_answer_is_a_200_of_its_source_food_and_product_name()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<LookUpPantryBarcode>(q =>
+                q.Caller.HouseholdId == Household && q.Barcode == "5000157024671"
+            )
+            .RespondWith(Result.Ok(Scanned));
+        site.Bus.WhenInvokedMessageOf<LookUpPantryBarcode>(q => q.Barcode == "96385074")
+            .RespondWith(
+                Result.Ok(new PantryBarcodeLookup("96385074", PantryBarcodeSource.None, null, null))
+            );
+
+        var found = await site.Client(Sam).GetAsync($"{Root}/barcodes/5000157024671");
+        var unknown = await site.Client(Sam).GetAsync($"{Root}/barcodes/96385074");
+
+        await Assert.That(found.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await found.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"barcode":"5000157024671","source":"openFoodFacts","food":{"foodId":"rice","name":"Rice","stockedIn":"{{LocationId}}"},"productName":"Basmati rice"}"""
+            );
+        await Assert
+            .That(await unknown.Content.ReadAsStringAsync())
+            .IsEqualTo("""{"barcode":"96385074","source":"none","food":null,"productName":null}""");
+    }
+
+    [Test]
+    public async Task A_barcode_on_a_stocked_entry_reaches_the_command()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<StockFoodsInPantry>(c =>
+                c.Entries.SequenceEqual(
+                    new[] { new PantryPlacement(LocationId, "rice", "5000157024671") }
+                )
+            )
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.Client(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/stock",
+                new
+                {
+                    entries = new[]
+                    {
+                        new
+                        {
+                            foodId = "rice",
+                            locationId = LocationId,
+                            barcode = "5000157024671",
+                        },
+                    },
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
     public async Task Asking_for_substitutes_is_a_post_of_the_recipe_and_the_answer_is_a_200_of_suggestions_by_line()
     {
         using var site = Site();
@@ -679,6 +744,9 @@ public class PantryOverTheApi
     [Arguments("SetStocks", "pantry-amount-invalid", 400, null)]
     [Arguments("SetStocks", "pantry-use-by-invalid", 400, null)]
     [Arguments("SetStocks", "no-such-pantry-stock", 404, null)]
+    [Arguments("Barcode", "pantry-barcode-invalid", 400, null)]
+    [Arguments("Barcode", "barcode-lookup-unavailable", 503, null)]
+    [Arguments("StockFoods", "pantry-barcode-invalid", 400, null)]
     [Arguments("Photos", "pantry-photos-invalid", 400, null)]
     [Arguments("Photos", "pantry-photo-too-large", 413, null)]
     [Arguments("Photos", "model-budget-spent", 429, null)]
@@ -764,6 +832,7 @@ public class PantryOverTheApi
             "RecipeFit",
             "RecipeUse",
             "SetStocks",
+            "Barcode",
         ];
 
     private static HttpRequestMessage Request(string endpoint)
@@ -820,6 +889,7 @@ public class PantryOverTheApi
             ),
             "RemoveStock" => (HttpMethod.Delete, $"{Root}/stock/{StockId}", null),
             "Photos" => (HttpMethod.Post, $"{Root}/photos", null),
+            "Barcode" => (HttpMethod.Get, $"{Root}/barcodes/5000157024671", null),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         };
         return new HttpRequestMessage(method, path)
@@ -873,6 +943,14 @@ public class PantryOverTheApi
                         refusal is null
                             ? Result.Ok(new PantryUseProposal([]))
                             : Result.Fail<PantryUseProposal>(refusal)
+                    );
+                break;
+            case "Barcode":
+                site.Bus.WhenInvokedMessageOf<LookUpPantryBarcode>()
+                    .RespondWith(
+                        refusal is null
+                            ? Result.Ok(Scanned)
+                            : Result.Fail<PantryBarcodeLookup>(refusal)
                     );
                 break;
             case "SetStocks":
@@ -933,6 +1011,8 @@ public class PantryOverTheApi
             "pantry-use-by-invalid" => new PantryUseByInvalid(),
             "pantry-order-invalid" => new PantryOrderInvalid(),
             "pantry-entries-invalid" => new PantryEntriesInvalid(),
+            "pantry-barcode-invalid" => new PantryBarcodeInvalid(),
+            "barcode-lookup-unavailable" => new BarcodeLookupUnavailable(),
             "cook-log-scale-invalid" => new CookLogScaleInvalid(1_000_000),
             "no-such-recipe" => new NoSuchRecipe(),
             "pantry-photos-invalid" => new PantryPhotosInvalid(),

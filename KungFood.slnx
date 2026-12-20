@@ -14,6 +14,7 @@
   <Folder Name="/src/DataSources/">
     <Project Path="src/DataSources/KungFood.DataSources.Documents/KungFood.DataSources.Documents.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.GoogleDrive/KungFood.DataSources.GoogleDrive.csproj" />
+    <Project Path="src/DataSources/KungFood.DataSources.OpenFoodFacts/KungFood.DataSources.OpenFoodFacts.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.Imaging/KungFood.DataSources.Imaging.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.Models/KungFood.DataSources.Models.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.Models.Anthropic/KungFood.DataSources.Models.Anthropic.csproj" />

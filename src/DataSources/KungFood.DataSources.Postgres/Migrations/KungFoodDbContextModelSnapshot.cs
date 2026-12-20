@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219204039_AccountDisabledAt";
+    public override string LastMigrationId => "20261220001617_AddPantryBarcodes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1345,6 +1345,25 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Pantries");
             });
 
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.PantryBarcode", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Barcode")
+                    .HasMaxLength(13)
+                    .HasColumnType("character varying(13)");
+
+                b.Property<string>("FoodId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.HasKey("HouseholdId", "Barcode");
+
+                b.ToTable("PantryBarcodes");
+            });
+
         modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.PantryLocation", b =>
             {
                 b.Property<Guid>("HouseholdId")
@@ -2488,6 +2507,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.HouseholdPantry", b =>
             {
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Pantry.PantryBarcode", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Pantry.HouseholdPantry", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId")
                     .OnDelete(DeleteBehavior.Cascade)
