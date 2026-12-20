@@ -122,7 +122,7 @@ public static class HouseholdScopeAllowList
             [typeof(SetHouseholdModelBudget)] =
                 "Sets or clears the model budget of the household it names, for an instance admin, who is not a member of it and never reads its content.",
             [typeof(SetServerSettings)] =
-                "Sets the default model budget and storage quota of the whole server, which are above every household; the admin who does it is the account that signed in, not a member of a household.",
+                "Sets the default model budget, storage quota and model ceiling of the whole server, which are above every household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(SetHouseholdStorageQuota)] =
                 "Sets the storage quota of the household it names, for an instance admin, who is not a member of it and never reads its content.",
             [typeof(ClearHouseholdStorageQuota)] =
@@ -173,6 +173,11 @@ public static class HouseholdScopeAllowList
             typeof(IModelBudgetRepository),
             null,
             "Keeps the server's default model budget, which is above every household, and a household's own, which an instance admin sets and which is always found by its id."
+        ),
+        new(
+            typeof(IModelCeilingRepository),
+            null,
+            "Keeps the server's model ceiling and sums the model spend of every household against it, which is above every household."
         ),
         new(
             typeof(IStorageQuotaRepository),

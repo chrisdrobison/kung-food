@@ -10,7 +10,7 @@ export async function loadModelUsage(): Promise<ModelUsageDetail> {
 export async function modelIsAvailable(): Promise<boolean> {
   try {
     const usage = await loadModelUsage()
-    return usage.modelConfigured && !usage.budgetSpent
+    return usage.modelConfigured && !usage.budgetSpent && !usage.serverPaused
   } catch {
     return false
   }

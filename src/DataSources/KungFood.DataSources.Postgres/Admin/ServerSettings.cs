@@ -9,6 +9,9 @@ public sealed class ServerSettings
 
     public decimal? MonthlyModelBudgetUsd { get; set; }
 
+    // Null is no ceiling.
+    public decimal? ModelCeilingUsd { get; set; }
+
     // Whole megabytes; 0 is no limit, null is never saved.
     public int? HouseholdStorageQuotaMb { get; set; }
 }

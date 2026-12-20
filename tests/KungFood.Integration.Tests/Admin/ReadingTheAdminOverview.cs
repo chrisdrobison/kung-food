@@ -28,7 +28,24 @@ public class ReadingTheAdminOverview
     public required UseCaseSystem App { get; init; }
 
     [After(Test)]
-    public Task OpenAgain() => App.SetAsync(SignUpMode.Open);
+    public async Task OpenAgain()
+    {
+        await App.SetAsync(SignUpMode.Open);
+        await App.NoSavedModelCeilingAsync();
+    }
+
+    [Test]
+    public async Task The_model_ceiling_is_the_saved_one_and_none_when_it_was_never_saved()
+    {
+        var admin = await App.Registered(NewEmail("ana"), "Ana");
+        var before = await OverviewAsync();
+
+        await App.Send<Result>(new SetServerSettings(admin, 1m, null, 20m));
+        var after = await OverviewAsync();
+
+        await Assert.That(before.ModelCeilingUsd).IsNull();
+        await Assert.That(after.ModelCeilingUsd).IsEqualTo(20m);
+    }
 
     [Test]
     public async Task The_spend_is_every_households_calls_this_month_and_not_last_months()

@@ -11,7 +11,7 @@ import {
   invitesLine,
   loadFailedText,
   signUpsValue,
-  spendLine,
+  spendLines,
   spendValue,
   storageCheckInfo,
   storageCheckInfoLabel,
@@ -39,7 +39,7 @@ const tiles = computed(() => {
     { id: 'accounts', label: 'Accounts', value: String(o.accounts), lines: accountsLines(o), to: '/admin/accounts' },
     { id: 'households', label: 'Households', value: String(o.households), lines: householdsLines(o), to: '/admin/households' },
     { id: 'sign-ups', label: 'Sign-ups', value: signUpsValue(o), lines: [invitesLine(o.openSignUpInvites)], to: '/admin/sign-ups' },
-    { id: 'spend', label: 'Model spend this month', value: spendValue(o), lines: [spendLine(o)], to: '/admin/households' },
+    { id: 'spend', label: 'Model spend this month', value: spendValue(o), lines: spendLines(o), to: '/admin/households' },
     { id: 'storage', label: 'Storage', value: storageValue(o), lines: [storageLine] },
     { id: 'storage-check', label: 'Storage check', value: storageCheckValue(o), lines: storageCheckLines(o), info: true },
   ]

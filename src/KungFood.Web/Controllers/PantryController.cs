@@ -106,7 +106,7 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     /// <response code="200">The suggestions that passed, one for each line that has one.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such recipe in it (`no-such-recipe`).</response>
-    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.</response>
+    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.</response>
     /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
     /// <response code="503">No model is available (`model-unavailable`).</response>
     [HttpPost("recipes/{recipeId:guid}/suggestions", Name = "SuggestRecipeSubstitutes")]
@@ -365,7 +365,7 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household.</response>
     /// <response code="413">A photo is larger than 20 MB, or the body is larger than three of them (`pantry-photo-too-large`).</response>
-    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.</response>
+    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.</response>
     /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
     /// <response code="503">No model is available (`model-unavailable`).</response>
     [HttpPost("photos", Name = "ProposePantryFoodsFromPhotos")]
@@ -423,7 +423,7 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household.</response>
     /// <response code="413">A photo is larger than 20 MB, or the body is larger than three of them (`pantry-photo-too-large`).</response>
-    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.</response>
+    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.</response>
     /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
     /// <response code="503">No model is available (`model-unavailable`).</response>
     [HttpPost("receipts", Name = "ProposePantryFoodsFromReceipt")]

@@ -35,7 +35,7 @@ const text = (element: Element | null | undefined) => element?.textContent?.repl
 const sentence = (app: Mounted) => text(section(app).querySelector('[data-model-usage-sentence]'))
 
 beforeEach(() => {
-  usage = { modelConfigured: true, budgetSpent: false, spentUsd: 0.37, capUsd: 1, calls: 12, resetsAt: '2027-01-01T00:00:00Z' }
+  usage = { modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0.37, capUsd: 1, calls: 12, resetsAt: '2027-01-01T00:00:00Z' }
   localStorage.clear()
   stubViewport(1280)
   browser = stubPasskeyBrowser()
@@ -63,6 +63,23 @@ describe('model usage on the account page', () => {
     const app = await open()
 
     expect(sentence(app)).toBe('The budget is spent. It starts again on 1 January (UTC).')
+  })
+
+  it('says AI is paused on the server, and until when, when the server ceiling is reached', async () => {
+    usage = { ...usage, serverPaused: true }
+
+    const app = await open()
+
+    expect(sentence(app)).toBe('AI is paused on this server until 1 January (UTC).')
+  })
+
+  it('says the server is paused before a spent budget, and not included before both', async () => {
+    usage = { ...usage, serverPaused: true, budgetSpent: true }
+    expect(sentence(await open())).toBe('AI is paused on this server until 1 January (UTC).')
+    document.body.innerHTML = ''
+
+    usage = { ...usage, capUsd: 0 }
+    expect(sentence(await open())).toBe('AI is not included for this household.')
   })
 
   it('says AI is not included, not a spent budget, when the household budget is zero', async () => {

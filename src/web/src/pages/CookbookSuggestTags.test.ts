@@ -20,7 +20,7 @@ const penne = item('55555555-0000-4000-8000-000000000003', 'Penne bake')
 const gnocchi = item('55555555-0000-4000-8000-000000000004', 'Gnocchi')
 const tart = item('55555555-0000-4000-8000-000000000005', 'Apple tart')
 
-const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
+const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
 
 interface Book {
   id: string

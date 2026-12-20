@@ -10,7 +10,7 @@ import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
-const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
+const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
 const line = (lineId: string, fit: string, similar: string[] = []) => ({ lineId, fit, substitute: fit === 'Substitute' ? 'Use the same amount of butter.' : null, similar })
 
 let fit: unknown

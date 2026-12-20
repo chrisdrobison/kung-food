@@ -50,6 +50,14 @@ public enum AdminActionKind
     [JsonStringEnumMemberName("household-budget-cleared")]
     HouseholdBudgetCleared,
 
+    /// <summary>Saved the server's monthly model ceiling for every household together.</summary>
+    [JsonStringEnumMemberName("model-ceiling-set")]
+    ModelCeilingSet,
+
+    /// <summary>Took the server's model ceiling away, so there is none.</summary>
+    [JsonStringEnumMemberName("model-ceiling-cleared")]
+    ModelCeilingCleared,
+
     /// <summary>Suspended a household: its members cannot open it and outsiders see its links as missing.</summary>
     [JsonStringEnumMemberName("household-suspended")]
     HouseholdSuspended,

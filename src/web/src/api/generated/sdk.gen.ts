@@ -123,7 +123,7 @@ export const setHouseholdStorageQuota = <ThrowOnError extends boolean = true>(op
 export const getAdminSettings = <ThrowOnError extends boolean = true>(options?: Options<GetAdminSettingsData, ThrowOnError>): RequestResult<GetAdminSettingsResponses, GetAdminSettingsErrors, ThrowOnError> => (options?.client ?? client).get<GetAdminSettingsResponses, GetAdminSettingsErrors, ThrowOnError>({ url: '/api/admin/settings', ...options });
 
 /**
- * Saves what each household may spend on models a month and what it may store, unless it has its own. Each is in force on the next ask, with no restart. Each setting is checked first, then saved, and recorded only when it changed.
+ * Saves what each household may spend on models a month and what it may store, unless it has its own, and the ceiling on what every household together may spend. Each is in force on the next ask, with no restart. Each setting is checked first, then saved, and recorded only when it changed.
  */
 export const setAdminSettings = <ThrowOnError extends boolean = true>(options: Options<SetAdminSettingsData, ThrowOnError>): RequestResult<SetAdminSettingsResponses, SetAdminSettingsErrors, ThrowOnError> => (options.client ?? client).put<SetAdminSettingsResponses, SetAdminSettingsErrors, ThrowOnError>({
     url: '/api/admin/settings',

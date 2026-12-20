@@ -1061,6 +1061,13 @@ internal static class Problems
         "The household has spent its model budget for the calendar month (UTC); the model was not asked. It starts again on the first of the next month."
     );
 
+    internal static readonly Problem ModelCeilingReached = new(
+        "urn:kungfood:problem:model-ceiling-reached",
+        "Built-in AI is paused on this server for this month",
+        StatusCodes.Status429TooManyRequests,
+        "Every household together has reached the server's model ceiling for the calendar month (UTC); the model was not asked. It starts again on the first of the next month."
+    );
+
     internal static readonly Problem ModelUnavailable = new(
         "urn:kungfood:problem:model-unavailable",
         "The model is not available",
@@ -1142,7 +1149,7 @@ internal static class Problems
         "urn:kungfood:problem:budget-invalid",
         "That is not a budget",
         StatusCodes.Status400BadRequest,
-        "A model budget is from $0 to $10,000, in whole cents. Nothing was changed."
+        "A model budget, or the server's model ceiling, is from $0 to $10,000, in whole cents. Nothing was changed."
     );
 
     internal static readonly Problem StorageQuotaInvalid = new(

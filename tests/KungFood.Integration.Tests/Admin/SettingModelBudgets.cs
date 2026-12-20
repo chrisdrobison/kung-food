@@ -132,7 +132,7 @@ public class SettingModelBudgets
         await SetHouseholdAsync(admin.Id, own, 5m);
         var before = (await App.Send<Result<ServerSettingsSummary>>(new GetServerSettings())).Value;
 
-        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024, null));
 
         var after = (await App.Send<Result<ServerSettingsSummary>>(new GetServerSettings())).Value;
         await Assert.That(before.ModelBudgetUsd).IsEqualTo(1m);
@@ -157,11 +157,11 @@ public class SettingModelBudgets
         var second = $"Mix flour {Guid.NewGuid():N}";
         App.Models.Answer(ModelAsk.Mentioning(first), new Proposal("Pancakes"), Costing(1.5m));
         App.Models.Answer(ModelAsk.Mentioning(second), new Proposal("Waffles"), Costing(0.1m));
-        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024, null));
 
         await AskAsync(sam, first);
         var underTwo = await AskAsync(sam, second);
-        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 1024));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 1024, null));
         var overOne = await AskAsync(sam, second);
 
         await Assert.That(underTwo.IsSuccess).IsTrue();
@@ -173,8 +173,8 @@ public class SettingModelBudgets
     {
         var admin = await AdminAsync();
 
-        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024));
-        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024, null));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024, null));
 
         await Assert.That((await ActionsOfAsync(admin.Id)).Count).IsEqualTo(1);
     }
@@ -191,7 +191,7 @@ public class SettingModelBudgets
         var sam = await App.NewHouseholdAsync();
         var usd = decimal.Parse(amount);
 
-        var asDefault = await App.Send<Result>(new SetServerSettings(admin.Id, usd, 1024));
+        var asDefault = await App.Send<Result>(new SetServerSettings(admin.Id, usd, 1024, null));
         var asOwn = await App.Send<Result>(
             new SetHouseholdModelBudget(admin.Id, sam.HouseholdId, usd)
         );

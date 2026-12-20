@@ -17,6 +17,7 @@ internal static class AdminMapping
             summary.StorageUsedBytes,
             summary.SpendUsd,
             summary.SpendMonthStart,
+            summary.ModelCeilingUsd,
             summary.LatestStorageCheck is { } check
                 ? new AdminOverviewStorageCheck(
                     check.RanAt,
@@ -32,7 +33,7 @@ internal static class AdminMapping
         new([.. page.Accounts.Select(ToContract)], page.Total, page.Page, page.PageSize);
 
     public static AdminSettings ToSettings(this ServerSettingsSummary settings) =>
-        new(settings.ModelBudgetUsd, settings.StorageQuotaMb);
+        new(settings.ModelBudgetUsd, settings.StorageQuotaMb, settings.ModelCeilingUsd);
 
     public static AdminHouseholdList ToList(this Domain.Admin.AdminHouseholdPage page) =>
         new(
@@ -124,6 +125,9 @@ internal static class AdminMapping
                     AdminActionKind.HouseholdBudgetSet,
                 Domain.Admin.AdminActionKind.HouseholdBudgetCleared =>
                     AdminActionKind.HouseholdBudgetCleared,
+                Domain.Admin.AdminActionKind.ModelCeilingSet => AdminActionKind.ModelCeilingSet,
+                Domain.Admin.AdminActionKind.ModelCeilingCleared =>
+                    AdminActionKind.ModelCeilingCleared,
                 Domain.Admin.AdminActionKind.HouseholdSuspended =>
                     AdminActionKind.HouseholdSuspended,
                 Domain.Admin.AdminActionKind.HouseholdResumed => AdminActionKind.HouseholdResumed,

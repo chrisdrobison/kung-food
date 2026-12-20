@@ -12,6 +12,7 @@ public static class ModelsHandlers
         GetModelUsage query,
         IModelUsageRepository usage,
         ModelBudgets budgets,
+        IModelCeilingRepository ceilings,
         IModelGateway gateway,
         TimeProvider clock,
         CancellationToken cancellationToken
@@ -20,6 +21,11 @@ public static class ModelsHandlers
         var budget = await budgets.ForHouseholdAsync(query.Caller.HouseholdId, cancellationToken);
         var month = new UsageMonth(clock.GetUtcNow());
         var spend = await usage.SpendAsync(query.Caller.HouseholdId, month, cancellationToken);
+        var paused =
+            await ceilings.SavedAsync(cancellationToken) is { } saved
+            && new ModelCeiling(saved).IsReached(
+                await ceilings.SpendAsync(month, cancellationToken)
+            );
         return new ModelUsageSummary(
             spend.CostUsd,
             budget.MonthlyCapUsd,
@@ -27,7 +33,8 @@ public static class ModelsHandlers
             month.Start,
             month.End,
             gateway.IsConfigured,
-            budget.IsSpent(spend.CostUsd)
+            budget.IsSpent(spend.CostUsd),
+            paused
         );
     }
 }

@@ -2,6 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { loadAdminSettings, saveAdminSettings } from '@/features/admin/adminSettingsSource'
 import {
+  ceilingFieldLabel,
+  ceilingInfoLabel,
+  ceilingInfoText,
+  ceilingOf,
+  ceilingSentence,
+  ceilingTitle,
   fieldLabel,
   infoLabel,
   infoText,
@@ -30,6 +36,7 @@ import { useAppToast } from '@/ui/appToast'
 const toast = useAppToast()
 const field = ref('')
 const quotaField = ref('')
+const ceilingField = ref('')
 const noLimit = ref(false)
 const loaded = ref(false)
 const loadFailed = ref(false)
@@ -37,7 +44,8 @@ const failure = ref<string | null>(null)
 const saving = ref(false)
 const amount = computed(() => amountOf(field.value))
 const megabytes = computed(() => megabytesOf(quotaField.value))
-const valid = computed(() => amount.value !== null && (noLimit.value || megabytes.value !== null))
+const ceiling = computed(() => ceilingOf(ceilingField.value))
+const valid = computed(() => amount.value !== null && (noLimit.value || megabytes.value !== null) && ceiling.value !== undefined)
 
 onMounted(async () => {
   try {
@@ -45,6 +53,7 @@ onMounted(async () => {
     field.value = amountField(settings.modelBudgetUsd)
     noLimit.value = settings.storageQuotaMb === null
     quotaField.value = settings.storageQuotaMb === null ? '' : String(settings.storageQuotaMb)
+    ceilingField.value = settings.modelCeilingUsd === null ? '' : amountField(settings.modelCeilingUsd)
     loaded.value = true
   } catch {
     loadFailed.value = true
@@ -56,7 +65,7 @@ async function save() {
   saving.value = true
   failure.value = null
   try {
-    await saveAdminSettings({ modelBudgetUsd: amount.value!, storageQuotaMb: noLimit.value ? null : megabytes.value })
+    await saveAdminSettings({ modelBudgetUsd: amount.value!, storageQuotaMb: noLimit.value ? null : megabytes.value, modelCeilingUsd: ceiling.value ?? null })
     toast.say(savedText)
   } catch (error) {
     failure.value = failureOf(error).message
@@ -86,6 +95,14 @@ async function save() {
         <p>{{ quotaSentence }}</p>
         <AppField v-model="quotaField" :label="quotaFieldLabel" suffix="MB" inputmode="numeric" :disabled="noLimit" />
         <AppCheckbox v-model="noLimit" :label="noLimitLabel" />
+      </section>
+      <section class="grid gap-3" data-model-ceiling>
+        <div class="flex items-center gap-1">
+          <h2 class="font-semibold">{{ ceilingTitle }}</h2>
+          <AppInfo :label="ceilingInfoLabel">{{ ceilingInfoText }}</AppInfo>
+        </div>
+        <p>{{ ceilingSentence }}</p>
+        <AppField v-model="ceilingField" :label="ceilingFieldLabel" suffix="USD" inputmode="decimal" />
       </section>
       <AppAlert v-if="failure">{{ failure }}</AppAlert>
       <div><AppButton type="submit" :label="saveLabel" :loading="saving" :disabled="!valid" /></div>

@@ -7,5 +7,6 @@ public sealed record ModelUsageSummary(
     DateTimeOffset MonthStart,
     DateTimeOffset MonthEnd,
     bool ModelConfigured,
-    bool BudgetSpent
+    bool BudgetSpent,
+    bool ServerPaused
 );
