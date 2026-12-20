@@ -81,7 +81,7 @@ public class DeletingAnAccount
         var (result, jobs) = await App.Through<IServiceProvider, (Result, OutgoingMessages)>(
             services =>
                 AdminHandlers.Handle(
-                    new DeleteAccount(ben.AccountId, ben.AccountId, email, Noon.AddMinutes(-1)),
+                    OwnDeletion(ben.AccountId, email),
                     services.GetRequiredService<IAccountDeletionRepository>(),
                     App.Clock,
                     CancellationToken.None
@@ -523,6 +523,9 @@ public class DeletingAnAccount
         await cy.JoinAsync(App, ben);
         return (ben, cy, dee);
     }
+
+    private static DeleteAccount OwnDeletion(Guid account, string email) =>
+        new(account, account, email, Noon.AddMinutes(-1));
 
     private Task<Result> Delete(Guid actor, Guid account, string email)
     {
