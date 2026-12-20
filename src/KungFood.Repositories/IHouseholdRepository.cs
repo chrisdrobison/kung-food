@@ -27,6 +27,13 @@ public interface IHouseholdRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Keeps <paramref name="household"/>, owned by the account, unless the account already belongs to a household. Two at once keep one. Answers whether it was kept.</summary>
+    Task<bool> StartIfNoneAsync(
+        Guid accountId,
+        Household household,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>Keeps a new name for the household. Does nothing when there is no such household.</summary>
     Task RenameAsync(Guid householdId, string name, CancellationToken cancellationToken = default);
 

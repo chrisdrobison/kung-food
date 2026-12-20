@@ -1,6 +1,6 @@
 namespace KungFood.Kitchen;
 
-/// <summary>Adds up what the counted lines of a recipe hold, exactly ([ADR 0152](../../doc/decisions/0152-nutrition-per-serving.md)).</summary>
+/// <summary>Adds up what the counted lines of a recipe hold, exactly ([ADR 0153](../../doc/decisions/0153-nutrition-per-serving.md)).</summary>
 public static class NutritionCalculator
 {
     /// <summary>

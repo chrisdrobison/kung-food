@@ -30,3 +30,5 @@ Quotas and refusing an upload at one, the admin Households columns, the Overview
 The total, a removed photo's drop, the backfill, the reconcile and a failing ledger write: Integration tier on real Postgres and the emulator, through the real handlers. The listing and the size of one object: a contract run against the emulator. The schedule: Specs. `HouseholdFiles` as the only way in: Architecture. The endpoint's shape and its 404: Web. The size words and the section's states: Vitest.
 
 Added later: see [ADR 0150](0150-storage-quotas.md).
+
+Added later: see [ADR 0152](0152-deleting-a-household.md).

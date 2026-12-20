@@ -1,3 +1,4 @@
+using System.Globalization;
 using KungFood.Domain.Admin;
 using KungFood.Domain.Households;
 using KungFood.Domain.Models;
@@ -7,7 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KungFood.DataSources.Postgres.Admin;
 
-internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHouseholdRepository
+internal sealed class AdminHouseholdRepository(
+    KungFoodDbContext db,
+    IOAuthConnectionRepository connections
+) : IAdminHouseholdRepository
 {
     // Reads names, owners' emails, counts and spend across every household: the one place an instance admin's list needs it (ADR 0145). It never reads a title or anything else inside a household.
     public async Task<AdminHouseholdPage> ListAsync(
@@ -45,6 +49,7 @@ internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHou
             h.ModelBudgetUsd,
             h.StorageQuotaMb,
             Suspended = h.SuspendedAt != null,
+            Deleting = h.DeletingAt != null,
             Spent = db.ModelCalls.IgnoreQueryFilters()
                 .Where(c => c.HouseholdId == h.Id && c.At >= start && c.At < end)
                 .Sum(c => (decimal?)c.CostUsd)
@@ -126,6 +131,7 @@ internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHou
                     r.ModelBudgetUsd is not null,
                     r.CreatedAt,
                     r.Suspended,
+                    r.Deleting,
                     r.Stored,
                     (
                         r.StorageQuotaMb is { } own ? StorageQuota.FromSaved(own) : defaultQuota
@@ -138,6 +144,130 @@ internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHou
             pageSize
         );
     }
+
+    public Task<AdminChange> RequestDeletionAsync(
+        Guid householdId,
+        string name,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdTransactionAsync(
+            householdId,
+            async () =>
+            {
+                var found = await ReadAsync(householdId, cancellationToken);
+                if (found is null)
+                    return AdminChange.NoSuchHousehold;
+                if (!found.Suspended)
+                    return AdminChange.NotSuspended;
+                if (!string.Equals(found.Name, name, StringComparison.Ordinal))
+                    return AdminChange.NameMismatch;
+
+                var changed = await db
+                    .Households.Where(h =>
+                        h.Id == householdId && h.SuspendedAt != null && h.DeletingAt == null
+                    )
+                    .ExecuteUpdateAsync(
+                        set => set.SetProperty(h => h.DeletingAt, at),
+                        cancellationToken
+                    );
+                if (changed > 0)
+                    return AdminChange.Changed;
+
+                // Not marked by this call: it was already being deleted, or was resumed meanwhile.
+                return (await ReadAsync(householdId, cancellationToken))?.Deleting == true
+                    ? AdminChange.Unchanged
+                    : AdminChange.NotSuspended;
+            },
+            cancellationToken
+        );
+
+    public Task<bool> IsDeletingAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdAsync(
+            householdId,
+            () =>
+                db.Households.AnyAsync(
+                    h => h.Id == householdId && h.DeletingAt != null,
+                    cancellationToken
+                ),
+            cancellationToken
+        );
+
+    public Task<AdminChange> DeleteAsync(
+        Guid adminId,
+        Guid householdId,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdTransactionAsync(
+            householdId,
+            async () =>
+            {
+                var name = await db
+                    .Households.AsNoTracking()
+                    .Where(h => h.Id == householdId && h.DeletingAt != null)
+                    .Select(h => h.Name)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (name is null)
+                    return AdminChange.NoSuchHousehold;
+
+                var members = await db.HouseholdMembers.CountAsync(
+                    m => m.HouseholdId == householdId,
+                    cancellationToken
+                );
+                var bytes = await db
+                    .StoredBlobs.Where(b => b.HouseholdId == householdId)
+                    .SumAsync(b => (long?)b.Bytes, cancellationToken)
+                    ?? 0L;
+
+                await connections.EndOfHouseholdAsync(householdId, cancellationToken);
+                // Every table of the household cascades from this row.
+                if (
+                    await db
+                        .Households.Where(h => h.Id == householdId && h.DeletingAt != null)
+                        .ExecuteDeleteAsync(cancellationToken) == 0
+                )
+                    return AdminChange.NoSuchHousehold;
+
+                db.AdminActions.Add(
+                    new AdminAction
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminAccountId = adminId,
+                        AdminEmail = await db
+                            .Accounts.AsNoTracking()
+                            .Where(a => a.Id == adminId)
+                            .Select(a => a.Email)
+                            .FirstOrDefaultAsync(cancellationToken)
+                            ?? "",
+                        Action = AdminActionNames.HouseholdDeleted,
+                        TargetKind = AdminActionNames.Household,
+                        TargetId = householdId,
+                        TargetName = name,
+                        Details = string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"{members:N0} {(members == 1 ? "member" : "members")}, {bytes:N0} bytes freed"
+                        ),
+                        At = at,
+                    }
+                );
+                await db.SaveChangesAsync(cancellationToken);
+                return AdminChange.Changed;
+            },
+            cancellationToken
+        );
+
+    private Task<DeletionState?> ReadAsync(Guid householdId, CancellationToken cancellationToken) =>
+        db
+            .Households.AsNoTracking()
+            .Where(h => h.Id == householdId)
+            .Select(h => new DeletionState(h.Name, h.SuspendedAt != null, h.DeletingAt != null))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private sealed record DeletionState(string Name, bool Suspended, bool Deleting);
 
     public Task<AdminChange> SetSuspendedAsync(
         Guid adminId,
@@ -152,7 +282,7 @@ internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHou
             {
                 var name = await db
                     .Households.AsNoTracking()
-                    .Where(h => h.Id == householdId)
+                    .Where(h => h.Id == householdId && h.DeletingAt == null)
                     .Select(h => h.Name)
                     .FirstOrDefaultAsync(cancellationToken);
                 if (name is null)
@@ -161,7 +291,9 @@ internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHou
                 // The condition is in the update, so two admins asking at once change it, and record it, once.
                 var changed = await db
                     .Households.Where(h =>
-                        h.Id == householdId && (h.SuspendedAt != null) != suspended
+                        h.Id == householdId
+                        && h.DeletingAt == null
+                        && (h.SuspendedAt != null) != suspended
                     )
                     .ExecuteUpdateAsync(
                         set => set.SetProperty(h => h.SuspendedAt, suspended ? at : null),

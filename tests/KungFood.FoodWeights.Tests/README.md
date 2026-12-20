@@ -1,6 +1,6 @@
 # Food weights tests
 
-Tests of the script in `tools/food-weights` ([ADR 0046](../../doc/decisions/0046-food-weights.md), [ADR 0152](../../doc/decisions/0152-nutrition-per-serving.md)). No Docker, no download: `Usda/` holds a tiny invented USDA-shaped folder (`food.csv`, `food_portion.csv`, `nutrient.csv`, `food_nutrient.csv`, rows made up to cover each case) and `Expected/food-weights.json` and `Expected/food-nutrients.json` are what the script must write for it, byte for byte.
+Tests of the script in `tools/food-weights` ([ADR 0046](../../doc/decisions/0046-food-weights.md), [ADR 0153](../../doc/decisions/0153-nutrition-per-serving.md)). No Docker, no download: `Usda/` holds a tiny invented USDA-shaped folder (`food.csv`, `food_portion.csv`, `nutrient.csv`, `food_nutrient.csv`, rows made up to cover each case) and `Expected/food-weights.json` and `Expected/food-nutrients.json` are what the script must write for it, byte for byte.
 
 ```
 ./build.ps1 Test-FoodWeights

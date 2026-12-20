@@ -22,6 +22,7 @@ const alder: AdminHousehold = {
   hasOwnBudget: false,
   createdAt: '2026-03-03T12:00:00Z',
   suspended: false,
+  deleting: false,
   storageUsedBytes: 222_298_112,
   storageQuotaBytes: 1_073_741_824,
   hasOwnStorageQuota: false,
@@ -39,6 +40,7 @@ const birch: AdminHousehold = {
   hasOwnBudget: true,
   createdAt: null,
   suspended: true,
+  deleting: false,
   storageUsedBytes: 5_242_880,
   storageQuotaBytes: null,
   hasOwnStorageQuota: true,
@@ -57,6 +59,7 @@ async function open(path = '/admin/households', households: () => AdminHousehold
       'GET /api/auth/sign-in-methods': () => Response.json({ passkeys: 1, externalLogins: [] }),
       'GET /api/admin/overview': () => Response.json({ instanceAdmins: 1 }),
       'GET /api/admin/households': () => Response.json(page(households())),
+      'POST /api/auth/sign-in/begin': () => Response.json({ challenge: 'BAUG' }),
       ...extra,
     },
     true,
@@ -118,7 +121,7 @@ describe('the Households page', () => {
 
     expect(text(first)).not.toContain('Suspended')
     expect(text(second)).toContain('Suspended')
-    expect((await menuEntriesOf(menuFor(app, 'Birch'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Set storage quota', 'Resume'])
+    expect((await menuEntriesOf(menuFor(app, 'Birch'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Set storage quota', 'Resume', 'Delete'])
   })
 
   it('searches by what is typed and keeps it, with the sort, in the address', async () => {
@@ -400,6 +403,115 @@ describe('suspending and resuming a household', () => {
   it('reads in Activity as a sentence', () => {
     expect(actionText('household-suspended')).toBe('Suspended household')
     expect(actionText('household-resumed')).toBe('Resumed household')
+  })
+})
+
+describe('deleting a household', () => {
+  const sure = () => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Delete household')!
+  const deletion = (app: Mounted) => app.requests.filter((r) => r.method === 'POST' && new URL(r.url).pathname === `/api/admin/households/${birch.id}/deletion`)
+
+  it('offers Delete only on a suspended household', async () => {
+    const app = await open()
+
+    expect((await menuEntriesOf(menuFor(app, 'Alder'))).map((e) => e.textContent?.trim())).not.toContain('Delete')
+    expect((await menuEntriesOf(menuFor(app, 'Birch'))).map((e) => e.textContent?.trim())).toContain('Delete')
+  })
+
+  it('badges a household being deleted and offers nothing on its row', async () => {
+    const app = await open('/admin/households', () => [alder, { ...birch, deleting: true }])
+    const [, second] = rows(app)
+
+    expect(text(second)).toContain('Deleting')
+    expect(text(second)).not.toContain('Suspended')
+    expect(menuButton(app.root, 'Actions for Birch')).toBeFalsy()
+    expect(menuButton(app.root, 'Actions for Alder')).toBeTruthy()
+  })
+
+  it('says what goes and who stays, with the singular forms for one', async () => {
+    const app = await open()
+
+    await chooseFromMenu(menuFor(app, 'Birch'), 'Delete')
+
+    expect(dialogText()).toContain('Delete Birch?')
+    expect(dialogText()).toContain('Deletes 1 recipe, 0 photos and 5 MB of files. Its 1 member keeps their account. There is no undo.')
+    expect(dialogText()).toContain('Type Birch to confirm')
+  })
+
+  it('says the same in the plural for a household of several', async () => {
+    const app = await open('/admin/households', () => [{ ...alder, suspended: true }, birch])
+
+    await chooseFromMenu(menuFor(app, 'Alder'), 'Delete')
+
+    expect(dialogText()).toContain('Deletes 41 recipes, 12 photos and 212 MB of files. Its 2 members keep their accounts. There is no undo.')
+  })
+
+  it('keeps Delete household disabled until the name is typed exactly, then sends it and shows Deleting', async () => {
+    let deleting = false
+    const app = await open('/admin/households', () => [alder, { ...birch, deleting }], {
+      [`POST /api/admin/households/${birch.id}/deletion`]: () => ((deleting = true), new Response(null, { status: 202 })),
+    })
+
+    await chooseFromMenu(menuFor(app, 'Birch'), 'Delete')
+    expect(sure().disabled).toBe(true)
+    app.type(field(), 'birch')
+    await app.settle()
+    expect(sure().disabled).toBe(true)
+    app.type(field(), 'Birch')
+    await app.settle()
+    expect(sure().disabled).toBe(false)
+    expect(deletion(app)).toHaveLength(0)
+    sure().click()
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(deletion(app)).toHaveLength(1)
+    expect(await deletion(app)[0]!.json()).toEqual({ name: 'Birch' })
+    await vi.waitFor(() => expect(text(rows(app)[1])).toContain('Deleting'))
+  })
+
+  it('sends nothing when cancelled', async () => {
+    const app = await open()
+
+    await chooseFromMenu(menuFor(app, 'Birch'), 'Delete')
+    press('Cancel')
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(app.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
+  })
+
+  it('shows the server’s refusal in the dialog and keeps it open', async () => {
+    const app = await open('/admin/households', () => [alder, birch], {
+      [`POST /api/admin/households/${birch.id}/deletion`]: () => problem(409, 'household-not-suspended', 'Suspend the household first.'),
+    })
+
+    await chooseFromMenu(menuFor(app, 'Birch'), 'Delete')
+    app.type(field(), 'Birch')
+    await app.settle()
+    sure().click()
+
+    await vi.waitFor(() => expect(dialogText()).toContain('Suspend the household first.'))
+  })
+
+  it('goes on to signing in again when the API asks for it, and asks again by itself after a passkey', async () => {
+    let calls = 0
+    const app = await open('/admin/households', () => [alder, birch], {
+      [`POST /api/admin/households/${birch.id}/deletion`]: () => (++calls === 1 ? problem(403, 'sign-in-again', 'Sign in again to continue.') : new Response(null, { status: 202 })),
+      'POST /api/auth/sign-in/finish': () => Response.json(admin),
+    })
+
+    await chooseFromMenu(menuFor(app, 'Birch'), 'Delete')
+    app.type(field(), 'Birch')
+    await app.settle()
+    sure().click()
+    await vi.waitFor(() => expect(dialogText()).toContain('For your safety, sign in again to continue.'))
+
+    press('Use a passkey')
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(calls).toBe(2)
+  })
+
+  it('reads in Activity as a sentence', () => {
+    expect(actionText('household-deleted')).toBe('Deleted household')
   })
 })
 

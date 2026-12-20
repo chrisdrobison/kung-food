@@ -150,4 +150,30 @@ public abstract class BlobStoreContract
         await Assert.That(removed).IsFalse();
         await Assert.That(await store.ReadAsync(owner, id)).IsNotNull();
     }
+
+    [Test]
+    public async Task Removing_all_of_a_households_blobs_leaves_every_other_household_untouched()
+    {
+        var store = CreateStore();
+        var leaving = NewHousehold();
+        var staying = NewHousehold();
+        var gone = new List<BlobId>();
+        for (var i = 0; i < 3; i++)
+            gone.Add(await store.StoreAsync(leaving, Photo([(byte)i])));
+        var kept = await store.StoreAsync(staying, Photo([9]));
+
+        await store.RemoveAllAsync(leaving);
+
+        foreach (var id in gone)
+            await Assert.That(await store.ReadAsync(leaving, id)).IsNull();
+        await Assert.That(await store.ReadAsync(staying, kept)).IsNotNull();
+    }
+
+    [Test]
+    public async Task Removing_all_of_a_household_with_no_blobs_does_nothing()
+    {
+        var store = CreateStore();
+
+        await store.RemoveAllAsync(NewHousehold());
+    }
 }

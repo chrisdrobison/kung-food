@@ -1,6 +1,6 @@
 ---
 title: Households
-description: Listing households, setting per-household AI budgets and storage quotas, and suspending households.
+description: Listing households, setting per-household AI budgets and storage quotas, and suspending and deleting households.
 ---
 
 # Households
@@ -14,7 +14,7 @@ Each row shows:
 - model spend this month against its budget, such as **$0.42 of $1.00 this month**, with an **Own budget** badge if it has its own;
 - storage used against its [storage quota](#a-households-own-storage-quota), such as **212 MB of 1 GB stored** or **212 MB stored, no limit**, with an **Own quota** badge if it has its own;
 - creation date (**unknown** for older households);
-- a **Suspended** badge if [suspended](#suspending-a-household).
+- a **Suspended** badge if [suspended](#suspending-a-household), or **Deleting** while it is [being deleted](#deleting-a-household).
 
 ![The admin Households page](@site/screenshots/460-storage-quotas/households-desktop.webp)
 
@@ -74,3 +74,25 @@ To outsiders, the household's shared content returns not found rather than revea
 - its calendar feed.
 
 Non-members requesting the household by id get **No such household**, as before.
+
+## Deleting a household
+
+Only a [suspended](#suspending-a-household) household can be deleted, so suspend it first; that also gives its members time to export from **Your account**. **Delete** appears in a suspended household's menu.
+
+The dialog states what goes: the household's recipes, photos and the space its files take. Type the household's name exactly, then choose **Delete household**. Like [granting admin](accounts.md#re-authentication), it needs a sign-in within the last 5 minutes, and prompts you to **Sign in again** otherwise. There is no undo.
+
+![The Delete dialog with the name typed](@site/screenshots/461-delete-household/delete-dialog-desktop.webp)
+
+![Signing in again before deleting](@site/screenshots/461-delete-household/sign-in-again-desktop.webp)
+
+A background job then removes every file the household stored, followed by all of its rows in one transaction, including its invitations, share links, public cookbooks, access tokens and assistant connections, and the cookbook shares to and from other households. The row shows **Deleting**, with no menu, until the job ends, and Activity records **Deleted household** with the member count and bytes freed.
+
+![A household being deleted](@site/screenshots/461-delete-household/households-desktop.webp)
+
+A failed job is retried, first within minutes and then over hours. If it gives up, `POST /api/admin/households/{id}/deletion` with the household's name starts it again; running it again is safe. An upload that was in progress when the household was suspended can leave one file behind, which the daily storage check reports as unrecorded.
+
+### What is kept
+
+- Members' accounts. A member whose only household was deleted gets a new empty household the next time the app lists their households, right after sign-in.
+- Copies of its recipes that other households saved. They stay as they are, and their link back to the original reads as gone.
+- Comments members wrote on other households' shared cookbooks, and the recipe versions they saved there, which belong to those households.

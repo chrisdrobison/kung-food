@@ -1,6 +1,6 @@
 # food-weights
 
-Builds `src/KungFood.Domain/Data/food-weights.json` (what a cup, a spoon or one of a food weighs, [ADR 0046](../../doc/decisions/0046-food-weights.md)) and `src/KungFood.Domain/Data/food-nutrients.json` (up to eight nutrients per 100 g, [ADR 0152](../../doc/decisions/0152-nutrition-per-serving.md)) from USDA data. The outputs are derived: never edit them by hand, rerun the script.
+Builds `src/KungFood.Domain/Data/food-weights.json` (what a cup, a spoon or one of a food weighs, [ADR 0046](../../doc/decisions/0046-food-weights.md)) and `src/KungFood.Domain/Data/food-nutrients.json` (up to eight nutrients per 100 g, [ADR 0153](../../doc/decisions/0153-nutrition-per-serving.md)) from USDA data. The outputs are derived: never edit them by hand, rerun the script.
 
 ## Source
 

@@ -47,6 +47,10 @@ public sealed class HouseholdFiles(
         CancellationToken cancellationToken = default
     ) => blobs.ReadAsync(householdId, id, cancellationToken);
 
+    /// <summary>Removes every blob the household has. The ledger rows are left: they go with the household's row, so a run again still counts them.</summary>
+    public Task RemoveAllAsync(Guid householdId, CancellationToken cancellationToken = default) =>
+        blobs.RemoveAllAsync(householdId, cancellationToken);
+
     /// <summary>Removes the blob, then its record, even when the blob was already gone. Answers whether the blob was there.</summary>
     public async Task<bool> RemoveAsync(
         Guid householdId,

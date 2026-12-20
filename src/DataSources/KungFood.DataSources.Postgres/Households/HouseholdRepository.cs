@@ -75,6 +75,35 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
         return households;
     }
 
+    public Task<bool> StartIfNoneAsync(
+        Guid accountId,
+        Domain.Households.Household household,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InHouseholdTransactionAsync(
+            household.Id,
+            async () =>
+            {
+                // One start at a time per account, so two asking together find each other's household.
+                var key = $"household-start:{accountId}";
+                await db.Database.ExecuteSqlAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))",
+                    cancellationToken
+                );
+                if (
+                    await db
+                        .HouseholdMembers.IgnoreQueryFilters()
+                        .AnyAsync(m => m.AccountId == accountId, cancellationToken)
+                )
+                    return false;
+
+                db.Households.Add(household.ToRow());
+                await db.SaveChangesAsync(cancellationToken);
+                return true;
+            },
+            cancellationToken
+        );
+
     public Task RenameAsync(
         Guid householdId,
         string name,

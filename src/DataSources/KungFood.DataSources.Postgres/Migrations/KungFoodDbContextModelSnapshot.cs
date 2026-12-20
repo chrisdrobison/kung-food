@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220191157_AddFoodNutrients";
+    public override string LastMigrationId => "20261220203256_AddFoodNutrients";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -966,6 +966,9 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid");
 
                 b.Property<DateTimeOffset?>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("DeletingAt")
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<decimal?>("ModelBudgetUsd")

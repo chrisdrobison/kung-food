@@ -42,4 +42,4 @@ Issue 192, the first slice of epic 14 (the food master, [plan 04](../plans/04-me
 
 Added later: each food has a scale mode in the seed, see [0129](0129-scale-modes-discrete-and-sublinear.md).
 
-Added later: the file moved to `src/KungFood.Domain/Data/`, see [0153](0153-reference-data-in-one-folder.md).
+Added later: the file moved to `src/KungFood.Domain/Data/`, see [0154](0154-reference-data-in-one-folder.md).

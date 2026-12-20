@@ -68,6 +68,38 @@ public class HouseholdsOverTheApi
     }
 
     [Test]
+    public async Task Starting_a_household_for_an_account_with_none_answers_the_households_the_account_has()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<StartHouseholdIfNone>(q => q.AccountId == Alex)
+            .RespondWith(Result.Ok<IReadOnlyList<Household>>([Samsons]));
+
+        var response = await site.Client(Alex).PostAsync("/api/households", null);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var listed = (await response.Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray()
+            .ToList();
+        await Assert
+            .That(listed.Select(h => h.GetProperty("id").GetGuid()))
+            .IsEquivalentTo([Household]);
+        await Assert
+            .That(Sent<StartHouseholdIfNone>(site))
+            .IsEquivalentTo([new StartHouseholdIfNone(Alex)]);
+    }
+
+    [Test]
+    public async Task Starting_a_household_when_nobody_is_signed_in_is_a_401()
+    {
+        using var site = Site();
+
+        var response = await site.Client().PostAsync("/api/households", null);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+        await Assert.That(Sent<StartHouseholdIfNone>(site)).IsEmpty();
+    }
+
+    [Test]
     public async Task Reading_a_household_is_a_200_of_it_for_the_member_who_asked()
     {
         using var site = Site();

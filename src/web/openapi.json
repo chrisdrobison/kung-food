@@ -440,6 +440,93 @@
         }
       }
     },
+    "/api/admin/households/{id}/deletion": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Deletes a suspended household and everything in it: its recipes, photos, files, cookbooks, plans, lists and pantry. Its members keep their accounts, and copies other households saved stay. It cannot be undone. The household is marked as being deleted and a background job does the work; asking again for one being deleted starts the job again. Needs a sign-in of the last 5 minutes.",
+        "operationId": "DeleteHousehold",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The household\u0027s name, to confirm.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHouseholdDeletion"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHouseholdDeletion"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHouseholdDeletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The household is being deleted."
+          },
+          "400": {
+            "description": "The name is not the household\u0027s name.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session\u0027s sign-in is older than 5 minutes or of unknown time: sign in again and repeat.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The household is not suspended.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/households/{id}/budget": {
       "put": {
         "tags": [
@@ -6280,6 +6367,38 @@
         "responses": {
           "200": {
             "description": "The households, with their members. A new account has one, which it owns.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HouseholdSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Households"
+        ],
+        "summary": "Lists the households the signed-in account is a member of, first starting an empty one it owns when it has none, as after the only household it had was deleted. Two at once start one.",
+        "operationId": "StartHouseholdIfNone",
+        "responses": {
+          "200": {
+            "description": "The households, with their members. At least one.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14453,7 +14572,8 @@
           "household-resumed",
           "storage-quota-default-set",
           "household-storage-quota-set",
-          "household-storage-quota-cleared"
+          "household-storage-quota-cleared",
+          "household-deleted"
         ],
         "type": "string",
         "description": "What an instance admin did."
@@ -14518,6 +14638,7 @@
           "hasOwnBudget",
           "createdAt",
           "suspended",
+          "deleting",
           "storageUsedBytes",
           "storageQuotaBytes",
           "hasOwnStorageQuota"
@@ -14610,6 +14731,10 @@
             "type": "boolean",
             "description": "Whether an instance admin has suspended it: its members cannot open it."
           },
+          "deleting": {
+            "type": "boolean",
+            "description": "Whether it is being deleted: it is suspended and cannot be resumed."
+          },
           "storageUsedBytes": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -14653,6 +14778,19 @@
           }
         },
         "description": "A household\u0027s own monthly model budget."
+      },
+      "AdminHouseholdDeletion": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The household\u0027s name, exactly as it is, to confirm."
+          }
+        },
+        "description": "Asks to delete a suspended household."
       },
       "AdminHouseholdList": {
         "required": [
@@ -14721,10 +14859,38 @@
       },
       "AdminOverview": {
         "required": [
-          "instanceAdmins"
+          "accounts",
+          "disabledAccounts",
+          "instanceAdmins",
+          "households",
+          "suspendedHouseholds",
+          "signUpMode",
+          "openSignUpInvites",
+          "storageUsedBytes",
+          "spendUsd",
+          "spendMonthStart",
+          "storageCheck"
         ],
         "type": "object",
         "properties": {
+          "accounts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Every account, disabled ones included.",
+            "format": "int32"
+          },
+          "disabledAccounts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many accounts cannot sign in.",
+            "format": "int32"
+          },
           "instanceAdmins": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -14733,9 +14899,128 @@
             ],
             "description": "How many accounts are instance admins.",
             "format": "int32"
+          },
+          "households": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The households not being deleted.",
+            "format": "int32"
+          },
+          "suspendedHouseholds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of them are suspended.",
+            "format": "int32"
+          },
+          "signUpMode": {
+            "description": "Who may create an account.",
+            "$ref": "#/components/schemas/SignUpMode"
+          },
+          "openSignUpInvites": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The sign-up invites that are unused, unrevoked and unexpired now.",
+            "format": "int32"
+          },
+          "storageUsedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "What every household has stored, exactly, in bytes.",
+            "format": "int64"
+          },
+          "spendUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What every household\u0027s model calls cost this month.",
+            "format": "double"
+          },
+          "spendMonthStart": {
+            "type": "string",
+            "description": "The first instant of that month, in UTC.",
+            "format": "date-time"
+          },
+          "storageCheck": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The latest reconcile of the bucket with the ledger; null when none has run.",
+                "$ref": "#/components/schemas/AdminOverviewStorageCheck"
+              }
+            ]
           }
         },
         "description": "What the admin Overview page counts."
+      },
+      "AdminOverviewStorageCheck": {
+        "required": [
+          "ranAt",
+          "unrecordedCount",
+          "unrecordedBytes",
+          "missingCount",
+          "missingBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "ranAt": {
+            "type": "string",
+            "description": "When it ran.",
+            "format": "date-time"
+          },
+          "unrecordedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Files in the bucket with no ledger entry.",
+            "format": "int32"
+          },
+          "unrecordedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The size of those files, exactly, in bytes.",
+            "format": "int64"
+          },
+          "missingCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Ledger entries with no file.",
+            "format": "int32"
+          },
+          "missingBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The size those entries record, exactly, in bytes.",
+            "format": "int64"
+          }
+        },
+        "description": "What the latest reconcile of the bucket with the ledger found."
       },
       "AdminSettings": {
         "required": [

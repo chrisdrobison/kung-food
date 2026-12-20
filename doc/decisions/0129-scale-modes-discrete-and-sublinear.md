@@ -23,4 +23,4 @@ Fixed and ToTaste modes, a per-line override in the editor, the "or weigh ~75 g"
 
 Added later: see [ADR 0131](0131-fixed-and-to-taste-scale-modes.md) for Fixed and ToTaste.
 
-Added later: the file moved to `src/KungFood.Domain/Data/`, see [0153](0153-reference-data-in-one-folder.md).
+Added later: the file moved to `src/KungFood.Domain/Data/`, see [0154](0154-reference-data-in-one-folder.md).

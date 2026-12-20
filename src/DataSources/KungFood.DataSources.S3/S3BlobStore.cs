@@ -79,6 +79,36 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
         return true;
     }
 
+    public async Task RemoveAllAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var request = new ListObjectsV2Request
+        {
+            BucketName = options.Bucket,
+            Prefix = BlobKeys.PrefixOf(householdId),
+        };
+
+        ListObjectsV2Response page;
+        do
+        {
+            page = await s3.ListObjectsV2Async(request, cancellationToken);
+            if (page.S3Objects is { Count: > 0 } listed)
+                // A page is at most 1,000 keys, which is also the most one delete takes; a failed key throws.
+                await s3.DeleteObjectsAsync(
+                    new DeleteObjectsRequest
+                    {
+                        BucketName = options.Bucket,
+                        Quiet = true,
+                        Objects = [.. listed.Select(o => new KeyVersion { Key = o.Key })],
+                    },
+                    cancellationToken
+                );
+            request.ContinuationToken = page.NextContinuationToken;
+        } while (page.IsTruncated == true);
+    }
+
     private static async Task<byte[]> ContentOf(
         GetObjectResponse response,
         CancellationToken cancellationToken

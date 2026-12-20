@@ -3,7 +3,7 @@ using KungFood.Kitchen;
 namespace KungFood.Domain.Recipes;
 
 /// <summary>
-/// What a recipe's counted lines hold ([ADR 0152](../../../doc/decisions/0152-nutrition-per-serving.md)): per serving when the yield has an
+/// What a recipe's counted lines hold ([ADR 0153](../../../doc/decisions/0153-nutrition-per-serving.md)): per serving when the yield has an
 /// amount, else for the whole recipe. <paramref name="Counted"/> of <paramref name="Lines"/> lines are in it; the others are
 /// <paramref name="NotCounted"/>. Worked out when the recipe is read, never stored.
 /// </summary>

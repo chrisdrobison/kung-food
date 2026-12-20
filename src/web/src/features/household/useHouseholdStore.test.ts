@@ -11,6 +11,8 @@ const own = summary('00000000-0000-4000-8000-00000000000a', 'Casey household', '
 const joined = summary('00000000-0000-4000-8000-00000000000b', 'Alex household', 'Member')
 
 let listed: HouseholdSummary[]
+let started: HouseholdSummary[]
+let calls: string[]
 let reachable: boolean
 let suspendedAnswer = false
 
@@ -22,18 +24,21 @@ function open() {
 
 beforeEach(async () => {
   listed = [own]
+  started = []
+  calls = []
   reachable = true
   suspendedAnswer = false
   api.setConfig({
     baseUrl: 'http://localhost',
-    fetch: (async () => {
+    fetch: (async (request: Request) => {
+      calls.push(`${request.method} ${new URL(request.url).pathname}`)
       if (!reachable) throw new TypeError('Failed to fetch')
       if (suspendedAnswer)
         return Response.json(
           { type: 'urn:kungfood:problem:household-suspended', title: "This household is suspended by the server's admin.", status: 403 },
           { status: 403, headers: { 'Content-Type': 'application/problem+json' } },
         )
-      return Response.json(listed)
+      return Response.json(request.method === 'POST' ? started : listed)
     }) as unknown as typeof fetch,
   })
   await clearOffline()
@@ -47,6 +52,22 @@ describe('the household the app works in', () => {
 
     expect(await store.resolve()).toBe(own.id)
     expect(store.households).toHaveLength(1)
+  })
+
+  it('asks the server to start an empty household when the account has none, and works in it', async () => {
+    listed = []
+    started = [own]
+    const store = open()
+
+    expect(await store.resolve()).toBe(own.id)
+    expect(calls).toEqual(['GET /api/households', 'POST /api/households'])
+    expect(store.households).toEqual([own])
+  })
+
+  it('does not ask for a new household while the account has one', async () => {
+    await open().resolve()
+
+    expect(calls).toEqual(['GET /api/households'])
   })
 
   it('prefers a household the account joined to one it owns when the device has chosen nothing', async () => {

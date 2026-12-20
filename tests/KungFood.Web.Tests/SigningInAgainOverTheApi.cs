@@ -38,7 +38,23 @@ public class SigningInAgainOverTheApi
         using var site = new EdgeOnlySite(cookieSessions: true, clock: clock);
         site.InstanceAdmin(Sam);
         site.Bus.WhenInvokedMessageOf<GetAdminOverview>()
-            .RespondWith(Result.Ok(new AdminOverviewSummary(1)));
+            .RespondWith(
+                Result.Ok(
+                    new AdminOverviewSummary(
+                        1,
+                        0,
+                        1,
+                        1,
+                        0,
+                        KungFood.Domain.Admin.SignUpMode.Open,
+                        0,
+                        0,
+                        0m,
+                        Start,
+                        null
+                    )
+                )
+            );
         site.Bus.WhenInvokedMessageOf<GetAccount>()
             .RespondWith(Result.Ok(new Account(Sam, "sam@example.com", "Sam")));
         var first = await RegisterAsync(site);

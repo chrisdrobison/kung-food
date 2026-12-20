@@ -12,12 +12,35 @@ using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
 using Wolverine;
 using Wolverine.Attributes;
+using Wolverine.ErrorHandling;
+using Wolverine.Runtime.Handlers;
 
 namespace KungFood.Interactors.Admin;
 
 [WolverineHandler]
 public static class AdminHandlers
 {
+    // Wolverine cancels a handler after a minute by default; a household's blobs take longer to list and remove.
+    public static void Configure(HandlerChain chain)
+    {
+        if (chain.MessageType != typeof(DeleteHouseholdData))
+            return;
+
+        chain.ExecutionTimeoutInSeconds = (int)TimeSpan.FromHours(1).TotalSeconds;
+        chain
+            .OnAnyException()
+            .RetryWithCooldown(
+                TimeSpan.FromSeconds(5),
+                TimeSpan.FromSeconds(30),
+                TimeSpan.FromMinutes(2)
+            )
+            .Then.ScheduleRetry(
+                TimeSpan.FromMinutes(10),
+                TimeSpan.FromHours(1),
+                TimeSpan.FromHours(6)
+            );
+    }
+
     public static async Task<Result<bool>> Handle(
         IsInstanceAdmin query,
         IInstanceAdminRepository admins,
@@ -26,9 +49,34 @@ public static class AdminHandlers
 
     public static async Task<Result<AdminOverviewSummary>> Handle(
         GetAdminOverview query,
+        IAdminOverviewRepository overview,
         IInstanceAdminRepository admins,
+        IServerSettingsRepository settings,
+        ISignUpInviteRepository invites,
+        IStorageCheckRepository checks,
+        TimeProvider clock,
         CancellationToken cancellationToken
-    ) => Result.Ok(new AdminOverviewSummary(await admins.CountAsync(cancellationToken)));
+    )
+    {
+        var now = clock.GetUtcNow();
+        var month = new UsageMonth(now);
+        var counts = await overview.CountsAsync(month, cancellationToken);
+        return Result.Ok(
+            new AdminOverviewSummary(
+                counts.Accounts,
+                counts.DisabledAccounts,
+                await admins.CountAsync(cancellationToken),
+                counts.Households,
+                counts.SuspendedHouseholds,
+                await settings.SignUpModeAsync(cancellationToken),
+                (await invites.ListOpenAsync(now, cancellationToken)).Count,
+                counts.StorageUsedBytes,
+                counts.SpendUsd,
+                month.Start,
+                await checks.LatestAsync(StorageCheckKind.Reconcile, cancellationToken)
+            )
+        );
+    }
 
     public static async Task<Result<AdminAccountPage>> Handle(
         ListAdminAccounts query,
@@ -197,6 +245,48 @@ public static class AdminHandlers
                 cancellationToken
             )
         );
+
+    public static async Task<(Result, OutgoingMessages)> Handle(
+        DeleteHousehold command,
+        IAdminHouseholdRepository households,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = time.GetUtcNow();
+        if (!RecentSignIn.Holds(command.SignedInAt, now))
+            return (Result.Fail(new SignInAgain()), []);
+
+        var change = await households.RequestDeletionAsync(
+            command.HouseholdId,
+            command.Name,
+            now,
+            cancellationToken
+        );
+        return change is AdminChange.Changed or AdminChange.Unchanged
+            ? (Result.Ok(), [new DeleteHouseholdData(command.HouseholdId, command.AdminId)])
+            : (Outcome(change), []);
+    }
+
+    public static async Task Handle(
+        DeleteHouseholdData command,
+        IAdminHouseholdRepository households,
+        HouseholdFiles files,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!await households.IsDeletingAsync(command.HouseholdId, cancellationToken))
+            return;
+
+        await files.RemoveAllAsync(command.HouseholdId, cancellationToken);
+        await households.DeleteAsync(
+            command.AdminId,
+            command.HouseholdId,
+            time.GetUtcNow(),
+            cancellationToken
+        );
+    }
 
     public static async Task<Result> Handle(
         RecordSignIn command,
@@ -397,6 +487,8 @@ public static class AdminHandlers
             AdminChange.NoSuchAccount => Result.Fail(new NoSuchAccount()),
             AdminChange.NoSuchHousehold => Result.Fail(new NoSuchHousehold()),
             AdminChange.LastAdmin => Result.Fail(new LastAdmin()),
+            AdminChange.NotSuspended => Result.Fail(new HouseholdNotSuspended()),
+            AdminChange.NameMismatch => Result.Fail(new HouseholdNameMismatch()),
             AdminChange.OwnAccount => Result.Fail(new DisableOwnAccount()),
             _ => throw new ArgumentOutOfRangeException(nameof(change)),
         };

@@ -1,6 +1,6 @@
 namespace KungFood.Kitchen;
 
-/// <summary>How a nutrient is rounded for display, as a label does ([ADR 0152](../../doc/decisions/0152-nutrition-per-serving.md)).</summary>
+/// <summary>How a nutrient is rounded for display, as a label does ([ADR 0153](../../doc/decisions/0153-nutrition-per-serving.md)).</summary>
 public static class NutritionLabel
 {
     private static readonly Rational Half = new(1, 2);

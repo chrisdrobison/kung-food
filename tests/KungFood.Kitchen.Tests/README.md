@@ -17,7 +17,7 @@ Tests of the Kitchen engine: the golden tables, and property tests over scaling,
 
 `UsVolumeDisplayTests.cs` for table-driven display rows, `DisplayBoundsPropertyTests.cs` for a property, `KitchenGenerators.cs` for the CsCheck generators. `FoodWeigherTests.cs` runs the rows of `fixtures/weights/weights.json` and the properties of the weighing rules (`WeightFixtures.cs` reads them, `WeightFixtureRow.cs` is a row; [ADR 0046](../../doc/decisions/0046-food-weights.md)).
 
-`NutritionFixtures` reads `fixtures/nutrition/` and `NutritionTests` runs its rounding and totals rows ([ADR 0152](../../doc/decisions/0152-nutrition-per-serving.md)).
+`NutritionFixtures` reads `fixtures/nutrition/` and `NutritionTests` runs its rounding and totals rows ([ADR 0153](../../doc/decisions/0153-nutrition-per-serving.md)).
 
 ## Run
 

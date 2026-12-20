@@ -31,4 +31,4 @@ A table checked in is read by a pure function, tested without a host, and ships 
 
 Similar foods on the recipe list, in the planner, cook mode, the shopping list or MCP, how to use the similar food or how much, a household's own groups, embeddings, and a model's suggestion (its own issue in epic 24). A model's suggestion was added later: see ADR 0113.
 
-Added later: the file moved to `src/KungFood.Domain/Data/`, see [0153](0153-reference-data-in-one-folder.md).
+Added later: the file moved to `src/KungFood.Domain/Data/`, see [0154](0154-reference-data-in-one-folder.md).

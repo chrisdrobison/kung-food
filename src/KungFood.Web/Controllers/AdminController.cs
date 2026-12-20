@@ -125,6 +125,38 @@ public sealed class AdminController(
         return result.IsSuccess ? NoContent() : Refused(result);
     }
 
+    /// <summary>Deletes a suspended household and everything in it: its recipes, photos, files, cookbooks, plans, lists and pantry. Its members keep their accounts, and copies other households saved stay. It cannot be undone. The household is marked as being deleted and a background job does the work; asking again for one being deleted starts the job again. Needs a sign-in of the last 5 minutes.</summary>
+    /// <param name="id">The household's id.</param>
+    /// <param name="request">The household's name, to confirm.</param>
+    /// <response code="202">The household is being deleted.</response>
+    /// <response code="400">The name is not the household's name.</response>
+    /// <response code="403">The session's sign-in is older than 5 minutes or of unknown time: sign in again and repeat.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.</response>
+    /// <response code="409">The household is not suspended.</response>
+    [HttpPost("households/{id:guid}/deletion", Name = "DeleteHousehold")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> DeleteHousehold(
+        Guid id,
+        AdminHouseholdDeletion request,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new DeleteHousehold(
+                User.AccountId(),
+                id,
+                request.Name,
+                await HttpContext.SignedInAtAsync()
+            ),
+            cancellationToken
+        );
+        return result.IsSuccess ? Accepted() : Refused(result);
+    }
+
     /// <summary>Gives a household its own monthly model budget. 0 turns built-in AI off for it. Saving the budget it already has changes and records nothing.</summary>
     /// <param name="id">The household's id.</param>
     /// <param name="request">The budget, from 0 to 10000 US dollars, in whole cents.</param>
@@ -465,6 +497,14 @@ public sealed class AdminController(
             SignInAgain => StatusCode(
                 Problems.SignInAgain.Status,
                 Problems.SignInAgain.Refusing("Sign in again to continue.")
+            ),
+            HouseholdNotSuspended => StatusCode(
+                Problems.HouseholdNotSuspended.Status,
+                Problems.HouseholdNotSuspended.Refusing("Suspend the household first.")
+            ),
+            HouseholdNameMismatch => StatusCode(
+                Problems.HouseholdNameMismatch.Status,
+                Problems.HouseholdNameMismatch.Refusing("That is not the household's name.")
             ),
             LastAdmin => StatusCode(
                 Problems.LastAdmin.Status,

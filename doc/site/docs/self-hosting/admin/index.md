@@ -33,11 +33,11 @@ It reports whether the account was promoted, was already an admin, or doesn't ex
 
 Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Your account** on all screen sizes. Both open `/admin`.
 
-![The admin Overview page](@site/screenshots/451-instance-admin/overview-desktop.webp)
+![The admin Overview page](@site/screenshots/462-admin-overview/overview-desktop.webp)
 
 `/admin` and `/api/admin` return 404 to non-admins. The pages are:
 
-- **Overview**: admin count.
+- **Overview**: how many accounts and households the server has, the sign-up mode and open invites, this month's model spend, the storage used and the latest [storage check](storage.md#daily-reconciliation).
 - [Accounts](accounts.md): every account.
 - [Households](households.md): every household with size and model spend.
 - [Sign-ups](sign-ups.md): who can create an account.
@@ -55,7 +55,7 @@ Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Yo
 
 ## Activity
 
-**Activity** is the admin audit log, newest first: time, admin, action and target. It records admin grants and revocations, account disabling and enabling, sign-up mode changes, sign-up invites, budget and storage quota changes, and household suspension. Emails are stored as they were at the time, so entries stay readable after an account is deleted. Click an admin or target to filter by it. Actions that change nothing, such as granting admin to an existing admin, aren't recorded.
+**Activity** is the admin audit log, newest first: time, admin, action and target. It records admin grants and revocations, account disabling and enabling, sign-up mode changes, sign-up invites, budget and storage quota changes, and household suspension and deletion. Emails are stored as they were at the time, so entries stay readable after an account is deleted. Click an admin or target to filter by it. Actions that change nothing, such as granting admin to an existing admin, aren't recorded.
 
 ![The admin Activity page](@site/screenshots/453-audit-log-grant-admin/activity-desktop.webp)
 

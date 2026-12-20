@@ -39,7 +39,7 @@ A flat folder, one type per file: `Quantity.cs`, `Rational.cs`, `UsVolumeDisplay
 
 ## Nutrition
 
-`NutritionCalculator.Total(lines, servings)` adds up what counted lines hold ([ADR 0152](../../doc/decisions/0152-nutrition-per-serving.md)): each `NutritionLine` is grams and a food's `FoodNutrients` per 100 g (each of the eight `Nutrient`s optional), the sum is `grams × amount / 100` per nutrient, divided by the servings when given, in label order, with a `Partial` mark when a counted line's food has no value for the nutrient and nothing for a nutrient no line has. `NutritionLabel.Shown(nutrient, amount)` rounds an amount as a label does, for display only, halves up, and gives the text (`240`, `2.5`). There is no TypeScript port: the browser shows the API's numbers. Golden rows: `src/fixtures/kitchen/nutrition/`.
+`NutritionCalculator.Total(lines, servings)` adds up what counted lines hold ([ADR 0153](../../doc/decisions/0153-nutrition-per-serving.md)): each `NutritionLine` is grams and a food's `FoodNutrients` per 100 g (each of the eight `Nutrient`s optional), the sum is `grams × amount / 100` per nutrient, divided by the servings when given, in label order, with a `Partial` mark when a counted line's food has no value for the nutrient and nothing for a nutrient no line has. `NutritionLabel.Shown(nutrient, amount)` rounds an amount as a label does, for display only, halves up, and gives the text (`240`, `2.5`). There is no TypeScript port: the browser shows the API's numbers. Golden rows: `src/fixtures/kitchen/nutrition/`.
 
 ## What a recipe takes from a stock
 

@@ -6,7 +6,27 @@ namespace KungFood.Web.Mapping;
 internal static class AdminMapping
 {
     public static AdminOverview ToDetail(this AdminOverviewSummary summary) =>
-        new(summary.InstanceAdmins);
+        new(
+            summary.Accounts,
+            summary.DisabledAccounts,
+            summary.InstanceAdmins,
+            summary.Households,
+            summary.SuspendedHouseholds,
+            summary.SignUpMode.ToContract(),
+            summary.OpenSignUpInvites,
+            summary.StorageUsedBytes,
+            summary.SpendUsd,
+            summary.SpendMonthStart,
+            summary.LatestStorageCheck is { } check
+                ? new AdminOverviewStorageCheck(
+                    check.RanAt,
+                    check.UnrecordedCount,
+                    check.UnrecordedBytes,
+                    check.MissingCount,
+                    check.MissingBytes
+                )
+                : null
+        );
 
     public static AdminAccountList ToList(this Domain.Admin.AdminAccountPage page) =>
         new([.. page.Accounts.Select(ToContract)], page.Total, page.Page, page.PageSize);
@@ -30,6 +50,7 @@ internal static class AdminMapping
                     h.HasOwnBudget,
                     h.CreatedAt,
                     h.Suspended,
+                    h.Deleting,
                     h.StorageUsedBytes,
                     h.StorageQuotaBytes,
                     h.HasOwnStorageQuota
@@ -112,6 +133,7 @@ internal static class AdminMapping
                     AdminActionKind.HouseholdStorageQuotaSet,
                 Domain.Admin.AdminActionKind.HouseholdStorageQuotaCleared =>
                     AdminActionKind.HouseholdStorageQuotaCleared,
+                Domain.Admin.AdminActionKind.HouseholdDeleted => AdminActionKind.HouseholdDeleted,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetKind switch

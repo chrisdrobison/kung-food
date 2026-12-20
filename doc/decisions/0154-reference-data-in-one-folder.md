@@ -1,10 +1,10 @@
-# 0153: Reference data in one folder, and the USDA download fetched by a build target
+# 0154: Reference data in one folder, and the USDA download fetched by a build target
 
 Date: 2026-12-20. Status: accepted.
 
 ## Context
 
-The app reads six checked-in data files: four written by hand (`foods.json`, `food-usda.json`, `substitutes.json`, `similar-foods.json`) and two generated from the USDA SR Legacy download (`food-weights.json`, `food-nutrients.json`). They sat in `Foods/` and `Pantry/` of the Domain, and the USDA download was a manual step described in a README ([ADR 0046](0046-food-weights.md), [ADR 0152](0152-nutrition-per-serving.md)).
+The app reads six checked-in data files: four written by hand (`foods.json`, `food-usda.json`, `substitutes.json`, `similar-foods.json`) and two generated from the USDA SR Legacy download (`food-weights.json`, `food-nutrients.json`). They sat in `Foods/` and `Pantry/` of the Domain, and the USDA download was a manual step described in a README ([ADR 0046](0046-food-weights.md), [ADR 0153](0153-nutrition-per-serving.md)).
 
 ## Decision
 

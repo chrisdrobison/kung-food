@@ -252,7 +252,7 @@ export type AdminActionEntry = {
 /**
  * What an instance admin did.
  */
-export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared' | 'household-suspended' | 'household-resumed' | 'storage-quota-default-set' | 'household-storage-quota-set' | 'household-storage-quota-cleared';
+export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared' | 'household-suspended' | 'household-resumed' | 'storage-quota-default-set' | 'household-storage-quota-set' | 'household-storage-quota-cleared' | 'household-deleted';
 
 /**
  * One page of the admin activity log.
@@ -329,6 +329,10 @@ export type AdminHousehold = {
      */
     suspended: boolean;
     /**
+     * Whether it is being deleted: it is suspended and cannot be resumed.
+     */
+    deleting: boolean;
+    /**
      * What its photos, files and archives take, exactly, in bytes.
      */
     storageUsedBytes: number | string;
@@ -350,6 +354,16 @@ export type AdminHouseholdBudget = {
      * From 0 to 10000, in whole cents. 0 turns built-in AI off for the household.
      */
     usd: number | string;
+};
+
+/**
+ * Asks to delete a suspended household.
+ */
+export type AdminHouseholdDeletion = {
+    /**
+     * The household's name, exactly as it is, to confirm.
+     */
+    name: string;
 };
 
 /**
@@ -389,9 +403,72 @@ export type AdminHouseholdStorageQuota = {
  */
 export type AdminOverview = {
     /**
+     * Every account, disabled ones included.
+     */
+    accounts: number | string;
+    /**
+     * How many accounts cannot sign in.
+     */
+    disabledAccounts: number | string;
+    /**
      * How many accounts are instance admins.
      */
     instanceAdmins: number | string;
+    /**
+     * The households not being deleted.
+     */
+    households: number | string;
+    /**
+     * How many of them are suspended.
+     */
+    suspendedHouseholds: number | string;
+    /**
+     * Who may create an account.
+     */
+    signUpMode: SignUpMode;
+    /**
+     * The sign-up invites that are unused, unrevoked and unexpired now.
+     */
+    openSignUpInvites: number | string;
+    /**
+     * What every household has stored, exactly, in bytes.
+     */
+    storageUsedBytes: number | string;
+    /**
+     * What every household's model calls cost this month.
+     */
+    spendUsd: number | string;
+    /**
+     * The first instant of that month, in UTC.
+     */
+    spendMonthStart: string;
+    storageCheck: null | AdminOverviewStorageCheck;
+};
+
+/**
+ * What the latest reconcile of the bucket with the ledger found.
+ */
+export type AdminOverviewStorageCheck = {
+    /**
+     * When it ran.
+     */
+    ranAt: string;
+    /**
+     * Files in the bucket with no ledger entry.
+     */
+    unrecordedCount: number | string;
+    /**
+     * The size of those files, exactly, in bytes.
+     */
+    unrecordedBytes: number | string;
+    /**
+     * Ledger entries with no file.
+     */
+    missingCount: number | string;
+    /**
+     * The size those entries record, exactly, in bytes.
+     */
+    missingBytes: number | string;
 };
 
 /**
@@ -4909,6 +4986,49 @@ export type SuspendHouseholdResponses = {
 
 export type SuspendHouseholdResponse = SuspendHouseholdResponses[keyof SuspendHouseholdResponses];
 
+export type DeleteHouseholdData = {
+    /**
+     * The household's name, to confirm.
+     */
+    body: AdminHouseholdDeletion;
+    path: {
+        /**
+         * The household's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/households/{id}/deletion';
+};
+
+export type DeleteHouseholdErrors = {
+    /**
+     * The name is not the household's name.
+     */
+    400: ProblemDetails;
+    /**
+     * The session's sign-in is older than 5 minutes or of unknown time: sign in again and repeat.
+     */
+    403: ProblemDetails;
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * The household is not suspended.
+     */
+    409: ProblemDetails;
+};
+
+export type DeleteHouseholdError = DeleteHouseholdErrors[keyof DeleteHouseholdErrors];
+
+export type DeleteHouseholdResponses = {
+    /**
+     * The household is being deleted.
+     */
+    202: unknown;
+};
+
 export type ClearHouseholdBudgetData = {
     body?: never;
     path: {
@@ -8275,6 +8395,31 @@ export type ListHouseholdsResponses = {
 };
 
 export type ListHouseholdsResponse = ListHouseholdsResponses[keyof ListHouseholdsResponses];
+
+export type StartHouseholdIfNoneData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/households';
+};
+
+export type StartHouseholdIfNoneErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+};
+
+export type StartHouseholdIfNoneError = StartHouseholdIfNoneErrors[keyof StartHouseholdIfNoneErrors];
+
+export type StartHouseholdIfNoneResponses = {
+    /**
+     * The households, with their members. At least one.
+     */
+    200: Array<HouseholdSummary>;
+};
+
+export type StartHouseholdIfNoneResponse = StartHouseholdIfNoneResponses[keyof StartHouseholdIfNoneResponses];
 
 export type GetHouseholdData = {
     body?: never;

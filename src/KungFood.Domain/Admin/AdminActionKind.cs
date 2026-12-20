@@ -19,4 +19,5 @@ public enum AdminActionKind
     StorageQuotaDefaultSet,
     HouseholdStorageQuotaSet,
     HouseholdStorageQuotaCleared,
+    HouseholdDeleted,
 }
