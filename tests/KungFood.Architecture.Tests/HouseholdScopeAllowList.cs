@@ -131,6 +131,12 @@ public static class HouseholdScopeAllowList
                 "Suspends the household it names, for an instance admin, who is not a member of it and never reads its content.",
             [typeof(ResumeHousehold)] =
                 "Resumes the household it names, for an instance admin, who is not a member of it and never reads its content.",
+            [typeof(DeleteHousehold)] =
+                "Deletes the household it names, for an instance admin, who is not a member of it and never reads its content.",
+            [typeof(DeleteHouseholdData)] =
+                "The job that deletes the household an instance admin asked to delete; it runs above the household, which has no members who may act in it, and removes its content without reading it.",
+            [typeof(StartHouseholdIfNone)] =
+                "Starts a household for an account that belongs to none, so it cannot start inside one.",
             [typeof(CheckSignIn)] =
                 "Asked when a person signs in and on every request of their session; the account belongs to a person, not to a household.",
             [typeof(RecordSignIn)] =
@@ -292,6 +298,11 @@ public static class HouseholdScopeAllowList
             typeof(IHouseholdRepository),
             nameof(IHouseholdRepository.ForAccountAsync),
             "Finds the households of one account, so it cannot be given one."
+        ),
+        new(
+            typeof(IHouseholdRepository),
+            nameof(IHouseholdRepository.StartIfNoneAsync),
+            "Starts a household for an account that belongs to none, so the account's memberships are asked across households."
         ),
         new(
             typeof(IInvitationRepository),

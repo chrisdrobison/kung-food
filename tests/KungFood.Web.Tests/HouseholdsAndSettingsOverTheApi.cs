@@ -40,6 +40,7 @@ public class HouseholdsAndSettingsOverTheApi
                                 false,
                                 Made,
                                 true,
+                                false,
                                 212_000_000,
                                 null,
                                 true
@@ -77,6 +78,7 @@ public class HouseholdsAndSettingsOverTheApi
                 "hasOwnBudget",
                 "createdAt",
                 "suspended",
+                "deleting",
                 "storageUsedBytes",
                 "storageQuotaBytes",
                 "hasOwnStorageQuota",
@@ -333,6 +335,10 @@ public class HouseholdsAndSettingsOverTheApi
         );
         var delete = await client.DeleteAsync($"/api/admin/households/{id}/budget");
         var suspend = await client.PutAsync($"/api/admin/households/{id}/suspended", null);
+        var deletion = await client.PostAsJsonAsync(
+            $"/api/admin/households/{id}/deletion",
+            new { name = "Alder" }
+        );
         var resume = await client.DeleteAsync($"/api/admin/households/{id}/suspended");
         var read = await client.GetAsync("/api/admin/settings");
         var save = await client.PutAsJsonAsync(
@@ -346,13 +352,26 @@ public class HouseholdsAndSettingsOverTheApi
         var unquota = await client.DeleteAsync($"/api/admin/households/{id}/storage-quota");
 
         foreach (
-            var response in new[] { list, put, delete, suspend, resume, read, save, quota, unquota }
+            var response in new[]
+            {
+                list,
+                put,
+                delete,
+                suspend,
+                resume,
+                deletion,
+                read,
+                save,
+                quota,
+                unquota,
+            }
         )
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(Sent<ListAdminHouseholds>(site)).IsEmpty();
         await Assert.That(Sent<SetHouseholdModelBudget>(site)).IsEmpty();
         await Assert.That(Sent<SuspendHousehold>(site)).IsEmpty();
         await Assert.That(Sent<ResumeHousehold>(site)).IsEmpty();
+        await Assert.That(Sent<DeleteHousehold>(site)).IsEmpty();
         await Assert.That(Sent<GetServerSettings>(site)).IsEmpty();
         await Assert.That(Sent<SetServerSettings>(site)).IsEmpty();
         await Assert.That(Sent<SetHouseholdStorageQuota>(site)).IsEmpty();

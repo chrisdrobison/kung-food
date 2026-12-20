@@ -48,6 +48,34 @@ internal sealed class OAuthConnectionRepository(
         return true;
     }
 
+    public async Task EndOfHouseholdAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var wanted = householdId.ToString();
+        var grants = await db.Set<OAuthGrant>()
+            .AsNoTracking()
+            .Where(g =>
+                g.Status == Statuses.Valid && g.Properties != null && g.Properties.Contains(wanted)
+            )
+            .Select(g => new { g.Id, g.Properties })
+            .ToListAsync(cancellationToken);
+
+        foreach (var grant in grants)
+        {
+            using var properties = JsonDocument.Parse(grant.Properties!);
+            if (
+                properties.RootElement.TryGetProperty(
+                    OAuthGrantProperties.Household,
+                    out var household
+                )
+                && household.GetString() == wanted
+            )
+                await RevokeAsync(grant.Id.ToString(), cancellationToken);
+        }
+    }
+
     public async Task EndAllExceptAsync(
         Guid accountId,
         string clientId,
@@ -68,12 +96,14 @@ internal sealed class OAuthConnectionRepository(
     )
     {
         foreach (var connection in connections.ToList())
-        {
-            var id = connection.Id.ToString();
-            if (await authorizations.FindByIdAsync(id, cancellationToken) is { } authorization)
-                await authorizations.TryRevokeAsync(authorization, cancellationToken);
-            await tokens.RevokeByAuthorizationIdAsync(id, cancellationToken);
-        }
+            await RevokeAsync(connection.Id.ToString(), cancellationToken);
+    }
+
+    private async Task RevokeAsync(string id, CancellationToken cancellationToken)
+    {
+        if (await authorizations.FindByIdAsync(id, cancellationToken) is { } authorization)
+            await authorizations.TryRevokeAsync(authorization, cancellationToken);
+        await tokens.RevokeByAuthorizationIdAsync(id, cancellationToken);
     }
 
     // One per valid authorization; one with no household on it, which only a slice-A grant lacks, is not a connection.

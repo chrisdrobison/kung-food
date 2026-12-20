@@ -19,3 +19,5 @@ Issue 476. A self-hoster on Google Cloud or Firebase should keep photos in a buc
 1. The AppHost runs `fsouza/fake-gcs-server` as `gcs` and the integration tier runs `BlobStoreContract` and `BlobInventoryContract` against it. The API in the AppHost and `deploy/compose.yaml` stay on S3.
 2. Nothing has run against a real Google bucket; an emulator can differ from Google in details the contracts do not show.
 3. The two stores share keys, so a bucket-to-bucket copy should work; it is not tried or documented.
+
+Added later: see [ADR 0152](0152-deleting-a-household.md).

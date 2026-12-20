@@ -55,7 +55,7 @@ Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Yo
 
 ## Activity
 
-**Activity** is the admin audit log, newest first: time, admin, action and target. It records admin grants and revocations, account disabling and enabling, sign-up mode changes, sign-up invites, budget and storage quota changes, and household suspension. Emails are stored as they were at the time, so entries stay readable after an account is deleted. Click an admin or target to filter by it. Actions that change nothing, such as granting admin to an existing admin, aren't recorded.
+**Activity** is the admin audit log, newest first: time, admin, action and target. It records admin grants and revocations, account disabling and enabling, sign-up mode changes, sign-up invites, budget and storage quota changes, and household suspension and deletion. Emails are stored as they were at the time, so entries stay readable after an account is deleted. Click an admin or target to filter by it. Actions that change nothing, such as granting admin to an existing admin, aren't recorded.
 
 ![The admin Activity page](@site/screenshots/453-audit-log-grant-admin/activity-desktop.webp)
 

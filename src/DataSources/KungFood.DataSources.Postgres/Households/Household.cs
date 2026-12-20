@@ -15,5 +15,7 @@ public sealed class Household
 
     public DateTimeOffset? SuspendedAt { get; set; }
 
+    public DateTimeOffset? DeletingAt { get; set; }
+
     public List<Member> Members { get; set; } = [];
 }

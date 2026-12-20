@@ -30,6 +30,7 @@ internal static class AdminMapping
                     h.HasOwnBudget,
                     h.CreatedAt,
                     h.Suspended,
+                    h.Deleting,
                     h.StorageUsedBytes,
                     h.StorageQuotaBytes,
                     h.HasOwnStorageQuota
@@ -112,6 +113,7 @@ internal static class AdminMapping
                     AdminActionKind.HouseholdStorageQuotaSet,
                 Domain.Admin.AdminActionKind.HouseholdStorageQuotaCleared =>
                     AdminActionKind.HouseholdStorageQuotaCleared,
+                Domain.Admin.AdminActionKind.HouseholdDeleted => AdminActionKind.HouseholdDeleted,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetKind switch

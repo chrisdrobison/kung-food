@@ -1,4 +1,4 @@
-import { clearHouseholdBudget, clearHouseholdStorageQuota, listAdminHouseholds, setHouseholdStorageQuota, resumeHousehold, setHouseholdBudget, suspendHousehold, type AdminHouseholdList } from '@/api'
+import { clearHouseholdBudget, deleteHousehold, clearHouseholdStorageQuota, listAdminHouseholds, setHouseholdStorageQuota, resumeHousehold, setHouseholdBudget, suspendHousehold, type AdminHouseholdList } from '@/api'
 
 export type HouseholdSort = 'newest' | 'spend' | 'storage'
 
@@ -25,3 +25,5 @@ export async function clearOwnStorageQuota(householdId: string): Promise<void> {
 export const suspend = (householdId: string) => suspendHousehold({ path: { id: householdId } })
 
 export const resume = (householdId: string) => resumeHousehold({ path: { id: householdId } })
+
+export const deleteForever = (householdId: string, name: string) => deleteHousehold({ path: { id: householdId }, body: { name } })
