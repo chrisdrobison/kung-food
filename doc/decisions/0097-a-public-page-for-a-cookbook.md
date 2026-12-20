@@ -42,3 +42,4 @@ A public link for one recipe, an expiry date, choosing what is shown, how often 
 6. **A client-rendered page.** A message preview, a browser with no script and a search crawler all see nothing.
 
 Added later: the page shows the recipes under their section's heading, see [0101](0101-sections-in-a-cookbook.md).
+Added later: the household's own print page reuses the renderer, see [0151](0151-printing-a-cookbook.md).

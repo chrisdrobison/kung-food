@@ -280,7 +280,7 @@ describe('a cookbook page', () => {
     await vi.waitFor(() => expect(app.root.querySelector('h1')!.firstChild!.textContent!.trim()).toBe('Busy nights'))
   })
 
-  it('keeps Edit, New section, Find duplicates, Change order, Share and Delete in the cookbook menu, with Delete last', async () => {
+  it('keeps Edit, New section, Find duplicates, Change order, Share, Print and Delete in the cookbook menu, with Delete last', async () => {
     const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
 
     await openMenu(bookMenu(app))
@@ -291,8 +291,28 @@ describe('a cookbook page', () => {
       'Find duplicates',
       'Change order',
       'Share',
+      'Print',
       'Delete cookbook',
     ])
+  })
+
+  it('opens the print page of the cookbook in a new tab from the menu', async () => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+    const app = await open(`/cookbooks/${bakeId}`, {}, 'Lentil soup')
+
+    await chooseFromMenu(bookMenu(app), 'Print')
+
+    expect(opened).toHaveBeenCalledWith(`/api/households/${householdId}/cookbooks/${bakeId}/print`, '_blank')
+    opened.mockRestore()
+  })
+
+  it('does not offer Print for a cookbook with no recipes', async () => {
+    cookbook = { ...cookbook, recipes: [] }
+    const app = await open(`/cookbooks/${bakeId}`, {}, 'Weeknights')
+
+    await openMenu(bookMenu(app))
+
+    expect(entryNamed('Print')).toBeUndefined()
   })
 
   it('does not offer Change order for a cookbook with fewer than two recipes', async () => {

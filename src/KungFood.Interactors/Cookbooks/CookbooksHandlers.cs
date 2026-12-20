@@ -3,6 +3,7 @@ using KungFood.Application.Cookbooks;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Cookbooks;
 using KungFood.Domain.Models;
+using KungFood.Domain.RecipePhotos;
 using KungFood.Interactors.Models;
 using KungFood.Repositories;
 using Wolverine.Attributes;
@@ -43,6 +44,39 @@ public static class CookbooksHandlers
                     photos,
                     cancellationToken
                 )
+            )
+        );
+    }
+
+    public static async Task<Result<PrintedCookbook>> Handle(
+        PrintCookbook query,
+        ICookbookRepository cookbooks,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        if (
+            await cookbooks.FindAsync(householdId, query.CookbookId, cancellationToken)
+            is not { } cookbook
+        )
+            return Result.Fail<PrintedCookbook>(new NoSuchCookbook());
+
+        var byId = (
+            await recipes.ListByIdsAsync(householdId, cookbook.RecipeIds, cancellationToken)
+        ).ToDictionary(r => r.Id);
+        var ready = (await photos.ListAsync(householdId, cancellationToken))
+            .Where(p => p.State == RecipePhotoState.Ready)
+            .ToDictionary(p => p.RecipeId);
+        return Result.Ok(
+            new PrintedCookbook(
+                cookbook,
+                [
+                    .. cookbook
+                        .RecipeIds.Where(byId.ContainsKey)
+                        .Select(id => byId[id] with { Photo = ready.GetValueOrDefault(id) }),
+                ]
             )
         );
     }
