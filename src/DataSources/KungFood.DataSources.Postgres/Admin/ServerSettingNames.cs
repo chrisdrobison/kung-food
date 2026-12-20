@@ -1,0 +1,26 @@
+using KungFood.Domain.Admin;
+
+namespace KungFood.DataSources.Postgres.Admin;
+
+// The words the ServerSettings table keeps.
+internal static class ServerSettingNames
+{
+    public const string Open = "open";
+    public const string InviteOnly = "invite-only";
+
+    public static string Of(SignUpMode mode) =>
+        mode switch
+        {
+            SignUpMode.Open => Open,
+            SignUpMode.InviteOnly => InviteOnly,
+            _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+        };
+
+    public static SignUpMode SignUpModeOf(string word) =>
+        word switch
+        {
+            Open => SignUpMode.Open,
+            InviteOnly => SignUpMode.InviteOnly,
+            _ => throw new InvalidOperationException($"Unknown sign-up mode '{word}'."),
+        };
+}

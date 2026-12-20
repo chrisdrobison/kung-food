@@ -28,7 +28,7 @@ No real model was called while building this. The instructions, the guards and t
 
 ## Not built
 
-Counts and amounts from a photo, crops of a region of a photo, a confidence per food, barcode capture (added later: see [0141](0141-barcode-scan-into-the-pantry.md)), receipt capture, an MCP tool, and any measure of accuracy on real shelves. Added later: a first check was made, see below.
+Counts and amounts from a photo, crops of a region of a photo, a confidence per food, barcode capture (added later: see [0142](0142-barcode-scan-into-the-pantry.md)), receipt capture, an MCP tool, and any measure of accuracy on real shelves. Added later: a first check was made, see below.
 
 ## Not chosen
 

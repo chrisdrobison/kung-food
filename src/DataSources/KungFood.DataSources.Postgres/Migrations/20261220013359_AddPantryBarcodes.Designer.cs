@@ -15,8 +15,8 @@ using NpgsqlTypes;
 namespace KungFood.DataSources.Postgres.Migrations;
 
 [DbContext(typeof(KungFoodDbContext))]
-[Migration("20261220001617_AddPantryBarcodes")]
-partial class _20261220001617_AddPantryBarcodes
+[Migration("20261220013359_AddPantryBarcodes")]
+partial class _20261220013359_AddPantryBarcodes
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -306,6 +306,27 @@ partial class _20261220001617_AddPantryBarcodes
                 b.HasIndex("GrantedBy");
 
                 b.ToTable("InstanceAdmins");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Admin.ServerSettings", b =>
+            {
+                b.Property<short>("Id")
+                    .HasColumnType("smallint");
+
+                b.Property<string>("SignUpMode")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("open");
+
+                b.HasKey("Id");
+
+                b.ToTable("ServerSettings", t =>
+                    {
+                        t.HasCheckConstraint("CK_ServerSettings_OneRow", "\"Id\" = 1");
+
+                        t.HasCheckConstraint("CK_ServerSettings_SignUpMode", "\"SignUpMode\" IN ('open', 'invite-only')");
+                    });
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.ArchiveRestores.ArchiveRestore", b =>

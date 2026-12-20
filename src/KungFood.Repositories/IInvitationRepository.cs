@@ -28,10 +28,17 @@ public interface IInvitationRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Whether an invitation with this token hash is unused, not revoked and not expired at <paramref name="now"/>. Changes nothing.</summary>
+    Task<bool> IsUsableAsync(
+        byte[] tokenHash,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>
     /// Uses the invitation with this token hash and makes the account a Member of its household, in one step that only one
     /// caller can win. Null, with nothing changed, when no open invitation has the hash. An account that already belongs
-    /// keeps its role and the invitation stays open.
+    /// keeps its role and the invitation stays open. An account that used this invitation and still belongs gets its household again.
     /// </summary>
     Task<InvitationAcceptance?> AcceptAsync(
         byte[] tokenHash,

@@ -14,6 +14,22 @@ internal static class AdminMapping
     public static AdminActionList ToList(this Domain.Admin.AdminActionPage page) =>
         new([.. page.Entries.Select(ToContract)], page.Total, page.Page, page.PageSize);
 
+    public static SignUpMode ToContract(this Domain.Admin.SignUpMode mode) =>
+        mode switch
+        {
+            Domain.Admin.SignUpMode.Open => SignUpMode.Open,
+            Domain.Admin.SignUpMode.InviteOnly => SignUpMode.InviteOnly,
+            _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+        };
+
+    public static Domain.Admin.SignUpMode ToDomain(this SignUpMode mode) =>
+        mode switch
+        {
+            SignUpMode.Open => Domain.Admin.SignUpMode.Open,
+            SignUpMode.InviteOnly => Domain.Admin.SignUpMode.InviteOnly,
+            _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+        };
+
     private static Contracts.AdminActionEntry ToContract(
         this Domain.Admin.AdminActionEntry entry
     ) =>
@@ -27,11 +43,14 @@ internal static class AdminMapping
                 Domain.Admin.AdminActionKind.AdminRevoked => AdminActionKind.AdminRevoked,
                 Domain.Admin.AdminActionKind.AccountDisabled => AdminActionKind.AccountDisabled,
                 Domain.Admin.AdminActionKind.AccountEnabled => AdminActionKind.AccountEnabled,
+                Domain.Admin.AdminActionKind.SignUpsClosed => AdminActionKind.SignUpsClosed,
+                Domain.Admin.AdminActionKind.SignUpsOpened => AdminActionKind.SignUpsOpened,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetKind switch
             {
                 Domain.Admin.AdminTargetKind.Account => AdminTargetKind.Account,
+                Domain.Admin.AdminTargetKind.Server => AdminTargetKind.Server,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetId,

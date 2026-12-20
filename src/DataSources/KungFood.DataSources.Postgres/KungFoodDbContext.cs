@@ -42,6 +42,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<AdminAction> AdminActions => Set<AdminAction>();
 
+    public DbSet<ServerSettings> ServerSettings => Set<ServerSettings>();
+
     public DbSet<Passkey> Passkeys => Set<Passkey>();
 
     public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
@@ -200,6 +202,21 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(a => a.GrantedBy)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ServerSettings>(settings =>
+        {
+            settings.ToTable("ServerSettings", table =>
+            {
+                table.HasCheckConstraint("CK_ServerSettings_OneRow", "\"Id\" = 1");
+                table.HasCheckConstraint(
+                    "CK_ServerSettings_SignUpMode",
+                    $"\"SignUpMode\" IN ('{ServerSettingNames.Open}', '{ServerSettingNames.InviteOnly}')"
+                );
+            });
+            settings.HasKey(s => s.Id);
+            settings.Property(s => s.Id).ValueGeneratedNever();
+            settings.Property(s => s.SignUpMode).HasDefaultValue(ServerSettingNames.Open);
         });
 
         modelBuilder.Entity<AdminAction>(action =>

@@ -2,6 +2,7 @@ using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Accounts;
 using KungFood.Application.Admin;
+using KungFood.Application.Invitations;
 using KungFood.Contracts;
 using KungFood.Domain.Accounts;
 using KungFood.Web.Auth;
@@ -26,16 +27,21 @@ public sealed class AuthController(
 ) : ControllerBase
 {
     private const string Json = "application/json";
+    private const string InvitationHeader = "X-KF-Invitation";
 
     /// <summary>Checks a would-be account and returns the WebAuthn options for creating its passkey.</summary>
     /// <param name="request">The email and display name to register.</param>
     /// <response code="200">The WebAuthn credential creation options, a JSON object for the browser to pass to <c>navigator.credentials.create</c>.</response>
     /// <response code="400">The email or display name is not usable, or the request header is missing.</response>
+    /// <response code="403">The server is invite only and no invitation was sent.</response>
+    /// <response code="404">The invitation is unknown, expired, already used or revoked. The four are the same response.</response>
     /// <response code="409">An account already uses that email.</response>
     [HttpPost("register/begin", Name = "BeginRegistration")]
     [AllowAnonymous]
     [ProducesResponseType<JsonElement>(StatusCodes.Status200OK, Json)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult<JsonElement>> BeginRegistration(
         NewAccount request,
@@ -43,7 +49,11 @@ public sealed class AuthController(
     )
     {
         var started = await bus.InvokeAsync<Result<Account>>(
-            new StartRegistration(request.Email ?? "", request.DisplayName ?? ""),
+            new StartRegistration(
+                request.Email ?? "",
+                request.DisplayName ?? "",
+                request.Invitation
+            ),
             cancellationToken
         );
         if (started.IsFailed)
@@ -61,19 +71,25 @@ public sealed class AuthController(
         return Content(options, Json);
     }
 
-    /// <summary>Verifies the new passkey, creates the account and signs it in.</summary>
+    /// <summary>Verifies the new passkey, creates the account and signs it in. With an invitation the account joins that household and the invitation is used.</summary>
     /// <param name="credential">The credential as the browser serialised it, from <c>PublicKeyCredential.toJSON()</c>.</param>
+    /// <param name="invitation">The token of the household invitation sent when the registration began, if any. A header, so it is in no address.</param>
     /// <response code="200">The account, now signed in.</response>
     /// <response code="400">The passkey was not accepted, the account's details no longer pass, or the request header is missing.</response>
+    /// <response code="403">The server became invite only since the registration began and no invitation was sent.</response>
+    /// <response code="404">The invitation is unknown, expired, already used or revoked. The four are the same response.</response>
     /// <response code="409">An account has taken that email since the registration began.</response>
     [HttpPost("register/finish", Name = "FinishRegistration")]
     [AllowAnonymous]
     [Consumes(Json)]
     [ProducesResponseType<AccountSummary>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult<AccountSummary>> FinishRegistration(
         [FromBody] JsonElement credential,
+        [FromHeader(Name = InvitationHeader)] string? invitation,
         CancellationToken cancellationToken
     )
     {
@@ -96,7 +112,8 @@ public sealed class AuthController(
                 id,
                 attestation.UserEntity.Name,
                 attestation.UserEntity.DisplayName,
-                attestation.Passkey.ToDomain()
+                attestation.Passkey.ToDomain(),
+                invitation
             ),
             cancellationToken
         );
@@ -152,15 +169,19 @@ public sealed class AuthController(
             : Refuse(Problems.SignInFailed, "That passkey did not sign you in.");
     }
 
-    /// <summary>Creates an account with an email and a password, with the household it owns, and signs it in.</summary>
-    /// <param name="request">The email, display name and password.</param>
+    /// <summary>Creates an account with an email and a password and signs it in. It starts a household it owns, or with an invitation joins that household.</summary>
+    /// <param name="request">The email, display name and password, and the invitation if there is one.</param>
     /// <response code="200">The account, now signed in.</response>
     /// <response code="400">The email, display name or password is not usable, or the request header is missing.</response>
+    /// <response code="403">The server is invite only and no invitation was sent.</response>
+    /// <response code="404">The invitation is unknown, expired, already used or revoked. The four are the same response.</response>
     /// <response code="409">An account already uses that email.</response>
     [HttpPost("register/password", Name = "RegisterWithPassword")]
     [AllowAnonymous]
     [ProducesResponseType<AccountSummary>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult<AccountSummary>> RegisterWithPassword(
         PasswordRegistration request,
@@ -168,7 +189,11 @@ public sealed class AuthController(
     )
     {
         var started = await bus.InvokeAsync<Result<Account>>(
-            new StartRegistration(request.Email ?? "", request.DisplayName ?? ""),
+            new StartRegistration(
+                request.Email ?? "",
+                request.DisplayName ?? "",
+                request.Invitation
+            ),
             cancellationToken
         );
         if (started.IsFailed)
@@ -183,7 +208,8 @@ public sealed class AuthController(
                 account.Id,
                 account.Email,
                 account.DisplayName,
-                passwords.Hash(request.Password!)
+                passwords.Hash(request.Password!),
+                request.Invitation
             ),
             cancellationToken
         );
@@ -419,6 +445,23 @@ public sealed class AuthController(
     [ProducesResponseType<ExternalProviders>(StatusCodes.Status200OK)]
     public ActionResult<ExternalProviders> Providers() => Ok(providers);
 
+    /// <summary>Says whether this server is invite only, so a sign-up screen knows whether to show its form.</summary>
+    /// <response code="200">Whether only a person with an invitation can create an account.</response>
+    [HttpGet("sign-ups", Name = "GetSignUpStatus")]
+    [AllowAnonymous]
+    [ProducesResponseType<SignUpStatus>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<SignUpStatus>> SignUps(CancellationToken cancellationToken) =>
+        Ok(
+            new SignUpStatus(
+                (
+                    await bus.InvokeAsync<Result<Domain.Admin.SignUpMode>>(
+                        new GetSignUpMode(),
+                        cancellationToken
+                    )
+                ).Value == Domain.Admin.SignUpMode.InviteOnly
+            )
+        );
+
     /// <summary>Lists the ways the signed-in account can sign in.</summary>
     /// <response code="200">The passkey count, the linked outside logins and whether there is a password.</response>
     /// <response code="401">Nobody is signed in, or the account no longer exists.</response>
@@ -541,6 +584,14 @@ public sealed class AuthController(
                 $"A display name can be at most {tooLong.Limit} characters."
             ),
             EmailTaken => Refuse(Problems.EmailTaken, "An account already uses that email."),
+            SignUpsClosed => Refuse(
+                Problems.SignUpsClosed,
+                "Ask someone on this server for an invitation."
+            ),
+            InvitationNotUsable => Refuse(
+                Problems.InvitationNotUsable,
+                "That invitation cannot be used. It may have expired, been used or been withdrawn."
+            ),
             NoSuchExternalLogin => Refuse(
                 Problems.NoSuchExternalLogin,
                 "This account has no such sign-in."

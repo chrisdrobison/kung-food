@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import { pendingInvitation } from '@/features/invitations/pendingInvitation'
 import ContinueWithGoogle from '@/features/session/ContinueWithGoogle.vue'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import { passkeysSupported, unsupportedMessage } from '@/features/session/passkeys'
 import { returnTarget } from '@/features/session/sessionGuard'
-import { useSessionStore } from '@/features/session/useSessionStore'
+import { isInviteOnly } from '@/features/session/signUps'
+import { type Failure, useSessionStore } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 
 const session = useSessionStore()
+const household = useHouseholdStore()
 const route = useRoute()
 const router = useRouter()
 const form = ref<HTMLElement | null>(null)
@@ -26,7 +30,38 @@ const passwordError = ref<string>()
 const passwordFailure = ref<string | null>(null)
 const passwordWorking = ref(false)
 const supported = passkeysSupported()
+const invitation = ref(pendingInvitation.read())
+const inviteOnly = ref<boolean | null>(invitation.value ? false : null)
+const invitationRefused = ref(false)
 const carried = computed(() => (typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {}))
+
+onMounted(async () => {
+  if (inviteOnly.value === null) inviteOnly.value = await isInviteOnly()
+})
+
+// An account made with an invitation is in that household and nowhere else, so that is where the app starts.
+async function arrive() {
+  if (!invitation.value) return router.replace(returnTarget(route))
+  pendingInvitation.forget()
+  try {
+    const [joined] = await household.refresh()
+    if (joined) await household.choose(joined.id)
+  } catch {
+    // The recipes page reads the households again.
+  }
+  return router.replace('/recipes')
+}
+
+// Whether the server turned the whole registration away, which no field can fix.
+async function turnedAway(result: Failure) {
+  if (result.refusal === 'invitation-not-usable') {
+    pendingInvitation.forget()
+    invitation.value = null
+    invitationRefused.value = true
+    inviteOnly.value = await isInviteOnly()
+  } else if (result.refusal === 'sign-ups-closed') inviteOnly.value = true
+  return result.refusal !== undefined
+}
 
 async function submit() {
   failure.value = null
@@ -35,9 +70,10 @@ async function submit() {
   if (emailError.value || nameError.value) return focusFirstError(form.value)
 
   working.value = true
-  const result = await session.register(email.value.trim(), displayName.value.trim())
+  const result = await session.register(email.value.trim(), displayName.value.trim(), invitation.value ?? undefined)
   working.value = false
-  if (!result) return router.replace(returnTarget(route))
+  if (!result) return arrive()
+  if (await turnedAway(result)) return
   if (result.field === 'email') emailError.value = result.message
   else if (result.field === 'displayName') nameError.value = result.message
   else failure.value = result.message
@@ -52,9 +88,15 @@ async function submitPassword() {
   if (emailError.value || nameError.value) return focusFirstError(form.value)
 
   passwordWorking.value = true
-  const result = await session.registerWithPassword(email.value.trim(), displayName.value.trim(), password.value)
+  const result = await session.registerWithPassword(
+    email.value.trim(),
+    displayName.value.trim(),
+    password.value,
+    invitation.value ?? undefined,
+  )
   passwordWorking.value = false
-  if (!result) return router.replace(returnTarget(route))
+  if (!result) return arrive()
+  if (await turnedAway(result)) return
   if (result.field === 'email') emailError.value = result.message
   else if (result.field === 'displayName') nameError.value = result.message
   else if (result.field === 'password') passwordError.value = result.message
@@ -67,69 +109,80 @@ async function submitPassword() {
   <div class="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-4 sm:p-6">
     <div>
       <p class="font-heading text-xl font-semibold">Kung Food</p>
-      <h1 class="mt-4 text-2xl font-semibold">Create your account</h1>
+      <h1 v-if="inviteOnly" class="mt-4 text-2xl font-semibold">This server is invite only.</h1>
+      <h1 v-else-if="inviteOnly === false" class="mt-4 text-2xl font-semibold">Create your account</h1>
     </div>
 
-    <form ref="form" class="space-y-4" novalidate @submit.prevent="submit">
-      <AppAlert v-if="!supported" tone="caution">{{ unsupportedMessage }}</AppAlert>
-      <AppAlert v-else-if="session.status === 'unreachable'" tone="caution" title="You are offline">
-        Creating an account needs a connection.
-      </AppAlert>
-      <AppField
-        v-model="email"
-        label="Email"
-        type="email"
-        name="email"
-        autocomplete="email"
-        required
-        :error="emailError"
-      />
-      <AppField
-        v-model="displayName"
-        label="Your name"
-        name="name"
-        autocomplete="name"
-        required
-        :error="nameError"
-      />
-      <AppAlert v-if="failure" title="Could not create your account">{{ failure }}</AppAlert>
-      <AppButton
-        class="w-full"
-        type="submit"
-        label="Create account with a passkey"
-        icon="lucide:key-round"
-        :loading="working"
-        :disabled="!supported"
-      />
-    </form>
+    <AppAlert v-if="invitationRefused">This invitation can't be used.</AppAlert>
 
-    <form ref="passwordForm" class="space-y-4" novalidate @submit.prevent="submitPassword">
-      <AppField
-        v-model="password"
-        label="Password"
-        type="password"
-        name="password"
-        autocomplete="new-password"
-        hint="At least 12 characters."
-        :error="passwordError"
-      />
-      <AppAlert v-if="passwordFailure" title="Could not create your account">{{ passwordFailure }}</AppAlert>
-      <AppButton
-        class="w-full"
-        type="submit"
-        variant="secondary"
-        label="Create account with a password"
-        :loading="passwordWorking"
-      />
-    </form>
+    <template v-if="inviteOnly">
+      <p>Ask someone on this server for an invitation.</p>
+      <AppButton label="Sign in" :to="{ name: 'sign-in', query: carried }" />
+    </template>
 
-    <ContinueWithGoogle />
+    <template v-else-if="inviteOnly === false">
 
-    <p class="text-ink-muted">
-      Already have an account?
-      <RouterLink :to="{ name: 'sign-in', query: carried }" class="inline-flex min-h-(--kf-hit) items-center font-medium text-primary underline">
-        Sign in
-      </RouterLink>
-    </p>
+      <form ref="form" class="space-y-4" novalidate @submit.prevent="submit">
+        <AppAlert v-if="!supported" tone="caution">{{ unsupportedMessage }}</AppAlert>
+        <AppAlert v-else-if="session.status === 'unreachable'" tone="caution" title="You are offline">
+          Creating an account needs a connection.
+        </AppAlert>
+        <AppField
+          v-model="email"
+          label="Email"
+          type="email"
+          name="email"
+          autocomplete="email"
+          required
+          :error="emailError"
+        />
+        <AppField
+          v-model="displayName"
+          label="Your name"
+          name="name"
+          autocomplete="name"
+          required
+          :error="nameError"
+        />
+        <AppAlert v-if="failure" title="Could not create your account">{{ failure }}</AppAlert>
+        <AppButton
+          class="w-full"
+          type="submit"
+          label="Create account with a passkey"
+          icon="lucide:key-round"
+          :loading="working"
+          :disabled="!supported"
+        />
+      </form>
+
+      <form ref="passwordForm" class="space-y-4" novalidate @submit.prevent="submitPassword">
+        <AppField
+          v-model="password"
+          label="Password"
+          type="password"
+          name="password"
+          autocomplete="new-password"
+          hint="At least 12 characters."
+          :error="passwordError"
+        />
+        <AppAlert v-if="passwordFailure" title="Could not create your account">{{ passwordFailure }}</AppAlert>
+        <AppButton
+          class="w-full"
+          type="submit"
+          variant="secondary"
+          label="Create account with a password"
+          :loading="passwordWorking"
+        />
+      </form>
+
+      <ContinueWithGoogle />
+
+      <p class="text-ink-muted">
+        Already have an account?
+        <RouterLink :to="{ name: 'sign-in', query: carried }" class="inline-flex min-h-(--kf-hit) items-center font-medium text-primary underline">
+          Sign in
+        </RouterLink>
+      </p>
+    </template>
   </div>
 </template>

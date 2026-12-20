@@ -115,12 +115,12 @@ describe('the Accounts page', () => {
     expect(app.root.querySelector('nav[aria-label="Pages"]')).toBeNull()
   })
 
-  it('has "Accounts" and "Activity" beside "Overview" in the admin navigation, with only Accounts current', async () => {
+  it('has "Accounts", "Sign-ups" and "Activity" beside "Overview" in the admin navigation, with only Accounts current', async () => {
     const app = await open('/admin/accounts', () => Response.json(page([ana])))
 
     const links = [...app.root.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Admin"] a')]
-    expect(links.map((a) => text(a))).toEqual(['Overview', 'Accounts', 'Activity'])
-    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page', null])
+    expect(links.map((a) => text(a))).toEqual(['Overview', 'Accounts', 'Sign-ups', 'Activity'])
+    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page', null, null])
   })
 
   it('searches by what is typed, puts it in the address and asks for the first page', async () => {

@@ -1,6 +1,6 @@
 # KungFood.DataSources.OpenFoodFacts
 
-Asks the public Open Food Facts database what a scanned barcode is, behind `IProductLookup` ([ADR 0141](../../../doc/decisions/0141-barcode-scan-into-the-pantry.md)).
+Asks the public Open Food Facts database what a scanned barcode is, behind `IProductLookup` ([ADR 0142](../../../doc/decisions/0142-barcode-scan-into-the-pantry.md)).
 
 ## References
 

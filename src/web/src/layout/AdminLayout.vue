@@ -9,9 +9,10 @@ import AppNavItem from '@/ui/AppNavItem.vue'
       <p class="font-heading text-xl font-semibold">Kung Food admin</p>
       <RouterLink to="/recipes" class="inline-flex min-h-(--kf-hit) items-center font-medium underline">Back to Kung Food</RouterLink>
     </header>
-    <nav aria-label="Admin" class="flex gap-1 border-b border-line px-4 py-1 md:px-6">
+    <nav aria-label="Admin" class="flex gap-1 overflow-x-auto border-b border-line px-4 py-1 *:shrink-0 md:px-6">
       <AppNavItem to="/admin" label="Overview" exact />
       <AppNavItem to="/admin/accounts" label="Accounts" />
+      <AppNavItem to="/admin/sign-ups" label="Sign-ups" />
       <AppNavItem to="/admin/activity" label="Activity" />
     </nav>
     <div class="max-w-[55rem] p-4 md:p-6">

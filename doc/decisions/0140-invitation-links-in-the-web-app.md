@@ -26,3 +26,5 @@ Issue 478. [ADR 0014](0014-invitations.md) built the API for invitations; the we
 1. **The token in the path or a query.** It would reach the server's logs.
 2. **A page for signed-in people only.** A visitor would sign in without knowing why, and the token would need another way across sign-in.
 3. **A confirmation before Withdraw.** Nothing is lost that one click cannot make again.
+
+Added later: see [0141](0141-sign-up-mode.md).

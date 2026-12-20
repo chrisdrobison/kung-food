@@ -1,4 +1,4 @@
-# 0141: Barcode scan into the pantry: the browser reads the number, the household's memory first, Open Food Facts second, the member confirms
+# 0142: Barcode scan into the pantry: the browser reads the number, the household's memory first, Open Food Facts second, the member confirms
 
 Date: 2026-12-19. Status: accepted.
 

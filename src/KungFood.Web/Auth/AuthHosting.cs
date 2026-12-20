@@ -176,6 +176,7 @@ internal static class AuthHosting
                     context.Request.Path.StartsWithSegments(ApiPrefix)
                     && !HttpMethods.IsGet(context.Request.Method)
                     && !HttpMethods.IsHead(context.Request.Method)
+                    && !IsGoogleSignInForm(context.Request)
                     && context.Request.Headers[RequestHeader] != RequestHeaderValue
                 )
                 {
@@ -193,6 +194,11 @@ internal static class AuthHosting
         app.UseAuthorization();
         return app;
     }
+
+    // A browser form cannot send the header; the post only starts a redirect to Google and changes nothing here.
+    private static bool IsGoogleSignInForm(HttpRequest request) =>
+        HttpMethods.IsPost(request.Method)
+        && request.Path.Equals("/api/auth/google/sign-in", StringComparison.OrdinalIgnoreCase);
 
     private static async Task SendRecordSignIn(CookieSignedInContext context)
     {

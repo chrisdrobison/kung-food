@@ -34,6 +34,7 @@ public sealed class InvitingSomeoneIntoTheHouseholdSteps(AppScreens screens, Sec
         );
     }
 
-    [When("{string} joins the household on the second device")]
-    public Task WhenTheyJoin(string person) => second.Screens.Invitations.JoinAsync();
+    [Then("{string} is taken to the recipes on the second device")]
+    public Task ThenTheyAreOnTheRecipes(string person) =>
+        second.Screens.Invitations.ShouldBeOnTheRecipesAsync();
 }
