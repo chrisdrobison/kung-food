@@ -387,13 +387,11 @@ public class AddingARecipePhoto
 
     private async Task<byte[]> AvifOf(byte[] picture)
     {
-        using var written = new MemoryStream();
-        var outcome = await App.Images.WriteVariantAsync(
-            new MemoryStream(picture),
-            written,
-            new ImageVariantRequest(ImageVariantFormat.Avif, 100, 70)
+        var outcome = await App.Images.WriteVariantsAsync(
+            picture,
+            [new ImageVariantRequest(ImageVariantFormat.Avif, 100, 70)]
         );
         await Assert.That(outcome.IsRefused).IsFalse();
-        return written.ToArray();
+        return outcome.Value![0].Content;
     }
 }

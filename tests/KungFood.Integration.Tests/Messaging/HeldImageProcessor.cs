@@ -3,7 +3,7 @@ using KungFood.Repositories;
 
 namespace KungFood.Integration.Tests.Messaging;
 
-// Writes one byte for every variant, or, when held, starts the first variant and never finishes it.
+// Makes a one-byte variant for every request, or, when held, starts the first call and never finishes it.
 internal sealed class HeldImageProcessor(bool held) : IImageProcessor
 {
     private readonly TaskCompletionSource _started = new(
@@ -12,21 +12,18 @@ internal sealed class HeldImageProcessor(bool held) : IImageProcessor
 
     public Task Started => _started.Task;
 
-    public Task<ImageOutcome<ImageFacts>> ReadFactsAsync(
-        Stream image,
-        CancellationToken cancellationToken = default
-    ) => Task.FromResult(ImageOutcome<ImageFacts>.Succeeded(Facts));
+    public ImageOutcome<ImageFacts> ReadFacts(ReadOnlySpan<byte> image) =>
+        ImageOutcome<ImageFacts>.Succeeded(Facts);
 
-    public Task<ImageOutcome<ImagePreview>> ReadPreviewAsync(
-        Stream image,
+    public ImageOutcome<ImagePreview> ReadPreview(
+        ReadOnlySpan<byte> image,
         int maxEdge,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult(ImageOutcome<ImagePreview>.Succeeded(new ImagePreview(1, 1, new byte[3])));
+    ) => ImageOutcome<ImagePreview>.Succeeded(new ImagePreview(1, 1, new byte[3]));
 
-    public async Task<ImageOutcome<ImageFacts>> WriteVariantAsync(
-        Stream image,
-        Stream destination,
-        ImageVariantRequest request,
+    public async Task<ImageOutcome<IReadOnlyList<ImageVariant>>> WriteVariantsAsync(
+        ReadOnlyMemory<byte> image,
+        IReadOnlyList<ImageVariantRequest> requests,
         CancellationToken cancellationToken = default
     )
     {
@@ -34,8 +31,9 @@ internal sealed class HeldImageProcessor(bool held) : IImageProcessor
         if (held)
             await Task.Delay(Timeout.Infinite, cancellationToken);
 
-        destination.WriteByte(1);
-        return ImageOutcome<ImageFacts>.Succeeded(Facts);
+        return ImageOutcome<IReadOnlyList<ImageVariant>>.Succeeded([
+            .. requests.Select(_ => new ImageVariant(Facts, [1])),
+        ]);
     }
 
     private static ImageFacts Facts => new(ImageFormat.Jpeg, 400, 300, ImageOrientation.TopLeft);
