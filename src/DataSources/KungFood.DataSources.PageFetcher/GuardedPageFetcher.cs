@@ -34,13 +34,15 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
     private sealed record Got(byte[] Body, Uri FinalUrl, string? MediaType, string? Charset);
 
     private readonly PageFetcherOptions _options;
+    private readonly bool _allowLoopback;
     private readonly HttpClient _http;
     private readonly string _productToken;
     private readonly Wanted _pageKind;
 
-    public GuardedPageFetcher(PageFetcherOptions options)
+    public GuardedPageFetcher(PageFetcherOptions options, LoopbackAccess loopback)
     {
         _options = options;
+        _allowLoopback = loopback.Allowed;
         _pageKind = new Wanted(
             "text/html, application/xhtml+xml",
             type => type is not null && HtmlTypes.Contains(type),
@@ -309,7 +311,7 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
     // Scheme, user-info and port are checked on every hop. An address written as an IP is checked here too; a name is checked when it connects.
     private void CheckFetchable(Uri url)
     {
-        var onLoopback = _options.AllowLoopbackForTests && IsLoopbackHost(url);
+        var onLoopback = _allowLoopback && IsLoopbackHost(url);
         if (
             url.Scheme is not ("http" or "https")
             || url.UserInfo.Length > 0
@@ -325,18 +327,12 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
         || (IPAddress.TryParse(url.DnsSafeHost, out var ip) && AddressPolicy.IsLoopback(ip));
 
     private bool Allowed(IPAddress address) =>
-        AddressPolicy.IsPublic(address)
-        || (_options.AllowLoopbackForTests && AddressPolicy.IsLoopback(address));
+        AddressPolicy.IsPublic(address) || (_allowLoopback && AddressPolicy.IsLoopback(address));
 
     private ValueTask<Stream> ConnectAsync(
         SocketsHttpConnectionContext context,
         CancellationToken cancellationToken
-    ) =>
-        PublicAddresses.ConnectAsync(
-            context.DnsEndPoint,
-            _options.AllowLoopbackForTests,
-            cancellationToken
-        );
+    ) => PublicAddresses.ConnectAsync(context.DnsEndPoint, _allowLoopback, cancellationToken);
 
     private static bool IsBlocked(Exception problem) => PublicAddresses.IsBlocked(problem);
 }

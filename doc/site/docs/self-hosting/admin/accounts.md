@@ -1,60 +1,53 @@
 ---
 title: Accounts
-description: The admin's list of every account on the server, what it shows and how to search it.
+description: Listing, searching, promoting and disabling accounts.
 ---
 
 # Accounts
 
-**Accounts** in the [admin](index.md) lists every account on the server, newest first.
+**Accounts** lists every account on the server, newest first.
 
 ![The admin Accounts page](@site/screenshots/452-admin-accounts/accounts-desktop.webp)
 
-Each account shows its name, an **Admin** mark if it is an admin, and its email. Under that:
+Each row shows the name, email, an **Admin** badge where applicable, and:
 
-- **Joined**: the day the account was made.
-- **Last sign-in**: the day and time of its latest sign-in, by passkey, password or Google.
-- **Signs in with**: its sign-in methods.
-- **Households**: the households it belongs to, and whether it is an owner or a member in each. Only the household's name is shown, never what is in it.
+- **Joined** and **Last sign-in** dates.
+- **Signs in with**: passkey, password and/or Google.
+- **Households**: names only, with the account's role in each.
 
-## Search and pages
+Search matches part of an email or name, case-insensitively. Results are paginated at 50, and the search and page are kept in the URL.
 
-Type part of an email or a name in **Search by email or name**. Case does not matter. The count under the box says how many accounts match.
-
-Fifty accounts fit on a page. **Previous** and **Next** move between pages, and the address keeps your search and page, so the browser's Back button returns to them.
-
-## "Not recorded"
-
-Accounts made before the server kept these times read **Not recorded** under **Joined** and **Last sign-in**. Nothing fills in the join date later. The last sign-in appears the next time the person signs in.
+Accounts created before these timestamps were tracked show **Not recorded**. The join date stays that way; the last sign-in fills in at the next sign-in.
 
 ## Granting and revoking admin
 
-Each row has a menu with **Make admin** or **Remove admin**. Both ask you to confirm, and both are recorded in [Activity](index.md#activity). Making someone an admin that already is one, or removing one that is not, changes nothing and records nothing.
+Use **Make admin** or **Remove admin** in a row's menu. Both require confirmation and are recorded in [Activity](index.md#activity).
 
-You may remove your own admin while another admin remains. Then you leave the admin pages. The server always keeps one admin: removing the last one is refused with "The server needs at least one admin."
+You can remove your own admin role if another admin exists. Removing the last admin is refused.
 
-## Signing in again
+### Re-authentication
 
-Granting and removing admin need a sign-in from the last 5 minutes. Otherwise the dialog asks you to **Sign in again** with a passkey, your password or Google, whichever your account has. After a passkey or password the action goes through by itself. After Google you land back on the page and repeat it. Google is asked to show its account chooser; it cannot be made to ask for a password.
+Both actions require a sign-in within the last 5 minutes; otherwise you're prompted to **Sign in again**. After a passkey or password, the action completes automatically. After Google, you return to the page and repeat the action. Google shows its account chooser but can't be forced to re-prompt for a password.
 
 ![Signing in again before making an admin](@site/screenshots/453-audit-log-grant-admin/sign-in-again-desktop.webp)
 
 ## Disabling an account
 
-An account's menu also has **Disable account**, or **Enable account** once it is disabled. A disabled account shows a **Disabled** mark beside its name. Disabling asks you to confirm; enabling acts at once. Both are recorded in [Activity](index.md#activity), and doing either to an account already that way changes and records nothing.
+Use **Disable account** or **Enable account** in a row's menu. Disabling requires confirmation; enabling doesn't. Both are recorded in [Activity](index.md#activity).
 
 ![The Accounts page with a disabled account and its menu open](@site/screenshots/454-disable-account/accounts-desktop.webp)
 
-What stops while an account is disabled:
+A disabled account:
 
-- It cannot sign in, by passkey, password or Google. The sign-in page says "This account is disabled by the server's admin." A wrong password is still just a wrong password.
-- Its open sessions end on their next request.
-- Its access tokens and OAuth connections, such as Claude's, are refused.
+- can't sign in by any method; the sign-in page says the account is disabled (a wrong password still reports a wrong password);
+- has its sessions ended on their next request;
+- has its access tokens and OAuth connections refused.
 
-Nothing is deleted. The account's households, tokens and connections are kept, and enabling the account makes all of them work again. The household itself carries on: its other members keep working in it, even when the disabled account was its only owner.
+Nothing is deleted, and re-enabling restores everything. The account's households keep working for other members, even if it was the only owner.
 
-You cannot disable your own account, and the server keeps at least one enabled admin: disabling the last one is refused. For the same reason, removing your own admin is refused while the only other admin is disabled.
+You can't disable your own account or the last enabled admin. Removing your own admin role is also refused if the only other admin is disabled.
 
-A page that is already open on a disabled person's screen, with live updates running, keeps receiving them until it reconnects.
+An already-open page keeps receiving SignalR updates until it reconnects.
 
 ![The confirmation before disabling an account](@site/screenshots/454-disable-account/disable-dialog-desktop.webp)
 

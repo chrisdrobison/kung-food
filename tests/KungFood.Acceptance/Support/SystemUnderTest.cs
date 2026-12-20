@@ -35,9 +35,7 @@ internal sealed class SystemUnderTest : IAsyncDisposable
         builder
             .Resources.Single(resource => resource.Name == "api")
             .Annotations.Add(
-                new EnvironmentCallbackAnnotation("PageFetcher__AllowLoopbackForTests", () =>
-                    "true"
-                )
+                new EnvironmentCallbackAnnotation("KUNGFOOD_TEST_ALLOW_LOOPBACK", () => "true")
             );
         _app = await builder.BuildAsync(cts.Token);
         await _app.StartAsync(cts.Token);

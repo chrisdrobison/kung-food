@@ -19,10 +19,4 @@ public sealed class ClientMetadataOptions
 
     /// <summary>How long a good document is kept when its headers say nothing.</summary>
     public TimeSpan DefaultCache { get; init; } = TimeSpan.FromMinutes(5);
-
-    /// <summary>
-    /// For tests only, and only with <c>PageFetcher:AllowLoopbackForTests</c>: the origin of a local server that answers for every
-    /// allowed host, after the client_id has passed every check. Never set it for a running system.
-    /// </summary>
-    public string? LoopbackOriginForTests { get; init; }
 }

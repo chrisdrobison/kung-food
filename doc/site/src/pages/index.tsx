@@ -34,7 +34,7 @@ const features: Feature[] = [
     },
   },
   {
-    title: 'Scaling a cook can use',
+    title: 'Practical scaling',
     lines: ['Amounts round to measures you own, not 0.33 cups.', 'Or scale from what you have: say 2.3 lb of chicken and the rest follows.'],
     alt: 'Scaling a recipe from 2.3 lb of chicken thighs, with a rounding to 1½× offered.',
     crop: { zoom: 1.8, origin: '50% 66%', phonePosition: 'center 60%' },

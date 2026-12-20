@@ -15,6 +15,11 @@ public static class PageFetcherServices
             builder.Configuration.GetSection(PageFetcherOptions.Section).Get<PageFetcherOptions>()
                 ?? new PageFetcherOptions()
         );
+        builder.Services.TryAddSingleton(
+            builder.Environment.IsDevelopment()
+                ? LoopbackAccess.FromEnvironment()
+                : new LoopbackAccess()
+        );
         builder.Services.AddSingleton<IPageFetcher, GuardedPageFetcher>();
         builder.Services.AddSingleton(
             builder

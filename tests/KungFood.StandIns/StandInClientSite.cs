@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace KungFood.StandIns;
 
 // The host a client's metadata document is served from, on a loopback port: it answers by path with the JSON a test gives it, or 404.
-// The API asks it in place of claude.ai only when started with ClientMetadata:LoopbackOriginForTests and PageFetcher:AllowLoopbackForTests, which only test fixtures set.
+// The API asks it in place of claude.ai only when started with KUNGFOOD_TEST_CLIENT_METADATA_ORIGIN and KUNGFOOD_TEST_ALLOW_LOOPBACK, which only test fixtures set.
 public sealed class StandInClientSite : IAsyncDisposable
 {
     private readonly WebApplication _app;

@@ -22,10 +22,4 @@ public sealed class PageFetcherOptions
 
     /// <summary>Sent as the User-Agent. Its product token, before the slash, is the name robots.txt rules are matched against.</summary>
     public string UserAgent { get; init; } = "KungFoodImporter/1.0";
-
-    /// <summary>
-    /// For tests only: lets a loopback address be fetched, on any port, so a test can serve a page from a local server.
-    /// Never set it for a running system; with it on, the fetcher can reach services on its own machine.
-    /// </summary>
-    public bool AllowLoopbackForTests { get; init; }
 }

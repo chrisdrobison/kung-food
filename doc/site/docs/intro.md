@@ -1,39 +1,39 @@
 ---
 title: Introduction
-description: What Kung Food is, how far it has got, the principles behind it and the words it uses.
+description: What Kung Food is, its status, its design principles and its terminology.
 ---
 
 # Kung Food
 
-Kung Food is a household recipe system you run yourself. It gets every recipe you own into one place. It makes each one pleasant to read, edit, scale and cook from. It plans the week and keeps one shopping list for the house.
+Kung Food is a self-hosted recipe manager for households. It stores recipes as structured data, so they can be scaled, cooked from, planned into a week and merged into a shared shopping list.
 
-It has no chatbot of its own. AI shows up in two ways:
+It has no built-in chatbot. AI is used in two places:
 
-- **Small helpers on the server**, each doing one bounded job, such as reading an imported page or a photo of a recipe.
-- **An MCP server**, so each person can drive Kung Food from their own Claude or ChatGPT.
+- **Server-side helpers** for narrow tasks, such as extracting a recipe from a web page or a photo.
+- **An MCP server**, so members can use Kung Food from their own Claude or ChatGPT.
 
 ## Status
 
-Kung Food is in active development. Recipes, import, scaling, cook mode, export, the week plan, the shopping list and the MCP server have first versions. So do the pantry and shared cookbooks, which are growing now.
+Kung Food is in active development. Recipes, import, scaling, cook mode, export, the week plan, the shopping list and the MCP server have first versions. The pantry and shared cookbooks are in progress.
 
-The [roadmap](https://github.com/chrisdrobison/kung-food/blob/main/doc/plans/08-roadmap.md) says what is built and what is not, item by item.
+The [roadmap](https://github.com/chrisdrobison/kung-food/blob/main/doc/plans/08-roadmap.md) tracks what is built.
 
 ## Principles
 
-1. **Structured, not a text box.** A recipe is groups of ingredients, each with an amount and a food, and steps that know which ingredients they use. Scaling, shopping and planning all depend on this.
-2. **AI proposes, people approve.** Anything a model produces is a draft. Nothing it writes is saved until a person accepts it.
-3. **Exact where it counts.** Arithmetic, unit conversion, rounding and list merging are plain code with tests. A model never does the maths.
-4. **No lock-in.** Export everything and restore it, from the first release.
-5. **Low upkeep beats precision.** The pantry is have, low or out by default, because exact stock counts are why people give up.
-6. **Desktop and phone are both first-class.** Each gets its own layout, not a squeezed or stretched copy of the other.
+1. **Structured recipes.** A recipe is ingredient groups, each line with an amount and a food, and steps that reference their ingredients. Scaling, shopping and planning depend on this.
+2. **AI proposes, people approve.** Model output is saved only after a person accepts it.
+3. **Deterministic maths.** Arithmetic, unit conversion, rounding and list merging are tested code. Models never do quantity maths.
+4. **No lock-in.** Everything can be exported and restored.
+5. **Low-maintenance pantry.** Pantry items are have, low or out by default; exact stock counts are optional.
+6. **Desktop and mobile.** Each has its own layout.
 
-The [vision and scope](https://github.com/chrisdrobison/kung-food/blob/main/doc/plans/00-vision-and-scope.md) explains where these came from.
+See [vision and scope](https://github.com/chrisdrobison/kung-food/blob/main/doc/plans/00-vision-and-scope.md) for the background.
 
-## The words it uses
+## Terminology
 
-Each word has one meaning, in the docs and in the code.
+These terms mean the same thing in the docs and the code.
 
-| Word | Meaning |
+| Term | Meaning |
 |---|---|
 | Household | The people who share recipes, plans and a shopping list, kept apart from every other household. |
 | Member | A person who signs in and belongs to a household. |
@@ -43,12 +43,12 @@ Each word has one meaning, in the docs and in the code.
 | Proposal | A change waiting for a person to accept it. Anything a model suggests arrives this way. |
 | Slice | One area of the system, such as Recipes or Shopping, with its own commands, queries and handlers. |
 
-The [glossary](https://github.com/chrisdrobison/kung-food/blob/main/doc/GLOSSARY.md) has every other word.
+The full [glossary](https://github.com/chrisdrobison/kung-food/blob/main/doc/GLOSSARY.md) is in the repository.
 
-## Where next
+## Next steps
 
-- [Self-hosting](self-hosting/index.md): run it on your own server.
-- [Connect Claude or ChatGPT](connect.md): use it from your own assistant.
-- [Architecture](architecture.md): how the system is put together.
-- [Contributing](contributing.md): set up, build and send a change.
-- [Testing](testing.md): which tests go where.
+- [Self-hosting](self-hosting/index.md)
+- [Connect Claude or ChatGPT](connect.md)
+- [Architecture](architecture.md)
+- [Contributing](contributing.md)
+- [Testing](testing.md)
