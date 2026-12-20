@@ -9,11 +9,11 @@ A household recipe system: import recipes from anywhere, edit them as structured
 
 ### Install
 
-- [.NET 11 SDK](https://dotnet.microsoft.com/download) (`global.json` names the version)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download)
 - [Node.js 26](https://nodejs.org)
-- [Docker](https://www.docker.com), running
-- [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell), which runs `build.ps1`
-- [Aspire CLI](https://aspire.dev/get-started/install-cli/), only to set local secrets
+- [Docker](https://www.docker.com)
+- [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell)
+- [Aspire CLI](https://aspire.dev/get-started/install-cli/)
 
 Aspire itself comes with the solution as packages.
 
