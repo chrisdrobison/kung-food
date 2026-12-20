@@ -18630,6 +18630,104 @@
           }
         }
       },
+      "NutrientDetail": {
+        "required": [
+          "key",
+          "amount",
+          "shown",
+          "partial"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Which nutrient: \u0060calories\u0060, \u0060fat\u0060, \u0060saturatedFat\u0060, \u0060carbohydrate\u0060, \u0060fiber\u0060, \u0060sugars\u0060, \u0060protein\u0060 or \u0060sodium\u0060. Calories are kcal, sodium is mg, the rest are g."
+          },
+          "amount": {
+            "description": "The exact amount for one serving, or for the whole recipe when the basis is \u0060recipe\u0060.",
+            "$ref": "#/components/schemas/Fraction"
+          },
+          "shown": {
+            "type": "string",
+            "description": "The amount rounded as a nutrition label rounds it: \u0022240\u0022, \u00222.5\u0022."
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "True when a counted ingredient\u0027s food has no USDA value for this nutrient, so the amount is at least what it says."
+          }
+        },
+        "description": "One nutrient of a recipe\u0027s nutrition."
+      },
+      "NutritionBasis": {
+        "enum": [
+          "serving",
+          "recipe"
+        ],
+        "type": "string",
+        "description": "What a recipe\u0027s nutrition is for."
+      },
+      "NutritionDetail": {
+        "required": [
+          "basis",
+          "servings",
+          "counted",
+          "lines",
+          "notCounted",
+          "nutrients"
+        ],
+        "type": "object",
+        "properties": {
+          "basis": {
+            "description": "One serving, or the whole recipe when its yield has no amount.",
+            "$ref": "#/components/schemas/NutritionBasis"
+          },
+          "servings": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The yield\u0027s amount (the low end of a range) the nutrition is divided by. Absent when the basis is \u0060recipe\u0060.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "counted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many ingredient lines are in the nutrition.",
+            "format": "int32"
+          },
+          "lines": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many ingredient lines the recipe has.",
+            "format": "int32"
+          },
+          "notCounted": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of the lines that are not counted."
+          },
+          "nutrients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NutrientDetail"
+            },
+            "description": "The nutrients that at least one counted food has a value for, in the order of a label."
+          }
+        },
+        "description": "An estimate of what a recipe holds, worked out from USDA averages for the foods on its ingredient lines and the weights the weight view uses.\nA line is counted when its food has USDA nutrients and the line has a weight; a range counts at its low end and a line linking another recipe is not counted."
+      },
       "OAuthConnectionDetail": {
         "required": [
           "id",
@@ -20766,6 +20864,17 @@
               {
                 "description": "Whose recipe this is a copy of. Absent for a recipe that is not a copy, and always absent on a recipe read from a shared cookbook.",
                 "$ref": "#/components/schemas/RecipeCopyOriginDetail"
+              }
+            ]
+          },
+          "nutrition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "An estimate of what the recipe holds per serving, or in all when its yield has no amount. Present when at least one ingredient line is counted, absent otherwise.",
+                "$ref": "#/components/schemas/NutritionDetail"
               }
             ]
           }

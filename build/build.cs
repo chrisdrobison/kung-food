@@ -1,6 +1,9 @@
 #:sdk Cake.Sdk@7.0.0
 
 using System.Diagnostics;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
 
 var target = Argument("target", "Default");
 var configuration = Argument("configuration", "Debug");
@@ -171,6 +174,68 @@ Task("Generate-Problems")
             "--treenode-filter /*/*/ProblemsDocument/*"
         )
     );
+
+var downloadsFile = root.CombineWithFilePath("src/KungFood.Domain/Data/downloads.json");
+var downloads = root.Combine("artifacts/downloads");
+
+Task("Download-Data")
+    .Description(
+        "Fetches the downloads in src/KungFood.Domain/Data/downloads.json into artifacts/downloads, checking each SHA-256."
+    )
+    .Does(() =>
+    {
+        using var list = JsonDocument.Parse(System.IO.File.ReadAllText(downloadsFile.FullPath));
+        using var client = new HttpClient();
+        foreach (var entry in list.RootElement.EnumerateArray())
+        {
+            var name = entry.GetProperty("name").GetString()!;
+            var url = entry.GetProperty("url").GetString()!;
+            var expected = entry.GetProperty("sha256").GetString()!.ToLowerInvariant();
+            var folder = downloads.Combine(name).FullPath;
+            var marker = System.IO.Path.Combine(folder, ".sha256");
+            if (
+                System.IO.File.Exists(marker)
+                && System.IO.File.ReadAllText(marker).Trim() == expected
+            )
+            {
+                Information($"{name}: already downloaded.");
+                continue;
+            }
+            Information($"{name}: downloading {url}");
+            var bytes = client.GetByteArrayAsync(url).GetAwaiter().GetResult();
+            var actual = Convert.ToHexStringLower(SHA256.HashData(bytes));
+            if (actual != expected)
+                throw new CakeException(
+                    $"{name}: the download has SHA-256 {actual}, not the {expected} in downloads.json. Nothing was kept."
+                );
+            if (System.IO.Directory.Exists(folder))
+                System.IO.Directory.Delete(folder, recursive: true);
+            System.IO.Directory.CreateDirectory(folder);
+            using (var zip = new ZipArchive(new MemoryStream(bytes)))
+                zip.ExtractToDirectory(folder);
+            System.IO.File.WriteAllText(marker, expected + "\n");
+            Information($"{name}: unpacked into {folder}");
+        }
+    });
+
+Task("Generate-FoodData")
+    .Description(
+        "Download-Data, then rewrites food-weights.json and food-nutrients.json from the USDA SR Legacy files."
+    )
+    .IsDependentOn("Download-Data")
+    .Does(() =>
+    {
+        var usda = downloads.Combine("usda-sr-legacy").FullPath;
+        var foodCsv = System.IO.Directory
+            .EnumerateFiles(usda, "food.csv", SearchOption.AllDirectories)
+            .FirstOrDefault();
+        if (foodCsv is null)
+            throw new CakeException($"No food.csv under {usda}. Delete it and run Download-Data again.");
+        Run(
+            "dotnet",
+            $"run --project tools/food-weights --configuration {configuration} -- \"{System.IO.Path.GetDirectoryName(foodCsv)}\""
+        );
+    });
 
 Task("Generate-Config")
     .Description(

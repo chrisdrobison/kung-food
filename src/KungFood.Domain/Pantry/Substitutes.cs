@@ -5,11 +5,11 @@ namespace KungFood.Domain.Pantry;
 
 /// <summary>
 /// The substitutes people can use for a food, best first for each food. <see cref="Curated"/> is the table checked in
-/// (<c>Pantry/substitutes.json</c>, embedded in this assembly).
+/// (<c>Data/substitutes.json</c>, embedded in this assembly).
 /// </summary>
 public sealed class Substitutes
 {
-    private const string Resource = "KungFood.Domain.Pantry.substitutes.json";
+    private const string Resource = "KungFood.Domain.Data.substitutes.json";
 
     private static readonly JsonSerializerOptions Options = new()
     {

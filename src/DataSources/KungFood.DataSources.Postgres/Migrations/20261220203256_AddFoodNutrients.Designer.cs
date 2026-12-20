@@ -15,8 +15,8 @@ using NpgsqlTypes;
 namespace KungFood.DataSources.Postgres.Migrations;
 
 [DbContext(typeof(KungFoodDbContext))]
-[Migration("20261220202613_ModelCeiling")]
-partial class _20261220202613_ModelCeiling
+[Migration("20261220203256_AddFoodNutrients")]
+partial class _20261220203256_AddFoodNutrients
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -316,9 +316,6 @@ partial class _20261220202613_ModelCeiling
                 b.Property<int?>("HouseholdStorageQuotaMb")
                     .HasColumnType("integer");
 
-                b.Property<decimal?>("ModelCeilingUsd")
-                    .HasColumnType("numeric(10,2)");
-
                 b.Property<decimal?>("MonthlyModelBudgetUsd")
                     .HasColumnType("numeric(10,2)");
 
@@ -333,8 +330,6 @@ partial class _20261220202613_ModelCeiling
                 b.ToTable("ServerSettings", t =>
                     {
                         t.HasCheckConstraint("CK_ServerSettings_HouseholdStorageQuotaMb", "\"HouseholdStorageQuotaMb\" BETWEEN 0 AND 1048576");
-
-                        t.HasCheckConstraint("CK_ServerSettings_ModelCeilingUsd", "\"ModelCeilingUsd\" BETWEEN 0 AND 10000");
 
                         t.HasCheckConstraint("CK_ServerSettings_MonthlyModelBudgetUsd", "\"MonthlyModelBudgetUsd\" BETWEEN 0 AND 10000");
 
@@ -796,23 +791,47 @@ partial class _20261220202613_ModelCeiling
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)");
 
+                b.Property<decimal?>("Calories")
+                    .HasColumnType("numeric");
+
+                b.Property<decimal?>("Carbohydrate")
+                    .HasColumnType("numeric");
+
                 b.Property<string>("Category")
                     .IsRequired()
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)");
 
+                b.Property<decimal?>("Fat")
+                    .HasColumnType("numeric");
+
                 b.Property<int?>("FdcId")
                     .HasColumnType("integer");
+
+                b.Property<decimal?>("Fiber")
+                    .HasColumnType("numeric");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
+                b.Property<decimal?>("Protein")
+                    .HasColumnType("numeric");
+
+                b.Property<decimal?>("SaturatedFat")
+                    .HasColumnType("numeric");
+
                 b.Property<string>("ScaleMode")
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
+
+                b.Property<decimal?>("Sodium")
+                    .HasColumnType("numeric");
+
+                b.Property<decimal?>("Sugars")
+                    .HasColumnType("numeric");
 
                 b.Property<string>("Unsized")
                     .HasMaxLength(20)

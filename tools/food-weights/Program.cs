@@ -1,30 +1,32 @@
 using System.Text;
 using KungFood.FoodWeights;
 
-// dotnet run --project tools/food-weights -- <folder with the USDA SR Legacy csv files> [--mapping <file>] [--catalogue <file>] [--out <file>]
+// dotnet run --project tools/food-weights -- <folder with the USDA SR Legacy csv files> [--mapping <file>] [--catalogue <file>] [--out <file>] [--nutrients-out <file>]
 var folder = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
 if (folder is null || !Directory.Exists(folder))
 {
     Console.Error.WriteLine(
-        "Usage: food-weights <folder with food.csv and food_portion.csv> [--mapping <file>] [--catalogue <file>] [--out <file>]"
+        "Usage: food-weights <folder with food.csv, food_portion.csv, nutrient.csv and food_nutrient.csv> [--mapping <file>] [--catalogue <file>] [--out <file>] [--nutrients-out <file>]"
     );
     return 2;
 }
 
-var foods = Locate("src/KungFood.Domain/Foods");
-var mappingPath = Option("--mapping") ?? Path.Combine(foods, "food-usda.json");
-var cataloguePath = Option("--catalogue") ?? Path.Combine(foods, "foods.json");
-var outPath = Option("--out") ?? Path.Combine(foods, "food-weights.json");
+var data = Locate("src/KungFood.Domain/Data");
+var mappingPath = Option("--mapping") ?? Path.Combine(data, "food-usda.json");
+var cataloguePath = Option("--catalogue") ?? Path.Combine(data, "foods.json");
+var outPath = Option("--out") ?? Path.Combine(data, "food-weights.json");
+var nutrientsOutPath = Option("--nutrients-out") ?? Path.Combine(data, "food-nutrients.json");
 
 try
 {
-    var result = WeightsBuilder.Build(
-        folder,
-        WeightsBuilder.ReadMapping(mappingPath),
-        WeightsBuilder.ReadCatalogueIds(cataloguePath)
-    );
+    var mapping = WeightsBuilder.ReadMapping(mappingPath);
+    var catalogue = WeightsBuilder.ReadCatalogueIds(cataloguePath);
+    var result = WeightsBuilder.Build(folder, mapping, catalogue);
+    var nutrients = NutrientsBuilder.Build(folder, mapping, catalogue);
     File.WriteAllText(outPath, result.Json, new UTF8Encoding(false));
+    File.WriteAllText(nutrientsOutPath, nutrients.Json, new UTF8Encoding(false));
     Console.Write(result.Report.Text());
+    Console.Write(nutrients.Report.Text());
     return 0;
 }
 catch (WeightsException failure)

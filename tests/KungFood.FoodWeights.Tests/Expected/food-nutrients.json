@@ -1,0 +1,10 @@
+{
+ "source": "USDA FoodData Central, SR Legacy (April 2018), public domain (CC0 1.0)",
+ "foods": [
+  {"id": "flour", "nutrients": {"calories": "364", "fat": "0.98", "saturatedFat": "0.15", "carbohydrate": "76.3", "fiber": "2.7", "sugars": "0.27", "protein": "10.3", "sodium": "2"}},
+  {"id": "garlic", "nutrients": {"calories": "149", "fat": "0.5", "saturatedFat": "0.09", "carbohydrate": "33.06", "fiber": "2.1", "sugars": "1", "protein": "6.36", "sodium": "17"}},
+  {"id": "onion", "nutrients": {"calories": "40", "fat": "0.1", "saturatedFat": "0.04", "carbohydrate": "9.34", "fiber": "1.7", "protein": "1.1", "sodium": "4"}},
+  {"id": "soup", "nutrients": {"calories": "36", "fat": "1.5", "fiber": "0", "sodium": "400.5"}},
+  {"id": "spice", "nutrients": {}}
+ ]
+}

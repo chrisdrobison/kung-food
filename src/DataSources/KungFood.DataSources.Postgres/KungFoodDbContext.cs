@@ -1019,6 +1019,14 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             food.Property(f => f.Id).HasMaxLength(100);
             food.Property(f => f.Name).HasMaxLength(200);
             food.Property(f => f.Unsized).HasMaxLength(20);
+            food.Property(f => f.Calories).HasColumnType("numeric");
+            food.Property(f => f.Fat).HasColumnType("numeric");
+            food.Property(f => f.SaturatedFat).HasColumnType("numeric");
+            food.Property(f => f.Carbohydrate).HasColumnType("numeric");
+            food.Property(f => f.Fiber).HasColumnType("numeric");
+            food.Property(f => f.Sugars).HasColumnType("numeric");
+            food.Property(f => f.Protein).HasColumnType("numeric");
+            food.Property(f => f.Sodium).HasColumnType("numeric");
             food.Property(f => f.ScaleMode).HasConversion<string>().HasMaxLength(10);
             food.Property(f => f.Category).HasConversion<string>().HasMaxLength(30);
             food.Property(f => f.Aisle).HasConversion<string>().HasMaxLength(30);

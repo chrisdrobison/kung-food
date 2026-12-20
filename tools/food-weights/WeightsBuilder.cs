@@ -78,7 +78,7 @@ public static partial class WeightsBuilder
             .ToHashSet();
     }
 
-    private static void CheckMapping(
+    internal static void CheckMapping(
         IReadOnlyList<FoodMapping> mapping,
         IReadOnlySet<string> catalogueIds
     )
@@ -93,7 +93,7 @@ public static partial class WeightsBuilder
             throw new WeightsException($"The mapping lists '{repeated.Key}' more than once.");
     }
 
-    private static void CheckDescriptions(string usdaFolder, IReadOnlyList<FoodMapping> mapping)
+    internal static void CheckDescriptions(string usdaFolder, IReadOnlyList<FoodMapping> mapping)
     {
         var descriptions = new Dictionary<string, string>();
         foreach (var row in Csv.Read(Path.Combine(usdaFolder, "food.csv")))
@@ -262,7 +262,7 @@ public static partial class WeightsBuilder
         return text.ToString();
     }
 
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
+    internal static string Quote(string value) => JsonSerializer.Serialize(value);
 
     [GeneratedRegex(@"^\d+(\.\d+)?$")]
     private static partial Regex PlainDecimal();

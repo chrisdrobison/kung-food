@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace KungFood.DataSources.Postgres.Migrations;
 
 /// <inheritdoc />
-public partial class _20261220202613_ModelCeiling : Migration
+public partial class _20261220212123_ModelCeiling : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

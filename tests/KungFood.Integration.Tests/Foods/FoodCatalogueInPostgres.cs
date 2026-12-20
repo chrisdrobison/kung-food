@@ -34,6 +34,7 @@ public class FoodCatalogueInPostgres
             admin,
             """SELECT count(*) FROM "Foods" WHERE "FdcId" IS NOT NULL"""
         );
+        var nutrients = await Databases.Scalar<string>(admin, NutrientsText);
         var loaded = await Databases.Scalar<DateTime>(
             admin,
             """SELECT "LoadedAt" FROM "FoodSeedStates" """
@@ -51,6 +52,9 @@ public class FoodCatalogueInPostgres
         await Assert.That(mapped).IsEqualTo(FoodSeed.Foods.Count(f => f.FdcId is not null));
         await Assert.That(hash).IsEqualTo(FoodSeed.Hash(FoodSeed.Foods));
         await Assert
+            .That(await Databases.Scalar<string>(admin, NutrientsText))
+            .IsEqualTo(nutrients);
+        await Assert
             .That(await Databases.Scalar<long>(admin, """SELECT count(*) FROM "Foods" """))
             .IsEqualTo(foods);
         await Assert
@@ -67,6 +71,29 @@ public class FoodCatalogueInPostgres
                 )
             )
             .IsEqualTo(loaded);
+    }
+
+    private const string NutrientsText = """
+        SELECT coalesce(string_agg(concat_ws('|', "Id", "Calories", "Fat", "SaturatedFat", "Carbohydrate", "Fiber", "Sugars", "Protein", "Sodium"), ';' ORDER BY "Id"), '')
+        FROM "Foods" WHERE "Calories" IS NOT NULL
+        """;
+
+    [Test]
+    public async Task The_nutrients_read_back_from_Postgres_equal_the_seed_and_an_unknown_one_is_null()
+    {
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var catalogue = await scope.ServiceProvider.GetRequiredService<IFoodCatalogue>().GetAsync();
+
+        await Assert
+            .That(catalogue.Foods.Select(f => (f.Id, f.Nutrients)))
+            .IsEquivalentTo(FoodSeed.Foods.Select(f => (f.Id, f.Nutrients)));
+        await Assert.That(FoodSeed.Foods.Count(f => f.Nutrients is not null)).IsGreaterThan(200);
+        await Assert
+            .That(catalogue.Foods.Where(f => f.Nutrients is { Sugars: null }).Select(f => f.Id))
+            .IsEquivalentTo(
+                FoodSeed.Foods.Where(f => f.Nutrients is { Sugars: null }).Select(f => f.Id)
+            );
     }
 
     [Test]

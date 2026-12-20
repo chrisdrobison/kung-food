@@ -84,20 +84,20 @@ public static class FoodCatalogueLoader
         {
             if (!existing.TryGetValue(food.Id, out var row))
             {
-                db.Foods.Add(
-                    new Food
-                    {
-                        Id = food.Id,
-                        Name = food.Name,
-                        Category = food.Category,
-                        Aisle = food.Aisle,
-                        FdcId = food.FdcId,
-                        Unsized = food.Unsized,
-                        ScaleMode = food.ScaleMode,
-                        Names = [.. food.OtherNames.Select(Name)],
-                        Portions = Portions(food),
-                    }
-                );
+                var added = new Food
+                {
+                    Id = food.Id,
+                    Name = food.Name,
+                    Category = food.Category,
+                    Aisle = food.Aisle,
+                    FdcId = food.FdcId,
+                    Unsized = food.Unsized,
+                    ScaleMode = food.ScaleMode,
+                    Names = [.. food.OtherNames.Select(Name)],
+                    Portions = Portions(food),
+                };
+                added.SetNutrients(food.Nutrients);
+                db.Foods.Add(added);
                 continue;
             }
 
@@ -107,6 +107,7 @@ public static class FoodCatalogueLoader
             row.FdcId = food.FdcId;
             row.Unsized = food.Unsized;
             row.ScaleMode = food.ScaleMode;
+            row.SetNutrients(food.Nutrients);
             var kept = row.Names.OrderBy(n => n.Position).Select(n => n.Name);
             if (!kept.SequenceEqual(food.OtherNames))
             {

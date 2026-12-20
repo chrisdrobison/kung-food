@@ -3,9 +3,10 @@
     <ProjectReference Include="../KungFood.Kitchen/KungFood.Kitchen.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Foods/foods.json" />
-    <EmbeddedResource Include="Foods/food-weights.json" />
-    <EmbeddedResource Include="Pantry/substitutes.json" />
-    <EmbeddedResource Include="Pantry/similar-foods.json" />
+    <EmbeddedResource Include="Data/foods.json" />
+    <EmbeddedResource Include="Data/food-weights.json" />
+    <EmbeddedResource Include="Data/food-nutrients.json" />
+    <EmbeddedResource Include="Data/substitutes.json" />
+    <EmbeddedResource Include="Data/similar-foods.json" />
   </ItemGroup>
 </Project>

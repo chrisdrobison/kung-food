@@ -1,4 +1,4 @@
-# 0153: Server-wide model ceiling: one saved setting, checked in the model caller after the household's budget
+# 0155: Server-wide model ceiling: one saved setting, checked in the model caller after the household's budget
 
 Date: 2026-12-20. Status: accepted.
 

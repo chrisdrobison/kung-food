@@ -22,3 +22,5 @@ Issue 441, the first slice of scale modes in epic 26, on top of [the measurement
 Fixed and ToTaste modes, a per-line override in the editor, the "or weigh ~75 g" hint beside a discrete range, a curve that reduces sublinear amounts, scale modes in the shopping list sums, the planner, MCP and the shared recipe view, pan size, the count bridge and correcting a weight per household.
 
 Added later: see [ADR 0131](0131-fixed-and-to-taste-scale-modes.md) for Fixed and ToTaste.
+
+Added later: the file moved to `src/KungFood.Domain/Data/`, see [0154](0154-reference-data-in-one-folder.md).
