@@ -122,6 +122,28 @@ public static class AdminHandlers
             )
         );
 
+    public static async Task<Result<SignUpMode>> Handle(
+        GetSignUpMode query,
+        IServerSettingsRepository settings,
+        CancellationToken cancellationToken
+    ) => Result.Ok(await settings.SignUpModeAsync(cancellationToken));
+
+    public static async Task<Result> Handle(
+        SetSignUpMode command,
+        IServerSettingsRepository settings,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    )
+    {
+        await settings.SetSignUpModeAsync(
+            command.AdminId,
+            command.Mode,
+            time.GetUtcNow(),
+            cancellationToken
+        );
+        return Result.Ok();
+    }
+
     private static Result Outcome(AdminChange change) =>
         change switch
         {

@@ -1,5 +1,4 @@
 using KungFood.Domain.Accounts;
-using KungFood.Domain.Households;
 
 namespace KungFood.Repositories;
 
@@ -9,31 +8,31 @@ public interface IAccountRepository
     /// <summary>Whether an account already uses this email, whatever its case.</summary>
     Task<bool> EmailInUseAsync(string email, CancellationToken cancellationToken = default);
 
-    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its first passkey and the household it owns together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. False, with nothing kept, when the email is already in use.</summary>
-    Task<bool> RegisterAsync(
+    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its first passkey and its first household together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. The household is one the account starts and owns, or the one an invitation opens, which the account joins as a Member while the invitation is used, all in one transaction. Not <see cref="AccountRegistration.Registered"/>, with nothing kept, when the email is already in use, or when the invitation is not usable.</summary>
+    Task<AccountRegistration> RegisterAsync(
         Account account,
         Passkey passkey,
-        Household household,
+        FirstHousehold household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its first external login and the household it owns together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. False, with nothing kept, when the email or the login is already in use.</summary>
-    Task<bool> RegisterAsync(
+    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its first external login and its first household together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. The household is one the account starts and owns, or the one an invitation opens, which the account joins as a Member while the invitation is used, all in one transaction. Not <see cref="AccountRegistration.Registered"/>, with nothing kept, when the email or the login is already in use, or when the invitation is not usable.</summary>
+    Task<AccountRegistration> RegisterAsync(
         Account account,
         ExternalLogin login,
-        Household household,
+        FirstHousehold household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its password and the household it owns together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. False, with nothing kept, when the email is already in use.</summary>
-    Task<bool> RegisterAsync(
+    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its password and its first household together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. The household is one the account starts and owns, or the one an invitation opens, which the account joins as a Member while the invitation is used, all in one transaction. Not <see cref="AccountRegistration.Registered"/>, with nothing kept, when the email is already in use, or when the invitation is not usable.</summary>
+    Task<AccountRegistration> RegisterAsync(
         Account account,
         StoredPassword password,
-        Household household,
+        FirstHousehold household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default

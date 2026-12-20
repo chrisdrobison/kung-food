@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using FluentResults;
 using KungFood.Application.Accounts;
+using KungFood.Application.Invitations;
 using KungFood.Contracts;
 using KungFood.Domain.Accounts;
 using KungFood.Web.Auth;
@@ -35,9 +36,32 @@ public sealed class GoogleController(
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult> BeginSignIn(
+    public Task<ActionResult> BeginSignIn(
         string? returnUrl,
         bool reauthenticate,
+        CancellationToken cancellationToken
+    ) => Begin(returnUrl, reauthenticate, null, cancellationToken);
+
+    /// <summary>Sends the browser to Google to sign in, carrying the token of a household invitation to the callback. A first sign-in creates an account that joins that household. The token is in the form, never in the address.</summary>
+    /// <param name="returnUrl">A path on this site to land on afterwards. Anything else is ignored and the site root is used.</param>
+    /// <param name="invitation">The token of the invitation the person opened.</param>
+    /// <response code="302">To Google's sign-in page.</response>
+    /// <response code="404">Google sign-in is not set up on this server.</response>
+    [HttpPost("sign-in", Name = "BeginGoogleSignInWithInvitation")]
+    [AllowAnonymous]
+    [Consumes("application/x-www-form-urlencoded")]
+    [ProducesResponseType(StatusCodes.Status302Found)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public Task<ActionResult> BeginSignInWithInvitation(
+        [FromForm] string? returnUrl,
+        [FromForm] string? invitation,
+        CancellationToken cancellationToken
+    ) => Begin(returnUrl, false, invitation, cancellationToken);
+
+    private async Task<ActionResult> Begin(
+        string? returnUrl,
+        bool reauthenticate,
+        string? invitation,
         CancellationToken cancellationToken
     )
     {
@@ -48,6 +72,8 @@ public sealed class GoogleController(
             GoogleSignIn.Scheme,
             Url.RouteUrl("FinishGoogleSignIn", new { returnUrl = Local(returnUrl) })
         );
+        if (!string.IsNullOrEmpty(invitation))
+            properties.Items[GoogleSignIn.InvitationItem] = invitation;
         if (
             reauthenticate
             && User.FindAccountId() is { } accountId
@@ -63,8 +89,8 @@ public sealed class GoogleController(
     /// <param name="returnUrl">The path chosen when the sign-in began.</param>
     /// <response code="302">To <c>returnUrl</c>, with the session cookie set.</response>
     /// <response code="400">Google's answer was missing or not complete, or Google did not vouch for the email.</response>
-    /// <response code="403">An admin has disabled the account.</response>
-    /// <response code="404">Google sign-in is not set up on this server.</response>
+    /// <response code="403">An admin has disabled the account, or the server is invite only and a new account came with no invitation.</response>
+    /// <response code="404">Google sign-in is not set up on this server, or the invitation cannot be used.</response>
     /// <response code="409">An account already uses Google's email. Sign in another way and link Google from there.</response>
     [HttpGet("sign-in/complete", Name = "FinishGoogleSignIn")]
     [AllowAnonymous]
@@ -99,7 +125,11 @@ public sealed class GoogleController(
                 info.ProviderKey,
                 email,
                 verified,
-                info.Principal.FindFirstValue("name")
+                info.Principal.FindFirstValue("name"),
+                info.AuthenticationProperties is { } carried
+                && carried.Items.TryGetValue(GoogleSignIn.InvitationItem, out var invitation)
+                    ? invitation
+                    : null
             ),
             cancellationToken
         );
@@ -195,6 +225,16 @@ public sealed class GoogleController(
     private ActionResult Refused(ResultBase result, bool linking) =>
         result.Errors[0] switch
         {
+            SignUpsClosed => Refuse(
+                Problems.SignUpsClosed,
+                "Ask someone on this server for an invitation.",
+                linking
+            ),
+            InvitationNotUsable => Refuse(
+                Problems.InvitationNotUsable,
+                "That invitation cannot be used. It may have expired, been used or been withdrawn.",
+                linking
+            ),
             ExternalEmailUnverified => Refuse(
                 Problems.ExternalEmailUnverified,
                 "Google has not verified that email address, so no account is made from it.",

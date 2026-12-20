@@ -11,5 +11,8 @@ internal static class GoogleSignIn
     /// <summary>The challenge property that asks Google's account chooser with this email as the hint.</summary>
     public const string LoginHintItem = ".kf.loginHint";
 
+    /// <summary>The challenge property that carries a household invitation's token to the callback, inside the protected state and never in an address.</summary>
+    public const string InvitationItem = ".kf.invitation";
+
     public const string CallbackPath = "/api/auth/google/callback";
 }

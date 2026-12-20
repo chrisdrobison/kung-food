@@ -121,10 +121,12 @@ public class BecomingAnInstanceAdmin
     private async Task<Guid> RegisterAsync(string email, FirstAdminRule rule)
     {
         var id = Guid.NewGuid();
-        var registered = await App.Through<IAccountRepository, Result>(accounts =>
+        var registered = await App.Through<IServiceProvider, Result>(services =>
             AccountHandlers.Handle(
                 AccountScenes.Register(id, email),
-                accounts,
+                services.GetRequiredService<IAccountRepository>(),
+                services.GetRequiredService<IServerSettingsRepository>(),
+                services.GetRequiredService<IInvitationRepository>(),
                 rule,
                 TimeProvider.System,
                 CancellationToken.None

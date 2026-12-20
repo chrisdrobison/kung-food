@@ -13,10 +13,10 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         CancellationToken cancellationToken = default
     ) => db.Accounts.AnyAsync(a => a.Email == email, cancellationToken);
 
-    public Task<bool> RegisterAsync(
+    public Task<Domain.Accounts.AccountRegistration> RegisterAsync(
         Domain.Accounts.Account account,
         Domain.Accounts.Passkey passkey,
-        Domain.Households.Household household,
+        Domain.Accounts.FirstHousehold household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
@@ -26,17 +26,19 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         row.Passkeys.Add(passkey.ToRow(account.Id));
         return SaveNewAccountAsync(
             row,
+            null,
             household,
+            createdAt,
             mayBeFirstAdmin,
             [AccountEntityNames.EmailIndex],
             cancellationToken
         );
     }
 
-    public Task<bool> RegisterAsync(
+    public Task<Domain.Accounts.AccountRegistration> RegisterAsync(
         Domain.Accounts.Account account,
         Domain.Accounts.ExternalLogin login,
-        Domain.Households.Household household,
+        Domain.Accounts.FirstHousehold household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
@@ -46,38 +48,37 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         row.ExternalLogins.Add(login.ToRow(account.Id));
         return SaveNewAccountAsync(
             row,
+            null,
             household,
+            createdAt,
             mayBeFirstAdmin,
             [AccountEntityNames.EmailIndex, AccountEntityNames.ExternalLoginKey],
             cancellationToken
         );
     }
 
-    public Task<bool> RegisterAsync(
+    public Task<Domain.Accounts.AccountRegistration> RegisterAsync(
         Domain.Accounts.Account account,
         Domain.Accounts.StoredPassword password,
-        Domain.Households.Household household,
+        Domain.Accounts.FirstHousehold household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
-    )
-    {
-        db.AccountPasswords.Add(
+    ) =>
+        SaveNewAccountAsync(
+            NewAccount(account, createdAt),
             new AccountPassword
             {
                 AccountId = account.Id,
                 Hash = password.Hash,
                 SetAt = password.SetAt,
-            }
-        );
-        return SaveNewAccountAsync(
-            NewAccount(account, createdAt),
+            },
             household,
+            createdAt,
             mayBeFirstAdmin,
             [AccountEntityNames.EmailIndex],
             cancellationToken
         );
-    }
 
     private static Account NewAccount(Domain.Accounts.Account account, DateTimeOffset createdAt) =>
         new()
@@ -88,35 +89,92 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             CreatedAt = createdAt,
         };
 
-    private async Task<bool> SaveNewAccountAsync(
+    private async Task<Domain.Accounts.AccountRegistration> SaveNewAccountAsync(
         Account row,
-        Domain.Households.Household household,
+        AccountPassword? password,
+        Domain.Accounts.FirstHousehold first,
+        DateTimeOffset now,
         bool mayBeFirstAdmin,
         string[] refusedConstraints,
         CancellationToken cancellationToken
     )
     {
-        db.Accounts.Add(row);
-        db.Households.Add(household.ToRow());
+        Guid householdId;
+        Guid? invitationId = null;
+        if (first.Started is { } started)
+            householdId = started.Id;
+        else if (
+            await db
+                .Invitations.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(i =>
+                    i.TokenHash == first.InvitationHash
+                    && i.UsedAt == null
+                    && i.RevokedAt == null
+                    && i.ExpiresAt > now
+                )
+                .Select(i => new { i.HouseholdId, i.Id })
+                .FirstOrDefaultAsync(cancellationToken) is
+            { } invitation
+        )
+        {
+            householdId = invitation.HouseholdId;
+            invitationId = invitation.Id;
+        }
+        else
+            return Domain.Accounts.AccountRegistration.InvitationNotUsable;
 
         try
         {
-            await db.InHouseholdAsync(
-                household.Id,
+            return await db.InHouseholdAsync(
+                householdId,
                 () =>
                     db.InTransactionAsync(
                         async () =>
                         {
+                            // The claim comes first, so a lost race writes nothing; the row lock makes a second claim wait, then match nothing.
+                            if (
+                                invitationId is { } id
+                                && await db
+                                    .Invitations.Where(i =>
+                                        i.HouseholdId == householdId
+                                        && i.Id == id
+                                        && i.UsedAt == null
+                                        && i.RevokedAt == null
+                                        && i.ExpiresAt > now
+                                    )
+                                    .ExecuteUpdateAsync(
+                                        set =>
+                                            set.SetProperty(i => i.UsedAt, now)
+                                                .SetProperty(i => i.UsedBy, row.Id),
+                                        cancellationToken
+                                    ) == 0
+                            )
+                                return Domain.Accounts.AccountRegistration.InvitationNotUsable;
+
+                            db.Accounts.Add(row);
+                            if (password is not null)
+                                db.AccountPasswords.Add(password);
+                            if (first.Started is { } own)
+                                db.Households.Add(own.ToRow());
+                            else
+                                db.HouseholdMembers.Add(
+                                    new Member
+                                    {
+                                        HouseholdId = householdId,
+                                        AccountId = row.Id,
+                                        Role = Domain.Households.HouseholdRole.Member,
+                                    }
+                                );
                             await db.SaveChangesAsync(cancellationToken);
                             if (mayBeFirstAdmin)
                                 await db.GrantFirstInstanceAdminAsync(row.Id, cancellationToken);
-                            return true;
+                            return Domain.Accounts.AccountRegistration.Registered;
                         },
                         cancellationToken
                     ),
                 cancellationToken
             );
-            return true;
         }
         catch (DbUpdateException e)
             when (e.InnerException
@@ -128,7 +186,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                 && refusedConstraints.Contains(constraint)
             )
         {
-            return false;
+            return Domain.Accounts.AccountRegistration.EmailTaken;
         }
     }
 

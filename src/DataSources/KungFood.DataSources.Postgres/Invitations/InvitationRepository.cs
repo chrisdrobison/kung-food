@@ -73,6 +73,24 @@ internal sealed class InvitationRepository(KungFoodDbContext db) : IInvitationRe
             cancellationToken
         ) > 0;
 
+    // Reads across households, as AcceptAsync does: the token names the household.
+    public Task<bool> IsUsableAsync(
+        byte[] tokenHash,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default
+    ) =>
+        db
+            .Invitations.IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(
+                i =>
+                    i.TokenHash == tokenHash
+                    && i.UsedAt == null
+                    && i.RevokedAt == null
+                    && i.ExpiresAt > now,
+                cancellationToken
+            );
+
     public async Task<InvitationAcceptance?> AcceptAsync(
         byte[] tokenHash,
         Guid accountId,
@@ -85,9 +103,10 @@ internal sealed class InvitationRepository(KungFoodDbContext db) : IInvitationRe
             .AsNoTracking()
             .Where(i =>
                 i.TokenHash == tokenHash
-                && i.UsedAt == null
-                && i.RevokedAt == null
-                && i.ExpiresAt > now
+                && (
+                    (i.UsedAt == null && i.RevokedAt == null && i.ExpiresAt > now)
+                    || i.UsedBy == accountId
+                )
             )
             .Select(i => new { i.HouseholdId, i.Id })
             .FirstOrDefaultAsync(cancellationToken);

@@ -1,0 +1,73 @@
+using KungFood.Domain.Admin;
+using KungFood.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace KungFood.DataSources.Postgres.Admin;
+
+internal sealed class ServerSettingsRepository(KungFoodDbContext db) : IServerSettingsRepository
+{
+    private const long Lock = 0x4B46_5345_5454_0001;
+
+    public async Task<SignUpMode> SignUpModeAsync(CancellationToken cancellationToken = default) =>
+        await CurrentAsync(cancellationToken) is { } row
+            ? ServerSettingNames.SignUpModeOf(row.SignUpMode)
+            : SignUpMode.Open;
+
+    public Task<AdminChange> SetSignUpModeAsync(
+        Guid adminId,
+        SignUpMode mode,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    ) =>
+        db.InTransactionAsync(
+            async () =>
+            {
+                // Held until the transaction ends, so two admins saving at once change and record once each.
+                await db.Database.ExecuteSqlAsync(
+                    $"SELECT pg_advisory_xact_lock({Lock})",
+                    cancellationToken
+                );
+                var row = await CurrentAsync(cancellationToken);
+                var current = row is null
+                    ? SignUpMode.Open
+                    : ServerSettingNames.SignUpModeOf(row.SignUpMode);
+                if (current == mode)
+                    return AdminChange.Unchanged;
+
+                if (row is null)
+                    db.ServerSettings.Add(
+                        new ServerSettings { SignUpMode = ServerSettingNames.Of(mode) }
+                    );
+                else
+                    row.SignUpMode = ServerSettingNames.Of(mode);
+
+                db.AdminActions.Add(
+                    new AdminAction
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminAccountId = adminId,
+                        AdminEmail = await db
+                            .Accounts.AsNoTracking()
+                            .Where(a => a.Id == adminId)
+                            .Select(a => a.Email)
+                            .FirstOrDefaultAsync(cancellationToken)
+                            ?? "",
+                        Action =
+                            mode == SignUpMode.InviteOnly
+                                ? AdminActionNames.SignUpsClosed
+                                : AdminActionNames.SignUpsOpened,
+                        TargetKind = AdminActionNames.Server,
+                        TargetId = Guid.Empty,
+                        TargetName = "Sign-ups",
+                        At = at,
+                    }
+                );
+                await db.SaveChangesAsync(cancellationToken);
+                return AdminChange.Changed;
+            },
+            cancellationToken
+        );
+
+    private Task<ServerSettings?> CurrentAsync(CancellationToken cancellationToken) =>
+        db.ServerSettings.FirstOrDefaultAsync(s => s.Id == 1, cancellationToken);
+}

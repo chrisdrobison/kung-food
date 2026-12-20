@@ -9,4 +9,8 @@ public enum AdminTargetKind
     /// <summary>An account.</summary>
     [JsonStringEnumMemberName("account")]
     Account,
+
+    /// <summary>A server setting.</summary>
+    [JsonStringEnumMemberName("server")]
+    Server,
 }

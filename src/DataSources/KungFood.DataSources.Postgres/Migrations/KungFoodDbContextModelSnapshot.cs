@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219204039_AccountDisabledAt";
+    public override string LastMigrationId => "20261219235725_AddServerSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -308,6 +308,27 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("GrantedBy");
 
                 b.ToTable("InstanceAdmins");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Admin.ServerSettings", b =>
+            {
+                b.Property<short>("Id")
+                    .HasColumnType("smallint");
+
+                b.Property<string>("SignUpMode")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("open");
+
+                b.HasKey("Id");
+
+                b.ToTable("ServerSettings", t =>
+                    {
+                        t.HasCheckConstraint("CK_ServerSettings_OneRow", "\"Id\" = 1");
+
+                        t.HasCheckConstraint("CK_ServerSettings_SignUpMode", "\"SignUpMode\" IN ('open', 'invite-only')");
+                    });
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.ArchiveRestores.ArchiveRestore", b =>

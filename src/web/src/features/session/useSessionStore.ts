@@ -19,7 +19,12 @@ import { createPasskey, getPasskey, PasskeyError, requirePasskeys } from './pass
 
 export type SessionStatus = 'unknown' | 'signedIn' | 'signedOut' | 'unreachable'
 
-export type Failure = { message: string; field?: 'email' | 'displayName' | 'password' }
+export type Failure = {
+  message: string
+  field?: 'email' | 'displayName' | 'password'
+  /** The server refused to create an account at all: it is invite only, or the invitation cannot be used. */
+  refusal?: 'sign-ups-closed' | 'invitation-not-usable'
+}
 
 const offlineTimeout = 5000
 const signedInHint = 'kf-signed-in'
@@ -34,6 +39,8 @@ export function failureOf(error: unknown): Failure {
     return { field: 'email', message }
   if (error.type?.startsWith('urn:kungfood:problem:display-name-')) return { field: 'displayName', message }
   if (error.type === 'urn:kungfood:problem:password-invalid') return { field: 'password', message }
+  if (error.type === 'urn:kungfood:problem:sign-ups-closed') return { refusal: 'sign-ups-closed', message }
+  if (error.type === 'urn:kungfood:problem:invitation-not-usable') return { refusal: 'invitation-not-usable', message }
   return { message }
 }
 
@@ -107,12 +114,15 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  async function register(email: string, displayName: string): Promise<Failure | null> {
+  async function register(email: string, displayName: string, invitation?: string): Promise<Failure | null> {
     try {
       requirePasskeys()
-      const { data: options } = await beginRegistration({ body: { email, displayName } })
+      const { data: options } = await beginRegistration({ body: { email, displayName, invitation } })
       const credential = await createPasskey(options)
-      const { data } = await finishRegistration({ body: credential as JsonElement })
+      const { data } = await finishRegistration({
+        body: credential as JsonElement,
+        headers: invitation ? { 'X-KF-Invitation': invitation } : undefined,
+      })
       enter(data)
       return null
     } catch (error) {
@@ -133,9 +143,14 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  async function registerWithPassword(email: string, displayName: string, password: string): Promise<Failure | null> {
+  async function registerWithPassword(
+    email: string,
+    displayName: string,
+    password: string,
+    invitation?: string,
+  ): Promise<Failure | null> {
     try {
-      const { data } = await registerWithPasswordApi({ body: { email, displayName, password } })
+      const { data } = await registerWithPasswordApi({ body: { email, displayName, password, invitation } })
       enter(data)
       return null
     } catch (error) {

@@ -21,4 +21,12 @@ public enum AdminActionKind
     /// <summary>Enabled a disabled account.</summary>
     [JsonStringEnumMemberName("account-enabled")]
     AccountEnabled,
+
+    /// <summary>Made sign-ups invite only.</summary>
+    [JsonStringEnumMemberName("sign-ups-closed")]
+    SignUpsClosed,
+
+    /// <summary>Opened sign-ups to anyone.</summary>
+    [JsonStringEnumMemberName("sign-ups-opened")]
+    SignUpsOpened,
 }

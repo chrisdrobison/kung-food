@@ -168,7 +168,7 @@ public class AcceptingAnInvitation
             .IsEqualTo(HouseholdRole.Owner);
         await Assert.That(stillOpen.Value.Select(i => i.Id)).IsEquivalentTo([issued.Invitation.Id]);
         await Assert.That(alexJoins.IsSuccess).IsTrue();
-        await Assert.That(memberAcceptsAgain.HasError<InvitationNotUsable>()).IsTrue();
+        await Assert.That(memberAcceptsAgain.IsSuccess).IsTrue();
     }
 
     [Test]

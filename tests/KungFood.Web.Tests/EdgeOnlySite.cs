@@ -3,6 +3,7 @@ using KungFood.Application.Accounts;
 using KungFood.Application.Admin;
 using KungFood.Application.Households;
 using KungFood.Domain.Households;
+using KungFood.StandIns;
 using KungFood.Web.OAuth;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -61,8 +62,8 @@ internal sealed class EdgeOnlySite : IDisposable
 
             if (googleAuthority is not null)
             {
-                builder.UseSetting("Google:ClientId", "client.apps.example");
-                builder.UseSetting("Google:ClientSecret", "a-secret");
+                builder.UseSetting("Google:ClientId", StandInGoogle.ClientId);
+                builder.UseSetting("Google:ClientSecret", StandInGoogle.ClientSecret);
                 builder.UseSetting("Google:Authority", googleAuthority);
             }
 

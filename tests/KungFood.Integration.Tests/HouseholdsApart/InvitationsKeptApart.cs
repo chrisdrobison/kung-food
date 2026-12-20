@@ -79,7 +79,7 @@ public class InvitationsKeptApart
             await Assert
                 .That(accepted)
                 .IsEqualTo(new InvitationAcceptance(seeded.HouseholdA, true));
-            await Assert.That(again).IsNull();
+            await Assert.That(again).IsEqualTo(new InvitationAcceptance(seeded.HouseholdA, false));
         }
 
         await using var admin = await Databases.Open(System, Databases.AdminResource);

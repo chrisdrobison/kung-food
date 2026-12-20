@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { pendingInvitation } from '@/features/invitations/pendingInvitation'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
@@ -128,11 +129,20 @@ describe('sign-in page', () => {
       ['external-login-taken', /already linked to another/],
       ['external-sign-in-not-configured', /does not offer Google/],
       ['account-disabled', /This account is disabled by the server's admin\./],
+      ['sign-ups-closed', /This server is invite only\..*Ask someone on this server for an invitation\./],
+      ['invitation-not-usable', /This invitation can't be used\./],
     ])('says what went wrong when Google was refused: %s', async (slug, message) => {
       const app = await mountRoutedApp(`/sign-in?problem=${slug}`, { ...ceremony, ...google(true) })
       const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
       expect(alert.textContent).toMatch(message)
       expect(document.activeElement).toBe(alert)
+      app.stop()
+    })
+
+    it('forgets a waiting invitation that Google was told and the server refused', async () => {
+      pendingInvitation.keep('dG9rZW50b2tlbnRva2VudG9rZW50b2tlbnRva2VudG9rZW4')
+      const app = await mountRoutedApp('/sign-in?problem=invitation-not-usable', { ...ceremony, ...google(true) })
+      expect(pendingInvitation.read()).toBeNull()
       app.stop()
     })
 

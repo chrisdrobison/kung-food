@@ -4,4 +4,5 @@ namespace KungFood.Domain.Admin;
 public enum AdminTargetKind
 {
     Account,
+    Server,
 }

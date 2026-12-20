@@ -9,7 +9,10 @@ internal static class AdminActionNames
     public const string Revoked = "admin-revoked";
     public const string Disabled = "account-disabled";
     public const string Enabled = "account-enabled";
+    public const string SignUpsClosed = "sign-ups-closed";
+    public const string SignUpsOpened = "sign-ups-opened";
     public const string Account = "account";
+    public const string Server = "server";
 
     public static AdminActionKind KindOf(string action) =>
         action switch
@@ -18,6 +21,8 @@ internal static class AdminActionNames
             Revoked => AdminActionKind.AdminRevoked,
             Disabled => AdminActionKind.AccountDisabled,
             Enabled => AdminActionKind.AccountEnabled,
+            SignUpsClosed => AdminActionKind.SignUpsClosed,
+            SignUpsOpened => AdminActionKind.SignUpsOpened,
             _ => throw new InvalidOperationException($"Unknown admin action '{action}'."),
         };
 
@@ -25,6 +30,7 @@ internal static class AdminActionNames
         kind switch
         {
             Account => AdminTargetKind.Account,
+            Server => AdminTargetKind.Server,
             _ => throw new InvalidOperationException($"Unknown admin target kind '{kind}'."),
         };
 }

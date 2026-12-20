@@ -26,6 +26,14 @@ export const googleProblems = {
     title: "This account is disabled by the server's admin.",
     message: "Ask the server's admin to enable it.",
   },
+  'sign-ups-closed': {
+    title: 'This server is invite only.',
+    message: 'Ask someone on this server for an invitation.',
+  },
+  'invitation-not-usable': {
+    title: "This invitation can't be used.",
+    message: 'Ask the person who invited you for a new one.',
+  },
   'external-sign-in-not-configured': {
     title: 'Google sign-in is not set up',
     message: 'This Kung Food server does not offer Google sign-in. Use your passkey.',
