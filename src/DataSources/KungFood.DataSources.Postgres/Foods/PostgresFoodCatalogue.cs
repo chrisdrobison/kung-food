@@ -49,6 +49,7 @@ internal sealed class PostgresFoodCatalogue(IServiceScopeFactory scopes) : IFood
                 FdcId = f.FdcId,
                 Unsized = f.Unsized,
                 ScaleMode = f.ScaleMode,
+                Nutrients = f.ToNutrients(),
                 Portions =
                 [
                     .. f

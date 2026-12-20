@@ -12,12 +12,13 @@ import AppPanels from '@/ui/AppPanels.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import CorrectWeightDialog from './CorrectWeightDialog.vue'
 import IngredientAmount from './IngredientAmount.vue'
+import RecipeNutrition from './RecipeNutrition.vue'
 import RecipeScale from './RecipeScale.vue'
 import { factorWords } from './servings'
 import { multiply, ratioToString } from '@/kitchen'
 import { foodNote, ingredientLabel, ingredientShown, isScale, parseScale, stepPieces, unitOptions, weightNote, weightUnitOptions, type Ingredient, type Recipe, type UnitView, type WeightUnit } from './recipeView'
 
-const props = withDefaults(defineProps<{ recipe: Recipe; fit?: RecipePantryFitDetail | null; linkRecipes?: boolean; correctWeights?: boolean }>(), { linkRecipes: true, correctWeights: false })
+const props = withDefaults(defineProps<{ recipe: Recipe; fit?: RecipePantryFitDetail | null; linkRecipes?: boolean; correctWeights?: boolean; nutrition?: boolean }>(), { linkRecipes: true, correctWeights: false, nutrition: true })
 const emit = defineEmits<{ corrected: [] }>()
 const scale = defineModel<string>('scale', { required: true })
 const units = defineModel<UnitView>('units', { required: true })
@@ -62,7 +63,10 @@ const panels = computed(() => [
   { value: 'ingredients', label: 'Ingredients', sticky: true },
   { value: 'method', label: 'Method' },
   ...(props.recipe.notes.length > 0 ? [{ value: 'notes', label: 'Notes', under: 'method' }] : []),
+  ...(props.nutrition && props.recipe.nutrition ? [{ value: 'nutrition', label: 'Nutrition', under: 'method' }] : []),
 ])
+
+const notCountedTexts = computed(() => (props.recipe.nutrition?.notCounted ?? []).flatMap((id) => ingredients.value.get(id)?.text ?? []))
 
 const useSoon = computed(() => (props.fit ? useSoonWords(props.fit, todayLocal()) : ''))
 const fitOfLine = computed(() => new Map(props.fit?.lines.map((line) => [line.lineId, line])))
@@ -178,6 +182,9 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
       <ol class="list-decimal space-y-3 pl-5" data-notes>
         <li v-for="(note, at) in recipe.notes" :key="at" class="whitespace-pre-line">{{ note }}</li>
       </ol>
+    </template>
+    <template v-if="nutrition && recipe.nutrition" #nutrition>
+      <RecipeNutrition :nutrition="recipe.nutrition" :not-counted="notCountedTexts" />
     </template>
   </AppPanels>
 </template>

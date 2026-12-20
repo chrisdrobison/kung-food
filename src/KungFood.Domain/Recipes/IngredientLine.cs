@@ -56,4 +56,21 @@ public sealed record IngredientLine(
             is { Estimated: true } weight
             ? weight
             : null;
+
+    /// <summary>
+    /// The grams the line counts for nutrition: the weight it states, else its estimated weight, at the low end of a range. Null when
+    /// the food is unknown, the line links a recipe, or no weight is known. Worked out when read, never stored.
+    /// </summary>
+    public Rational? NutritionGrams =>
+        SubRecipeId is null
+        && KnownFood is { Nutrients: not null } food
+        && FoodWeigher.Weigh(
+            Quantity,
+            Text,
+            [.. food.Portions.Select(p => p.ToWeightPortion())],
+            food.Unsized
+        )
+            is { } weight
+            ? weight.Grams
+            : null;
 }

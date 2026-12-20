@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220150511_AddStorageQuotas";
+    public override string LastMigrationId => "20261220191157_AddFoodNutrients";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -793,23 +793,47 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)");
 
+                b.Property<decimal?>("Calories")
+                    .HasColumnType("numeric");
+
+                b.Property<decimal?>("Carbohydrate")
+                    .HasColumnType("numeric");
+
                 b.Property<string>("Category")
                     .IsRequired()
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)");
 
+                b.Property<decimal?>("Fat")
+                    .HasColumnType("numeric");
+
                 b.Property<int?>("FdcId")
                     .HasColumnType("integer");
+
+                b.Property<decimal?>("Fiber")
+                    .HasColumnType("numeric");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
+                b.Property<decimal?>("Protein")
+                    .HasColumnType("numeric");
+
+                b.Property<decimal?>("SaturatedFat")
+                    .HasColumnType("numeric");
+
                 b.Property<string>("ScaleMode")
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
+
+                b.Property<decimal?>("Sodium")
+                    .HasColumnType("numeric");
+
+                b.Property<decimal?>("Sugars")
+                    .HasColumnType("numeric");
 
                 b.Property<string>("Unsized")
                     .HasMaxLength(20)
