@@ -20,6 +20,8 @@ const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ mod
 let pantry: PantryDetail
 let proposal: PantryPhotoProposalDetail
 let sentPhotos: string[]
+let sentReceipts: number
+let receiptAnswer: Promise<void> = Promise.resolve()
 let stocked: unknown
 let stockCalls: number
 let searched: string[]
@@ -57,6 +59,11 @@ async function open(model: () => Response = () => Response.json(usage()), extra:
         sentPhotos = [...(await request.text()).matchAll(/name="files"/g)].map(() => 'files')
         return Response.json(proposal)
       },
+      [`POST ${pantryPath}/receipts`]: async (request) => {
+        sentReceipts = [...(await request.text()).matchAll(/name="files"/g)].length
+        await receiptAnswer
+        return Response.json(proposal)
+      },
       [`POST ${pantryPath}/stock`]: async (request) => {
         stockCalls += 1
         stocked = await request.json()
@@ -73,6 +80,7 @@ async function open(model: () => Response = () => Response.json(usage()), extra:
 type App = Awaited<ReturnType<typeof open>>
 const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
 const offered = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-pantry-photo]')
+const receiptOffered = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-pantry-receipt]')
 const sheet = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
 const rowOf = (foodId: string) => sheet()!.querySelector<HTMLElement>(`[data-pantry-put][data-food-id="${foodId}"]`)!
 const selectOf = (foodId: string) => rowOf(foodId).querySelector<HTMLSelectElement>('select')!
@@ -109,6 +117,8 @@ describe('Pantry: add from a photo', () => {
       notMatched: ['mystery jar'],
     }
     sentPhotos = []
+    sentReceipts = 0
+    receiptAnswer = Promise.resolve()
     stocked = undefined
     stockCalls = 0
     searched = []
@@ -126,6 +136,7 @@ describe('Pantry: add from a photo', () => {
 
     await vi.waitFor(() => expect(offered(mounted as App)).not.toBeNull())
     expect(text(offered(mounted as App))).toBe('From a photo')
+    expect(text(receiptOffered(mounted as App))).toBe('From a receipt')
   })
 
   it.each([
@@ -137,6 +148,7 @@ describe('Pantry: add from a photo', () => {
 
     await vi.waitFor(() => expect(app.requests.some((request) => request.url.endsWith('/model-usage'))).toBe(true))
     expect(offered(app)).toBeNull()
+    expect(receiptOffered(app)).toBeNull()
     mounted = app
   })
 
@@ -146,6 +158,7 @@ describe('Pantry: add from a photo', () => {
 
     await vi.waitFor(() => expect(app.requests.some((request) => request.url.endsWith('/model-usage'))).toBe(true))
     expect(offered(app)).toBeNull()
+    expect(receiptOffered(app)).toBeNull()
     mounted = app
   })
 
@@ -270,5 +283,63 @@ describe('Pantry: add from a photo', () => {
 
     await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-pantry-photo-refusal]'))).toContain('JPEG, PNG or HEIC'))
     expect(sentPhotos).toEqual([])
+  })
+})
+
+describe('Pantry: add from a receipt', () => {
+  beforeEach(() => {
+    withLocations()
+    proposal = {
+      foods: [
+        { foodId: 'peas', name: 'Peas', stockedIn: freezerId },
+        { foodId: 'flour', name: 'Flour', stockedIn: null },
+      ],
+      notMatched: [],
+    }
+    sentPhotos = []
+    sentReceipts = 0
+    receiptAnswer = Promise.resolve()
+    stocked = undefined
+    stockCalls = 0
+    searched = []
+  })
+
+  afterEach(async () => {
+    mounted?.unmount()
+    mounted = null
+    document.body.innerHTML = ''
+    await clearOffline()
+  })
+
+  it('asks for the receipt, waits with its own line, lists the foods ticked and puts them in on confirm', async () => {
+    let release = () => {}
+    receiptAnswer = new Promise((resolve) => (release = resolve))
+    const app = await open()
+    mounted = app
+    await vi.waitFor(() => expect(receiptOffered(app)).not.toBeNull())
+    receiptOffered(app)!.click()
+    await vi.waitFor(() => expect(sheet()).not.toBeNull())
+    expect(text(sheet()!.querySelector('h2, [data-sheet-title], [role="heading"]'))).toBe('From a receipt')
+    expect(text(sheet())).toContain('A long receipt can go in up to three photos.')
+
+    await readPhotos('a.jpg', 'b.jpg')
+
+    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-pantry-photo-reading]'))).toBe('Reading the receipt…'))
+    release()
+    await vi.waitFor(() => expect(sheet()!.querySelector('[data-pantry-photo-proposed]')).not.toBeNull())
+    expect(sentReceipts).toBe(2)
+    expect(sentPhotos).toEqual([])
+    expect(tickOf('peas').getAttribute('aria-checked')).toBe('true')
+    expect(tickOf('flour').getAttribute('aria-checked')).toBe('true')
+    sheet()!.querySelector<HTMLButtonElement>('[data-pantry-photo-confirm]')!.click()
+
+    await vi.waitFor(() =>
+      expect(stocked).toEqual({
+        entries: [
+          { foodId: 'peas', locationId: freezerId },
+          { foodId: 'flour', locationId: freezerId },
+        ],
+      }),
+    )
   })
 })

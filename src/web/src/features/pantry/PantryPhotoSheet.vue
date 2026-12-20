@@ -8,10 +8,10 @@ import AppSelect from '@/ui/AppSelect.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import PantryFoodChoices, { type PantryFood } from './PantryFoodChoices.vue'
 import PantryFoodSearch from './PantryFoodSearch.vue'
-import { failureMessage, photosRefusal, proposeFromPhotos } from './pantrySource'
+import { failureMessage, photosRefusal, proposeFromPhotos, proposeFromReceipt } from './pantrySource'
 import { usePantry } from './usePantry'
 
-const props = defineProps<{ locations: PantryLocationDetail[] }>()
+const props = withDefaults(defineProps<{ locations: PantryLocationDetail[]; mode?: 'shelf' | 'receipt' }>(), { mode: 'shelf' })
 const open = defineModel<boolean>('open', { default: false })
 
 const { problem, stockFoods } = usePantry()
@@ -52,7 +52,7 @@ async function read() {
   refusal.value = null
   stage.value = 'reading'
   try {
-    const proposal = await proposeFromPhotos(files.value)
+    const proposal = await (props.mode === 'receipt' ? proposeFromReceipt : proposeFromPhotos)(files.value)
     foods.value = proposal.foods.map((food) => ({ id: food.foodId, name: food.name }))
     notMatched.value = proposal.notMatched
     choosingFor.value = null
@@ -85,9 +85,9 @@ async function confirm() {
 </script>
 
 <template>
-  <AppSheet v-model:open="open" title="Add from a photo">
+  <AppSheet v-model:open="open" :title="mode === 'receipt' ? 'From a receipt' : 'Add from a photo'">
     <form v-if="stage === 'choose'" class="space-y-3" novalidate data-pantry-photo-choose @submit.prevent="read">
-      <AppFilesInput v-model="files" label="Photos" accept="image/*" hint="One to three photos. They are not kept." name="pantry-photos" />
+      <AppFilesInput v-model="files" label="Photos" accept="image/*" :hint="mode === 'receipt' ? 'A long receipt can go in up to three photos. They are not kept.' : 'One to three photos. They are not kept.'" name="pantry-photos" />
       <AppSelect v-model="location" label="Location for the photos" :options="options" />
       <AppAlert v-if="refusal" data-pantry-photo-refusal>{{ refusal }}</AppAlert>
       <div class="flex justify-end gap-2">
@@ -96,7 +96,7 @@ async function confirm() {
       </div>
     </form>
 
-    <p v-else-if="stage === 'reading'" class="text-ink-muted" role="status" data-pantry-photo-reading>Reading the photos…</p>
+    <p v-else-if="stage === 'reading'" class="text-ink-muted" role="status" data-pantry-photo-reading>{{ mode === 'receipt' ? 'Reading the receipt…' : 'Reading the photos…' }}</p>
 
     <form v-else class="space-y-3" novalidate data-pantry-photo-proposed @submit.prevent="confirm">
       <p v-if="nothing" class="text-ink-muted" data-pantry-photo-nothing>No foods found in the photos.</p>

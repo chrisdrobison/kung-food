@@ -46,6 +46,7 @@ const working = ref(false)
 const managing = ref(false)
 const addingLocation = ref(false)
 const photographing = ref(false)
+const receipting = ref(false)
 const scanning = ref(false)
 const modelOffered = ref(false)
 const announcement = ref('')
@@ -197,6 +198,9 @@ watch(online, (now) => {
           <AppButton v-if="modelOffered" variant="secondary" icon="lucide:camera" :disabled="!online" class="ml-auto lg:ml-0" data-pantry-photo @click="photographing = true"
             ><span class="sr-only lg:not-sr-only">From a photo</span></AppButton
           >
+          <AppButton v-if="modelOffered" variant="secondary" icon="lucide:receipt" :disabled="!online" data-pantry-receipt @click="receipting = true"
+            ><span class="sr-only lg:not-sr-only">From a receipt</span></AppButton
+          >
           <AppButton v-if="online" variant="secondary" icon="lucide:scan-barcode" :class="modelOffered ? '' : 'ml-auto lg:ml-0'" data-pantry-scan-open @click="scanning = true"
             ><span class="sr-only lg:hidden">Scan a barcode</span><span class="hidden lg:inline">Scan</span></AppButton
           >
@@ -240,6 +244,7 @@ watch(online, (now) => {
           </div>
         </AppDialog>
         <PantryPhotoSheet v-model:open="photographing" :locations="locations" />
+        <PantryPhotoSheet v-model:open="receipting" mode="receipt" :locations="locations" />
         <PantryScanSheet v-model:open="scanning" :locations="locations" />
         <PantryLocationsDialog
           v-model:open="managing"
