@@ -10,7 +10,7 @@ description: Open or invite only, who can create an account, how household invit
 - **Anyone**: anyone who opens the server can create an account. This is the default, so the first person can sign up.
 - **Invite only**: only people with an invitation can create an account.
 
-![The admin Sign-ups page](/455-sign-up-mode/sign-ups-desktop.png)
+![The admin Sign-ups page](@site/screenshots/455-sign-up-mode/sign-ups-desktop.webp)
 
 Choosing one saves at once and a message says **Sign-ups are invite only.** or **Sign-ups are open.** If saving fails the choice goes back and the page says why. Each change is recorded in [Activity](index.md#activity) as **Made sign-ups invite only** or **Opened sign-ups**; choosing what is already chosen changes and records nothing.
 
@@ -18,7 +18,7 @@ Choosing one saves at once and a message says **Sign-ups are invite only.** or *
 
 On an invite-only server the **Create your account** page has no form. It says **This server is invite only.**, asks the visitor to ask someone on the server for an invitation, and offers **Sign in**. A visitor who tries anyway, by passkey, password or Google, is refused and no account is made. After Google the sign-in page shows the same message.
 
-![The sign-up page on an invite-only server](/455-sign-up-mode/register-invite-only-desktop.png)
+![The sign-up page on an invite-only server](@site/screenshots/455-sign-up-mode/register-invite-only-desktop.webp)
 
 ## Household invitations still work
 
@@ -28,13 +28,13 @@ This is true when sign-ups are open too: creating an account from an invitation 
 
 If the invitation has expired, been used or been withdrawn, the page says **This invitation can't be used.** and nothing is created. People who already have an account are not affected: signing in never needs an invitation.
 
-![The sign-in page after Google was refused on an invite-only server](/455-sign-up-mode/sign-in-closed-desktop.png)
+![The sign-in page after Google was refused on an invite-only server](@site/screenshots/455-sign-up-mode/sign-in-closed-desktop.webp)
 
 ## Sign-up invites
 
 A **sign-up invite** lets one person make an account and a household of their own, even when sign-ups are invite only. Admins make them in **Sign-up invites**, a section below the mode on the same page. It works once, for 14 days.
 
-![The Sign-up invites section with two open invites](/456-sign-up-invites/sign-up-invites-desktop.png)
+![The Sign-up invites section with two open invites](@site/screenshots/456-sign-up-invites/sign-up-invites-desktop.webp)
 
 **Make a sign-up invite** opens a short form.
 
@@ -43,7 +43,7 @@ A **sign-up invite** lets one person make an account and a household of their ow
 
 After **Make invite** the link is shown in a read-only field with **Copy**. It looks like `https://your-server/register#<token>`. **Copy this link now. It won't be shown again.** Kung Food keeps only a hash of the token, so it cannot show the link again or send the email again; make a new invite instead.
 
-![The link just made](/456-sign-up-invites/sign-up-invites-made-desktop.png)
+![The link just made](@site/screenshots/456-sign-up-invites/sign-up-invites-made-desktop.webp)
 
 The list below holds the invites that can still be used, oldest first, each with who it is **For** (an email, or **Anyone**), who it was **Made by** and when it **Stops working**. **Revoke** withdraws one at once, with no question. Used, revoked and expired invites leave the list. **No open invites.** shows when there are none. [Activity](index.md#activity) records **Made a sign-up invite** and **Revoked a sign-up invite** with the invite's email or **Anyone**; using one is not an admin action and is not recorded.
 
@@ -51,6 +51,6 @@ The list below holds the invites that can still be used, oldest first, each with
 
 Opening the link shows the **Create your account** form, even when the server is invite only, and nothing else is added. They can use a passkey, a password or **Continue with Google**. The account is made with a household of its own, which they own, and the invite stops working. If the link has been used, revoked or has expired, the page says **This invitation can't be used.** and **Ask the person who invited you for a new one.**, and shows no form.
 
-![The register page opened from an invite that no longer works](/456-sign-up-invites/register-dead-invite-desktop.png)
+![The register page opened from an invite that no longer works](@site/screenshots/456-sign-up-invites/register-dead-invite-desktop.webp)
 
 The token moves from the address into the browser's session storage as the page opens, so it is not in the history or in any log. A household invitation that is waiting in the same browser is used first. Someone who already has an account and signs in with Google is not affected: signing in never needs an invitation.

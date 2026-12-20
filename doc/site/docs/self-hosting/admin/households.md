@@ -7,7 +7,7 @@ description: The admin's list of every household on the server with its size and
 
 **Households** in the [admin](index.md) lists every household on the server, newest first. Choose **Highest spend** to put the households that spent most on models this month first.
 
-![The admin Households page](/457-admin-households/households-desktop.png)
+![The admin Households page](@site/screenshots/457-admin-households/households-desktop.webp)
 
 Each household shows:
 
@@ -30,7 +30,7 @@ Each household may spend up to a **budget** a month on the server's built-in AI,
 
 **Set budget** on a household's menu opens a dialog with a dollar field. **Save** keeps the amount; **Use server default** appears when the household has its own budget and takes it away. A budget is from $0 to $10,000, in whole cents; anything else is refused with **A budget is from $0 to $10,000, in whole cents.**
 
-![The Set budget dialog](/457-admin-households/set-budget-desktop.png)
+![The Set budget dialog](@site/screenshots/457-admin-households/set-budget-desktop.webp)
 
 The change is in force on the household's next model call, with no restart. [Activity](index.md#activity) records **Set a household budget** with the amount, or **Cleared a household budget**; saving what a household already has changes and records nothing.
 
@@ -38,4 +38,4 @@ The change is in force on the household's next model call, with no restart. [Act
 
 A budget of **$0** turns the built-in AI off for that household: every model call is refused before anything is sent, and the household's **Your account** page says **AI is not included for this household.** Imports and everything else that needs no model still work.
 
-![The usage row of a household with a $0 budget](/457-admin-households/usage-not-included-desktop.png)
+![The usage row of a household with a $0 budget](@site/screenshots/457-admin-households/usage-not-included-desktop.webp)
