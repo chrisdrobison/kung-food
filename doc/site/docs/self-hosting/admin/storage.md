@@ -11,7 +11,7 @@ The server keeps a ledger of every photo, imported file and uploaded archive a h
 
 **Your account** has a **Storage** section with one row, **Photos and files**, such as `212 MB`. It is the household's total, rounded only for display, in units of 1024 (1 KB is 1024 bytes). A household that has stored nothing sees `Nothing yet`.
 
-![The Storage section of Your account](/459-storage-used/storage-desktop.png)
+![The Storage section of Your account](@site/screenshots/459-storage-used/storage-desktop.webp)
 
 ## The backfill
 

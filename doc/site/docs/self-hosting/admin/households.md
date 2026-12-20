@@ -7,7 +7,7 @@ description: The admin's list of every household on the server with its size and
 
 **Households** in the [admin](index.md) lists every household on the server, newest first. Choose **Highest spend** to put the households that spent most on models this month first.
 
-![The admin Households page](/457-admin-households/households-desktop.png)
+![The admin Households page](@site/screenshots/457-admin-households/households-desktop.webp)
 
 Each household shows:
 
@@ -31,7 +31,7 @@ Each household may spend up to a **budget** a month on the server's built-in AI,
 
 **Set budget** on a household's menu opens a dialog with a dollar field. **Save** keeps the amount; **Use server default** appears when the household has its own budget and takes it away. A budget is from $0 to $10,000, in whole cents; anything else is refused with **A budget is from $0 to $10,000, in whole cents.**
 
-![The Set budget dialog](/457-admin-households/set-budget-desktop.png)
+![The Set budget dialog](@site/screenshots/457-admin-households/set-budget-desktop.webp)
 
 The change is in force on the household's next model call, with no restart. [Activity](index.md#activity) records **Set a household budget** with the amount, or **Cleared a household budget**; saving what a household already has changes and records nothing.
 
@@ -39,13 +39,13 @@ The change is in force on the household's next model call, with no restart. [Act
 
 A budget of **$0** turns the built-in AI off for that household: every model call is refused before anything is sent, and the household's **Your account** page says **AI is not included for this household.** Imports and everything else that needs no model still work.
 
-![The usage row of a household with a $0 budget](/457-admin-households/usage-not-included-desktop.png)
+![The usage row of a household with a $0 budget](@site/screenshots/457-admin-households/usage-not-included-desktop.webp)
 
 ## Suspending a household
 
 **Suspend** on a household's menu stops anyone using it, and keeps everything in it. A dialog asks once: **Members can't open \{name\} until you resume it. Nothing is deleted.** Choose **Suspend**. The row then shows **Suspended**, and its menu offers **Resume**, which needs no confirmation and puts everything back as it was.
 
-![The Suspend dialog](/458-suspend-households/suspend-dialog-desktop.png)
+![The Suspend dialog](@site/screenshots/458-suspend-households/suspend-dialog-desktop.webp)
 
 [Activity](index.md#activity) records **Suspended household** and **Resumed household** with the household's name. Suspending a household that is suspended, or resuming one that is not, changes and records nothing.
 
@@ -53,9 +53,9 @@ A budget of **$0** turns the built-in AI off for that household: every model cal
 
 A member of a suspended household can still sign in and use their other households. In the household chooser on **Your account** it is greyed, with **This household is suspended by the server's admin.**, and cannot be opened. When it is the only household they have, or it is suspended while they have it open, the sentence takes the place of the app and the account link stays.
 
-![A member's chooser with a suspended household](/458-suspend-households/chooser-desktop.png)
+![A member's chooser with a suspended household](@site/screenshots/458-suspend-households/chooser-desktop.webp)
 
-![The suspended household in place of the app](/458-suspend-households/suspended-screen-desktop.png)
+![The suspended household in place of the app](@site/screenshots/458-suspend-households/suspended-screen-desktop.webp)
 
 A member's access tokens and Claude or ChatGPT connections for it stop working, as if they had been revoked, and work again when the household is resumed.
 

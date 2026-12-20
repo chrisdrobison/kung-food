@@ -27,10 +27,10 @@ const features: Feature[] = [
     alt: 'The review screen for an imported recipe, beside what was found on the page.',
     crop: { zoom: 1.25, origin: 'top right' },
     shot: {
-      light: '/346-account-import-sign-in/import-review-desktop-light.png',
-      dark: '/346-account-import-sign-in/import-review-desktop-dark.png',
-      phoneLight: '/346-account-import-sign-in/import-review-phone-light.png',
-      phoneDark: '/346-account-import-sign-in/import-review-phone-dark.png',
+      light: require('@site/screenshots/346-account-import-sign-in/import-review-desktop-light.webp').default,
+      dark: require('@site/screenshots/346-account-import-sign-in/import-review-desktop-dark.webp').default,
+      phoneLight: require('@site/screenshots/346-account-import-sign-in/import-review-phone-light.webp').default,
+      phoneDark: require('@site/screenshots/346-account-import-sign-in/import-review-phone-dark.webp').default,
     },
   },
   {
@@ -39,8 +39,8 @@ const features: Feature[] = [
     alt: 'Scaling a recipe from 2.3 lb of chicken thighs, with a rounding to 1½× offered.',
     crop: { zoom: 1.8, origin: '50% 66%', phonePosition: 'center 60%' },
     shot: {
-      light: '/390-scale-from-what-you-have/desktop-1280-2-dialog-with-offer.png',
-      phoneLight: '/390-scale-from-what-you-have/phone-390-2-dialog-with-offer.png',
+      light: require('@site/screenshots/390-scale-from-what-you-have/desktop-1280-2-dialog-with-offer.webp').default,
+      phoneLight: require('@site/screenshots/390-scale-from-what-you-have/phone-390-2-dialog-with-offer.webp').default,
     },
   },
   {
@@ -49,10 +49,10 @@ const features: Feature[] = [
     alt: 'Claude asking to connect, with a choice of what it may do.',
     crop: { zoom: 1.15, origin: '50% 40%' },
     shot: {
-      light: '/346-account-import-sign-in/consent-desktop-light.png',
-      dark: '/346-account-import-sign-in/consent-desktop-dark.png',
-      phoneLight: '/346-account-import-sign-in/consent-phone-light.png',
-      phoneDark: '/346-account-import-sign-in/consent-phone-dark.png',
+      light: require('@site/screenshots/346-account-import-sign-in/consent-desktop-light.webp').default,
+      dark: require('@site/screenshots/346-account-import-sign-in/consent-desktop-dark.webp').default,
+      phoneLight: require('@site/screenshots/346-account-import-sign-in/consent-phone-light.webp').default,
+      phoneDark: require('@site/screenshots/346-account-import-sign-in/consent-phone-dark.webp').default,
     },
   },
   {
@@ -61,10 +61,10 @@ const features: Feature[] = [
     alt: 'A shopping list grouped by aisle, each line naming the recipes that need it.',
     crop: { zoom: 1.25, origin: 'top right' },
     shot: {
-      light: '/344-shopping-and-pantry-lists/shopping-desktop-light.png',
-      dark: '/344-shopping-and-pantry-lists/shopping-desktop-dark.png',
-      phoneLight: '/344-shopping-and-pantry-lists/shopping-phone-light.png',
-      phoneDark: '/344-shopping-and-pantry-lists/shopping-phone-dark.png',
+      light: require('@site/screenshots/344-shopping-and-pantry-lists/shopping-desktop-light.webp').default,
+      dark: require('@site/screenshots/344-shopping-and-pantry-lists/shopping-desktop-dark.webp').default,
+      phoneLight: require('@site/screenshots/344-shopping-and-pantry-lists/shopping-phone-light.webp').default,
+      phoneDark: require('@site/screenshots/344-shopping-and-pantry-lists/shopping-phone-dark.webp').default,
     },
   },
   {
@@ -73,8 +73,8 @@ const features: Feature[] = [
     alt: 'Cook mode showing the first step in large type with the olive oil it uses.',
     crop: { zoom: 1.4, origin: '30% 0%' },
     shot: {
-      light: '/182-cook-mode/wide-light-step1.png',
-      phoneLight: '/182-cook-mode/phone-dark-step1.png',
+      light: require('@site/screenshots/182-cook-mode/wide-light-step1.webp').default,
+      phoneLight: require('@site/screenshots/182-cook-mode/phone-dark-step1.webp').default,
     },
   },
   {
@@ -83,10 +83,10 @@ const features: Feature[] = [
     alt: 'A week plan warning that one meal contains peanut and another mushroom.',
     crop: { zoom: 1.25, origin: 'top right' },
     shot: {
-      light: '/345-week-plan/plan-desktop-light.png',
-      dark: '/345-week-plan/plan-desktop-dark.png',
-      phoneLight: '/345-week-plan/plan-phone-light.png',
-      phoneDark: '/345-week-plan/plan-phone-dark.png',
+      light: require('@site/screenshots/345-week-plan/plan-desktop-light.webp').default,
+      dark: require('@site/screenshots/345-week-plan/plan-desktop-dark.webp').default,
+      phoneLight: require('@site/screenshots/345-week-plan/plan-phone-light.webp').default,
+      phoneDark: require('@site/screenshots/345-week-plan/plan-phone-dark.webp').default,
     },
   },
 ];
@@ -128,10 +128,10 @@ function Hero(): ReactNode {
         className={styles.heroShot}
         alt="A recipe in Kung Food: smoky lentil soup with its ingredients, method and notes side by side."
         sources={{
-          light: '/343-recipe-page-cookbooks-editor/recipe-desktop-light.png',
-          dark: '/343-recipe-page-cookbooks-editor/recipe-desktop-dark.png',
-          phoneLight: '/343-recipe-page-cookbooks-editor/recipe-phone-light.png',
-          phoneDark: '/343-recipe-page-cookbooks-editor/recipe-phone-dark.png',
+          light: require('@site/screenshots/343-recipe-page-cookbooks-editor/recipe-desktop-light.webp').default,
+          dark: require('@site/screenshots/343-recipe-page-cookbooks-editor/recipe-desktop-dark.webp').default,
+          phoneLight: require('@site/screenshots/343-recipe-page-cookbooks-editor/recipe-phone-light.webp').default,
+          phoneDark: require('@site/screenshots/343-recipe-page-cookbooks-editor/recipe-phone-dark.webp').default,
         }}
       />
     </header>

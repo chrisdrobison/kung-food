@@ -33,7 +33,7 @@ It answers `ana@example.com is now an instance admin.`, or `ana@example.com is a
 
 An admin sees an **Admin** link at the bottom of the side bar on a wide screen, and on **Your account** on every screen. Both open `/admin`.
 
-![The admin Overview page](/451-instance-admin/overview-desktop.png)
+![The admin Overview page](@site/screenshots/451-instance-admin/overview-desktop.webp)
 
 Nobody else is told it exists: `/admin` and `/api/admin` answer "not found" to everyone who is not an admin. The Overview has the count of admins; [Accounts](accounts.md) lists everyone who has signed up, [Households](households.md) lists every household with its size and model spend, and [Sign-ups](sign-ups.md) says who may.
 
@@ -41,7 +41,7 @@ Nobody else is told it exists: `/admin` and `/api/admin` answer "not found" to e
 
 **Settings** holds what applies to the whole server and can change without a restart. Today that is **Model budget per household**: what each household may spend on AI a month, unless it has its own budget. Type a dollar amount from $0 to $10,000, in whole cents, and choose **Save**. A message says **Saved.** and every household without its own [budget](households.md#a-households-own-budget) has it on its next model call.
 
-![The admin Settings page](/457-admin-households/settings-desktop.png)
+![The admin Settings page](@site/screenshots/457-admin-households/settings-desktop.webp)
 
 `Models:MonthlyCapUsd` is only the starting value: until an admin saves one, it is the default; once saved, the saved value wins. The page can change the default but not clear it. Saving the amount already saved changes and records nothing; a change is recorded in [Activity](#activity) as **Set the model budget default**.
 
@@ -49,7 +49,7 @@ Nobody else is told it exists: `/admin` and `/api/admin` answer "not found" to e
 
 **Activity** lists what admins did, newest first: when, which admin, what, and to whom. That is **Granted admin**, **Revoked admin**, **Disabled account**, **Enabled account**, **Made sign-ups invite only**, **Opened sign-ups**, **Made a sign-up invite**, **Revoked a sign-up invite**, **Set the model budget default**, **Set a household budget**, **Cleared a household budget**, **Suspended household** and **Resumed household**; a budget entry shows its amount beside it. The emails are kept as they were, so an entry still reads right after an account is gone. Click an admin's email or a target's name to filter by it; the filters show as chips you can remove. Fifty entries fit on a page.
 
-![The admin Activity page](/453-audit-log-grant-admin/activity-desktop.png)
+![The admin Activity page](@site/screenshots/453-audit-log-grant-admin/activity-desktop.webp)
 
 ## Storage
 
