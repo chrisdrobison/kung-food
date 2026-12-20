@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { pendingInvitation } from '@/features/invitations/pendingInvitation'
+import { pendingAccountToken } from '@/features/invitations/pendingInvitation'
 import AppButton from '@/ui/AppButton.vue'
 import { continueWithGoogleUrl } from './googleSignIn'
 import { returnTarget } from './sessionGuard'
@@ -19,9 +19,9 @@ onMounted(() => providers.load())
       <span>or</span>
       <span class="h-px flex-1 bg-line" />
     </div>
-    <form v-if="pendingInvitation.read()" method="post" action="/api/auth/google/sign-in">
+    <form v-if="pendingAccountToken()" method="post" action="/api/auth/google/sign-in">
       <input type="hidden" name="returnUrl" :value="returnTarget(route)" />
-      <input type="hidden" name="invitation" :value="pendingInvitation.read()" />
+      <input type="hidden" name="invitation" :value="pendingAccountToken()" />
       <AppButton class="w-full" variant="secondary" label="Continue with Google" type="submit" />
     </form>
     <AppButton v-else class="w-full" variant="secondary" label="Continue with Google" external :to="continueWithGoogleUrl(route)" />

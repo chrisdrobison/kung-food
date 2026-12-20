@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220013359_AddPantryBarcodes";
+    public override string LastMigrationId => "20261220023900_AddSignUpInvites";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -329,6 +329,45 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_ServerSettings_SignUpMode", "\"SignUpMode\" IN ('open', 'invite-only')");
                     });
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Admin.SignUpInvite", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Email")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<byte[]>("TokenHash")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<DateTimeOffset?>("UsedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("UsedBy")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.ToTable("SignUpInvites");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.ArchiveRestores.ArchiveRestore", b =>

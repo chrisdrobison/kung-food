@@ -34,6 +34,10 @@ export const googleProblems = {
     title: "This invitation can't be used.",
     message: 'Ask the person who invited you for a new one.',
   },
+  'invitation-for-another-email': {
+    title: 'This invitation is for another email address.',
+    message: 'Use the email address the invitation was sent to.',
+  },
   'external-sign-in-not-configured': {
     title: 'Google sign-in is not set up',
     message: 'This Kung Food server does not offer Google sign-in. Use your passkey.',

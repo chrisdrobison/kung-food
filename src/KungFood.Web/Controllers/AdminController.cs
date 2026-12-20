@@ -3,6 +3,7 @@ using KungFood.Application.Accounts;
 using KungFood.Application.Admin;
 using KungFood.Contracts;
 using KungFood.Web.Auth;
+using KungFood.Web.Hosting;
 using KungFood.Web.Mapping;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +15,11 @@ namespace KungFood.Web.Controllers;
 [ApiController]
 [Route("/api/admin")]
 [Authorize(Policy = InstanceAdminPolicy.Name)]
-public sealed class AdminController(IMessageBus bus) : ControllerBase
+public sealed class AdminController(
+    IMessageBus bus,
+    ExternalProviders providers,
+    IConfiguration configuration
+) : ControllerBase
 {
     /// <summary>Reads the counts the admin Overview page shows.</summary>
     /// <response code="200">The counts.</response>
@@ -184,9 +189,90 @@ public sealed class AdminController(IMessageBus bus) : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Lists the sign-up invites that can still be used, oldest first.</summary>
+    /// <response code="200">The open invites, and whether this server can email a link.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
+    [HttpGet("sign-up-invites", Name = "ListSignUpInvites")]
+    [ProducesResponseType<SignUpInviteList>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<SignUpInviteList>> ListSignUpInvites(
+        CancellationToken cancellationToken
+    ) =>
+        Ok(
+            (
+                await bus.InvokeAsync<Result<IReadOnlyList<Domain.Admin.OpenSignUpInvite>>>(
+                    new ListSignUpInvites(),
+                    cancellationToken
+                )
+            ).Value.ToList(canEmail: providers.PasswordReset)
+        );
+
+    /// <summary>Makes a sign-up invite: one person with its link can make an account and a household of their own, even when sign-ups are invite only. It works once, for 14 days, and is bound to an email when one is given. The token is in the answer once and is not kept.</summary>
+    /// <param name="request">The email to bind it to, and whether to email the link.</param>
+    /// <response code="201">The invite and its token. <c>emailed</c> is false when the email was not asked for or did not send.</response>
+    /// <response code="400">The email is not an address, or the link is to be emailed and there is no email or this server sends no email.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
+    [HttpPost("sign-up-invites", Name = "MakeSignUpInvite")]
+    [ProducesResponseType<CreatedSignUpInvite>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<CreatedSignUpInvite>> MakeSignUpInvite(
+        NewSignUpInvite request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (request.SendEmail && !providers.PasswordReset)
+            return Refused(Result.Fail(new SignUpInviteNotEmailable()));
+
+        var made = await bus.InvokeAsync<Result<MadeSignUpInvite>>(
+            new MakeSignUpInvite(
+                User.AccountId(),
+                request.Email,
+                request.SendEmail,
+                $"{PublicOrigin.From(configuration)}/register"
+            ),
+            cancellationToken
+        );
+        return made.IsSuccess
+            ? StatusCode(StatusCodes.Status201Created, made.Value.ToContract())
+            : Refused(made);
+    }
+
+    /// <summary>Withdraws a sign-up invite that has not been used. Nothing is asked first.</summary>
+    /// <param name="id">The invite's id.</param>
+    /// <response code="204">The invite no longer works.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no open invite with that id.</response>
+    [HttpDelete("sign-up-invites/{id:guid}", Name = "RevokeSignUpInvite")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> RevokeSignUpInvite(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new RevokeSignUpInvite(User.AccountId(), id),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
+
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
         {
+            EmailInvalid => StatusCode(
+                Problems.EmailInvalid.Status,
+                Problems.EmailInvalid.Refusing("Enter an email address such as name@example.com.")
+            ),
+            SignUpInviteNotEmailable => StatusCode(
+                Problems.SignUpInviteNotEmailable.Status,
+                Problems.SignUpInviteNotEmailable.Refusing(
+                    "Give an email, and check that this server sends email."
+                )
+            ),
+            NoSuchSignUpInvite => StatusCode(
+                Problems.SignUpInviteNotFound.Status,
+                Problems.SignUpInviteNotFound.Refusing(
+                    "There is no open sign-up invite with that id."
+                )
+            ),
             SignInAgain => StatusCode(
                 Problems.SignInAgain.Status,
                 Problems.SignInAgain.Refusing("Sign in again to continue.")

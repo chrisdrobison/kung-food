@@ -626,6 +626,133 @@
         }
       }
     },
+    "/api/admin/sign-up-invites": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Lists the sign-up invites that can still be used, oldest first.",
+        "operationId": "ListSignUpInvites",
+        "responses": {
+          "200": {
+            "description": "The open invites, and whether this server can email a link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUpInviteList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in. The cases are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Makes a sign-up invite: one person with its link can make an account and a household of their own, even when sign-ups are invite only. It works once, for 14 days, and is bound to an email when one is given. The token is in the answer once and is not kept.",
+        "operationId": "MakeSignUpInvite",
+        "requestBody": {
+          "description": "The email to bind it to, and whether to email the link.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSignUpInvite"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSignUpInvite"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSignUpInvite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The invite and its token. \u0060emailed\u0060 is false when the email was not asked for or did not send.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSignUpInvite"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The email is not an address, or the link is to be emailed and there is no email or this server sends no email.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in. The cases are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sign-up-invites/{id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Withdraws a sign-up invite that has not been used. Nothing is asked first.",
+        "operationId": "RevokeSignUpInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The invite\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The invite no longer works."
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no open invite with that id.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/archive-restores": {
       "post": {
         "tags": [
@@ -885,7 +1012,7 @@
             }
           },
           "403": {
-            "description": "The server is invite only and no invitation was sent.",
+            "description": "The server is invite only and no invitation was sent, or the invitation is a sign-up invite for another email address (\u0060invitation-for-another-email\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -972,7 +1099,7 @@
             }
           },
           "403": {
-            "description": "The server became invite only since the registration began and no invitation was sent.",
+            "description": "The server became invite only since the registration began and no invitation was sent, or the invitation is a sign-up invite for another email address (\u0060invitation-for-another-email\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -1152,7 +1279,7 @@
             }
           },
           "403": {
-            "description": "The server is invite only and no invitation was sent.",
+            "description": "The server is invite only and no invitation was sent, or the invitation is a sign-up invite for another email address (\u0060invitation-for-another-email\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -1593,6 +1720,51 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SignUpStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sign-up-invites/check": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Says whether a sign-up invite\u0027s token can still be used, so the sign-up screen knows whether to show its form. It does not say which email the invite is bound to.",
+        "operationId": "CheckSignUpInvite",
+        "requestBody": {
+          "description": "The token from the invite\u0027s link.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpInviteCheck"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpInviteCheck"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpInviteCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The invite can be used."
+          },
+          "404": {
+            "description": "The invite is unknown, expired, already used or revoked. The four are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -5236,7 +5408,7 @@
         "tags": [
           "Google"
         ],
-        "summary": "Sends the browser to Google to sign in, carrying the token of a household invitation to the callback. A first sign-in creates an account that joins that household. The token is in the form, never in the address.",
+        "summary": "Sends the browser to Google to sign in, carrying the token of a household invitation or a sign-up invite to the callback. A first sign-in creates an account that joins that household, or one with a household of its own. The token is in the form, never in the address.",
         "operationId": "BeginGoogleSignInWithInvitation",
         "requestBody": {
           "description": "The token of the invitation the person opened.",
@@ -5316,7 +5488,7 @@
             }
           },
           "403": {
-            "description": "An admin has disabled the account, or the server is invite only and a new account came with no invitation.",
+            "description": "An admin has disabled the account, the server is invite only and a new account came with no invitation, or a sign-up invite is for another email address.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -13595,7 +13767,7 @@
           },
           "targetName": {
             "type": "string",
-            "description": "The target\u0027s name as it was then: an account\u0027s email."
+            "description": "The target\u0027s name as it was then: an account\u0027s email, or a sign-up invite\u0027s email or \u0022Anyone\u0022."
           },
           "details": {
             "type": [
@@ -13619,7 +13791,9 @@
           "account-disabled",
           "account-enabled",
           "sign-ups-closed",
-          "sign-ups-opened"
+          "sign-ups-opened",
+          "sign-up-invite-made",
+          "sign-up-invite-revoked"
         ],
         "type": "string",
         "description": "What an instance admin did."
@@ -13700,7 +13874,8 @@
       "AdminTargetKind": {
         "enum": [
           "account",
-          "server"
+          "server",
+          "sign-up-invite"
         ],
         "type": "string",
         "description": "What kind of thing an admin action was done to."
@@ -14726,6 +14901,36 @@
           }
         },
         "description": "An eater\u0027s verdict on an entry."
+      },
+      "CreatedSignUpInvite": {
+        "required": [
+          "id",
+          "token",
+          "expiresAt",
+          "emailed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The invite\u0027s id.",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string",
+            "description": "The token for the link \u0060/register#\u0026lt;token\u0026gt;\u0060. Shown once; it is not kept."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When it stops working.",
+            "format": "date-time"
+          },
+          "emailed": {
+            "type": "boolean",
+            "description": "Whether the link was emailed. False when it was not asked for, and when the email failed."
+          }
+        },
+        "description": "A sign-up invite just made."
       },
       "DietaryFlag": {
         "enum": [
@@ -16524,7 +16729,7 @@
               "null",
               "string"
             ],
-            "description": "The token of a household invitation, to join that household. Leave out to start a household of their own."
+            "description": "The token of a household invitation, to join that household, or of a sign-up invite, to make a household of their own on an invite-only server. Leave out to start a household of their own."
           }
         },
         "description": "Who is registering."
@@ -17127,6 +17332,27 @@
           }
         },
         "description": "An item to add by hand."
+      },
+      "NewSignUpInvite": {
+        "required": [
+          "email",
+          "sendEmail"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The one email that may use it. Leave out for anyone."
+          },
+          "sendEmail": {
+            "type": "boolean",
+            "description": "Whether to email the link to \u0060Email\u0060. Needs an email and a server that sends email."
+          }
+        },
+        "description": "A sign-up invite to make."
       },
       "NewStep": {
         "required": [
@@ -17928,7 +18154,7 @@
               "null",
               "string"
             ],
-            "description": "The token of a household invitation, to join that household. Leave out to start a household of their own."
+            "description": "The token of a household invitation, to join that household, or of a sign-up invite, to make a household of their own on an invite-only server. Leave out to start a household of their own."
           }
         },
         "description": "Who is registering with a password."
@@ -20256,6 +20482,82 @@
           }
         },
         "description": "The ways the signed-in account can sign in."
+      },
+      "SignUpInviteCheck": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The token from the invite\u0027s link."
+          }
+        },
+        "description": "Asks whether a sign-up invite can still be used."
+      },
+      "SignUpInviteList": {
+        "required": [
+          "invites",
+          "canEmail"
+        ],
+        "type": "object",
+        "properties": {
+          "invites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignUpInviteSummary"
+            },
+            "description": "Oldest first. Used, revoked and expired ones are left out."
+          },
+          "canEmail": {
+            "type": "boolean",
+            "description": "Whether this server sends email, so an invite\u0027s link can be emailed."
+          }
+        },
+        "description": "The sign-up invites that can still be used."
+      },
+      "SignUpInviteSummary": {
+        "required": [
+          "id",
+          "email",
+          "madeBy",
+          "createdAt",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The invite\u0027s id.",
+            "format": "uuid"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The one email that may use it; null for anyone."
+          },
+          "madeBy": {
+            "type": "string",
+            "description": "The display name of the admin who made it."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was made.",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When it stops working.",
+            "format": "date-time"
+          }
+        },
+        "description": "An open sign-up invite. Its token is never shown again."
       },
       "SignUpMode": {
         "enum": [

@@ -14,6 +14,26 @@ internal static class AdminMapping
     public static AdminActionList ToList(this Domain.Admin.AdminActionPage page) =>
         new([.. page.Entries.Select(ToContract)], page.Total, page.Page, page.PageSize);
 
+    public static SignUpInviteList ToList(
+        this IReadOnlyList<Domain.Admin.OpenSignUpInvite> invites,
+        bool canEmail
+    ) =>
+        new(
+            [
+                .. invites.Select(i => new SignUpInviteSummary(
+                    i.Id,
+                    i.Email,
+                    i.MadeBy,
+                    i.CreatedAt,
+                    i.ExpiresAt
+                )),
+            ],
+            canEmail
+        );
+
+    public static CreatedSignUpInvite ToContract(this MadeSignUpInvite made) =>
+        new(made.Id, made.Token, made.ExpiresAt, made.Emailed);
+
     public static SignUpMode ToContract(this Domain.Admin.SignUpMode mode) =>
         mode switch
         {
@@ -45,12 +65,16 @@ internal static class AdminMapping
                 Domain.Admin.AdminActionKind.AccountEnabled => AdminActionKind.AccountEnabled,
                 Domain.Admin.AdminActionKind.SignUpsClosed => AdminActionKind.SignUpsClosed,
                 Domain.Admin.AdminActionKind.SignUpsOpened => AdminActionKind.SignUpsOpened,
+                Domain.Admin.AdminActionKind.SignUpInviteMade => AdminActionKind.SignUpInviteMade,
+                Domain.Admin.AdminActionKind.SignUpInviteRevoked =>
+                    AdminActionKind.SignUpInviteRevoked,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetKind switch
             {
                 Domain.Admin.AdminTargetKind.Account => AdminTargetKind.Account,
                 Domain.Admin.AdminTargetKind.Server => AdminTargetKind.Server,
+                Domain.Admin.AdminTargetKind.SignUpInvite => AdminTargetKind.SignUpInvite,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetId,

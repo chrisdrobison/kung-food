@@ -1109,4 +1109,25 @@ internal static class Problems
         StatusCodes.Status409Conflict,
         "An instance admin tried to disable their own account. Nothing changed and nothing was recorded."
     );
+
+    internal static readonly Problem InvitationForAnotherEmail = new(
+        "urn:kungfood:problem:invitation-for-another-email",
+        "This invitation is for another email address.",
+        StatusCodes.Status403Forbidden,
+        "A sign-up invite was made for one email, and an account with a different email tried to use it, by passkey, password or Google. No account was made and the invite stays open. Unlike an unusable invitation, this one says so, because the person holds the token."
+    );
+
+    internal static readonly Problem SignUpInviteNotEmailable = new(
+        "urn:kungfood:problem:sign-up-invite-not-emailable",
+        "The invite can't be emailed",
+        StatusCodes.Status400BadRequest,
+        "An instance admin asked to email a new sign-up invite's link and gave no email, or this server sends no email. No invite was made."
+    );
+
+    internal static readonly Problem SignUpInviteNotFound = new(
+        "urn:kungfood:problem:sign-up-invite-not-found",
+        "No such sign-up invite",
+        StatusCodes.Status404NotFound,
+        "An instance admin tried to revoke a sign-up invite that does not exist, was used, had expired or was already revoked."
+    );
 }

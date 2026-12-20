@@ -33,7 +33,7 @@ public sealed class AuthController(
     /// <param name="request">The email and display name to register.</param>
     /// <response code="200">The WebAuthn credential creation options, a JSON object for the browser to pass to <c>navigator.credentials.create</c>.</response>
     /// <response code="400">The email or display name is not usable, or the request header is missing.</response>
-    /// <response code="403">The server is invite only and no invitation was sent.</response>
+    /// <response code="403">The server is invite only and no invitation was sent, or the invitation is a sign-up invite for another email address (<c>invitation-for-another-email</c>).</response>
     /// <response code="404">The invitation is unknown, expired, already used or revoked. The four are the same response.</response>
     /// <response code="409">An account already uses that email.</response>
     [HttpPost("register/begin", Name = "BeginRegistration")]
@@ -76,7 +76,7 @@ public sealed class AuthController(
     /// <param name="invitation">The token of the household invitation sent when the registration began, if any. A header, so it is in no address.</param>
     /// <response code="200">The account, now signed in.</response>
     /// <response code="400">The passkey was not accepted, the account's details no longer pass, or the request header is missing.</response>
-    /// <response code="403">The server became invite only since the registration began and no invitation was sent.</response>
+    /// <response code="403">The server became invite only since the registration began and no invitation was sent, or the invitation is a sign-up invite for another email address (<c>invitation-for-another-email</c>).</response>
     /// <response code="404">The invitation is unknown, expired, already used or revoked. The four are the same response.</response>
     /// <response code="409">An account has taken that email since the registration began.</response>
     [HttpPost("register/finish", Name = "FinishRegistration")]
@@ -173,7 +173,7 @@ public sealed class AuthController(
     /// <param name="request">The email, display name and password, and the invitation if there is one.</param>
     /// <response code="200">The account, now signed in.</response>
     /// <response code="400">The email, display name or password is not usable, or the request header is missing.</response>
-    /// <response code="403">The server is invite only and no invitation was sent.</response>
+    /// <response code="403">The server is invite only and no invitation was sent, or the invitation is a sign-up invite for another email address (<c>invitation-for-another-email</c>).</response>
     /// <response code="404">The invitation is unknown, expired, already used or revoked. The four are the same response.</response>
     /// <response code="409">An account already uses that email.</response>
     [HttpPost("register/password", Name = "RegisterWithPassword")]
@@ -462,6 +462,26 @@ public sealed class AuthController(
             )
         );
 
+    /// <summary>Says whether a sign-up invite's token can still be used, so the sign-up screen knows whether to show its form. It does not say which email the invite is bound to.</summary>
+    /// <param name="request">The token from the invite's link.</param>
+    /// <response code="204">The invite can be used.</response>
+    /// <response code="404">The invite is unknown, expired, already used or revoked. The four are the same response.</response>
+    [HttpPost("sign-up-invites/check", Name = "CheckSignUpInvite")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> CheckSignUpInvite(
+        SignUpInviteCheck request,
+        CancellationToken cancellationToken
+    )
+    {
+        var checkedInvite = await bus.InvokeAsync<Result>(
+            new CheckSignUpInvite(request.Token),
+            cancellationToken
+        );
+        return checkedInvite.IsSuccess ? NoContent() : Refused(checkedInvite);
+    }
+
     /// <summary>Lists the ways the signed-in account can sign in.</summary>
     /// <response code="200">The passkey count, the linked outside logins and whether there is a password.</response>
     /// <response code="401">Nobody is signed in, or the account no longer exists.</response>
@@ -591,6 +611,10 @@ public sealed class AuthController(
             InvitationNotUsable => Refuse(
                 Problems.InvitationNotUsable,
                 "That invitation cannot be used. It may have expired, been used or been withdrawn."
+            ),
+            InvitationForAnotherEmail => Refuse(
+                Problems.InvitationForAnotherEmail,
+                "This invitation is for another email address."
             ),
             NoSuchExternalLogin => Refuse(
                 Problems.NoSuchExternalLogin,

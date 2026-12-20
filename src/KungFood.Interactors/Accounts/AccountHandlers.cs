@@ -19,6 +19,7 @@ public static class AccountHandlers
         IAccountRepository accounts,
         IServerSettingsRepository settings,
         IInvitationRepository invitations,
+        ISignUpInviteRepository signUpInvites,
         TimeProvider time,
         CancellationToken cancellationToken
     )
@@ -29,16 +30,16 @@ public static class AccountHandlers
         if (Refusal(email, displayName) is { } refusal)
             return Result.Fail<Account>(refusal);
 
-        if (
-            await SignUpRefusal(
-                command.InvitationToken,
-                settings,
-                invitations,
-                time,
-                cancellationToken
-            ) is
-            { } signUpRefusal
-        )
+        var (signUpRefusal, _) = await SignUpRefusal(
+            command.InvitationToken,
+            email,
+            settings,
+            invitations,
+            signUpInvites,
+            time,
+            cancellationToken
+        );
+        if (signUpRefusal is not null)
             return Result.Fail<Account>(signUpRefusal);
 
         if (await accounts.EmailInUseAsync(email, cancellationToken))
@@ -52,6 +53,7 @@ public static class AccountHandlers
         IAccountRepository accounts,
         IServerSettingsRepository settings,
         IInvitationRepository invitations,
+        ISignUpInviteRepository signUpInvites,
         FirstAdminRule firstAdmin,
         TimeProvider time,
         CancellationToken cancellationToken
@@ -63,16 +65,16 @@ public static class AccountHandlers
         if (Refusal(email, displayName) is { } refusal)
             return Result.Fail(refusal);
 
-        if (
-            await SignUpRefusal(
-                command.InvitationToken,
-                settings,
-                invitations,
-                time,
-                cancellationToken
-            ) is
-            { } signUpRefusal
-        )
+        var (signUpRefusal, bySignUpInvite) = await SignUpRefusal(
+            command.InvitationToken,
+            email,
+            settings,
+            invitations,
+            signUpInvites,
+            time,
+            cancellationToken
+        );
+        if (signUpRefusal is not null)
             return Result.Fail(signUpRefusal);
 
         var account = new Account(command.Id, email, displayName);
@@ -81,7 +83,7 @@ public static class AccountHandlers
             await accounts.RegisterAsync(
                 account,
                 command.Passkey,
-                FirstHouseholdOf(account, command.InvitationToken),
+                FirstHouseholdOf(account, command.InvitationToken, bySignUpInvite),
                 time.GetUtcNow(),
                 firstAdmin.Allows(email),
                 cancellationToken
@@ -94,6 +96,7 @@ public static class AccountHandlers
         IAccountRepository accounts,
         IServerSettingsRepository settings,
         IInvitationRepository invitations,
+        ISignUpInviteRepository signUpInvites,
         FirstAdminRule firstAdmin,
         TimeProvider time,
         CancellationToken cancellationToken
@@ -105,16 +108,16 @@ public static class AccountHandlers
         if (Refusal(email, displayName) is { } refusal)
             return Result.Fail(refusal);
 
-        if (
-            await SignUpRefusal(
-                command.InvitationToken,
-                settings,
-                invitations,
-                time,
-                cancellationToken
-            ) is
-            { } signUpRefusal
-        )
+        var (signUpRefusal, bySignUpInvite) = await SignUpRefusal(
+            command.InvitationToken,
+            email,
+            settings,
+            invitations,
+            signUpInvites,
+            time,
+            cancellationToken
+        );
+        if (signUpRefusal is not null)
             return Result.Fail(signUpRefusal);
 
         var account = new Account(command.Id, email, displayName);
@@ -124,7 +127,7 @@ public static class AccountHandlers
             await accounts.RegisterAsync(
                 account,
                 password,
-                FirstHouseholdOf(account, command.InvitationToken),
+                FirstHouseholdOf(account, command.InvitationToken, bySignUpInvite),
                 time.GetUtcNow(),
                 firstAdmin.Allows(email),
                 cancellationToken
@@ -363,6 +366,7 @@ public static class AccountHandlers
         IAccountRepository accounts,
         IServerSettingsRepository settings,
         IInvitationRepository invitations,
+        ISignUpInviteRepository signUpInvites,
         FirstAdminRule firstAdmin,
         TimeProvider time,
         CancellationToken cancellationToken
@@ -391,16 +395,16 @@ public static class AccountHandlers
         if (await accounts.EmailInUseAsync(email, cancellationToken))
             return Result.Fail<Account>(new ExternalEmailInUse());
 
-        if (
-            await SignUpRefusal(
-                command.InvitationToken,
-                settings,
-                invitations,
-                time,
-                cancellationToken
-            ) is
-            { } signUpRefusal
-        )
+        var (signUpRefusal, bySignUpInvite) = await SignUpRefusal(
+            command.InvitationToken,
+            email,
+            settings,
+            invitations,
+            signUpInvites,
+            time,
+            cancellationToken
+        );
+        if (signUpRefusal is not null)
             return Result.Fail<Account>(signUpRefusal);
 
         var account = new Account(
@@ -414,7 +418,7 @@ public static class AccountHandlers
         var registered = await accounts.RegisterAsync(
             account,
             login,
-            FirstHouseholdOf(account, command.InvitationToken),
+            FirstHouseholdOf(account, command.InvitationToken, bySignUpInvite),
             now,
             firstAdmin.Allows(email),
             cancellationToken
@@ -475,6 +479,18 @@ public static class AccountHandlers
         CancellationToken cancellationToken
     ) => Result.Ok(await accounts.ExternalLoginsAsync(query.AccountId, cancellationToken));
 
+    public static async Task<Result> Handle(
+        CheckSignUpInvite query,
+        ISignUpInviteRepository signUpInvites,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        SignUpInviteRules.HashOf(query.Token) is { } hash
+        && await signUpInvites.FindUsableAsync(hash, time.GetUtcNow(), cancellationToken)
+            is not null
+            ? Result.Ok()
+            : Result.Fail(new InvitationNotUsable());
+
     private static Result<PasswordToCheck> ToCheck(
         Guid accountId,
         StoredPassword password,
@@ -493,30 +509,57 @@ public static class AccountHandlers
         };
 
     // The one check where an account is created: a token must be usable whatever the mode, and without one the server must be open.
-    private static async Task<Error?> SignUpRefusal(
+    // A household invitation is looked up first, then a sign-up invite, which also binds the email.
+    private static async Task<(Error? Refusal, bool BySignUpInvite)> SignUpRefusal(
         string? invitationToken,
+        string email,
         IServerSettingsRepository settings,
         IInvitationRepository invitations,
+        ISignUpInviteRepository signUpInvites,
         TimeProvider time,
         CancellationToken cancellationToken
     )
     {
         if (string.IsNullOrEmpty(invitationToken))
-            return await settings.SignUpModeAsync(cancellationToken) == SignUpMode.InviteOnly
-                ? new SignUpsClosed()
-                : null;
+            return (
+                await settings.SignUpModeAsync(cancellationToken) == SignUpMode.InviteOnly
+                    ? new SignUpsClosed()
+                    : null,
+                false
+            );
 
-        return
-            InvitationRules.HashOf(invitationToken) is { } hash
-            && await invitations.IsUsableAsync(hash, time.GetUtcNow(), cancellationToken)
-            ? null
-            : new InvitationNotUsable();
+        if (InvitationRules.HashOf(invitationToken) is not { } hash)
+            return (new InvitationNotUsable(), false);
+
+        var now = time.GetUtcNow();
+        if (await invitations.IsUsableAsync(hash, now, cancellationToken))
+            return (null, false);
+
+        return await signUpInvites.FindUsableAsync(hash, now, cancellationToken) switch
+        {
+            null => (new InvitationNotUsable(), false),
+            { } invite when !invite.Allows(email) => (new InvitationForAnotherEmail(), false),
+            _ => (null, true),
+        };
     }
 
-    private static FirstHousehold FirstHouseholdOf(Account account, string? invitationToken) =>
-        string.IsNullOrEmpty(invitationToken)
-            ? FirstHousehold.Start(Household.StartedBy(account, Guid.CreateVersion7()))
-            : FirstHousehold.JoinBy(InvitationRules.HashOf(invitationToken)!);
+    private static FirstHousehold FirstHouseholdOf(
+        Account account,
+        string? invitationToken,
+        bool bySignUpInvite
+    )
+    {
+        if (string.IsNullOrEmpty(invitationToken))
+            return FirstHousehold.Start(Household.StartedBy(account, Guid.CreateVersion7()));
+
+        var hash = InvitationRules.HashOf(invitationToken)!;
+        return bySignUpInvite
+            ? FirstHousehold.StartBySignUpInvite(
+                Household.StartedBy(account, Guid.CreateVersion7()),
+                hash
+            )
+            : FirstHousehold.JoinBy(hash);
+    }
 
     private static Result Refusal<TMissing>(SignInMethodRemoval removal)
         where TMissing : Error, new() =>

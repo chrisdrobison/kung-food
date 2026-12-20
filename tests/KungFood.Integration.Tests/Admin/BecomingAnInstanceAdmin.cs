@@ -127,6 +127,7 @@ public class BecomingAnInstanceAdmin
                 services.GetRequiredService<IAccountRepository>(),
                 services.GetRequiredService<IServerSettingsRepository>(),
                 services.GetRequiredService<IInvitationRepository>(),
+                services.GetRequiredService<ISignUpInviteRepository>(),
                 rule,
                 TimeProvider.System,
                 CancellationToken.None

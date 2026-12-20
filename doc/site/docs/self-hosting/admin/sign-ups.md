@@ -1,6 +1,6 @@
 ---
 title: Sign-ups
-description: Open or invite only, who can create an account, and how household invitations still work when sign-ups are closed.
+description: Open or invite only, who can create an account, how household invitations still work when sign-ups are closed, and how an admin invites a person to make an account of their own.
 ---
 
 # Sign-ups
@@ -30,4 +30,27 @@ If the invitation has expired, been used or been withdrawn, the page says **This
 
 ![The sign-in page after Google was refused on an invite-only server](/455-sign-up-mode/sign-in-closed-desktop.png)
 
-Admin invitations, which create an account with a household of its own, are not built yet.
+## Sign-up invites
+
+A **sign-up invite** lets one person make an account and a household of their own, even when sign-ups are invite only. Admins make them in **Sign-up invites**, a section below the mode on the same page. It works once, for 14 days.
+
+![The Sign-up invites section with two open invites](/456-sign-up-invites/sign-up-invites-desktop.png)
+
+**Make a sign-up invite** opens a short form.
+
+- **Email (optional)** binds the invite to one address. Only an account made with that address can use it; anyone else is told **This invitation is for another email address.** and the invite stays open. Leave it empty and anyone who holds the link can use it.
+- **Email the link** appears when the server [sends email](../../configuration/index.md#example-email-for-password-reset) and an address is typed. The link is sent while the invite is made, and a message says **Sent to** the address. If the email does not send, the invite is still made and the page says **The email didn't send. Copy the link instead.**
+
+After **Make invite** the link is shown in a read-only field with **Copy**. It looks like `https://your-server/register#<token>`. **Copy this link now. It won't be shown again.** Kung Food keeps only a hash of the token, so it cannot show the link again or send the email again; make a new invite instead.
+
+![The link just made](/456-sign-up-invites/sign-up-invites-made-desktop.png)
+
+The list below holds the invites that can still be used, oldest first, each with who it is **For** (an email, or **Anyone**), who it was **Made by** and when it **Stops working**. **Revoke** withdraws one at once, with no question. Used, revoked and expired invites leave the list. **No open invites.** shows when there are none. [Activity](index.md#activity) records **Made a sign-up invite** and **Revoked a sign-up invite** with the invite's email or **Anyone**; using one is not an admin action and is not recorded.
+
+### What the person sees
+
+Opening the link shows the **Create your account** form, even when the server is invite only, and nothing else is added. They can use a passkey, a password or **Continue with Google**. The account is made with a household of its own, which they own, and the invite stops working. If the link has been used, revoked or has expired, the page says **This invitation can't be used.** and **Ask the person who invited you for a new one.**, and shows no form.
+
+![The register page opened from an invite that no longer works](/456-sign-up-invites/register-dead-invite-desktop.png)
+
+The token moves from the address into the browser's session storage as the page opens, so it is not in the history or in any log. A household invitation that is waiting in the same browser is used first. Someone who already has an account and signs in with Google is not affected: signing in never needs an invitation.

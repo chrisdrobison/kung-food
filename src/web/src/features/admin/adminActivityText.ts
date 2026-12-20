@@ -7,6 +7,8 @@ const actionNames: Record<AdminActionKind, string> = {
   'account-enabled': 'Enabled account',
   'sign-ups-closed': 'Made sign-ups invite only',
   'sign-ups-opened': 'Opened sign-ups',
+  'sign-up-invite-made': 'Made a sign-up invite',
+  'sign-up-invite-revoked': 'Revoked a sign-up invite',
 }
 
 export const actionText = (action: AdminActionKind) => actionNames[action]

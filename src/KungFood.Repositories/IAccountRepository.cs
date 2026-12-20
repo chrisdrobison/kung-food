@@ -8,7 +8,7 @@ public interface IAccountRepository
     /// <summary>Whether an account already uses this email, whatever its case.</summary>
     Task<bool> EmailInUseAsync(string email, CancellationToken cancellationToken = default);
 
-    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its first passkey and its first household together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. The household is one the account starts and owns, or the one an invitation opens, which the account joins as a Member while the invitation is used, all in one transaction. Not <see cref="AccountRegistration.Registered"/>, with nothing kept, when the email is already in use, or when the invitation is not usable.</summary>
+    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its first passkey and its first household together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. The household is one the account starts and owns (claiming a sign-up invite in the same transaction, when it came with one), or the one an invitation opens, which the account joins as a Member while the invitation is used, all in one transaction. Not <see cref="AccountRegistration.Registered"/>, with nothing kept, when the email is already in use, or when the invitation or sign-up invite is not usable.</summary>
     Task<AccountRegistration> RegisterAsync(
         Account account,
         Passkey passkey,
@@ -18,7 +18,7 @@ public interface IAccountRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its first external login and its first household together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. The household is one the account starts and owns, or the one an invitation opens, which the account joins as a Member while the invitation is used, all in one transaction. Not <see cref="AccountRegistration.Registered"/>, with nothing kept, when the email or the login is already in use, or when the invitation is not usable.</summary>
+    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its first external login and its first household together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. The household is one the account starts and owns (claiming a sign-up invite in the same transaction, when it came with one), or the one an invitation opens, which the account joins as a Member while the invitation is used, all in one transaction. Not <see cref="AccountRegistration.Registered"/>, with nothing kept, when the email or the login is already in use, or when the invitation or sign-up invite is not usable.</summary>
     Task<AccountRegistration> RegisterAsync(
         Account account,
         ExternalLogin login,
@@ -28,7 +28,7 @@ public interface IAccountRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its password and its first household together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. The household is one the account starts and owns, or the one an invitation opens, which the account joins as a Member while the invitation is used, all in one transaction. Not <see cref="AccountRegistration.Registered"/>, with nothing kept, when the email is already in use, or when the invitation is not usable.</summary>
+    /// <summary>Keeps a new account, made at <paramref name="createdAt"/>, its password and its first household together, and makes the account the first instance admin when <paramref name="mayBeFirstAdmin"/> and no admin exists. The household is one the account starts and owns (claiming a sign-up invite in the same transaction, when it came with one), or the one an invitation opens, which the account joins as a Member while the invitation is used, all in one transaction. Not <see cref="AccountRegistration.Registered"/>, with nothing kept, when the email is already in use, or when the invitation or sign-up invite is not usable.</summary>
     Task<AccountRegistration> RegisterAsync(
         Account account,
         StoredPassword password,

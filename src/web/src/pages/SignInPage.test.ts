@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { pendingInvitation } from '@/features/invitations/pendingInvitation'
+import { pendingInvitation, pendingSignUpInvite } from '@/features/invitations/pendingInvitation'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
@@ -131,6 +131,10 @@ describe('sign-in page', () => {
       ['account-disabled', /This account is disabled by the server's admin\./],
       ['sign-ups-closed', /This server is invite only\..*Ask someone on this server for an invitation\./],
       ['invitation-not-usable', /This invitation can't be used\./],
+      [
+        'invitation-for-another-email',
+        /This invitation is for another email address\..*Use the email address the invitation was sent to\./,
+      ],
     ])('says what went wrong when Google was refused: %s', async (slug, message) => {
       const app = await mountRoutedApp(`/sign-in?problem=${slug}`, { ...ceremony, ...google(true) })
       const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
@@ -144,6 +148,18 @@ describe('sign-in page', () => {
       const app = await mountRoutedApp('/sign-in?problem=invitation-not-usable', { ...ceremony, ...google(true) })
       expect(pendingInvitation.read()).toBeNull()
       app.stop()
+    })
+
+    it('forgets a waiting sign-up invite the server refused, and keeps one that is for another email', async () => {
+      pendingSignUpInvite.keep('c2lnbnVwaW52aXRldG9rZW5zaWdudXBpbnZpdGV0b2s')
+      const refused = await mountRoutedApp('/sign-in?problem=invitation-not-usable', { ...ceremony, ...google(true) })
+      expect(pendingSignUpInvite.read()).toBeNull()
+      refused.stop()
+
+      pendingSignUpInvite.keep('c2lnbnVwaW52aXRldG9rZW5zaWdudXBpbnZpdGV0b2s')
+      const another = await mountRoutedApp('/sign-in?problem=invitation-for-another-email', { ...ceremony, ...google(true) })
+      expect(pendingSignUpInvite.read()).toBe('c2lnbnVwaW52aXRldG9rZW5zaWdudXBpbnZpdGV0b2s')
+      another.stop()
     })
 
     it('shows nothing for a problem it does not know, and never echoes the query', async () => {

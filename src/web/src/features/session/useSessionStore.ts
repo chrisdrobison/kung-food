@@ -14,6 +14,7 @@ import {
   type AccountSummary,
   type JsonElement,
 } from '@/api'
+import { pendingSignUpInvite } from '@/features/invitations/pendingInvitation'
 import { bindOfflineAccount, clearOffline } from '@/features/offline/offlineStore'
 import { createPasskey, getPasskey, PasskeyError, requirePasskeys } from './passkeys'
 
@@ -23,7 +24,7 @@ export type Failure = {
   message: string
   field?: 'email' | 'displayName' | 'password'
   /** The server refused to create an account at all: it is invite only, or the invitation cannot be used. */
-  refusal?: 'sign-ups-closed' | 'invitation-not-usable'
+  refusal?: 'sign-ups-closed' | 'invitation-not-usable' | 'invitation-for-another-email'
 }
 
 const offlineTimeout = 5000
@@ -41,6 +42,8 @@ export function failureOf(error: unknown): Failure {
   if (error.type === 'urn:kungfood:problem:password-invalid') return { field: 'password', message }
   if (error.type === 'urn:kungfood:problem:sign-ups-closed') return { refusal: 'sign-ups-closed', message }
   if (error.type === 'urn:kungfood:problem:invitation-not-usable') return { refusal: 'invitation-not-usable', message }
+  if (error.type === 'urn:kungfood:problem:invitation-for-another-email')
+    return { refusal: 'invitation-for-another-email', message }
   return { message }
 }
 
@@ -76,6 +79,7 @@ export const useSessionStore = defineStore('session', () => {
     status.value = 'signedIn'
     hinted.value = true
     choseToLeave.value = false
+    pendingSignUpInvite.forget()
     remember(true)
     void bindOfflineAccount(next.id)
   }
