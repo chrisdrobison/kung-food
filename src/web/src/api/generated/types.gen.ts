@@ -9183,6 +9183,65 @@ export type ProposePantryFoodsFromPhotosResponses = {
 
 export type ProposePantryFoodsFromPhotosResponse = ProposePantryFoodsFromPhotosResponses[keyof ProposePantryFoodsFromPhotosResponses];
 
+export type ProposePantryFoodsFromReceiptData = {
+    /**
+     * The photos of the receipt, a long one in parts.
+     */
+    body: {
+        files?: IFormFileCollection;
+    };
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/receipts';
+};
+
+export type ProposePantryFoodsFromReceiptErrors = {
+    /**
+     * There are no photos or more than 3, or one is empty, not a JPEG, PNG or HEIC photo, or cannot be read (`pantry-photos-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * A photo is larger than 20 MB, or the body is larger than three of them (`pantry-photo-too-large`).
+     */
+    413: ProblemDetails;
+    /**
+     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     */
+    429: ProblemDetails;
+    /**
+     * The model did not answer in the form asked for (`model-answer-not-usable`).
+     */
+    502: ProblemDetails;
+    /**
+     * No model is available (`model-unavailable`).
+     */
+    503: ProblemDetails;
+};
+
+export type ProposePantryFoodsFromReceiptError = ProposePantryFoodsFromReceiptErrors[keyof ProposePantryFoodsFromReceiptErrors];
+
+export type ProposePantryFoodsFromReceiptResponses = {
+    /**
+     * The foods proposed and the names not matched.
+     */
+    200: PantryPhotoProposalDetail;
+};
+
+export type ProposePantryFoodsFromReceiptResponse = ProposePantryFoodsFromReceiptResponses[keyof ProposePantryFoodsFromReceiptResponses];
+
 export type LookUpPantryBarcodeData = {
     body?: never;
     path: {

@@ -1,4 +1,4 @@
-# 0143: Sign-up invites: one token field, a third `FirstHousehold` case, the email refusal
+# 0144: Sign-up invites: one token field, a third `FirstHousehold` case, the email refusal
 
 Date: 2026-12-20. Status: accepted.
 

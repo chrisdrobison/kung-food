@@ -138,8 +138,54 @@ public static class PantryHandlers
             .Select(x => x.FoodId)
             .ToHashSet();
 
-    public static async Task<Result<PantryPhotoProposal>> Handle(
+    public static Task<Result<PantryPhotoProposal>> Handle(
         ProposePantryFoodsFromPhotos query,
+        IPantryRepository pantry,
+        IFoodCatalogue foods,
+        IImageProcessor images,
+        ModelCaller models,
+        CancellationToken cancellationToken
+    ) =>
+        ProposeFromPicturesAsync(
+            query.Caller,
+            query.Photos,
+            ModelCapability.ReadPantryPhoto,
+            PantryPhotoPrompt.Instructions,
+            PantryPhotoPrompt.Input,
+            pantry,
+            foods,
+            images,
+            models,
+            cancellationToken
+        );
+
+    public static Task<Result<PantryPhotoProposal>> Handle(
+        ProposePantryFoodsFromReceipt query,
+        IPantryRepository pantry,
+        IFoodCatalogue foods,
+        IImageProcessor images,
+        ModelCaller models,
+        CancellationToken cancellationToken
+    ) =>
+        ProposeFromPicturesAsync(
+            query.Caller,
+            query.Photos,
+            ModelCapability.ReadReceipt,
+            PantryReceiptPrompt.Instructions,
+            PantryReceiptPrompt.Input,
+            pantry,
+            foods,
+            images,
+            models,
+            cancellationToken
+        );
+
+    private static async Task<Result<PantryPhotoProposal>> ProposeFromPicturesAsync(
+        Caller caller,
+        IReadOnlyList<byte[]> photos,
+        ModelCapability capability,
+        string instructions,
+        string input,
         IPantryRepository pantry,
         IFoodCatalogue foods,
         IImageProcessor images,
@@ -147,19 +193,19 @@ public static class PantryHandlers
         CancellationToken cancellationToken
     )
     {
-        if (query.Photos.Count is 0 or > PantryPhotoReading.MaxPhotos)
+        if (photos.Count is 0 or > PantryPhotoReading.MaxPhotos)
             return Result.Fail<PantryPhotoProposal>(new PantryPhotosInvalid());
-        if (query.Photos.Any(p => p.LongLength > PantryPhotoReading.MaxPhotoBytes))
+        if (photos.Any(p => p.LongLength > PantryPhotoReading.MaxPhotoBytes))
             return Result.Fail<PantryPhotoProposal>(new PantryPhotoTooLarge());
         if (
-            query.Photos.Any(p =>
+            photos.Any(p =>
                 p.Length == 0 || ImportFileTypes.Detect(p) is not { } kind || !kind.IsPicture()
             )
         )
             return Result.Fail<PantryPhotoProposal>(new PantryPhotosInvalid());
 
         List<ModelAttachment> attachments = [];
-        foreach (var photo in query.Photos)
+        foreach (var photo in photos)
         {
             if (
                 await ImportScanReading.UprightJpegAsync(photo, images, cancellationToken)
@@ -170,10 +216,10 @@ public static class PantryHandlers
         }
 
         var asked = await models.AskAsync<PantryPhotoAnswer>(
-            query.Caller,
-            ModelCapability.ReadPantryPhoto,
-            PantryPhotoPrompt.Instructions,
-            PantryPhotoPrompt.Input,
+            caller,
+            capability,
+            instructions,
+            input,
             attachments,
             cancellationToken
         );
@@ -184,7 +230,7 @@ public static class PantryHandlers
             PantryPhotoReading.Read(
                 asked.Value.Value,
                 await foods.GetAsync(cancellationToken),
-                await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken)
+                await pantry.GetAsync(caller.HouseholdId, cancellationToken)
             )
         );
     }

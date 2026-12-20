@@ -387,6 +387,28 @@ public class PantryOverTheApi
     }
 
     [Test]
+    public async Task Receipt_photos_sent_as_files_reach_the_receipt_command_and_the_proposal_is_the_photo_answer()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ProposePantryFoodsFromReceipt>(c =>
+                c.Caller.HouseholdId == Household
+                && c.Photos.Count == 2
+                && c.Photos[0].SequenceEqual(new byte[] { 1, 2 })
+                && c.Photos[1].SequenceEqual(new byte[] { 3 })
+            )
+            .RespondWith(Result.Ok(Proposed));
+
+        var response = await site.Client(Sam).PostAsync($"{Root}/receipts", Upload([1, 2], [3]));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"foods":[{"foodId":"green-pea","name":"Green pea","stockedIn":"{{LocationId}}"},{"foodId":"rice","name":"Rice","stockedIn":null}],"notMatched":["mystery jar"]}"""
+            );
+    }
+
+    [Test]
     public async Task A_barcode_is_a_get_of_its_digits_and_the_answer_is_a_200_of_its_source_food_and_product_name()
     {
         using var site = Site();
