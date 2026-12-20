@@ -15,7 +15,7 @@ const freezerId = 'bbbbbbbb-0000-4000-8000-000000000001'
 const cupboardId = 'bbbbbbbb-0000-4000-8000-000000000002'
 const code = '5000157024671'
 
-const usage: ModelUsageDetail = { modelConfigured: false, budgetSpent: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z' }
+const usage: ModelUsageDetail = { modelConfigured: false, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z' }
 
 let pantry: PantryDetail
 let asked: string[]

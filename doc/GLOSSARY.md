@@ -134,7 +134,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | MCP server | The `/mcp` endpoint of the main host, for a member's own assistant ([ADR 0061](decisions/0061-mcp-server-with-access-tokens.md)). |
 | Eating out | A planned meal with no recipe and scale 1: a place in the plan with who eats and a note. |
 | Week plan | A household's planned meals for a week, named by its Monday ([ADR 0051](decisions/0051-week-plan-by-hand.md)). |
-| Menu | The planned meal for one day: a name, a day, a serving time and its dishes, with a timeline counted back from serving ([ADR 0155](decisions/0155-menus-with-a-timeline.md)). Not a screen's dropdown menu. Type: `Menu`. |
+| Menu | The planned meal for one day: a name, a day, a serving time and its dishes, with a timeline counted back from serving ([ADR 0156](decisions/0156-menus-with-a-timeline.md)). Not a screen's dropdown menu. Type: `Menu`. |
 | Dish | A recipe on a menu at a scale. It keeps the recipe's title from when it was added and reads as gone when the recipe is deleted. Type: `MenuDish`. |
 
 ## Pantry and shopping
@@ -157,6 +157,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 |---|---|
 | MCP server | The endpoint that lets a user's own Claude or ChatGPT drive the app through intent-level tools. |
 | Budget cap | What one household may spend on model calls in a calendar month ([ADR 0023](decisions/0023-model-gateway.md)). Its own, else the server's saved default, else `Models:MonthlyCapUsd` ([ADR 0145](decisions/0145-admin-households-and-model-budgets.md)). Type: `ModelBudget`. |
+| Model ceiling | What every household together may spend on model calls in a calendar month, saved on the Settings page; none until saved. At or over it no model is asked, whatever a household's own budget ([ADR 0155](decisions/0155-server-wide-model-ceiling.md)). Type: `ModelCeiling`. |
 | Capability | A job asked of a model, such as extracting a recipe; a caller names a capability, never a model ([ADR 0023](decisions/0023-model-gateway.md)). |
 | Model gateway | The port (`IModelGateway`) for server-side AI jobs ([ADR 0023](decisions/0023-model-gateway.md)). |
 | Proposal | A change awaiting approval. AI output is saved only this way. Suggested meals are a proposal made by code ([ADR 0055](decisions/0055-suggest-meals-by-code.md)). |

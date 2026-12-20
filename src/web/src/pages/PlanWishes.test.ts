@@ -14,7 +14,7 @@ const sam = { id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'Sam' }
 const friday = '2026-12-18'
 
 const week: WeekPlanDetail = { week: '2026-12-14', eaters: [sam], meals: [], addedToShoppingAt: null }
-const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
+const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
 const wish = (over: Partial<ProposalPreferenceDetail>): ProposalPreferenceDetail => ({ kind: 'nights', meal: { tag: 'Soup' }, min: 1, max: null, day: null, foodId: null, foodName: null, met: false, found: null, ...over })
 
 const soup = wish({})
@@ -83,6 +83,7 @@ describe('the wish box on the Suggest sheet', () => {
   it.each([
     ['no model is set up', () => Response.json(usage({ modelConfigured: false }))],
     ['the budget is spent', () => Response.json(usage({ budgetSpent: true }))],
+    ['the server is paused', () => Response.json(usage({ serverPaused: true }))],
     ['the usage cannot be read', () => problem(500, 'broken', 'No.')],
   ])('is not offered when %s', async (_, model) => {
     const app = await open({}, model)

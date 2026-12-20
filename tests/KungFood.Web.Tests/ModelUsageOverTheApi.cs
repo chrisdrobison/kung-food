@@ -28,7 +28,16 @@ public class ModelUsageOverTheApi
                 q.Caller.AccountId == Sam && q.Caller.HouseholdId == Household
             )
             .RespondWith(
-                new ModelUsageSummary(0.0001489m, 1.00m, 3, Start, Start.AddMonths(1), true, false)
+                new ModelUsageSummary(
+                    0.0001489m,
+                    1.00m,
+                    3,
+                    Start,
+                    Start.AddMonths(1),
+                    true,
+                    false,
+                    false
+                )
             );
 
         var response = await site.Client(Sam).GetAsync(Url);
@@ -40,6 +49,7 @@ public class ModelUsageOverTheApi
             .IsEquivalentTo([
                 "modelConfigured",
                 "budgetSpent",
+                "serverPaused",
                 "spentUsd",
                 "capUsd",
                 "calls",
@@ -47,6 +57,7 @@ public class ModelUsageOverTheApi
             ]);
         await Assert.That(body.GetProperty("modelConfigured").GetBoolean()).IsTrue();
         await Assert.That(body.GetProperty("budgetSpent").GetBoolean()).IsFalse();
+        await Assert.That(body.GetProperty("serverPaused").GetBoolean()).IsFalse();
         await Assert.That(body.GetProperty("spentUsd").GetDecimal()).IsEqualTo(0.0001489m);
         await Assert.That(body.GetProperty("capUsd").GetDecimal()).IsEqualTo(1.00m);
         await Assert.That(body.GetProperty("calls").GetInt32()).IsEqualTo(3);

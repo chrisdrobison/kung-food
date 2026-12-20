@@ -30,6 +30,12 @@ internal static class AdminScenes
         );
     }
 
+    public static async Task NoSavedModelCeilingAsync(this UseCaseSystem app)
+    {
+        await using var admin = await Databases.Open(app.System, Databases.AdminResource);
+        await Databases.Run(admin, """UPDATE "ServerSettings" SET "ModelCeilingUsd" = NULL""");
+    }
+
     public static async Task NoSavedStorageQuotaAsync(this UseCaseSystem app)
     {
         await using var admin = await Databases.Open(app.System, Databases.AdminResource);

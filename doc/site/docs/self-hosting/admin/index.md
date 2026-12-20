@@ -37,7 +37,7 @@ Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Yo
 
 `/admin` and `/api/admin` return 404 to non-admins. The pages are:
 
-- **Overview**: how many accounts and households the server has, the sign-up mode and open invites, this month's model spend, the storage used and the latest [storage check](storage.md#daily-reconciliation).
+- **Overview**: how many accounts and households the server has, the sign-up mode and open invites, this month's model spend (with the ceiling, if one is set), the storage used and the latest [storage check](storage.md#daily-reconciliation).
 - [Accounts](accounts.md): every account.
 - [Households](households.md): every household with size and model spend.
 - [Sign-ups](sign-ups.md): who can create an account.
@@ -49,9 +49,11 @@ Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Yo
 
 **Storage quota per household** is the storage limit for households without their own [quota](households.md#a-households-own-storage-quota). Enter 1 to 1,048,576 whole MB, or tick **No limit**. See [Storage used and quotas](storage.md#quotas).
 
+**Model ceiling for the server** is the most every household together may spend on AI a month. Leave it empty for no ceiling. See [Server-wide model ceiling](households.md#server-wide-model-ceiling).
+
 ![The admin Settings page](@site/screenshots/460-storage-quotas/settings-desktop.webp)
 
-`Models:MonthlyCapUsd` and `Storage:HouseholdQuotaMb` are the defaults until a value is saved here; after that the saved value wins. The budget can be changed but not cleared; the quota can be set to no limit. Changes are recorded in [Activity](#activity).
+`Models:MonthlyCapUsd` and `Storage:HouseholdQuotaMb` are the defaults until a value is saved here; after that the saved value wins. The budget can be changed but not cleared; the quota can be set to no limit; the ceiling can be emptied. Changes are recorded in [Activity](#activity).
 
 ## Activity
 

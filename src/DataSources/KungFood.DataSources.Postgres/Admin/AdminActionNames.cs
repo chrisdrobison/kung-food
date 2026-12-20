@@ -16,6 +16,8 @@ internal static class AdminActionNames
     public const string ModelBudgetDefaultSet = "model-budget-default-set";
     public const string HouseholdBudgetSet = "household-budget-set";
     public const string HouseholdBudgetCleared = "household-budget-cleared";
+    public const string ModelCeilingSet = "model-ceiling-set";
+    public const string ModelCeilingCleared = "model-ceiling-cleared";
     public const string HouseholdSuspended = "household-suspended";
     public const string HouseholdResumed = "household-resumed";
     public const string StorageQuotaDefaultSet = "storage-quota-default-set";
@@ -41,6 +43,8 @@ internal static class AdminActionNames
             ModelBudgetDefaultSet => AdminActionKind.ModelBudgetDefaultSet,
             HouseholdBudgetSet => AdminActionKind.HouseholdBudgetSet,
             HouseholdBudgetCleared => AdminActionKind.HouseholdBudgetCleared,
+            ModelCeilingSet => AdminActionKind.ModelCeilingSet,
+            ModelCeilingCleared => AdminActionKind.ModelCeilingCleared,
             HouseholdSuspended => AdminActionKind.HouseholdSuspended,
             HouseholdResumed => AdminActionKind.HouseholdResumed,
             StorageQuotaDefaultSet => AdminActionKind.StorageQuotaDefaultSet,

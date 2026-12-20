@@ -15,8 +15,8 @@ using NpgsqlTypes;
 namespace KungFood.DataSources.Postgres.Migrations;
 
 [DbContext(typeof(KungFoodDbContext))]
-[Migration("20261220213549_AddMenus")]
-partial class _20261220213549_AddMenus
+[Migration("20261220212123_ModelCeiling")]
+partial class _20261220212123_ModelCeiling
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -316,6 +316,9 @@ partial class _20261220213549_AddMenus
                 b.Property<int?>("HouseholdStorageQuotaMb")
                     .HasColumnType("integer");
 
+                b.Property<decimal?>("ModelCeilingUsd")
+                    .HasColumnType("numeric(10,2)");
+
                 b.Property<decimal?>("MonthlyModelBudgetUsd")
                     .HasColumnType("numeric(10,2)");
 
@@ -330,6 +333,8 @@ partial class _20261220213549_AddMenus
                 b.ToTable("ServerSettings", t =>
                     {
                         t.HasCheckConstraint("CK_ServerSettings_HouseholdStorageQuotaMb", "\"HouseholdStorageQuotaMb\" BETWEEN 0 AND 1048576");
+
+                        t.HasCheckConstraint("CK_ServerSettings_ModelCeilingUsd", "\"ModelCeilingUsd\" BETWEEN 0 AND 10000");
 
                         t.HasCheckConstraint("CK_ServerSettings_MonthlyModelBudgetUsd", "\"MonthlyModelBudgetUsd\" BETWEEN 0 AND 10000");
 
@@ -1171,72 +1176,6 @@ partial class _20261220213549_AddMenus
                     .IsUnique();
 
                 b.ToTable("Invitations");
-            });
-
-        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.Menu", b =>
-            {
-                b.Property<Guid>("HouseholdId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid");
-
-                b.Property<DateOnly>("Date")
-                    .HasColumnType("date");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(80)
-                    .HasColumnType("character varying(80)");
-
-                b.Property<TimeOnly>("ServeTime")
-                    .HasColumnType("time without time zone");
-
-                b.HasKey("HouseholdId", "Id");
-
-                b.HasIndex("HouseholdId", "Date", "ServeTime");
-
-                b.ToTable("Menus");
-            });
-
-        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.MenuDish", b =>
-            {
-                b.Property<Guid>("HouseholdId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("MenuId")
-                    .HasColumnType("uuid");
-
-                b.Property<int>("Position")
-                    .HasColumnType("integer");
-
-                b.Property<Guid>("RecipeId")
-                    .HasColumnType("uuid");
-
-                b.Property<string>("RecipeTitle")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
-
-                b.Property<BigInteger>("ScaleDenominator")
-                    .HasColumnType("numeric");
-
-                b.Property<BigInteger>("ScaleNumerator")
-                    .HasColumnType("numeric");
-
-                b.HasKey("HouseholdId", "Id");
-
-                b.HasIndex("HouseholdId", "MenuId", "Position");
-
-                b.ToTable("MenuDishes", t =>
-                    {
-                        t.HasCheckConstraint("CK_MenuDishes_Position", "\"Position\" >= 0");
-
-                        t.HasCheckConstraint("CK_MenuDishes_Scale", "\"ScaleNumerator\" > 0 AND \"ScaleDenominator\" > 0");
-                    });
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Models.ModelCall", b =>
@@ -2645,24 +2584,6 @@ partial class _20261220213549_AddMenus
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-            });
-
-        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.Menu", b =>
-            {
-                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
-                    .WithMany()
-                    .HasForeignKey("HouseholdId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-            });
-
-        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.MenuDish", b =>
-            {
-                b.HasOne("KungFood.DataSources.Postgres.Menus.Menu", null)
-                    .WithMany()
-                    .HasForeignKey("HouseholdId", "MenuId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

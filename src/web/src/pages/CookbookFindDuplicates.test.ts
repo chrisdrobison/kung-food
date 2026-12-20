@@ -27,7 +27,7 @@ const pieA = item('55555555-0000-4000-8000-00000000000d', 'Apple pie')
 const pieB = item('55555555-0000-4000-8000-00000000000e', 'Apple pie too')
 const pieC = item('55555555-0000-4000-8000-00000000000f', 'Apple pie three')
 
-const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
+const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
 
 let cookbook: { id: string; name: string; recipes: ReturnType<typeof item>[]; sections: never[] }
 let groups: { recipeIds: string[]; reasons: string[] }[]

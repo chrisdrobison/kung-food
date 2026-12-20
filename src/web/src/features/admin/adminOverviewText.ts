@@ -22,6 +22,16 @@ export const spendValue = (o: Pick<AdminOverview, 'spendUsd'>) => moneyWords(o.s
 export const spendLine = (o: Pick<AdminOverview, 'spendMonthStart'>) =>
   `Since ${new Date(o.spendMonthStart).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })} (UTC)`
 
+const dayOf = (at: Date) => at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+/** The spend tile's lines: the month it counts from, then the ceiling or, once reached, when AI starts again. */
+export const spendLines = (o: Pick<AdminOverview, 'spendUsd' | 'spendMonthStart' | 'modelCeilingUsd'>) => {
+  if (o.modelCeilingUsd === null || o.modelCeilingUsd === undefined) return [spendLine(o)]
+  const start = new Date(o.spendMonthStart)
+  const next = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1))
+  return [spendLine(o), Number(o.spendUsd) >= Number(o.modelCeilingUsd) ? `AI paused until ${dayOf(next)} (UTC)` : `of ${moneyWords(o.modelCeilingUsd)} ceiling`]
+}
+
 export const storageValue = (o: Pick<AdminOverview, 'storageUsedBytes'>) => (Number(o.storageUsedBytes) <= 0 ? '0 MB' : sizeWords(o.storageUsedBytes))
 
 export const storageLine = 'All households'

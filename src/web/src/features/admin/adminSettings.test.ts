@@ -13,7 +13,7 @@ const open = async (extra: Record<string, (request: Request) => Response | Promi
     {
       'GET /api/auth/me': () => Response.json({ ...cook, isInstanceAdmin: true }),
       'GET /api/auth/providers': () => Response.json({ google: false }),
-      'GET /api/admin/settings': () => Response.json({ modelBudgetUsd: 1.5, storageQuotaMb: 1024 }),
+      'GET /api/admin/settings': () => Response.json({ modelBudgetUsd: 1.5, storageQuotaMb: 1024, modelCeilingUsd: null }),
       'PUT /api/admin/settings': async (request) => {
         saved.push(await request.json())
         return new Response(null, { status: 204 })
@@ -37,14 +37,16 @@ beforeEach(() => {
 afterEach(() => apps.splice(0).forEach((app) => app.unmount()))
 
 describe('the Settings page', () => {
-  it('has a section for the budget and one for the storage quota, each with its one sentence and one Save', async () => {
+  it('has a section for the budget, the storage quota and the model ceiling, each with its one sentence and one Save', async () => {
     const app = await open()
 
     expect(app.root.querySelector('h1')?.textContent).toBe('Settings')
-    expect([...app.root.querySelectorAll('h2')].map(text)).toEqual(['Model budget per household', 'Storage quota per household'])
+    expect([...app.root.querySelectorAll('h2')].map(text)).toEqual(['Model budget per household', 'Storage quota per household', 'Model ceiling for the server'])
     expect(text(app.root)).toContain('What each household may spend on AI a month, unless it has its own budget.')
     expect(text(app.root)).toContain('What each household may store, unless it has its own quota.')
+    expect(text(app.root)).toContain('The most every household together may spend on AI a month.')
     expect(app.input('Monthly budget').value).toBe('1.50')
+    expect(app.input('Monthly ceiling').value).toBe('')
     expect(app.input('Storage quota').value).toBe('1024')
     expect(app.root.querySelectorAll('button[type="submit"]')).toHaveLength(1)
     expect(app.button('Save')).toBeDefined()
@@ -70,6 +72,41 @@ describe('the Settings page', () => {
     )
   })
 
+  it('explains in an info popover what the ceiling does and that empty means none', async () => {
+    const app = await open()
+
+    app.root.querySelector<HTMLButtonElement>('[aria-label="About the model ceiling"]')!.click()
+    await vi.waitFor(() =>
+      expect(text(document.body.querySelector('[data-info-content]'))).toBe("At the ceiling every household's AI pauses until the 1st (UTC). Empty means no ceiling."),
+    )
+  })
+
+  it('saves the ceiling typed, and null when the field is emptied', async () => {
+    const app = await open({ 'GET /api/admin/settings': () => Response.json({ modelBudgetUsd: 1.5, storageQuotaMb: 1024, modelCeilingUsd: 20 }) })
+    expect(app.input('Monthly ceiling').value).toBe('20.00')
+
+    app.type(app.input('Monthly ceiling'), '25')
+    app.button('Save').click()
+    await app.settle()
+    app.type(app.input('Monthly ceiling'), '')
+    app.button('Save').click()
+    await app.settle()
+
+    expect(saved).toEqual([
+      { modelBudgetUsd: 1.5, storageQuotaMb: 1024, modelCeilingUsd: 25 },
+      { modelBudgetUsd: 1.5, storageQuotaMb: 1024, modelCeilingUsd: null },
+    ])
+  })
+
+  it('cannot save a ceiling that is not an amount', async () => {
+    const app = await open()
+
+    app.type(app.input('Monthly ceiling'), 'lots')
+    await app.settle()
+
+    expect(app.button('Save').disabled).toBe(true)
+  })
+
   it('saves both amounts typed with the one button and says so in a toast', async () => {
     const app = await open()
 
@@ -78,7 +115,7 @@ describe('the Settings page', () => {
     app.button('Save').click()
     await app.settle()
 
-    expect(saved).toEqual([{ modelBudgetUsd: 2, storageQuotaMb: 2048 }])
+    expect(saved).toEqual([{ modelBudgetUsd: 2, storageQuotaMb: 2048, modelCeilingUsd: null }])
     await vi.waitFor(() => expect(document.body.textContent).toContain('Saved.'))
   })
 
@@ -91,11 +128,11 @@ describe('the Settings page', () => {
     app.button('Save').click()
     await app.settle()
 
-    expect(saved).toEqual([{ modelBudgetUsd: 1.5, storageQuotaMb: null }])
+    expect(saved).toEqual([{ modelBudgetUsd: 1.5, storageQuotaMb: null, modelCeilingUsd: null }])
   })
 
   it('opens with No limit ticked and the field off when the server has no limit', async () => {
-    const app = await open({ 'GET /api/admin/settings': () => Response.json({ modelBudgetUsd: 1.5, storageQuotaMb: null }) })
+    const app = await open({ 'GET /api/admin/settings': () => Response.json({ modelBudgetUsd: 1.5, storageQuotaMb: null, modelCeilingUsd: null }) })
 
     expect(app.input('Storage quota').disabled).toBe(true)
     expect(app.input('Storage quota').value).toBe('')

@@ -225,6 +225,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                     "\"MonthlyModelBudgetUsd\" BETWEEN 0 AND 10000"
                 );
                 table.HasCheckConstraint(
+                    "CK_ServerSettings_ModelCeilingUsd",
+                    "\"ModelCeilingUsd\" BETWEEN 0 AND 10000"
+                );
+                table.HasCheckConstraint(
                     "CK_ServerSettings_HouseholdStorageQuotaMb",
                     "\"HouseholdStorageQuotaMb\" BETWEEN 0 AND 1048576"
                 );
@@ -232,6 +236,7 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             settings.HasKey(s => s.Id);
             settings.Property(s => s.Id).ValueGeneratedNever();
             settings.Property(s => s.MonthlyModelBudgetUsd).HasColumnType("numeric(10,2)");
+            settings.Property(s => s.ModelCeilingUsd).HasColumnType("numeric(10,2)");
             settings.Property(s => s.SignUpMode).HasDefaultValue(ServerSettingNames.Open);
         });
 

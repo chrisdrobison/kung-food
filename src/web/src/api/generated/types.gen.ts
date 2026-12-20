@@ -252,7 +252,7 @@ export type AdminActionEntry = {
 /**
  * What an instance admin did.
  */
-export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared' | 'household-suspended' | 'household-resumed' | 'storage-quota-default-set' | 'household-storage-quota-set' | 'household-storage-quota-cleared' | 'household-deleted';
+export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared' | 'model-ceiling-set' | 'model-ceiling-cleared' | 'household-suspended' | 'household-resumed' | 'storage-quota-default-set' | 'household-storage-quota-set' | 'household-storage-quota-cleared' | 'household-deleted';
 
 /**
  * One page of the admin activity log.
@@ -442,6 +442,10 @@ export type AdminOverview = {
      * The first instant of that month, in UTC.
      */
     spendMonthStart: string;
+    /**
+     * The most every household together may spend on models a month; null when there is no ceiling. At or over it, built-in AI is paused until the next month.
+     */
+    modelCeilingUsd: null | number | string;
     storageCheck: null | AdminOverviewStorageCheck;
 };
 
@@ -483,6 +487,10 @@ export type AdminSettings = {
      * What each household may store, in whole megabytes (1 MB is 1,048,576 bytes), unless it has its own quota. From 1 to 1048576; null means no limit.
      */
     storageQuotaMb: null | number | string;
+    /**
+     * The most every household together may spend on models a month, in US dollars, whatever each one's budget. From 0 to 10000, in whole cents; null means no ceiling, and 0 pauses built-in AI on the whole server.
+     */
+    modelCeilingUsd: null | number | string;
 };
 
 /**
@@ -2214,6 +2222,10 @@ export type ModelUsageDetail = {
      * True at or over the cap, so no model is asked until `ResetsAt`; a cap of zero is always spent.
      */
     budgetSpent: boolean;
+    /**
+     * True when the server has a model ceiling and every household together has reached it this month, so no model is asked until `ResetsAt`.
+     */
+    serverPaused: boolean;
     /**
      * What this month's calls cost, in US dollars, exactly as recorded.
      */
@@ -5349,7 +5361,7 @@ export type GetAdminSettingsError = GetAdminSettingsErrors[keyof GetAdminSetting
 
 export type GetAdminSettingsResponses = {
     /**
-     * The settings. The model budget is the saved default, else `Models:MonthlyCapUsd`; the storage quota is the saved default, else `Storage:HouseholdQuotaMb`.
+     * The settings. The model budget is the saved default, else `Models:MonthlyCapUsd`; the storage quota is the saved default, else `Storage:HouseholdQuotaMb`; the model ceiling is null when none is saved.
      */
     200: AdminSettings;
 };
@@ -5368,7 +5380,7 @@ export type SetAdminSettingsData = {
 
 export type SetAdminSettingsErrors = {
     /**
-     * The budget is not from $0 to $10,000 in whole cents, or the storage quota is not from 1 MB to 1,048,576 MB.
+     * The budget is not from $0 to $10,000 in whole cents, the ceiling is not from $0 to $10,000 in whole cents, or the storage quota is not from 1 MB to 1,048,576 MB.
      */
     400: ProblemDetails;
     /**
@@ -7141,7 +7153,7 @@ export type SuggestCookbookSectionsErrors = {
      */
     404: ProblemDetails;
     /**
-     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     * The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.
      */
     429: ProblemDetails;
     /**
@@ -7244,7 +7256,7 @@ export type SuggestCookbookTagsErrors = {
      */
     404: ProblemDetails;
     /**
-     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     * The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.
      */
     429: ProblemDetails;
     /**
@@ -9881,7 +9893,7 @@ export type SuggestRecipeSubstitutesErrors = {
      */
     404: ProblemDetails;
     /**
-     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     * The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.
      */
     429: ProblemDetails;
     /**
@@ -10299,7 +10311,7 @@ export type ProposePantryFoodsFromPhotosErrors = {
      */
     413: ProblemDetails;
     /**
-     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     * The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.
      */
     429: ProblemDetails;
     /**
@@ -10358,7 +10370,7 @@ export type ProposePantryFoodsFromReceiptErrors = {
      */
     413: ProblemDetails;
     /**
-     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     * The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.
      */
     429: ProblemDetails;
     /**
@@ -12885,7 +12897,7 @@ export type ReadWeekWishesErrors = {
      */
     404: ProblemDetails;
     /**
-     * The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.
+     * The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.
      */
     429: ProblemDetails;
     /**

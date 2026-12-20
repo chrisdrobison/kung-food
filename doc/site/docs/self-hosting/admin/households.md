@@ -1,6 +1,6 @@
 ---
 title: Households
-description: Listing households, setting per-household AI budgets and storage quotas, and suspending and deleting households.
+description: Listing households, setting per-household AI budgets and storage quotas, the server-wide AI ceiling, and suspending and deleting households.
 ---
 
 # Households
@@ -45,6 +45,24 @@ A household's quota is its own, else the default from [Settings](index.md#settin
 A **$0** budget disables AI for the household: model calls are refused before anything is sent, and **Your account** shows **AI is not included for this household.** Import and other features that don't need a model keep working.
 
 ![The usage row of a household with a $0 budget](@site/screenshots/457-admin-households/usage-not-included-desktop.webp)
+
+## Server-wide model ceiling
+
+A household's budget limits that household. The **model ceiling** limits all of them together, so a server with many households can't spend more on built-in AI than you intend, however the budgets add up.
+
+Set it on **Settings** under **Monthly ceiling**: $0 to $10,000 in whole cents, saved with the one **Save**. Leave it empty for no ceiling, which is how a server starts. $0 pauses built-in AI on the whole server. A change applies from the next model call, and Activity records it.
+
+![The Settings page with the model ceiling](@site/screenshots/463-model-ceiling/settings-desktop.webp)
+
+Every call checks the ceiling after the household's own budget. Once every household's calls this calendar month (UTC) add up to the ceiling, no model is asked until the 1st of the next month. A household that has also spent its own budget is told its budget is spent. The Overview's spend tile shows **of $20.00 ceiling**, then **AI paused until 1 January (UTC)** once it is reached.
+
+![The Overview spend tile at the ceiling](@site/screenshots/463-model-ceiling/overview-paused-desktop.webp)
+
+### What members see
+
+AI features answer that built-in AI is paused on this server for the month, and the usage row on the account page reads **AI is paused on this server until 1 January (UTC)**. Everything that doesn't need a model still works. A call that is already running when the ceiling is reached still finishes, so the total can pass the ceiling by one call.
+
+![A member's usage row when the server is paused](@site/screenshots/463-model-ceiling/usage-paused-desktop.webp)
 
 ## Suspending a household
 

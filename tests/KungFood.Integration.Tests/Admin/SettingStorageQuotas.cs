@@ -45,7 +45,7 @@ public class SettingStorageQuotas
         var own = await App.NewHouseholdAsync();
         await SetHouseholdAsync(admin.Id, own, 5);
 
-        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 512));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 512, null));
 
         await Assert.That((await SettingsAsync()).StorageQuotaMb).IsEqualTo(512);
         await Assert.That((await StorageOfAsync(plain)).QuotaBytes).IsEqualTo(512 * Mb);
@@ -65,7 +65,7 @@ public class SettingStorageQuotas
         var admin = await AdminAsync();
         var sam = await App.NewHouseholdAsync();
 
-        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, null));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, null, null));
 
         await Assert.That((await SettingsAsync()).StorageQuotaMb).IsNull();
         await Assert.That((await StorageOfAsync(sam)).QuotaBytes).IsNull();
@@ -79,10 +79,10 @@ public class SettingStorageQuotas
     {
         var admin = await AdminAsync();
 
-        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 512));
-        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 512));
-        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, null));
-        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, null));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 512, null));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 512, null));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, null, null));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, null, null));
 
         await Assert.That((await ActionsOfAsync(admin.Id)).Count).IsEqualTo(2);
     }
@@ -173,7 +173,7 @@ public class SettingStorageQuotas
         var admin = await AdminAsync();
         var sam = await App.NewHouseholdAsync();
 
-        var asDefault = await App.Send<Result>(new SetServerSettings(admin.Id, 1m, mb));
+        var asDefault = await App.Send<Result>(new SetServerSettings(admin.Id, 1m, mb, null));
         var asOwn = await App.Send<Result>(
             new SetHouseholdStorageQuota(admin.Id, sam.HouseholdId, mb)
         );
@@ -189,9 +189,9 @@ public class SettingStorageQuotas
     {
         var admin = await AdminAsync();
 
-        var refused = await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 0));
-        var saved = await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 512));
-        var again = await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 256));
+        var refused = await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 0, null));
+        var saved = await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 512, null));
+        var again = await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 256, null));
 
         await Assert.That(refused.Errors.Single()).IsTypeOf<StorageQuotaInvalid>();
         await Assert.That(saved.IsSuccess).IsTrue();

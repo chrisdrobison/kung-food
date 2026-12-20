@@ -38,6 +38,7 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminHouseholdRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminOverviewRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IModelBudgetRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IModelCeilingRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IServerSettingsRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<ISignUpInviteRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IEmailSender>();

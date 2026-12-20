@@ -18,6 +18,7 @@ const resetDay = (at: string) => new Date(at).toLocaleDateString('en-GB', { day:
 export const usageSentence = (usage: ModelUsageDetail) => {
   if (!usage.modelConfigured) return notConfigured
   if (Number(usage.capUsd) === 0) return notIncluded
+  if (usage.serverPaused) return `AI is paused on this server until ${resetDay(usage.resetsAt)} (UTC).`
   if (usage.budgetSpent) return `The budget is spent. It starts again on ${resetDay(usage.resetsAt)} (UTC).`
   return `Used ${moneyWords(usage.spentUsd)} of ${moneyWords(usage.capUsd)}`
 }

@@ -36,6 +36,7 @@ public class AdminOverTheApi
                         3_000,
                         3.5m,
                         new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
+                        20m,
                         new StorageCheck(
                             StorageCheckKind.Reconcile,
                             new DateTimeOffset(2026, 12, 20, 14, 5, 0, TimeSpan.Zero),
@@ -67,6 +68,7 @@ public class AdminOverTheApi
                 "storageUsedBytes",
                 "spendUsd",
                 "spendMonthStart",
+                "modelCeilingUsd",
                 "storageCheck",
             ]);
         await Assert.That(body.GetProperty("accounts").GetInt32()).IsEqualTo(12);
@@ -81,6 +83,7 @@ public class AdminOverTheApi
         await Assert
             .That(body.GetProperty("spendMonthStart").GetDateTimeOffset())
             .IsEqualTo(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
+        await Assert.That(body.GetProperty("modelCeilingUsd").GetDecimal()).IsEqualTo(20m);
         var check = body.GetProperty("storageCheck");
         await Assert.That(check.GetProperty("unrecordedCount").GetInt32()).IsEqualTo(4);
         await Assert.That(check.GetProperty("unrecordedBytes").GetInt64()).IsEqualTo(12_000);

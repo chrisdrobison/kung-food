@@ -15,7 +15,7 @@ const pantryPath = `${base}/pantry`
 const freezerId = 'bbbbbbbb-0000-4000-8000-000000000001'
 const cupboardId = 'bbbbbbbb-0000-4000-8000-000000000002'
 
-const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
+const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
 
 let pantry: PantryDetail
 let proposal: PantryPhotoProposalDetail
