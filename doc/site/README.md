@@ -20,6 +20,7 @@ The reader is an engineer. Write as a technical writer would for a project like 
 4. Don't explain what a well-known tool is for, or narrate UI mechanics an engineer can see (pagination buttons, case-insensitive search, confirmation dialogs). State behaviour that isn't obvious, once.
 5. Say what is untested once per page, in a caution admonition or a short clause, not in every section.
 6. Rules written for AI coding agents (`CLAUDE.md`) are linked, not restated.
+7. No links to ADRs. State the behaviour the reader needs; why it was chosen stays in `doc/decisions/`.
 
 ## Layout
 

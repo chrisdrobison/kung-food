@@ -125,4 +125,3 @@ After an online visit, the installed app opens without a connection. Data is kep
 ## Next steps
 
 - [Connect Claude or ChatGPT](connect.md) to use Kung Food from your own assistant.
-- [ADR 0011](https://github.com/chrisdrobison/kung-food/blob/main/doc/decisions/0011-pwa-shell.md), [ADR 0100](https://github.com/chrisdrobison/kung-food/blob/main/doc/decisions/0100-importing-the-page-open-in-the-browser.md) and [ADR 0124](https://github.com/chrisdrobison/kung-food/blob/main/doc/decisions/0124-sharing-to-the-installed-app.md) record how the service worker, the bookmarklet and the share target work.
