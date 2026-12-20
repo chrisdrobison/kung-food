@@ -57,8 +57,37 @@ internal static class RecipeMapping
                     copiedFrom.RecipeId,
                     copiedFrom.CopiedAt
                 )
-                : null
+                : null,
+            recipe.Nutrition?.ToDetail()
         );
+
+    private static NutritionDetail? ToDetail(this Domain.Recipes.RecipeNutrition nutrition)
+    {
+        var nutrients = nutrition
+            .Nutrients.Select(n =>
+                TryFraction(n.Amount) is { } amount
+                    ? new NutrientDetail(
+                        NutrientKeys.Of(n.Nutrient),
+                        amount,
+                        NutritionLabel.Shown(n.Nutrient, n.Amount),
+                        n.Partial
+                    )
+                    : null
+            )
+            .ToList();
+        if (nutrients.Contains(null))
+            return null;
+        return new NutritionDetail(
+            nutrition.Basis == Domain.Recipes.NutritionBasis.Serving
+                ? NutritionBasis.Serving
+                : NutritionBasis.Recipe,
+            nutrition.Servings is { } servings ? TryFraction(servings) : null,
+            nutrition.Counted,
+            nutrition.Lines,
+            nutrition.NotCounted,
+            [.. nutrients.Select(n => n!)]
+        );
+    }
 
     internal static YieldDetail ToDetail(this Domain.Recipes.RecipeYield yield) =>
         new(

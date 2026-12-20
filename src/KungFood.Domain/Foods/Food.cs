@@ -20,6 +20,9 @@ public sealed record Food(
     /// <summary>What common amounts of the food weigh. Empty when the food is not mapped.</summary>
     public IReadOnlyList<FoodPortion> Portions { get; init; } = [];
 
+    /// <summary>What 100 g of the food holds, from USDA. Null when the food is not mapped.</summary>
+    public FoodNutrients? Nutrients { get; init; }
+
     /// <summary>
     /// The measure (<c>large</c> for an egg) an amount with no size or piece word is taken to mean, when the convention is certain; null
     /// otherwise. A portion of the food has this measure.

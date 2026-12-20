@@ -4,11 +4,11 @@ namespace KungFood.Domain.Pantry;
 
 /// <summary>
 /// Groups of catalogue foods that do much the same job in a dish, closest first. <see cref="Curated"/> is the list checked in
-/// (<c>Pantry/similar-foods.json</c>, embedded in this assembly).
+/// (<c>Data/similar-foods.json</c>, embedded in this assembly).
 /// </summary>
 public sealed class SimilarFoods
 {
-    private const string Resource = "KungFood.Domain.Pantry.similar-foods.json";
+    private const string Resource = "KungFood.Domain.Data.similar-foods.json";
 
     private static readonly JsonSerializerOptions Options = new()
     {

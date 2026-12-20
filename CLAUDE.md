@@ -15,6 +15,7 @@ Read only what the task needs.
 | How the system is put together | `doc/architecture/README.md` |
 | The rules for changing a slice | `src/KungFood.Interactors/<Slice>/README.md` |
 | A project's rules | the `README.md` in that project's folder (`tests/README.md` for the test tiers) |
+| Where the app's reference data comes from | `src/KungFood.Domain/Data/README.md` |
 | Why a choice was made | `doc/decisions/README.md` (the index of decisions), then the one ADR; `doc/research/` for evidence |
 | What a term means | `doc/GLOSSARY.md` |
 | The public explanation of the project (pitch, guides) | `doc/site/README.md`, then the page in `doc/site/docs` |
@@ -71,6 +72,8 @@ From the repository root. Every check is a target in `build/build.cs`, run throu
 ./build.ps1 Docs-Build         # typecheck and build the documentation site in doc/site; broken links fail it
 ./build.ps1 Docs-Serve         # the documentation site's dev server
 ./build.ps1 Generate-Problems  # rewrite doc/problems.md from src/KungFood.Web/Problems/Problems.cs after a problem changes
+./build.ps1 Download-Data      # fetch the external downloads in src/KungFood.Domain/Data/downloads.json into artifacts/downloads (hash-checked, skipped when present)
+./build.ps1 Generate-FoodData  # Download-Data, then rewrite food-weights.json and food-nutrients.json from the USDA SR Legacy files
 ./build.ps1 Generate-Config    # rewrite doc/site/docs/configuration/reference.md from the settings classes and the AppHost after a setting changes
 ./build.ps1 Test-Integration   # real Postgres and blob store; Docker, and no system running
 ./build.ps1 Install-Browser    # once: Chromium for the acceptance tier
@@ -79,7 +82,6 @@ From the repository root. Every check is a target in `build/build.cs`, run throu
 ./build.ps1 Test-Compose       # build the images, start deploy/compose.yaml with them, check the API; Docker
 ./build.ps1 All                # everything CI runs
 dotnet ef migrations add <Name> --project src/DataSources/KungFood.DataSources.Postgres --startup-project src/KungFood.Migrator --output-dir Migrations
-dotnet run --project tools/food-weights -- <usda folder>  # rewrite food-weights.json from USDA SR Legacy files (not in the repo; see tools/food-weights/README.md)
 ```
 
 `Test-Models` and `Test-Web` hide the machine's AWS credentials themselves. `Test-Integration` and `Test-Acceptance` refuse to start beside a running AppHost system; run them one at a time.

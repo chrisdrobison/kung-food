@@ -42,4 +42,7 @@ public sealed record Recipe(
 
     /// <summary>Foods on its lines that an eater does not eat, worked out when a handler reads the recipe. Null when it was not worked out; never stored.</summary>
     public IReadOnlyList<Eaters.RecipeFoodConflict>? FoodConflicts { get; init; }
+
+    /// <summary>What the recipe's lines hold, from the foods on them. Null when no line is counted.</summary>
+    public RecipeNutrition? Nutrition => RecipeNutrition.Of(this);
 }

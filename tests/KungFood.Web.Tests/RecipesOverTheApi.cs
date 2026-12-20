@@ -178,6 +178,83 @@ public class RecipesOverTheApi
     }
 
     [Test]
+    public async Task A_recipe_with_counted_lines_reads_with_its_nutrition_and_one_with_none_has_no_nutrition_field()
+    {
+        using var site = Site();
+        var salt = Guid.NewGuid();
+        var recipe = (
+            Bare() with
+            {
+                IngredientGroups =
+                [
+                    new IngredientGroup(
+                        Guid.NewGuid(),
+                        null,
+                        [
+                            new IngredientLine(
+                                Guid.NewGuid(),
+                                "200 g flour",
+                                Quantity.Exact(new Rational(200), Unit.Gram),
+                                "flour",
+                                null
+                            ),
+                            new IngredientLine(
+                                salt,
+                                "salt to taste",
+                                Quantity.ToTaste(),
+                                "salt",
+                                null
+                            ),
+                        ]
+                    ),
+                ],
+                Yield = new RecipeYield(new Rational(4), null, "servings"),
+            }
+        ).WithKnownFoods(FoodSeed.Catalogue());
+        site.Bus.WhenInvokedMessageOf<GetRecipe>().RespondWith(Result.Ok(recipe));
+
+        var read = await site.Client(Sam).GetFromJsonAsync<JsonElement>($"{Root}/{RecipeId}");
+
+        var nutrition = read.GetProperty("nutrition");
+        await Assert.That(nutrition.GetProperty("basis").GetString()).IsEqualTo("serving");
+        await Assert
+            .That(nutrition.GetProperty("servings").GetRawText())
+            .IsEqualTo("""{"numerator":4,"denominator":1}""");
+        await Assert.That(nutrition.GetProperty("counted").GetInt32()).IsEqualTo(1);
+        await Assert.That(nutrition.GetProperty("lines").GetInt32()).IsEqualTo(2);
+        await Assert
+            .That(nutrition.GetProperty("notCounted").GetRawText())
+            .IsEqualTo($"""["{salt}"]""");
+        await Assert
+            .That(nutrition.GetProperty("nutrients")[0].GetRawText())
+            .IsEqualTo(
+                """{"key":"calories","amount":{"numerator":182,"denominator":1},"shown":"180","partial":false}"""
+            );
+        await Assert
+            .That(
+                nutrition
+                    .GetProperty("nutrients")
+                    .EnumerateArray()
+                    .Select(n => n.GetProperty("key").GetString()!)
+            )
+            .IsEquivalentTo([
+                "calories",
+                "fat",
+                "saturatedFat",
+                "carbohydrate",
+                "fiber",
+                "sugars",
+                "protein",
+                "sodium",
+            ]);
+
+        using var other = Site();
+        other.Bus.WhenInvokedMessageOf<GetRecipe>().RespondWith(Result.Ok(Bare()));
+        var bare = await other.Client(Sam).GetFromJsonAsync<JsonElement>($"{Root}/{RecipeId}");
+        await Assert.That(bare.TryGetProperty("nutrition", out _)).IsFalse();
+    }
+
+    [Test]
     public async Task Reading_a_recipe_is_a_200_with_its_lines_known_foods_weights_step_links_and_facts()
     {
         using var site = Site();

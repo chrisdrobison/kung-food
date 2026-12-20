@@ -1,0 +1,66 @@
+{
+  "rows": [
+    {"id": "flour-and-egg-per-serving", "note": "Issue 497 scenario: 200 g flour and 100 g egg over 4 servings. Calories (200 x 364 + 100 x 143) / 100 / 4 = 871/4; fat (200 x 0.98 + 100 x 9.51) / 100 / 4 = 11.47 / 4. A nutrient no line has a value for is left out.",
+      "servings": {"n": "4", "d": "1"},
+      "lines": [
+        {"grams": {"n": "200", "d": "1"}, "per100": {"calories": {"n": "364", "d": "1"}, "fat": {"n": "49", "d": "50"}}},
+        {"grams": {"n": "100", "d": "1"}, "per100": {"calories": {"n": "143", "d": "1"}, "fat": {"n": "951", "d": "100"}}}
+      ],
+      "expect": [
+        {"nutrient": "calories", "amount": {"n": "871", "d": "4"}, "partial": false},
+        {"nutrient": "fat", "amount": {"n": "1147", "d": "400"}, "partial": false}
+      ]},
+    {"id": "a-counted-food-without-a-value-makes-it-partial", "note": "Sugars come from one of two counted foods: 10 g, and partial. Calories 200 + 50 = 250 are complete.",
+      "lines": [
+        {"grams": {"n": "100", "d": "1"}, "per100": {"calories": {"n": "200", "d": "1"}, "sugars": {"n": "10", "d": "1"}}},
+        {"grams": {"n": "50", "d": "1"}, "per100": {"calories": {"n": "100", "d": "1"}}}
+      ],
+      "expect": [
+        {"nutrient": "calories", "amount": {"n": "250", "d": "1"}, "partial": false},
+        {"nutrient": "sugars", "amount": {"n": "10", "d": "1"}, "partial": true}
+      ]},
+    {"id": "no-servings-gives-the-whole-recipe", "note": "250 g with 3.2 g fat per 100 g is 8 g.",
+      "lines": [
+        {"grams": {"n": "250", "d": "1"}, "per100": {"fat": {"n": "16", "d": "5"}}}
+      ],
+      "expect": [
+        {"nutrient": "fat", "amount": {"n": "8", "d": "1"}, "partial": false}
+      ]},
+    {"id": "three-servings-stay-exact", "note": "100 over 3 is 100/3, never a rounded decimal.",
+      "servings": {"n": "3", "d": "1"},
+      "lines": [
+        {"grams": {"n": "100", "d": "1"}, "per100": {"calories": {"n": "100", "d": "1"}}}
+      ],
+      "expect": [
+        {"nutrient": "calories", "amount": {"n": "100", "d": "3"}, "partial": false}
+      ]},
+    {"id": "a-fractional-weight-and-amount", "note": "67/2 g x 15/2 / 100 = 1005/400 = 201/80.",
+      "lines": [
+        {"grams": {"n": "67", "d": "2"}, "per100": {"protein": {"n": "15", "d": "2"}}}
+      ],
+      "expect": [
+        {"nutrient": "protein", "amount": {"n": "201", "d": "80"}, "partial": false}
+      ]},
+    {"id": "no-lines-give-no-nutrients", "note": "Nothing counted, nothing shown.",
+      "lines": [],
+      "expect": []},
+    {"id": "all-eight-in-the-table-order", "note": "One 100 g line with every nutrient, over 2 servings: each amount is half the per-100 g value, listed in the order of the label.",
+      "servings": {"n": "2", "d": "1"},
+      "lines": [
+        {"grams": {"n": "100", "d": "1"}, "per100": {
+          "calories": {"n": "52", "d": "1"}, "fat": {"n": "17", "d": "100"}, "saturatedFat": {"n": "3", "d": "100"},
+          "carbohydrate": {"n": "1381", "d": "100"}, "fiber": {"n": "12", "d": "5"}, "sugars": {"n": "1039", "d": "100"},
+          "protein": {"n": "13", "d": "50"}, "sodium": {"n": "1", "d": "1"}}}
+      ],
+      "expect": [
+        {"nutrient": "calories", "amount": {"n": "26", "d": "1"}, "partial": false},
+        {"nutrient": "fat", "amount": {"n": "17", "d": "200"}, "partial": false},
+        {"nutrient": "saturatedFat", "amount": {"n": "3", "d": "200"}, "partial": false},
+        {"nutrient": "carbohydrate", "amount": {"n": "1381", "d": "200"}, "partial": false},
+        {"nutrient": "fiber", "amount": {"n": "6", "d": "5"}, "partial": false},
+        {"nutrient": "sugars", "amount": {"n": "1039", "d": "200"}, "partial": false},
+        {"nutrient": "protein", "amount": {"n": "13", "d": "100"}, "partial": false},
+        {"nutrient": "sodium", "amount": {"n": "1", "d": "2"}, "partial": false}
+      ]}
+  ]
+}

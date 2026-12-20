@@ -35,6 +35,7 @@ const tabs = [
   { label: 'Notes', value: 'notes' },
 ]
 const panelItems = tabs.map((t) => ({ ...t }))
+const tabPanels = [...tabs, { label: 'Nutrition', value: 'nutrition', tab: 'method' }].map((t) => (t.value === 'notes' ? { ...t, under: 'method' } : t))
 const stickyPanels = [{ ...tabs[0]!, sticky: true }, tabs[1]!, { ...tabs[2]!, under: 'method' }]
 const photo = ref<File | null>(null)
 const unit = ref('cup')
@@ -218,6 +219,13 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
         <template #ingredients><p class="text-ink-muted">Sticky ingredients body</p></template>
         <template #method><p class="text-ink-muted">Method body</p></template>
         <template #notes><p class="text-ink-muted">Notes under the method</p></template>
+      </AppPanels>
+      <p class="text-ink-muted">Show a panel as a tab beside another in its column.</p>
+      <AppPanels :panels="tabPanels" :min-width="576">
+        <template #ingredients><p class="text-ink-muted">Ingredients body</p></template>
+        <template #method><p class="text-ink-muted">Method body</p></template>
+        <template #notes><p class="text-ink-muted">Notes under the method</p></template>
+        <template #nutrition><p class="text-ink-muted">Nutrition body</p></template>
       </AppPanels>
     </section>
   </div>

@@ -2448,6 +2448,61 @@ export type NewStepGroup = {
 };
 
 /**
+ * One nutrient of a recipe's nutrition.
+ */
+export type NutrientDetail = {
+    /**
+     * Which nutrient: `calories`, `fat`, `saturatedFat`, `carbohydrate`, `fiber`, `sugars`, `protein` or `sodium`. Calories are kcal, sodium is mg, the rest are g.
+     */
+    key: string;
+    /**
+     * The exact amount for one serving, or for the whole recipe when the basis is `recipe`.
+     */
+    amount: Fraction;
+    /**
+     * The amount rounded as a nutrition label rounds it: "240", "2.5".
+     */
+    shown: string;
+    /**
+     * True when a counted ingredient's food has no USDA value for this nutrient, so the amount is at least what it says.
+     */
+    partial: boolean;
+};
+
+/**
+ * What a recipe's nutrition is for.
+ */
+export type NutritionBasis = 'serving' | 'recipe';
+
+/**
+ * An estimate of what a recipe holds, worked out from USDA averages for the foods on its ingredient lines and the weights the weight view uses.
+ * A line is counted when its food has USDA nutrients and the line has a weight; a range counts at its low end and a line linking another recipe is not counted.
+ */
+export type NutritionDetail = {
+    /**
+     * One serving, or the whole recipe when its yield has no amount.
+     */
+    basis: NutritionBasis;
+    servings: null | Fraction;
+    /**
+     * How many ingredient lines are in the nutrition.
+     */
+    counted: number | string;
+    /**
+     * How many ingredient lines the recipe has.
+     */
+    lines: number | string;
+    /**
+     * The ids of the lines that are not counted.
+     */
+    notCounted: Array<string>;
+    /**
+     * The nutrients that at least one counted food has a value for, in the order of a label.
+     */
+    nutrients: Array<NutrientDetail>;
+};
+
+/**
  * An app a member allowed to use the household through `/mcp` by signing in.
  */
 export type OAuthConnectionDetail = {
@@ -3534,6 +3589,7 @@ export type RecipeDetail = {
      */
     foodConflicts?: null | Array<RecipeFoodConflictDetail>;
     copiedFrom?: null | RecipeCopyOriginDetail;
+    nutrition?: null | NutritionDetail;
 };
 
 /**

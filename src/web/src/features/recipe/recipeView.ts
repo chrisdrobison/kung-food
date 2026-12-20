@@ -1,4 +1,4 @@
-import type { CookLogSummaryDetail, RecipeFoodConflictDetail, RecipePhotoDetail } from '@/api'
+import type { CookLogSummaryDetail, NutritionDetail, RecipeFoodConflictDetail, RecipePhotoDetail } from '@/api'
 import { type EstimatedWeight, type Quantity, type Ratio, type ScaleMode, type UnitSystem, DEFAULT_TOLERANCE, displayScaled, lineScaleMode, notScaled, ratio, renderDisplayed, tasteAndAdjust, weightViewAmount } from '@/kitchen'
 
 /** The portion a line's weight was worked out from, for one of its measure, as the API gives it. */
@@ -119,6 +119,8 @@ export interface Recipe {
   cookLog?: CookLogSummaryDetail
   /** Foods on the recipe's lines that an eater does not eat; absent for a copy kept before the API sent them. */
   foodConflicts?: RecipeFoodConflictDetail[]
+  /** What the recipe holds per serving, as the API estimates it; absent when no line is counted, and for a copy kept before the API sent it. */
+  nutrition?: NutritionDetail
   yield?: RecipeYield
   prepMinutes?: number
   cookMinutes?: number
