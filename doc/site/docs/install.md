@@ -5,11 +5,11 @@ description: Install Kung Food on a phone or computer, share recipes to it, impo
 
 # Install the app
 
-The Kung Food web app is a progressive web app (PWA). Installed, it opens in its own window, works offline for what it has already loaded, and on Chromium browsers appears in the system share sheet.
+The Kung Food web app is a progressive web app (PWA). Installed, it opens in its own window, works offline for what it has already loaded, and can receive recipes from the system share sheet.
 
 :::caution[Untested on real devices]
 
-Offline use after reopening the installed app, the screen wake lock and the share target have been checked in desktop Chrome and a headless browser, not yet on a real iPhone or Android phone. [Open an issue](https://github.com/chrisdrobison/kung-food/issues) if something behaves differently.
+Offline use after reopening the installed app, the screen wake lock and the share target have been checked in desktop Chrome and a headless browser, not yet on a real iPhone or Android phone. The Apple Shortcut has not been tried on a device. [Open an issue](https://github.com/chrisdrobison/kung-food/issues) if something behaves differently.
 
 :::
 
@@ -35,20 +35,40 @@ The app checks for a new version when it opens. When one is ready, the notice **
 
 ## Sharing to Kung Food
 
-On browsers that support the [Web Share Target API](https://developer.mozilla.org/docs/Web/Progressive_web_apps/Manifest/Reference/share_target), the installed app is listed in the share sheet: Chrome and Edge on Android, ChromeOS and Windows.
+Sharing a recipe page or a caption to Kung Food opens the import page filled in: a shared address in **Web address**, or shared text in **Pasted text**. Nothing is imported until you press **Import recipe**. If you are signed out, the page fills in after you sign in.
 
-1. On a recipe page, or in any app with a caption or text, open the share sheet and choose **Kung Food**.
-2. The import page opens with the shared address in **Web address**, or with shared text in **Pasted text**.
-3. Review it and press **Import recipe**.
-
-Nothing is imported until you press **Import recipe**. If you are signed out, the page fills in after you sign in.
-
-Limits:
-
-- Only links and text are accepted, not files or photos. Use **File** on the import page for a PDF, Word document or photo.
-- iOS and iPadOS have no Web Share Target, so Kung Food does not appear in the iPhone share sheet. Use the [bookmarklet](#import-bookmarklet) in Safari, or copy the address and paste it on the import page.
+Only links and text can be shared, not files or photos. Use **File** on the import page for a PDF, Word document or photo.
 
 ![The import page on a phone, filled in from a shared recipe page](@site/screenshots/431-share-target/phone-390-shared-page.webp)
+
+### Android, ChromeOS and Windows
+
+On browsers that support the [Web Share Target API](https://developer.mozilla.org/docs/Web/Progressive_web_apps/Manifest/Reference/share_target) (Chrome and Edge), the installed app is listed in the share sheet.
+
+1. On a recipe page, or in any app with a caption or text, open the share sheet and choose **Kung Food**.
+2. Review the import page and press **Import recipe**.
+
+### iPhone and iPad
+
+Safari has no Web Share Target, so the installed app is not listed in the share sheet. An Apple Shortcut that opens the import page does the same job.
+
+To create it, in the Shortcuts app:
+
+1. Press **+** and name the shortcut **Import to Kung Food**.
+2. Open the shortcut's details (ⓘ) and turn on **Show in Share Sheet**.
+3. In the **Receive** action that appears at the top, choose **URLs** and **Text** as the accepted types, and clear the others.
+4. Add a **URL Encode** action. Its input is the **Shortcut Input**.
+5. Add an **Open URLs** action. Type your server's import address followed by `?text=`, then insert the **URL Encoded Text** variable after it:
+
+   ```text
+   https://recipes.example.com/recipes/import?text=[URL Encoded Text]
+   ```
+
+To use it, open the share sheet on a recipe page or a caption and choose **Import to Kung Food**.
+
+The shortcut opens the import page in Safari, not in the Home Screen app. iOS keeps their sign-ins separate, so sign in to Kung Food in Safari once. Each person makes the shortcut on their own device.
+
+If you'd rather not make a shortcut, use the [bookmarklet](#import-bookmarklet) in Safari, or copy the address and paste it on the import page.
 
 ## Import bookmarklet
 
