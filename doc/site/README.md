@@ -10,6 +10,17 @@ The public site: the landing page and the docs, built with Docusaurus and served
 4. Diagrams are Mermaid, with no colours of their own: `custom.css` gives them the palette for both themes.
 5. Build and serve through `build.ps1`: `./build.ps1 Docs-Build`, `./build.ps1 Docs-Serve`.
 
+## Writing
+
+The reader is an engineer. Write as a technical writer would for a project like Docker's or PostgreSQL's docs.
+
+1. Headings are conventional nouns a reader scans for: Requirements, Components, Installation, Terminology, Next steps, Revoking access. No coined phrases ("The parts, one by one", "Two ways in", "Stop it").
+2. Use the standard term: migrations, fake, endpoint, idempotent, TLS termination, 404. Don't paraphrase it into "plain words".
+3. No commentary about the page or its sources: not "This page gets you from…", "In short:", "the exact text is…", "generated from the code".
+4. Don't explain what a well-known tool is for, or narrate UI mechanics an engineer can see (pagination buttons, case-insensitive search, confirmation dialogs). State behaviour that isn't obvious, once.
+5. Say what is untested once per page, in a caution admonition or a short clause, not in every section.
+6. Rules written for AI coding agents (`CLAUDE.md`) are linked, not restated.
+
 ## Layout
 
 | Path | Holds |

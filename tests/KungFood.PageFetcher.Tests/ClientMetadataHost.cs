@@ -6,7 +6,7 @@ using Microsoft.Extensions.Hosting;
 namespace KungFood.PageFetcher.Tests;
 
 // Builds the client metadata source the way a host does. The document host is a local server: every allowed host is answered by it,
-// as the options say only a test may arrange.
+// as only a test may arrange, by registering it directly.
 internal static class ClientMetadataHost
 {
     public const string ClientId = "https://claude.ai/oauth/client.json";
@@ -19,15 +19,10 @@ internal static class ClientMetadataHost
     )
     {
         var builder = Host.CreateApplicationBuilder();
-        var pages = $"{PageFetcherOptions.Section}:";
         var section = $"{ClientMetadataOptions.Section}:";
-        if (site is not null)
-        {
-            builder.Configuration[pages + nameof(PageFetcherOptions.AllowLoopbackForTests)] =
-                "true";
-            builder.Configuration[section + nameof(ClientMetadataOptions.LoopbackOriginForTests)] =
-                site.Address.ToString();
-        }
+        builder.Services.AddSingleton(
+            site is null ? new LoopbackAccess() : new LoopbackAccess(true, site.Address.ToString())
+        );
 
         foreach (var (host, index) in (extraHosts ?? []).Select((h, i) => (h, i)))
             builder.Configuration[$"{section}{nameof(ClientMetadataOptions.ExtraHosts)}:{index}"] =

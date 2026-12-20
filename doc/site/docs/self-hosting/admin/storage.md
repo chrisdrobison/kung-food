@@ -1,44 +1,44 @@
 ---
-title: Storage used
-description: How storage used is counted per household, the quota a household may store, what members see on their account page, and the backfill and daily check that keep the count true.
+title: Storage used and quotas
+description: Per-household storage accounting, quotas, the backfill and the daily reconciliation.
 ---
 
 # Storage used and quotas
 
-The server keeps a ledger of every photo, imported file and uploaded archive a household stores, with its exact size. A household's storage used is the sum of its rows. Removing a photo removes its row at once, so the space is freed at once.
+The server keeps a ledger of every photo, imported file and uploaded archive, with its exact size. A household's storage used is the sum of its entries. Deleting a file removes its entry immediately.
 
-## What members see
+## Member view
 
-**Your account** has a **Storage** section with one row, **Photos and files**, such as `212 MB of 1 GB`, or `212 MB` when the household has no limit. It is the household's total and its [quota](#quotas), rounded only for display, in units of 1024 (1 KB is 1024 bytes). A household that has stored nothing sees `0 MB of 1 GB`, or `Nothing yet` with no limit, and one at its quota sees `1 GB of 1 GB, full`.
+**Your account** → **Storage** shows the household total and its [quota](#quotas) under **Photos and files**, such as `212 MB of 1 GB`, in binary units (1 KB = 1024 bytes). With no limit it shows `212 MB`; at the quota, `1 GB of 1 GB, full`.
 
 ![The Storage section of Your account](@site/screenshots/460-storage-quotas/storage-desktop.webp)
 
 ## Quotas
 
-A household may store up to a **quota**. It has, in order, its own quota, else the default saved on the [Settings](index.md#settings) page, else `Storage:HouseholdQuotaMb` from the [configuration](../../configuration/reference.md), which starts at 1024 (1 GB). A quota is from 1 MB to 1,048,576 MB (1 TB), in whole megabytes. `0` in the configuration, and **No limit** on the Settings page and in a household's dialog, mean no limit. A household's own quota is set in [Households](households.md#a-households-own-storage-quota); the change is in force on the next upload, with no restart.
+A household's quota is, in order: its own, else the default saved on the [Settings](index.md#settings) page, else `Storage:HouseholdQuotaMb` ([configuration](../../configuration/reference.md), default 1024 = 1 GB). Quotas are whole megabytes from 1 to 1,048,576 (1 TB). **No limit** in the UI, or `0` in configuration, removes the limit. Set a household's own quota from [Households](households.md#a-households-own-storage-quota). Changes apply to the next upload, with no restart.
 
-At the quota **new uploads are refused and nothing stored is removed**. A member who adds a recipe photo, imports a file (an upload or one from Google Drive) or restores an archive is told **Not enough storage left**, and nothing is stored. Removing photos frees space at once.
+At the quota, **new uploads are refused and nothing stored is removed**. Adding a recipe photo, importing a file (uploaded or from Google Drive) or restoring an archive fails with **Not enough storage left**. Deleting photos frees space immediately.
 
-- A single upload is refused when the household has used all of its quota; one photo may take it a little past.
-- An archive is checked before it starts: it is refused when it is larger than what is left. A restore that has started runs to the end.
-- The photo of a web page being imported is left off: the recipe still drafts and saves, and the import says **There was no storage left for the page's photo.** A photo in a Paprika file is left off the same way.
-- Pasted text, a page the browser sent and a recipe copied from a shared cookbook are never refused.
+- A single upload is refused once the household has used its whole quota, so one photo can take it slightly over.
+- An archive is checked before the restore starts and refused if it is larger than the space left. A restore that has started finishes.
+- When importing from a web page, the page's photo is skipped: the recipe still saves, with **There was no storage left for the page's photo.** Photos in Paprika files are skipped the same way.
+- Pasted text, pages sent by the browser and recipes copied from a shared cookbook are never refused.
 
-## The backfill
+## Backfill
 
-Files stored before the ledger existed have no row. The first time the server starts after an upgrade it lists the bucket and adds a row for each such file, with a kind of `Unknown` and the time the file was last changed. Running it again adds nothing, so it is safe whenever it happens. It only adds rows, and only for households that exist.
+On the first start after upgrading, the server lists the bucket and adds a ledger entry, of kind `Unknown`, for each file stored before the ledger existed. It is idempotent and only adds entries for existing households.
 
-## The daily check
+## Daily reconciliation
 
-Once a day the server compares the bucket with the ledger, and reports:
+Once a day the server compares the bucket with the ledger and reports:
 
-- **Unrecorded**: a file in the bucket with no row.
-- **Missing**: a row whose file is not in the bucket.
+- **Unrecorded**: a file in the bucket with no ledger entry.
+- **Missing**: a ledger entry with no file in the bucket.
 
-Each finding is looked at again on its own before it is reported, so a file stored or removed while the check ran is not. **The check deletes nothing and changes no row.** It only reports.
+Each finding is re-checked individually before being reported, to exclude files written or deleted during the run. **The check is report-only; it never deletes files or changes the ledger.**
 
-The server checks when it starts and then every hour, and runs the reconcile when none ran in the last 24 hours, so a server that restarts often still checks once a day.
+The server checks hourly (and at startup) whether a reconciliation ran in the last 24 hours, so frequent restarts don't skip it.
 
-A clean check logs one line at `Information`. A check with findings logs a `Warning` with the counts and bytes and the first 20 findings, each as a household id, a file id and which kind. For now the log is the place to look; the admin Overview will show the latest check later.
+A clean run logs at `Information`. A run with findings logs a `Warning` with counts, bytes and the first 20 findings (household id, file id, kind). Results aren't shown in the admin UI yet.
 
-Each run is also kept in the `StorageChecks` table: when it ran, how many files it listed, how many rows it added, and the count and bytes of each kind of finding.
+Each run is also stored in the `StorageChecks` table: time, files listed, entries added, and count and bytes per finding kind.

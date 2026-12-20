@@ -46,7 +46,6 @@ How client metadata documents are fetched, bound from the `ClientMetadata` secti
 | `ClientMetadata:Timeout` | `ClientMetadata__Timeout` | duration (hh:mm:ss) | `00:00:05` | How long one fetch of a client metadata document may take. |
 | `ClientMetadata:MaxCache` | `ClientMetadata__MaxCache` | duration (hh:mm:ss) | `1.00:00:00` | The longest a good document is kept, whatever its headers say. |
 | `ClientMetadata:DefaultCache` | `ClientMetadata__DefaultCache` | duration (hh:mm:ss) | `00:05:00` | How long a good document is kept when its headers say nothing. |
-| `ClientMetadata:LoopbackOriginForTests` | `ClientMetadata__LoopbackOriginForTests` | string | none | For tests only, and only with `PageFetcher:AllowLoopbackForTests`: the origin of a local server that answers for every allowed host, after the client_id has passed every check. Never set it for a running system. |
 
 ### `ConnectionStrings`
 
@@ -185,7 +184,6 @@ The limits of a page fetch, bound from the `PageFetcher` section. The defaults a
 | `PageFetcher:ImageTimeout` | `PageFetcher__ImageTimeout` | duration (hh:mm:ss) | `00:00:20` | The time a whole image fetch may take, robots.txt, redirects and body included. |
 | `PageFetcher:MaxRedirects` | `PageFetcher__MaxRedirects` | integer | `5` | The most redirects followed by hand. |
 | `PageFetcher:UserAgent` | `PageFetcher__UserAgent` | string | `KungFoodImporter/1.0` | Sent as the User-Agent. Its product token, before the slash, is the name robots.txt rules are matched against. |
-| `PageFetcher:AllowLoopbackForTests` | `PageFetcher__AllowLoopbackForTests` | true or false | `false` | For tests only: lets a loopback address be fetched, on any port, so a test can serve a page from a local server. Never set it for a running system; with it on, the fetcher can reach services on its own machine. |
 
 ### `Passkeys`
 

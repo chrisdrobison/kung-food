@@ -8,7 +8,7 @@ Tests of the page fetcher's guards ([ADR 0020](../../doc/decisions/0020-guarded-
 
 ## Rules
 
-1. Build the fetcher the way a host does, through `AddKungFoodPageFetcher` with settings overridden (`FetcherHost`). A test that serves a page from `LocalSite` sets `AllowLoopbackForTests`, the only test that may; the tests of refusal turn it off and prove loopback is refused without it.
+1. Build the fetcher the way a host does, through `AddKungFoodPageFetcher` with settings overridden (`FetcherHost`). A test that serves a page from `LocalSite` registers `LoopbackAccess` allowed, the only test that may; the tests of refusal turn it off and prove loopback is refused without it.
 2. Address classification and robots.txt rules are pure and tested directly (`ClassifyingAddresses`, `ReadingRobotsRules`). Everything else goes through `IPageFetcher.FetchAsync`.
 3. A test never reaches an address outside the machine. A blocked address is refused before a connection, so the tests of private and metadata addresses open no socket.
 

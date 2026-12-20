@@ -23,7 +23,7 @@ A test fails when a file has no row or a row has no file.
 | [0017](0017-recipe-versions-as-snapshots.md) | A recipe keeps one full snapshot per save | recipes | accepted |
 | [0018](0018-sortablejs-for-drag.md) | SortableJS for dragging in the recipe editor | recipes | accepted |
 | [0019](0019-step-ingredient-links.md) | Step ingredient links are spans beside plain text | recipes | accepted |
-| [0020](0020-guarded-page-fetch.md) | Pages are fetched only through guards | import | accepted |
+| [0020](0020-guarded-page-fetch.md) | Pages are fetched only through guards | import | accepted; its test-only loopback option is superseded by [0148](0148-loopback-for-tests-is-not-a-setting.md) |
 | [0021](0021-recipe-page-reader.md) | AngleSharp and a JSON-LD walker read a recipe page | import | accepted |
 | [0022](0022-import-draft.md) | An import keeps a draft computed from its snapshot | import | accepted |
 | [0023](0023-model-gateway.md) | One model gateway, many providers, a monthly cap | models | accepted |
@@ -151,4 +151,5 @@ A test fails when a file has no row or a row has no file.
 | [0145](0145-admin-households-and-model-budgets.md) | Admin households and model budgets: one `ModelBudgets` service answers which budget a household has (own, saved default, configured), read on every call; the households list is one named `IgnoreQueryFilters` read; `Households.CreatedAt` | admin, models, web app | accepted |
 | [0146](0146-docs-site-screenshots-are-webp-built-into-the-pages.md) | The documentation site's screenshots are lossless WebP converted by the copy script, named `@site/screenshots/...webp` so Docusaurus emits each once, hashed, instead of a static folder | docs, build | accepted |
 | [0147](0147-api-reference-loads-scalar-from-jsdelivr.md) | The API reference loads Scalar's bundle from jsDelivr at a version pinned in `docusaurus.config.ts`, so builds no longer carry its 4.9 MB | docs | accepted |
-| [0148](0148-storage-quotas.md) | Storage quotas: `StorageQuotas` answers own, saved default or configured quota on every ask, 0 is no limit in storage and configuration, a single upload is refused at the quota and an archive when larger than what is left with a 409 `storage-quota-reached`, only a member's photo, file and archive are refused, a web page's photo is dropped with `StorageFull` | admin, storage, web app | accepted |
+| [0148](0148-loopback-for-tests-is-not-a-setting.md) | Loopback for tests is an internal registration and test-only environment variables, not documented settings | import, build | accepted |
+| [0149](0149-storage-quotas.md) | Storage quotas: `StorageQuotas` answers own, saved default or configured quota on every ask, 0 is no limit in storage and configuration, a single upload is refused at the quota and an archive when larger than what is left with a 409 `storage-quota-reached`, only a member's photo, file and archive are refused, a web page's photo is dropped with `StorageFull` | admin, storage, web app | accepted |

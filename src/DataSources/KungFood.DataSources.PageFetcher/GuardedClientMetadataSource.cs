@@ -18,18 +18,20 @@ internal sealed class GuardedClientMetadataSource : IClientMetadataSource, IDisp
 
     private readonly ClientMetadataOptions _options;
     private readonly bool _allowLoopback;
+    private readonly string? _loopbackOrigin;
     private readonly TimeProvider _clock;
     private readonly HttpClient _http;
     private readonly ConcurrentDictionary<string, Cached> _cache = new();
 
     public GuardedClientMetadataSource(
         ClientMetadataOptions options,
-        PageFetcherOptions pages,
+        LoopbackAccess loopback,
         TimeProvider clock
     )
     {
         _options = options;
-        _allowLoopback = pages.AllowLoopbackForTests;
+        _allowLoopback = loopback.Allowed;
+        _loopbackOrigin = loopback.ClientMetadataOrigin;
         _clock = clock;
         _http = new HttpClient(
             new SocketsHttpHandler
@@ -122,7 +124,7 @@ internal sealed class GuardedClientMetadataSource : IClientMetadataSource, IDisp
     public void Dispose() => _http.Dispose();
 
     private Uri TargetOf(Uri url) =>
-        _allowLoopback && _options.LoopbackOriginForTests is { Length: > 0 } origin
+        _allowLoopback && _loopbackOrigin is { Length: > 0 } origin
             ? new Uri(new Uri(origin), url.PathAndQuery)
             : url;
 

@@ -68,14 +68,12 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
         builder
             .Resources.Single(resource => resource.Name == "api")
             .Annotations.Add(
-                new EnvironmentCallbackAnnotation("PageFetcher__AllowLoopbackForTests", () =>
-                    "true"
-                )
+                new EnvironmentCallbackAnnotation("KUNGFOOD_TEST_ALLOW_LOOPBACK", () => "true")
             );
         builder
             .Resources.Single(resource => resource.Name == "api")
             .Annotations.Add(
-                new EnvironmentCallbackAnnotation("ClientMetadata__LoopbackOriginForTests", () =>
+                new EnvironmentCallbackAnnotation("KUNGFOOD_TEST_CLIENT_METADATA_ORIGIN", () =>
                     Clients.Address.ToString()
                 )
             );

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace KungFood.PageFetcher.Tests;
 
-// Builds the fetcher the way a host does. A test that serves a page from LocalSite must allow loopback, as the options say only a test may.
+// Builds the fetcher the way a host does. A test that serves a page from LocalSite must allow loopback; no setting does, so the host registers it directly.
 internal static class FetcherHost
 {
     public static ServiceProvider Build(
@@ -18,9 +18,7 @@ internal static class FetcherHost
     {
         var builder = Host.CreateApplicationBuilder();
         var section = $"{PageFetcherOptions.Section}:";
-        if (allowLoopback)
-            builder.Configuration[section + nameof(PageFetcherOptions.AllowLoopbackForTests)] =
-                "true";
+        builder.Services.AddSingleton(new LoopbackAccess(allowLoopback));
         if (maxBytes is { } bytes)
             builder.Configuration[section + nameof(PageFetcherOptions.MaxBytes)] = bytes.ToString();
         if (timeout is { } time)

@@ -5,11 +5,9 @@ description: Start Kung Food on one machine with the compose file from the repos
 
 # Run it with Docker Compose
 
-The repository ships [`deploy/compose.yaml`](https://github.com/chrisdrobison/kung-food/blob/main/deploy/compose.yaml). It starts Postgres, a blob store, the migrator and the API. Every change to Kung Food starts it with freshly built images and checks that the API answers, so it stays in step with the code.
+[`deploy/compose.yaml`](https://github.com/chrisdrobison/kung-food/blob/main/deploy/compose.yaml) runs Postgres, a blob store, the migrator and the API. CI starts it with freshly built images on every change.
 
-## 1. Get the files
-
-On the server, make a folder and download two files into it:
+## 1. Download the files
 
 ```bash
 mkdir kung-food && cd kung-food
@@ -21,14 +19,18 @@ curl -fsSL -o .env https://raw.githubusercontent.com/chrisdrobison/kung-food/mai
 
 Open `.env` and set:
 
-- `KUNG_FOOD_TAG` to the newest tag from the [package page](https://github.com/chrisdrobison/kung-food/pkgs/container/kung-food).
-- `KUNG_FOOD_HOST` to your domain, such as `recipes.example.com`.
-- Every secret, each made with `openssl rand -hex 32`.
-- Optionally the `SMTP_…` lines, so people can reset a forgotten password by email. See [Email for password reset](../configuration/index.md#example-email-for-password-reset).
+- `KUNG_FOOD_TAG`: the newest tag from the [package page](https://github.com/chrisdrobison/kung-food/pkgs/container/kung-food).
+- `KUNG_FOOD_HOST`: your domain, such as `recipes.example.com`.
+- Each secret: generate with `openssl rand -hex 32`.
+- Optionally, `SMTP_…` for password reset email. See [Email for password reset](../configuration/index.md#example-email-for-password-reset).
 
-Choose the domain before anyone signs up. Passkeys are made for it, and a new domain means new passkeys for everyone.
+:::warning
 
-Keep `.env` private and backed up. Without its `OAUTH_KEY_SECRET` the API will not start until you delete its signing key, which ends every assistant's connection. A new `DATA_PROTECTION_KEY_SECRET` signs everyone out.
+Set the final domain before anyone signs up. Passkeys are bound to it; changing it invalidates every passkey.
+
+Keep `.env` private and backed up. If `OAUTH_KEY_SECRET` is lost, the API won't start until you delete its signing key, which disconnects every assistant. Changing `DATA_PROTECTION_KEY_SECRET` signs everyone out.
+
+:::
 
 ## 3. Start it
 
@@ -36,57 +38,56 @@ Keep `.env` private and backed up. Without its `OAUTH_KEY_SECRET` the API will n
 docker compose up -d
 ```
 
-Compose starts Postgres and the blob store, makes the `blobs` bucket, runs the migrator, and then starts the API. The first start downloads the images and loads the food catalogue, so give it a few minutes.
+Compose starts Postgres and the blob store, creates the `blobs` bucket, runs the migrator, then starts the API. The first start pulls images and loads the food catalogue, which takes a few minutes.
 
-Check that it is healthy:
+Check health:
 
 ```bash
 curl http://127.0.0.1:8080/health
 ```
 
-It answers `Healthy` once the database and the bucket both answer.
+It returns `Healthy` once the database and bucket are reachable.
 
-The API listens on `127.0.0.1:8080` only. Nothing outside the machine reaches it until you [put it behind HTTPS](./proxy.md).
+The API binds to `127.0.0.1:8080` only, so it isn't reachable from outside the machine until you [put it behind HTTPS](./proxy.md).
 
-:::tip[Try it on your own computer first]
+:::tip[Running locally]
 
-Set `KUNG_FOOD_HOST=localhost` and uncomment `KUNG_FOOD_ORIGIN=http://localhost:8080`, then open that address. Browsers allow passkeys on `localhost` without HTTPS.
+Set `KUNG_FOOD_HOST=localhost` and uncomment `KUNG_FOOD_ORIGIN=http://localhost:8080`. Browsers allow passkeys on `localhost` without HTTPS.
 
 :::
 
-## 4. Sign in for the first time
+## 4. Create the first account
 
-Open your site and choose **Create an account**. Enter your email and name, then **Create account with a passkey**. Your account starts a household of its own.
+Open the site, choose **Create an account** and register with a passkey. The first account becomes the [instance admin](./admin/index.md) and gets its own household.
 
-Two things to know:
+By default anyone who can reach the site can sign up, each into a separate household. To restrict this, set [`Admin:FirstAdminEmail`](./admin/index.md#who-the-first-admin-is) before the first sign-up, then switch [sign-ups](./admin/sign-ups.md) to invite only.
 
-- **Anyone who reaches the site can create an account.** Each gets a separate household and sees nothing of yours. There is no setting to close sign-up yet.
-- **To add someone to your household, send them a link.** On **Account**, choose **Invite someone**. They open the link, sign in or create an account, and choose **Join**. A new account starts a household of its own too, so they can switch between the two on **Account**.
+To add someone to your household, choose **Invite someone** on **Account** and send them the link.
 
 ## 5. Optional settings
 
-Anything else the API reads goes in a file named `api.env` beside `compose.yaml`, one `KEY=value` per line, with the keys from the [configuration reference](../configuration/reference.md). Compose passes it to the API if it exists. Run `docker compose up -d` again after changing it.
+Put any other API settings in `api.env` beside `compose.yaml`, one `KEY=value` per line, using keys from the [configuration reference](../configuration/reference.md). Compose passes the file to the API if it exists. Run `docker compose up -d` after changing it.
 
-The two settings most people add:
+Common additions:
 
-- **A model provider**, for reading recipes from photos, naming foods on a pantry shelf and other model features. See [Choose a model provider](../configuration/index.md#example-choose-a-model-provider).
-- **Google sign-in**, beside passkeys. See [Google sign-in](../configuration/index.md#example-google-sign-in). The compose file already trusts the proxy's `X-Forwarded-Proto` header, which Google sign-in needs behind a proxy; this has not been tried with a real Google client yet.
+- **A model provider**, for recipe extraction from photos, pantry recognition and other AI features. See [Choose a model provider](../configuration/index.md#example-choose-a-model-provider).
+- **Google sign-in**. See [Google sign-in](../configuration/index.md#example-google-sign-in). The compose file already trusts `X-Forwarded-Proto`, which Google sign-in requires behind a proxy. Not yet tested with a real Google client.
 
-## Swapping the blob store
+## Using a different blob store
 
-The compose file uses [versitygw](https://github.com/versity/versitygw), which keeps each photo as a plain file in the `blobs` volume. To use another S3-compatible store, such as Amazon S3 or Cloudflare R2:
+The compose file uses [versitygw](https://github.com/versity/versitygw), which stores each blob as a plain file in the `blobs` volume. To use another S3-compatible store, such as Amazon S3 or Cloudflare R2:
 
-1. Make a private bucket there, and a key that can read and write it.
+1. Create a private bucket and a read/write key.
 2. In `compose.yaml`, remove the `blobstore` and `blob-bucket` services and the API's `depends_on` entry for `blob-bucket`.
-3. Replace the API's `AWS…` lines with your store's settings, which [The parts, one by one](./without-compose.md#a-blob-store) lists.
+3. Replace the API's `AWS…` lines with your store's [settings](./without-compose.md#blob-store).
 
-The API's own lines win over `api.env`, so these go in `compose.yaml`.
+The API's `environment` entries in `compose.yaml` override `api.env`, so these changes go in `compose.yaml`.
 
 ### Google Cloud Storage or Firebase Storage
 
-Make the bucket, the service account and its key as [The parts, one by one](./without-compose.md#google-cloud-storage-or-firebase-storage) describes, then:
+Create the bucket, service account and key as described in [Deploying without Compose](./without-compose.md#google-cloud-storage-or-firebase-storage), then:
 
-1. Remove the `blobstore` and `blob-bucket` services and the API's `depends_on` entry for `blob-bucket`, and the API's `AWS…` lines.
-2. Mount the key into the API container read-only, and put `GOOGLE_APPLICATION_CREDENTIALS` (the key's path in the container), `BlobStore__Provider=GoogleCloudStorage` and `BlobStore__Bucket=<your bucket>` in `api.env`.
+1. Remove the `blobstore` and `blob-bucket` services, the API's `depends_on` entry for `blob-bucket`, and the API's `AWS…` lines.
+2. Mount the key read-only into the API container, and set `GOOGLE_APPLICATION_CREDENTIALS` (the key's path in the container), `BlobStore__Provider=GoogleCloudStorage` and `BlobStore__Bucket=<your bucket>` in `api.env`.
 
-This has not been run against Google.
+Not yet tested against Google.

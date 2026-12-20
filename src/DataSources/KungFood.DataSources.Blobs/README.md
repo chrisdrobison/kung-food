@@ -10,4 +10,4 @@ What the blob store libraries share: the object key scheme, the `BlobStore` sett
 
 1. `BlobKeys` is the one place an object key is composed from a household and a blob id, and read back, so both stores keep the same keys ([ADR 0008](../../../doc/decisions/0008-s3-emulator-and-blob-keys.md)).
 2. `BlobStoreOptions` binds the `BlobStore` section (`Provider`, `Bucket`). `AddKungFoodBlobs` registers it; the host reads `BlobStoreOptions.From` to choose which store library to register ([ADR 0139](../../../doc/decisions/0139-google-cloud-storage-blob-store.md)).
-3. `StorageOptions` binds the `Storage` section (`HouseholdQuotaMb`); `AddKungFoodBlobs` registers the configured `StorageQuota` from it, which `StorageQuotas` in Interactors reads ([ADR 0148](../../../doc/decisions/0148-storage-quotas.md)).
+3. `StorageOptions` binds the `Storage` section (`HouseholdQuotaMb`); `AddKungFoodBlobs` registers the configured `StorageQuota` from it, which `StorageQuotas` in Interactors reads ([ADR 0149](../../../doc/decisions/0149-storage-quotas.md)).
