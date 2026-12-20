@@ -15,8 +15,9 @@ You need:
 - [Node.js 26](https://nodejs.org), for the web app and this site.
 - [Docker](https://www.docker.com), for Postgres and the blob store.
 - [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell), which runs `build.ps1`.
+- The [Aspire CLI](https://aspire.dev/get-started/install-cli/), only to set local secrets with `aspire secret set`.
 
-Aspire comes with the solution as packages, so there is nothing else to install. Then, from the repository root:
+Aspire itself comes with the solution as packages. Then, from the repository root:
 
 ```bash
 ./build.ps1 Run

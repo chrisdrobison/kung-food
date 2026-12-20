@@ -111,4 +111,4 @@ The [compose file](../self-hosting/compose.md) sets these from `SMTP_HOST`, `SMT
 
 ## Running it on your own machine
 
-A developer starts everything with `./build.ps1 Run`, and the Aspire AppHost sets the API's and the migrator's settings for them. Its parameters, such as `google-client-id` or `models-anthropic-api-key`, are set with `dotnet user-secrets` on the AppHost project. They are listed at the end of the [reference](./reference.md#local-development-the-apphost); Production never reads them.
+A developer starts everything with `./build.ps1 Run`, and the Aspire AppHost sets the API's and the migrator's settings for them. Its parameters, such as `google-client-id` or `models-anthropic-api-key`, are set with `aspire secret set` on the AppHost project. They are listed at the end of the [reference](./reference.md#local-development-the-apphost); Production never reads them.
