@@ -49,9 +49,34 @@ public static class AdminHandlers
 
     public static async Task<Result<AdminOverviewSummary>> Handle(
         GetAdminOverview query,
+        IAdminOverviewRepository overview,
         IInstanceAdminRepository admins,
+        IServerSettingsRepository settings,
+        ISignUpInviteRepository invites,
+        IStorageCheckRepository checks,
+        TimeProvider clock,
         CancellationToken cancellationToken
-    ) => Result.Ok(new AdminOverviewSummary(await admins.CountAsync(cancellationToken)));
+    )
+    {
+        var now = clock.GetUtcNow();
+        var month = new UsageMonth(now);
+        var counts = await overview.CountsAsync(month, cancellationToken);
+        return Result.Ok(
+            new AdminOverviewSummary(
+                counts.Accounts,
+                counts.DisabledAccounts,
+                await admins.CountAsync(cancellationToken),
+                counts.Households,
+                counts.SuspendedHouseholds,
+                await settings.SignUpModeAsync(cancellationToken),
+                (await invites.ListOpenAsync(now, cancellationToken)).Count,
+                counts.StorageUsedBytes,
+                counts.SpendUsd,
+                month.Start,
+                await checks.LatestAsync(StorageCheckKind.Reconcile, cancellationToken)
+            )
+        );
+    }
 
     public static async Task<Result<AdminAccountPage>> Handle(
         ListAdminAccounts query,

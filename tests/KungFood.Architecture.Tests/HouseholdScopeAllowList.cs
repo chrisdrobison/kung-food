@@ -165,6 +165,11 @@ public static class HouseholdScopeAllowList
             "Reads the households of the whole server with their owners, counts and spend, for an instance admin, who is above every household."
         ),
         new(
+            typeof(IAdminOverviewRepository),
+            null,
+            "Counts and sums the accounts, households, stored bytes and model spend of the whole server, for an instance admin, who is above every household; it reads no name or content."
+        ),
+        new(
             typeof(IModelBudgetRepository),
             null,
             "Keeps the server's default model budget, which is above every household, and a household's own, which an instance admin sets and which is always found by its id."

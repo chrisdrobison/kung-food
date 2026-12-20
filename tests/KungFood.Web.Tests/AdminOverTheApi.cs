@@ -5,6 +5,7 @@ using FluentResults;
 using KungFood.Application.Admin;
 using KungFood.Domain.Admin;
 using KungFood.Domain.Households;
+using KungFood.Domain.Storage;
 using TUnit.Assertions.Enums;
 using Wolverine;
 
@@ -22,7 +23,32 @@ public class AdminOverTheApi
         using var site = new EdgeOnlySite();
         site.InstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<GetAdminOverview>()
-            .RespondWith(Result.Ok(new AdminOverviewSummary(3)));
+            .RespondWith(
+                Result.Ok(
+                    new AdminOverviewSummary(
+                        12,
+                        1,
+                        3,
+                        5,
+                        2,
+                        SignUpMode.InviteOnly,
+                        4,
+                        3_000,
+                        3.5m,
+                        new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
+                        new StorageCheck(
+                            StorageCheckKind.Reconcile,
+                            new DateTimeOffset(2026, 12, 20, 14, 5, 0, TimeSpan.Zero),
+                            100,
+                            0,
+                            4,
+                            12_000,
+                            1,
+                            2_000
+                        )
+                    )
+                )
+            );
 
         var response = await site.Client(Ana).GetAsync("/api/admin/overview");
 
@@ -30,8 +56,36 @@ public class AdminOverTheApi
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert
             .That(body.EnumerateObject().Select(p => p.Name))
-            .IsEquivalentTo(["instanceAdmins"]);
+            .IsEquivalentTo([
+                "accounts",
+                "disabledAccounts",
+                "instanceAdmins",
+                "households",
+                "suspendedHouseholds",
+                "signUpMode",
+                "openSignUpInvites",
+                "storageUsedBytes",
+                "spendUsd",
+                "spendMonthStart",
+                "storageCheck",
+            ]);
+        await Assert.That(body.GetProperty("accounts").GetInt32()).IsEqualTo(12);
+        await Assert.That(body.GetProperty("disabledAccounts").GetInt32()).IsEqualTo(1);
         await Assert.That(body.GetProperty("instanceAdmins").GetInt32()).IsEqualTo(3);
+        await Assert.That(body.GetProperty("households").GetInt32()).IsEqualTo(5);
+        await Assert.That(body.GetProperty("suspendedHouseholds").GetInt32()).IsEqualTo(2);
+        await Assert.That(body.GetProperty("signUpMode").GetString()).IsEqualTo("inviteOnly");
+        await Assert.That(body.GetProperty("openSignUpInvites").GetInt32()).IsEqualTo(4);
+        await Assert.That(body.GetProperty("storageUsedBytes").GetInt64()).IsEqualTo(3_000);
+        await Assert.That(body.GetProperty("spendUsd").GetDecimal()).IsEqualTo(3.5m);
+        await Assert
+            .That(body.GetProperty("spendMonthStart").GetDateTimeOffset())
+            .IsEqualTo(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
+        var check = body.GetProperty("storageCheck");
+        await Assert.That(check.GetProperty("unrecordedCount").GetInt32()).IsEqualTo(4);
+        await Assert.That(check.GetProperty("unrecordedBytes").GetInt64()).IsEqualTo(12_000);
+        await Assert.That(check.GetProperty("missingCount").GetInt32()).IsEqualTo(1);
+        await Assert.That(check.GetProperty("missingBytes").GetInt64()).IsEqualTo(2_000);
     }
 
     [Test]

@@ -36,4 +36,24 @@ internal sealed class StorageCheckRepository(KungFoodDbContext db) : IStorageChe
             .StorageChecks.AsNoTracking()
             .Where(c => c.Kind == kind)
             .MaxAsync(c => (DateTimeOffset?)c.RanAt, cancellationToken);
+
+    public async Task<Domain.Storage.StorageCheck?> LatestAsync(
+        StorageCheckKind kind,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db
+            .StorageChecks.AsNoTracking()
+            .Where(c => c.Kind == kind)
+            .OrderByDescending(c => c.RanAt)
+            .Select(c => new Domain.Storage.StorageCheck(
+                c.Kind,
+                c.RanAt,
+                c.ObjectsListed,
+                c.RowsAdded,
+                c.UnrecordedCount,
+                c.UnrecordedBytes,
+                c.MissingCount,
+                c.MissingBytes
+            ))
+            .FirstOrDefaultAsync(cancellationToken);
 }

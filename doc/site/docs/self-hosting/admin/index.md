@@ -33,11 +33,11 @@ It reports whether the account was promoted, was already an admin, or doesn't ex
 
 Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Your account** on all screen sizes. Both open `/admin`.
 
-![The admin Overview page](@site/screenshots/451-instance-admin/overview-desktop.webp)
+![The admin Overview page](@site/screenshots/462-admin-overview/overview-desktop.webp)
 
 `/admin` and `/api/admin` return 404 to non-admins. The pages are:
 
-- **Overview**: admin count.
+- **Overview**: how many accounts and households the server has, the sign-up mode and open invites, this month's model spend, the storage used and the latest [storage check](storage.md#daily-reconciliation).
 - [Accounts](accounts.md): every account.
 - [Households](households.md): every household with size and model spend.
 - [Sign-ups](sign-ups.md): who can create an account.
