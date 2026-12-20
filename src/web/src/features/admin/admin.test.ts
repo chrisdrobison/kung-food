@@ -12,7 +12,19 @@ const signedInAs = (account: object) => ({
   'GET /api/auth/me': () => Response.json(account),
   'GET /api/auth/providers': () => Response.json({ google: false }),
   'GET /api/auth/sign-in-methods': () => Response.json({ passkeys: 1, externalLogins: [] }),
-  'GET /api/admin/overview': () => Response.json({ instanceAdmins: 1 }),
+  'GET /api/admin/overview': () => Response.json({
+    accounts: 12,
+    disabledAccounts: 0,
+    instanceAdmins: 1,
+    households: 5,
+    suspendedHouseholds: 0,
+    signUpMode: 'open',
+    openSignUpInvites: 0,
+    storageUsedBytes: 0,
+    spendUsd: 3,
+    spendMonthStart: '2026-12-01T00:00:00Z',
+    storageCheck: null,
+  }),
 })
 
 const adminLinks = (root: HTMLElement) =>
@@ -88,7 +100,7 @@ describe('the admin route', () => {
     expect(app.where().path).toBe('/admin')
     expect(app.root.querySelector('header')?.textContent).toContain('Kung Food admin')
     expect(app.root.querySelector('h1')?.textContent).toBe('Overview')
-    expect(app.root.textContent).toContain('Instance admins: 1')
+    expect(app.root.textContent).toContain('1 admin')
     const back = [...app.root.querySelectorAll('a')].find((a) => a.textContent?.includes('Back to Kung Food'))
     expect(back?.getAttribute('href')).toBe('/recipes')
     expect([...app.root.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual(['Overview', 'Accounts', 'Households', 'Sign-ups', 'Settings', 'Activity'])

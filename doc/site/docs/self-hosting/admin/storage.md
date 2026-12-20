@@ -39,6 +39,6 @@ Each finding is re-checked individually before being reported, to exclude files 
 
 The server checks hourly (and at startup) whether a reconciliation ran in the last 24 hours, so frequent restarts don't skip it.
 
-A clean run logs at `Information`. A run with findings logs a `Warning` with counts, bytes and the first 20 findings (household id, file id, kind). Results aren't shown in the admin UI yet.
+A clean run logs at `Information`. A run with findings logs a `Warning` with counts, bytes and the first 20 findings (household id, file id, kind). The latest result is shown on the admin Overview's **Storage check** tile.
 
 Each run is also stored in the `StorageChecks` table: time, files listed, entries added, and count and bytes per finding kind.

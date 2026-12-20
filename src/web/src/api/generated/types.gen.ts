@@ -403,9 +403,72 @@ export type AdminHouseholdStorageQuota = {
  */
 export type AdminOverview = {
     /**
+     * Every account, disabled ones included.
+     */
+    accounts: number | string;
+    /**
+     * How many accounts cannot sign in.
+     */
+    disabledAccounts: number | string;
+    /**
      * How many accounts are instance admins.
      */
     instanceAdmins: number | string;
+    /**
+     * The households not being deleted.
+     */
+    households: number | string;
+    /**
+     * How many of them are suspended.
+     */
+    suspendedHouseholds: number | string;
+    /**
+     * Who may create an account.
+     */
+    signUpMode: SignUpMode;
+    /**
+     * The sign-up invites that are unused, unrevoked and unexpired now.
+     */
+    openSignUpInvites: number | string;
+    /**
+     * What every household has stored, exactly, in bytes.
+     */
+    storageUsedBytes: number | string;
+    /**
+     * What every household's model calls cost this month.
+     */
+    spendUsd: number | string;
+    /**
+     * The first instant of that month, in UTC.
+     */
+    spendMonthStart: string;
+    storageCheck: null | AdminOverviewStorageCheck;
+};
+
+/**
+ * What the latest reconcile of the bucket with the ledger found.
+ */
+export type AdminOverviewStorageCheck = {
+    /**
+     * When it ran.
+     */
+    ranAt: string;
+    /**
+     * Files in the bucket with no ledger entry.
+     */
+    unrecordedCount: number | string;
+    /**
+     * The size of those files, exactly, in bytes.
+     */
+    unrecordedBytes: number | string;
+    /**
+     * Ledger entries with no file.
+     */
+    missingCount: number | string;
+    /**
+     * The size those entries record, exactly, in bytes.
+     */
+    missingBytes: number | string;
 };
 
 /**

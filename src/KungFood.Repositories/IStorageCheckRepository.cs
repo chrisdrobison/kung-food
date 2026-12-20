@@ -12,4 +12,10 @@ public interface IStorageCheckRepository
         StorageCheckKind kind,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>The latest check of this kind, or null when none has run.</summary>
+    Task<StorageCheck?> LatestAsync(
+        StorageCheckKind kind,
+        CancellationToken cancellationToken = default
+    );
 }

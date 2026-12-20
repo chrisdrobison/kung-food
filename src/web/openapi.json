@@ -14859,10 +14859,38 @@
       },
       "AdminOverview": {
         "required": [
-          "instanceAdmins"
+          "accounts",
+          "disabledAccounts",
+          "instanceAdmins",
+          "households",
+          "suspendedHouseholds",
+          "signUpMode",
+          "openSignUpInvites",
+          "storageUsedBytes",
+          "spendUsd",
+          "spendMonthStart",
+          "storageCheck"
         ],
         "type": "object",
         "properties": {
+          "accounts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Every account, disabled ones included.",
+            "format": "int32"
+          },
+          "disabledAccounts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many accounts cannot sign in.",
+            "format": "int32"
+          },
           "instanceAdmins": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -14871,9 +14899,128 @@
             ],
             "description": "How many accounts are instance admins.",
             "format": "int32"
+          },
+          "households": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The households not being deleted.",
+            "format": "int32"
+          },
+          "suspendedHouseholds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of them are suspended.",
+            "format": "int32"
+          },
+          "signUpMode": {
+            "description": "Who may create an account.",
+            "$ref": "#/components/schemas/SignUpMode"
+          },
+          "openSignUpInvites": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The sign-up invites that are unused, unrevoked and unexpired now.",
+            "format": "int32"
+          },
+          "storageUsedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "What every household has stored, exactly, in bytes.",
+            "format": "int64"
+          },
+          "spendUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What every household\u0027s model calls cost this month.",
+            "format": "double"
+          },
+          "spendMonthStart": {
+            "type": "string",
+            "description": "The first instant of that month, in UTC.",
+            "format": "date-time"
+          },
+          "storageCheck": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The latest reconcile of the bucket with the ledger; null when none has run.",
+                "$ref": "#/components/schemas/AdminOverviewStorageCheck"
+              }
+            ]
           }
         },
         "description": "What the admin Overview page counts."
+      },
+      "AdminOverviewStorageCheck": {
+        "required": [
+          "ranAt",
+          "unrecordedCount",
+          "unrecordedBytes",
+          "missingCount",
+          "missingBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "ranAt": {
+            "type": "string",
+            "description": "When it ran.",
+            "format": "date-time"
+          },
+          "unrecordedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Files in the bucket with no ledger entry.",
+            "format": "int32"
+          },
+          "unrecordedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The size of those files, exactly, in bytes.",
+            "format": "int64"
+          },
+          "missingCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Ledger entries with no file.",
+            "format": "int32"
+          },
+          "missingBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The size those entries record, exactly, in bytes.",
+            "format": "int64"
+          }
+        },
+        "description": "What the latest reconcile of the bucket with the ledger found."
       },
       "AdminSettings": {
         "required": [
