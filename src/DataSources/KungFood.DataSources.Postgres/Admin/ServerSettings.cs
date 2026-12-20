@@ -8,4 +8,7 @@ public sealed class ServerSettings
     public string SignUpMode { get; set; } = ServerSettingNames.Open;
 
     public decimal? MonthlyModelBudgetUsd { get; set; }
+
+    // Whole megabytes; 0 is no limit, null is never saved.
+    public int? HouseholdStorageQuotaMb { get; set; }
 }

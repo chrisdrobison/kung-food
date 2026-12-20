@@ -7,6 +7,9 @@ namespace KungFood.Domain.Admin;
 /// <param name="HasOwnBudget">Whether <paramref name="BudgetUsd"/> is its own.</param>
 /// <param name="CreatedAt">Null for a household made before the time was kept.</param>
 /// <param name="Suspended">Whether an instance admin has suspended it.</param>
+/// <param name="StorageUsedBytes">What its stored photos, files and archives take, exactly.</param>
+/// <param name="StorageQuotaBytes">The storage quota it has: its own, else the server's default; null is no limit.</param>
+/// <param name="HasOwnStorageQuota">Whether <paramref name="StorageQuotaBytes"/> is its own.</param>
 public sealed record AdminHousehold(
     Guid Id,
     string Name,
@@ -19,5 +22,8 @@ public sealed record AdminHousehold(
     decimal BudgetUsd,
     bool HasOwnBudget,
     DateTimeOffset? CreatedAt,
-    bool Suspended
+    bool Suspended,
+    long StorageUsedBytes,
+    long? StorageQuotaBytes,
+    bool HasOwnStorageQuota
 );

@@ -39,6 +39,9 @@ public class HouseholdsAndSettingsOverTheApi
                                 1m,
                                 false,
                                 Made,
+                                true,
+                                212_000_000,
+                                null,
                                 true
                             ),
                         ],
@@ -51,6 +54,7 @@ public class HouseholdsAndSettingsOverTheApi
 
         var response = await site.Client(Ana)
             .GetAsync("/api/admin/households?search=alder&sort=spend&page=2");
+        var byStorage = await site.Client(Ana).GetAsync("/api/admin/households?sort=storage");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -73,13 +77,24 @@ public class HouseholdsAndSettingsOverTheApi
                 "hasOwnBudget",
                 "createdAt",
                 "suspended",
+                "storageUsedBytes",
+                "storageQuotaBytes",
+                "hasOwnStorageQuota",
             ]);
         await Assert.That(row.GetProperty("suspended").GetBoolean()).IsTrue();
+        await Assert.That(row.GetProperty("storageUsedBytes").GetInt64()).IsEqualTo(212_000_000);
+        await Assert
+            .That(row.GetProperty("storageQuotaBytes").ValueKind)
+            .IsEqualTo(JsonValueKind.Null);
         await Assert.That(row.GetProperty("spentUsd").GetDecimal()).IsEqualTo(0.42m);
         await Assert.That(row.GetProperty("createdAt").GetDateTimeOffset()).IsEqualTo(Made);
         await Assert
             .That(Sent<ListAdminHouseholds>(site))
-            .IsEquivalentTo([new ListAdminHouseholds("alder", AdminHouseholdSort.Spend, 2)]);
+            .IsEquivalentTo([
+                new ListAdminHouseholds("alder", AdminHouseholdSort.Spend, 2),
+                new ListAdminHouseholds(null, AdminHouseholdSort.Storage, 1),
+            ]);
+        await Assert.That(byStorage.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 
     [Test]
@@ -184,13 +199,16 @@ public class HouseholdsAndSettingsOverTheApi
         site.InstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<SetHouseholdModelBudget>()
             .RespondWith(Result.Fail(new BudgetInvalid()));
-        site.Bus.WhenInvokedMessageOf<SetModelBudgetDefault>()
+        site.Bus.WhenInvokedMessageOf<SetServerSettings>()
             .RespondWith(Result.Fail(new BudgetInvalid()));
 
         var household = await site.Client(Ana)
             .PutAsJsonAsync($"/api/admin/households/{Guid.NewGuid()}/budget", new { usd = -1m });
         var settings = await site.Client(Ana)
-            .PutAsJsonAsync("/api/admin/settings", new { modelBudgetUsd = 10000.01m });
+            .PutAsJsonAsync(
+                "/api/admin/settings",
+                new { modelBudgetUsd = 10000.01m, storageQuotaMb = (int?)null }
+            );
 
         foreach (var response in new[] { household, settings })
         {
@@ -214,23 +232,91 @@ public class HouseholdsAndSettingsOverTheApi
         using var site = new EdgeOnlySite();
         site.InstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<GetServerSettings>()
-            .RespondWith(Result.Ok(new ServerSettingsSummary(1.5m)));
-        site.Bus.WhenInvokedMessageOf<SetModelBudgetDefault>().RespondWith(Result.Ok());
+            .RespondWith(Result.Ok(new ServerSettingsSummary(1.5m, 1024)));
+        site.Bus.WhenInvokedMessageOf<SetServerSettings>().RespondWith(Result.Ok());
 
         var read = await site.Client(Ana).GetAsync("/api/admin/settings");
         var saved = await site.Client(Ana)
-            .PutAsJsonAsync("/api/admin/settings", new { modelBudgetUsd = 2m });
+            .PutAsJsonAsync(
+                "/api/admin/settings",
+                new { modelBudgetUsd = 2m, storageQuotaMb = (int?)null }
+            );
 
         await Assert.That(read.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await read.Content.ReadFromJsonAsync<JsonElement>();
         await Assert
             .That(body.EnumerateObject().Select(p => p.Name))
-            .IsEquivalentTo(["modelBudgetUsd"]);
+            .IsEquivalentTo(["modelBudgetUsd", "storageQuotaMb"]);
         await Assert.That(body.GetProperty("modelBudgetUsd").GetDecimal()).IsEqualTo(1.5m);
+        await Assert.That(body.GetProperty("storageQuotaMb").GetInt32()).IsEqualTo(1024);
         await Assert.That(saved.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(Sent<SetModelBudgetDefault>(site))
-            .IsEquivalentTo([new SetModelBudgetDefault(Ana, 2m)]);
+            .That(Sent<SetServerSettings>(site))
+            .IsEquivalentTo([new SetServerSettings(Ana, 2m, null)]);
+    }
+
+    [Test]
+    public async Task Putting_and_deleting_a_storage_quota_are_204s_and_each_message_names_the_admin_the_household_and_the_amount()
+    {
+        using var site = new EdgeOnlySite();
+        site.InstanceAdmin(Ana);
+        var id = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<SetHouseholdStorageQuota>().RespondWith(Result.Ok());
+        site.Bus.WhenInvokedMessageOf<ClearHouseholdStorageQuota>().RespondWith(Result.Ok());
+
+        var set = await site.Client(Ana)
+            .PutAsJsonAsync($"/api/admin/households/{id}/storage-quota", new { mb = 2048 });
+        var noLimit = await site.Client(Ana)
+            .PutAsJsonAsync($"/api/admin/households/{id}/storage-quota", new { mb = (int?)null });
+        var cleared = await site.Client(Ana)
+            .DeleteAsync($"/api/admin/households/{id}/storage-quota");
+
+        foreach (var response in new[] { set, noLimit, cleared })
+            await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert
+            .That(Sent<SetHouseholdStorageQuota>(site))
+            .IsEquivalentTo([
+                new SetHouseholdStorageQuota(Ana, id, 2048),
+                new SetHouseholdStorageQuota(Ana, id, null),
+            ]);
+        await Assert
+            .That(Sent<ClearHouseholdStorageQuota>(site))
+            .IsEquivalentTo([new ClearHouseholdStorageQuota(Ana, id)]);
+    }
+
+    [Test]
+    public async Task An_unknown_household_is_a_404_and_an_amount_that_is_not_a_quota_is_a_400_with_its_problem()
+    {
+        using var site = new EdgeOnlySite();
+        site.InstanceAdmin(Ana);
+        var unknown = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<SetHouseholdStorageQuota>(asked =>
+                asked.HouseholdId == unknown
+            )
+            .RespondWith(Result.Fail(new NoSuchHousehold()));
+        site.Bus.WhenInvokedMessageOf<SetHouseholdStorageQuota>(asked =>
+                asked.HouseholdId != unknown
+            )
+            .RespondWith(Result.Fail(new StorageQuotaInvalid()));
+
+        var missing = await site.Client(Ana)
+            .PutAsJsonAsync($"/api/admin/households/{unknown}/storage-quota", new { mb = 5 });
+        var invalid = await site.Client(Ana)
+            .PutAsJsonAsync(
+                $"/api/admin/households/{Guid.NewGuid()}/storage-quota",
+                new { mb = 0 }
+            );
+
+        await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        await Assert.That(await SlugOf(missing)).IsEqualTo("no-such-household");
+        await Assert.That(invalid.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+        var problem = await invalid.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:storage-quota-invalid");
+        await Assert
+            .That(problem.GetProperty("title").GetString())
+            .IsEqualTo("That is not a storage quota");
     }
 
     [Test]
@@ -249,16 +335,28 @@ public class HouseholdsAndSettingsOverTheApi
         var suspend = await client.PutAsync($"/api/admin/households/{id}/suspended", null);
         var resume = await client.DeleteAsync($"/api/admin/households/{id}/suspended");
         var read = await client.GetAsync("/api/admin/settings");
-        var save = await client.PutAsJsonAsync("/api/admin/settings", new { modelBudgetUsd = 1m });
+        var save = await client.PutAsJsonAsync(
+            "/api/admin/settings",
+            new { modelBudgetUsd = 1m, storageQuotaMb = (int?)null }
+        );
+        var quota = await client.PutAsJsonAsync(
+            $"/api/admin/households/{id}/storage-quota",
+            new { mb = 5 }
+        );
+        var unquota = await client.DeleteAsync($"/api/admin/households/{id}/storage-quota");
 
-        foreach (var response in new[] { list, put, delete, suspend, resume, read, save })
+        foreach (
+            var response in new[] { list, put, delete, suspend, resume, read, save, quota, unquota }
+        )
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(Sent<ListAdminHouseholds>(site)).IsEmpty();
         await Assert.That(Sent<SetHouseholdModelBudget>(site)).IsEmpty();
         await Assert.That(Sent<SuspendHousehold>(site)).IsEmpty();
         await Assert.That(Sent<ResumeHousehold>(site)).IsEmpty();
         await Assert.That(Sent<GetServerSettings>(site)).IsEmpty();
-        await Assert.That(Sent<SetModelBudgetDefault>(site)).IsEmpty();
+        await Assert.That(Sent<SetServerSettings>(site)).IsEmpty();
+        await Assert.That(Sent<SetHouseholdStorageQuota>(site)).IsEmpty();
+        await Assert.That(Sent<ClearHouseholdStorageQuota>(site)).IsEmpty();
     }
 
     private static async Task<string?> SlugOf(HttpResponseMessage response) =>

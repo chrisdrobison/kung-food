@@ -38,15 +38,15 @@ internal sealed class GoogleCloudStorageBlobStore(StorageClient storage, BlobSto
     {
         try
         {
-            using var buffer = new MemoryStream();
+            using var download = new PooledDownload();
             var downloaded = await storage.DownloadObjectAsync(
                 options.Bucket,
                 BlobKeys.For(householdId, id),
-                buffer,
+                download,
                 cancellationToken: cancellationToken
             );
 
-            return new Blob(buffer.ToArray(), downloaded.ContentType);
+            return new Blob(download.ToArray(), downloaded.ContentType);
         }
         catch (GoogleApiException missing) when (missing.HttpStatusCode == HttpStatusCode.NotFound)
         {

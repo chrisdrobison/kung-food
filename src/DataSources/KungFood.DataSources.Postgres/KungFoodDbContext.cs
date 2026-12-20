@@ -219,6 +219,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                     "CK_ServerSettings_MonthlyModelBudgetUsd",
                     "\"MonthlyModelBudgetUsd\" BETWEEN 0 AND 10000"
                 );
+                table.HasCheckConstraint(
+                    "CK_ServerSettings_HouseholdStorageQuotaMb",
+                    "\"HouseholdStorageQuotaMb\" BETWEEN 0 AND 1048576"
+                );
             });
             settings.HasKey(s => s.Id);
             settings.Property(s => s.Id).ValueGeneratedNever();
@@ -253,11 +257,16 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
         modelBuilder.Entity<Household>(household =>
         {
             household.ToTable("Households", table =>
+            {
                 table.HasCheckConstraint(
                     "CK_Households_ModelBudgetUsd",
                     "\"ModelBudgetUsd\" BETWEEN 0 AND 10000"
-                )
-            );
+                );
+                table.HasCheckConstraint(
+                    "CK_Households_StorageQuotaMb",
+                    "\"StorageQuotaMb\" BETWEEN 0 AND 1048576"
+                );
+            });
             household.HasKey(h => h.Id);
             household.Property(h => h.ModelBudgetUsd).HasColumnType("numeric(10,2)");
             household.Property(h => h.Name).HasMaxLength(200);

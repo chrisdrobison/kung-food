@@ -11,6 +11,9 @@ internal static class AdminMapping
     public static AdminAccountList ToList(this Domain.Admin.AdminAccountPage page) =>
         new([.. page.Accounts.Select(ToContract)], page.Total, page.Page, page.PageSize);
 
+    public static AdminSettings ToSettings(this ServerSettingsSummary settings) =>
+        new(settings.ModelBudgetUsd, settings.StorageQuotaMb);
+
     public static AdminHouseholdList ToList(this Domain.Admin.AdminHouseholdPage page) =>
         new(
             [
@@ -26,7 +29,10 @@ internal static class AdminMapping
                     h.BudgetUsd,
                     h.HasOwnBudget,
                     h.CreatedAt,
-                    h.Suspended
+                    h.Suspended,
+                    h.StorageUsedBytes,
+                    h.StorageQuotaBytes,
+                    h.HasOwnStorageQuota
                 )),
             ],
             page.Total,
@@ -100,6 +106,12 @@ internal static class AdminMapping
                 Domain.Admin.AdminActionKind.HouseholdSuspended =>
                     AdminActionKind.HouseholdSuspended,
                 Domain.Admin.AdminActionKind.HouseholdResumed => AdminActionKind.HouseholdResumed,
+                Domain.Admin.AdminActionKind.StorageQuotaDefaultSet =>
+                    AdminActionKind.StorageQuotaDefaultSet,
+                Domain.Admin.AdminActionKind.HouseholdStorageQuotaSet =>
+                    AdminActionKind.HouseholdStorageQuotaSet,
+                Domain.Admin.AdminActionKind.HouseholdStorageQuotaCleared =>
+                    AdminActionKind.HouseholdStorageQuotaCleared,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetKind switch

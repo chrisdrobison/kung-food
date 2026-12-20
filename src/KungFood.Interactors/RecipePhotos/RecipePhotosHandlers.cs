@@ -1,6 +1,7 @@
 using FluentResults;
 using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
+using KungFood.Application.Storage;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Images;
 using KungFood.Domain.RecipePhotos;
@@ -38,6 +39,21 @@ public static class RecipePhotosHandlers
         IRecipePhotoRepository photos,
         IImageProcessor images,
         HouseholdFiles blobs,
+        StorageQuotas quotas,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    ) =>
+        await quotas.IsReachedAsync(command.Caller.HouseholdId, cancellationToken)
+            ? (Result.Fail<RecipePhoto>(new StorageQuotaReached()), [])
+            : await AddAsync(command, recipes, photos, images, blobs, clock, cancellationToken);
+
+    /// <summary>Adds the photo without asking the storage quota: an archive restore that has started runs to the end.</summary>
+    internal static async Task<(Result<RecipePhoto>, OutgoingMessages)> AddAsync(
+        AddRecipePhoto command,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
+        IImageProcessor images,
+        HouseholdFiles blobs,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -50,10 +66,7 @@ public static class RecipePhotosHandlers
         if (command.Content.LongLength > RecipePhotoRules.MaxBytes)
             return (Result.Fail<RecipePhoto>(new RecipePhotoTooLarge()), []);
 
-        var read = await images.ReadFactsAsync(
-            new MemoryStream(command.Content),
-            cancellationToken
-        );
+        var read = images.ReadFacts(command.Content);
         if (read.IsRefused)
             return (Result.Fail<RecipePhoto>(Refusal(read.Refusal.Value)), []);
 
@@ -171,40 +184,42 @@ public static class RecipePhotosHandlers
             if (original is null)
                 return await FailAsync(RecipePhotoFailure.Unavailable);
 
-            var preview = await images.ReadPreviewAsync(
-                new MemoryStream(original.Content),
+            var preview = images.ReadPreview(
+                original.Content,
                 RecipePhotoRules.PreviewEdge,
                 allowed.Token
             );
             if (preview.IsRefused)
                 return await FailAsync(FailureOf(preview.Refusal.Value));
 
-            var variants = new List<PhotoVariant>();
-            foreach (var edge in RecipePhotoRules.EdgesFor(Math.Max(photo.Width, photo.Height)))
-            foreach (var format in Formats)
-            {
-                using var output = new MemoryStream();
-                var written = await images.WriteVariantAsync(
-                    new MemoryStream(original.Content),
-                    output,
-                    new ImageVariantRequest(
-                        format == PhotoVariantFormat.Avif
+            var planned = RecipePhotoRules
+                .EdgesFor(Math.Max(photo.Width, photo.Height))
+                .SelectMany(edge => Formats.Select(format => (Edge: edge, Format: format)))
+                .ToArray();
+            var written = await images.WriteVariantsAsync(
+                original.Content,
+                [
+                    .. planned.Select(p => new ImageVariantRequest(
+                        p.Format == PhotoVariantFormat.Avif
                             ? ImageVariantFormat.Avif
                             : ImageVariantFormat.WebP,
-                        edge,
-                        format == PhotoVariantFormat.Avif
+                        p.Edge,
+                        p.Format == PhotoVariantFormat.Avif
                             ? RecipePhotoRules.AvifQuality
                             : RecipePhotoRules.WebPQuality
-                    ),
-                    allowed.Token
-                );
-                if (written.IsRefused)
-                    return await FailAsync(FailureOf(written.Refusal.Value));
+                    )),
+                ],
+                allowed.Token
+            );
+            if (written.IsRefused)
+                return await FailAsync(FailureOf(written.Refusal.Value));
 
-                var bytes = output.ToArray();
+            var variants = new List<PhotoVariant>();
+            foreach (var ((edge, format), image) in planned.Zip(written.Value))
+            {
                 var id = await blobs.StoreAsync(
                     householdId,
-                    new Blob(bytes, PhotoVariantName.ContentTypeOf(format)),
+                    new Blob(image.Content, PhotoVariantName.ContentTypeOf(format)),
                     BlobKind.Photo,
                     allowed.Token
                 );
@@ -212,11 +227,11 @@ public static class RecipePhotosHandlers
                 variants.Add(
                     new PhotoVariant(
                         edge,
-                        written.Value.Width,
-                        written.Value.Height,
+                        image.Facts.Width,
+                        image.Facts.Height,
                         format,
                         id,
-                        bytes.LongLength
+                        image.Content.LongLength
                     )
                 );
             }

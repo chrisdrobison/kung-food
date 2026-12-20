@@ -15,60 +15,42 @@ public sealed class ScriptedImages(IImageProcessor inner) : IImageProcessor
 
     public PictureScript Of(byte[] picture) => _scripts.GetOrAdd(KeyOf(picture), _ => new());
 
-    public async Task<ImageOutcome<ImageFacts>> ReadFactsAsync(
-        Stream image,
-        CancellationToken cancellationToken = default
-    )
-    {
-        var (bytes, script) = await Open(image, cancellationToken);
-        return script.FactsRefusal is { } refusal
+    public ImageOutcome<ImageFacts> ReadFacts(ReadOnlySpan<byte> image) =>
+        ScriptOf(image).FactsRefusal is { } refusal
             ? ImageOutcome<ImageFacts>.Refused(refusal)
-            : await inner.ReadFactsAsync(new MemoryStream(bytes), cancellationToken);
-    }
+            : inner.ReadFacts(image);
 
-    public async Task<ImageOutcome<ImagePreview>> ReadPreviewAsync(
-        Stream image,
+    public ImageOutcome<ImagePreview> ReadPreview(
+        ReadOnlySpan<byte> image,
         int maxEdge,
         CancellationToken cancellationToken = default
-    )
-    {
-        var (bytes, script) = await Open(image, cancellationToken);
-        return script.PreviewRefusal is { } refusal
+    ) =>
+        ScriptOf(image).PreviewRefusal is { } refusal
             ? ImageOutcome<ImagePreview>.Refused(refusal)
-            : await inner.ReadPreviewAsync(new MemoryStream(bytes), maxEdge, cancellationToken);
-    }
+            : inner.ReadPreview(image, maxEdge, cancellationToken);
 
-    public async Task<ImageOutcome<ImageFacts>> WriteVariantAsync(
-        Stream image,
-        Stream destination,
-        ImageVariantRequest request,
+    public async Task<ImageOutcome<IReadOnlyList<ImageVariant>>> WriteVariantsAsync(
+        ReadOnlyMemory<byte> image,
+        IReadOnlyList<ImageVariantRequest> requests,
         CancellationToken cancellationToken = default
     )
     {
-        var (bytes, script) = await Open(image, cancellationToken);
-        script.Record(request);
-        if (script.VariantTakes != TimeSpan.Zero)
-            await Task.Delay(script.VariantTakes, cancellationToken);
+        var script = ScriptOf(image.Span);
+        foreach (var request in requests)
+        {
+            script.Record(request);
+            if (script.VariantTakes != TimeSpan.Zero)
+                await Task.Delay(script.VariantTakes, cancellationToken);
+        }
+
         return script.VariantRefusal is { } refusal
-            ? ImageOutcome<ImageFacts>.Refused(refusal)
-            : await inner.WriteVariantAsync(
-                new MemoryStream(bytes),
-                destination,
-                request,
-                cancellationToken
-            );
+            ? ImageOutcome<IReadOnlyList<ImageVariant>>.Refused(refusal)
+            : await inner.WriteVariantsAsync(image, requests, cancellationToken);
     }
 
-    private async Task<(byte[] Bytes, PictureScript Script)> Open(
-        Stream image,
-        CancellationToken cancellationToken
-    )
-    {
-        using var copy = new MemoryStream();
-        await image.CopyToAsync(copy, cancellationToken);
-        var bytes = copy.ToArray();
-        return (bytes, _scripts.GetOrAdd(KeyOf(bytes), _ => new()));
-    }
+    private PictureScript ScriptOf(ReadOnlySpan<byte> picture) =>
+        _scripts.GetOrAdd(KeyOf(picture), _ => new());
 
-    private static string KeyOf(byte[] picture) => Convert.ToHexString(SHA256.HashData(picture));
+    private static string KeyOf(ReadOnlySpan<byte> picture) =>
+        Convert.ToHexString(SHA256.HashData(picture));
 }

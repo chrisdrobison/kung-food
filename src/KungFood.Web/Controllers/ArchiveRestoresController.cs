@@ -1,5 +1,6 @@
 using FluentResults;
 using KungFood.Application.Archives;
+using KungFood.Application.Storage;
 using KungFood.Contracts;
 using KungFood.Domain.Archives;
 using KungFood.Web.Archives;
@@ -27,6 +28,7 @@ public sealed class ArchiveRestoresController(IMessageBus bus) : ControllerBase
     /// <response code="400">The file is missing, empty, not a zip, not a Kung Food archive, or it breaks a guard. Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    /// <response code="409">The household is at its storage quota, or the archive is larger than what is left of it. Nothing was stored.</response>
     /// <response code="413">The file is larger than 100 MB.</response>
     [HttpPost(Name = "StartArchiveRestore")]
     [Consumes("multipart/form-data")]
@@ -36,6 +38,7 @@ public sealed class ArchiveRestoresController(IMessageBus bus) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(
         StatusCodes.Status413PayloadTooLarge,
         Problems.ContentType
@@ -139,6 +142,10 @@ public sealed class ArchiveRestoresController(IMessageBus bus) : ControllerBase
             ArchiveRefused refused => StatusCode(
                 Problems.ArchiveInvalid.Status,
                 Problems.ArchiveInvalid.Refusing(ArchiveSentences.Of(refused.Problem))
+            ),
+            StorageQuotaReached reached => StatusCode(
+                Problems.StorageQuotaReached.Status,
+                StorageRefusals.ToProblem(reached)
             ),
             NoSuchArchiveRestore => StatusCode(
                 Problems.NoSuchArchiveRestore.Status,

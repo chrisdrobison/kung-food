@@ -27,8 +27,13 @@ public static class StorageHandlers
     public static async Task<StorageUsedSummary> Handle(
         GetStorageUsed query,
         IStoredBlobRepository ledger,
+        StorageQuotas quotas,
         CancellationToken cancellationToken
-    ) => new(await ledger.TotalBytesAsync(query.Caller.HouseholdId, cancellationToken));
+    ) =>
+        new(
+            await ledger.TotalBytesAsync(query.Caller.HouseholdId, cancellationToken),
+            (await quotas.ForHouseholdAsync(query.Caller.HouseholdId, cancellationToken)).LimitBytes
+        );
 
     public static async Task<StorageCheckReport> Handle(
         BackfillStoredBlobs command,

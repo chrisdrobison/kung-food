@@ -5,9 +5,12 @@ using KungFood.Application.Households;
 using KungFood.Domain.Accounts;
 using KungFood.Domain.Admin;
 using KungFood.Domain.Models;
+using KungFood.Domain.Storage;
 using KungFood.Interactors.Models;
+using KungFood.Interactors.Storage;
 using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
+using Wolverine;
 using Wolverine.Attributes;
 
 namespace KungFood.Interactors.Admin;
@@ -45,6 +48,7 @@ public static class AdminHandlers
         ListAdminHouseholds query,
         IAdminHouseholdRepository households,
         ModelBudgets budgets,
+        StorageQuotas quotas,
         TimeProvider time,
         CancellationToken cancellationToken
     ) =>
@@ -56,6 +60,7 @@ public static class AdminHandlers
                 AdminHouseholdPage.Size,
                 new UsageMonth(time.GetUtcNow()),
                 (await budgets.DefaultAsync(cancellationToken)).MonthlyCapUsd,
+                await quotas.DefaultAsync(cancellationToken),
                 cancellationToken
             )
         );
@@ -63,28 +68,85 @@ public static class AdminHandlers
     public static async Task<Result<ServerSettingsSummary>> Handle(
         GetServerSettings query,
         ModelBudgets budgets,
+        StorageQuotas quotas,
         CancellationToken cancellationToken
     ) =>
         Result.Ok(
-            new ServerSettingsSummary((await budgets.DefaultAsync(cancellationToken)).MonthlyCapUsd)
+            new ServerSettingsSummary(
+                (await budgets.DefaultAsync(cancellationToken)).MonthlyCapUsd,
+                (await quotas.DefaultAsync(cancellationToken)).LimitBytes is { } bytes
+                    ? (int)(bytes / StorageQuota.BytesPerMegabyte)
+                    : null
+            )
         );
 
     public static async Task<Result> Handle(
-        SetModelBudgetDefault command,
+        SetServerSettings command,
         IModelBudgetRepository budgets,
+        IStorageQuotaRepository quotas,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!ModelBudget.IsValidAmount(command.ModelBudgetUsd))
+            return Result.Fail(new BudgetInvalid());
+        if (command.StorageQuotaMb is { } mb && !StorageQuota.IsValidMegabytes(mb))
+            return Result.Fail(new StorageQuotaInvalid());
+
+        var now = time.GetUtcNow();
+        var budget = Outcome(
+            await budgets.SetDefaultAsync(
+                command.AdminId,
+                command.ModelBudgetUsd,
+                now,
+                cancellationToken
+            )
+        );
+        return budget.IsFailed
+            ? budget
+            : Outcome(
+                await quotas.SetDefaultAsync(
+                    command.AdminId,
+                    command.StorageQuotaMb ?? 0,
+                    now,
+                    cancellationToken
+                )
+            );
+    }
+
+    public static async Task<Result> Handle(
+        SetHouseholdStorageQuota command,
+        IStorageQuotaRepository quotas,
         TimeProvider time,
         CancellationToken cancellationToken
     ) =>
-        ModelBudget.IsValidAmount(command.Usd)
-            ? Outcome(
-                await budgets.SetDefaultAsync(
+        command.Mb is { } mb && !StorageQuota.IsValidMegabytes(mb)
+            ? Result.Fail(new StorageQuotaInvalid())
+            : Outcome(
+                await quotas.SetHouseholdAsync(
                     command.AdminId,
-                    command.Usd,
+                    command.HouseholdId,
+                    command.Mb ?? 0,
                     time.GetUtcNow(),
                     cancellationToken
                 )
+            );
+
+    public static async Task<Result> Handle(
+        ClearHouseholdStorageQuota command,
+        IStorageQuotaRepository quotas,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        Outcome(
+            await quotas.SetHouseholdAsync(
+                command.AdminId,
+                command.HouseholdId,
+                null,
+                time.GetUtcNow(),
+                cancellationToken
             )
-            : Result.Fail(new BudgetInvalid());
+        );
 
     public static async Task<Result> Handle(
         SetHouseholdModelBudget command,

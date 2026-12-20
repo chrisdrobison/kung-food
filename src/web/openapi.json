@@ -326,7 +326,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "\u0060newest\u0060 (the default): created newest first, unknown last. \u0060spend\u0060: spent this month, highest first.",
+            "description": "\u0060newest\u0060 (the default): created newest first, unknown last. \u0060spend\u0060: spent this month, highest first. \u0060storage\u0060: storage used, highest first.",
             "schema": {
               "type": "string"
             }
@@ -541,6 +541,107 @@
         }
       }
     },
+    "/api/admin/households/{id}/storage-quota": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Gives a household its own storage quota, or no limit. Saving the quota it already has changes and records nothing.",
+        "operationId": "SetHouseholdStorageQuota",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The quota in whole megabytes, from 1 to 1048576; null is no limit.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHouseholdStorageQuota"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHouseholdStorageQuota"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHouseholdStorageQuota"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The household has that quota now, or already had."
+          },
+          "400": {
+            "description": "The quota is not from 1 MB to 1,048,576 MB.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Takes a household\u0027s own storage quota away, so it has the server\u0027s default. A household with none changes and records nothing.",
+        "operationId": "ClearHouseholdStorageQuota",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The household has the server\u0027s default now, or already had."
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/settings": {
       "get": {
         "tags": [
@@ -550,7 +651,7 @@
         "operationId": "GetAdminSettings",
         "responses": {
           "200": {
-            "description": "The settings. The model budget is the saved default, else \u0060Models:MonthlyCapUsd\u0060.",
+            "description": "The settings. The model budget is the saved default, else \u0060Models:MonthlyCapUsd\u0060; the storage quota is the saved default, else \u0060Storage:HouseholdQuotaMb\u0060.",
             "content": {
               "application/json": {
                 "schema": {
@@ -575,7 +676,7 @@
         "tags": [
           "Admin"
         ],
-        "summary": "Saves what each household may spend on models a month, unless it has its own budget. It is in force on the next model call, with no restart. It can be changed, not cleared. Saving the amount already saved changes and records nothing.",
+        "summary": "Saves what each household may spend on models a month and what it may store, unless it has its own. Each is in force on the next ask, with no restart. Each setting is checked first, then saved, and recorded only when it changed.",
         "operationId": "SetAdminSettings",
         "requestBody": {
           "description": "The settings to keep.",
@@ -603,7 +704,7 @@
             "description": "The settings are kept."
           },
           "400": {
-            "description": "The budget is not from $0 to $10,000 in whole cents.",
+            "description": "The budget is not from $0 to $10,000 in whole cents, or the storage quota is not from 1 MB to 1,048,576 MB.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -1140,6 +1241,16 @@
           },
           "404": {
             "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The household is at its storage quota, or the archive is larger than what is left of it. Nothing was stored.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -6701,6 +6812,16 @@
               }
             }
           },
+          "409": {
+            "description": "The household is at its storage quota. Nothing was stored.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The file is larger than 10 MB, or 50 MB for a Paprika export.",
             "content": {
@@ -6788,6 +6909,16 @@
           },
           "404": {
             "description": "There is no such household, or the signed-in account is not a member of it; or Google Drive is not set up on this server; or the file is not the member\u0027s to open (\u0060drive-file-unavailable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The household is at its storage quota. Nothing was stored.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -9965,6 +10096,16 @@
           },
           "404": {
             "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The household is at its storage quota. Nothing was stored.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -14205,7 +14346,7 @@
           },
           "targetName": {
             "type": "string",
-            "description": "The target\u0027s name as it was then: an account\u0027s email, a sign-up invite\u0027s email or \u0022Anyone\u0022, a household\u0027s name, or \u0022Model budget\u0022 for the server\u0027s default."
+            "description": "The target\u0027s name as it was then: an account\u0027s email, a sign-up invite\u0027s email or \u0022Anyone\u0022, a household\u0027s name, \u0022Model budget\u0022 or \u0022Storage quota\u0022 for the server\u0027s defaults."
           },
           "details": {
             "type": [
@@ -14236,7 +14377,10 @@
           "household-budget-set",
           "household-budget-cleared",
           "household-suspended",
-          "household-resumed"
+          "household-resumed",
+          "storage-quota-default-set",
+          "household-storage-quota-set",
+          "household-storage-quota-cleared"
         ],
         "type": "string",
         "description": "What an instance admin did."
@@ -14300,7 +14444,10 @@
           "budgetUsd",
           "hasOwnBudget",
           "createdAt",
-          "suspended"
+          "suspended",
+          "storageUsedBytes",
+          "storageQuotaBytes",
+          "hasOwnStorageQuota"
         ],
         "type": "object",
         "properties": {
@@ -14389,6 +14536,29 @@
           "suspended": {
             "type": "boolean",
             "description": "Whether an instance admin has suspended it: its members cannot open it."
+          },
+          "storageUsedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "What its photos, files and archives take, exactly, in bytes.",
+            "format": "int64"
+          },
+          "storageQuotaBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The storage quota it has: its own, else the server\u0027s default; null is no limit.",
+            "format": "int64"
+          },
+          "hasOwnStorageQuota": {
+            "type": "boolean",
+            "description": "Whether \u0060storageQuotaBytes\u0060 is its own."
           }
         },
         "description": "A household in the admin Households list: its size and what it spent, never what is in it."
@@ -14457,6 +14627,25 @@
         },
         "description": "One page of the admin Households list."
       },
+      "AdminHouseholdStorageQuota": {
+        "required": [
+          "mb"
+        ],
+        "type": "object",
+        "properties": {
+          "mb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "From 1 to 1048576, in whole megabytes (1 MB is 1,048,576 bytes); null means no limit.",
+            "format": "int32"
+          }
+        },
+        "description": "A household\u0027s own storage quota."
+      },
       "AdminOverview": {
         "required": [
           "instanceAdmins"
@@ -14477,7 +14666,8 @@
       },
       "AdminSettings": {
         "required": [
-          "modelBudgetUsd"
+          "modelBudgetUsd",
+          "storageQuotaMb"
         ],
         "type": "object",
         "properties": {
@@ -14489,6 +14679,16 @@
             ],
             "description": "What each household may spend on models a month, in US dollars, unless it has its own budget. From 0 to 10000, in whole cents.",
             "format": "double"
+          },
+          "storageQuotaMb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "What each household may store, in whole megabytes (1 MB is 1,048,576 bytes), unless it has its own quota. From 1 to 1048576; null means no limit.",
+            "format": "int32"
           }
         },
         "description": "The settings of the whole server that an admin can change."
@@ -21361,7 +21561,8 @@
       },
       "StorageUsedDetail": {
         "required": [
-          "bytes"
+          "bytes",
+          "quotaBytes"
         ],
         "type": "object",
         "properties": {
@@ -21372,6 +21573,16 @@
               "string"
             ],
             "description": "The exact total, in bytes. Rounding is for display.",
+            "format": "int64"
+          },
+          "quotaBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The household\u0027s storage quota in bytes: its own, else the server\u0027s default; null is no limit.",
             "format": "int64"
           }
         },

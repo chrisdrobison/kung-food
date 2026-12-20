@@ -1,6 +1,7 @@
 using KungFood.Domain.Admin;
 using KungFood.Domain.Households;
 using KungFood.Domain.Models;
+using KungFood.Domain.Storage;
 using KungFood.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,7 @@ internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHou
         int pageSize,
         UsageMonth month,
         decimal defaultBudgetUsd,
+        StorageQuota defaultQuota,
         CancellationToken cancellationToken = default
     )
     {
@@ -41,20 +43,33 @@ internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHou
             h.Name,
             h.CreatedAt,
             h.ModelBudgetUsd,
+            h.StorageQuotaMb,
             Suspended = h.SuspendedAt != null,
             Spent = db.ModelCalls.IgnoreQueryFilters()
                 .Where(c => c.HouseholdId == h.Id && c.At >= start && c.At < end)
                 .Sum(c => (decimal?)c.CostUsd)
                 ?? 0m,
+            Stored = db.StoredBlobs.IgnoreQueryFilters()
+                .Where(b => b.HouseholdId == h.Id)
+                .Sum(b => (long?)b.Bytes)
+                ?? 0L,
         });
-        var ordered =
-            sort == AdminHouseholdSort.Spend
-                ? withSpend.OrderByDescending(h => h.Spent).ThenBy(h => h.Name).ThenBy(h => h.Id)
-                : withSpend
-                    .OrderBy(h => h.CreatedAt == null)
-                    .ThenByDescending(h => h.CreatedAt)
-                    .ThenBy(h => h.Name)
-                    .ThenBy(h => h.Id);
+        var ordered = sort switch
+        {
+            AdminHouseholdSort.Spend => withSpend
+                .OrderByDescending(h => h.Spent)
+                .ThenBy(h => h.Name)
+                .ThenBy(h => h.Id),
+            AdminHouseholdSort.Storage => withSpend
+                .OrderByDescending(h => h.Stored)
+                .ThenBy(h => h.Name)
+                .ThenBy(h => h.Id),
+            _ => withSpend
+                .OrderBy(h => h.CreatedAt == null)
+                .ThenByDescending(h => h.CreatedAt)
+                .ThenBy(h => h.Name)
+                .ThenBy(h => h.Id),
+        };
         var rows = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -110,7 +125,12 @@ internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHou
                     r.ModelBudgetUsd ?? defaultBudgetUsd,
                     r.ModelBudgetUsd is not null,
                     r.CreatedAt,
-                    r.Suspended
+                    r.Suspended,
+                    r.Stored,
+                    (
+                        r.StorageQuotaMb is { } own ? StorageQuota.FromSaved(own) : defaultQuota
+                    ).LimitBytes,
+                    r.StorageQuotaMb is not null
                 )),
             ],
             total,

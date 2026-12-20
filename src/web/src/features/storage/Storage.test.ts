@@ -4,7 +4,7 @@ import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
-import { sizeWords } from './storageText'
+import { sizeWords, usedWords as usedWordsOf } from './storageText'
 
 const storagePath = `/api/households/${householdId}/storage`
 
@@ -35,7 +35,7 @@ const text = (element: Element | null | undefined) => element?.textContent?.repl
 const usedWords = (app: Mounted) => text(section(app).querySelector('[data-storage-used]'))
 
 beforeEach(() => {
-  used = { bytes: 222_298_112 }
+  used = { bytes: 222_298_112, quotaBytes: 1_073_741_824 }
   localStorage.clear()
   stubViewport(1280)
   browser = stubPasskeyBrowser()
@@ -53,9 +53,25 @@ describe('storage on the account page', () => {
 
     expect(section(app).querySelector('h2')!.textContent).toBe('Storage')
     expect(text(section(app).querySelector('li'))).toContain('Photos and files')
-    expect(usedWords(app)).toBe('212 MB')
+    expect(usedWords(app)).toBe('212 MB of 1 GB')
     expect(section(app).getAttribute('data-state')).toBe('ready')
     expect(section(app).previousElementSibling?.hasAttribute('data-model-usage')).toBe(true)
+  })
+
+  it('says only what is stored when the household has no limit', async () => {
+    used = { bytes: 222_298_112, quotaBytes: null }
+
+    const app = await open()
+
+    expect(usedWords(app)).toBe('212 MB')
+  })
+
+  it('says the household is full when it has used its quota', async () => {
+    used = { bytes: 1_073_741_824, quotaBytes: 1_073_741_824 }
+
+    const app = await open()
+
+    expect(usedWords(app)).toBe('1 GB of 1 GB, full')
   })
 
   it('is read only: it has no control but the explanation', async () => {
@@ -109,5 +125,19 @@ describe('showing a size', () => {
     [5_000_000_000, '4.7 GB'],
   ])('shows %i bytes as %s', (bytes, words) => {
     expect(sizeWords(bytes)).toBe(words)
+  })
+})
+
+describe('showing what is stored against the quota', () => {
+  it.each([
+    [0, 1_073_741_824, '0 MB of 1 GB'],
+    [0, null, 'Nothing yet'],
+    [222_298_112, 1_073_741_824, '212 MB of 1 GB'],
+    [1_073_741_823, 1_073_741_824, '1 GB of 1 GB'],
+    [1_073_741_824, 1_073_741_824, '1 GB of 1 GB, full'],
+    [1_503_238_553, 1_073_741_824, '1.4 GB of 1 GB, full'],
+    [222_298_112, null, '212 MB'],
+  ])('shows %i bytes of a %s quota as %s', (bytes, quota, words) => {
+    expect(usedWordsOf(bytes, quota)).toBe(words)
   })
 })

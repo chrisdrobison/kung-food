@@ -10,6 +10,9 @@ public sealed class Household
 
     public decimal? ModelBudgetUsd { get; set; }
 
+    // Whole megabytes; 0 is no limit, null is never saved.
+    public int? StorageQuotaMb { get; set; }
+
     public DateTimeOffset? SuspendedAt { get; set; }
 
     public List<Member> Members { get; set; } = [];

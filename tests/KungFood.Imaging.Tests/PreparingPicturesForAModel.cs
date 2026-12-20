@@ -16,12 +16,9 @@ public class PreparingPicturesForAModel
 
     private static async Task<byte[]> PreparedAsync(byte[] source)
     {
-        using var written = new MemoryStream();
-        var outcome = await ImagingHost
-            .Processor()
-            .WriteVariantAsync(new MemoryStream(source), written, Request);
+        var outcome = await ImagingHost.Processor().WriteVariantsAsync(source, [Request]);
         await Assert.That(outcome.IsRefused).IsFalse();
-        return written.ToArray();
+        return outcome.Value![0].Content;
     }
 
     // An Exif segment with a location, inserted after the start-of-image marker.
@@ -61,11 +58,11 @@ public class PreparingPicturesForAModel
     public async Task A_large_photo_is_capped_at_the_scan_edge_and_made_upright(string fixture)
     {
         var processor = ImagingHost.Processor();
-        var source = (await processor.ReadFactsAsync(ImageFixtures.Open(fixture))).Value!;
+        var source = processor.ReadFacts(ImageFixtures.Read(fixture)).Value!;
 
         var prepared = await PreparedAsync(ImageFixtures.Read(fixture));
 
-        var facts = (await processor.ReadFactsAsync(new MemoryStream(prepared))).Value!;
+        var facts = processor.ReadFacts(prepared).Value!;
         await Assert.That(facts.Format).IsEqualTo(ImageFormat.Jpeg);
         await Assert.That(facts.Orientation).IsEqualTo(ImageOrientation.TopLeft);
         await Assert.That(Math.Max(facts.Width, facts.Height)).IsEqualTo(ImportRules.ScanMaxEdge);
@@ -78,16 +75,14 @@ public class PreparingPicturesForAModel
     public async Task A_small_picture_is_not_enlarged()
     {
         var processor = ImagingHost.Processor();
-        using var small = new MemoryStream();
-        await processor.WriteVariantAsync(
-            ImageFixtures.Open("photo-12mp.jpg"),
-            small,
-            new ImageVariantRequest(ImageVariantFormat.Jpeg, 800, 80)
+        var small = await processor.WriteVariantsAsync(
+            ImageFixtures.Read("photo-12mp.jpg"),
+            [new ImageVariantRequest(ImageVariantFormat.Jpeg, 800, 80)]
         );
 
-        var prepared = await PreparedAsync(small.ToArray());
+        var prepared = await PreparedAsync(small.Value![0].Content);
 
-        var facts = (await processor.ReadFactsAsync(new MemoryStream(prepared))).Value!;
+        var facts = processor.ReadFacts(prepared).Value!;
         await Assert.That(Math.Max(facts.Width, facts.Height)).IsEqualTo(800);
     }
 }

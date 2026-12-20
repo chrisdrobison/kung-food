@@ -10,11 +10,12 @@ The image processing adapter. It reads the facts of a photo and writes upright, 
 
 1. `MeziantouImageProcessor` implements `IImageProcessor`. It is `internal sealed`, registered by `AddKungFoodImaging`, and no library type crosses the port.
 2. Refusals are results (`ImageRefusal`), never exceptions: not an image, unsupported, too large, damaged. Cancellation and I/O failures from the caller's stream still throw.
-3. Limits are checked before pixels are allocated. Input is read up to `MaxInputBytes` (a source with no end is cut off there), then the header is read and its width, height and pixel count are checked against `MaxEdge` and `MaxPixels`. The library's own limits are set to the same values as a second line.
-4. A variant is upright (EXIF or HEIF rotation applied once), no longer than the requested edge on its longest side and never enlarged, in sRGB with no metadata. A colour profile that is not sRGB, or a CICP description that is not, is converted to sRGB. Only the first frame of an animation is used.
-5. A JPEG is decoded at a reduced size when the variant is much smaller than the picture (1/2, 1/4 or 1/8, as the library allows); other formats are decoded whole.
-6. Stage timings are published as the `KungFood.Imaging` meter (`ImagingMetrics`): decode, transform and encode, in milliseconds.
-7. `ReadPreviewAsync` decodes a picture at about the requested edge (32 px for a recipe photo's blurhash), upright, as plain RGB bytes with transparency flattened on white; it is the only way pixels leave the adapter.
+3. Limits are checked before pixels are allocated. Input longer than `MaxInputBytes` is refused, then the header is read and its width, height and pixel count are checked against `MaxEdge` and `MaxPixels`. The library's own limits are set to the same values as a second line.
+4. Input is the caller's bytes, read where they lie and never copied. `WriteVariantsAsync` decodes once for every variant it is asked for: at the largest requested edge, made upright and sRGB, then shrunk in place from the largest edge down, encoding each variant as it reaches its size.
+5. A variant is upright (EXIF or HEIF rotation applied once), no longer than the requested edge on its longest side and never enlarged, in sRGB with no metadata. A colour profile that is not sRGB, or a CICP description that is not, is converted to sRGB. Only the first frame of an animation is used.
+6. A JPEG is decoded at a reduced size when the largest variant asked for is much smaller than the picture (1/2, 1/4 or 1/8, as the library allows); other formats are decoded whole.
+7. Stage timings are published as the `KungFood.Imaging` meter (`ImagingMetrics`): decode, transform and encode, in milliseconds.
+8. `ReadPreview` decodes a picture at about the requested edge (32 px for a recipe photo's blurhash), upright, as plain RGB bytes with transparency flattened on white; it is the only way pixels leave the adapter.
 
 ## Settings
 

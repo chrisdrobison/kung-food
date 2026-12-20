@@ -3,6 +3,7 @@ using System.Text;
 using FluentResults;
 using KungFood.Application.Imports;
 using KungFood.Application.RecipePhotos;
+using KungFood.Application.Storage;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Households;
 using KungFood.Domain.Images;
@@ -115,6 +116,7 @@ public static class ImportsHandlers
         StartFileImport command,
         IImportRepository imports,
         HouseholdFiles blobs,
+        StorageQuotas quotas,
         TimeProvider clock,
         CancellationToken cancellationToken
     ) =>
@@ -125,6 +127,7 @@ public static class ImportsHandlers
             null,
             imports,
             blobs,
+            quotas,
             clock,
             cancellationToken
         );
@@ -134,6 +137,7 @@ public static class ImportsHandlers
         IDriveFiles drive,
         IImportRepository imports,
         HouseholdFiles blobs,
+        StorageQuotas quotas,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -168,6 +172,7 @@ public static class ImportsHandlers
             command.FileId,
             imports,
             blobs,
+            quotas,
             clock,
             cancellationToken
         );
@@ -180,6 +185,7 @@ public static class ImportsHandlers
         string? driveFileId,
         IImportRepository imports,
         HouseholdFiles blobs,
+        StorageQuotas quotas,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -204,6 +210,9 @@ public static class ImportsHandlers
             );
 
         var householdId = caller.HouseholdId;
+        if (await quotas.IsReachedAsync(householdId, cancellationToken))
+            return (Result.Fail<Import>(new StorageQuotaReached()), []);
+
         var now = clock.GetUtcNow();
         var contentType = ImportFileTypes.ContentTypeOf(kind);
         var blob = await blobs.StoreAsync(
@@ -693,6 +702,7 @@ public static class ImportsHandlers
         IPaprikaRecipes paprika,
         IImageProcessor images,
         HouseholdFiles blobs,
+        StorageQuotas quotas,
         ILoggerFactory logs,
         CancellationToken cancellationToken
     )
@@ -715,16 +725,19 @@ public static class ImportsHandlers
         var made = new List<BlobId>();
         try
         {
-            var kept = ofFile
-                ? await KeepPaprikaPhotoAsync(
-                    paprika,
-                    snapshot,
-                    images,
-                    blobs,
-                    householdId,
-                    made,
-                    cancellationToken
-                )
+            (ImportImage? Image, ImportImageFailure? Failure) kept =
+                await quotas.IsReachedAsync(householdId, cancellationToken)
+                    ? (null, ImportImageFailure.StorageFull)
+                : ofFile
+                    ? await KeepPaprikaPhotoAsync(
+                        paprika,
+                        snapshot,
+                        images,
+                        blobs,
+                        householdId,
+                        made,
+                        cancellationToken
+                    )
                 : await CopyImageAsync(
                     import.Draft!.ImageUrl!,
                     snapshot.FinalUrl!,
@@ -858,7 +871,7 @@ public static class ImportsHandlers
         CancellationToken cancellationToken
     )
     {
-        var read = await images.ReadFactsAsync(new MemoryStream(content), cancellationToken);
+        var read = images.ReadFacts(content);
         if (read.IsRefused)
             return (null, ImageFailureOf(read.Refusal.Value));
 
@@ -868,15 +881,15 @@ public static class ImportsHandlers
         if (Math.Max(facts.DisplayWidth, facts.DisplayHeight) < minEdge)
             return (null, ImportImageFailure.TooSmall);
 
-        using var preview = new MemoryStream();
-        var written = await images.WriteVariantAsync(
-            new MemoryStream(content),
-            preview,
-            new ImageVariantRequest(
-                ImageVariantFormat.WebP,
-                ImportImageRules.PreviewEdge,
-                ImportImageRules.PreviewQuality
-            ),
+        var written = await images.WriteVariantsAsync(
+            content,
+            [
+                new ImageVariantRequest(
+                    ImageVariantFormat.WebP,
+                    ImportImageRules.PreviewEdge,
+                    ImportImageRules.PreviewQuality
+                ),
+            ],
             cancellationToken
         );
         if (written.IsRefused)
@@ -891,7 +904,7 @@ public static class ImportsHandlers
         made.Add(original);
         var small = await blobs.StoreAsync(
             householdId,
-            new Blob(preview.ToArray(), ImportImageRules.PreviewContentType),
+            new Blob(written.Value[0].Content, ImportImageRules.PreviewContentType),
             BlobKind.Import,
             cancellationToken
         );

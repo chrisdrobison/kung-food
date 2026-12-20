@@ -4,12 +4,15 @@ using KungFood.Application.Eaters;
 using KungFood.Application.Models;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Admin;
+using KungFood.Domain.Blobs;
 using KungFood.Domain.Households;
 using KungFood.Domain.Models;
 using KungFood.Domain.Recipes;
+using KungFood.Domain.Storage;
 using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.UseCases;
 using KungFood.Interactors.Models;
+using KungFood.Interactors.Storage;
 using KungFood.Testing;
 using TUnit.Assertions.Enums;
 using AddRecipePhoto = KungFood.Application.RecipePhotos.AddRecipePhoto;
@@ -154,6 +157,57 @@ public class ListingHouseholds
     }
 
     [Test]
+    public async Task A_household_shows_what_it_stored_against_the_quota_it_has_and_whether_it_is_its_own()
+    {
+        var token = Token();
+        var plain = await SignedUp.RegisterAsync(App, $"Plain {token}");
+        var own = await SignedUp.RegisterAsync(App, $"Own {token}");
+        var free = await SignedUp.RegisterAsync(App, $"Free {token}");
+        foreach (var who in new[] { plain, own, free })
+            await StoreAsync(who.Caller, 1_000);
+        await App.Send<Result>(
+            new SetHouseholdStorageQuota(Guid.NewGuid(), own.Caller.HouseholdId, 5)
+        );
+        await App.Send<Result>(
+            new SetHouseholdStorageQuota(Guid.NewGuid(), free.Caller.HouseholdId, null)
+        );
+
+        var listed = (await ListAsync(token)).Households.ToDictionary(h => h.Id);
+
+        var row = listed[plain.Caller.HouseholdId];
+        await Assert.That(row.StorageUsedBytes).IsEqualTo(1_000);
+        await Assert.That(row.StorageQuotaBytes).IsEqualTo(1_073_741_824);
+        await Assert.That(row.HasOwnStorageQuota).IsFalse();
+        var ownRow = listed[own.Caller.HouseholdId];
+        await Assert.That(ownRow.StorageQuotaBytes).IsEqualTo(5 * 1_048_576);
+        await Assert.That(ownRow.HasOwnStorageQuota).IsTrue();
+        var freeRow = listed[free.Caller.HouseholdId];
+        await Assert.That(freeRow.StorageQuotaBytes).IsNull();
+        await Assert.That(freeRow.HasOwnStorageQuota).IsTrue();
+    }
+
+    [Test]
+    public async Task Listing_by_storage_puts_the_household_that_stored_more_first_then_by_name()
+    {
+        var token = Token();
+        var alder = await SignedUp.RegisterAsync(App, $"Alder {token}");
+        var birch = await SignedUp.RegisterAsync(App, $"Birch {token}");
+        var cedar = await SignedUp.RegisterAsync(App, $"Cedar {token}");
+        await StoreAsync(birch.Caller, 5_000);
+        await StoreAsync(alder.Caller, 100);
+        await StoreAsync(cedar.Caller, 100);
+
+        var listed = await ListAsync(token, AdminHouseholdSort.Storage);
+
+        await Assert
+            .That(listed.Households.Select(h => h.Id))
+            .IsEquivalentTo(
+                [birch.Caller.HouseholdId, alder.Caller.HouseholdId, cedar.Caller.HouseholdId],
+                CollectionOrdering.Matching
+            );
+    }
+
+    [Test]
     public async Task Search_matches_part_of_a_name_ignoring_case_and_reads_percent_literally()
     {
         var token = Token();
@@ -229,6 +283,15 @@ public class ListingHouseholds
         await Assert.That(row.CreatedAt).IsEqualTo(made);
         await Assert.That(older.CreatedAt).IsNull();
     }
+
+    private Task StoreAsync(Caller caller, int bytes) =>
+        App.Through<HouseholdFiles, BlobId>(files =>
+            files.StoreAsync(
+                caller.HouseholdId,
+                new Blob(new byte[bytes], "application/octet-stream"),
+                BlobKind.Photo
+            )
+        );
 
     private static string Token() => Guid.NewGuid().ToString("N");
 

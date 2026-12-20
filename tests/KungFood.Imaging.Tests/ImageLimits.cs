@@ -12,23 +12,13 @@ public class ImageLimits
     {
         var processor = ImagingHost.Processor(("MaxInputBytes", "1000000"));
 
-        var outcome = await processor.ReadFactsAsync(ImageFixtures.Open("photo-12mp.jpg"));
+        var photo = ImageFixtures.Read("photo-12mp.jpg");
 
-        await Assert.That(outcome.Refusal).IsEqualTo(ImageRefusal.TooLarge);
-    }
+        var facts = processor.ReadFacts(photo);
+        var variants = await processor.WriteVariantsAsync(photo, [Request]);
 
-    [Test]
-    public async Task A_source_with_no_end_is_cut_off_at_the_byte_limit()
-    {
-        var processor = ImagingHost.Processor(("MaxInputBytes", "1000000"));
-        var endless = new EndlessStream();
-        using var destination = new MemoryStream();
-
-        var outcome = await processor.WriteVariantAsync(endless, destination, Request);
-
-        await Assert.That(outcome.Refusal).IsEqualTo(ImageRefusal.TooLarge);
-        await Assert.That(endless.BytesServed).IsLessThan(1_000_000 + 2 * 81_920);
-        await Assert.That(destination.Length).IsEqualTo(0);
+        await Assert.That(facts.Refusal).IsEqualTo(ImageRefusal.TooLarge);
+        await Assert.That(variants.Refusal).IsEqualTo(ImageRefusal.TooLarge);
     }
 
     [Test]
@@ -36,8 +26,8 @@ public class ImageLimits
     {
         var processor = ImagingHost.Processor(("MaxPixels", "1000000"));
 
-        var tooMany = await processor.ReadFactsAsync(ImageFixtures.Open("photo-12mp.jpg"));
-        var fits = await processor.ReadFactsAsync(ImageFixtures.Open("orientation-1.jpg"));
+        var tooMany = processor.ReadFacts(ImageFixtures.Read("photo-12mp.jpg"));
+        var fits = processor.ReadFacts(ImageFixtures.Read("orientation-1.jpg"));
 
         await Assert.That(tooMany.Refusal).IsEqualTo(ImageRefusal.TooLarge);
         await Assert.That(fits.IsRefused).IsFalse();
@@ -48,8 +38,8 @@ public class ImageLimits
     {
         var processor = ImagingHost.Processor(("MaxEdge", "1000"));
 
-        var tooLong = await processor.ReadFactsAsync(ImageFixtures.Open("heic-landscape.heic"));
-        var fits = await processor.ReadFactsAsync(ImageFixtures.Open("orientation-1.jpg"));
+        var tooLong = processor.ReadFacts(ImageFixtures.Read("heic-landscape.heic"));
+        var fits = processor.ReadFacts(ImageFixtures.Read("orientation-1.jpg"));
 
         await Assert.That(tooLong.Refusal).IsEqualTo(ImageRefusal.TooLarge);
         await Assert.That(fits.IsRefused).IsFalse();
@@ -64,10 +54,9 @@ public class ImageLimits
 
         await Assert
             .That(async () =>
-                await processor.WriteVariantAsync(
-                    ImageFixtures.Open("photo-12mp.jpg"),
-                    new MemoryStream(),
-                    Request,
+                await processor.WriteVariantsAsync(
+                    ImageFixtures.Read("photo-12mp.jpg"),
+                    [Request],
                     cancelled.Token
                 )
             )

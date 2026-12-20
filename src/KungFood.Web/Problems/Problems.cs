@@ -1131,6 +1131,20 @@ internal static class Problems
         "A model budget is from $0 to $10,000, in whole cents. Nothing was changed."
     );
 
+    internal static readonly Problem StorageQuotaInvalid = new(
+        "urn:kungfood:problem:storage-quota-invalid",
+        "That is not a storage quota",
+        StatusCodes.Status400BadRequest,
+        "A storage quota is from 1 MB to 1,048,576 MB, in whole megabytes, or no limit. Nothing was changed."
+    );
+
+    internal static readonly Problem StorageQuotaReached = new(
+        "urn:kungfood:problem:storage-quota-reached",
+        "Not enough storage left",
+        StatusCodes.Status409Conflict,
+        "A recipe photo, an imported file or an archive to restore was sent while the household is at its storage quota, or the archive is larger than what is left of it. Nothing was stored and nothing recorded. A restore that has started runs to the end."
+    );
+
     internal static readonly Problem SignUpInviteNotEmailable = new(
         "urn:kungfood:problem:sign-up-invite-not-emailable",
         "The invite can't be emailed",
