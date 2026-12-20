@@ -11,7 +11,7 @@ public sealed class ModelsOptions
     /// <summary>Which service answers model calls. <c>None</c> leaves model features off.</summary>
     public ModelProvider Provider { get; init; } = ModelProvider.None;
 
-    /// <summary>What one household may spend a calendar month (UTC), in US dollars.</summary>
+    /// <summary>What one household may spend a calendar month (UTC), in US dollars. The starting value: a default saved on the admin Settings page wins, and a household's own budget wins over both.</summary>
     public decimal MonthlyCapUsd { get; init; } = ModelBudget.DefaultMonthlyCapUsd;
 
     /// <summary>The most tokens a call may generate.</summary>

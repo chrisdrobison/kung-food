@@ -13,9 +13,13 @@ internal static class AdminActionNames
     public const string SignUpsOpened = "sign-ups-opened";
     public const string SignUpInviteMade = "sign-up-invite-made";
     public const string SignUpInviteRevoked = "sign-up-invite-revoked";
+    public const string ModelBudgetDefaultSet = "model-budget-default-set";
+    public const string HouseholdBudgetSet = "household-budget-set";
+    public const string HouseholdBudgetCleared = "household-budget-cleared";
     public const string Account = "account";
     public const string Server = "server";
     public const string SignUpInvite = "sign-up-invite";
+    public const string Household = "household";
 
     public static AdminActionKind KindOf(string action) =>
         action switch
@@ -28,6 +32,9 @@ internal static class AdminActionNames
             SignUpsOpened => AdminActionKind.SignUpsOpened,
             SignUpInviteMade => AdminActionKind.SignUpInviteMade,
             SignUpInviteRevoked => AdminActionKind.SignUpInviteRevoked,
+            ModelBudgetDefaultSet => AdminActionKind.ModelBudgetDefaultSet,
+            HouseholdBudgetSet => AdminActionKind.HouseholdBudgetSet,
+            HouseholdBudgetCleared => AdminActionKind.HouseholdBudgetCleared,
             _ => throw new InvalidOperationException($"Unknown admin action '{action}'."),
         };
 
@@ -37,6 +44,7 @@ internal static class AdminActionNames
             Account => AdminTargetKind.Account,
             Server => AdminTargetKind.Server,
             SignUpInvite => AdminTargetKind.SignUpInvite,
+            Household => AdminTargetKind.Household,
             _ => throw new InvalidOperationException($"Unknown admin target kind '{kind}'."),
         };
 }

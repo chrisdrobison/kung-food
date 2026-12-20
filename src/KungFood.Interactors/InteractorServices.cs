@@ -18,6 +18,7 @@ public static class InteractorServices
         // A host that registered a clock first, such as a spec with a fake one, keeps it.
         builder.Services.TryAddSingleton(TimeProvider.System);
 
+        builder.Services.TryAddTransient<ModelBudgets>();
         builder.Services.TryAddTransient<ModelCaller>();
         builder.Services.TryAddTransient<HouseholdFiles>();
 
@@ -33,6 +34,8 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IInstanceAdminRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminAccountRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminActions>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminHouseholdRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IModelBudgetRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IServerSettingsRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<ISignUpInviteRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IEmailSender>();

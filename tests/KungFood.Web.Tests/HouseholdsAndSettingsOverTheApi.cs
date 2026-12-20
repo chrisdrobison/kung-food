@@ -1,0 +1,230 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using FluentResults;
+using KungFood.Application.Admin;
+using KungFood.Application.Households;
+using KungFood.Domain.Admin;
+using Wolverine;
+
+namespace KungFood.Web.Tests;
+
+// The admin households, budget and settings endpoints and nothing behind them (EdgeOnlySite). The rules are tested on Postgres in KungFood.Integration.Tests/Admin.
+public class HouseholdsAndSettingsOverTheApi
+{
+    private static readonly Guid Ana = Guid.NewGuid();
+    private static readonly Guid Ben = Guid.NewGuid();
+    private static readonly DateTimeOffset Made = new(2026, 3, 3, 12, 0, 0, TimeSpan.Zero);
+
+    [Test]
+    public async Task An_admin_lists_households_in_the_wire_shape_and_the_query_reaches_the_message()
+    {
+        using var site = new EdgeOnlySite();
+        site.InstanceAdmin(Ana);
+        var id = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<ListAdminHouseholds>()
+            .RespondWith(
+                Result.Ok(
+                    new AdminHouseholdPage(
+                        [
+                            new AdminHousehold(
+                                id,
+                                "Alder",
+                                ["ana@example.test"],
+                                2,
+                                3,
+                                41,
+                                12,
+                                0.42m,
+                                1m,
+                                false,
+                                Made
+                            ),
+                        ],
+                        1,
+                        2,
+                        50
+                    )
+                )
+            );
+
+        var response = await site.Client(Ana)
+            .GetAsync("/api/admin/households?search=alder&sort=spend&page=2");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(body.EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo(["households", "total", "page", "pageSize"]);
+        var row = body.GetProperty("households").EnumerateArray().Single();
+        await Assert
+            .That(row.EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo([
+                "id",
+                "name",
+                "ownerEmails",
+                "memberCount",
+                "eaterCount",
+                "recipeCount",
+                "recipePhotoCount",
+                "spentUsd",
+                "budgetUsd",
+                "hasOwnBudget",
+                "createdAt",
+            ]);
+        await Assert.That(row.GetProperty("spentUsd").GetDecimal()).IsEqualTo(0.42m);
+        await Assert.That(row.GetProperty("createdAt").GetDateTimeOffset()).IsEqualTo(Made);
+        await Assert
+            .That(Sent<ListAdminHouseholds>(site))
+            .IsEquivalentTo([new ListAdminHouseholds("alder", AdminHouseholdSort.Spend, 2)]);
+    }
+
+    [Test]
+    public async Task Without_a_sort_households_are_listed_newest_first()
+    {
+        using var site = new EdgeOnlySite();
+        site.InstanceAdmin(Ana);
+        site.Bus.WhenInvokedMessageOf<ListAdminHouseholds>()
+            .RespondWith(Result.Ok(new AdminHouseholdPage([], 0, 1, 50)));
+
+        await site.Client(Ana).GetAsync("/api/admin/households");
+
+        await Assert
+            .That(Sent<ListAdminHouseholds>(site))
+            .IsEquivalentTo([new ListAdminHouseholds(null, AdminHouseholdSort.Newest, 1)]);
+    }
+
+    [Test]
+    public async Task Putting_a_budget_is_a_204_and_the_message_names_the_admin_the_household_and_the_amount()
+    {
+        using var site = new EdgeOnlySite();
+        site.InstanceAdmin(Ana);
+        var id = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<SetHouseholdModelBudget>().RespondWith(Result.Ok());
+
+        var response = await site.Client(Ana)
+            .PutAsJsonAsync($"/api/admin/households/{id}/budget", new { usd = 2.5m });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert
+            .That(Sent<SetHouseholdModelBudget>(site))
+            .IsEquivalentTo([new SetHouseholdModelBudget(Ana, id, 2.5m)]);
+    }
+
+    [Test]
+    public async Task Deleting_a_budget_is_a_204_and_the_message_carries_no_amount_and_an_unknown_household_is_a_404_with_its_problem()
+    {
+        using var site = new EdgeOnlySite();
+        site.InstanceAdmin(Ana);
+        var known = Guid.NewGuid();
+        var unknown = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<SetHouseholdModelBudget>(asked => asked.HouseholdId == known)
+            .RespondWith(Result.Ok());
+        site.Bus.WhenInvokedMessageOf<SetHouseholdModelBudget>(asked =>
+                asked.HouseholdId == unknown
+            )
+            .RespondWith(Result.Fail(new NoSuchHousehold()));
+
+        var cleared = await site.Client(Ana).DeleteAsync($"/api/admin/households/{known}/budget");
+        var missing = await site.Client(Ana).DeleteAsync($"/api/admin/households/{unknown}/budget");
+
+        await Assert.That(cleared.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        await Assert.That(await SlugOf(missing)).IsEqualTo("no-such-household");
+        await Assert
+            .That(Sent<SetHouseholdModelBudget>(site))
+            .IsEquivalentTo([
+                new SetHouseholdModelBudget(Ana, known, null),
+                new SetHouseholdModelBudget(Ana, unknown, null),
+            ]);
+    }
+
+    [Test]
+    public async Task An_amount_that_is_not_a_budget_is_a_400_with_its_problem_for_a_household_and_for_the_default()
+    {
+        using var site = new EdgeOnlySite();
+        site.InstanceAdmin(Ana);
+        site.Bus.WhenInvokedMessageOf<SetHouseholdModelBudget>()
+            .RespondWith(Result.Fail(new BudgetInvalid()));
+        site.Bus.WhenInvokedMessageOf<SetModelBudgetDefault>()
+            .RespondWith(Result.Fail(new BudgetInvalid()));
+
+        var household = await site.Client(Ana)
+            .PutAsJsonAsync($"/api/admin/households/{Guid.NewGuid()}/budget", new { usd = -1m });
+        var settings = await site.Client(Ana)
+            .PutAsJsonAsync("/api/admin/settings", new { modelBudgetUsd = 10000.01m });
+
+        foreach (var response in new[] { household, settings })
+        {
+            await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+            await Assert
+                .That(response.Content.Headers.ContentType?.MediaType)
+                .IsEqualTo("application/problem+json");
+            var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+            await Assert
+                .That(problem.GetProperty("type").GetString())
+                .IsEqualTo("urn:kungfood:problem:budget-invalid");
+            await Assert
+                .That(problem.GetProperty("detail").GetString())
+                .IsEqualTo("A budget is from $0 to $10,000, in whole cents.");
+        }
+    }
+
+    [Test]
+    public async Task Reading_the_settings_is_a_200_and_putting_them_is_a_204_with_the_amount_in_the_message()
+    {
+        using var site = new EdgeOnlySite();
+        site.InstanceAdmin(Ana);
+        site.Bus.WhenInvokedMessageOf<GetServerSettings>()
+            .RespondWith(Result.Ok(new ServerSettingsSummary(1.5m)));
+        site.Bus.WhenInvokedMessageOf<SetModelBudgetDefault>().RespondWith(Result.Ok());
+
+        var read = await site.Client(Ana).GetAsync("/api/admin/settings");
+        var saved = await site.Client(Ana)
+            .PutAsJsonAsync("/api/admin/settings", new { modelBudgetUsd = 2m });
+
+        await Assert.That(read.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var body = await read.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(body.EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo(["modelBudgetUsd"]);
+        await Assert.That(body.GetProperty("modelBudgetUsd").GetDecimal()).IsEqualTo(1.5m);
+        await Assert.That(saved.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert
+            .That(Sent<SetModelBudgetDefault>(site))
+            .IsEquivalentTo([new SetModelBudgetDefault(Ana, 2m)]);
+    }
+
+    [Test]
+    public async Task An_account_that_is_not_an_admin_gets_404_from_every_route_and_nothing_is_asked()
+    {
+        using var site = new EdgeOnlySite();
+        var client = site.Client(Ben);
+        var id = Guid.NewGuid();
+
+        var list = await client.GetAsync("/api/admin/households");
+        var put = await client.PutAsJsonAsync(
+            $"/api/admin/households/{id}/budget",
+            new { usd = 1m }
+        );
+        var delete = await client.DeleteAsync($"/api/admin/households/{id}/budget");
+        var read = await client.GetAsync("/api/admin/settings");
+        var save = await client.PutAsJsonAsync("/api/admin/settings", new { modelBudgetUsd = 1m });
+
+        foreach (var response in new[] { list, put, delete, read, save })
+            await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        await Assert.That(Sent<ListAdminHouseholds>(site)).IsEmpty();
+        await Assert.That(Sent<SetHouseholdModelBudget>(site)).IsEmpty();
+        await Assert.That(Sent<GetServerSettings>(site)).IsEmpty();
+        await Assert.That(Sent<SetModelBudgetDefault>(site)).IsEmpty();
+    }
+
+    private static async Task<string?> SlugOf(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("type")
+            .GetString()!
+            .Replace("urn:kungfood:problem:", "");
+
+    private static List<T> Sent<T>(EdgeOnlySite site) =>
+        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
+}

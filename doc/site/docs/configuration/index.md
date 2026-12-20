@@ -55,7 +55,7 @@ The other providers follow the same pattern:
 | OpenAI | `Models__Provider=OpenAI`, `Models__OpenAI__ApiKey` |
 | Any chat completions service, such as OpenRouter or Ollama | `Models__Provider=OpenAICompatible`, `Models__OpenAICompatible__BaseAddress=http://localhost:11434/v1`, and `Models__OpenAICompatible__ApiKey` if the service needs one |
 
-Each household may spend up to `Models:MonthlyCapUsd` a calendar month; raise it with, for example, `Models__MonthlyCapUsd=5`.
+Each household may spend up to `Models:MonthlyCapUsd` a calendar month; raise it with, for example, `Models__MonthlyCapUsd=5`. That is the starting value: once an admin saves a default on the [Settings](../self-hosting/admin/index.md#settings) page it wins, and a household's own budget wins over both.
 
 ## Example: Google sign-in
 

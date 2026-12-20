@@ -1,6 +1,7 @@
 using FluentResults;
 using KungFood.Application.Accounts;
 using KungFood.Application.Admin;
+using KungFood.Application.Households;
 using KungFood.Contracts;
 using KungFood.Web.Auth;
 using KungFood.Web.Hosting;
@@ -58,6 +59,121 @@ public sealed class AdminController(
                 )
             ).Value.ToList()
         );
+
+    /// <summary>Lists the server's households with their size and what they spent on models this month, 50 to a page. Never shows a household's content.</summary>
+    /// <param name="search">Part of a household's name or a member's email, ignoring case. Empty lists every household.</param>
+    /// <param name="sort"><c>newest</c> (the default): created newest first, unknown last. <c>spend</c>: spent this month, highest first.</param>
+    /// <param name="page">The page, from 1. A page past the end is empty.</param>
+    /// <response code="200">The page, and how many households match in all.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
+    [HttpGet("households", Name = "ListAdminHouseholds")]
+    [ProducesResponseType<AdminHouseholdList>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<AdminHouseholdList>> Households(
+        [FromQuery] string? search,
+        [FromQuery] string? sort,
+        [FromQuery] int page = 1,
+        CancellationToken cancellationToken = default
+    ) =>
+        Ok(
+            (
+                await bus.InvokeAsync<Result<Domain.Admin.AdminHouseholdPage>>(
+                    new ListAdminHouseholds(
+                        search,
+                        string.Equals(sort, "spend", StringComparison.OrdinalIgnoreCase)
+                            ? Domain.Admin.AdminHouseholdSort.Spend
+                            : Domain.Admin.AdminHouseholdSort.Newest,
+                        page
+                    ),
+                    cancellationToken
+                )
+            ).Value.ToList()
+        );
+
+    /// <summary>Gives a household its own monthly model budget. 0 turns built-in AI off for it. Saving the budget it already has changes and records nothing.</summary>
+    /// <param name="id">The household's id.</param>
+    /// <param name="request">The budget, from 0 to 10000 US dollars, in whole cents.</param>
+    /// <response code="204">The household has that budget now, or already had.</response>
+    /// <response code="400">The budget is not from $0 to $10,000 in whole cents.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.</response>
+    [HttpPut("households/{id:guid}/budget", Name = "SetHouseholdBudget")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> SetHouseholdBudget(
+        Guid id,
+        AdminHouseholdBudget request,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new SetHouseholdModelBudget(User.AccountId(), id, request.Usd),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
+
+    /// <summary>Takes a household's own budget away, so it has the server's default. A household with none changes and records nothing.</summary>
+    /// <param name="id">The household's id.</param>
+    /// <response code="204">The household has the server's default now, or already had.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.</response>
+    [HttpDelete("households/{id:guid}/budget", Name = "ClearHouseholdBudget")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> ClearHouseholdBudget(
+        Guid id,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new SetHouseholdModelBudget(User.AccountId(), id, null),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
+
+    /// <summary>Reads the settings of the whole server that an admin can change.</summary>
+    /// <response code="200">The settings. The model budget is the saved default, else <c>Models:MonthlyCapUsd</c>.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
+    [HttpGet("settings", Name = "GetAdminSettings")]
+    [ProducesResponseType<AdminSettings>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<AdminSettings>> GetSettings(
+        CancellationToken cancellationToken
+    ) =>
+        Ok(
+            new AdminSettings(
+                (
+                    await bus.InvokeAsync<Result<ServerSettingsSummary>>(
+                        new GetServerSettings(),
+                        cancellationToken
+                    )
+                )
+                    .Value
+                    .ModelBudgetUsd
+            )
+        );
+
+    /// <summary>Saves what each household may spend on models a month, unless it has its own budget. It is in force on the next model call, with no restart. It can be changed, not cleared. Saving the amount already saved changes and records nothing.</summary>
+    /// <param name="request">The settings to keep.</param>
+    /// <response code="204">The settings are kept.</response>
+    /// <response code="400">The budget is not from $0 to $10,000 in whole cents.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
+    [HttpPut("settings", Name = "SetAdminSettings")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> SetSettings(
+        AdminSettings request,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new SetModelBudgetDefault(User.AccountId(), request.ModelBudgetUsd),
+            cancellationToken
+        );
+        return result.IsSuccess ? NoContent() : Refused(result);
+    }
 
     /// <summary>Lists what instance admins did, newest first, 50 to a page.</summary>
     /// <param name="admin">Only the actions of this admin. Leave out for any.</param>
@@ -284,6 +400,14 @@ public sealed class AdminController(
             DisableOwnAccount => StatusCode(
                 Problems.DisableOwnAccount.Status,
                 Problems.DisableOwnAccount.Refusing("You can't disable your own account.")
+            ),
+            BudgetInvalid => StatusCode(
+                Problems.BudgetInvalid.Status,
+                Problems.BudgetInvalid.Refusing("A budget is from $0 to $10,000, in whole cents.")
+            ),
+            NoSuchHousehold => StatusCode(
+                Problems.NoSuchHousehold.Status,
+                Problems.NoSuchHousehold.Refusing("There is no household with that id.")
             ),
             NoSuchAccount => StatusCode(
                 Problems.NoSuchAccount.Status,

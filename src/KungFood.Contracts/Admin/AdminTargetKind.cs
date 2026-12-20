@@ -17,4 +17,8 @@ public enum AdminTargetKind
     /// <summary>A sign-up invite.</summary>
     [JsonStringEnumMemberName("sign-up-invite")]
     SignUpInvite,
+
+    /// <summary>A household.</summary>
+    [JsonStringEnumMemberName("household")]
+    Household,
 }

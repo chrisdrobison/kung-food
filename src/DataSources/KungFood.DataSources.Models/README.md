@@ -20,7 +20,7 @@ Section `Models` (environment variables use `__`, for example `Models__Provider`
 | Key | Meaning |
 |---|---|
 | `Provider` | `Bedrock`, `Anthropic`, `OpenAI`, `OpenAICompatible`, or `None` (also unset). |
-| `MonthlyCapUsd` | Dollars per household per calendar month (UTC). Default `1.00`. |
+| `MonthlyCapUsd` | Dollars per household per calendar month (UTC). Default `1.00`. The starting value: a default saved on the admin Settings page wins, then a household's own budget ([ADR 0145](../../../doc/decisions/0145-admin-households-and-model-budgets.md)). |
 | `MaxOutputTokens` | Default `4096`. |
 | `RequestTimeout` | Default `00:01:30`. |
 | `Routing:<Capability>:<Provider>:Model`, `InputPerMillionUsd`, `OutputPerMillionUsd` | The model and its prices. Replaces the built-in route as a whole. |

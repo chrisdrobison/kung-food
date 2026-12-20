@@ -11,12 +11,13 @@ public static class ModelsHandlers
     public static async Task<ModelUsageSummary> Handle(
         GetModelUsage query,
         IModelUsageRepository usage,
-        ModelBudget budget,
+        ModelBudgets budgets,
         IModelGateway gateway,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
     {
+        var budget = await budgets.ForHouseholdAsync(query.Caller.HouseholdId, cancellationToken);
         var month = new UsageMonth(clock.GetUtcNow());
         var spend = await usage.SpendAsync(query.Caller.HouseholdId, month, cancellationToken);
         return new ModelUsageSummary(

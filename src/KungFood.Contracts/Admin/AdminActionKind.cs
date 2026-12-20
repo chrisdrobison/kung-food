@@ -37,4 +37,16 @@ public enum AdminActionKind
     /// <summary>Withdrew a sign-up invite.</summary>
     [JsonStringEnumMemberName("sign-up-invite-revoked")]
     SignUpInviteRevoked,
+
+    /// <summary>Saved the server's default monthly model budget.</summary>
+    [JsonStringEnumMemberName("model-budget-default-set")]
+    ModelBudgetDefaultSet,
+
+    /// <summary>Gave a household its own monthly model budget.</summary>
+    [JsonStringEnumMemberName("household-budget-set")]
+    HouseholdBudgetSet,
+
+    /// <summary>Took a household's own budget away, so it has the server's default.</summary>
+    [JsonStringEnumMemberName("household-budget-cleared")]
+    HouseholdBudgetCleared,
 }

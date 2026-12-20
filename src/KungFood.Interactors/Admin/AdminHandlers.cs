@@ -1,8 +1,11 @@
 using FluentResults;
 using KungFood.Application.Accounts;
 using KungFood.Application.Admin;
+using KungFood.Application.Households;
 using KungFood.Domain.Accounts;
 using KungFood.Domain.Admin;
+using KungFood.Domain.Models;
+using KungFood.Interactors.Models;
 using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
 using Wolverine.Attributes;
@@ -37,6 +40,69 @@ public static class AdminHandlers
                 cancellationToken
             )
         );
+
+    public static async Task<Result<AdminHouseholdPage>> Handle(
+        ListAdminHouseholds query,
+        IAdminHouseholdRepository households,
+        ModelBudgets budgets,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        Result.Ok(
+            await households.ListAsync(
+                (query.Search ?? "").Trim(),
+                query.Sort,
+                Math.Clamp(query.Page, 1, int.MaxValue / AdminHouseholdPage.Size),
+                AdminHouseholdPage.Size,
+                new UsageMonth(time.GetUtcNow()),
+                (await budgets.DefaultAsync(cancellationToken)).MonthlyCapUsd,
+                cancellationToken
+            )
+        );
+
+    public static async Task<Result<ServerSettingsSummary>> Handle(
+        GetServerSettings query,
+        ModelBudgets budgets,
+        CancellationToken cancellationToken
+    ) =>
+        Result.Ok(
+            new ServerSettingsSummary((await budgets.DefaultAsync(cancellationToken)).MonthlyCapUsd)
+        );
+
+    public static async Task<Result> Handle(
+        SetModelBudgetDefault command,
+        IModelBudgetRepository budgets,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        ModelBudget.IsValidAmount(command.Usd)
+            ? Outcome(
+                await budgets.SetDefaultAsync(
+                    command.AdminId,
+                    command.Usd,
+                    time.GetUtcNow(),
+                    cancellationToken
+                )
+            )
+            : Result.Fail(new BudgetInvalid());
+
+    public static async Task<Result> Handle(
+        SetHouseholdModelBudget command,
+        IModelBudgetRepository budgets,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        command.Usd is { } usd && !ModelBudget.IsValidAmount(usd)
+            ? Result.Fail(new BudgetInvalid())
+            : Outcome(
+                await budgets.SetHouseholdAsync(
+                    command.AdminId,
+                    command.HouseholdId,
+                    command.Usd,
+                    time.GetUtcNow(),
+                    cancellationToken
+                )
+            );
 
     public static async Task<Result> Handle(
         RecordSignIn command,
@@ -235,6 +301,7 @@ public static class AdminHandlers
         {
             AdminChange.Changed or AdminChange.Unchanged => Result.Ok(),
             AdminChange.NoSuchAccount => Result.Fail(new NoSuchAccount()),
+            AdminChange.NoSuchHousehold => Result.Fail(new NoSuchHousehold()),
             AdminChange.LastAdmin => Result.Fail(new LastAdmin()),
             AdminChange.OwnAccount => Result.Fail(new DisableOwnAccount()),
             _ => throw new ArgumentOutOfRangeException(nameof(change)),

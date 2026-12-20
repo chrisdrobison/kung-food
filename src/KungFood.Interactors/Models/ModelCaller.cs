@@ -14,7 +14,7 @@ namespace KungFood.Interactors.Models;
 public sealed class ModelCaller(
     IModelGateway gateway,
     IModelUsageRepository usage,
-    ModelBudget budget,
+    ModelBudgets budgets,
     TimeProvider clock
 )
 {
@@ -35,6 +35,7 @@ public sealed class ModelCaller(
         CancellationToken cancellationToken = default
     )
     {
+        var budget = await budgets.ForHouseholdAsync(caller.HouseholdId, cancellationToken);
         var month = new UsageMonth(clock.GetUtcNow());
         var spent = await usage.SpendAsync(caller.HouseholdId, month, cancellationToken);
         if (budget.IsSpent(spent.CostUsd))

@@ -11,4 +11,7 @@ public enum AdminActionKind
     SignUpsOpened,
     SignUpInviteMade,
     SignUpInviteRevoked,
+    ModelBudgetDefaultSet,
+    HouseholdBudgetSet,
+    HouseholdBudgetCleared,
 }

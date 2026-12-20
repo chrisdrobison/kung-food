@@ -11,6 +11,28 @@ internal static class AdminMapping
     public static AdminAccountList ToList(this Domain.Admin.AdminAccountPage page) =>
         new([.. page.Accounts.Select(ToContract)], page.Total, page.Page, page.PageSize);
 
+    public static AdminHouseholdList ToList(this Domain.Admin.AdminHouseholdPage page) =>
+        new(
+            [
+                .. page.Households.Select(h => new AdminHousehold(
+                    h.Id,
+                    h.Name,
+                    h.OwnerEmails,
+                    h.MemberCount,
+                    h.EaterCount,
+                    h.RecipeCount,
+                    h.RecipePhotoCount,
+                    h.SpentUsd,
+                    h.BudgetUsd,
+                    h.HasOwnBudget,
+                    h.CreatedAt
+                )),
+            ],
+            page.Total,
+            page.Page,
+            page.PageSize
+        );
+
     public static AdminActionList ToList(this Domain.Admin.AdminActionPage page) =>
         new([.. page.Entries.Select(ToContract)], page.Total, page.Page, page.PageSize);
 
@@ -68,6 +90,12 @@ internal static class AdminMapping
                 Domain.Admin.AdminActionKind.SignUpInviteMade => AdminActionKind.SignUpInviteMade,
                 Domain.Admin.AdminActionKind.SignUpInviteRevoked =>
                     AdminActionKind.SignUpInviteRevoked,
+                Domain.Admin.AdminActionKind.ModelBudgetDefaultSet =>
+                    AdminActionKind.ModelBudgetDefaultSet,
+                Domain.Admin.AdminActionKind.HouseholdBudgetSet =>
+                    AdminActionKind.HouseholdBudgetSet,
+                Domain.Admin.AdminActionKind.HouseholdBudgetCleared =>
+                    AdminActionKind.HouseholdBudgetCleared,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetKind switch
@@ -75,6 +103,7 @@ internal static class AdminMapping
                 Domain.Admin.AdminTargetKind.Account => AdminTargetKind.Account,
                 Domain.Admin.AdminTargetKind.Server => AdminTargetKind.Server,
                 Domain.Admin.AdminTargetKind.SignUpInvite => AdminTargetKind.SignUpInvite,
+                Domain.Admin.AdminTargetKind.Household => AdminTargetKind.Household,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetId,

@@ -113,7 +113,7 @@ The `Models` section: which provider answers, the monthly cap, and the routing t
 | Key | Environment variable | Type | Default | Summary |
 |---|---|---|---|---|
 | `Models:Provider` | `Models__Provider` | one of `None`, `Bedrock`, `Anthropic`, `OpenAI`, `OpenAICompatible` | `None` | Which service answers model calls. `None` leaves model features off. |
-| `Models:MonthlyCapUsd` | `Models__MonthlyCapUsd` | number | `1.00` | What one household may spend a calendar month (UTC), in US dollars. |
+| `Models:MonthlyCapUsd` | `Models__MonthlyCapUsd` | number | `1.00` | What one household may spend a calendar month (UTC), in US dollars. The starting value: a default saved on the admin Settings page wins, and a household's own budget wins over both. |
 | `Models:MaxOutputTokens` | `Models__MaxOutputTokens` | integer | `4096` | The most tokens a call may generate. |
 | `Models:RequestTimeout` | `Models__RequestTimeout` | duration (hh:mm:ss) | `00:01:30` | How long one call may take before the model counts as unavailable. |
 | `Models:Routing` | `Models__Routing` | map | none | Capability name, then provider name, to the route. Entries here replace the built-in ones. |

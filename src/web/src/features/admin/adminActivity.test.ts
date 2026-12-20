@@ -57,11 +57,20 @@ beforeEach(() => {
 afterEach(() => apps.splice(0).forEach((app) => app.unmount()))
 
 describe('the Activity page', () => {
+  it('shows the amount beside a budget action and nothing beside one with no details', async () => {
+    const set: AdminActionEntry = { ...byAna, id: 'e3', action: 'household-budget-set', targetKind: 'household', targetName: 'Alder', details: '$3.00' }
+    const cleared: AdminActionEntry = { ...byCy, id: 'e4', action: 'household-budget-cleared', targetKind: 'household', targetName: 'Alder', details: null }
+    const app = await open('/admin/activity', () => Response.json(list([set, cleared])))
+
+    const actions = [...app.root.querySelectorAll('tbody tr')].map((row) => text(row.querySelectorAll('td')[2]))
+    expect(actions).toEqual(['Set a household budget ($3.00)', 'Cleared a household budget'])
+  })
+
   it('is in the admin navigation after Accounts and lists When, Admin, Action and Target', async () => {
     const app = await open('/admin/activity', filtering)
 
     const links = [...app.root.querySelectorAll('nav[aria-label="Admin"] a')].map((a) => text(a))
-    expect(links).toEqual(['Overview', 'Accounts', 'Sign-ups', 'Activity'])
+    expect(links).toEqual(['Overview', 'Accounts', 'Households', 'Sign-ups', 'Settings', 'Activity'])
     expect([...app.root.querySelectorAll('th')].map((th) => text(th))).toEqual(['When', 'Admin', 'Action', 'Target'])
     const rows = [...app.root.querySelectorAll('tbody tr')]
     expect(rows.map((row) => [...row.querySelectorAll('td')].slice(1).map((td) => text(td)))).toEqual([

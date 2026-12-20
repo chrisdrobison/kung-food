@@ -16,7 +16,8 @@ internal static class HouseholdMapping
                         m.Account.DisplayName,
                         m.Role
                     )),
-            ]
+            ],
+            row.CreatedAt
         );
 
     public static Household ToRow(this Domain.Households.Household household) =>
@@ -24,6 +25,7 @@ internal static class HouseholdMapping
         {
             Id = household.Id,
             Name = household.Name,
+            CreatedAt = household.CreatedAt?.ToUniversalTime(),
             Members =
             [
                 .. household.Members.Select(m => new Member

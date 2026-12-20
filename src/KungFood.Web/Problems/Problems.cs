@@ -1117,6 +1117,13 @@ internal static class Problems
         "A sign-up invite was made for one email, and an account with a different email tried to use it, by passkey, password or Google. No account was made and the invite stays open. Unlike an unusable invitation, this one says so, because the person holds the token."
     );
 
+    internal static readonly Problem BudgetInvalid = new(
+        "urn:kungfood:problem:budget-invalid",
+        "That is not a budget",
+        StatusCodes.Status400BadRequest,
+        "A model budget is from $0 to $10,000, in whole cents. Nothing was changed."
+    );
+
     internal static readonly Problem SignUpInviteNotEmailable = new(
         "urn:kungfood:problem:sign-up-invite-not-emailable",
         "The invite can't be emailed",

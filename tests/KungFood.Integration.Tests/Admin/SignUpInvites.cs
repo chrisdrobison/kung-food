@@ -191,8 +191,9 @@ public class SignUpInvites
     public async Task The_list_has_open_invites_only_oldest_first_with_the_admin_who_made_them()
     {
         App.Clock.Set(Noon);
-        var ana = await App.Registered(NewEmail("ana"), "Ana Admin");
-        var ben = await App.Registered(NewEmail("ben"), "Ben Admin");
+        var token = Guid.NewGuid().ToString("N");
+        var ana = await App.Registered(NewEmail("ana"), $"Ana {token}");
+        var ben = await App.Registered(NewEmail("ben"), $"Ben {token}");
         var first = await MakeAsync(ana, NewEmail("cy"));
         App.Clock.Set(Noon.AddMinutes(1));
         var second = await MakeAsync(ben, null);
@@ -203,7 +204,7 @@ public class SignUpInvites
         var expiring = await MakeAsync(ana, null);
 
         App.Clock.Set(Noon.AddMinutes(2));
-        var open = (await OpenAsync()).Where(i => i.MadeBy.EndsWith("Admin")).ToList();
+        var open = (await OpenAsync()).Where(i => i.MadeBy.EndsWith(token)).ToList();
 
         await Assert
             .That(open.Select(i => i.Id))
@@ -213,7 +214,7 @@ public class SignUpInvites
             );
         await Assert
             .That(open.Select(i => i.MadeBy))
-            .IsEquivalentTo(["Ana Admin", "Ben Admin", "Ana Admin"]);
+            .IsEquivalentTo([$"Ana {token}", $"Ben {token}", $"Ana {token}"]);
         await Assert.That(open[0].Email).IsNotNull();
         await Assert.That(open[1].Email).IsNull();
         await Assert.That(open[0].ExpiresAt).IsEqualTo(Noon + SignUpInviteRules.Lifetime);
