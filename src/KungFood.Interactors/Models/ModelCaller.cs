@@ -15,6 +15,7 @@ public sealed class ModelCaller(
     IModelGateway gateway,
     IModelUsageRepository usage,
     ModelBudgets budgets,
+    IModelCeilingRepository ceilings,
     TimeProvider clock
 )
 {
@@ -42,6 +43,12 @@ public sealed class ModelCaller(
             return Result.Fail<ModelAnswer<T>>(
                 new ModelBudgetSpent(spent.CostUsd, budget.MonthlyCapUsd)
             );
+        if (await ceilings.SavedAsync(cancellationToken) is { } saved)
+        {
+            var total = await ceilings.SpendAsync(month, cancellationToken);
+            if (new ModelCeiling(saved).IsReached(total))
+                return Result.Fail<ModelAnswer<T>>(new ModelCeilingReached(total, saved));
+        }
 
         var outcome =
             attachments.Count == 0

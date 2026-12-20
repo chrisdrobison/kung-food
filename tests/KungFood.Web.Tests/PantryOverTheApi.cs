@@ -772,6 +772,7 @@ public class PantryOverTheApi
     [Arguments("Photos", "pantry-photos-invalid", 400, null)]
     [Arguments("Photos", "pantry-photo-too-large", 413, null)]
     [Arguments("Photos", "model-budget-spent", 429, null)]
+    [Arguments("Photos", "model-ceiling-reached", 429, null)]
     [Arguments("Photos", "model-answer-not-usable", 502, null)]
     [Arguments("Photos", "model-unavailable", 503, null)]
     [Arguments("Suggestions", "no-such-recipe", 404, null)]
@@ -1040,6 +1041,7 @@ public class PantryOverTheApi
             "pantry-photos-invalid" => new PantryPhotosInvalid(),
             "pantry-photo-too-large" => new PantryPhotoTooLarge(),
             "model-budget-spent" => new ModelBudgetSpent(1.5m, 1m),
+            "model-ceiling-reached" => new ModelCeilingReached(21m, 20m),
             "model-answer-not-usable" => new ModelAnswerNotUsable("not json"),
             "model-unavailable" => new ModelUnavailable("no model"),
             _ => throw new ArgumentOutOfRangeException(nameof(slug)),

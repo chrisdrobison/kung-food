@@ -234,27 +234,33 @@ public class HouseholdsAndSettingsOverTheApi
         using var site = new EdgeOnlySite();
         site.InstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<GetServerSettings>()
-            .RespondWith(Result.Ok(new ServerSettingsSummary(1.5m, 1024)));
+            .RespondWith(Result.Ok(new ServerSettingsSummary(1.5m, 1024, 20m)));
         site.Bus.WhenInvokedMessageOf<SetServerSettings>().RespondWith(Result.Ok());
 
         var read = await site.Client(Ana).GetAsync("/api/admin/settings");
         var saved = await site.Client(Ana)
             .PutAsJsonAsync(
                 "/api/admin/settings",
-                new { modelBudgetUsd = 2m, storageQuotaMb = (int?)null }
+                new
+                {
+                    modelBudgetUsd = 2m,
+                    storageQuotaMb = (int?)null,
+                    modelCeilingUsd = (decimal?)null,
+                }
             );
 
         await Assert.That(read.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await read.Content.ReadFromJsonAsync<JsonElement>();
         await Assert
             .That(body.EnumerateObject().Select(p => p.Name))
-            .IsEquivalentTo(["modelBudgetUsd", "storageQuotaMb"]);
+            .IsEquivalentTo(["modelBudgetUsd", "storageQuotaMb", "modelCeilingUsd"]);
         await Assert.That(body.GetProperty("modelBudgetUsd").GetDecimal()).IsEqualTo(1.5m);
         await Assert.That(body.GetProperty("storageQuotaMb").GetInt32()).IsEqualTo(1024);
+        await Assert.That(body.GetProperty("modelCeilingUsd").GetDecimal()).IsEqualTo(20m);
         await Assert.That(saved.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
             .That(Sent<SetServerSettings>(site))
-            .IsEquivalentTo([new SetServerSettings(Ana, 2m, null)]);
+            .IsEquivalentTo([new SetServerSettings(Ana, 2m, null, null)]);
     }
 
     [Test]

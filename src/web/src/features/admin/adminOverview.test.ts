@@ -7,6 +7,7 @@ import {
   invitesLine,
   signUpsValue,
   spendLine,
+  spendLines,
   spendValue,
   storageCheckLines,
   storageCheckValue,
@@ -38,6 +39,14 @@ describe('the admin overview words', () => {
   it('shows the spend in dollars and the month it counts from in UTC', () => {
     expect(spendValue({ spendUsd: 3 })).toBe('$3.00')
     expect(spendLine({ spendMonthStart: '2026-12-01T00:00:00Z' })).toBe('Since 1 December (UTC)')
+  })
+
+  it('adds the ceiling under the month when one is set, and when AI starts again once it is reached', () => {
+    const month = { spendMonthStart: '2026-12-01T00:00:00Z' }
+    expect(spendLines({ ...month, spendUsd: 3, modelCeilingUsd: null })).toEqual(['Since 1 December (UTC)'])
+    expect(spendLines({ ...month, spendUsd: 3, modelCeilingUsd: 20 })).toEqual(['Since 1 December (UTC)', 'of $20.00 ceiling'])
+    expect(spendLines({ ...month, spendUsd: 20, modelCeilingUsd: 20 })).toEqual(['Since 1 December (UTC)', 'AI paused until 1 January (UTC)'])
+    expect(spendLines({ ...month, spendUsd: 0, modelCeilingUsd: 0 })).toEqual(['Since 1 December (UTC)', 'AI paused until 1 January (UTC)'])
   })
 
   it('shows 0 MB when nothing is stored and the rounded size otherwise', () => {

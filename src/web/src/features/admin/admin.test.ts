@@ -23,6 +23,7 @@ const signedInAs = (account: object) => ({
     storageUsedBytes: 0,
     spendUsd: 3,
     spendMonthStart: '2026-12-01T00:00:00Z',
+    modelCeilingUsd: null,
     storageCheck: null,
   }),
 })

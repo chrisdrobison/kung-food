@@ -242,7 +242,7 @@ public sealed class AdminController(
     }
 
     /// <summary>Reads the settings of the whole server that an admin can change.</summary>
-    /// <response code="200">The settings. The model budget is the saved default, else <c>Models:MonthlyCapUsd</c>; the storage quota is the saved default, else <c>Storage:HouseholdQuotaMb</c>.</response>
+    /// <response code="200">The settings. The model budget is the saved default, else <c>Models:MonthlyCapUsd</c>; the storage quota is the saved default, else <c>Storage:HouseholdQuotaMb</c>; the model ceiling is null when none is saved.</response>
     /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
     [HttpGet("settings", Name = "GetAdminSettings")]
     [ProducesResponseType<AdminSettings>(StatusCodes.Status200OK)]
@@ -259,10 +259,10 @@ public sealed class AdminController(
             ).Value.ToSettings()
         );
 
-    /// <summary>Saves what each household may spend on models a month and what it may store, unless it has its own. Each is in force on the next ask, with no restart. Each setting is checked first, then saved, and recorded only when it changed.</summary>
+    /// <summary>Saves what each household may spend on models a month and what it may store, unless it has its own, and the ceiling on what every household together may spend. Each is in force on the next ask, with no restart. Each setting is checked first, then saved, and recorded only when it changed.</summary>
     /// <param name="request">The settings to keep.</param>
     /// <response code="204">The settings are kept.</response>
-    /// <response code="400">The budget is not from $0 to $10,000 in whole cents, or the storage quota is not from 1 MB to 1,048,576 MB.</response>
+    /// <response code="400">The budget is not from $0 to $10,000 in whole cents, the ceiling is not from $0 to $10,000 in whole cents, or the storage quota is not from 1 MB to 1,048,576 MB.</response>
     /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
     [HttpPut("settings", Name = "SetAdminSettings")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -274,7 +274,12 @@ public sealed class AdminController(
     )
     {
         var result = await bus.InvokeAsync<Result>(
-            new SetServerSettings(User.AccountId(), request.ModelBudgetUsd, request.StorageQuotaMb),
+            new SetServerSettings(
+                User.AccountId(),
+                request.ModelBudgetUsd,
+                request.StorageQuotaMb,
+                request.ModelCeilingUsd
+            ),
             cancellationToken
         );
         return result.IsSuccess ? NoContent() : Refused(result);

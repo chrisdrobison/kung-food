@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220203256_AddFoodNutrients";
+    public override string LastMigrationId => "20261220212123_ModelCeiling";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -318,6 +318,9 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("HouseholdStorageQuotaMb")
                     .HasColumnType("integer");
 
+                b.Property<decimal?>("ModelCeilingUsd")
+                    .HasColumnType("numeric(10,2)");
+
                 b.Property<decimal?>("MonthlyModelBudgetUsd")
                     .HasColumnType("numeric(10,2)");
 
@@ -332,6 +335,8 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ServerSettings", t =>
                     {
                         t.HasCheckConstraint("CK_ServerSettings_HouseholdStorageQuotaMb", "\"HouseholdStorageQuotaMb\" BETWEEN 0 AND 1048576");
+
+                        t.HasCheckConstraint("CK_ServerSettings_ModelCeilingUsd", "\"ModelCeilingUsd\" BETWEEN 0 AND 10000");
 
                         t.HasCheckConstraint("CK_ServerSettings_MonthlyModelBudgetUsd", "\"MonthlyModelBudgetUsd\" BETWEEN 0 AND 10000");
 

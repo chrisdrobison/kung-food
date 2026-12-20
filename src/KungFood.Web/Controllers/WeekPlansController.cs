@@ -328,7 +328,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <response code="400">The week is not a Monday (`week-invalid`), no day is named, a day is named twice or is not in the week (`proposal-days-invalid`), or the text is blank or over 500 characters (`wish-text-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household.</response>
-    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`); the model was not asked.</response>
+    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.</response>
     /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
     /// <response code="503">No model is available (`model-unavailable`).</response>
     [HttpPost($"{Week}/wishes", Name = "ReadWeekWishes")]

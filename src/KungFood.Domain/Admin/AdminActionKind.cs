@@ -14,6 +14,8 @@ public enum AdminActionKind
     ModelBudgetDefaultSet,
     HouseholdBudgetSet,
     HouseholdBudgetCleared,
+    ModelCeilingSet,
+    ModelCeilingCleared,
     HouseholdSuspended,
     HouseholdResumed,
     StorageQuotaDefaultSet,

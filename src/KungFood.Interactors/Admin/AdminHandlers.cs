@@ -52,6 +52,7 @@ public static class AdminHandlers
         IAdminOverviewRepository overview,
         IInstanceAdminRepository admins,
         IServerSettingsRepository settings,
+        IModelCeilingRepository ceilings,
         ISignUpInviteRepository invites,
         IStorageCheckRepository checks,
         TimeProvider clock,
@@ -73,6 +74,7 @@ public static class AdminHandlers
                 counts.StorageUsedBytes,
                 counts.SpendUsd,
                 month.Start,
+                await ceilings.SavedAsync(cancellationToken),
                 await checks.LatestAsync(StorageCheckKind.Reconcile, cancellationToken)
             )
         );
@@ -117,6 +119,7 @@ public static class AdminHandlers
         GetServerSettings query,
         ModelBudgets budgets,
         StorageQuotas quotas,
+        IModelCeilingRepository ceilings,
         CancellationToken cancellationToken
     ) =>
         Result.Ok(
@@ -124,7 +127,8 @@ public static class AdminHandlers
                 (await budgets.DefaultAsync(cancellationToken)).MonthlyCapUsd,
                 (await quotas.DefaultAsync(cancellationToken)).LimitBytes is { } bytes
                     ? (int)(bytes / StorageQuota.BytesPerMegabyte)
-                    : null
+                    : null,
+                await ceilings.SavedAsync(cancellationToken)
             )
         );
 
@@ -132,6 +136,7 @@ public static class AdminHandlers
         SetServerSettings command,
         IModelBudgetRepository budgets,
         IStorageQuotaRepository quotas,
+        IModelCeilingRepository ceilings,
         TimeProvider time,
         CancellationToken cancellationToken
     )
@@ -140,6 +145,8 @@ public static class AdminHandlers
             return Result.Fail(new BudgetInvalid());
         if (command.StorageQuotaMb is { } mb && !StorageQuota.IsValidMegabytes(mb))
             return Result.Fail(new StorageQuotaInvalid());
+        if (command.ModelCeilingUsd is { } ceiling && !ModelBudget.IsValidAmount(ceiling))
+            return Result.Fail(new BudgetInvalid());
 
         var now = time.GetUtcNow();
         var budget = Outcome(
@@ -150,12 +157,23 @@ public static class AdminHandlers
                 cancellationToken
             )
         );
-        return budget.IsFailed
-            ? budget
+        if (budget.IsFailed)
+            return budget;
+
+        var quota = Outcome(
+            await quotas.SetDefaultAsync(
+                command.AdminId,
+                command.StorageQuotaMb ?? 0,
+                now,
+                cancellationToken
+            )
+        );
+        return quota.IsFailed
+            ? quota
             : Outcome(
-                await quotas.SetDefaultAsync(
+                await ceilings.SetAsync(
                     command.AdminId,
-                    command.StorageQuotaMb ?? 0,
+                    command.ModelCeilingUsd,
                     now,
                     cancellationToken
                 )

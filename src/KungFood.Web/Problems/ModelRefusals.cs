@@ -13,6 +13,9 @@ internal static class ModelRefusals
             ModelBudgetSpent spent => Problems.ModelBudgetSpent.Refusing(
                 $"This household has used ${spent.SpentUsd} of its ${spent.CapUsd} model budget for the month. It starts again next month."
             ),
+            ModelCeilingReached => Problems.ModelCeilingReached.Refusing(
+                "Every household together has used this server's model ceiling for the month. AI starts again on the 1st."
+            ),
             ModelUnavailable => Problems.ModelUnavailable.Refusing(
                 "No model is available right now. Everything that does not need one still works."
             ),

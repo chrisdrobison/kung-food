@@ -9,6 +9,7 @@ internal static class ModelUsageMapping
         new(
             summary.ModelConfigured,
             summary.BudgetSpent,
+            summary.ServerPaused,
             summary.SpentUsd,
             summary.CapUsd,
             summary.Calls,

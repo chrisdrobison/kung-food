@@ -19,6 +19,24 @@ export const quotaInfoText =
 
 export const quotaFieldLabel = 'Storage quota'
 
+export const ceilingTitle = 'Model ceiling for the server'
+
+export const ceilingSentence = 'The most every household together may spend on AI a month.'
+
+export const ceilingInfoLabel = 'About the model ceiling'
+
+export const ceilingInfoText = "At the ceiling every household's AI pauses until the 1st (UTC). Empty means no ceiling."
+
+export const ceilingFieldLabel = 'Monthly ceiling'
+
+/** The ceiling in a field: null when it is empty (no ceiling), undefined when it is not an amount. */
+export const ceilingOf = (field: string | number | null | undefined): number | null | undefined => {
+  const trimmed = String(field ?? '').trim()
+  if (trimmed === '') return null
+  const amount = Number(trimmed)
+  return Number.isNaN(amount) ? undefined : amount
+}
+
 export const noLimitLabel = 'No limit'
 
 /** The whole megabytes in a field, or null when it is empty, not a whole number or outside 1 to 1,048,576. */
