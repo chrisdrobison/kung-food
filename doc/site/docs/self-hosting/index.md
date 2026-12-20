@@ -38,7 +38,7 @@ Two public images, built from the same commit with the same tag:
 - `ghcr.io/chrisdrobison/kung-food`: the API and web app.
 - `ghcr.io/chrisdrobison/kung-food-migrator`: the migrator.
 
-Tags are the build date plus a run number, such as `2026.12.18.1`. There is no `latest` tag. The newest tag is on the [package page](https://github.com/chrisdrobison/kung-food/pkgs/container/kung-food). Images are published manually, not on every merge ([ADR 0107](https://github.com/chrisdrobison/kung-food/blob/main/doc/decisions/0107-container-images.md)).
+Tags are the build date plus a run number, such as `2026.12.18.1`. There is no `latest` tag. The newest tag is on the [package page](https://github.com/chrisdrobison/kung-food/pkgs/container/kung-food). Images are published manually, not on every merge.
 
 ## Installation
 
