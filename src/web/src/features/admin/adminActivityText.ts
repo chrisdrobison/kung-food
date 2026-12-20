@@ -9,6 +9,9 @@ const actionNames: Record<AdminActionKind, string> = {
   'sign-ups-opened': 'Opened sign-ups',
   'sign-up-invite-made': 'Made a sign-up invite',
   'sign-up-invite-revoked': 'Revoked a sign-up invite',
+  'model-budget-default-set': 'Set the model budget default',
+  'household-budget-set': 'Set a household budget',
+  'household-budget-cleared': 'Cleared a household budget',
 }
 
 export const actionText = (action: AdminActionKind) => actionNames[action]

@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220023900_AddSignUpInvites";
+    public override string LastMigrationId => "20261220034957_AddHouseholdsAndModelBudgets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -315,6 +315,9 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<short>("Id")
                     .HasColumnType("smallint");
 
+                b.Property<decimal?>("MonthlyModelBudgetUsd")
+                    .HasColumnType("numeric(10,2)");
+
                 b.Property<string>("SignUpMode")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
@@ -325,6 +328,8 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ServerSettings", t =>
                     {
+                        t.HasCheckConstraint("CK_ServerSettings_MonthlyModelBudgetUsd", "\"MonthlyModelBudgetUsd\" BETWEEN 0 AND 10000");
+
                         t.HasCheckConstraint("CK_ServerSettings_OneRow", "\"Id\" = 1");
 
                         t.HasCheckConstraint("CK_ServerSettings_SignUpMode", "\"SignUpMode\" IN ('open', 'invite-only')");
@@ -931,6 +936,12 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<DateTimeOffset?>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<decimal?>("ModelBudgetUsd")
+                    .HasColumnType("numeric(10,2)");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -938,7 +949,10 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.ToTable("Households");
+                b.ToTable("Households", t =>
+                    {
+                        t.HasCheckConstraint("CK_Households_ModelBudgetUsd", "\"ModelBudgetUsd\" BETWEEN 0 AND 10000");
+                    });
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Member", b =>

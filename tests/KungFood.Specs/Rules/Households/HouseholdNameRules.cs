@@ -46,7 +46,7 @@ public class HouseholdNameRules
     {
         var owner = new Account(Guid.NewGuid(), "sam@example.com", "Sam");
 
-        var household = Household.StartedBy(owner, Guid.NewGuid());
+        var household = Household.StartedBy(owner, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
 
         await Assert.That(household.Name).IsEqualTo("Sam's household");
     }
@@ -61,7 +61,7 @@ public class HouseholdNameRules
     {
         var owner = new Account(Guid.NewGuid(), "sam@example.com", new string('a', length));
 
-        var household = Household.StartedBy(owner, Guid.NewGuid());
+        var household = Household.StartedBy(owner, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
 
         await Assert.That(HouseholdRules.NameProblem(household.Name)).IsNull();
         await Assert.That(household.Name).EndsWith("'s household");
@@ -77,7 +77,7 @@ public class HouseholdNameRules
             new string('a', 87) + "\U0001F600\U0001F600"
         );
 
-        var household = Household.StartedBy(owner, Guid.NewGuid());
+        var household = Household.StartedBy(owner, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
 
         await Assert.That(household.Name).IsEqualTo(new string('a', 87) + "'s household");
     }

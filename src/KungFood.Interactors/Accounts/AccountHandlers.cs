@@ -83,7 +83,12 @@ public static class AccountHandlers
             await accounts.RegisterAsync(
                 account,
                 command.Passkey,
-                FirstHouseholdOf(account, command.InvitationToken, bySignUpInvite),
+                FirstHouseholdOf(
+                    account,
+                    command.InvitationToken,
+                    bySignUpInvite,
+                    time.GetUtcNow()
+                ),
                 time.GetUtcNow(),
                 firstAdmin.Allows(email),
                 cancellationToken
@@ -127,7 +132,12 @@ public static class AccountHandlers
             await accounts.RegisterAsync(
                 account,
                 password,
-                FirstHouseholdOf(account, command.InvitationToken, bySignUpInvite),
+                FirstHouseholdOf(
+                    account,
+                    command.InvitationToken,
+                    bySignUpInvite,
+                    time.GetUtcNow()
+                ),
                 time.GetUtcNow(),
                 firstAdmin.Allows(email),
                 cancellationToken
@@ -418,7 +428,7 @@ public static class AccountHandlers
         var registered = await accounts.RegisterAsync(
             account,
             login,
-            FirstHouseholdOf(account, command.InvitationToken, bySignUpInvite),
+            FirstHouseholdOf(account, command.InvitationToken, bySignUpInvite, time.GetUtcNow()),
             now,
             firstAdmin.Allows(email),
             cancellationToken
@@ -546,16 +556,17 @@ public static class AccountHandlers
     private static FirstHousehold FirstHouseholdOf(
         Account account,
         string? invitationToken,
-        bool bySignUpInvite
+        bool bySignUpInvite,
+        DateTimeOffset now
     )
     {
         if (string.IsNullOrEmpty(invitationToken))
-            return FirstHousehold.Start(Household.StartedBy(account, Guid.CreateVersion7()));
+            return FirstHousehold.Start(Household.StartedBy(account, Guid.CreateVersion7(), now));
 
         var hash = InvitationRules.HashOf(invitationToken)!;
         return bySignUpInvite
             ? FirstHousehold.StartBySignUpInvite(
-                Household.StartedBy(account, Guid.CreateVersion7()),
+                Household.StartedBy(account, Guid.CreateVersion7(), now),
                 hash
             )
             : FirstHousehold.JoinBy(hash);

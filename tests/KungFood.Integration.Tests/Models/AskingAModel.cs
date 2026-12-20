@@ -1,4 +1,5 @@
 using FluentResults;
+using KungFood.Application.Admin;
 using KungFood.Application.Models;
 using KungFood.Domain.Households;
 using KungFood.Domain.Models;
@@ -237,14 +238,10 @@ public class AskingAModel
         var input = NewInput();
         App.Models.Answer(ModelAsk.Mentioning(input), Pancakes, Used(1, 1));
 
-        var refused = await App.Through<IModelUsageRepository, Result<ModelAnswer<Proposal>>>(
-            usage =>
-                new ModelCaller(
-                    App.Models,
-                    usage,
-                    new ModelBudget(0m),
-                    App.Clock
-                ).AskAsync<Proposal>(sam, ModelCapability.ExtractRecipe, "Read the recipe.", input)
+        await App.Send<Result>(new SetHouseholdModelBudget(Guid.NewGuid(), sam.HouseholdId, 0m));
+
+        var refused = await App.Through<ModelCaller, Result<ModelAnswer<Proposal>>>(caller =>
+            caller.AskAsync<Proposal>(sam, ModelCapability.ExtractRecipe, "Read the recipe.", input)
         );
 
         await Assert.That(refused.Errors.Single()).IsTypeOf<ModelBudgetSpent>();

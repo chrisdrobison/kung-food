@@ -236,7 +236,7 @@ export type AdminActionEntry = {
      */
     targetId: string;
     /**
-     * The target's name as it was then: an account's email, or a sign-up invite's email or "Anyone".
+     * The target's name as it was then: an account's email, a sign-up invite's email or "Anyone", a household's name, or "Model budget" for the server's default.
      */
     targetName: string;
     /**
@@ -252,7 +252,7 @@ export type AdminActionEntry = {
 /**
  * What an instance admin did.
  */
-export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked';
+export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared';
 
 /**
  * One page of the admin activity log.
@@ -277,6 +277,88 @@ export type AdminActionList = {
 };
 
 /**
+ * A household in the admin Households list: its size and what it spent, never what is in it.
+ */
+export type AdminHousehold = {
+    /**
+     * The household's id.
+     */
+    id: string;
+    /**
+     * The household's name.
+     */
+    name: string;
+    /**
+     * The emails of its owners.
+     */
+    ownerEmails: Array<string>;
+    /**
+     * How many accounts belong to it.
+     */
+    memberCount: number | string;
+    /**
+     * How many eaters it has.
+     */
+    eaterCount: number | string;
+    /**
+     * How many recipes it has.
+     */
+    recipeCount: number | string;
+    /**
+     * How many recipe photos it has.
+     */
+    recipePhotoCount: number | string;
+    /**
+     * What its model calls came to this calendar month (UTC), in US dollars.
+     */
+    spentUsd: number | string;
+    /**
+     * The monthly model budget it has: its own, else the server's default.
+     */
+    budgetUsd: number | string;
+    /**
+     * Whether `budgetUsd` is its own.
+     */
+    hasOwnBudget: boolean;
+    /**
+     * When it was made; null when that was not kept, for a household made before it was.
+     */
+    createdAt: null | string;
+};
+
+/**
+ * A household's own monthly model budget.
+ */
+export type AdminHouseholdBudget = {
+    /**
+     * From 0 to 10000, in whole cents. 0 turns built-in AI off for the household.
+     */
+    usd: number | string;
+};
+
+/**
+ * One page of the admin Households list.
+ */
+export type AdminHouseholdList = {
+    /**
+     * The households on this page.
+     */
+    households: Array<AdminHousehold>;
+    /**
+     * How many households match the search, across every page.
+     */
+    total: number | string;
+    /**
+     * This page, from 1.
+     */
+    page: number | string;
+    /**
+     * How many households a page holds at most.
+     */
+    pageSize: number | string;
+};
+
+/**
  * What the admin Overview page counts.
  */
 export type AdminOverview = {
@@ -287,6 +369,16 @@ export type AdminOverview = {
 };
 
 /**
+ * The settings of the whole server that an admin can change.
+ */
+export type AdminSettings = {
+    /**
+     * What each household may spend on models a month, in US dollars, unless it has its own budget. From 0 to 10000, in whole cents.
+     */
+    modelBudgetUsd: number | string;
+};
+
+/**
  * A way an account can sign in.
  */
 export type AdminSignInMethod = 'passkey' | 'password' | 'google';
@@ -294,7 +386,7 @@ export type AdminSignInMethod = 'passkey' | 'password' | 'google';
 /**
  * What kind of thing an admin action was done to.
  */
-export type AdminTargetKind = 'account' | 'server' | 'sign-up-invite';
+export type AdminTargetKind = 'account' | 'server' | 'sign-up-invite' | 'household';
 
 /**
  * An archive being brought into a household.
@@ -4624,6 +4716,168 @@ export type ListAdminAccountsResponses = {
 };
 
 export type ListAdminAccountsResponse = ListAdminAccountsResponses[keyof ListAdminAccountsResponses];
+
+export type ListAdminHouseholdsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Part of a household's name or a member's email, ignoring case. Empty lists every household.
+         */
+        search?: string;
+        /**
+         * `newest` (the default): created newest first, unknown last. `spend`: spent this month, highest first.
+         */
+        sort?: string;
+        /**
+         * The page, from 1. A page past the end is empty.
+         */
+        page?: number | string;
+    };
+    url: '/api/admin/households';
+};
+
+export type ListAdminHouseholdsErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in. The cases are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type ListAdminHouseholdsError = ListAdminHouseholdsErrors[keyof ListAdminHouseholdsErrors];
+
+export type ListAdminHouseholdsResponses = {
+    /**
+     * The page, and how many households match in all.
+     */
+    200: AdminHouseholdList;
+};
+
+export type ListAdminHouseholdsResponse = ListAdminHouseholdsResponses[keyof ListAdminHouseholdsResponses];
+
+export type ClearHouseholdBudgetData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/households/{id}/budget';
+};
+
+export type ClearHouseholdBudgetErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type ClearHouseholdBudgetError = ClearHouseholdBudgetErrors[keyof ClearHouseholdBudgetErrors];
+
+export type ClearHouseholdBudgetResponses = {
+    /**
+     * The household has the server's default now, or already had.
+     */
+    204: void;
+};
+
+export type ClearHouseholdBudgetResponse = ClearHouseholdBudgetResponses[keyof ClearHouseholdBudgetResponses];
+
+export type SetHouseholdBudgetData = {
+    /**
+     * The budget, from 0 to 10000 US dollars, in whole cents.
+     */
+    body: AdminHouseholdBudget;
+    path: {
+        /**
+         * The household's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/households/{id}/budget';
+};
+
+export type SetHouseholdBudgetErrors = {
+    /**
+     * The budget is not from $0 to $10,000 in whole cents.
+     */
+    400: ProblemDetails;
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type SetHouseholdBudgetError = SetHouseholdBudgetErrors[keyof SetHouseholdBudgetErrors];
+
+export type SetHouseholdBudgetResponses = {
+    /**
+     * The household has that budget now, or already had.
+     */
+    204: void;
+};
+
+export type SetHouseholdBudgetResponse = SetHouseholdBudgetResponses[keyof SetHouseholdBudgetResponses];
+
+export type GetAdminSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/admin/settings';
+};
+
+export type GetAdminSettingsErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in. The cases are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type GetAdminSettingsError = GetAdminSettingsErrors[keyof GetAdminSettingsErrors];
+
+export type GetAdminSettingsResponses = {
+    /**
+     * The settings. The model budget is the saved default, else `Models:MonthlyCapUsd`.
+     */
+    200: AdminSettings;
+};
+
+export type GetAdminSettingsResponse = GetAdminSettingsResponses[keyof GetAdminSettingsResponses];
+
+export type SetAdminSettingsData = {
+    /**
+     * The settings to keep.
+     */
+    body: AdminSettings;
+    path?: never;
+    query?: never;
+    url: '/api/admin/settings';
+};
+
+export type SetAdminSettingsErrors = {
+    /**
+     * The budget is not from $0 to $10,000 in whole cents.
+     */
+    400: ProblemDetails;
+    /**
+     * The caller is not an instance admin, or nobody is signed in. The cases are the same response.
+     */
+    404: ProblemDetails;
+};
+
+export type SetAdminSettingsError = SetAdminSettingsErrors[keyof SetAdminSettingsErrors];
+
+export type SetAdminSettingsResponses = {
+    /**
+     * The settings are kept.
+     */
+    204: void;
+};
+
+export type SetAdminSettingsResponse = SetAdminSettingsResponses[keyof SetAdminSettingsResponses];
 
 export type ListAdminActionsData = {
     body?: never;

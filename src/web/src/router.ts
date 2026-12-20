@@ -70,7 +70,9 @@ export const routes: RouteRecordRaw[] = [
     children: [
       { path: '', name: 'admin-overview', component: () => import('./pages/AdminOverviewPage.vue') },
       { path: 'accounts', name: 'admin-accounts', component: () => import('./pages/AdminAccountsPage.vue') },
+      { path: 'households', name: 'admin-households', component: () => import('./pages/AdminHouseholdsPage.vue') },
       { path: 'sign-ups', name: 'admin-sign-ups', component: () => import('./pages/AdminSignUpsPage.vue') },
+      { path: 'settings', name: 'admin-settings', component: () => import('./pages/AdminSettingsPage.vue') },
       { path: 'activity', name: 'admin-activity', component: () => import('./pages/AdminActivityPage.vue') },
     ],
   },

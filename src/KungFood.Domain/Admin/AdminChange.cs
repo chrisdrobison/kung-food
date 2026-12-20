@@ -11,6 +11,8 @@ public enum AdminChange
 
     NoSuchAccount,
 
+    NoSuchHousehold,
+
     /// <summary>The account is the only enabled admin left, so its admin was kept or it was not disabled.</summary>
     LastAdmin,
 

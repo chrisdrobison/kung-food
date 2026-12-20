@@ -215,9 +215,14 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                     "CK_ServerSettings_SignUpMode",
                     $"\"SignUpMode\" IN ('{ServerSettingNames.Open}', '{ServerSettingNames.InviteOnly}')"
                 );
+                table.HasCheckConstraint(
+                    "CK_ServerSettings_MonthlyModelBudgetUsd",
+                    "\"MonthlyModelBudgetUsd\" BETWEEN 0 AND 10000"
+                );
             });
             settings.HasKey(s => s.Id);
             settings.Property(s => s.Id).ValueGeneratedNever();
+            settings.Property(s => s.MonthlyModelBudgetUsd).HasColumnType("numeric(10,2)");
             settings.Property(s => s.SignUpMode).HasDefaultValue(ServerSettingNames.Open);
         });
 
@@ -247,8 +252,14 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
         modelBuilder.Entity<Household>(household =>
         {
-            household.ToTable("Households");
+            household.ToTable("Households", table =>
+                table.HasCheckConstraint(
+                    "CK_Households_ModelBudgetUsd",
+                    "\"ModelBudgetUsd\" BETWEEN 0 AND 10000"
+                )
+            );
             household.HasKey(h => h.Id);
+            household.Property(h => h.ModelBudgetUsd).HasColumnType("numeric(10,2)");
             household.Property(h => h.Name).HasMaxLength(200);
             household
                 .HasMany(h => h.Members)

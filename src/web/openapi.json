@@ -307,6 +307,254 @@
         }
       }
     },
+    "/api/admin/households": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Lists the server\u0027s households with their size and what they spent on models this month, 50 to a page. Never shows a household\u0027s content.",
+        "operationId": "ListAdminHouseholds",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Part of a household\u0027s name or a member\u0027s email, ignoring case. Empty lists every household.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "\u0060newest\u0060 (the default): created newest first, unknown last. \u0060spend\u0060: spent this month, highest first.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "The page, from 1. A page past the end is empty.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page, and how many households match in all.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminHouseholdList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in. The cases are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/households/{id}/budget": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Gives a household its own monthly model budget. 0 turns built-in AI off for it. Saving the budget it already has changes and records nothing.",
+        "operationId": "SetHouseholdBudget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The budget, from 0 to 10000 US dollars, in whole cents.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHouseholdBudget"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHouseholdBudget"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHouseholdBudget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The household has that budget now, or already had."
+          },
+          "400": {
+            "description": "The budget is not from $0 to $10,000 in whole cents.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Takes a household\u0027s own budget away, so it has the server\u0027s default. A household with none changes and records nothing.",
+        "operationId": "ClearHouseholdBudget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The household has the server\u0027s default now, or already had."
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/settings": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Reads the settings of the whole server that an admin can change.",
+        "operationId": "GetAdminSettings",
+        "responses": {
+          "200": {
+            "description": "The settings. The model budget is the saved default, else \u0060Models:MonthlyCapUsd\u0060.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in. The cases are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Saves what each household may spend on models a month, unless it has its own budget. It is in force on the next model call, with no restart. It can be changed, not cleared. Saving the amount already saved changes and records nothing.",
+        "operationId": "SetAdminSettings",
+        "requestBody": {
+          "description": "The settings to keep.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSettings"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSettings"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The settings are kept."
+          },
+          "400": {
+            "description": "The budget is not from $0 to $10,000 in whole cents.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in. The cases are the same response.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/activity": {
       "get": {
         "tags": [
@@ -13887,7 +14135,7 @@
           },
           "targetName": {
             "type": "string",
-            "description": "The target\u0027s name as it was then: an account\u0027s email, or a sign-up invite\u0027s email or \u0022Anyone\u0022."
+            "description": "The target\u0027s name as it was then: an account\u0027s email, a sign-up invite\u0027s email or \u0022Anyone\u0022, a household\u0027s name, or \u0022Model budget\u0022 for the server\u0027s default."
           },
           "details": {
             "type": [
@@ -13913,7 +14161,10 @@
           "sign-ups-closed",
           "sign-ups-opened",
           "sign-up-invite-made",
-          "sign-up-invite-revoked"
+          "sign-up-invite-revoked",
+          "model-budget-default-set",
+          "household-budget-set",
+          "household-budget-cleared"
         ],
         "type": "string",
         "description": "What an instance admin did."
@@ -13964,6 +14215,171 @@
         },
         "description": "One page of the admin activity log."
       },
+      "AdminHousehold": {
+        "required": [
+          "id",
+          "name",
+          "ownerEmails",
+          "memberCount",
+          "eaterCount",
+          "recipeCount",
+          "recipePhotoCount",
+          "spentUsd",
+          "budgetUsd",
+          "hasOwnBudget",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The household\u0027s id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The household\u0027s name."
+          },
+          "ownerEmails": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The emails of its owners."
+          },
+          "memberCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many accounts belong to it.",
+            "format": "int32"
+          },
+          "eaterCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many eaters it has.",
+            "format": "int32"
+          },
+          "recipeCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many recipes it has.",
+            "format": "int32"
+          },
+          "recipePhotoCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many recipe photos it has.",
+            "format": "int32"
+          },
+          "spentUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What its model calls came to this calendar month (UTC), in US dollars.",
+            "format": "double"
+          },
+          "budgetUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The monthly model budget it has: its own, else the server\u0027s default.",
+            "format": "double"
+          },
+          "hasOwnBudget": {
+            "type": "boolean",
+            "description": "Whether \u0060budgetUsd\u0060 is its own."
+          },
+          "createdAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was made; null when that was not kept, for a household made before it was.",
+            "format": "date-time"
+          }
+        },
+        "description": "A household in the admin Households list: its size and what it spent, never what is in it."
+      },
+      "AdminHouseholdBudget": {
+        "required": [
+          "usd"
+        ],
+        "type": "object",
+        "properties": {
+          "usd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "From 0 to 10000, in whole cents. 0 turns built-in AI off for the household.",
+            "format": "double"
+          }
+        },
+        "description": "A household\u0027s own monthly model budget."
+      },
+      "AdminHouseholdList": {
+        "required": [
+          "households",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "households": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminHousehold"
+            },
+            "description": "The households on this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many households match the search, across every page.",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "This page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many households a page holds at most.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of the admin Households list."
+      },
       "AdminOverview": {
         "required": [
           "instanceAdmins"
@@ -13982,6 +14398,24 @@
         },
         "description": "What the admin Overview page counts."
       },
+      "AdminSettings": {
+        "required": [
+          "modelBudgetUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "modelBudgetUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What each household may spend on models a month, in US dollars, unless it has its own budget. From 0 to 10000, in whole cents.",
+            "format": "double"
+          }
+        },
+        "description": "The settings of the whole server that an admin can change."
+      },
       "AdminSignInMethod": {
         "enum": [
           "passkey",
@@ -13995,7 +14429,8 @@
         "enum": [
           "account",
           "server",
-          "sign-up-invite"
+          "sign-up-invite",
+          "household"
         ],
         "type": "string",
         "description": "What kind of thing an admin action was done to."

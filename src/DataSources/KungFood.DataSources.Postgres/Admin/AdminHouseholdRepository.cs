@@ -1,0 +1,133 @@
+using KungFood.Domain.Admin;
+using KungFood.Domain.Households;
+using KungFood.Domain.Models;
+using KungFood.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace KungFood.DataSources.Postgres.Admin;
+
+internal sealed class AdminHouseholdRepository(KungFoodDbContext db) : IAdminHouseholdRepository
+{
+    // Reads names, owners' emails, counts and spend across every household: the one place an instance admin's list needs it (ADR 0145). It never reads a title or anything else inside a household.
+    public async Task<AdminHouseholdPage> ListAsync(
+        string search,
+        AdminHouseholdSort sort,
+        int page,
+        int pageSize,
+        UsageMonth month,
+        decimal defaultBudgetUsd,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var matching = db.Households.IgnoreQueryFilters().AsNoTracking();
+        if (search.Length > 0)
+        {
+            var pattern = $"%{Escaped(search)}%";
+            matching = matching.Where(h =>
+                EF.Functions.ILike(h.Name, pattern, "\\")
+                || db.HouseholdMembers.IgnoreQueryFilters()
+                    .Any(m =>
+                        m.HouseholdId == h.Id && EF.Functions.ILike(m.Account.Email, pattern, "\\")
+                    )
+            );
+        }
+
+        var total = await matching.CountAsync(cancellationToken);
+        var start = month.Start;
+        var end = month.End;
+        var withSpend = matching.Select(h => new
+        {
+            h.Id,
+            h.Name,
+            h.CreatedAt,
+            h.ModelBudgetUsd,
+            Spent = db.ModelCalls.IgnoreQueryFilters()
+                .Where(c => c.HouseholdId == h.Id && c.At >= start && c.At < end)
+                .Sum(c => (decimal?)c.CostUsd)
+                ?? 0m,
+        });
+        var ordered =
+            sort == AdminHouseholdSort.Spend
+                ? withSpend.OrderByDescending(h => h.Spent).ThenBy(h => h.Name).ThenBy(h => h.Id)
+                : withSpend
+                    .OrderBy(h => h.CreatedAt == null)
+                    .ThenByDescending(h => h.CreatedAt)
+                    .ThenBy(h => h.Name)
+                    .ThenBy(h => h.Id);
+        var rows = await ordered
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var ids = rows.Select(r => r.Id).ToList();
+        var members = await CountsAsync(
+            db.HouseholdMembers.IgnoreQueryFilters().Select(m => m.HouseholdId),
+            ids,
+            cancellationToken
+        );
+        var eaters = await CountsAsync(
+            db.Eaters.IgnoreQueryFilters().Select(e => e.HouseholdId),
+            ids,
+            cancellationToken
+        );
+        var recipes = await CountsAsync(
+            db.Recipes.IgnoreQueryFilters().Select(r => r.HouseholdId),
+            ids,
+            cancellationToken
+        );
+        var photos = await CountsAsync(
+            db.RecipePhotos.IgnoreQueryFilters().Select(p => p.HouseholdId),
+            ids,
+            cancellationToken
+        );
+        var owners = (
+            await db
+                .HouseholdMembers.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(m => ids.Contains(m.HouseholdId) && m.Role == HouseholdRole.Owner)
+                .Select(m => new { m.HouseholdId, m.Account.Email })
+                .ToListAsync(cancellationToken)
+        )
+            .GroupBy(m => m.HouseholdId)
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                    (IReadOnlyList<string>)[.. g.Select(m => m.Email).Order(StringComparer.Ordinal)]
+            );
+
+        return new AdminHouseholdPage(
+            [
+                .. rows.Select(r => new AdminHousehold(
+                    r.Id,
+                    r.Name,
+                    owners.GetValueOrDefault(r.Id, []),
+                    members.GetValueOrDefault(r.Id),
+                    eaters.GetValueOrDefault(r.Id),
+                    recipes.GetValueOrDefault(r.Id),
+                    photos.GetValueOrDefault(r.Id),
+                    r.Spent,
+                    r.ModelBudgetUsd ?? defaultBudgetUsd,
+                    r.ModelBudgetUsd is not null,
+                    r.CreatedAt
+                )),
+            ],
+            total,
+            page,
+            pageSize
+        );
+    }
+
+    private static async Task<Dictionary<Guid, int>> CountsAsync(
+        IQueryable<Guid> householdIds,
+        List<Guid> ids,
+        CancellationToken cancellationToken
+    ) =>
+        await householdIds
+            .Where(id => ids.Contains(id))
+            .GroupBy(id => id)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
+
+    private static string Escaped(string text) =>
+        text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+}

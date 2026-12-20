@@ -80,7 +80,7 @@ const filtered = computed(() => Boolean(param('admin') || param('target')))
               <td class="py-2 pr-4 break-all">
                 <RouterLink class="underline" :to="filterLink({ admin: entry.adminAccountId })">{{ entry.adminEmail }}</RouterLink>
               </td>
-              <td class="py-2 pr-4 whitespace-nowrap">{{ actionText(entry.action) }}</td>
+              <td class="py-2 pr-4 whitespace-nowrap">{{ actionText(entry.action) }}<template v-if="entry.details"> ({{ entry.details }})</template></td>
               <td class="py-2 break-all">
                 <RouterLink class="underline" :to="filterLink({ target: entry.targetId })">{{ entry.targetName }}</RouterLink>
               </td>

@@ -20,4 +20,13 @@ internal static class AdminScenes
             ("id", accountId)
         );
     }
+
+    public static async Task NoSavedModelBudgetAsync(this UseCaseSystem app)
+    {
+        await using var admin = await Databases.Open(app.System, Databases.AdminResource);
+        await Databases.Run(
+            admin,
+            """UPDATE "ServerSettings" SET "MonthlyModelBudgetUsd" = NULL"""
+        );
+    }
 }

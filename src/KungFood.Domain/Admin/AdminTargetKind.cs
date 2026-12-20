@@ -6,4 +6,5 @@ public enum AdminTargetKind
     Account,
     Server,
     SignUpInvite,
+    Household,
 }

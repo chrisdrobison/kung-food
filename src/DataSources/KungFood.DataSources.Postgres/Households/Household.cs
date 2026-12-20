@@ -6,5 +6,9 @@ public sealed class Household
 
     public string Name { get; set; } = "";
 
+    public DateTimeOffset? CreatedAt { get; set; }
+
+    public decimal? ModelBudgetUsd { get; set; }
+
     public List<Member> Members { get; set; } = [];
 }

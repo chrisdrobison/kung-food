@@ -115,6 +115,14 @@ public static class HouseholdScopeAllowList
                 "Withdraws a sign-up invite, which belongs to no household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(CheckSignUpInvite)] =
                 "Asked by a visitor who has no account or household yet, whether the invite's token still works.",
+            [typeof(ListAdminHouseholds)] =
+                "Lists the households of the whole server for an instance admin, who works above every household; it reads names, owners' emails, counts and spend, never a title or anything else inside a household.",
+            [typeof(GetServerSettings)] =
+                "Reads the settings of the whole server for an instance admin, who works above every household.",
+            [typeof(SetModelBudgetDefault)] =
+                "Sets the default model budget of the whole server, which is above every household; the admin who does it is the account that signed in, not a member of a household.",
+            [typeof(SetHouseholdModelBudget)] =
+                "Sets or clears the model budget of the household it names, for an instance admin, who is not a member of it and never reads its content.",
             [typeof(CheckSignIn)] =
                 "Asked when a person signs in and on every request of their session; the account belongs to a person, not to a household.",
             [typeof(RecordSignIn)] =
@@ -136,6 +144,16 @@ public static class HouseholdScopeAllowList
             typeof(IAdminAccountRepository),
             null,
             "Reads the accounts of the whole server with their household names and roles, for an instance admin, who is above every household."
+        ),
+        new(
+            typeof(IAdminHouseholdRepository),
+            null,
+            "Reads the households of the whole server with their owners, counts and spend, for an instance admin, who is above every household."
+        ),
+        new(
+            typeof(IModelBudgetRepository),
+            null,
+            "Keeps the server's default model budget, which is above every household, and a household's own, which an instance admin sets and which is always found by its id."
         ),
         new(
             typeof(IAdminActions),

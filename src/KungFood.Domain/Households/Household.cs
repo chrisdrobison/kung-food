@@ -3,7 +3,13 @@ using KungFood.Domain.Accounts;
 namespace KungFood.Domain.Households;
 
 /// <summary>The tenant: the unit everything else belongs to.</summary>
-public sealed record Household(Guid Id, string Name, IReadOnlyList<Member> Members)
+/// <param name="CreatedAt">When it was made; null for a household made before the time was kept.</param>
+public sealed record Household(
+    Guid Id,
+    string Name,
+    IReadOnlyList<Member> Members,
+    DateTimeOffset? CreatedAt = null
+)
 {
     public bool IsOwnedBy(Guid accountId) =>
         Members.Any(m => m.AccountId == accountId && m.Role == HouseholdRole.Owner);
@@ -29,10 +35,11 @@ public sealed record Household(Guid Id, string Name, IReadOnlyList<Member> Membe
         };
 
     /// <summary>The household a new account starts with, which it owns.</summary>
-    public static Household StartedBy(Account owner, Guid id) =>
+    public static Household StartedBy(Account owner, Guid id, DateTimeOffset createdAt) =>
         new(
             id,
             HouseholdRules.StartingName(owner.DisplayName),
-            [new Member(owner.Id, owner.DisplayName, HouseholdRole.Owner)]
+            [new Member(owner.Id, owner.DisplayName, HouseholdRole.Owner)],
+            createdAt
         );
 }

@@ -152,7 +152,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Term | Meaning |
 |---|---|
 | MCP server | The endpoint that lets a user's own Claude or ChatGPT drive the app through intent-level tools. |
-| Budget cap | What one household may spend on model calls in a calendar month ([ADR 0023](decisions/0023-model-gateway.md)). Type: `ModelBudget`. |
+| Budget cap | What one household may spend on model calls in a calendar month ([ADR 0023](decisions/0023-model-gateway.md)). Its own, else the server's saved default, else `Models:MonthlyCapUsd` ([ADR 0145](decisions/0145-admin-households-and-model-budgets.md)). Type: `ModelBudget`. |
 | Capability | A job asked of a model, such as extracting a recipe; a caller names a capability, never a model ([ADR 0023](decisions/0023-model-gateway.md)). |
 | Model gateway | The port (`IModelGateway`) for server-side AI jobs ([ADR 0023](decisions/0023-model-gateway.md)). |
 | Proposal | A change awaiting approval. AI output is saved only this way. Suggested meals are a proposal made by code ([ADR 0055](decisions/0055-suggest-meals-by-code.md)). |

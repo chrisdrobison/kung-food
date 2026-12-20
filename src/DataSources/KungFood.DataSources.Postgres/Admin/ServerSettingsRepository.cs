@@ -6,7 +6,8 @@ namespace KungFood.DataSources.Postgres.Admin;
 
 internal sealed class ServerSettingsRepository(KungFoodDbContext db) : IServerSettingsRepository
 {
-    private const long Lock = 0x4B46_5345_5454_0001;
+    // Every write to the ServerSettings row, and to a household's budget, takes it.
+    internal const long Lock = 0x4B46_5345_5454_0001;
 
     public async Task<SignUpMode> SignUpModeAsync(CancellationToken cancellationToken = default) =>
         await CurrentAsync(cancellationToken) is { } row

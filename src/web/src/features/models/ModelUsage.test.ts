@@ -65,8 +65,17 @@ describe('model usage on the account page', () => {
     expect(sentence(app)).toBe('The budget is spent. It starts again on 1 January (UTC).')
   })
 
+  it('says AI is not included, not a spent budget, when the household budget is zero', async () => {
+    usage = { ...usage, capUsd: 0, budgetSpent: true, spentUsd: 0, calls: 0 }
+
+    const app = await open()
+
+    expect(sentence(app)).toBe('AI is not included for this household.')
+    expect(section(app).textContent).not.toContain('$0.00')
+  })
+
   it('says that no model is set up and shows no figures', async () => {
-    usage = { ...usage, modelConfigured: false, spentUsd: 0, calls: 0 }
+    usage = { ...usage, modelConfigured: false, capUsd: 0, spentUsd: 0, calls: 0 }
 
     const app = await open()
 

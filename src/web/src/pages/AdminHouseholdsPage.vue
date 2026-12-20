@@ -1,0 +1,152 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import type { AdminHousehold, AdminHouseholdList } from '@/api'
+import AdminBudgetDialog from '@/features/admin/AdminBudgetDialog.vue'
+import { loadAdminHouseholds, type HouseholdSort } from '@/features/admin/adminHouseholdsSource'
+import {
+  createdText,
+  householdCountText,
+  loadFailedText,
+  noHouseholdsMatchText,
+  ownBudgetChip,
+  ownersText,
+  setBudgetLabel,
+  sizeText,
+  sortLabel,
+  sortOptions,
+  spendText,
+} from '@/features/admin/adminHouseholdsText'
+import { pageCount, pageInAddress, pageText } from '@/features/admin/adminAccountsText'
+import AppAlert from '@/ui/AppAlert.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppChip from '@/ui/AppChip.vue'
+import AppMenu from '@/ui/AppMenu.vue'
+import AppSearchField from '@/ui/AppSearchField.vue'
+import AppSelect from '@/ui/AppSelect.vue'
+
+const searchPause = 250
+
+const route = useRoute()
+const router = useRouter()
+const searchInAddress = () => (typeof route.query.search === 'string' ? route.query.search.trim() : '')
+const sortInAddress = (): HouseholdSort => (route.query.sort === 'spend' ? 'spend' : 'newest')
+
+const draft = ref(typeof route.query.search === 'string' ? route.query.search : '')
+let committed = searchInAddress()
+let timer: ReturnType<typeof setTimeout> | undefined
+
+function commit() {
+  clearTimeout(timer)
+  const next = draft.value.trim()
+  if (next === committed) return
+  committed = next
+  void router.push({ query: { search: next || undefined, sort: route.query.sort } })
+}
+
+function clear() {
+  draft.value = ''
+  commit()
+}
+
+watch(draft, () => {
+  clearTimeout(timer)
+  timer = setTimeout(commit, searchPause)
+})
+
+watch(
+  () => route.query.search,
+  () => {
+    const next = searchInAddress()
+    if (next === committed) return
+    committed = next
+    clearTimeout(timer)
+    draft.value = next
+  },
+)
+
+onBeforeUnmount(() => clearTimeout(timer))
+
+const sort = computed({
+  get: () => sortInAddress(),
+  set: (value: string) => void router.push({ query: { search: searchInAddress() || undefined, sort: value === 'spend' ? 'spend' : undefined } }),
+})
+
+const list = ref<AdminHouseholdList | null>(null)
+const failed = ref(false)
+let latest = 0
+
+async function load() {
+  const mine = ++latest
+  failed.value = false
+  try {
+    const loaded = await loadAdminHouseholds(searchInAddress(), sortInAddress(), pageInAddress(route.query.page))
+    if (mine === latest) list.value = loaded
+  } catch {
+    if (mine === latest) failed.value = true
+  }
+}
+
+watch(() => [searchInAddress(), sortInAddress(), pageInAddress(route.query.page)] as const, load, { immediate: true })
+
+const budgeting = ref<AdminHousehold | null>(null)
+const budgetingOpen = computed({
+  get: () => budgeting.value !== null,
+  set: (value: boolean) => {
+    if (!value) budgeting.value = null
+  },
+})
+
+const items = (household: AdminHousehold) => [{ label: setBudgetLabel, onSelect: () => (budgeting.value = household) }]
+
+const pages = computed(() => (list.value ? pageCount(list.value) : 1))
+const page = computed(() => Number(list.value?.page ?? 1))
+const shownSearch = computed(() => searchInAddress())
+const pageLink = (to: number) => ({
+  query: { search: shownSearch.value || undefined, sort: sortInAddress() === 'spend' ? 'spend' : undefined, page: to > 1 ? String(to) : undefined },
+})
+</script>
+
+<template>
+  <div>
+    <h1 class="text-2xl font-semibold">Households</h1>
+    <div class="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+      <AppSearchField v-model="draft" label="Search by name or email" @clear="clear" @submit="commit" />
+      <AppSelect v-model="sort" :label="sortLabel" :options="sortOptions" />
+    </div>
+    <AppAlert v-if="failed" class="mt-3" tone="caution">{{ loadFailedText }}</AppAlert>
+    <template v-else-if="list">
+      <p v-if="Number(list.total) === 0 && shownSearch" class="mt-3">{{ noHouseholdsMatchText(shownSearch) }}</p>
+      <p v-else class="mt-3">{{ householdCountText(list.total) }}</p>
+      <ul class="mt-3 grid gap-3">
+        <li v-for="household in list.households" :key="household.id" class="rounded-lg border border-line p-4" data-household>
+          <div class="flex items-start justify-between gap-2">
+            <strong>{{ household.name }}</strong>
+            <AppMenu :label="`Actions for ${household.name}`" :items="items(household)" />
+          </div>
+          <p class="break-words text-ink-muted">{{ ownersText(household.ownerEmails) }}</p>
+          <p class="mt-2">{{ sizeText(household) }}</p>
+          <p class="mt-1 flex flex-wrap items-center gap-2">
+            <span>{{ spendText(household) }}</span>
+            <AppChip v-if="household.hasOwnBudget" :label="ownBudgetChip" />
+          </p>
+          <p class="mt-1 text-sm text-ink-muted">{{ createdText(household.createdAt) }}</p>
+        </li>
+      </ul>
+      <nav v-if="pages > 1" aria-label="Pages" class="mt-4 flex flex-wrap items-center gap-3">
+        <AppButton label="Previous" variant="secondary" :disabled="page <= 1" :to="page > 1 ? pageLink(Math.min(page - 1, pages)) : undefined" />
+        <span>{{ pageText(page, pages) }}</span>
+        <AppButton label="Next" variant="secondary" :disabled="page >= pages" :to="page < pages ? pageLink(page + 1) : undefined" />
+      </nav>
+    </template>
+    <AdminBudgetDialog
+      v-if="budgeting"
+      v-model:open="budgetingOpen"
+      :household-id="budgeting.id"
+      :name="budgeting.name"
+      :budget-usd="budgeting.budgetUsd"
+      :has-own-budget="budgeting.hasOwnBudget"
+      @changed="load"
+    />
+  </div>
+</template>
