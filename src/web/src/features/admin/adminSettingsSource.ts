@@ -1,9 +1,12 @@
 import { getAdminSettings, setAdminSettings } from '@/api'
 
-export async function loadModelBudget(): Promise<number> {
-  return Number((await getAdminSettings()).data.modelBudgetUsd)
+export type AdminSettingsValues = { modelBudgetUsd: number; storageQuotaMb: number | null }
+
+export async function loadAdminSettings(): Promise<AdminSettingsValues> {
+  const { modelBudgetUsd, storageQuotaMb } = (await getAdminSettings()).data
+  return { modelBudgetUsd: Number(modelBudgetUsd), storageQuotaMb: storageQuotaMb === null || storageQuotaMb === undefined ? null : Number(storageQuotaMb) }
 }
 
-export async function saveModelBudget(usd: number): Promise<void> {
-  await setAdminSettings({ body: { modelBudgetUsd: usd } })
+export async function saveAdminSettings(settings: AdminSettingsValues): Promise<void> {
+  await setAdminSettings({ body: settings })
 }

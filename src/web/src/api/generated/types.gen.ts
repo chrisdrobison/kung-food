@@ -236,7 +236,7 @@ export type AdminActionEntry = {
      */
     targetId: string;
     /**
-     * The target's name as it was then: an account's email, a sign-up invite's email or "Anyone", a household's name, or "Model budget" for the server's default.
+     * The target's name as it was then: an account's email, a sign-up invite's email or "Anyone", a household's name, "Model budget" or "Storage quota" for the server's defaults.
      */
     targetName: string;
     /**
@@ -252,7 +252,7 @@ export type AdminActionEntry = {
 /**
  * What an instance admin did.
  */
-export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared' | 'household-suspended' | 'household-resumed';
+export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared' | 'household-suspended' | 'household-resumed' | 'storage-quota-default-set' | 'household-storage-quota-set' | 'household-storage-quota-cleared';
 
 /**
  * One page of the admin activity log.
@@ -328,6 +328,18 @@ export type AdminHousehold = {
      * Whether an instance admin has suspended it: its members cannot open it.
      */
     suspended: boolean;
+    /**
+     * What its photos, files and archives take, exactly, in bytes.
+     */
+    storageUsedBytes: number | string;
+    /**
+     * The storage quota it has: its own, else the server's default; null is no limit.
+     */
+    storageQuotaBytes: null | number | string;
+    /**
+     * Whether `storageQuotaBytes` is its own.
+     */
+    hasOwnStorageQuota: boolean;
 };
 
 /**
@@ -363,6 +375,16 @@ export type AdminHouseholdList = {
 };
 
 /**
+ * A household's own storage quota.
+ */
+export type AdminHouseholdStorageQuota = {
+    /**
+     * From 1 to 1048576, in whole megabytes (1 MB is 1,048,576 bytes); null means no limit.
+     */
+    mb: null | number | string;
+};
+
+/**
  * What the admin Overview page counts.
  */
 export type AdminOverview = {
@@ -380,6 +402,10 @@ export type AdminSettings = {
      * What each household may spend on models a month, in US dollars, unless it has its own budget. From 0 to 10000, in whole cents.
      */
     modelBudgetUsd: number | string;
+    /**
+     * What each household may store, in whole megabytes (1 MB is 1,048,576 bytes), unless it has its own quota. From 1 to 1048576; null means no limit.
+     */
+    storageQuotaMb: null | number | string;
 };
 
 /**
@@ -4124,6 +4150,10 @@ export type StorageUsedDetail = {
      * The exact total, in bytes. Rounding is for display.
      */
     bytes: number | string;
+    /**
+     * The household's storage quota in bytes: its own, else the server's default; null is no limit.
+     */
+    quotaBytes: null | number | string;
 };
 
 export type SubRecipeDetail = {
@@ -4734,7 +4764,7 @@ export type ListAdminHouseholdsData = {
          */
         search?: string;
         /**
-         * `newest` (the default): created newest first, unknown last. `spend`: spent this month, highest first.
+         * `newest` (the default): created newest first, unknown last. `spend`: spent this month, highest first. `storage`: storage used, highest first.
          */
         sort?: string;
         /**
@@ -4890,6 +4920,73 @@ export type SetHouseholdBudgetResponses = {
 
 export type SetHouseholdBudgetResponse = SetHouseholdBudgetResponses[keyof SetHouseholdBudgetResponses];
 
+export type ClearHouseholdStorageQuotaData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/households/{id}/storage-quota';
+};
+
+export type ClearHouseholdStorageQuotaErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type ClearHouseholdStorageQuotaError = ClearHouseholdStorageQuotaErrors[keyof ClearHouseholdStorageQuotaErrors];
+
+export type ClearHouseholdStorageQuotaResponses = {
+    /**
+     * The household has the server's default now, or already had.
+     */
+    204: void;
+};
+
+export type ClearHouseholdStorageQuotaResponse = ClearHouseholdStorageQuotaResponses[keyof ClearHouseholdStorageQuotaResponses];
+
+export type SetHouseholdStorageQuotaData = {
+    /**
+     * The quota in whole megabytes, from 1 to 1048576; null is no limit.
+     */
+    body: AdminHouseholdStorageQuota;
+    path: {
+        /**
+         * The household's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/households/{id}/storage-quota';
+};
+
+export type SetHouseholdStorageQuotaErrors = {
+    /**
+     * The quota is not from 1 MB to 1,048,576 MB.
+     */
+    400: ProblemDetails;
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type SetHouseholdStorageQuotaError = SetHouseholdStorageQuotaErrors[keyof SetHouseholdStorageQuotaErrors];
+
+export type SetHouseholdStorageQuotaResponses = {
+    /**
+     * The household has that quota now, or already had.
+     */
+    204: void;
+};
+
+export type SetHouseholdStorageQuotaResponse = SetHouseholdStorageQuotaResponses[keyof SetHouseholdStorageQuotaResponses];
+
 export type GetAdminSettingsData = {
     body?: never;
     path?: never;
@@ -4908,7 +5005,7 @@ export type GetAdminSettingsError = GetAdminSettingsErrors[keyof GetAdminSetting
 
 export type GetAdminSettingsResponses = {
     /**
-     * The settings. The model budget is the saved default, else `Models:MonthlyCapUsd`.
+     * The settings. The model budget is the saved default, else `Models:MonthlyCapUsd`; the storage quota is the saved default, else `Storage:HouseholdQuotaMb`.
      */
     200: AdminSettings;
 };
@@ -4927,7 +5024,7 @@ export type SetAdminSettingsData = {
 
 export type SetAdminSettingsErrors = {
     /**
-     * The budget is not from $0 to $10,000 in whole cents.
+     * The budget is not from $0 to $10,000 in whole cents, or the storage quota is not from 1 MB to 1,048,576 MB.
      */
     400: ProblemDetails;
     /**
@@ -5325,6 +5422,10 @@ export type StartArchiveRestoreErrors = {
      * There is no such household, or the signed-in account is not a member of it.
      */
     404: ProblemDetails;
+    /**
+     * The household is at its storage quota, or the archive is larger than what is left of it. Nothing was stored.
+     */
+    409: ProblemDetails;
     /**
      * The file is larger than 100 MB.
      */
@@ -8388,6 +8489,10 @@ export type StartFileImportErrors = {
      */
     404: ProblemDetails;
     /**
+     * The household is at its storage quota. Nothing was stored.
+     */
+    409: ProblemDetails;
+    /**
      * The file is larger than 10 MB, or 50 MB for a Paprika export.
      */
     413: ProblemDetails;
@@ -8432,6 +8537,10 @@ export type StartDriveImportErrors = {
      * There is no such household, or the signed-in account is not a member of it; or Google Drive is not set up on this server; or the file is not the member's to open (`drive-file-unavailable`).
      */
     404: ProblemDetails;
+    /**
+     * The household is at its storage quota. Nothing was stored.
+     */
+    409: ProblemDetails;
     /**
      * The file is larger than 10 MB, or 50 MB for a Paprika export.
      */
@@ -10167,6 +10276,10 @@ export type PutRecipePhotoErrors = {
      * There is no such household, or no such recipe in it.
      */
     404: ProblemDetails;
+    /**
+     * The household is at its storage quota. Nothing was stored.
+     */
+    409: ProblemDetails;
     /**
      * The file is larger than 15 MB, or has more pixels than may be decoded.
      */

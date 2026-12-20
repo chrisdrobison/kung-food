@@ -13,7 +13,7 @@ const open = async (extra: Record<string, (request: Request) => Response | Promi
     {
       'GET /api/auth/me': () => Response.json({ ...cook, isInstanceAdmin: true }),
       'GET /api/auth/providers': () => Response.json({ google: false }),
-      'GET /api/admin/settings': () => Response.json({ modelBudgetUsd: 1.5 }),
+      'GET /api/admin/settings': () => Response.json({ modelBudgetUsd: 1.5, storageQuotaMb: 1024 }),
       'PUT /api/admin/settings': async (request) => {
         saved.push(await request.json())
         return new Response(null, { status: 204 })
@@ -37,15 +37,17 @@ beforeEach(() => {
 afterEach(() => apps.splice(0).forEach((app) => app.unmount()))
 
 describe('the Settings page', () => {
-  it('has one section with its one sentence, the budget it has in a dollar field and a Save button', async () => {
+  it('has a section for the budget and one for the storage quota, each with its one sentence and one Save', async () => {
     const app = await open()
 
     expect(app.root.querySelector('h1')?.textContent).toBe('Settings')
-    expect(text(app.root.querySelector('h2'))).toBe('Model budget per household')
+    expect([...app.root.querySelectorAll('h2')].map(text)).toEqual(['Model budget per household', 'Storage quota per household'])
     expect(text(app.root)).toContain('What each household may spend on AI a month, unless it has its own budget.')
+    expect(text(app.root)).toContain('What each household may store, unless it has its own quota.')
     expect(app.input('Monthly budget').value).toBe('1.50')
+    expect(app.input('Storage quota').value).toBe('1024')
+    expect(app.root.querySelectorAll('button[type="submit"]')).toHaveLength(1)
     expect(app.button('Save')).toBeDefined()
-    expect(app.root.querySelectorAll('h2')).toHaveLength(1)
   })
 
   it('explains in an info popover where the value starts and that a saved one wins', async () => {
@@ -57,15 +59,57 @@ describe('the Settings page', () => {
     )
   })
 
-  it('saves the amount typed and says so in a toast', async () => {
+  it('explains in an info popover which setting a saved storage quota replaces', async () => {
+    const app = await open()
+
+    app.root.querySelector<HTMLButtonElement>('[aria-label="About the storage quota"]')!.click()
+    await vi.waitFor(() =>
+      expect(text(document.body.querySelector('[data-info-content]'))).toBe(
+        'Photos, imported files and uploaded archives count. At the quota new uploads are refused; nothing stored is removed. A saved value replaces Storage:HouseholdQuotaMb.',
+      ),
+    )
+  })
+
+  it('saves both amounts typed with the one button and says so in a toast', async () => {
     const app = await open()
 
     app.type(app.input('Monthly budget'), '2')
+    app.type(app.input('Storage quota'), '2048')
     app.button('Save').click()
     await app.settle()
 
-    expect(saved).toEqual([{ modelBudgetUsd: 2 }])
+    expect(saved).toEqual([{ modelBudgetUsd: 2, storageQuotaMb: 2048 }])
     await vi.waitFor(() => expect(document.body.textContent).toContain('Saved.'))
+  })
+
+  it('turns the quota field off with No limit and saves null', async () => {
+    const app = await open()
+
+    app.root.querySelector<HTMLElement>('[role="checkbox"], input[type="checkbox"]')!.click()
+    await app.settle()
+    expect(app.input('Storage quota').disabled).toBe(true)
+    app.button('Save').click()
+    await app.settle()
+
+    expect(saved).toEqual([{ modelBudgetUsd: 1.5, storageQuotaMb: null }])
+  })
+
+  it('opens with No limit ticked and the field off when the server has no limit', async () => {
+    const app = await open({ 'GET /api/admin/settings': () => Response.json({ modelBudgetUsd: 1.5, storageQuotaMb: null }) })
+
+    expect(app.input('Storage quota').disabled).toBe(true)
+    expect(app.input('Storage quota').value).toBe('')
+  })
+
+  it('cannot save a quota that is not whole megabytes from 1 to 1,048,576', async () => {
+    const app = await open()
+
+    for (const bad of ['', '0', '1.5', '1048577']) {
+      app.type(app.input('Storage quota'), bad)
+      await app.settle()
+      expect(app.button('Save').disabled).toBe(true)
+    }
+    expect(saved).toEqual([])
   })
 
   it('shows the server’s refusal and no toast', async () => {

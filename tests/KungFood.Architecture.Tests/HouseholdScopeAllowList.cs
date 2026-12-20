@@ -119,10 +119,14 @@ public static class HouseholdScopeAllowList
                 "Lists the households of the whole server for an instance admin, who works above every household; it reads names, owners' emails, counts and spend, never a title or anything else inside a household.",
             [typeof(GetServerSettings)] =
                 "Reads the settings of the whole server for an instance admin, who works above every household.",
-            [typeof(SetModelBudgetDefault)] =
-                "Sets the default model budget of the whole server, which is above every household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(SetHouseholdModelBudget)] =
                 "Sets or clears the model budget of the household it names, for an instance admin, who is not a member of it and never reads its content.",
+            [typeof(SetServerSettings)] =
+                "Sets the default model budget and storage quota of the whole server, which are above every household; the admin who does it is the account that signed in, not a member of a household.",
+            [typeof(SetHouseholdStorageQuota)] =
+                "Sets the storage quota of the household it names, for an instance admin, who is not a member of it and never reads its content.",
+            [typeof(ClearHouseholdStorageQuota)] =
+                "Clears the storage quota of the household it names, for an instance admin, who is not a member of it and never reads its content.",
             [typeof(SuspendHousehold)] =
                 "Suspends the household it names, for an instance admin, who is not a member of it and never reads its content.",
             [typeof(ResumeHousehold)] =
@@ -158,6 +162,11 @@ public static class HouseholdScopeAllowList
             typeof(IModelBudgetRepository),
             null,
             "Keeps the server's default model budget, which is above every household, and a household's own, which an instance admin sets and which is always found by its id."
+        ),
+        new(
+            typeof(IStorageQuotaRepository),
+            null,
+            "Keeps the server's default storage quota, which is above every household, and a household's own, which an instance admin sets and which is always found by its id."
         ),
         new(
             typeof(IAdminActions),

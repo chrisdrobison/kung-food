@@ -16,4 +16,7 @@ public enum AdminActionKind
     HouseholdBudgetCleared,
     HouseholdSuspended,
     HouseholdResumed,
+    StorageQuotaDefaultSet,
+    HouseholdStorageQuotaSet,
+    HouseholdStorageQuotaCleared,
 }

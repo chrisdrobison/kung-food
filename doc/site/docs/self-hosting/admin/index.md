@@ -45,18 +45,20 @@ Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Yo
 
 ## Settings
 
-**Settings** holds server-wide settings that apply without a restart. Currently that is **Model budget per household**: the monthly AI spend limit for households without their own [budget](households.md#a-households-own-budget). Enter $0 to $10,000 in whole cents; it applies from each household's next model call.
+**Settings** holds server-wide settings that apply without a restart, saved together with one **Save**. **Model budget per household** is the monthly AI spend limit for households without their own [budget](households.md#a-households-own-budget). Enter $0 to $10,000 in whole cents; it applies from each household's next model call.
 
-![The admin Settings page](@site/screenshots/457-admin-households/settings-desktop.webp)
+**Storage quota per household** is the storage limit for households without their own [quota](households.md#a-households-own-storage-quota). Enter 1 to 1,048,576 whole MB, or tick **No limit**. See [Storage used and quotas](storage.md#quotas).
 
-`Models:MonthlyCapUsd` is the default until a value is saved here; after that the saved value wins and can be changed but not cleared. Changes are recorded in [Activity](#activity).
+![The admin Settings page](@site/screenshots/460-storage-quotas/settings-desktop.webp)
+
+`Models:MonthlyCapUsd` and `Storage:HouseholdQuotaMb` are the defaults until a value is saved here; after that the saved value wins. The budget can be changed but not cleared; the quota can be set to no limit. Changes are recorded in [Activity](#activity).
 
 ## Activity
 
-**Activity** is the admin audit log, newest first: time, admin, action and target. It records admin grants and revocations, account disabling and enabling, sign-up mode changes, sign-up invites, budget changes, and household suspension. Emails are stored as they were at the time, so entries stay readable after an account is deleted. Click an admin or target to filter by it. Actions that change nothing, such as granting admin to an existing admin, aren't recorded.
+**Activity** is the admin audit log, newest first: time, admin, action and target. It records admin grants and revocations, account disabling and enabling, sign-up mode changes, sign-up invites, budget and storage quota changes, and household suspension. Emails are stored as they were at the time, so entries stay readable after an account is deleted. Click an admin or target to filter by it. Actions that change nothing, such as granting admin to an existing admin, aren't recorded.
 
 ![The admin Activity page](@site/screenshots/453-audit-log-grant-admin/activity-desktop.webp)
 
 ## Storage
 
-The server tracks each household's storage and reconciles it against the bucket daily. See [Storage used](storage.md).
+The server tracks each household's storage and reconciles it against the bucket daily. See [Storage used and quotas](storage.md).

@@ -1,5 +1,6 @@
 import type { AdminHousehold } from '@/api'
 import { moneyWords } from '@/features/models/modelUsageText'
+import { sizeWords } from '@/features/storage/storageText'
 import type { HouseholdSort } from './adminHouseholdsSource'
 
 export const sortLabel = 'Sort'
@@ -7,6 +8,7 @@ export const sortLabel = 'Sort'
 export const sortOptions: { label: string; value: HouseholdSort }[] = [
   { label: 'Newest', value: 'newest' },
   { label: 'Highest spend', value: 'spend' },
+  { label: 'Most storage', value: 'storage' },
 ]
 
 export const householdCountText = (total: number | string) => (Number(total) === 1 ? '1 household' : `${total} households`)
@@ -28,6 +30,21 @@ export const sizeText = (h: Pick<AdminHousehold, 'memberCount' | 'eaterCount' | 
 export const spendText = (h: Pick<AdminHousehold, 'spentUsd' | 'budgetUsd'>) => `${moneyWords(h.spentUsd)} of ${moneyWords(h.budgetUsd)} this month`
 
 export const ownBudgetChip = 'Own budget'
+
+export const storageText = (h: Pick<AdminHousehold, 'storageUsedBytes' | 'storageQuotaBytes'>) => {
+  const used = Number(h.storageUsedBytes) <= 0 ? '0 MB' : sizeWords(h.storageUsedBytes)
+  return h.storageQuotaBytes === null || h.storageQuotaBytes === undefined ? `${used} stored, no limit` : `${used} of ${sizeWords(h.storageQuotaBytes)} stored`
+}
+
+export const ownStorageQuotaChip = 'Own quota'
+
+export const setStorageQuotaLabel = 'Set storage quota'
+
+export const storageQuotaDialogTitle = (name: string) => `Storage quota for ${name}`
+
+export const storageQuotaSentence = 'At the quota, new uploads are refused.'
+
+export const megabytesField = (bytes: number | string | null | undefined) => (bytes === null || bytes === undefined ? '' : String(Math.round(Number(bytes) / 1_048_576)))
 
 export const createdText = (at: string | null | undefined) =>
   at ? `Created ${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}` : 'Created: unknown'

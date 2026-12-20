@@ -6,6 +6,7 @@ using FluentResults;
 using KungFood.Application.Households;
 using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
+using KungFood.Application.Storage;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Images;
 using KungFood.Domain.RecipePhotos;
@@ -224,6 +225,21 @@ public class RecipePhotosOverTheApi
         var response = await site.Client(Sam).PutAsync(PhotoPath, Upload([1, 2, 3]));
 
         await AssertProblem(response, 413, "recipe-photo-too-large");
+    }
+
+    [Test]
+    public async Task A_household_at_its_storage_quota_is_a_409_storage_quota_reached()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<AddRecipePhoto>()
+            .RespondWith(Result.Fail<RecipePhoto>(new StorageQuotaReached()));
+
+        var response = await site.Client(Sam).PutAsync(PhotoPath, Upload([1, 2, 3]));
+
+        var problem = await AssertProblem(response, 409, "storage-quota-reached");
+        await Assert
+            .That(problem.GetProperty("title").GetString())
+            .IsEqualTo("Not enough storage left");
     }
 
     [Test]

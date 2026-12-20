@@ -1,6 +1,7 @@
 using FluentResults;
 using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
+using KungFood.Application.Storage;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Images;
 using KungFood.Domain.RecipePhotos;
@@ -33,6 +34,21 @@ public static class RecipePhotosHandlers
     }
 
     public static async Task<(Result<RecipePhoto>, OutgoingMessages)> Handle(
+        AddRecipePhoto command,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
+        IImageProcessor images,
+        HouseholdFiles blobs,
+        StorageQuotas quotas,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    ) =>
+        await quotas.IsReachedAsync(command.Caller.HouseholdId, cancellationToken)
+            ? (Result.Fail<RecipePhoto>(new StorageQuotaReached()), [])
+            : await AddAsync(command, recipes, photos, images, blobs, clock, cancellationToken);
+
+    /// <summary>Adds the photo without asking the storage quota: an archive restore that has started runs to the end.</summary>
+    internal static async Task<(Result<RecipePhoto>, OutgoingMessages)> AddAsync(
         AddRecipePhoto command,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,

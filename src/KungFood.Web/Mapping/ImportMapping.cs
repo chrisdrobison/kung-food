@@ -88,6 +88,8 @@ internal static class ImportMapping
         failure switch
         {
             ImportImageFailure.TooLarge => "The photo in the file is too large to use.",
+            ImportImageFailure.StorageFull =>
+                "There was no storage left for the photo in the file.",
             ImportImageFailure.NotAnImage or ImportImageFailure.Unsupported =>
                 "The photo in the file is not a picture that can be used.",
             _ => "The photo in the file could not be copied.",
@@ -101,6 +103,7 @@ internal static class ImportMapping
             ImportImageFailure.TooLarge => "The page's photo is too large to copy.",
             ImportImageFailure.NotAnImage or ImportImageFailure.Unsupported =>
                 "The page's photo is not a picture that can be used.",
+            ImportImageFailure.StorageFull => "There was no storage left for the page's photo.",
             ImportImageFailure.TimedOut => "The page's photo took too long to fetch.",
             ImportImageFailure.BlockedAddress or ImportImageFailure.NotAllowedByRobots =>
                 "The page's photo may not be fetched.",

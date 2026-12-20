@@ -1,6 +1,7 @@
 using FluentResults;
 using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
+using KungFood.Application.Storage;
 using KungFood.Contracts;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.RecipePhotos;
@@ -32,6 +33,7 @@ public sealed class RecipePhotosController(IMessageBus bus) : ControllerBase
     /// <response code="400">The file is missing, empty, not a photo, or a picture format that is not accepted. Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such recipe in it.</response>
+    /// <response code="409">The household is at its storage quota. Nothing was stored.</response>
     /// <response code="413">The file is larger than 15 MB, or has more pixels than may be decoded.</response>
     [HttpPut(Name = "PutRecipePhoto")]
     [Consumes("multipart/form-data")]
@@ -41,6 +43,7 @@ public sealed class RecipePhotosController(IMessageBus bus) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(
         StatusCodes.Status413PayloadTooLarge,
         Problems.ContentType
@@ -155,6 +158,10 @@ public sealed class RecipePhotosController(IMessageBus bus) : ControllerBase
                         _ => "That file is not a photo. Send a JPEG, PNG, WebP or HEIC photo.",
                     }
                 )
+            ),
+            StorageQuotaReached reached => StatusCode(
+                Problems.StorageQuotaReached.Status,
+                StorageRefusals.ToProblem(reached)
             ),
             RecipePhotoTooLarge => StatusCode(
                 Problems.RecipePhotoTooLarge.Status,

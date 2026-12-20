@@ -12,6 +12,9 @@ const actionNames: Record<AdminActionKind, string> = {
   'model-budget-default-set': 'Set the model budget default',
   'household-budget-set': 'Set a household budget',
   'household-budget-cleared': 'Cleared a household budget',
+  'storage-quota-default-set': 'Set the storage quota default',
+  'household-storage-quota-set': 'Set a household storage quota',
+  'household-storage-quota-cleared': 'Cleared a household storage quota',
   'household-suspended': 'Suspended household',
   'household-resumed': 'Resumed household',
 }

@@ -13,6 +13,9 @@ namespace KungFood.Contracts;
 /// <param name="HasOwnBudget">Whether <c>budgetUsd</c> is its own.</param>
 /// <param name="CreatedAt">When it was made; null when that was not kept, for a household made before it was.</param>
 /// <param name="Suspended">Whether an instance admin has suspended it: its members cannot open it.</param>
+/// <param name="StorageUsedBytes">What its photos, files and archives take, exactly, in bytes.</param>
+/// <param name="StorageQuotaBytes">The storage quota it has: its own, else the server's default; null is no limit.</param>
+/// <param name="HasOwnStorageQuota">Whether <c>storageQuotaBytes</c> is its own.</param>
 public sealed record AdminHousehold(
     Guid Id,
     string Name,
@@ -25,5 +28,8 @@ public sealed record AdminHousehold(
     decimal BudgetUsd,
     bool HasOwnBudget,
     DateTimeOffset? CreatedAt,
-    bool Suspended
+    bool Suspended,
+    long StorageUsedBytes,
+    long? StorageQuotaBytes,
+    bool HasOwnStorageQuota
 );

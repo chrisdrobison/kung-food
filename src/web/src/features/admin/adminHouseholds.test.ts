@@ -22,6 +22,9 @@ const alder: AdminHousehold = {
   hasOwnBudget: false,
   createdAt: '2026-03-03T12:00:00Z',
   suspended: false,
+  storageUsedBytes: 222_298_112,
+  storageQuotaBytes: 1_073_741_824,
+  hasOwnStorageQuota: false,
 }
 const birch: AdminHousehold = {
   id: 'a0000000-0000-4000-8000-000000000002',
@@ -36,6 +39,9 @@ const birch: AdminHousehold = {
   hasOwnBudget: true,
   createdAt: null,
   suspended: true,
+  storageUsedBytes: 5_242_880,
+  storageQuotaBytes: null,
+  hasOwnStorageQuota: true,
 }
 const page = (households: AdminHousehold[], total = households.length): AdminHouseholdList => ({ households, total, page: 1, pageSize: 50 })
 
@@ -100,10 +106,10 @@ describe('the Households page', () => {
     expect(text(second)).toContain('Created: unknown')
   })
 
-  it('offers Set budget on a row’s menu', async () => {
+  it('offers Set budget and Set storage quota on a row’s menu', async () => {
     const app = await open()
 
-    expect((await menuEntriesOf(menuFor(app, 'Alder'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Suspend'])
+    expect((await menuEntriesOf(menuFor(app, 'Alder'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Set storage quota', 'Suspend'])
   })
 
   it('badges a suspended household and offers Resume in place of Suspend', async () => {
@@ -112,7 +118,7 @@ describe('the Households page', () => {
 
     expect(text(first)).not.toContain('Suspended')
     expect(text(second)).toContain('Suspended')
-    expect((await menuEntriesOf(menuFor(app, 'Birch'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Resume'])
+    expect((await menuEntriesOf(menuFor(app, 'Birch'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Set storage quota', 'Resume'])
   })
 
   it('searches by what is typed and keeps it, with the sort, in the address', async () => {
@@ -126,10 +132,10 @@ describe('the Households page', () => {
     expect(asked(app).at(-1)).toBe('search=birch&sort=spend&page=1')
   })
 
-  it('sorts by Newest or Highest spend and keeps the choice in the address', async () => {
+  it('sorts by Newest, Highest spend or Most storage and keeps the choice in the address', async () => {
     const app = await open('/admin/households?search=a')
     const sort = app.root.querySelector<HTMLSelectElement>('select')!
-    expect([...sort.options].map((o) => o.textContent)).toEqual(['Newest', 'Highest spend'])
+    expect([...sort.options].map((o) => o.textContent)).toEqual(['Newest', 'Highest spend', 'Most storage'])
 
     sort.value = 'spend'
     sort.dispatchEvent(new Event('change', { bubbles: true }))
@@ -137,6 +143,23 @@ describe('the Households page', () => {
 
     expect(app.where().query).toEqual({ search: 'a', sort: 'spend' })
     expect(asked(app).at(-1)).toBe('search=a&sort=spend&page=1')
+
+    sort.value = 'storage'
+    sort.dispatchEvent(new Event('change', { bubbles: true }))
+    await app.settle()
+
+    expect(app.where().query).toEqual({ search: 'a', sort: 'storage' })
+    expect(asked(app).at(-1)).toBe('search=a&sort=storage&page=1')
+  })
+
+  it('shows what each household stored against its quota, with the Own quota chip', async () => {
+    const app = await open()
+    const [first, second] = rows(app)
+
+    expect(text(first!.querySelector('[data-household-storage]'))).toBe('212 MB of 1 GB stored')
+    expect(text(first)).not.toContain('Own quota')
+    expect(text(second!.querySelector('[data-household-storage]'))).toBe('5 MB stored, no limit')
+    expect(text(second)).toContain('Own quota')
   })
 
   it('shows what no household matches', async () => {
@@ -225,6 +248,100 @@ describe('setting a household’s budget', () => {
   })
 })
 
+describe('setting a household’s storage quota', () => {
+  const noLimit = () => dialog()!.querySelector<HTMLInputElement>('input[type="checkbox"], [role="checkbox"]')
+
+  it('opens with the quota it has, the one sentence and no Use server default without its own quota', async () => {
+    const app = await open()
+
+    await chooseFromMenu(menuFor(app, 'Alder'), 'Set storage quota')
+
+    expect(dialogText()).toContain('Storage quota for Alder')
+    expect(dialogText()).toContain('At the quota, new uploads are refused.')
+    expect(field().value).toBe('1024')
+    expect([...dialog()!.querySelectorAll('button')].map((b) => b.textContent?.trim())).toContain('Save')
+    expect(dialogText()).not.toContain('Use server default')
+  })
+
+  it('saves the megabytes typed and shows the list again', async () => {
+    const puts: unknown[] = []
+    let own = alder
+    const app = await open('/admin/households', () => [own, birch], {
+      [`PUT /api/admin/households/${alder.id}/storage-quota`]: async (r) => {
+        puts.push(await r.json())
+        own = { ...alder, storageQuotaBytes: 2 * 1_048_576, hasOwnStorageQuota: true }
+        return new Response(null, { status: 204 })
+      },
+    })
+
+    await chooseFromMenu(menuFor(app, 'Alder'), 'Set storage quota')
+    app.type(field(), '2')
+    press('Save')
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(puts).toEqual([{ mb: 2 }])
+    await vi.waitFor(() => expect(text(rows(app)[0]!.querySelector('[data-household-storage]'))).toBe('212 MB of 2 MB stored'))
+    expect(text(rows(app)[0])).toContain('Own quota')
+  })
+
+  it('sends no limit as null, with the field disabled, for a household that has none', async () => {
+    const puts: unknown[] = []
+    const app = await open('/admin/households', () => [alder, birch], {
+      [`PUT /api/admin/households/${birch.id}/storage-quota`]: async (r) => (puts.push(await r.json()), new Response(null, { status: 204 })),
+    })
+
+    await chooseFromMenu(menuFor(app, 'Birch'), 'Set storage quota')
+    expect(field().disabled).toBe(true)
+    expect(field().value).toBe('')
+    press('Save')
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(puts).toEqual([{ mb: null }])
+  })
+
+  it('turns the field off when No limit is ticked and sends null', async () => {
+    const puts: unknown[] = []
+    const app = await open('/admin/households', () => [alder, birch], {
+      [`PUT /api/admin/households/${alder.id}/storage-quota`]: async (r) => (puts.push(await r.json()), new Response(null, { status: 204 })),
+    })
+
+    await chooseFromMenu(menuFor(app, 'Alder'), 'Set storage quota')
+    noLimit()!.click()
+    await app.settle()
+    expect(field().disabled).toBe(true)
+    press('Save')
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(puts).toEqual([{ mb: null }])
+  })
+
+  it('offers Use server default for a household with its own quota and clears it', async () => {
+    const deletes: string[] = []
+    const app = await open('/admin/households', () => [alder, birch], {
+      [`DELETE /api/admin/households/${birch.id}/storage-quota`]: (r) => (deletes.push(new URL(r.url).pathname), new Response(null, { status: 204 })),
+    })
+
+    await chooseFromMenu(menuFor(app, 'Birch'), 'Set storage quota')
+    press('Use server default')
+
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(deletes).toEqual([`/api/admin/households/${birch.id}/storage-quota`])
+  })
+
+  it('cannot save a field that is not whole megabytes from 1 to 1,048,576', async () => {
+    const app = await open()
+
+    await chooseFromMenu(menuFor(app, 'Alder'), 'Set storage quota')
+    app.type(field(), '1.5')
+    await app.settle()
+    expect([...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Save')!.disabled).toBe(true)
+    app.type(field(), '2000000')
+    await app.settle()
+    expect([...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Save')!.disabled).toBe(true)
+    expect(app.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
+  })
+})
+
 describe('suspending and resuming a household', () => {
   it('asks once, with the household’s name and nothing is deleted, and suspends on Suspend', async () => {
     const puts: string[] = []
@@ -291,5 +408,13 @@ describe('the Activity words for budgets', () => {
     expect(actionText('model-budget-default-set')).toBe('Set the model budget default')
     expect(actionText('household-budget-set')).toBe('Set a household budget')
     expect(actionText('household-budget-cleared')).toBe('Cleared a household budget')
+  })
+})
+
+describe('the Activity words for storage quotas', () => {
+  it('reads each action as a sentence', () => {
+    expect(actionText('storage-quota-default-set')).toBe('Set the storage quota default')
+    expect(actionText('household-storage-quota-set')).toBe('Set a household storage quota')
+    expect(actionText('household-storage-quota-cleared')).toBe('Cleared a household storage quota')
   })
 })

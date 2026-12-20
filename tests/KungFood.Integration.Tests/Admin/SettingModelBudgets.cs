@@ -22,7 +22,11 @@ public class SettingModelBudgets
 
     [Before(Test)]
     [After(Test)]
-    public Task ForgetTheSavedDefault() => App.NoSavedModelBudgetAsync();
+    public async Task ForgetTheSavedDefault()
+    {
+        await App.NoSavedModelBudgetAsync();
+        await App.NoSavedStorageQuotaAsync();
+    }
 
     [Test]
     public async Task A_household_with_its_own_budget_that_has_spent_it_is_refused_with_the_budget_it_has()
@@ -128,7 +132,7 @@ public class SettingModelBudgets
         await SetHouseholdAsync(admin.Id, own, 5m);
         var before = (await App.Send<Result<ServerSettingsSummary>>(new GetServerSettings())).Value;
 
-        await App.Send<Result>(new SetModelBudgetDefault(admin.Id, 2m));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024));
 
         var after = (await App.Send<Result<ServerSettingsSummary>>(new GetServerSettings())).Value;
         await Assert.That(before.ModelBudgetUsd).IsEqualTo(1m);
@@ -153,11 +157,11 @@ public class SettingModelBudgets
         var second = $"Mix flour {Guid.NewGuid():N}";
         App.Models.Answer(ModelAsk.Mentioning(first), new Proposal("Pancakes"), Costing(1.5m));
         App.Models.Answer(ModelAsk.Mentioning(second), new Proposal("Waffles"), Costing(0.1m));
-        await App.Send<Result>(new SetModelBudgetDefault(admin.Id, 2m));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024));
 
         await AskAsync(sam, first);
         var underTwo = await AskAsync(sam, second);
-        await App.Send<Result>(new SetModelBudgetDefault(admin.Id, 1m));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 1024));
         var overOne = await AskAsync(sam, second);
 
         await Assert.That(underTwo.IsSuccess).IsTrue();
@@ -169,8 +173,8 @@ public class SettingModelBudgets
     {
         var admin = await AdminAsync();
 
-        await App.Send<Result>(new SetModelBudgetDefault(admin.Id, 2m));
-        await App.Send<Result>(new SetModelBudgetDefault(admin.Id, 2m));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024));
+        await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 1024));
 
         await Assert.That((await ActionsOfAsync(admin.Id)).Count).IsEqualTo(1);
     }
@@ -187,7 +191,7 @@ public class SettingModelBudgets
         var sam = await App.NewHouseholdAsync();
         var usd = decimal.Parse(amount);
 
-        var asDefault = await App.Send<Result>(new SetModelBudgetDefault(admin.Id, usd));
+        var asDefault = await App.Send<Result>(new SetServerSettings(admin.Id, usd, 1024));
         var asOwn = await App.Send<Result>(
             new SetHouseholdModelBudget(admin.Id, sam.HouseholdId, usd)
         );
@@ -228,6 +232,6 @@ public class SettingModelBudgets
 
     private async Task<IReadOnlyList<AdminActionEntry>> ActionsOfAsync(Guid admin) =>
         (await App.Send<Result<AdminActionPage>>(new ListAdminActions(admin, null, 1)))
-            .Value
-            .Entries;
+            .Value.Entries.Where(e => e.Action != AdminActionKind.StorageQuotaDefaultSet)
+            .ToList();
 }

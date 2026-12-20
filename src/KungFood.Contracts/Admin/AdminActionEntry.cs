@@ -7,7 +7,7 @@ namespace KungFood.Contracts;
 /// <param name="Action">What was done.</param>
 /// <param name="TargetKind">What kind of thing it was done to.</param>
 /// <param name="TargetId">The target's id.</param>
-/// <param name="TargetName">The target's name as it was then: an account's email, a sign-up invite's email or "Anyone", a household's name, or "Model budget" for the server's default.</param>
+/// <param name="TargetName">The target's name as it was then: an account's email, a sign-up invite's email or "Anyone", a household's name, "Model budget" or "Storage quota" for the server's defaults.</param>
 /// <param name="Details">More about the action; null when there is none.</param>
 /// <param name="At">When it was done.</param>
 public sealed record AdminActionEntry(
