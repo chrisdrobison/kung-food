@@ -18,7 +18,8 @@ internal static class HouseholdMapping
                     m.DisplayName,
                     m.Role.ToContract()
                 )),
-            ]
+            ],
+            household.IsSuspended
         );
 
     private static HouseholdRole ToContract(this Domain.Households.HouseholdRole role) =>

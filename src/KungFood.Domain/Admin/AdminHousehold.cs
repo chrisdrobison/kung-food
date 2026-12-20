@@ -6,6 +6,7 @@ namespace KungFood.Domain.Admin;
 /// <param name="BudgetUsd">The budget it has: its own, else the server's default.</param>
 /// <param name="HasOwnBudget">Whether <paramref name="BudgetUsd"/> is its own.</param>
 /// <param name="CreatedAt">Null for a household made before the time was kept.</param>
+/// <param name="Suspended">Whether an instance admin has suspended it.</param>
 public sealed record AdminHousehold(
     Guid Id,
     string Name,
@@ -17,5 +18,6 @@ public sealed record AdminHousehold(
     decimal SpentUsd,
     decimal BudgetUsd,
     bool HasOwnBudget,
-    DateTimeOffset? CreatedAt
+    DateTimeOffset? CreatedAt,
+    bool Suspended
 );

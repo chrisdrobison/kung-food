@@ -3,7 +3,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { AdminHousehold, AdminHouseholdList } from '@/api'
 import AdminBudgetDialog from '@/features/admin/AdminBudgetDialog.vue'
-import { loadAdminHouseholds, type HouseholdSort } from '@/features/admin/adminHouseholdsSource'
+import AdminSuspendDialog from '@/features/admin/AdminSuspendDialog.vue'
+import { loadAdminHouseholds, resume, type HouseholdSort } from '@/features/admin/adminHouseholdsSource'
 import {
   createdText,
   householdCountText,
@@ -11,11 +12,14 @@ import {
   noHouseholdsMatchText,
   ownBudgetChip,
   ownersText,
+  resumeLabel,
   setBudgetLabel,
   sizeText,
   sortLabel,
   sortOptions,
   spendText,
+  suspendedChip,
+  suspendLabel,
 } from '@/features/admin/adminHouseholdsText'
 import { pageCount, pageInAddress, pageText } from '@/features/admin/adminAccountsText'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -24,6 +28,7 @@ import AppChip from '@/ui/AppChip.vue'
 import AppMenu from '@/ui/AppMenu.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import { failureOf } from '@/features/session/useSessionStore'
 
 const searchPause = 250
 
@@ -97,7 +102,32 @@ const budgetingOpen = computed({
   },
 })
 
-const items = (household: AdminHousehold) => [{ label: setBudgetLabel, onSelect: () => (budgeting.value = household) }]
+const suspending = ref<AdminHousehold | null>(null)
+const suspendingOpen = computed({
+  get: () => suspending.value !== null,
+  set: (value: boolean) => {
+    if (!value) suspending.value = null
+  },
+})
+const resumeFailure = ref<string | null>(null)
+
+async function resumeHousehold(household: AdminHousehold) {
+  resumeFailure.value = null
+  try {
+    await resume(household.id)
+  } catch (error) {
+    resumeFailure.value = failureOf(error).message
+    return
+  }
+  await load()
+}
+
+const items = (household: AdminHousehold) => [
+  { label: setBudgetLabel, onSelect: () => (budgeting.value = household) },
+  household.suspended
+    ? { label: resumeLabel, onSelect: () => void resumeHousehold(household) }
+    : { label: suspendLabel, onSelect: () => (suspending.value = household) },
+]
 
 const pages = computed(() => (list.value ? pageCount(list.value) : 1))
 const page = computed(() => Number(list.value?.page ?? 1))
@@ -116,12 +146,16 @@ const pageLink = (to: number) => ({
     </div>
     <AppAlert v-if="failed" class="mt-3" tone="caution">{{ loadFailedText }}</AppAlert>
     <template v-else-if="list">
+      <AppAlert v-if="resumeFailure" class="mt-3">{{ resumeFailure }}</AppAlert>
       <p v-if="Number(list.total) === 0 && shownSearch" class="mt-3">{{ noHouseholdsMatchText(shownSearch) }}</p>
       <p v-else class="mt-3">{{ householdCountText(list.total) }}</p>
       <ul class="mt-3 grid gap-3">
         <li v-for="household in list.households" :key="household.id" class="rounded-lg border border-line p-4" data-household>
           <div class="flex items-start justify-between gap-2">
-            <strong>{{ household.name }}</strong>
+            <span class="flex flex-wrap items-center gap-2">
+              <strong>{{ household.name }}</strong>
+              <AppChip v-if="household.suspended" :label="suspendedChip" tone="caution" />
+            </span>
             <AppMenu :label="`Actions for ${household.name}`" :items="items(household)" />
           </div>
           <p class="break-words text-ink-muted">{{ ownersText(household.ownerEmails) }}</p>
@@ -139,6 +173,7 @@ const pageLink = (to: number) => ({
         <AppButton label="Next" variant="secondary" :disabled="page >= pages" :to="page < pages ? pageLink(page + 1) : undefined" />
       </nav>
     </template>
+    <AdminSuspendDialog v-if="suspending" v-model:open="suspendingOpen" :household-id="suspending.id" :name="suspending.name" @changed="load" />
     <AdminBudgetDialog
       v-if="budgeting"
       v-model:open="budgetingOpen"

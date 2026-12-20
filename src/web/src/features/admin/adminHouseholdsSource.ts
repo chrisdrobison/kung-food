@@ -1,4 +1,4 @@
-import { clearHouseholdBudget, listAdminHouseholds, setHouseholdBudget, type AdminHouseholdList } from '@/api'
+import { clearHouseholdBudget, listAdminHouseholds, resumeHousehold, setHouseholdBudget, suspendHousehold, type AdminHouseholdList } from '@/api'
 
 export type HouseholdSort = 'newest' | 'spend'
 
@@ -13,3 +13,7 @@ export async function saveHouseholdBudget(householdId: string, usd: number): Pro
 export async function clearOwnBudget(householdId: string): Promise<void> {
   await clearHouseholdBudget({ path: { id: householdId } })
 }
+
+export const suspend = (householdId: string) => suspendHousehold({ path: { id: householdId } })
+
+export const resume = (householdId: string) => resumeHousehold({ path: { id: householdId } })

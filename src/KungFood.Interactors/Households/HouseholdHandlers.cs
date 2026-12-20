@@ -10,17 +10,28 @@ namespace KungFood.Interactors.Households;
 [WolverineHandler]
 public static class HouseholdHandlers
 {
-    // A household the account is not in reads the same as one that does not exist.
+    // A household the account is not in reads the same as one that does not exist; only a member is told it is suspended.
     public static async Task<Result<Caller>> Handle(
         ResolveCaller query,
         IHouseholdRepository households,
         CancellationToken cancellationToken
-    ) =>
-        query.AccountId != Guid.Empty
-        && query.HouseholdId != Guid.Empty
-        && await households.IsMemberAsync(query.HouseholdId, query.AccountId, cancellationToken)
-            ? Result.Ok(new Caller(query.AccountId, query.HouseholdId))
-            : Result.Fail<Caller>(new NoSuchHousehold());
+    )
+    {
+        if (
+            query.AccountId == Guid.Empty
+            || query.HouseholdId == Guid.Empty
+            || !await households.IsMemberAsync(
+                query.HouseholdId,
+                query.AccountId,
+                cancellationToken
+            )
+        )
+            return Result.Fail<Caller>(new NoSuchHousehold());
+
+        return await households.IsSuspendedAsync(query.HouseholdId, cancellationToken)
+            ? Result.Fail<Caller>(new HouseholdSuspended())
+            : Result.Ok(new Caller(query.AccountId, query.HouseholdId));
+    }
 
     public static async Task<Result<IReadOnlyList<Household>>> Handle(
         ListHouseholds query,

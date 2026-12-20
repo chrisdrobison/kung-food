@@ -49,4 +49,12 @@ public enum AdminActionKind
     /// <summary>Took a household's own budget away, so it has the server's default.</summary>
     [JsonStringEnumMemberName("household-budget-cleared")]
     HouseholdBudgetCleared,
+
+    /// <summary>Suspended a household: its members cannot open it and outsiders see its links as missing.</summary>
+    [JsonStringEnumMemberName("household-suspended")]
+    HouseholdSuspended,
+
+    /// <summary>Resumed a suspended household.</summary>
+    [JsonStringEnumMemberName("household-resumed")]
+    HouseholdResumed,
 }

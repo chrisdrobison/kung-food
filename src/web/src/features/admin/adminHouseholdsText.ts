@@ -53,3 +53,13 @@ export const amountOf = (field: string | number | null | undefined) => {
 }
 
 export const amountField = (usd: number | string) => Number(usd).toFixed(2)
+
+export const suspendedChip = 'Suspended'
+
+export const suspendLabel = 'Suspend'
+
+export const resumeLabel = 'Resume'
+
+export const suspendTitle = (name: string) => `Suspend ${name}?`
+
+export const suspendBody = (name: string) => `Members can't open ${name} until you resume it. Nothing is deleted.`

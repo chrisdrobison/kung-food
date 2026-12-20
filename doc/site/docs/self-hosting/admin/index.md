@@ -47,7 +47,7 @@ Nobody else is told it exists: `/admin` and `/api/admin` answer "not found" to e
 
 ## Activity
 
-**Activity** lists what admins did, newest first: when, which admin, what, and to whom. That is **Granted admin**, **Revoked admin**, **Disabled account**, **Enabled account**, **Made sign-ups invite only**, **Opened sign-ups**, **Made a sign-up invite**, **Revoked a sign-up invite**, **Set the model budget default**, **Set a household budget** and **Cleared a household budget**; a budget entry shows its amount beside it. The emails are kept as they were, so an entry still reads right after an account is gone. Click an admin's email or a target's name to filter by it; the filters show as chips you can remove. Fifty entries fit on a page.
+**Activity** lists what admins did, newest first: when, which admin, what, and to whom. That is **Granted admin**, **Revoked admin**, **Disabled account**, **Enabled account**, **Made sign-ups invite only**, **Opened sign-ups**, **Made a sign-up invite**, **Revoked a sign-up invite**, **Set the model budget default**, **Set a household budget**, **Cleared a household budget**, **Suspended household** and **Resumed household**; a budget entry shows its amount beside it. The emails are kept as they were, so an entry still reads right after an account is gone. Click an admin's email or a target's name to filter by it; the filters show as chips you can remove. Fifty entries fit on a page.
 
 ![The admin Activity page](@site/screenshots/453-audit-log-grant-admin/activity-desktop.webp)
 

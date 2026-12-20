@@ -12,6 +12,7 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import HouseholdMembers from './HouseholdMembers.vue'
+import { suspendedSentence } from './householdSuspended'
 import { householdNameRefusal, needsConnectionToChange } from './householdNames'
 import { renameCurrentHousehold } from './householdSource'
 import type { HouseholdView } from './useHousehold'
@@ -31,7 +32,9 @@ const isOwner = computed(() => props.view.household?.role === 'Owner')
 const blocked = computed(() => !!props.offline || !online.value)
 const editing = computed(() => openForm.value === formKey.household)
 
-const options = computed(() => props.view.households.map((h) => ({ label: h.name, value: h.id })))
+const options = computed(() =>
+  props.view.households.map((h) => ({ label: h.suspended ? `${h.name}: ${suspendedSentence}` : h.name, value: h.id, disabled: h.suspended })),
+)
 
 watch(
   () => props.view.household?.id,

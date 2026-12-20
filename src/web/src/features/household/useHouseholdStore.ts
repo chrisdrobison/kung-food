@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
-import { ApiProblem, listHouseholds, type HouseholdSummary } from '@/api'
+import { computed, ref, watch } from 'vue'
+import { ApiProblem, listHouseholds, onHouseholdSuspended, type HouseholdSummary } from '@/api'
 import { offlineEpoch, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import { announceHouseholdChanged } from './householdChange'
@@ -16,6 +16,14 @@ export const useHouseholdStore = defineStore('household', () => {
   const households = ref<HouseholdSummary[]>([])
   let offered: string | null = null
   let pending: Promise<string> | null = null
+
+  /** Whether the household in use is suspended by the server's admin, as the last list of households said. */
+  const suspended = computed(() => households.value.find((h) => h.id === householdId.value)?.suspended === true)
+
+  // An answer of household-suspended for the open household means the list is out of date: read it again, which also moves to another household that is not suspended.
+  onHouseholdSuspended(() => {
+    if (householdId.value) void refresh().catch(() => undefined)
+  })
 
   watch(
     () => session.account?.id,
@@ -87,5 +95,5 @@ export const useHouseholdStore = defineStore('household', () => {
     await writeOffline(chosenKey, id)
   }
 
-  return { householdId, households, resolve, refresh, known, choose }
+  return { householdId, households, suspended, resolve, refresh, known, choose }
 })

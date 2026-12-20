@@ -252,7 +252,7 @@ export type AdminActionEntry = {
 /**
  * What an instance admin did.
  */
-export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared';
+export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared' | 'household-suspended' | 'household-resumed';
 
 /**
  * One page of the admin activity log.
@@ -324,6 +324,10 @@ export type AdminHousehold = {
      * When it was made; null when that was not kept, for a household made before it was.
      */
     createdAt: null | string;
+    /**
+     * Whether an instance admin has suspended it: its members cannot open it.
+     */
+    suspended: boolean;
 };
 
 /**
@@ -1308,6 +1312,10 @@ export type HouseholdSummary = {
      * Everyone in it, owners first.
      */
     members: Array<HouseholdMember>;
+    /**
+     * Whether an instance admin has suspended it: its members cannot open it until it is resumed.
+     */
+    suspended: boolean;
 };
 
 export type IFormFile = Blob | File;
@@ -4754,6 +4762,66 @@ export type ListAdminHouseholdsResponses = {
 };
 
 export type ListAdminHouseholdsResponse = ListAdminHouseholdsResponses[keyof ListAdminHouseholdsResponses];
+
+export type ResumeHouseholdData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/households/{id}/suspended';
+};
+
+export type ResumeHouseholdErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type ResumeHouseholdError = ResumeHouseholdErrors[keyof ResumeHouseholdErrors];
+
+export type ResumeHouseholdResponses = {
+    /**
+     * The household is not suspended now, or was not.
+     */
+    204: void;
+};
+
+export type ResumeHouseholdResponse = ResumeHouseholdResponses[keyof ResumeHouseholdResponses];
+
+export type SuspendHouseholdData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/households/{id}/suspended';
+};
+
+export type SuspendHouseholdErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type SuspendHouseholdError = SuspendHouseholdErrors[keyof SuspendHouseholdErrors];
+
+export type SuspendHouseholdResponses = {
+    /**
+     * The household is suspended now, or already was.
+     */
+    204: void;
+};
+
+export type SuspendHouseholdResponse = SuspendHouseholdResponses[keyof SuspendHouseholdResponses];
 
 export type ClearHouseholdBudgetData = {
     body?: never;

@@ -370,6 +370,76 @@
         }
       }
     },
+    "/api/admin/households/{id}/suspended": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Suspends a household: its members cannot open it, and its share links, public cookbooks, cookbook shares, calendar feed and MCP connections stop answering. Nothing is deleted. A household already suspended changes and records nothing.",
+        "operationId": "SuspendHousehold",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The household is suspended now, or already was."
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Resumes a suspended household: its members open it again and everything it shared works again. A household that is not suspended changes and records nothing.",
+        "operationId": "ResumeHousehold",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The household is not suspended now, or was not."
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/households/{id}/budget": {
       "put": {
         "tags": [
@@ -14164,7 +14234,9 @@
           "sign-up-invite-revoked",
           "model-budget-default-set",
           "household-budget-set",
-          "household-budget-cleared"
+          "household-budget-cleared",
+          "household-suspended",
+          "household-resumed"
         ],
         "type": "string",
         "description": "What an instance admin did."
@@ -14227,7 +14299,8 @@
           "spentUsd",
           "budgetUsd",
           "hasOwnBudget",
-          "createdAt"
+          "createdAt",
+          "suspended"
         ],
         "type": "object",
         "properties": {
@@ -14312,6 +14385,10 @@
             ],
             "description": "When it was made; null when that was not kept, for a household made before it was.",
             "format": "date-time"
+          },
+          "suspended": {
+            "type": "boolean",
+            "description": "Whether an instance admin has suspended it: its members cannot open it."
           }
         },
         "description": "A household in the admin Households list: its size and what it spent, never what is in it."
@@ -15916,7 +15993,8 @@
           "id",
           "name",
           "role",
-          "members"
+          "members",
+          "suspended"
         ],
         "type": "object",
         "properties": {
@@ -15939,6 +16017,10 @@
               "$ref": "#/components/schemas/HouseholdMember"
             },
             "description": "Everyone in it, owners first."
+          },
+          "suspended": {
+            "type": "boolean",
+            "description": "Whether an instance admin has suspended it: its members cannot open it until it is resumed."
           }
         },
         "description": "A household the signed-in account belongs to."

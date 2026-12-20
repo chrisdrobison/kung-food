@@ -25,7 +25,8 @@ internal static class AdminMapping
                     h.SpentUsd,
                     h.BudgetUsd,
                     h.HasOwnBudget,
-                    h.CreatedAt
+                    h.CreatedAt,
+                    h.Suspended
                 )),
             ],
             page.Total,
@@ -96,6 +97,9 @@ internal static class AdminMapping
                     AdminActionKind.HouseholdBudgetSet,
                 Domain.Admin.AdminActionKind.HouseholdBudgetCleared =>
                     AdminActionKind.HouseholdBudgetCleared,
+                Domain.Admin.AdminActionKind.HouseholdSuspended =>
+                    AdminActionKind.HouseholdSuspended,
+                Domain.Admin.AdminActionKind.HouseholdResumed => AdminActionKind.HouseholdResumed,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetKind switch

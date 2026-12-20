@@ -10,6 +10,8 @@ namespace KungFood.Web.Auth;
 internal sealed class HouseholdMemberHandler(IMessageBus bus)
     : AuthorizationHandler<HouseholdMemberRequirement, HttpContext>
 {
+    internal const string HouseholdSuspendedReason = "The household is suspended.";
+
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
         HouseholdMemberRequirement requirement,
@@ -32,7 +34,14 @@ internal sealed class HouseholdMemberHandler(IMessageBus bus)
         );
         if (resolved.IsFailed)
         {
-            context.Fail(new AuthorizationFailureReason(this, "Not a member of the household."));
+            context.Fail(
+                new AuthorizationFailureReason(
+                    this,
+                    resolved.HasError<HouseholdSuspended>()
+                        ? HouseholdSuspendedReason
+                        : "Not a member of the household."
+                )
+            );
             return;
         }
 

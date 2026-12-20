@@ -190,7 +190,7 @@ public class InvitationsOverTheApi
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""{"id":"{{Household}}","name":"Sam's household","role":"Member","members":[{"accountId":"{{Sam}}","displayName":"Sam","role":"Owner"},{"accountId":"{{Alex}}","displayName":"Alex","role":"Member"}]}"""
+                $$"""{"id":"{{Household}}","name":"Sam's household","role":"Member","members":[{"accountId":"{{Sam}}","displayName":"Sam","role":"Owner"},{"accountId":"{{Alex}}","displayName":"Alex","role":"Member"}],"suspended":false}"""
             );
         await Assert.That(Sent<AcceptInvitation>(site).Single().Token).IsEqualTo(Secret);
     }

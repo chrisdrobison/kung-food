@@ -5,9 +5,11 @@ namespace KungFood.Contracts;
 /// <param name="Name">The household's name.</param>
 /// <param name="Role">The signed-in account's role in it.</param>
 /// <param name="Members">Everyone in it, owners first.</param>
+/// <param name="Suspended">Whether an instance admin has suspended it: its members cannot open it until it is resumed.</param>
 public sealed record HouseholdSummary(
     Guid Id,
     string Name,
     HouseholdRole Role,
-    IReadOnlyList<HouseholdMember> Members
+    IReadOnlyList<HouseholdMember> Members,
+    bool Suspended
 );

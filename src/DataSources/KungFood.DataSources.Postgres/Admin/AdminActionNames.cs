@@ -16,6 +16,8 @@ internal static class AdminActionNames
     public const string ModelBudgetDefaultSet = "model-budget-default-set";
     public const string HouseholdBudgetSet = "household-budget-set";
     public const string HouseholdBudgetCleared = "household-budget-cleared";
+    public const string HouseholdSuspended = "household-suspended";
+    public const string HouseholdResumed = "household-resumed";
     public const string Account = "account";
     public const string Server = "server";
     public const string SignUpInvite = "sign-up-invite";
@@ -35,6 +37,8 @@ internal static class AdminActionNames
             ModelBudgetDefaultSet => AdminActionKind.ModelBudgetDefaultSet,
             HouseholdBudgetSet => AdminActionKind.HouseholdBudgetSet,
             HouseholdBudgetCleared => AdminActionKind.HouseholdBudgetCleared,
+            HouseholdSuspended => AdminActionKind.HouseholdSuspended,
+            HouseholdResumed => AdminActionKind.HouseholdResumed,
             _ => throw new InvalidOperationException($"Unknown admin action '{action}'."),
         };
 
