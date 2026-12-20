@@ -15,8 +15,8 @@ using NpgsqlTypes;
 namespace KungFood.DataSources.Postgres.Migrations;
 
 [DbContext(typeof(KungFoodDbContext))]
-[Migration("20261220215700_AddMemberJoinedAt")]
-partial class _20261220215700_AddMemberJoinedAt
+[Migration("20261220225827_AddMemberJoinedAt")]
+partial class _20261220225827_AddMemberJoinedAt
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1179,6 +1179,72 @@ partial class _20261220215700_AddMemberJoinedAt
                     .IsUnique();
 
                 b.ToTable("Invitations");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.Menu", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.Property<TimeOnly>("ServeTime")
+                    .HasColumnType("time without time zone");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "Date", "ServeTime");
+
+                b.ToTable("Menus");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.MenuDish", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("MenuId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("RecipeTitle")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<BigInteger>("ScaleDenominator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger>("ScaleNumerator")
+                    .HasColumnType("numeric");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "MenuId", "Position");
+
+                b.ToTable("MenuDishes", t =>
+                    {
+                        t.HasCheckConstraint("CK_MenuDishes_Position", "\"Position\" >= 0");
+
+                        t.HasCheckConstraint("CK_MenuDishes_Scale", "\"ScaleNumerator\" > 0 AND \"ScaleDenominator\" > 0");
+                    });
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Models.ModelCall", b =>
@@ -2587,6 +2653,24 @@ partial class _20261220215700_AddMemberJoinedAt
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.Menu", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.MenuDish", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Menus.Menu", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "MenuId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

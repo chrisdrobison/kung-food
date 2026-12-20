@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220215700_AddMemberJoinedAt";
+    public override string LastMigrationId => "20261220225827_AddMemberJoinedAt";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1181,6 +1181,72 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Invitations");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.Menu", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.Property<TimeOnly>("ServeTime")
+                    .HasColumnType("time without time zone");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "Date", "ServeTime");
+
+                b.ToTable("Menus");
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.MenuDish", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("MenuId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("RecipeTitle")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<BigInteger>("ScaleDenominator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger>("ScaleNumerator")
+                    .HasColumnType("numeric");
+
+                b.HasKey("HouseholdId", "Id");
+
+                b.HasIndex("HouseholdId", "MenuId", "Position");
+
+                b.ToTable("MenuDishes", t =>
+                    {
+                        t.HasCheckConstraint("CK_MenuDishes_Position", "\"Position\" >= 0");
+
+                        t.HasCheckConstraint("CK_MenuDishes_Scale", "\"ScaleNumerator\" > 0 AND \"ScaleDenominator\" > 0");
+                    });
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Models.ModelCall", b =>
@@ -2589,6 +2655,24 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.Menu", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Menus.MenuDish", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Menus.Menu", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "MenuId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

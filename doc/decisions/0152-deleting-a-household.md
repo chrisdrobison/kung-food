@@ -18,7 +18,7 @@ Issue 461, the eleventh slice of epic 450 ([the plan](../plans/11-instance-admin
 8. **An account with no household starts one.** `POST /api/households` (`StartHouseholdIfNone`, signed in) answers the account's households, first starting an empty one it owns when it has none, under an advisory lock per account so two at once start one. The web app's household store calls it when the list is empty, instead of failing; the account is not left on a screen with nothing to open.
 9. **A job already running when the household was suspended may leave an object.** An upload or an import that started before suspension can store a blob after `RemoveAllAsync` listed the prefix; its ledger row goes with the household row, so the next reconcile of the storage checks reports the object as unrecorded.
 
-Added later: see [ADR 0156](0156-deleting-an-account.md): the job also carries the actor's email, and an account's deletion marks the households it was the only member of as suspended and deleting and sends the same job.
+Added later: see [ADR 0157](0157-deleting-an-account.md): the job also carries the actor's email, and an account's deletion marks the households it was the only member of as suspended and deleting and sends the same job.
 
 ## Costs accepted
 

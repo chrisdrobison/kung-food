@@ -42,6 +42,14 @@ internal static class ApiHosting
                             "A JSON object whose members the WebAuthn specification defines.";
                     }
 
+                    // A serving time is written as HH:mm by its own converter, which the generator cannot see.
+                    if (context.JsonTypeInfo.Type == typeof(TimeOnly))
+                    {
+                        schema.Type = JsonSchemaType.String;
+                        schema.Format = null;
+                        schema.Pattern = "^([01][0-9]|2[0-3]):[0-5][0-9]$";
+                    }
+
                     // An enum that names its own string converter is written as its names; the generator leaves the type off.
                     if (
                         context.JsonTypeInfo.Type.IsEnum

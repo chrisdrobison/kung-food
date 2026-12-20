@@ -2092,6 +2092,145 @@ export type MadeAccessToken = {
 };
 
 /**
+ * What a menu's name, day and serving time become. Its dishes stay.
+ */
+export type MenuChanges = {
+    /**
+     * 1 to 80 characters once trimmed.
+     */
+    name: string;
+    /**
+     * The day, `yyyy-MM-dd`.
+     */
+    date: string;
+    /**
+     * When the menu is served, `HH:mm`.
+     */
+    serveTime: string;
+};
+
+/**
+ * A menu with its dishes and the timeline counted back from serving.
+ */
+export type MenuDetail = {
+    /**
+     * The menu's id.
+     */
+    id: string;
+    /**
+     * The menu's name.
+     */
+    name: string;
+    /**
+     * The day, `yyyy-MM-dd`.
+     */
+    date: string;
+    /**
+     * When it is served, `HH:mm`.
+     */
+    serveTime: string;
+    /**
+     * The dishes in the order they were added.
+     */
+    dishes: Array<MenuDishDetail>;
+    /**
+     * When to start each dish, in time order and ending with serve. Worked out on every read from the recipes' times; scale does not change it.
+     */
+    timeline: Array<MenuTimelineEntryDetail>;
+    /**
+     * The dishes whose recipe has no time to count back from. A dish whose recipe is gone is in neither list.
+     */
+    untimedDishIds: Array<string>;
+};
+
+/**
+ * What a dish's scale becomes.
+ */
+export type MenuDishChanges = {
+    scale?: null | Fraction;
+};
+
+/**
+ * A recipe on a menu.
+ */
+export type MenuDishDetail = {
+    /**
+     * The dish's id.
+     */
+    id: string;
+    /**
+     * The recipe's id.
+     */
+    recipeId: string;
+    /**
+     * The recipe's current title, or the one kept when the dish was added once RecipeGone.
+     */
+    title: string;
+    /**
+     * The factor the recipe is cooked at, exact.
+     */
+    scale: Fraction;
+    /**
+     * True when the recipe was deleted. The dish stays, has no times and can be removed.
+     */
+    recipeGone: boolean;
+    photo?: null | RecipePhotoDetail;
+};
+
+/**
+ * A menu as a list shows it.
+ */
+export type MenuSummaryDetail = {
+    /**
+     * The menu's id.
+     */
+    id: string;
+    /**
+     * The menu's name.
+     */
+    name: string;
+    /**
+     * The day, `yyyy-MM-dd`.
+     */
+    date: string;
+    /**
+     * When it is served, `HH:mm`.
+     */
+    serveTime: string;
+    /**
+     * How many dishes it has.
+     */
+    dishCount: number | string;
+};
+
+/**
+ * One line of a menu's timeline.
+ */
+export type MenuTimelineEntryDetail = {
+    /**
+     * A local date and time with no zone, such as `2026-12-25T12:30:00`. It can be on a day before the menu's.
+     */
+    at: string;
+    /**
+     * Start, start cooking, or serve.
+     */
+    kind: MenuTimelineKind;
+    /**
+     * The dish the entry is for. Absent for serve.
+     */
+    dishId?: null | string;
+    /**
+     * The dish's title. Absent for serve.
+     */
+    title?: null | string;
+};
+
+/**
+ * What a timeline entry says to do.
+ */
+export type MenuTimelineKind = 'Start' | 'StartCooking' | 'Serve';
+
+/**
  * What the household has spent on model calls this calendar month (UTC), against its monthly cap.
  */
 export type ModelUsageDetail = {
@@ -2309,6 +2448,35 @@ export type NewIngredientLine = {
      * The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.
      */
     subRecipeId?: null | string;
+};
+
+/**
+ * A menu to make.
+ */
+export type NewMenu = {
+    /**
+     * 1 to 80 characters once trimmed. It need not be unique.
+     */
+    name: string;
+    /**
+     * The day, `yyyy-MM-dd`. Any date, past ones included.
+     */
+    date: string;
+    /**
+     * When the menu is served, `HH:mm` on the household's own clock. There is no time zone.
+     */
+    serveTime: string;
+};
+
+/**
+ * A recipe to put last on a menu.
+ */
+export type NewMenuDish = {
+    /**
+     * The recipe's id. It must be the household's and not already on the menu.
+     */
+    recipeId: string;
+    scale?: null | Fraction;
 };
 
 /**
@@ -9219,6 +9387,346 @@ export type AcceptInvitationResponses = {
 };
 
 export type AcceptInvitationResponse = AcceptInvitationResponses[keyof AcceptInvitationResponses];
+
+export type ListMenusData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/menus';
+};
+
+export type ListMenusErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type ListMenusError = ListMenusErrors[keyof ListMenusErrors];
+
+export type ListMenusResponses = {
+    /**
+     * The menus by date, then serving time.
+     */
+    200: Array<MenuSummaryDetail>;
+};
+
+export type ListMenusResponse = ListMenusResponses[keyof ListMenusResponses];
+
+export type CreateMenuData = {
+    /**
+     * The name, day and serving time.
+     */
+    body: NewMenu;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/menus';
+};
+
+export type CreateMenuErrors = {
+    /**
+     * The name is blank or over 80 characters (`menu-name-invalid`), or the serving time is not `HH:mm`. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household.
+     */
+    404: ProblemDetails;
+    /**
+     * The household already has 100 menus (`too-many-menus`).
+     */
+    409: ProblemDetails;
+};
+
+export type CreateMenuError = CreateMenuErrors[keyof CreateMenuErrors];
+
+export type CreateMenuResponses = {
+    /**
+     * The menu.
+     */
+    201: MenuDetail;
+};
+
+export type CreateMenuResponse = CreateMenuResponses[keyof CreateMenuResponses];
+
+export type DeleteMenuData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The menu's id.
+         */
+        menuId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/menus/{menuId}';
+};
+
+export type DeleteMenuErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such menu in it (`no-such-menu`).
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteMenuError = DeleteMenuErrors[keyof DeleteMenuErrors];
+
+export type DeleteMenuResponses = {
+    /**
+     * The menu is gone.
+     */
+    204: void;
+};
+
+export type DeleteMenuResponse = DeleteMenuResponses[keyof DeleteMenuResponses];
+
+export type GetMenuData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The menu's id.
+         */
+        menuId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/menus/{menuId}';
+};
+
+export type GetMenuErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such menu in it (`no-such-menu`).
+     */
+    404: ProblemDetails;
+};
+
+export type GetMenuError = GetMenuErrors[keyof GetMenuErrors];
+
+export type GetMenuResponses = {
+    /**
+     * The menu with its dishes and timeline.
+     */
+    200: MenuDetail;
+};
+
+export type GetMenuResponse = GetMenuResponses[keyof GetMenuResponses];
+
+export type ChangeMenuData = {
+    /**
+     * The new name, day and serving time. Its dishes stay.
+     */
+    body: MenuChanges;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The menu's id.
+         */
+        menuId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/menus/{menuId}';
+};
+
+export type ChangeMenuErrors = {
+    /**
+     * The name is blank or over 80 characters (`menu-name-invalid`), or the serving time is not `HH:mm`. Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such menu in it (`no-such-menu`).
+     */
+    404: ProblemDetails;
+};
+
+export type ChangeMenuError = ChangeMenuErrors[keyof ChangeMenuErrors];
+
+export type ChangeMenuResponses = {
+    /**
+     * The menu as it is now.
+     */
+    200: MenuDetail;
+};
+
+export type ChangeMenuResponse = ChangeMenuResponses[keyof ChangeMenuResponses];
+
+export type AddMenuDishData = {
+    /**
+     * The recipe and its scale.
+     */
+    body: NewMenuDish;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The menu's id.
+         */
+        menuId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/menus/{menuId}/dishes';
+};
+
+export type AddMenuDishErrors = {
+    /**
+     * The scale is not above 0 or a part is over 1,000,000 (`dish-scale-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such menu (`no-such-menu`), or no such recipe in the household (`no-such-recipe`).
+     */
+    404: ProblemDetails;
+    /**
+     * The menu has 30 dishes (`menu-full`), or the recipe is already on it (`recipe-already-on-menu`).
+     */
+    409: ProblemDetails;
+};
+
+export type AddMenuDishError = AddMenuDishErrors[keyof AddMenuDishErrors];
+
+export type AddMenuDishResponses = {
+    /**
+     * The menu as it is now.
+     */
+    200: MenuDetail;
+};
+
+export type AddMenuDishResponse = AddMenuDishResponses[keyof AddMenuDishResponses];
+
+export type RemoveMenuDishData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The menu's id.
+         */
+        menuId: string;
+        /**
+         * The dish's id.
+         */
+        dishId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/menus/{menuId}/dishes/{dishId}';
+};
+
+export type RemoveMenuDishErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such menu (`no-such-menu`), or no such dish on it (`no-such-dish`).
+     */
+    404: ProblemDetails;
+};
+
+export type RemoveMenuDishError = RemoveMenuDishErrors[keyof RemoveMenuDishErrors];
+
+export type RemoveMenuDishResponses = {
+    /**
+     * The menu as it is now.
+     */
+    200: MenuDetail;
+};
+
+export type RemoveMenuDishResponse = RemoveMenuDishResponses[keyof RemoveMenuDishResponses];
+
+export type ChangeMenuDishData = {
+    /**
+     * The new scale. Omitted means 1.
+     */
+    body: MenuDishChanges;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The menu's id.
+         */
+        menuId: string;
+        /**
+         * The dish's id.
+         */
+        dishId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/menus/{menuId}/dishes/{dishId}';
+};
+
+export type ChangeMenuDishErrors = {
+    /**
+     * The scale is not above 0 or a part is over 1,000,000 (`dish-scale-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such menu (`no-such-menu`), or no such dish on it (`no-such-dish`).
+     */
+    404: ProblemDetails;
+};
+
+export type ChangeMenuDishError = ChangeMenuDishErrors[keyof ChangeMenuDishErrors];
+
+export type ChangeMenuDishResponses = {
+    /**
+     * The menu as it is now.
+     */
+    200: MenuDetail;
+};
+
+export type ChangeMenuDishResponse = ChangeMenuDishResponses[keyof ChangeMenuDishResponses];
 
 export type GetModelUsageData = {
     body?: never;

@@ -9,7 +9,7 @@ import { stubViewport } from '@/test/viewport'
 import AppShell from './AppShell.vue'
 
 const tabs = ['Recipes', 'Plan', 'Pantry', 'Shopping']
-const side = ['Recipes', 'Cookbooks', 'Plan', 'Pantry', 'Shopping']
+const side = ['Recipes', 'Cookbooks', 'Plan', 'Menus', 'Pantry', 'Shopping']
 
 async function mountShell(width: number, path = '/recipes') {
   const viewport = stubViewport(width)
@@ -97,6 +97,11 @@ describe('AppShell arrangement', () => {
     viewport.resize(390)
     await flushPromises()
     expect(wrapper.root.querySelector('[data-shell="phone"]')).not.toBeNull()
+    expect(nav()!.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Plan')
+  })
+
+  it('marks Plan as the current tab on a phone under menus', async () => {
+    const { nav } = await mountShell(390, '/menus')
     expect(nav()!.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Plan')
   })
 })

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace KungFood.DataSources.Postgres.Migrations;
 
 /// <inheritdoc />
-public partial class _20261220215700_AddMemberJoinedAt : Migration
+public partial class _20261220225827_AddMemberJoinedAt : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

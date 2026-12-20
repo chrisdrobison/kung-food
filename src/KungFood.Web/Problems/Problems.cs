@@ -113,7 +113,7 @@ internal static class Problems
         "urn:kungfood:problem:no-such-recipe",
         "No such recipe",
         StatusCodes.Status404NotFound,
-        "The household has no recipe with that id, whether reading, editing or deleting it. Another household's recipe is the same response, and so is a recipe that was already deleted. For `shared-cookbooks` it is also a recipe that is not in the cookbook."
+        "The household has no recipe with that id, whether reading, editing or deleting it, or adding it to a menu. Another household's recipe is the same response, and so is a recipe that was already deleted. For `shared-cookbooks` it is also a recipe that is not in the cookbook."
     );
 
     internal static readonly Problem NoSuchRecipeVersion = new(
@@ -1185,5 +1185,54 @@ internal static class Problems
         "No such sign-up invite",
         StatusCodes.Status404NotFound,
         "An instance admin tried to revoke a sign-up invite that does not exist, was used, had expired or was already revoked."
+    );
+
+    internal static readonly Problem MenuNameInvalid = new(
+        "urn:kungfood:problem:menu-name-invalid",
+        "The menu's name is not valid",
+        StatusCodes.Status400BadRequest,
+        "The name of a menu, when making or changing it, is blank or over 80 characters once trimmed. Nothing is saved."
+    );
+
+    internal static readonly Problem TooManyMenus = new(
+        "urn:kungfood:problem:too-many-menus",
+        "The household has the most menus it may",
+        StatusCodes.Status409Conflict,
+        "A menu was made while the household already has 100 menus. Nothing is saved."
+    );
+
+    internal static readonly Problem MenuFull = new(
+        "urn:kungfood:problem:menu-full",
+        "The menu is full",
+        StatusCodes.Status409Conflict,
+        "A recipe was added to a menu that already has 30 dishes. Nothing is changed."
+    );
+
+    internal static readonly Problem RecipeAlreadyOnMenu = new(
+        "urn:kungfood:problem:recipe-already-on-menu",
+        "The recipe is already on the menu",
+        StatusCodes.Status409Conflict,
+        "A recipe was added to a menu that already has a dish of it. Change that dish's scale instead. Nothing is changed."
+    );
+
+    internal static readonly Problem DishScaleInvalid = new(
+        "urn:kungfood:problem:dish-scale-invalid",
+        "The scale is not valid",
+        StatusCodes.Status400BadRequest,
+        "The scale of a menu's dish is not an exact fraction above 0 with a numerator and a denominator of at most 1,000,000, or only one part was given. Nothing is saved."
+    );
+
+    internal static readonly Problem NoSuchMenu = new(
+        "urn:kungfood:problem:no-such-menu",
+        "No such menu",
+        StatusCodes.Status404NotFound,
+        "The household has no menu with that id. Another household's menu is the same response, and so is a menu that was already deleted."
+    );
+
+    internal static readonly Problem NoSuchDish = new(
+        "urn:kungfood:problem:no-such-dish",
+        "No such dish",
+        StatusCodes.Status404NotFound,
+        "The menu has no dish with that id, when changing its scale or taking it off. A dish of another menu is the same response."
     );
 }

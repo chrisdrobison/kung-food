@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import type { NewPlannedMeal, PlannedMealDetail, RecipeListItem } from '@/api'
-import { useRecipeList } from '@/features/recipe/useRecipes'
-import { useRecipeSearch } from '@/features/recipe/useRecipeSearch'
+import { computed, ref } from 'vue'
+import type { NewPlannedMeal, PlannedMealDetail } from '@/api'
+import { pickerSearchMaxLength, useRecipePicker } from '@/features/recipe/useRecipePicker'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -23,44 +22,8 @@ const emit = defineEmits<{ leftovers: [] }>()
 
 const canLeftovers = computed(() => sourcesFor(props.meals, props.day).length > 0)
 
-const searchPause = 250
-const searchMaxLength = 200
-
-// Only read while the dialog is open, so it always shows the household's recipes as they are now.
-const everyRecipe = shallowRef<ReturnType<typeof useRecipeList> | null>(null)
-watch(
-  open,
-  (now) => {
-    if (now) everyRecipe.value = useRecipeList()
-  },
-  { immediate: true },
-)
-
-const draft = ref('')
-const text = ref('')
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(draft, (next) => {
-  clearTimeout(timer)
-  timer = setTimeout(() => (text.value = next.trim()), searchPause)
-})
-onBeforeUnmount(() => clearTimeout(timer))
-
+const { draft, text, rows, loading, loadFailure } = useRecipePicker(open)
 const working = ref(false)
-watch(open, (now) => {
-  if (now) return
-  clearTimeout(timer)
-  draft.value = text.value = ''
-})
-
-const noTags = ref<string[]>([])
-const search = useRecipeSearch(text, noTags)
-
-const all = computed(() => everyRecipe.value?.data.value ?? [])
-const rows = computed<RecipeListItem[]>(() => (text.value ? (search.results.value ?? []) : all.value))
-const loading = computed(() => (text.value ? search.searching.value && !search.results.value : everyRecipe.value?.status.value === 'loading'))
-const loadFailure = computed(() =>
-  text.value ? search.failure.value : everyRecipe.value?.status.value === 'failed' ? everyRecipe.value.failure.value : null,
-)
 
 async function choose(meal: NewPlannedMeal) {
   if (working.value) return
@@ -86,7 +49,7 @@ async function choose(meal: NewPlannedMeal) {
         @click="emit('leftovers')"
       />
       <p v-else class="text-sm text-ink-muted" data-plan-leftovers-hint>Leftovers can be planned for a meal earlier in the same week.</p>
-      <AppSearchField v-model="draft" label="Search recipes" :maxlength="searchMaxLength" data-plan-add-search @clear="draft = ''" />
+      <AppSearchField v-model="draft" label="Search recipes" :maxlength="pickerSearchMaxLength" data-plan-add-search @clear="draft = ''" />
       <AppAlert v-if="problem" data-plan-problem>{{ problem }}</AppAlert>
       <AppAlert v-if="loadFailure">{{ loadFailure.message }}</AppAlert>
       <p v-else-if="loading" class="text-ink-muted">Loading recipes…</p>

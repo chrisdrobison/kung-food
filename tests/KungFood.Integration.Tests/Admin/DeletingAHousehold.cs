@@ -3,12 +3,14 @@ using KungFood.Application.Accounts;
 using KungFood.Application.Admin;
 using KungFood.Application.CookbookSharing;
 using KungFood.Application.Households;
+using KungFood.Application.Menus;
 using KungFood.Application.Recipes;
 using KungFood.Application.Storage;
 using KungFood.Domain.Accounts;
 using KungFood.Domain.Admin;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Households;
+using KungFood.Domain.Menus;
 using KungFood.Domain.Recipes;
 using KungFood.Integration.Tests.Accounts;
 using KungFood.Integration.Tests.Cookbooks;
@@ -281,6 +283,17 @@ public class DeletingAHousehold
         var neighbour = await SignedUp.RegisterAsync(App, "Neighbour");
 
         var recipe = await App.MakeRecipe(sam.Caller, "Omelette");
+        var menu = await App.Send<Result<MenuView>>(
+            new CreateMenu(
+                sam.Caller,
+                "Sunday lunch",
+                new DateOnly(2026, 12, 27),
+                new TimeOnly(13, 0)
+            )
+        );
+        await App.Send<Result<MenuView>>(
+            new AddMenuDish(sam.Caller, menu.Value.Menu.Id, recipe.Id, null, null)
+        );
         var photos = new PhotoWorld(App, sam.Caller, recipe);
         await photos.AddAsync(Pictures.Png(64, 64));
         await photos.SettledAsync();
@@ -347,6 +360,8 @@ public class DeletingAHousehold
                 "StoredBlobs",
                 "HouseholdMembers",
                 "Eaters",
+                "Menus",
+                "MenuDishes",
             }
         )
             rows += await CountAsync(table, "HouseholdId", householdId);

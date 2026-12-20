@@ -15,7 +15,7 @@ withDefaults(
     hint?: string
     error?: string
     required?: boolean
-    type?: 'text' | 'email' | 'password' | 'number' | 'search' | 'tel' | 'url' | 'date'
+    type?: 'text' | 'email' | 'password' | 'number' | 'search' | 'tel' | 'url' | 'date' | 'time'
     disabled?: boolean
     readonly?: boolean
     autocomplete?: string
