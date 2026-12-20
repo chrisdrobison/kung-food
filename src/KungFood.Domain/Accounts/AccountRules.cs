@@ -8,6 +8,10 @@ public static class AccountRules
 
     public static string CleanEmail(string? email) => (email ?? "").Trim().ToLowerInvariant();
 
+    /// <summary>Whether a typed email is the account's, ignoring case and the spaces round it.</summary>
+    public static bool SameEmail(string? typed, string stored) =>
+        string.Equals(typed?.Trim(), stored, StringComparison.OrdinalIgnoreCase);
+
     public static string CleanDisplayName(string? displayName) => (displayName ?? "").Trim();
 
     /// <summary>The name an outside provider gave, or the part of the email before the @ when it gave none.</summary>

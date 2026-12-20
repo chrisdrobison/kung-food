@@ -210,7 +210,7 @@ describe('the activity of a cookbook', () => {
     const rows = [...sheet()!.querySelectorAll('[data-activity-entry]')]
     expect(rows.map((r) => [...r.querySelectorAll('p')].map((p) => text(p)).join(' | '))).toEqual([
       'Ana commented on Leek pie New | The Smiths · 16 December | Needs more salt.',
-      'Someone changed Leek pie New | The Smiths · 15 December',
+      'A former member changed Leek pie New | The Smiths · 15 December',
       'Ana added Leek pie | 14 December',
     ])
     expect(rows[0]!.querySelector('b')?.textContent).toBe('Ana')

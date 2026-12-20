@@ -1086,7 +1086,7 @@ internal static class Problems
         "urn:kungfood:problem:sign-in-again",
         "Sign in again to continue",
         StatusCodes.Status403Forbidden,
-        "An instance admin tried to grant or revoke admin, or to delete a household, on a session whose sign-in is older than 5 minutes, or whose sign-in time is unknown (made before it was kept, or not by a sign-in). Nothing changed and nothing was recorded. Signing in again with any method makes a session that works."
+        "Someone tried to grant or revoke admin, or to delete a household or an account, on a session whose sign-in is older than 5 minutes, or whose sign-in time is unknown (made before it was kept, or not by a sign-in). Nothing changed and nothing was recorded. Signing in again with any method makes a session that works."
     );
 
     internal static readonly Problem HouseholdNotSuspended = new(
@@ -1103,18 +1103,25 @@ internal static class Problems
         "An instance admin asked to delete a household with a name that is not the household's name, letter for letter and case included. Nothing changed."
     );
 
+    internal static readonly Problem AccountEmailMismatch = new(
+        "urn:kungfood:problem:account-email-mismatch",
+        "That is not the account's email",
+        StatusCodes.Status400BadRequest,
+        "Someone asked to delete an account with an email that is not the account's, ignoring case and spaces round it. Nothing changed."
+    );
+
     internal static readonly Problem LastAdmin = new(
         "urn:kungfood:problem:last-admin",
         "The server needs at least one admin",
         StatusCodes.Status409Conflict,
-        "The only enabled instance admin tried to revoke their own admin, or two admins revoked or disabled each other at once and this one came second, or the only other admin is disabled. Nothing changed."
+        "The only enabled instance admin tried to revoke their own admin or delete their own account, or an admin tried to delete the only enabled admin, or two admins revoked or disabled each other at once and this one came second, or the only other admin is disabled. Nothing changed."
     );
 
     internal static readonly Problem NoSuchAccount = new(
         "urn:kungfood:problem:no-such-account",
         "No such account",
         StatusCodes.Status404NotFound,
-        "An instance admin tried to grant or revoke admin, or to disable or enable an account, on an id no account has."
+        "An instance admin tried to grant or revoke admin, to disable or enable an account, or to delete one, or to read what deleting it would delete, on an id no account has."
     );
 
     internal static readonly Problem AccountDisabled = new(

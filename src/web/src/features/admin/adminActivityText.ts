@@ -20,6 +20,7 @@ const actionNames: Record<AdminActionKind, string> = {
   'household-suspended': 'Suspended household',
   'household-resumed': 'Resumed household',
   'household-deleted': 'Deleted household',
+  'account-deleted': 'Deleted account',
 }
 
 export const actionText = (action: AdminActionKind) => actionNames[action]

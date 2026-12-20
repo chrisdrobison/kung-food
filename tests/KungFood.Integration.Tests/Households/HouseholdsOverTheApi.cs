@@ -36,6 +36,7 @@ public class HouseholdsOverTheApi
     }
 
     [Test]
+    [NotInParallel("households-without-members")]
     public async Task A_registration_refused_after_the_email_was_taken_leaves_no_household_without_a_member_or_account_without_one()
     {
         var email = $"sam.{Guid.NewGuid():N}@example.com";

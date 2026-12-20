@@ -75,9 +75,9 @@ describe('disabling and enabling an account', () => {
   it('offers Disable account for another account, Enable account for a disabled one, and nothing to disable on one’s own row', async () => {
     const app = await open()
 
-    expect(await names(app, ben.email)).toEqual(['Make admin', 'Disable account'])
-    expect(await names(app, cy.email)).toEqual(['Make admin', 'Enable account'])
-    expect(await names(app, ana.email)).toEqual(['Remove admin'])
+    expect(await names(app, ben.email)).toEqual(['Make admin', 'Disable account', 'Delete account'])
+    expect(await names(app, cy.email)).toEqual(['Make admin', 'Enable account', 'Delete account'])
+    expect(await names(app, ana.email)).toEqual(['Remove admin', 'Delete account'])
   })
 
   it('asks "Disable ben@example.test?" with what it does, and disables on Disable account', async () => {

@@ -81,4 +81,8 @@ public enum AdminActionKind
     /// <summary>Deleted a suspended household and everything in it.</summary>
     [JsonStringEnumMemberName("household-deleted")]
     HouseholdDeleted,
+
+    /// <summary>Deleted an account, the person's own or another's.</summary>
+    [JsonStringEnumMemberName("account-deleted")]
+    AccountDeleted,
 }

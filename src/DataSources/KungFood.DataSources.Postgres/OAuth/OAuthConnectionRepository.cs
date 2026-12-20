@@ -76,6 +76,16 @@ internal sealed class OAuthConnectionRepository(
         }
     }
 
+    public async Task EndOfAccountAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var subject = accountId.ToString();
+        await authorizations.RevokeBySubjectAsync(subject, cancellationToken);
+        await tokens.RevokeBySubjectAsync(subject, cancellationToken);
+    }
+
     public async Task EndAllExceptAsync(
         Guid accountId,
         string clientId,

@@ -35,6 +35,7 @@ internal static class HouseholdMapping
                     HouseholdId = household.Id,
                     AccountId = m.AccountId,
                     Role = m.Role,
+                    JoinedAt = household.CreatedAt?.ToUniversalTime(),
                 }),
             ],
         };

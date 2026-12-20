@@ -1,6 +1,6 @@
 ---
 title: Accounts
-description: Listing, searching, promoting and disabling accounts.
+description: Listing, searching, promoting, disabling and deleting accounts.
 ---
 
 # Accounts
@@ -50,4 +50,24 @@ You can't disable your own account or the last enabled admin. Removing your own 
 An already-open page keeps receiving SignalR updates until it reconnects.
 
 ![The confirmation before disabling an account](@site/screenshots/454-disable-account/disable-dialog-desktop.webp)
+
+## Deleting an account
+
+An account is deleted from its row's menu (**Delete account**) by an admin, or by the person on their own **Your account** page, under **Delete your account**. Both type the account's email, ignoring capitals, then sign in again if their sign-in is more than 5 minutes old, as for [granting admin](#re-authentication). The dialog lists the households that go with the account, because it is their only member. It happens at once and there is no undo.
+
+![The Delete your account section on the account page](@site/screenshots/464-delete-an-account/account-section-desktop.webp)
+
+![A person deleting their own account](@site/screenshots/464-delete-an-account/delete-own-dialog-desktop.webp)
+
+![An admin deleting an account from its row](@site/screenshots/464-delete-an-account/delete-admin-dialog-desktop.webp)
+
+What happens, for the account and each household it belongs to:
+
+- **Only member:** the household is suspended and deleted the way [deleting a household](households.md) does it, with its files.
+- **Only owner, with other members:** the member who joined earliest becomes owner. Members from before join times were kept count as earliest.
+- **Otherwise** the account just leaves the household.
+- **Deleted with it:** passkeys, password, Google link, admin role, access tokens, OAuth connections, and any open session (on its next request).
+- **Kept:** what it made in households that carry on (recipes, saved versions, comments, photos, cookbook entries, invitations). Where one names its author, it reads **A former member**.
+
+The last enabled admin can't be deleted: it is refused with **The server needs at least one admin.** [Activity](index.md#activity) records one **Deleted account** entry, by the admin or by the person themself, with how many households were deleted, and one **Deleted household** entry for each of those.
 

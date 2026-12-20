@@ -138,6 +138,7 @@ internal static class AdminMapping
                 Domain.Admin.AdminActionKind.HouseholdStorageQuotaCleared =>
                     AdminActionKind.HouseholdStorageQuotaCleared,
                 Domain.Admin.AdminActionKind.HouseholdDeleted => AdminActionKind.HouseholdDeleted,
+                Domain.Admin.AdminActionKind.AccountDeleted => AdminActionKind.AccountDeleted,
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             },
             entry.TargetKind switch

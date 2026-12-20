@@ -183,6 +183,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                                         HouseholdId = householdId,
                                         AccountId = row.Id,
                                         Role = Domain.Households.HouseholdRole.Member,
+                                        JoinedAt = now,
                                     }
                                 );
                             await db.SaveChangesAsync(cancellationToken);

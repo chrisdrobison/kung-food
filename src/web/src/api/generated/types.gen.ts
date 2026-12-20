@@ -79,6 +79,26 @@ export type AccessTokenDetail = {
 };
 
 /**
+ * Asks to delete an account.
+ */
+export type AccountDeletion = {
+    /**
+     * The account's email, to confirm. Spaces round it and capital letters do not matter.
+     */
+    email: string;
+};
+
+/**
+ * What deleting an account would delete besides the account.
+ */
+export type AccountDeletionPreview = {
+    /**
+     * The names of the households the account is the only member of, which are deleted with it.
+     */
+    households: Array<string>;
+};
+
+/**
  * The signed-in account.
  */
 export type AccountSummary = {
@@ -252,7 +272,7 @@ export type AdminActionEntry = {
 /**
  * What an instance admin did.
  */
-export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared' | 'model-ceiling-set' | 'model-ceiling-cleared' | 'household-suspended' | 'household-resumed' | 'storage-quota-default-set' | 'household-storage-quota-set' | 'household-storage-quota-cleared' | 'household-deleted';
+export type AdminActionKind = 'admin-granted' | 'admin-revoked' | 'account-disabled' | 'account-enabled' | 'sign-ups-closed' | 'sign-ups-opened' | 'sign-up-invite-made' | 'sign-up-invite-revoked' | 'model-budget-default-set' | 'household-budget-set' | 'household-budget-cleared' | 'model-ceiling-set' | 'model-ceiling-cleared' | 'household-suspended' | 'household-resumed' | 'storage-quota-default-set' | 'household-storage-quota-set' | 'household-storage-quota-cleared' | 'household-deleted' | 'account-deleted';
 
 /**
  * One page of the admin activity log.
@@ -5342,6 +5362,81 @@ export type GrantAdminResponses = {
 
 export type GrantAdminResponse = GrantAdminResponses[keyof GrantAdminResponses];
 
+export type GetAccountDeletionPreviewData = {
+    body?: never;
+    path: {
+        /**
+         * The account's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/accounts/{id}/deletion';
+};
+
+export type GetAccountDeletionPreviewErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.
+     */
+    404: ProblemDetails;
+};
+
+export type GetAccountDeletionPreviewError = GetAccountDeletionPreviewErrors[keyof GetAccountDeletionPreviewErrors];
+
+export type GetAccountDeletionPreviewResponses = {
+    /**
+     * The households' names, in order; none when no household would be deleted.
+     */
+    200: AccountDeletionPreview;
+};
+
+export type GetAccountDeletionPreviewResponse = GetAccountDeletionPreviewResponses[keyof GetAccountDeletionPreviewResponses];
+
+export type DeleteAccountAsAdminData = {
+    /**
+     * The account's email, to confirm.
+     */
+    body: AccountDeletion;
+    path: {
+        /**
+         * The account's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/accounts/{id}/deletion';
+};
+
+export type DeleteAccountAsAdminErrors = {
+    /**
+     * The email is not the account's email.
+     */
+    400: ProblemDetails;
+    /**
+     * The session's sign-in is older than 5 minutes or of unknown time: sign in again and repeat.
+     */
+    403: ProblemDetails;
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such account.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is the only enabled admin.
+     */
+    409: ProblemDetails;
+};
+
+export type DeleteAccountAsAdminError = DeleteAccountAsAdminErrors[keyof DeleteAccountAsAdminErrors];
+
+export type DeleteAccountAsAdminResponses = {
+    /**
+     * The account is deleted.
+     */
+    204: void;
+};
+
+export type DeleteAccountAsAdminResponse = DeleteAccountAsAdminResponses[keyof DeleteAccountAsAdminResponses];
+
 export type EnableAccountData = {
     body?: never;
     path: {
@@ -6059,6 +6154,71 @@ export type SignOutResponses = {
 };
 
 export type SignOutResponse = SignOutResponses[keyof SignOutResponses];
+
+export type GetOwnAccountDeletionPreviewData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/account/deletion';
+};
+
+export type GetOwnAccountDeletionPreviewErrors = {
+    /**
+     * Nobody is signed in, or the account no longer exists.
+     */
+    401: ProblemDetails;
+};
+
+export type GetOwnAccountDeletionPreviewError = GetOwnAccountDeletionPreviewErrors[keyof GetOwnAccountDeletionPreviewErrors];
+
+export type GetOwnAccountDeletionPreviewResponses = {
+    /**
+     * The households' names, in order; none when no household would be deleted.
+     */
+    200: AccountDeletionPreview;
+};
+
+export type GetOwnAccountDeletionPreviewResponse = GetOwnAccountDeletionPreviewResponses[keyof GetOwnAccountDeletionPreviewResponses];
+
+export type DeleteOwnAccountData = {
+    /**
+     * The account's email, to confirm.
+     */
+    body: AccountDeletion;
+    path?: never;
+    query?: never;
+    url: '/api/auth/account/deletion';
+};
+
+export type DeleteOwnAccountErrors = {
+    /**
+     * The email is not the account's email, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in, or the account no longer exists.
+     */
+    401: ProblemDetails;
+    /**
+     * The session's sign-in is older than 5 minutes or of unknown time: sign in again and repeat.
+     */
+    403: ProblemDetails;
+    /**
+     * The account is the only enabled instance admin.
+     */
+    409: ProblemDetails;
+};
+
+export type DeleteOwnAccountError = DeleteOwnAccountErrors[keyof DeleteOwnAccountErrors];
+
+export type DeleteOwnAccountResponses = {
+    /**
+     * The account is deleted and the session signed out.
+     */
+    204: void;
+};
+
+export type DeleteOwnAccountResponse = DeleteOwnAccountResponses[keyof DeleteOwnAccountResponses];
 
 export type GetSignedInAccountData = {
     body?: never;

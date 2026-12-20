@@ -12,7 +12,7 @@ export const added = 'Comment added.'
 
 export const deleted = 'Comment deleted.'
 
-export const someone = 'Someone'
+export const formerMember = 'A former member'
 
 /** What the server counts: line breaks as one character and nothing at either end. */
 export const cleanComment = (typed: string) => typed.replace(/\r\n/g, '\n').trim()
@@ -29,6 +29,6 @@ export function commentDay(at: string, now: Date = new Date()) {
 
 /** The line above a comment: who, from which household, and when. */
 export const byline = (writerName: string | null | undefined, householdName: string | null | undefined, at: string, now: Date = new Date()) => ({
-  name: writerName ?? someone,
+  name: writerName ?? formerMember,
   rest: [householdName, commentDay(at, now)].filter(Boolean).join(' · '),
 })

@@ -21,10 +21,10 @@ describe('the words and counts of a comment', () => {
     expect(commentDay('2025-03-02T12:00:00Z', now)).toBe('2 March 2025')
   })
 
-  it('names the writer, then the household and the day, and says Someone when the writer is gone', () => {
+  it('names the writer, then the household and the day, and says A former member when the writer is gone', () => {
     const now = new Date('2026-12-20T10:00:00Z')
 
     expect(byline('Robin', 'The Nguyens', '2026-12-16T12:00:00Z', now)).toEqual({ name: 'Robin', rest: 'The Nguyens · 16 December' })
-    expect(byline(null, null, '2026-12-16T12:00:00Z', now)).toEqual({ name: 'Someone', rest: '16 December' })
+    expect(byline(null, null, '2026-12-16T12:00:00Z', now)).toEqual({ name: 'A former member', rest: '16 December' })
   })
 })
